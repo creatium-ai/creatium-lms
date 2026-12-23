@@ -25,6 +25,7 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
+import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
@@ -208,6 +209,9 @@ export function createApp(options: AppOptions = {}): Express {
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
+  if (process.env.COMPANY_ADDRESSES === 'true') {
+    registerCompanyRoutes(api, databaseOf(options), app);
+  }
   registerConnectors(api, options);
   registerVideoRoutes(api, options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
