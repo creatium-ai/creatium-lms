@@ -54,13 +54,20 @@ const SIGN_IN_GROUP = 'idp-group:';
 
 function sentence(parts: readonly string[]): string {
   const last = parts.at(-1) ?? '';
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${last}` : last;
+  const before = parts.slice(0, -1);
+  // A part with its own "and" needs a comma to show where it ends.
+  const joint = before.some((part) => part.includes(' and ')) ? ', and ' : ' and ';
+  return before.length > 0 ? `${before.join(', ')}${joint}${last}` : last;
 }
 
-const phrases = (permissions: readonly Permission[]): string[] =>
-  PERMISSIONS.filter((permission) => permissions.includes(permission)).map(
-    (permission) => ALLOWS[permission],
-  );
+/** One phrase per permission, except that people and progress read as one. */
+function phrases(permissions: readonly Permission[]): string[] {
+  const both = permissions.includes('people.read') && permissions.includes('progress.read');
+  const said = both ? { ...ALLOWS, 'people.read': 'see people and their progress' } : ALLOWS;
+  return PERMISSIONS.filter(
+    (permission) => permissions.includes(permission) && !(both && permission === 'progress.read'),
+  ).map((permission) => said[permission]);
+}
 
 /** One plain line for a set of permissions, worked out from the contract's own list. */
 export function describeAllowed(held: readonly Permission[]): string {

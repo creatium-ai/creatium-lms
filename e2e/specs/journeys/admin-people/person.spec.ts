@@ -177,7 +177,7 @@ test.describe('one person', () => {
     await test.step('the question names the person, the role and what it allows', async () => {
       await people.role('Manager').click();
       await expect(people.dialog.getByText('Give Grace Mbeki the Manager role?')).toBeVisible();
-      await expect(people.dialog.getByText('Can see people and see progress.')).toBeVisible();
+      await expect(people.dialog.getByText('Can see people and their progress.')).toBeVisible();
       await expectSound(people, page);
     });
 

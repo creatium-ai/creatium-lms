@@ -23,8 +23,12 @@ describe('what a role allows, in one line', () => {
 
   it('lists what a small role can do', () => {
     expect(describeAllowed(['people.read', 'progress.read'])).toBe(
-      'Can see people and see progress.',
+      'Can see people and their progress.',
     );
+  });
+
+  it('names progress alone for a role that sees no people', () => {
+    expect(describeAllowed(['progress.read'])).toBe('Can see progress.');
   });
 
   it('puts commas between three or more', () => {
@@ -46,8 +50,8 @@ describe('what a role allows, in one line', () => {
       'Can do everything in the admin area.',
       'Can do everything in the admin area.',
       'Can manage courses.',
-      'Can see people and see progress.',
-      'Can see people, see progress and read the audit log.',
+      'Can see people and their progress.',
+      'Can see people and their progress, and read the audit log.',
     ]);
   });
 
