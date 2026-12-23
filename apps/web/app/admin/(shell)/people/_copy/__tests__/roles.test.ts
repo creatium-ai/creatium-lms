@@ -44,7 +44,7 @@ describe('what a role allows, in one line', () => {
   it('describes today’s roles in plain words', () => {
     expect(ROLES.map(describeRole)).toEqual([
       'Can do everything in the admin area.',
-      'Can do everything except change platform settings.',
+      'Can do everything in the admin area.',
       'Can manage courses.',
       'Can see people and see progress.',
       'Can see people, see progress and read the audit log.',
@@ -84,7 +84,7 @@ describe('what the dialog that gives a role says', () => {
 
 describe('the name of a role', () => {
   it('is its label for a role this build knows', () => {
-    expect(roleLabel('it_admin')).toBe('IT admin');
+    expect(roleLabel('author')).toBe('Creator');
   });
 
   it('is the name the API gave for a role this build does not know', () => {

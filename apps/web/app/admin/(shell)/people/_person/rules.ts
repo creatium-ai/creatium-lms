@@ -142,7 +142,7 @@ function isOwnLastManagerRole(viewer: Viewer, target: Person, role: Role): boole
 
 /**
  * Why one role's switch, or its Remove, is off for this viewer and person; null when it can be
- * used. In the order the API checks; the last IT admin is left to the API, which alone can count.
+ * used. In the order the API checks; the last admin is left to the API, which alone can count.
  */
 export function roleBlocked(viewer: Viewer, target: Person, role: Role): RoleBlock | null {
   if (!holds(viewer, permissionsOf([role]))) {

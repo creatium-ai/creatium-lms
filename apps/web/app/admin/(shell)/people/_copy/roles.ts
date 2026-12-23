@@ -7,6 +7,7 @@ import {
   type Person,
   type Role,
 } from '@open-lms/contracts';
+import { asShown } from '../../../../_api/one-admin';
 import { ROLE_LABELS } from '../../../_menu/access';
 
 // One phrase per permission. A permission added to the contract fails type-check here.
@@ -25,12 +26,17 @@ export const ALLOWS: Readonly<Record<Permission, string>> = {
 // Up to this many missing permissions, "everything except" reads shorter than the full list.
 const FEW = 2;
 
-const READS_ONLY: Role = 'auditor';
+const NOT_GIVEN: Role = 'auditor';
 /** From the role that adds least to the one that adds most. The auditor stands last, as designed. */
 export const ROLES_IN_ORDER: readonly Role[] = [
-  ...ROLES.filter((role) => role !== READS_ONLY).reverse(),
-  READS_ONLY,
+  ...ROLES.filter((role) => role === asShown(role) && role !== NOT_GIVEN).reverse(),
+  NOT_GIVEN,
 ];
+/** Whether pages offer the role: nobody is newly made an auditor here, who is one stays one. */
+export const isGiven = (role: Role): boolean => ROLES_IN_ORDER.includes(role) && role !== NOT_GIVEN;
+/** The roles to choose from, strongest first: those that can be given, and any other in use. */
+export const rolesShown = (inUse: (role: Role) => boolean): Role[] =>
+  ROLES.filter((role) => ROLES_IN_ORDER.includes(role) && (isGiven(role) || inUse(role)));
 
 /** What a person with no stored role is: everyone can learn without one. */
 export const LEARNER = 'Learner';

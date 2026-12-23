@@ -1,5 +1,4 @@
 import { ROLE_PERMISSIONS, ROLES, type Permission, type Role } from '@open-lms/contracts';
-import { ROLES_IN_ORDER } from '../../people/_copy/roles';
 
 /** How much of a row a role may do: all of it, only look, or nothing. */
 export type Level = 'all' | 'read' | 'none';
@@ -60,8 +59,6 @@ export const MATRIX: readonly MatrixRow[] = [
     everyone: false,
   })),
 ];
-
-export const MATRIX_ROLES = ROLES_IN_ORDER;
 
 export const YES = 'Yes';
 export const NO = 'No';

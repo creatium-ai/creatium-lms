@@ -1,6 +1,6 @@
 import { ROLES, type Person, type Role, type UnitRoleHolder } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import type { Viewer } from '../../../people/_person/rules';
 import { giveBlocked, giveBlockedFor, giveManagerBlocked, removeBlocked } from '../holders';
@@ -11,6 +11,7 @@ const viewerWith = (...roles: Role[]): Viewer => {
 };
 const IT_ADMIN = viewerWith('it_admin');
 const ADMIN = viewerWith('admin');
+const LESSER: Viewer = lesserAdmin();
 const MANAGER = viewerWith('manager');
 const holding = (...roles: ReturnType<typeof held>[]): Person => aPerson({ roles });
 const ownself = (viewer: Viewer, ...roles: ReturnType<typeof held>[]): Person =>
@@ -26,12 +27,12 @@ describe('removing a role from a holder', () => {
   });
 
   it('is not offered on someone who may do more than the viewer', () => {
-    const itAdmin = holding(held('it_admin'), held('author'));
-    expect(removeBlocked(ADMIN, itAdmin, 'author')).toBe('above_you');
+    const admin = holding(held('admin'), held('author'));
+    expect(removeBlocked(LESSER, admin, 'author')).toBe('above_you');
   });
 
   it('is not offered for a role that allows more than the viewer', () => {
-    expect(removeBlocked(ADMIN, holding(held('admin')), 'it_admin')).toBe('role_above_you');
+    expect(removeBlocked(LESSER, holding(held('author')), 'admin')).toBe('role_above_you');
   });
 
   it('is not offered for a role only a sync gave', () => {
@@ -66,7 +67,7 @@ describe('giving a role', () => {
   });
 
   it('is closed for a role above the viewer', () => {
-    expect(giveBlocked(ADMIN, 'it_admin')).toBe('role_above_you');
+    expect(giveBlocked(LESSER, 'admin')).toBe('role_above_you');
   });
 
   it('is closed to a viewer who cannot manage roles', () => {
@@ -74,7 +75,7 @@ describe('giving a role', () => {
   });
 
   it('is closed for someone who may do more than the viewer', () => {
-    expect(giveBlockedFor(ADMIN, holding(held('it_admin')), 'author')).toBe('above_you');
+    expect(giveBlockedFor(LESSER, holding(held('admin')), 'author')).toBe('above_you');
   });
 
   it('is closed for someone who already has it by hand', () => {
@@ -93,7 +94,7 @@ describe('giving a role', () => {
   });
 
   it('says a role is above the viewer before anything about the person', () => {
-    expect(giveBlockedFor(ADMIN, aPerson({ status: 'deactivated' }), 'it_admin')).toBe(
+    expect(giveBlockedFor(LESSER, aPerson({ status: 'deactivated' }), 'admin')).toBe(
       'role_above_you',
     );
   });
@@ -135,12 +136,15 @@ describe('making someone a manager of a unit', () => {
     expect(giveManagerBlocked(ADMIN, aPerson({ status: 'deactivated' }), [])).toBe('deactivated');
   });
 
+  it('is closed for a person who may do more than the viewer', () => {
+    expect(giveManagerBlocked(LESSER, holding(held('admin')), [])).toBe('above_you');
+  });
+
   // Who looks, what the person holds across the organisation, and why they cannot be picked.
   it.each<[Role, Role[], string | null]>([
     ['it_admin', ['it_admin'], null],
     ['it_admin', ['admin'], null],
     ['it_admin', [], null],
-    ['admin', ['it_admin'], 'above_you'],
     ['admin', ['admin'], null],
     ['admin', ['author'], null],
     ['admin', [], null],

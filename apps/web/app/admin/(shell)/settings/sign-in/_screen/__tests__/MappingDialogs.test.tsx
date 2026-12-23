@@ -149,7 +149,7 @@ describe('changing the role a group gives', () => {
     vi.mocked(changeMappingRoleAction).mockResolvedValue(refused('change_refused'));
     show();
     await click(button('Change role for /LMS-Admins'));
-    await choose(/^IT admin/);
+    await choose(/^Creator/);
     await click(dialog().getByRole('button', { name: 'Save role' }));
     expect((await dialog().findByRole('alert')).textContent).toMatch(/The role was not changed/);
   });
@@ -190,7 +190,7 @@ describe('removing a mapping', () => {
     show();
     await click(button('Remove the mapping for /LMS-Admins'));
     await click(confirmation().getByRole('button', { name: 'Remove mapping' }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/its only IT admin/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/its only admin/);
     expect(screen.getByRole('list', { name: 'Groups that give a role' })).toBeTruthy();
   });
 

@@ -28,7 +28,7 @@ const ASHA: PersonRow = {
   name: 'Asha Rao',
   email: 'asha.rao@example.org',
   status: 'active',
-  roles: ['it_admin', 'author'],
+  roles: ['admin', 'author'],
   invitable: false,
   invite: null,
   ...NO_FACTS,
@@ -115,7 +115,7 @@ describe('the people on a page', () => {
     show(people());
     const [asha] = cards().getAllByRole('link', { hidden: true });
     expect(asha?.textContent).toBe(
-      'ARAsha RaoNot startedasha.rao@example.orgIT admin, CreatorNo courses',
+      'ARAsha RaoNot startedasha.rao@example.orgAdmin, CreatorNo courses',
     );
   });
 
@@ -138,7 +138,7 @@ describe('the people on a page', () => {
     // The last cell is for the invite menu, which only a person who holds an invite has.
     expect(rest.map((cell) => cell.textContent)).toEqual([
       'No team',
-      'IT admin, CreatorNo team',
+      'Admin, CreatorNo team',
       'No courses',
       'Not started',
       '',
@@ -170,7 +170,7 @@ describe('the people on a page', () => {
   it('does not add learner to a person who holds a role', () => {
     show(people());
     const row = within(table().getByRole('row', { name: /Asha Rao/ }));
-    expect(row.getByText('IT admin, Creator')).toBeTruthy();
+    expect(row.getByText('Admin, Creator')).toBeTruthy();
     expect(row.queryByText(/Learner/)).toBeNull();
   });
 
@@ -305,13 +305,18 @@ describe('filtering', () => {
     expect(router.push).toHaveBeenCalledWith('/admin/people?role=manager', NO_SCROLL);
   });
 
-  it('offers everyone and each role the contract has', () => {
+  it('offers everyone and each role a person can be given', () => {
     show(people());
     expect(
       roleChoices()
         .getAllByRole('button', HIDDEN)
         .map((option) => option.textContent),
-    ).toEqual(['All', 'IT admins', 'Admins', 'Creators', 'Managers', 'Auditors', 'Learners']);
+    ).toEqual(['All', 'Admins', 'Creators', 'Managers', 'Learners']);
+  });
+
+  it('still names the auditors when the address asks for them', () => {
+    show(people({ state: { ...FIRST, role: 'auditor' } }));
+    expect(role('Auditors').getAttribute('aria-pressed')).toBe('true');
   });
 
   it('by role from the list a narrow screen shows, too', async () => {

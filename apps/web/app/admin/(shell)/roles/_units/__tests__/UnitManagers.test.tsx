@@ -2,7 +2,7 @@ import type { OrgUnit, Role, UnitRoleHolder } from '@open-lms/contracts';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import type { Viewer } from '../../../people/_person/rules';
@@ -46,7 +46,7 @@ const holder = (id: string, name: string, ...sources: string[]): UnitRoleHolder 
 });
 const GRACE = holder('11111111-1111-4111-8111-111111111106', 'Grace Mbeki', 'manual');
 const FARID = holder('11111111-1111-4111-8111-111111111103', 'Farid Haddad', 'scim');
-const state = (unit: string | null): RolesState => ({ role: 'it_admin', after: null, unit });
+const state = (unit: string | null): RolesState => ({ role: 'admin', after: null, unit });
 const unitView = (...managers: UnitRoleHolder[]): UnitView => ({
   kind: 'unit',
   unit: SALES,
@@ -57,9 +57,9 @@ const viewerWith = (...roles: Role[]): Viewer => {
   const me = personWith(...roles);
   return { id: me.id, permissions: me.permissions };
 };
-const IT_ADMIN = viewerWith('it_admin');
 const ADMIN = viewerWith('admin');
-const show = (view: UnitView | null, viewer: Viewer = IT_ADMIN) =>
+const LESSER: Viewer = lesserAdmin();
+const show = (view: UnitView | null, viewer: Viewer = ADMIN) =>
   renderInTheme(<UnitManagers state={state(view ? UNIT_ID : null)} view={view} viewer={viewer} />);
 /** Types part of a name in the person picker and picks the match. */
 async function pick(name: RegExp, text: string): Promise<void> {
@@ -127,7 +127,7 @@ describe('managers over a unit', () => {
     await click(screen.getByRole('button', { name: /^Remove Grace Mbeki/ }));
     expect(changeUnitRoleAction).toHaveBeenCalledWith(UNIT_ID, GRACE.id, 'remove');
     expect(router.refresh).toHaveBeenCalled();
-    rerender(<UnitManagers state={state(UNIT_ID)} view={unitView()} viewer={IT_ADMIN} />);
+    rerender(<UnitManagers state={state(UNIT_ID)} view={unitView()} viewer={ADMIN} />);
     expect((await screen.findByRole('status')).textContent).toBe(
       'Grace Mbeki is no longer a manager of this unit.',
     );
@@ -202,10 +202,10 @@ describe('managers over a unit', () => {
     ).toBeTruthy();
   });
 
-  it('does not offer an admin a person who may do more than them', async () => {
-    const above = aPerson({ displayName: 'Tomas Berg', roles: [held('it_admin')] });
+  it('does not offer a person who may do more than the viewer', async () => {
+    const above = aPerson({ displayName: 'Tomas Berg', roles: [held('admin')] });
     vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [above], next: null });
-    show(unitView(), ADMIN);
+    show(unitView(), LESSER);
 
     await pick(/Tomas Berg/, 'tom');
 
@@ -215,8 +215,8 @@ describe('managers over a unit', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('offers an IT admin another IT admin', async () => {
-    const peer = aPerson({ displayName: 'Tomas Berg', roles: [held('it_admin')] });
+  it('offers an admin another admin', async () => {
+    const peer = aPerson({ displayName: 'Tomas Berg', roles: [held('admin')] });
     vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [peer], next: null });
     show(unitView());
 

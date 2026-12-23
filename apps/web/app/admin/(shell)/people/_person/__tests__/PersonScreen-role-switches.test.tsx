@@ -51,7 +51,7 @@ describe('the switch of your own last role that manages roles', () => {
     show(myself(held('admin'), held('author')), ADMIN);
 
     expect(describedSwitch('Admin', BLOCK_COPY.own_last_manager)).not.toBeNull();
-    expect(describedSwitch('Admin', 'Can do everything except')).not.toBeNull();
+    expect(describedSwitch('Admin', 'Can do everything in')).not.toBeNull();
     expect(describedSwitch('Creator', BLOCK_COPY.own_last_manager)).toBeNull();
   });
 
@@ -77,6 +77,21 @@ describe('the switch of your own last role that manages roles', () => {
   });
 });
 
+describe('the switch of the auditor role, which nobody is newly given', () => {
+  const ADMIN = viewerWith('admin');
+
+  it('is not there for a person who is no auditor', () => {
+    show(aPerson({ roles: [held('manager')] }), ADMIN);
+    expect(roles().queryByRole('switch', { name: /^Auditor/ })).toBeNull();
+  });
+
+  it('is there for an auditor, to be switched off', () => {
+    show(aPerson({ roles: [held('auditor')] }), ADMIN);
+    expect(roleSwitch('Auditor').disabled).toBe(false);
+    expect(roleSwitch('Auditor').getAttribute('aria-checked')).toBe('true');
+  });
+});
+
 describe('the role switches of a deactivated person', () => {
   const ADMIN = viewerWith('admin');
   const gone = aPerson({ status: 'deactivated', roles: [held('author')] });
@@ -86,8 +101,7 @@ describe('the role switches of a deactivated person', () => {
 
     expect(roleSwitch('Manager').disabled).toBe(true);
     expect(roleSwitch('Admin').disabled).toBe(true);
-    expect(roleSwitch('Auditor').disabled).toBe(true);
-    expect(roles().getAllByText(BLOCK_COPY.deactivated)).toHaveLength(3);
+    expect(roles().getAllByText(BLOCK_COPY.deactivated)).toHaveLength(2);
   });
 
   it('read the reason out with each switch that is off', () => {

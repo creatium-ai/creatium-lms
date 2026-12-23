@@ -31,7 +31,7 @@ export const REASON_COPY: Readonly<Record<Reason, string>> = {
     'You cannot remove your own last role that lets you manage roles. Ask another admin to do it.',
   not_allowed: 'The server did not allow this change.',
   last_it_admin:
-    'This is the last active IT admin. First give the IT admin role to someone else who has signed in.',
+    'This is the last active admin. First give the Admin role to someone else who has signed in.',
   email_taken: 'Another person already uses this email.',
   email_fixed:
     'This person signed in after you opened the page, so their email can no longer be changed.',
