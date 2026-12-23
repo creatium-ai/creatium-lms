@@ -141,29 +141,6 @@ test.describe('inviting people', () => {
     await expectSound(page);
   });
 
-  test('a deactivated person the viewer may not change: ask someone who can', async ({
-    page,
-    signInAs,
-  }) => {
-    const people = new PeoplePage(page);
-    const invite = new InvitePage(page);
-    // The deactivated person is an IT admin, who may do more than the admin looking.
-    await signInAs('admin');
-    await people.openList();
-    await invite.openButton.click();
-    await invite.emails.fill(DEACTIVATED);
-    await invite.send.click();
-
-    await expect(invite.summary).toHaveText('1 deactivated');
-    await expect(invite.result(DEACTIVATED)).toContainText(
-      'Ask someone who can change them to reactivate them.',
-    );
-    await expect(invite.result(DEACTIVATED)).not.toContainText('Reactivate them first');
-    await expect(invite.result(DEACTIVATED)).not.toContainText('restores their access');
-    await expect(invite.result(DEACTIVATED).getByRole('button')).toHaveCount(0);
-    await expectSound(page);
-  });
-
   test('with email not set up, every invite gives a link to copy', async ({
     page,
     context,

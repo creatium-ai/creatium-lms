@@ -55,7 +55,7 @@ const LONG_NAME = `${'Wolfeschlegelsteinhausenbergerdorff'.repeat(4)} ${'Hubert'
 const LONG_EMAIL = `${'a.very.long.mailbox.name.'.repeat(6)}end@${'department.'.repeat(5)}example.org`;
 
 const NAMED: Person[] = [
-  // The only active IT admin, with the role given by hand.
+  // An admin through the role of the first setup, given by hand.
   signedIn('it-admin', [held('author'), held('it_admin')]),
   signedIn('admin', [held('admin'), held('author')]),
   signedIn('manager', [held('manager')]),

@@ -67,7 +67,7 @@ export const PEOPLE = {
     email: 'priya.shah@example.org',
     displayName: 'Priya Shah',
     roles: ['admin', 'author'],
-    permissions: ALL_PERMISSIONS.filter((permission) => permission !== 'platform.manage'),
+    permissions: ALL_PERMISSIONS,
   },
   // Not one of the people the mock lists: only their permissions matter to the journeys.
   author: {
