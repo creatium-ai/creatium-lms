@@ -3,9 +3,9 @@
 **For trials only.** On 24 December 2026 a template with these services and settings ran on a live
 Railway account. It was ready 2 minutes and 24 seconds after **Deploy**, and an invited learner
 finished a SCORM course. It was built from the source, not from the images below, with
-`REQUIRE_ADMIN_MFA=false`. One person creates the template in the
-[dashboard](https://docs.railway.com/templates/create). Everyone who uses its link supplies just the
-first admin's email. For an [existing project](../../docs/deploy.md#railway), generate the secrets
+`REQUIRE_ADMIN_MFA=false`, and named its first admin in the settings instead of on the page below.
+One person creates the template in the [dashboard](https://docs.railway.com/templates/create).
+Everyone who uses its link has nothing to fill in. For an [existing project](../../docs/deploy.md#railway), generate the secrets
 by hand.
 
 ## Create the template once
@@ -20,12 +20,10 @@ by hand.
    and `api` only. Route each to the port shown. Leave all TCP proxies off. Set the
    [health checks](https://docs.railway.com/deployments/healthchecks) below and use restart
    on failure so the API can retry if Postgres starts late.
-4. In each service's **Variables** editor, paste its dotenv block below. Make
-   `BOOTSTRAP_ADMIN_EMAIL` on `api` the only required input without a default. Describe it as
-   “An email address you control for the first LMS admin”. Leave the generators and references
-   intact. Railway fills them in when someone deploys.
-5. Choose **Create Template** and copy the template link. Open it and confirm the only value
-   to enter is the email before sharing it.
+4. In each service's **Variables** editor, paste its dotenv block below. Leave the
+   generators and references intact. Railway fills them in when someone deploys.
+5. Choose **Create Template** and copy the template link. Open it and confirm there is no value
+   to enter before sharing it.
 
 | Service    | Docker image                                 | Network and port             | Volume mount               | Health check                |
 | ---------- | -------------------------------------------- | ---------------------------- | -------------------------- | --------------------------- |
@@ -90,7 +88,7 @@ OIDC_JWKS_URL=http://auth.railway.internal:8080/realms/lms/protocol/openid-conne
 OIDC_AUDIENCE=lms-web
 LMS_WEB_URL=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
 CONNECTOR_SECRETS_KEY=${{secret(43, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")}}=
-BOOTSTRAP_ADMIN_EMAIL=
+FIRST_ADMIN_PAGE=true
 SIGN_IN_ACCOUNTS_URL=http://auth.railway.internal:8080
 SIGN_IN_ACCOUNTS_CLIENT_ID=lms-accounts
 SIGN_IN_ACCOUNTS_CLIENT_SECRET=${{auth.SIGN_IN_ACCOUNTS_CLIENT_SECRET}}
@@ -108,8 +106,6 @@ KC_HOSTNAME=https://${{RAILWAY_PUBLIC_DOMAIN}}
 LMS_WEB_URL=https://${{web.RAILWAY_PUBLIC_DOMAIN}}
 KC_BOOTSTRAP_ADMIN_USERNAME=admin
 KC_BOOTSTRAP_ADMIN_PASSWORD=${{secret(32)}}
-BOOTSTRAP_ADMIN_EMAIL=${{api.BOOTSTRAP_ADMIN_EMAIL}}
-FIRST_ADMIN_PASSWORD=${{secret(32)}}
 SIGN_IN_ACCOUNTS_CLIENT_ID=lms-accounts
 SIGN_IN_ACCOUNTS_CLIENT_SECRET=${{secret(32)}}
 REQUIRE_ADMIN_MFA=${{api.REQUIRE_ADMIN_MFA}}
@@ -145,12 +141,11 @@ with both IPv4 and IPv6. Older environments resolve private names to IPv6 only.
 
 ## Deploy a trial
 
-Open the template link, enter `BOOTSTRAP_ADMIN_EMAIL` and deploy. Wait for
-`LMS invite client applied.` and `First admin account applied.` in the `auth` log.
-Read `FIRST_ADMIN_PASSWORD` in the `auth` variables. Use it with that email at the web
-domain's `/admin` page for the [first sign-in](../../docs/deploy.md#first-sign-in).
-You need an authenticator app. To go without the one-time code, set `REQUIRE_ADMIN_MFA` to `false`
-on `api` before you deploy. `auth` takes it from there.
-After you confirm the IT admin role, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
-from `auth` before removing `BOOTSTRAP_ADMIN_EMAIL` from `api`. Redeploy both and
-[check the installation](../../docs/deploy.md#check-the-installation).
+Open the template link and deploy. When every service is live, open the web domain and
+[create the admin account](../../docs/deploy.md#create-it-in-the-browser) there. Do it right away:
+until then, anyone who finds the address can. You need an authenticator app. To go without the
+one-time code, set `REQUIRE_ADMIN_MFA` to `false` on `api` before you deploy. `auth` takes it from
+there. Then [check the installation](../../docs/deploy.md#check-the-installation).
+
+If the page says the sign-in service did not answer, wait for `LMS invite client applied.` in the
+`auth` log and try again.

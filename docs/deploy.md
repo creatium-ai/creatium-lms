@@ -177,22 +177,15 @@ Dockerfile to get the fix for CVE-2026-127227.
 
 1. [Open the Render deployment](https://render.com/deploy?repo=https://github.com/ProfJim-Inc/open-lms)
    with access to the repository.
-2. Enter the first admin's real email address. It is the only thing Render asks for, as
-   `BOOTSTRAP_ADMIN_EMAIL`. An invalid address stops the API before `auth` can start.
-3. Deploy the Blueprint and wait until every service is live. The services take their public
-   addresses from each other, and Render generates the secrets.
-4. In the Render dashboard, open `auth` > **Environment** and copy `FIRST_ADMIN_PASSWORD`. It works
-   for the first sign-in only.
-5. Open `<web URL>/admin` and follow the [first sign-in](#first-sign-in) with the email address and
-   that password. Have an authenticator app ready on your phone.
-6. Remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL` from `auth`, and `BOOTSTRAP_ADMIN_EMAIL`
-   from `api`. They have done their work: `auth` makes this account once, and a restart does not
-   bring back one you deleted.
-7. [Check the installation](#check-the-installation), including the private `files` bucket.
+2. Deploy the Blueprint. Render asks for no values. The services take their public addresses from
+   each other, and Render generates the secrets.
+3. When every service is live, open the web URL and [create the admin account](#create-it-in-the-browser)
+   there. Do it right away: until then, anyone who finds the address can. Have an authenticator app
+   ready on your phone.
+4. [Check the installation](#check-the-installation), including the private `files` bucket.
 
-If you cannot sign in, look for `First admin account applied.` and `applied LMS_WEB_URL to lms-web`
-in the `auth` log. If the first line is missing, [create the account](#create-the-account) from a
-shell instead.
+If the page says the sign-in service did not answer, look for `LMS invite client applied.` in the
+`auth` log. If you cannot sign in, look for `applied LMS_WEB_URL to lms-web` there.
 
 **Inviting people works at once.** An invite makes the person's
 [sign-in account](#accounts-made-by-an-invite). Email is off until you add the
@@ -210,7 +203,9 @@ too for [forgotten passwords](#forgotten-passwords).
 Redeploy the three services. A later sync of the Blueprint keeps these values. It only sets
 `LMS_WEB_DEFAULT_URL`, which counts while `LMS_WEB_URL` is not set.
 
-**An install from the older Blueprint** keeps its own `OIDC_ISSUER`, which wins over the new
+**An install from an older Blueprint** may still have `BOOTSTRAP_ADMIN_EMAIL` and
+`FIRST_ADMIN_PASSWORD`. The page then stays off. Remove them once your admin has signed in. It also
+keeps its own `OIDC_ISSUER`, which wins over the new
 `KEYCLOAK_PUBLIC_URL`. Render does not ask for anything again.
 
 Schedule [backups](backup.md#take-a-backup) on the private network with PostgreSQL 17
@@ -221,7 +216,7 @@ The [nightly recovery test](../.github/workflows/backup.yml) uses a disposable s
 ## Railway
 
 Follow the [Railway recipe](../deploy/one-click/railway.md) once to create a template in
-the dashboard. To deploy a trial from its link, enter only `BOOTSTRAP_ADMIN_EMAIL`.
+the dashboard. Whoever deploys a trial from its link has nothing to fill in.
 
 **In an existing project**, use the recipe's images, network settings, volumes and variable
 blocks. Keep existing credentials, data paths and private database and Redis URLs. Before
@@ -230,10 +225,9 @@ pasting, replace each `${{secret(32)}}` with the existing value or a fresh resul
 reaches both ends. Adjust service names to match your project. If you set `OIDC_ISSUER`
 on an older install, it still takes precedence over `KEYCLOAK_PUBLIC_URL`.
 
-If the project already has an admin, leave out `BOOTSTRAP_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD`.
-Otherwise, enter the first admin's email on `api`. Start the data services and `files`,
-then `api`, then `auth` and `web`. For a new admin, follow the recipe's
-[first sign-in steps](../deploy/one-click/railway.md#deploy-a-trial).
+Start the data services and `files`, then `api`, then `auth` and `web`. If the project has no admin
+yet, [create the account in the browser](#create-it-in-the-browser). With an admin,
+`FIRST_ADMIN_PAGE` does nothing.
 
 The recipe uses the public domain of `api` for [SCORM and cmi5 courses](#scorm-and-cmi5-courses).
 To email invites, add the [SMTP settings](#email-invites) to `api` after deployment.
@@ -367,6 +361,24 @@ Self-registration is off. The Keycloak `master` administrator manages sign-in. I
 Use the full Keycloak and web URLs, including the scheme. On local Compose these are
 `http://localhost:8080` and `http://localhost:3000`.
 
+### Create it in the browser
+
+Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render and
+Railway installs do. Whoever opens the web address first then gets **Create your admin account** in
+place of sign-in. They choose their own password and go on to setup, so there is nothing to read
+from a log or to remove afterwards.
+
+**Anyone who can reach the address can be first,** so open it as soon as the install is live. The
+page is there only while all of this is true:
+
+- Nobody has been added to the LMS, and setup was never finished.
+- The account it made has no password yet.
+- The API started less than four hours ago. To open the page again, restart the API.
+
+It needs [accounts made by an invite](#accounts-made-by-an-invite), which the one-click installs turn
+on. The address typed counts as verified, as with every way here to create the first admin. If someone
+else got in first, delete the install and deploy it again.
+
 ### Create the account
 
 Only do this for an address you know belongs to the first admin. The command marks it as verified.
@@ -374,8 +386,7 @@ Only do this for an address you know belongs to the first admin. The command mar
 - **Compose:** run `bash scripts/first-admin.sh` from the repository root on the Docker host. It uses
   the address the running API has.
 
-- **[Render](#render), [Railway](#railway), [CapRover](#caprover) and
-  [Coolify and Dokploy](#coolify-and-dokploy)** make the account at the first start. Each section
+- **[CapRover](#caprover) and [Coolify and Dokploy](#coolify-and-dokploy)** make the account at the first start. Each section
   says where to read its password. If that fails, run the command below in a shell of the `auth`
   service, with the address the API has.
 
@@ -409,7 +420,7 @@ With [the one-time code off](#turn-it-off-for-admins), skip the QR code and step
    the API's `GET /me` response). If missing, keep the settings and check
    [two-step sign-in](#two-step-sign-in-for-admins).
 6. Only after that check, remove the first admin settings.
-   - On Render, Railway and CapRover, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
+   - On CapRover, and on a Render or Railway install that has them, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
      from `auth` and redeploy it. Then remove `BOOTSTRAP_ADMIN_EMAIL` from `api` and redeploy it.
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear

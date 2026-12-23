@@ -4,7 +4,7 @@ import { loadMe } from '../../_api/me';
 import { SIGN_IN_PATH } from '../../_auth/session';
 import { ENTRY_COPY } from '../_entry/copy';
 import { SignUp } from '../_entry/SignUp';
-import { entryBrand } from '../_entry/state-screen';
+import { entryBrand, firstAdminScreen } from '../_entry/state-screen';
 import { ADMIN_HOME } from '../_menu/menu';
 import { ADMIN_TITLE } from '../_ui/brand';
 
@@ -15,5 +15,5 @@ export default async function SignUpPage(): Promise<ReactNode> {
   if (kind === 'ok') {
     redirect(ADMIN_HOME);
   }
-  return <SignUp brand={entryBrand()} path={SIGN_IN_PATH} />;
+  return (await firstAdminScreen()) ?? <SignUp brand={entryBrand()} path={SIGN_IN_PATH} />;
 }

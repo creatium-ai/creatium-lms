@@ -11,9 +11,9 @@
 #   files     SeaweedFS S3 file store (private, on a persistent disk, S3 keys required)
 #   cache     Render Key Value (Valkey, private)
 #   lms-db    Render Postgres (private)
-# Render asks for one thing, the first admin's email address. It generates the secrets, and the
-# services take their public addresses from each other. See docs/deploy.md for the first sign-in
-# and for custom domains.
+# Render asks for nothing. It generates the secrets, and the services take their public addresses
+# from each other. Whoever opens the web address first creates the admin account there. See
+# docs/deploy.md for that page and for custom domains.
 
 databases:
   - name: lms-db
@@ -74,10 +74,6 @@ services:
         value: admin
       - key: KC_BOOTSTRAP_ADMIN_PASSWORD
         generateValue: true # read it in the Render dashboard, under auth > Environment
-      - key: BOOTSTRAP_ADMIN_EMAIL # with the password below, makes the first admin's account
-        fromService: { type: web, name: api, envVarKey: BOOTSTRAP_ADMIN_EMAIL }
-      - key: FIRST_ADMIN_PASSWORD # for the first sign-in only; read it here, then remove it
-        generateValue: true
       - key: SIGN_IN_ACCOUNTS_CLIENT_ID # an invite makes the person's sign-in account
         value: lms-accounts
       - key: SIGN_IN_ACCOUNTS_CLIENT_SECRET
@@ -135,8 +131,8 @@ services:
         value: lms-accounts
       - key: SIGN_IN_ACCOUNTS_CLIENT_SECRET
         fromService: { type: web, name: auth, envVarKey: SIGN_IN_ACCOUNTS_CLIENT_SECRET }
-      - key: BOOTSTRAP_ADMIN_EMAIL # the first LMS admin; remove it after they sign in
-        sync: false
+      - key: FIRST_ADMIN_PAGE # the first visitor creates the admin account, once
+        value: 'true'
       - key: LMS_WEB_DEFAULT_URL # invite links start with it, unless LMS_WEB_URL is set
         fromService: { type: web, name: web, envVarKey: RENDER_EXTERNAL_URL }
       - key: CONNECTOR_SECRETS_KEY # encrypts saved AI provider keys; keep a copy of it

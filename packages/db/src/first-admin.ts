@@ -5,7 +5,7 @@ import * as schema from './schema.js';
 import { mappingSource } from './sign-in-groups.js';
 import { type Database } from './sign-in.js';
 
-const { organisations, roleAssignments, users } = schema;
+const { organisations, organisationSetups, roleAssignments, users } = schema;
 
 export interface FirstAdmin {
   email: string;
@@ -148,4 +148,37 @@ export async function bootstrapFirstAdmin(
     await moveRoleTo(tx, holder, first.role);
     return 'granted';
   });
+}
+
+/**
+ * How far an install is with its first admin. `none`: nobody was ever added. `waiting`: only the
+ * person a first admin was made for is there, and they have not signed in. `taken`: anyone else
+ * exists, someone signed in, or setup was finished, so the install is in use.
+ */
+export type FirstAdminStanding =
+  | { kind: 'none' | 'taken' }
+  | { kind: 'waiting'; personId: string; organisationId: string; email: string };
+
+/** Says `taken` in every case of doubt: `none` and `waiting` let a stranger become the admin. */
+export async function firstAdminStanding(db: Database): Promise<FirstAdminStanding> {
+  const [done] = await db
+    .select({ id: organisationSetups.organisationId })
+    .from(organisationSetups)
+    .where(ne(organisationSetups.organisationId, SAMPLE_ORGANISATION_ID))
+    .limit(1);
+  const people = await db
+    .select()
+    .from(users)
+    .where(ne(users.organisationId, SAMPLE_ORGANISATION_ID))
+    .limit(2);
+  if (done || people.length > 1) {
+    return { kind: 'taken' };
+  }
+  if (people.length === 0) {
+    return { kind: 'none' };
+  }
+  const [{ id, organisationId, email, source, externalId, status }] = people;
+  return source === BOOTSTRAP_SOURCE && externalId === null && status === 'invited'
+    ? { kind: 'waiting', personId: id, organisationId, email }
+    : { kind: 'taken' };
 }

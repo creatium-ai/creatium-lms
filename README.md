@@ -18,8 +18,8 @@ The button sets up a trial on Render. Read [the Render steps](docs/deploy.md#ren
 - One-click installs are for trials only. [Render](docs/deploy.md#render) uses
   [render.yaml](render.yaml), [Railway](docs/deploy.md#railway) uses a dashboard template,
   [CapRover](docs/deploy.md#caprover) uses a one-click app, and
-  [Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) take one file with ready images. Each
-  needs only the first admin's email. No template has been tested live yet.
+  [Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) take one file with ready images.
+  Render and Railway ask for nothing. The others need only the first admin's email.
 
 ## Run it on one server (development setup)
 
