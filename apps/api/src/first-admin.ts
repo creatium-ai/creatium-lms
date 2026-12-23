@@ -34,9 +34,9 @@ const OUTCOME: Record<FirstAdminResult, { level: 'info' | 'error'; msg: string }
 };
 
 /**
- * BOOTSTRAP_ADMIN_EMAIL names the person who sets the install up. They become an admin (`it_admin`) and get
- * in once the identity provider confirms that email. Only a signed-in, active `it_admin` with a
- * direct grant stops recovery. Remove the setting after setup.
+ * BOOTSTRAP_ADMIN_EMAIL names the person who sets the install up. They become an admin (the role
+ * `it_admin`) and get in once the identity provider confirms that email. Only a signed-in, active
+ * `it_admin` with a direct grant stops recovery. Remove the setting after setup.
  */
 export async function ensureFirstAdmin(db: Database, env: Env, log: Log): Promise<void> {
   const email = env[SETTING]?.trim();
