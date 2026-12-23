@@ -133,6 +133,14 @@ async function anotherOrganisation(): Promise<string> {
   const told = await seedEnrolment(t.db, org);
   await seedCmi5Package(t.db, org, told.courseId);
   await launchCmi5(t.db, told);
+  const [attempt] = await t.db
+    .select({ id: schema.attempts.id })
+    .from(schema.attempts)
+    .where(eq(schema.attempts.organisationId, org))
+    .limit(1);
+  await t.db
+    .insert(schema.launchResults)
+    .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
   const [divided] = await t.db
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course of modules' })
@@ -365,6 +373,8 @@ describe('loading', () => {
       job_roles: counts['job roles'],
       // None, as for attempts: it notes when someone last learned.
       learner_activity: 0,
+      // None, as for attempts.
+      launch_results: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       brand_logos: 0,

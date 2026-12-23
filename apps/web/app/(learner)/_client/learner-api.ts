@@ -1,10 +1,13 @@
 import {
   AttemptProgress,
   ConnectorSignIn,
+  ContextLaunchResponse,
   FinishedSignIn,
+  type FinishSignInBody,
   ItemLaunchResponse,
   LaunchResponse,
-  type FinishSignInBody,
+  type LaunchResultBody,
+  LaunchResultResponse,
   MyName,
   Playback,
   type ProgressReportBody,
@@ -150,6 +153,27 @@ export const confirmFinished = (attemptId: string): Promise<ClientResult<Attempt
     method: 'POST',
     path: `/me/attempts/${attemptId}/complete`,
     shape: AttemptProgress,
+  });
+
+/** Opens a coach or roleplay: its address, and my signed context for it. */
+export const launchPractice = (courseId: string): Promise<ClientResult<ContextLaunchResponse>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: `/me/courses/${courseId}/context-launch`,
+    shape: ContextLaunchResponse,
+  });
+
+/** The session of that launch is over. It still arrives when the page is being left. */
+export const sendLaunchResult = (
+  launchId: string,
+  body: LaunchResultBody,
+): Promise<ClientResult<LaunchResultResponse>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: `/me/launches/${launchId}/result`,
+    body,
+    shape: LaunchResultResponse,
+    keepalive: true,
   });
 
 export const startSignIn = (provider: string): Promise<ClientResult<ConnectorSignIn>> =>

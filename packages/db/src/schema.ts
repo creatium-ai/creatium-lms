@@ -17,6 +17,7 @@ export * from './schema/skills.js';
 export * from './schema/learner-profiles.js';
 export * from './schema/context.js';
 export * from './schema/attempts.js';
+export * from './schema/launch-results.js';
 export * from './schema/scorm.js';
 export * from './schema/cmi5.js';
 export * from './schema/videos.js';

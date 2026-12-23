@@ -33,6 +33,7 @@ import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js'
 import { registerGroupRoutes } from './routes/groups.js';
 import { registerInviteRoutes } from './routes/invites.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
+import { registerLaunchResultRoute } from './routes/launch-result.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMeRoutes } from './routes/me.js';
@@ -156,6 +157,7 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
     key: launchKey,
     installMode: options.contextInstallMode,
   });
+  registerLaunchResultRoute(api, databaseOf(options));
 }
 
 /** The connector routes exist only while connectors are on. */

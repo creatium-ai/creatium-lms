@@ -48,9 +48,13 @@ summary for its agent, and runs exactly as today when anything is missing or wro
 5. The agent worker appends a `<learner_context>` block to the system prompt, in code, when
    `lms_context` is present. Without it the prompt is byte-identical to today. Authored coach and
    roleplay prompts are never edited.
-6. At the end, the iframe's existing browser messages (`coach:session-ended` with the skill
-   report, or the roleplay's completion message) reach the course page, which forwards the
-   result to the LMS result endpoint with the launch's id (the packet's `attemptId`).
+6. At the end, the iframe's existing browser messages reach the course page. A coach sends
+   `coach:session-ended` (its session id and status, no score), then
+   `coach:assessments-skill-report` once the report is ready. A roleplay sends
+   `creatium:roleplay:evaluation_ready` or `rubric_evaluation_results`, and
+   `creatium:roleplay:completed`. The page forwards the end and the score to the LMS result
+   endpoint with the launch's id (the packet's `attemptId`). See
+   [The result route](#the-result-route).
 7. The LMS records the result as practice, on the attempt that launch belongs to. Only assessments (module 6) change
    skill levels.
 
@@ -151,9 +155,8 @@ only: no person id is read from the request.
 | `launchUrl`    | What the course page opens in its iframe. It never carries the packet.                                           |
 | `signedPacket` | The compact JWS, or `null` when no packet could be built or signed (the item still opens)                        |
 
-- **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/me/launches/<launchId>/result`. That
-  endpoint is not built yet, and nothing posts to it this round: results come back through the
-  browser.
+- **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/me/launches/<launchId>/result`. The course
+  page posts there for the signed-in learner; no other server can yet.
 
 ### When it still opens, and when it refuses
 
@@ -215,6 +218,34 @@ the `kid`. It is now `<id>.<thumbprint>`, so the same key gets a new `kid` on up
 upgrade as a rotation: save the published entry first (its `kid` is the bare id), list it in
 `CONTEXT_LAUNCH_PREVIOUS_PUBLIC_KEYS` for 1 h 15 min, then remove it. The same key may be
 published under both ids.
+
+## The result route
+
+`POST /me/launches/:launchId/result` (`apps/api/src/routes/launch-result.ts`), access
+`signed-in`, registered together with the launch route. Body: `{ "score"?: 0..1 }`. To call it is
+to say that the session is over. It answers the attempt, the stored score and when it was
+recorded.
+
+- It completes the course (`on_result`), and keeps the day it was first completed.
+- That a coach course is finished is taken on trust, like "I have finished" on a web page: the
+  learner's own browser says so, and the server cannot check it.
+- Every session is kept: one row per launch in `launch_results`, with its score or null.
+- The end and the score arrive apart, so a launch may be reported again. The first score stays.
+- Only the latest launch of a course counts. A result under an earlier one, or under someone
+  else's, answers 404 `not_found` and stores nothing.
+- The score came through the learner's browser, so a learner could make one up. It is practice:
+  it never changes a skill level, and must not be shown as a grade.
+- One line is logged, `launch result recorded`, with ids and whether there was a score.
+
+### What the course page does
+
+`apps/web/app/(learner)/_practice/`: it opens the launch address in a sandboxed iframe that may
+use the microphone and camera, and hears only that frame, on that origin. It sends the packet each
+time the frame says it is ready, addressed to that origin. It sends no name or email, so a coach
+asks for one. An address on the LMS's own origin is never framed.
+
+A coach's average skill score is out of 10. A roleplay's score is out of the `maxScore` it
+sends, or 5 when it sends none.
 
 ## Verifier rules (the coach server and the roleplay server)
 
@@ -290,7 +321,7 @@ One info line per event, with ids only: never names, skills, record titles, URLs
 | open-lms                      | `launch issued`           | `launchId`, `attemptId`, `itemId`, `itemKind`, `organisationId`, `signed`, `blocks` |
 | open-lms                      | `launch refused`          | `itemId`, `organisationId`, `reason`                                                |
 | open-lms                      | `launch context failed`   | `launchId`, `attemptId`, `itemId`, `organisationId`, `step`, `error` (error level)  |
-| open-lms                      | `launch result recorded`  | `launchId`, `attemptId`, `itemId`, `status`, score present y/n (not built yet)      |
+| open-lms                      | `launch result recorded`  | `launchId`, `attemptId`, `itemId`, `organisationId`, `scored` (yes or no)           |
 | coach server, roleplay server | `lms packet accepted`     | `attemptId`, `sessionId` (or `agentId`), `blocks`                                   |
 | coach server, roleplay server | `lms packet rejected`     | `sessionId` (or `agentId`), `reason`, `iss` host                                    |
 | agent worker                  | `learner context applied` | session or room id, `blocks` (keys present)                                         |
@@ -382,8 +413,6 @@ of the attempt row.
 
 ## Not in this work
 
-- The result endpoint (`launch result recorded`), and the course page that calls the launch
-  route: both come next.
 - Server-to-server posting of results to `resultUrl`: results come back through the browser
   this round.
 - Course-level packets: a packet is built per item launch only.

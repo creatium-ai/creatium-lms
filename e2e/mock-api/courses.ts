@@ -185,7 +185,7 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     published: true,
     ownWindow: true,
   },
-  // A coach runs on its own server, and the learner's pages have no player for it yet.
+  // A coach runs on its own server; this one is the mock's (see coach.ts).
   feedback: {
     id: COURSE_IDS.feedback,
     title: 'Giving feedback',
