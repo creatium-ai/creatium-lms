@@ -3,7 +3,7 @@
 import { PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPlace } from '../../../../_ui/settings';
 import { INTRO } from '../_copy/screen';
 import type { SignInView } from '../_state/load';
 import { MappingsCard } from './MappingsCard';
@@ -22,7 +22,7 @@ export function SignInScreen({ title, view }: SignInScreenProps): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current="sign-in" />}
+        breadcrumbs={<SettingsPlace current="sign-in" />}
         title={title}
         description={INTRO}
       />

@@ -3,7 +3,7 @@ import type { McpSettings } from '@open-lms/contracts';
 import { PageHeader } from '@open-lms/maker-ui';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import type { ListProblem } from '../../../_list/problem';
-import { SettingsTabs } from '../../../_ui/settings';
+import { SettingsPlace } from '../../../_ui/settings';
 import { PageStack } from '../../../_ui/parts';
 import type { ShellEntry } from '../../../_ui/shell-model';
 import { Controls } from './Controls';
@@ -16,7 +16,7 @@ export function Screen({ entry, view }: { entry: ShellEntry; view: View }) {
       <PageHeader
         title={entry.label}
         description={entry.summary}
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        breadcrumbs={<SettingsPlace current={entry.key} />}
         actions={<Guide />}
       />
       {'settings' in view ? (

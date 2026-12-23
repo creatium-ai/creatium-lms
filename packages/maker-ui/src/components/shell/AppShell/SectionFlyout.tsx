@@ -4,6 +4,7 @@ import { CloseIcon } from '../../../icons';
 import { useMotionReduced } from '../../../motion/shared/MotionPreference';
 import { IconButton } from '../../actions';
 import type { ShellNavItem, ShellNavSection } from './AppShell.types';
+import { FlyoutCard, FlyoutPhoto } from './FlyoutCard.styles';
 import { FlyoutHead, FlyoutLink, FlyoutPanel, FlyoutTile } from './NavSection.styles';
 
 export interface SectionFlyoutProps {
@@ -26,22 +27,27 @@ interface DestinationProps {
   onChoose: () => void;
 }
 
-/** v14 `.dest`: tile, name and a one-line description, linking to the page. */
+/** v14 `.dest`: tile, name and a one-line description, linking to the page. With a photo, a card. */
 function Destination({ item, active, linkComponent, onChoose }: DestinationProps): JSX.Element {
   const descriptionId = useId();
   const onClick = (event: MouseEvent<HTMLElement>): void => {
     item.onClick?.(event);
     onChoose();
   };
+  const Root = item.image ? FlyoutCard : FlyoutLink;
   return (
-    <FlyoutLink
+    <Root
       as={linkComponent}
       href={item.href}
       aria-current={active ? 'page' : undefined}
       aria-describedby={item.description ? descriptionId : undefined}
       onClick={onClick}
     >
-      <FlyoutTile aria-hidden="true">{item.icon}</FlyoutTile>
+      {item.image ? (
+        <FlyoutPhoto src={item.image} alt="" />
+      ) : (
+        <FlyoutTile aria-hidden="true">{item.icon}</FlyoutTile>
+      )}
       <span>
         <b>{item.label}</b>
         {item.description ? (
@@ -50,7 +56,7 @@ function Destination({ item, active, linkComponent, onChoose }: DestinationProps
           </small>
         ) : null}
       </span>
-    </FlyoutLink>
+    </Root>
   );
 }
 
@@ -71,6 +77,7 @@ export function SectionFlyout(props: SectionFlyoutProps): JSX.Element {
       aria-labelledby={headingId}
       data-section-flyout=""
       data-motion={reduced ? 'reduced' : undefined}
+      data-cards={section.items.some((item) => item.image) || undefined}
     >
       <FlyoutHead>
         <h2 id={headingId}>{section.label}</h2>

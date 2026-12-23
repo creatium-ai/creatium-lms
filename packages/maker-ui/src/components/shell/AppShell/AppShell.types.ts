@@ -24,6 +24,8 @@ export interface ShellNavItem {
   onClick?: (event: MouseEvent<HTMLElement>) => void;
   /** One line under the label, shown in a section flyout. */
   description?: string;
+  /** URL of a square photo that stands for the page, decorative. The flyout draws a card with it. */
+  image?: string;
 }
 
 /** A section of pages: a flyout beside the rail, a list under its row elsewhere. */

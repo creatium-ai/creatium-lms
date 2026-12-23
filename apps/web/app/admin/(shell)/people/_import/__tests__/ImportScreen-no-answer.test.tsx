@@ -151,7 +151,7 @@ describe('an import whose answer never comes', () => {
   it('asks before the page is left while it looks, and no longer once it knows', async () => {
     await lost();
     vi.mocked(sendCheck).mockResolvedValue(answers(SAVED));
-    const people = () => screen.getByRole('link', { name: 'People' });
+    const people = () => screen.getByRole('link', { name: 'Members' });
     fireEvent.click(people());
     const question = screen.getByRole('alertdialog', { name: C.LEAVING_UNSURE.title });
     expect(within(question).getByText(C.LEAVING_UNSURE.message)).toBeTruthy();

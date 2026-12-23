@@ -62,7 +62,9 @@ describe('one person', () => {
   it('is named in the page heading, with a way back to the list', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Farid Haddad');
-    expect(screen.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
+    expect(screen.getByRole('link', { name: 'Members' }).getAttribute('href')).toBe(
+      '/admin/people',
+    );
   });
 
   it('is headed by their email when they have no name', () => {

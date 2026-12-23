@@ -22,10 +22,11 @@ const OPTIONS: ShellOptions = { signOutPath: null, initialLayout: 'rail' };
 const keysOf = (data: ReturnType<typeof shellData>): string[] =>
   data.groups.flatMap((group) => group.entries.map((entry) => entry.key));
 
-const settingsOf = (person: Me) =>
+const sectionOf = (key: string, person: Me) =>
   shellData(person, OPTIONS)
     .groups.flatMap((group) => [...group.entries])
-    .find((entry) => entry.key === 'settings');
+    .find((entry) => entry.key === key);
+const settingsOf = (person: Me) => sectionOf('settings', person);
 
 describe('shellData', () => {
   it('names the person by their display name', () => {
@@ -52,12 +53,9 @@ describe('shellData', () => {
   });
 
   it.each<[Role, string[]]>([
-    [
-      'admin',
-      ['overview', 'people', 'organisation', 'courses', 'analytics', 'roles', 'brand', 'settings'],
-    ],
+    ['admin', ['overview', 'directory', 'courses', 'analytics', 'brand', 'settings']],
     ['author', ['overview', 'courses']],
-    ['manager', ['overview', 'people', 'organisation', 'analytics']],
+    ['manager', ['overview', 'directory', 'analytics']],
   ])('draws the rail of a person who is only %s', (role, expected) => {
     expect(keysOf(shellData(me([role]), OPTIONS))).toEqual(expected);
   });
@@ -67,6 +65,13 @@ describe('shellData', () => {
     ['admin', ['connectors', 'mcp', 'outside-tools', 'sign-in', 'ai', 'ai-coach', 'audit']],
   ])('puts the settings pages %s may open under one rail item, as tabs', (role, expected) => {
     expect(settingsOf(me([role]))?.tabs?.map((tab) => tab.key)).toEqual(expected);
+  });
+
+  it.each<[Role, string[]]>([
+    ['admin', ['people', 'organisation', 'roles']],
+    ['manager', ['people', 'organisation']],
+  ])('puts the pages about people %s may open under People', (role, expected) => {
+    expect(sectionOf('directory', me([role]))?.tabs?.map((tab) => tab.key)).toEqual(expected);
   });
 
   it('leads from the settings rail item to the first settings page the person may open', () => {

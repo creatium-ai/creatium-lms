@@ -72,6 +72,8 @@ export const GroupList = styled('ul')(({ theme }) => ({
       columnCount: 2,
       columnGap: theme.maker.space.xs,
       '& > li': { breakInside: 'avoid' },
+      // An open section takes the full width, for its own two columns.
+      '& > li:has(> [aria-expanded="true"])': { columnSpan: 'all' },
     },
   },
 }));

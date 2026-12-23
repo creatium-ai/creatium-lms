@@ -1,37 +1,24 @@
 'use client';
 
-import { EmptyState, PageHeader, SegmentedTabs } from '@open-lms/maker-ui';
+import { EmptyState, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { ADMIN_SECTIONS, entryByKey } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
-import { Card, PageStack, ShellLink } from './parts';
-import { useShellMenu } from './shell-menu';
+import { Eyebrow } from './home-styles';
+import { Card, PageStack } from './parts';
 import type { ShellEntry } from './shell-model';
 
-const SETTINGS_KEY = 'settings';
-const SETTINGS_LABEL = 'Settings';
-
-/** The settings pages this person may open, as the design system's link tabs; the open one is marked. */
-export function SettingsTabs({ current }: { current: string }): JSX.Element | null {
-  const tabs = useShellMenu().find((entry) => entry.key === SETTINGS_KEY)?.tabs ?? [];
-  if (tabs.length < 2) {
-    return null;
-  }
-  return (
-    <SegmentedTabs
-      aria-label={SETTINGS_LABEL}
-      items={tabs.map((tab) => ({ value: tab.key, label: tab.label, href: tab.path }))}
-      linkComponent={ShellLink}
-      value={current}
-    />
-  );
+/** Above a settings page's heading: that it is a part of Settings, and which. */
+export function SettingsPlace({ current }: { current: string }): JSX.Element {
+  return <Eyebrow>{`${ADMIN_SECTIONS.settings.label} · ${entryByKey(current).label}`}</Eyebrow>;
 }
 
-/** A settings page whose screen comes in a later change: the tabs, its heading, an empty state. */
+/** A settings page whose screen comes in a later change: its place, its heading, an empty state. */
 export function SettingsPage({ entry }: { entry: ShellEntry }): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        breadcrumbs={<SettingsPlace current={entry.key} />}
         title={entry.label}
         description={entry.summary}
       />

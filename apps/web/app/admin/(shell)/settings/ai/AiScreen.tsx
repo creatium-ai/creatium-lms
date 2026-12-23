@@ -3,7 +3,7 @@
 import { PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { PageStack } from '../../../_ui/parts';
-import { SettingsTabs } from '../../../_ui/settings';
+import { SettingsPlace } from '../../../_ui/settings';
 import * as C from './_provider/copy';
 import { ProviderSection, type AiProviderView } from './_provider/ProviderSection';
 
@@ -12,7 +12,7 @@ export function AiScreen({ provider }: { provider: AiProviderView }): JSX.Elemen
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current="ai" />}
+        breadcrumbs={<SettingsPlace current="ai" />}
         title={C.TITLE}
         description={C.DESCRIPTION}
       />

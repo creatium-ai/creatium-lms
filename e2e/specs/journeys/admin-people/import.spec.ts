@@ -128,7 +128,7 @@ test.describe('importing people from a CSV file', () => {
     await expect(file.main.getByText(/^Working for \d+ seconds?\.$/)).toBeVisible();
     await expectSound(page);
 
-    await file.main.getByRole('link', { name: 'People', exact: true }).click();
+    await file.main.getByRole('link', { name: 'Members', exact: true }).click();
     await expect(file.leaveQuestion).toBeVisible();
     await expectNoA11yViolations(page);
     await file.leaveQuestion.getByRole('button', { name: 'Stay here' }).click();

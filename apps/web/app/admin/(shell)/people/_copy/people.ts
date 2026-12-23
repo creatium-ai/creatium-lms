@@ -7,7 +7,7 @@ import {
 } from '../../../_list/problem';
 
 /** The section, as breadcrumbs and the line over the heading name it. */
-export const PEOPLE_TITLE = 'People';
+export const PEOPLE_TITLE = 'Members';
 export const PEOPLE_HEADING = 'Your people';
 export const PEOPLE_INTRO = 'Everyone in your organisation.';
 export const TEAMS_PEOPLE_INTRO = 'The people in the teams you manage.';

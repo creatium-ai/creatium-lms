@@ -43,7 +43,7 @@ interface PageUnderTest {
 }
 const PAGES: Record<string, PageUnderTest> = {
   overview: { module: overview, title: 'Home' },
-  people: { module: people, title: 'People' },
+  people: { module: people, title: 'Members' },
   organisation: { module: organisation, title: 'Teams', layout: OrganisationLayout },
   courses: { module: courses, title: 'Courses' },
   analytics: { module: analytics, title: 'Analytics' },
@@ -56,7 +56,7 @@ const PAGES: Record<string, PageUnderTest> = {
   audit: { module: audit, title: 'Audit log' },
 };
 const KEYS = Object.keys(PAGES);
-const FULL_RAIL = ['Home', 'People', 'Teams', 'Courses', 'Analytics', 'Roles', 'Brand', 'Settings'];
+const FULL_RAIL = ['Home', 'People', 'Courses', 'Analytics', 'Brand', 'Settings'];
 // These pages have a heading of their own; every other page is headed by its title.
 const HEADINGS: Record<string, string | RegExp> = {
   brand: 'Your logo, your colors',
@@ -98,10 +98,10 @@ async function openedBy(...roles: Role[]): Promise<string[]> {
 async function renderLayout() {
   return renderInTheme(await AdminShellLayout({ children: <h1 data-testid="page">The page</h1> }));
 }
-const menuLinks = () =>
-  within(screen.getByRole('navigation', { name: 'Admin' }))
-    .getAllByRole('link')
-    .map((link) => link.textContent);
+const menuPlaces = () =>
+  [
+    ...screen.getByRole('navigation', { name: 'Admin' }).querySelectorAll('li > a, li > button'),
+  ].map((place) => place.textContent);
 
 beforeEach(() => {
   resetNavigation();
@@ -155,11 +155,11 @@ describe('the shell around the pages', () => {
     ['an IT admin', ['it_admin'], FULL_RAIL],
     ['an admin', ['admin'], FULL_RAIL],
     ['an author', ['author'], ['Home', 'Courses']],
-    ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics']],
+    ['a manager', ['manager'], ['Home', 'People', 'Analytics']],
   ])('lists only what %s can open', async (_name, roles, expected) => {
     answer(signedInAs(...roles));
     await renderLayout();
-    expect(menuLinks()).toEqual(expected);
+    expect(menuPlaces()).toEqual(expected);
   });
 
   it.each<[string, MeResult, string]>([

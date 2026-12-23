@@ -246,7 +246,7 @@ describe('importing', () => {
     await checked();
     vi.mocked(sendImport).mockReturnValue(new Promise(() => undefined));
     fireEvent.click(button(IMPORT));
-    fireEvent.click(screen.getByRole('link', { name: 'People' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Members' }));
     const question = await screen.findByRole('alertdialog', { name: C.LEAVING.title });
     fireEvent.click(within(question).getByRole('button', { name: C.LEAVING.confirmLabel }));
     expect(router.push).toHaveBeenCalledWith('/admin/people');

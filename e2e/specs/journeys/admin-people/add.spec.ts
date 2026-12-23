@@ -82,7 +82,7 @@ test.describe('adding a person', () => {
     });
 
     await test.step('the list has them without a reload', async () => {
-      await people.link('People').click();
+      await people.link('Members').click();
       await expect(people.people.first()).toHaveText(new RegExp(NAME));
     });
   });

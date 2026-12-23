@@ -7,7 +7,7 @@ import { isNavSection } from './shellModel';
 import { GroupBlock, GroupLabel, GroupList, GroupSeparator, NavRoot } from './SideNav.styles';
 
 // From this many places the rail spreads them over its height; a few would stand too far apart.
-const SPREAD_FROM = 6;
+const SPREAD_FROM = 8;
 
 interface NavTargets {
   activeKey?: string;

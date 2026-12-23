@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import type { ListProblem } from '../../../../_list/problem';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPlace } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 
 /** The saved coach could not be read, so there is nothing safe to change. */
@@ -13,7 +13,7 @@ export function AiCoachProblem(props: { entry: ShellEntry; problem: ListProblem 
   const { entry, problem } = props;
   return (
     <PageStack>
-      <PageHeader title={entry.label} breadcrumbs={<SettingsTabs current={entry.key} />} />
+      <PageHeader title={entry.label} breadcrumbs={<SettingsPlace current={entry.key} />} />
       <ProblemCard rows="AI coach settings" clearHref={entry.path} problem={problem} />
     </PageStack>
   );

@@ -94,6 +94,11 @@ export const ScrollFrame = styled('div')({
   flexDirection: 'column',
   minHeight: 0,
   width: '100%',
+  // An open flyout is as tall as the panel, so the panel places it; the arrows wait until it closes.
+  '&:has([data-section-flyout])': {
+    position: 'static',
+    '& > button': { display: 'none' },
+  },
 });
 
 // Nav scrolls inside the panel when the list is taller than the viewport.

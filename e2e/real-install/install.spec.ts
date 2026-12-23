@@ -17,7 +17,7 @@ import * as S from './parts/setup';
 
 const VIDEO = 'Product tour, new';
 const BY_CREATOR = 'Greeting a guest';
-const FULL_MENU = ['Home', 'People', 'Teams', 'Courses', 'Analytics', 'Roles', 'Brand', 'Settings'];
+const FULL_MENU = ['Home', 'People', 'Courses', 'Analytics', 'Brand', 'Settings'];
 
 // One story on one install: each part starts where the last one ended.
 test.describe.configure({ mode: 'serial' });
@@ -215,7 +215,7 @@ test('a manager reads how people are doing, and can change nothing', async () =>
   const people = new PeoplePage(manager);
   await P.signIn(manager, P.MANAGER, '/admin');
   await expect(shell.heading(HOME_HEADING)).toBeVisible();
-  await expect.poll(() => shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics']);
+  await expect.poll(() => shell.menuLabels()).toEqual(['Home', 'People', 'Analytics']);
   await bothSizes(manager, 'manager-home');
   await readAnalytics(manager, C.READING);
   await courses.course(C.READING).first().click();

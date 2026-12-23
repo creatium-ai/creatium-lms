@@ -52,9 +52,9 @@ describe('the groups list', () => {
   it('is the Groups half of the People section', () => {
     show(rows());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your groups');
-    const sections = within(screen.getByRole('tablist', { name: 'People and groups' }));
+    const sections = within(screen.getByRole('tablist', { name: 'Members and groups' }));
     expect(sections.getByRole('tab', { name: 'Groups', selected: true })).toBeTruthy();
-    expect(sections.getByRole('tab', { name: 'People' }).getAttribute('href')).toBe(
+    expect(sections.getByRole('tab', { name: 'Members' }).getAttribute('href')).toBe(
       '/admin/people',
     );
   });

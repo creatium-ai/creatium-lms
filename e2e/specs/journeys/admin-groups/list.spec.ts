@@ -40,7 +40,7 @@ test.describe('the groups list', () => {
       if (!isMobile) {
         return;
       }
-      await expectTouchTarget(groups.tab('People'), 'the people tab');
+      await expectTouchTarget(groups.tab('Members'), 'the members tab');
       await expectTouchTarget(groups.search, 'search');
       await expectTouchTarget(groups.newButton, 'new group');
       await expectTouchTarget(groups.groups.first(), 'a group');

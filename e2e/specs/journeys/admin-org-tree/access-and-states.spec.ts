@@ -23,7 +23,7 @@ test('a manager over one unit sees that part of the tree and cannot change it', 
   await expect(org.rows).toHaveCount(1);
   await expect(org.row('Engineering')).toHaveAttribute('aria-level', '1');
   if (!isMobile) {
-    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics']);
+    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Analytics']);
   }
 
   await org.search.fill('enterprise');

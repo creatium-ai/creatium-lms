@@ -5,7 +5,7 @@ import { EDGE_SIZES, SIZES } from '../../helpers/sizes';
 import { expectTouchTarget } from '../../helpers/targets';
 import { AdminShellPage, HOME_HEADING } from '../../pages/admin-shell-page';
 
-const PLACES = 8;
+const PLACES = 6;
 // A list that scrolls stops on a whole pixel, which can leave a fraction of one hidden.
 const WHOLE = 0.98;
 
@@ -29,14 +29,14 @@ test('the admin shell fits every size', { tag: '@smoke' }, async ({ page, signIn
         await expect(shell.drawer).toBeVisible();
         await expectNoHorizontalOverflow(page);
       }
-      await expect(shell.menu.getByRole('link')).toHaveCount(PLACES);
+      await expect(shell.menuPlaces).toHaveCount(PLACES);
       if (kind === 'rail') {
         // The rail closes up on a low window, so it never has to scroll at these sizes.
-        await expect(shell.menuLink('Settings'), 'no scrolling').toBeInViewport({ ratio: WHOLE });
+        await expect(shell.menuPlace('Settings'), 'no scrolling').toBeInViewport({ ratio: WHOLE });
         await expect(shell.railArrow('down'), 'nothing is hidden below').toHaveCount(0);
         await expect(shell.railArrow('up'), 'nothing is hidden above').toHaveCount(0);
       }
-      const last = shell.menuLink('Settings');
+      const last = shell.menuPlace('Settings');
       // From the first place: focusing a link that already has focus scrolls nothing.
       await shell.menuLink('Home').focus();
       await last.focus();

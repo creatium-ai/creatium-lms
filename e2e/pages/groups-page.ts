@@ -42,9 +42,9 @@ export class GroupsPage {
   }
 
   /** The link to the people list, or to the groups list, above either of them. */
-  tab(name: 'People' | 'Groups'): Locator {
+  tab(name: 'Members' | 'Groups'): Locator {
     return this.main
-      .getByRole('tablist', { name: 'People and groups' })
+      .getByRole('tablist', { name: 'Members and groups' })
       .getByRole('tab', { name, exact: true });
   }
 

@@ -64,7 +64,7 @@ test('an import that is saved but never answered is found out by the page, and m
   await expect(file.main.getByText(/nobody is added twice/)).toBeVisible();
   await expect(file.main.getByText(/was not imported/)).toHaveCount(0);
   await expectSound(page);
-  await file.main.getByRole('link', { name: 'People', exact: true }).click();
+  await file.main.getByRole('link', { name: 'Members', exact: true }).click();
   await expect(file.leaveUnsureQuestion).toBeVisible();
   await file.leaveUnsureQuestion.getByRole('button', { name: 'Stay here' }).click();
   await expect(file.leaveUnsureQuestion).toHaveCount(0);

@@ -10,6 +10,9 @@ export const HOME_HEADING = /^Good (morning|afternoon|evening)(, [^\s@]+)?$/;
 export const ADMIN_SIGN_IN = /^(Run interactive learning that sticks|Sign in to keep learning)$/;
 
 /** Page object for the admin shell: its rail, settings tabs and phone drawer, by role and name. */
+/** The places in the menu that hold pages of their own. */
+type SectionName = 'People' | 'Settings';
+
 export class AdminShellPage {
   constructor(private readonly page: Page) {}
 
@@ -61,17 +64,40 @@ export class AdminShellPage {
     return this.layout('rail').locator(`button[data-direction="${direction}"]`);
   }
 
+  /** Every place in the menu, by order: links, and the buttons that open a section. */
+  get menuPlaces(): Locator {
+    return this.menu.locator('li:not(li li) > :is(a, button)');
+  }
+
+  menuPlace(name: string): Locator {
+    return this.menuPlaces.filter({ hasText: name });
+  }
+
   menuLabels(): Promise<string[]> {
-    return this.menu.getByRole('link').allInnerTexts();
+    return this.menuPlaces.allInnerTexts();
   }
 
   get skipLink(): Locator {
     return this.page.getByRole('link', { name: 'Skip to content' });
   }
 
-  /** The settings pages, as tabs on each of them. */
-  get settingsTabs(): Locator {
-    return this.page.getByRole('tablist', { name: 'Settings' });
+  /** Opens a section's panel beside the rail, or its list of pages in the phone's menu. */
+  sectionButton(name: SectionName): Locator {
+    return this.menu.getByRole('button', { name, exact: true });
+  }
+
+  /** The panel beside the rail: a card for each page of the section the person may open. */
+  sectionPanel(name: SectionName): Locator {
+    return this.page.getByRole('region', { name, exact: true });
+  }
+
+  sectionCard(section: SectionName, page: string): Locator {
+    return this.sectionPanel(section).getByRole('link').filter({ hasText: page });
+  }
+
+  /** Above a settings page's heading: that it is a part of Settings, and which. */
+  settingsPlace(name: string): Locator {
+    return this.main.getByText(`Settings · ${name}`, { exact: true });
   }
 
   accountButton(name: string): Locator {

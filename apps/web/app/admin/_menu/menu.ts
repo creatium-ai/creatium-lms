@@ -17,7 +17,7 @@ export interface AdminMenuEntry {
   permission: Permission | null;
   /** `unit`: a person who holds `permission` over some unit, not only across the organisation, may open it. */
   over?: 'unit';
-  /** Set on a page drawn as a tab under one rail item, such as the settings pages. */
+  /** Set on a page drawn in the panel of one rail item, such as the settings pages. */
   section?: AdminSectionKey;
   /** One line on what the section is for. */
   summary: string;
@@ -31,19 +31,26 @@ export interface AdminMenuGroup {
 
 export const ADMIN_HOME = '/admin';
 
-export type AdminSectionKey = 'settings';
+export type AdminSectionKey = 'directory' | 'settings';
 
-/** A rail item that holds several pages as tabs. It is shown when the person may open one of them. */
+/** A rail item that opens a panel of its pages. It is shown when the person may open one of them. */
 export interface AdminSection {
   key: AdminSectionKey;
   label: string;
-  /** The address its pages sit under. */
-  path: string;
+  /** The address its pages sit under; null when they have addresses of their own. */
+  path: string | null;
   icon: AdminIconName;
   summary: string;
 }
 
 export const ADMIN_SECTIONS: Readonly<Record<AdminSectionKey, AdminSection>> = {
+  directory: {
+    key: 'directory',
+    label: 'People',
+    path: null,
+    icon: 'users',
+    summary: 'Members, teams and roles.',
+  },
   settings: {
     key: 'settings',
     label: 'Settings',
@@ -65,11 +72,12 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
   },
   {
     key: 'people',
-    label: 'People',
+    label: 'Members',
     path: '/admin/people',
     icon: 'users',
     permission: 'people.read',
     over: 'unit',
+    section: 'directory',
     summary: 'Add people, put them in groups, turn accounts on and off.',
   },
   {
@@ -79,6 +87,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     icon: 'orgTree',
     permission: 'people.read',
     over: 'unit',
+    section: 'directory',
     summary: 'The tree of divisions and teams, who is in each and who manages it.',
   },
   {
@@ -104,6 +113,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     path: '/admin/roles',
     icon: 'shieldCheck',
     permission: 'roles.manage',
+    section: 'directory',
     summary: 'Who is an admin, a creator, a manager or an auditor.',
   },
   {

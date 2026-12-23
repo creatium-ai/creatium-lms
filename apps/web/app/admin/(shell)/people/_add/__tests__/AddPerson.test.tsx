@@ -41,7 +41,9 @@ afterEach(cleanup);
 describe('the add page', () => {
   it('is named in its heading, with a way back to the list', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Add a person');
-    expect(screen.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
+    expect(screen.getByRole('link', { name: 'Members' }).getAttribute('href')).toBe(
+      '/admin/people',
+    );
   });
 
   it('says that no invite is sent, where to send one and how sign-in finds the person', () => {

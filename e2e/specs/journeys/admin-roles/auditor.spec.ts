@@ -23,20 +23,14 @@ test.describe('an auditor', () => {
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
     await expect(shell.section('Recent activity').getByRole('listitem').first()).toBeVisible();
     if (!isMobile) {
-      expect(await shell.menuLabels()).toEqual([
-        'Home',
-        'People',
-        'Teams',
-        'Analytics',
-        'Settings',
-      ]);
+      expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Analytics', 'Settings']);
     }
 
-    await test.step('the audit log is their only settings page, so it needs no tabs', async () => {
+    await test.step('the audit log is their only settings page, so the menu leads straight to it', async () => {
       await shell.openShell('/admin/settings');
       await expect(page).toHaveURL(/\/admin\/settings\/audit-log$/);
       await expect(shell.heading('Every change, newest first')).toBeVisible();
-      await expect(shell.settingsTabs).toHaveCount(0);
+      await expect(shell.sectionButton('Settings')).toHaveCount(0);
       await expect(
         shell.main.getByText('Gave a role').filter({ visible: true }).first(),
       ).toBeVisible();
