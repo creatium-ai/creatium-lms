@@ -4,7 +4,7 @@ import { Button, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { AiCoachView } from '../../../../../_api/ai-coach';
 import { PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPlace } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import { Outcome } from '../../../brand/_screen/Outcome';
 import { AiCoachFields, type InstallCoach } from './AiCoachFields';
@@ -25,7 +25,7 @@ export function AiCoachScreen({ entry, current, install }: AiCoachScreenProps): 
       <PageHeader
         title={entry.label}
         description={entry.summary}
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        breadcrumbs={<SettingsPlace current={entry.key} />}
         actions={
           <Button
             disabled={!coach.canSave}

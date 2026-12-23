@@ -4,7 +4,7 @@ import { EmptyState, ExpandIcon, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import { Card, PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPlace } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import { OFF, ROWS } from '../_copy/screen';
 import type { ToolsView } from '../_state/load';
@@ -36,7 +36,7 @@ export function ToolsScreen(props: ToolsScreenProps): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        breadcrumbs={<SettingsPlace current={entry.key} />}
         title={entry.label}
         description={entry.summary}
       />

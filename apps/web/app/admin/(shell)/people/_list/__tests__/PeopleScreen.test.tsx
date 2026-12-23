@@ -152,8 +152,8 @@ describe('the people on a page', () => {
 
   it('is the People half of the section, with the groups one step away', () => {
     show(people());
-    const tabs = within(screen.getByRole('tablist', { name: 'People and groups' }));
-    expect(tabs.getByRole('tab', { name: 'People', selected: true })).toBeTruthy();
+    const tabs = within(screen.getByRole('tablist', { name: 'Members and groups' }));
+    expect(tabs.getByRole('tab', { name: 'Members', selected: true })).toBeTruthy();
     expect(tabs.getByRole('tab', { name: 'Groups' }).getAttribute('href')).toBe(
       '/admin/people/groups',
     );

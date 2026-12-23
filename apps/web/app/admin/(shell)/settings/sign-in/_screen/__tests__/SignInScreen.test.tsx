@@ -2,8 +2,6 @@ import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import { aMapping, aToken } from '../../../../../../../test/sign-in';
-import { ShellMenuProvider } from '../../../../../_ui/shell-menu';
-import type { ShellEntry } from '../../../../../_ui/shell-model';
 import type { SignInView } from '../../_state/load';
 import { SignInScreen } from '../SignInScreen';
 
@@ -13,17 +11,6 @@ vi.mock(
 );
 vi.mock('../../_actions/actions', () => ({}));
 
-const tab = (key: string, label: string, path: string): ShellEntry => ({
-  key,
-  label,
-  path,
-  icon: 'gear',
-  summary: `${label} summary`,
-});
-const TABS = [
-  tab('sign-in', 'Sign-in', '/admin/settings/sign-in'),
-  tab('audit', 'Audit log', '/admin/settings/audit-log'),
-];
 const MAPPINGS: SignInView['mappings'] = {
   roles: ['admin'],
   rows: { kind: 'list', items: [{ ...aMapping(), unitName: null }] },
@@ -36,12 +23,7 @@ const SYNC: SignInView['sync'] = {
 
 function open(parts: Omit<SignInView, 'ways'>) {
   const view = { ways: WAYS, ...parts };
-  const settings = { ...tab('settings', 'Settings', '/admin/settings/sign-in'), tabs: TABS };
-  return renderInTheme(
-    <ShellMenuProvider groups={[{ key: 'administration', label: 'Admin', entries: [settings] }]}>
-      <SignInScreen title="Sign-in" view={view} />
-    </ShellMenuProvider>,
-  );
+  return renderInTheme(<SignInScreen title="Sign-in" view={view} />);
 }
 const cardNames = () =>
   screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
@@ -49,11 +31,10 @@ const cardNames = () =>
 afterEach(cleanup);
 
 describe('the sign-in settings screen', () => {
-  it('is headed by its name, with the settings tabs above and this one marked', () => {
+  it('is headed by its name, with its place in Settings above it', () => {
     open({ mappings: MAPPINGS, sync: SYNC });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign-in');
-    const selected = screen.getAllByRole('tab', { selected: true });
-    expect(selected.map((item) => item.textContent)).toEqual(['Sign-in']);
+    expect(screen.getByText('Settings · Sign-in')).toBeTruthy();
   });
 
   it('draws the three cards for a person who may use them all', () => {

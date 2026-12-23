@@ -23,7 +23,7 @@ export interface ShellEntry {
   path: string;
   icon: AdminIconName;
   summary: string;
-  /** A section's pages, drawn as tabs on each of them; the rail links to the first. */
+  /** A section's pages. The menu opens them as a panel; Home links to the first. */
   tabs?: readonly ShellEntry[];
 }
 
@@ -46,18 +46,32 @@ export const SHELL_LAYOUTS: readonly ShellLayout[] = ['phone', 'rail', 'full'];
 const within = (pathname: string, path: string): boolean =>
   pathname === path || (path !== ADMIN_HOME && pathname.startsWith(`${path}/`));
 
-/** The entry the address belongs to: the longest path it sits under, a section's tabs included. */
-export function activeKeyFor(
+type MenuPlace = ShellPage & { tabs?: readonly ShellPage[] };
+
+/** The one with the longest path that the address sits under. */
+function closestTo<T extends ShellPage>(pathname: string, pages: readonly T[]): T | undefined {
+  return pages
+    .filter((page) => within(pathname, page.path))
+    .sort((a, b) => b.path.length - a.path.length)[0];
+}
+
+/** The entry the address belongs to, a section's pages included. */
+export function activeKeyFor(pathname: string, entries: readonly MenuPlace[]): string | undefined {
+  const pages = entries.flatMap(({ key, path, tabs = [] }) =>
+    [path, ...tabs.map((tab) => tab.path)].map((own) => ({ key, path: own })),
+  );
+  return closestTo(pathname, pages)?.key;
+}
+
+/** The page the address belongs to: inside a section, that page and not the section. */
+export function activePageKeyFor(
   pathname: string,
-  entries: readonly (ShellPage & { tabs?: readonly ShellPage[] })[],
+  entries: readonly MenuPlace[],
 ): string | undefined {
-  const pages = entries.flatMap((entry) => [
-    entry,
-    ...(entry.tabs ?? []).map((tab) => ({ key: entry.key, path: tab.path })),
-  ]);
-  const matches = pages.filter((entry) => within(pathname, entry.path));
-  matches.sort((a, b) => b.path.length - a.path.length);
-  return matches[0]?.key;
+  return closestTo(
+    pathname,
+    entries.flatMap((entry) => entry.tabs ?? [entry]),
+  )?.key;
 }
 
 const YEAR_SECONDS = 31_536_000;

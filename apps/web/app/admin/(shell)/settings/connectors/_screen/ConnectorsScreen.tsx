@@ -7,7 +7,7 @@ import { ProblemCard } from '../../../../_list/ProblemCard';
 import type { ListProblem } from '../../../../_list/problem';
 import { AdminIcon } from '../../../../_ui/AdminIcon';
 import { Card, PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPlace } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import { PickSource } from './PickSource';
 import { Remove } from './Remove';
@@ -61,7 +61,7 @@ interface PageProps extends PartProps {
 const Page = ({ entry, title = entry.label, action, children }: PageProps): JSX.Element => (
   <PageStack>
     <PageHeader
-      breadcrumbs={<SettingsTabs current={entry.key} />}
+      breadcrumbs={<SettingsPlace current={entry.key} />}
       title={title}
       description="Learners only see the sources you add here."
       actions={action}

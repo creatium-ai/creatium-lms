@@ -19,17 +19,17 @@ describe('who sees everyone', () => {
   });
 });
 
-describe('the two halves of the People section', () => {
+describe('the two halves of the Members page', () => {
   it('are both offered to a person who sees everyone', () => {
     renderInTheme(<SectionNav current="people" />);
-    const tabs = within(screen.getByRole('tablist', { name: 'People and groups' }));
+    const tabs = within(screen.getByRole('tablist', { name: 'Members and groups' }));
     expect(
       tabs.getAllByRole('tab').map((tab) => [tab.textContent, tab.getAttribute('href')]),
     ).toEqual([
-      ['People', '/admin/people'],
+      ['Members', '/admin/people'],
       ['Groups', '/admin/people/groups'],
     ]);
-    expect(tabs.getByRole('tab', { selected: true }).textContent).toBe('People');
+    expect(tabs.getByRole('tab', { selected: true }).textContent).toBe('Members');
   });
 
   it('are not drawn for a person who sees only their teams: groups are closed to them', () => {

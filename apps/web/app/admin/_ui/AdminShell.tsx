@@ -1,18 +1,11 @@
 'use client';
 
-import {
-  AppShell,
-  ShellLockup,
-  useShellLayout,
-  type ShellNavGroup,
-  type ShellNavMode,
-} from '@open-lms/maker-ui';
+import { AppShell, ShellLockup, useShellLayout, type ShellNavMode } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
 import { AccountMenu } from './AccountMenu';
-import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
 import { DrawerAccount } from './DrawerAccount';
 import logoMark from './logo-mark.svg';
@@ -20,29 +13,18 @@ import { ShellLink } from './parts';
 import { ShellMenuProvider } from './shell-menu';
 import {
   activeKeyFor,
+  activePageKeyFor,
   LAYOUT_COOKIE,
   MAIN_ID,
   rememberChoice,
   type ShellData,
-  type ShellGroup,
 } from './shell-model';
+import { toNav } from './shell-nav';
 import makerGround from './maker-ground.webp';
 
 /** A logo of any shape, inside the mark's tile. */
 const OWN_LOGO = { width: 32, height: 32, objectFit: 'contain' } as const;
 const MENU_LABELS = { openMenu: 'Open menu', closeMenu: 'Close menu' };
-
-// One group needs no heading: it would only repeat the menu's own name.
-const toNavGroup = (group: ShellGroup, _index: number, all: readonly unknown[]): ShellNavGroup => ({
-  key: group.key,
-  label: all.length > 1 ? group.label : undefined,
-  items: group.entries.map((entry) => ({
-    key: entry.key,
-    label: entry.label,
-    href: entry.path,
-    icon: <AdminIcon name={entry.icon} size={18} />,
-  })),
-});
 
 /** After a page change, starts keyboard and screen-reader users at the new page's content. */
 function useFocusMainOnNavigate(pathname: string): void {
@@ -112,12 +94,12 @@ export function AdminShell({ data, logo = null, children }: AdminShellProps): JS
   const navMode = useNavMode(data.initialLayout);
   const { person, signOutPath } = data;
   const entries = data.groups.flatMap((group) => [...group.entries]);
-  const activeKey = activeKeyFor(pathname, entries);
-  const section = entries.find((entry) => entry.key === activeKey)?.label;
+  const place = activeKeyFor(pathname, entries);
+  const section = entries.find((entry) => entry.key === place)?.label;
   return (
     <AppShell
-      nav={data.groups.map(toNavGroup)}
-      activeKey={activeKey}
+      nav={toNav(data.groups)}
+      activeKey={activePageKeyFor(pathname, entries)}
       linkComponent={ShellLink}
       brand={<Lockup logo={logo} />}
       phoneTitle={section ?? ADMIN_BAR_NAME}

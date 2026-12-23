@@ -107,9 +107,10 @@ describe('everything served under the admin shell goes through the guard', () =>
     expect(GUARDED_PAGE.test(source) || GUARDED_NOT_FOUND.test(source)).toBe(true);
   });
 
-  it('has one page for each section, at the address its pages sit under', () => {
+  it('has one page for each section with an address, at that address', () => {
     const homes = SECTION_HOMES.map(([, file]) => [sectionOf(file), routeOf(file)]);
-    expect(homes).toEqual(Object.values(ADMIN_SECTIONS).map(({ key, path }) => [key, path]));
+    const addressed = Object.values(ADMIN_SECTIONS).filter((section) => section.path !== null);
+    expect(homes).toEqual(addressed.map(({ key, path }) => [key, path]));
   });
 
   it.each(SECTION_HOMES)('%s takes its title from the guard, for the same section', (_n, file) => {

@@ -52,6 +52,17 @@ const IT_ADMIN: ShellData = {
   initialLayout: 'rail',
 };
 
+const AUDITOR: ShellData = {
+  ...MANAGER,
+  groups: [
+    {
+      key: 'administration',
+      label: 'Administration',
+      entries: [HOME, { ...entry('settings', 'Settings', AUDIT.path), tabs: [AUDIT] }],
+    },
+  ],
+};
+
 function renderShell(data: ShellData, pathname = '/admin') {
   navigation.pathname = pathname;
   return renderInTheme(
@@ -62,6 +73,7 @@ function renderShell(data: ShellData, pathname = '/admin') {
 }
 
 const menu = () => screen.getByRole('navigation', { name: 'Admin' });
+const settings = () => within(menu()).getByRole('button', { name: 'Settings' });
 const linkNames = () =>
   within(menu())
     .getAllByRole('link')
@@ -112,8 +124,37 @@ describe('the menu', () => {
 
   it('marks Settings on each of its pages', () => {
     renderShell(IT_ADMIN, AUDIT.path);
-    const current = menu().querySelectorAll('[aria-current="page"]');
-    expect([...current].map((link) => link.textContent)).toEqual(['Settings']);
+    expect(settings().getAttribute('data-active')).toBe('true');
+  });
+
+  it('opens Settings as a panel of cards, one for each page the person may open', async () => {
+    renderShell(IT_ADMIN, AUDIT.path);
+    await userEvent.click(settings());
+    const cards = within(screen.getByRole('region', { name: 'Settings' })).getAllByRole('link');
+    expect(
+      cards.map((card) => [card.querySelector('b')?.textContent, card.getAttribute('href')]),
+    ).toEqual([
+      ['Connectors', CONNECTORS.path],
+      ['Audit log', AUDIT.path],
+    ]);
+    expect(cards.map((card) => card.querySelector('img')?.getAttribute('src'))).toEqual([
+      '/section-cards/connectors.webp',
+      '/section-cards/audit-log.webp',
+    ]);
+    expect(cards.map((card) => card.getAttribute('aria-current'))).toEqual([null, 'page']);
+  });
+
+  it('links Settings straight to its page when the person may open only one', () => {
+    renderShell(AUDITOR);
+    const link = within(menu()).getByRole('link', { name: 'Settings' });
+    expect(link.getAttribute('href')).toBe(AUDIT.path);
+    expect(within(menu()).queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+
+  it('marks that link on its page', () => {
+    renderShell(AUDITOR, AUDIT.path);
+    const link = within(menu()).getByRole('link', { name: 'Settings' });
+    expect(link.getAttribute('aria-current')).toBe('page');
   });
 
   it('marks nothing on an address no entry owns', () => {
@@ -207,6 +248,17 @@ describe('on a phone', () => {
     expect(drawer.getByText('Daniel Okafor')).toBeTruthy();
     const form = drawer.getByRole('button', { name: 'Sign out' }).closest('form');
     expect([form?.getAttribute('action'), form?.method]).toEqual(['/auth/sign-out', 'post']);
+  });
+
+  it('the open menu lists the settings pages under Settings, each with its photo', async () => {
+    renderShell(IT_ADMIN, AUDIT.path);
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    const drawer = within(screen.getByRole('dialog'));
+    expect(drawer.getByRole('button', { name: 'Settings' }).getAttribute('aria-expanded')).toBe(
+      'true',
+    );
+    const page = drawer.getByRole('link', { name: 'Connectors' });
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('/section-cards/connectors.webp');
   });
 
   it('the open menu has no sign-out while sign-out is not wired', async () => {

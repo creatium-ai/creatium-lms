@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { activeKeyFor, rememberChoice, type ShellEntry } from '../shell-model';
+import { activeKeyFor, activePageKeyFor, rememberChoice, type ShellEntry } from '../shell-model';
 
 const entry = (key: string, path: string): ShellEntry => ({
   key,
@@ -47,6 +47,12 @@ describe('activeKeyFor', () => {
     '/admin/settings/audit-log/7',
   ])('marks the settings item on %s', (pathname) => {
     expect(activeKeyFor(pathname, ENTRIES)).toBe('settings');
+  });
+
+  it('names the page inside a section, for the section to mark', () => {
+    expect(activePageKeyFor('/admin/settings/audit-log/7', ENTRIES)).toBe('audit');
+    expect(activePageKeyFor('/admin/people', ENTRIES)).toBe('people');
+    expect(activePageKeyFor('/admin/nothing-here', ENTRIES)).toBeUndefined();
   });
 
   it('marks nothing on an address no entry owns', () => {

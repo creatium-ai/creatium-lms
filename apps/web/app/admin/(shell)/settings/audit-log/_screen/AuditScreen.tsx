@@ -6,7 +6,7 @@ import { Pager } from '../../../../_list/Pager';
 import { useCleanAddress } from '../../../../_list/paging';
 import { ListStack } from '../../../../_list/styles';
 import { ActionLink, Card, PageStack, VisuallyHidden } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPlace } from '../../../../_ui/settings';
 import * as C from '../_copy/screen';
 import { AUDIT_PATH, auditHref, hasFilters, type AuditState } from '../_state/address';
 import { isWithinWeek, lastWeek } from '../_state/dates';
@@ -101,7 +101,7 @@ function Head({ view }: { view: AuditView }): JSX.Element {
   return (
     <>
       <PageHeader
-        breadcrumbs={<SettingsTabs current="audit" />}
+        breadcrumbs={<SettingsPlace current="audit" />}
         title={
           <>
             {C.TITLE} <S.Stress>{C.TITLE_STRESS}</S.Stress>

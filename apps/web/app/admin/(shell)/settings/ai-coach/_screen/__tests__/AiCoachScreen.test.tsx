@@ -8,7 +8,7 @@ import type { InstallCoach } from '../AiCoachFields';
 import { COPY } from '../copy';
 
 vi.mock('../actions', () => ({ changeCoachAction: vi.fn(), changeCoachPictureAction: vi.fn() }));
-vi.mock('../../../../../_ui/settings', () => ({ SettingsTabs: () => null }));
+vi.mock('../../../../../_ui/settings', () => ({ SettingsPlace: () => null }));
 
 const ENTRY = {
   key: 'ai-coach',
