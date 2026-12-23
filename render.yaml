@@ -1,7 +1,7 @@
 # Render Blueprint, the TRIAL option: one click creates the whole stack, already wired
 # together. The data lives in a Render account, so for production use Docker Compose or Helm
 # on infrastructure you run (docs/deploy.md).
-#   https://render.com/deploy?repo=https://github.com/ProfJim-Inc/open-lms
+#   https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms
 # Spec: https://render.com/docs/blueprint-spec
 #
 # What you get:
