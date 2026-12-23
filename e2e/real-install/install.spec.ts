@@ -127,7 +127,7 @@ test("the learner's own pages add up what the server recorded", async () => {
   await expect(figure('Finished')).toHaveText('2');
   await expect(figure('In progress')).toHaveText('0');
   await bothSizes(learner, 'my-analytics');
-  await learner.goto('/');
+  await learner.goto('/learner');
   await expect(learner.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   await bothSizes(learner, 'my-home');
 });
@@ -253,7 +253,7 @@ test('the admin gives the LMS its own colors, logo and room, and the learner see
     await picture(learner, 'learner-cannot-open-brand');
   });
   await test.step('until then everyone has the standard look', async () => {
-    await learner.goto('/');
+    await learner.goto('/learner');
     await B.expectStandardLook(learner);
   });
   await test.step('the admin changes all three and publishes', async () => {
@@ -263,7 +263,7 @@ test('the admin gives the LMS its own colors, logo and room, and the learner see
     await bothSizes(admin, 'brand-admin-home');
   });
   await test.step('the learner sees them on Home, on My courses and on a course page', async () => {
-    await learner.goto('/');
+    await learner.goto('/learner');
     await B.expectOwnLook(learner);
     await bothSizes(learner, 'brand-learner-home');
     await learner.goto('/courses');
@@ -277,7 +277,7 @@ test('the admin gives the LMS its own colors, logo and room, and the learner see
 
 test('the admin goes back to the standard look, and so does the learner', async () => {
   await B.goBackToStandard(admin);
-  await learner.goto('/');
+  await learner.goto('/learner');
   await B.expectStandardLook(learner);
   await B.openFinishedCourse(learner, C.READING);
   await B.expectStandardLook(learner);
