@@ -360,6 +360,8 @@ bucket if different.
 Use a local Keycloak account for setup. [Connect school sign-in](sign-in-saml.md) later.
 Set `BOOTSTRAP_ADMIN_EMAIL` on the API before starting it. The API grants the LMS
 `it_admin` role to that address at startup and links the account on a verified email match.
+Once an admin of either admin role (`it_admin` or `admin`), given by hand, has signed in and is
+active, the setting does nothing. If no such admin is left, it lets that address in again.
 Self-registration is off. The Keycloak `master` administrator manages sign-in. In the
 `lms` realm, the `lms-admin` role requires a one-time code (OTP). To go without it,
 [turn it off](#turn-it-off-for-admins) before you create the account.
