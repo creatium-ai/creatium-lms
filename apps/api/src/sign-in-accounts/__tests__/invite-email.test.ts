@@ -17,6 +17,34 @@ function setup(on = true) {
   );
   return { ...fake, accounts };
 }
+it.each([
+  ['john.smith+51@example.org', 'John', 'Smith'],
+  ['alex+52@example.org', 'Alex', undefined],
+  ['ana_maría-lopez@example.org', 'Ana', 'María Lopez'],
+  ['123+52@example.org', undefined, undefined],
+] as const)(
+  'sets a default profile only for a new email invite (%s)',
+  async (address, first, last) => {
+    const w = setup();
+    w.next(
+      ok([]),
+      created,
+      ok([{ ...user, username: address, email: address }]),
+      ...empty,
+      ok([role]),
+    );
+    await w.accounts.ensureFor({ ...person, email: address });
+    const body = JSON.parse(w.asked.find((r) => r.url === ADMIN + '/users')!.body!);
+    expect(body).toMatchObject({
+      email: address,
+      username: address,
+      requiredActions: ['UPDATE_PROFILE'],
+    });
+    expect(body.firstName).toBe(first);
+    expect(body.lastName).toBe(last);
+  },
+);
+
 it('only opts in on an explicit true', () => {
   const env = {
     SIGN_IN_ACCOUNTS_URL: SETTINGS.baseUrl,

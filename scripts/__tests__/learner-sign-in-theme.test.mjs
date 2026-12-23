@@ -55,3 +55,16 @@ test('the learner stylesheet version follows its contents and uses the studio ba
     ),
   );
 });
+
+test('the name step loads the same versioned learner assets as the code step', () => {
+  const profile = read(learner + '/../js/profile.js');
+  for (const file of ['learner.css', 'brand.js']) {
+    const hash = createHash('sha256')
+      .update(read(learner + '/' + file))
+      .digest('hex')
+      .slice(0, 8);
+    assert.ok(profile.includes(file + '?v=' + hash));
+  }
+  const version = createHash('sha256').update(profile).digest('hex').slice(0, 8);
+  assert.ok(read(learner + '/../../theme.properties').includes('js/profile.js?v=' + version));
+});

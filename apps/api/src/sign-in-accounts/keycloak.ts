@@ -10,7 +10,7 @@ import { adminCalls, type AdminCall } from './admin-api.js';
 import { AccountsFault } from './fault.js';
 import { type Http } from './http.js';
 import { type AccountSettings } from './settings.js';
-import { onInviteCreated, emailReady } from './invite-email.js';
+import { emailInvite, emailReady } from './invite-email.js';
 import { tokenSource } from './token.js';
 import {
   logFault,
@@ -55,7 +55,7 @@ async function ensure({ call, log }: RoleGiver, person: InvitedPerson, settings:
   const found = await findAccount(call, person.email);
   const outcome = found
     ? 'exists'
-    : await createAccount(call, person.email, onInviteCreated(call, settings, person));
+    : await createAccount(call, person.email, emailInvite(call, settings, person));
   log({ level: 'info', msg: `invite account ${outcome}`, personId: person.personId });
   return found;
 }
