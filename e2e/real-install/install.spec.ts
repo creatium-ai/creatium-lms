@@ -303,16 +303,14 @@ test('an invited admin gets in only with a one-time code', async () => {
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
     await bothSizes(second, 'invited-admin-home');
   });
-  await test.step('they run everything but the platform and the IT admin', async () => {
+  await test.step('they run everything the first admin does, and may change that admin', async () => {
     await expect.poll(() => shell.menuLabels()).toEqual(FULL_MENU);
     await S.expectNoNotice(second);
-    await R.expectRefused(second, ['/admin/setup']);
-    await R.expectRefused(second, ['/admin/settings/mcp']);
     const people = new PeoplePage(second);
     await people.openList();
     await people.person(P.nameOf(P.FIRST_ADMIN)).click();
-    await expect(people.main.getByText(/^This person has permissions you do not/)).toBeVisible();
-    await expect(people.main.getByRole('switch')).toHaveCount(0);
+    await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
+    await expect(people.role('Admin')).toBeEnabled();
     await C.enrol(second, BY_CREATOR, P.LEARNER);
   });
 });

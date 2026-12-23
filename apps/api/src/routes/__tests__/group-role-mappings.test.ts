@@ -140,22 +140,15 @@ describe('administering sign-in group role mappings', () => {
     expect(await audits(body.id)).toHaveLength(1);
   });
 
-  it('protects the IT admin role on both sides of a change, including a path-only change', async () => {
+  it('lets an admin give, change and remove the IT admin role through a group', async () => {
     const as = w.as(admin);
-    const itAdmin = w.as(await w.signedIn(org, 'it_admin'));
-    const high = { groupPath: '/Owners', role: 'it_admin' };
-    await as.post(PATH).send(high).expect(403);
-    const owner = await itAdmin.post(PATH).send(high).expect(201);
-    const path = pathOf(owner.body.id);
-    const other = await as.post(PATH).send(mapping).expect(201);
-    await as.patch(pathOf(other.body.id)).send({ role: 'it_admin' }).expect(403);
-    await as.patch(path).send({ groupPath: '/Anyone' }).expect(403);
-    await as.patch(path).send({ role: 'author' }).expect(403);
-    await as.delete(path).expect(403);
-    expect((await itAdmin.get(path)).body).toEqual(owner.body);
-    expect(await audits(owner.body.id)).toHaveLength(1);
-    await itAdmin.patch(path).send({ groupPath: '/IT' }).expect(200);
-    await itAdmin.delete(path).expect(204);
+    const { body } = await as
+      .post(PATH)
+      .send({ groupPath: '/Owners', role: 'it_admin' })
+      .expect(201);
+    await as.patch(pathOf(body.id)).send({ groupPath: '/IT' }).expect(200);
+    await as.patch(pathOf(body.id)).send({ role: 'author' }).expect(200);
+    await as.delete(pathOf(body.id)).expect(204);
   });
 
   it('cannot use a higher role granted by a concurrent sign-in after this request authenticated', async () => {
@@ -166,7 +159,7 @@ describe('administering sign-in group role mappings', () => {
       ...PERSON,
       id: itAdmin.id,
       organisationId: org,
-      roles: ['admin'],
+      roles: ['manager'],
       permissions: permissionsOf(['admin']),
     };
     const app = createApp({ db: w.db, authenticate: signedInAs(earlier) });

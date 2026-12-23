@@ -2,7 +2,7 @@ import type { Person, Role } from '@open-lms/contracts';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import { changePersonAction } from '../../../people/_actions/actions';
@@ -27,7 +27,7 @@ const viewerWith = (...roles: Role[]): Viewer => {
   return { id: me.id, permissions: me.permissions };
 };
 const ADMIN = viewerWith('admin');
-const IT_ADMIN = viewerWith('it_admin');
+const LESSER: Viewer = lesserAdmin();
 const AUTHOR = aPerson({ roles: [held('author')] });
 const SYNCED = aPerson({
   id: '11111111-1111-4111-8111-111111111102',
@@ -42,7 +42,7 @@ const NEWCOMER = aPerson({
 });
 
 const counts = (author = 2) =>
-  (['it_admin', 'admin', 'author', 'manager', 'auditor'] as const).map((role) => ({
+  (['admin', 'author', 'manager', 'auditor'] as const).map((role) => ({
     role,
     count: role === 'author' ? author : 1,
     more: false,
@@ -107,7 +107,6 @@ describe('the roles page', () => {
       'Manager 1 person',
       'Creator 2 people',
       'Admin 1 person',
-      'IT admin 1 person',
       'Auditor 1 person',
     ]);
   });
@@ -126,7 +125,7 @@ describe('the roles page', () => {
       within(row)
         .getAllByRole('cell', HIDDEN)
         .map((cell) => cell.textContent),
-    ).toEqual(['Add courses', '-No', '-No', 'Yes', 'Yes', 'Yes', '-No']);
+    ).toEqual(['Add courses', '-No', '-No', 'Yes', 'Yes', '-No']);
   });
 
   it('says Read where a role only looks', () => {
@@ -137,7 +136,7 @@ describe('the roles page', () => {
     const said = within(row)
       .getAllByRole('cell', HIDDEN)
       .map((cell) => cell.textContent);
-    expect(said).toEqual(['People, teams and roles', '-No', 'Read', '-No', 'Yes', 'Yes', 'Read']);
+    expect(said).toEqual(['People, teams and roles', '-No', 'Read', '-No', 'Yes', 'Read']);
   });
 
   it('turns round for a narrow page: a closed card per role, with how much it may do', () => {
@@ -147,8 +146,7 @@ describe('the roles page', () => {
       `Learner1,284 people, can do 1 of ${MATRIX.length}`,
       `Manager1 person, can do 3 of ${MATRIX.length}`,
       `Creator2 people, can do 2 of ${MATRIX.length}`,
-      `Admin1 person, can do ${MATRIX.length - 1} of ${MATRIX.length}`,
-      `IT admin1 person, can do ${MATRIX.length} of ${MATRIX.length}`,
+      `Admin1 person, can do ${MATRIX.length} of ${MATRIX.length}`,
       `Auditor1 person, can do 4 of ${MATRIX.length}`,
     ]);
     expect(cards.queryByRole('list')).toBeNull();
@@ -184,7 +182,7 @@ describe('who holds a role', () => {
     show('author', people(AUTHOR));
     await click(screen.getByRole('tab', { name: /^Admin/ }));
     await userEvent.keyboard('{Enter}');
-    expect(router.push).toHaveBeenCalledWith('/admin/roles?role=admin', { scroll: false });
+    expect(router.push).toHaveBeenCalledWith('/admin/roles', { scroll: false });
   });
 
   it('says so when no one holds the role', () => {
@@ -214,13 +212,19 @@ describe('who holds a role', () => {
     });
     show('author', people(AUTHOR));
     await click(screen.getByRole('button', { name: /^Remove the Creator role/ }));
-    expect((await screen.findByRole('alert')).textContent).toContain('last active IT admin');
+    expect((await screen.findByRole('alert')).textContent).toContain('last active admin');
   });
 
-  it('does not offer the IT admin role to an admin', () => {
-    show('it_admin', people(), ADMIN);
-    expect(screen.queryByRole('button', { name: /^Give the IT admin role/ })).toBeNull();
+  it('does not offer the admin role to someone who may do less', () => {
+    show('admin', people(), LESSER);
+    expect(screen.queryByRole('button', { name: /^Give the Admin role/ })).toBeNull();
     expect(screen.getByText(/This role allows more than your own roles do/)).toBeTruthy();
+  });
+
+  it('lists the auditors with Remove, and no way to give the role', () => {
+    show('auditor', people(aPerson({ roles: [held('auditor')] })));
+    expect(screen.getByRole('button', { name: /^Remove the Auditor role/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Give the Auditor role/ })).toBeNull();
   });
 
   it.each([
@@ -279,7 +283,7 @@ describe('giving a role', () => {
       kind: 'done',
       person: { ...NEWCOMER, roles: [held('author')] },
     });
-    show('author', people(AUTHOR), IT_ADMIN);
+    show('author', people(AUTHOR), ADMIN);
     await pick(NEWCOMER);
     const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByText('Give Tomas Berg the Creator role?')).toBeTruthy();
@@ -302,7 +306,7 @@ describe('giving a role', () => {
       person: { ...NEWCOMER, roles: [held('author')] },
       signInCode: { state, serverRole: 'lms-admin' },
     });
-    show('author', people(AUTHOR), IT_ADMIN);
+    show('author', people(AUTHOR), ADMIN);
     await pick(NEWCOMER);
     await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Give role' }));
     expect(await answered(role, /now has the Creator role.*one-time code/)).toBeTruthy();
@@ -310,7 +314,7 @@ describe('giving a role', () => {
 
   it('lets the same person be tried again after a failure', async () => {
     vi.mocked(changePersonAction).mockResolvedValue({ kind: 'failed', requestId: null });
-    show('author', people(AUTHOR), IT_ADMIN);
+    show('author', people(AUTHOR), ADMIN);
     await pick(NEWCOMER);
     await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Give role' }));
     expect(await answered('alert', /./)).toBeTruthy();
@@ -320,14 +324,14 @@ describe('giving a role', () => {
   });
 
   it('sends nothing when the question is cancelled', async () => {
-    show('author', people(AUTHOR), IT_ADMIN);
+    show('author', people(AUTHOR), ADMIN);
     await pick(NEWCOMER);
     await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }));
     expect(changePersonAction).not.toHaveBeenCalled();
   });
 
   it('says at once when the person already has the role', async () => {
-    show('author', people(AUTHOR), IT_ADMIN);
+    show('author', people(AUTHOR), ADMIN);
     await pick(AUTHOR);
     expect((await screen.findByRole('alert')).textContent).toBe(
       'This person already has this role.',
@@ -343,7 +347,7 @@ describe('giving a role', () => {
 
     it('no longer says they have it, and leaves the focus on what was done', async () => {
       vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: removed });
-      show('author', people(AUTHOR), IT_ADMIN);
+      show('author', people(AUTHOR), ADMIN);
       await pick(AUTHOR);
       await remove();
       const said = await answered('status', /no longer has the Creator role/);
@@ -354,7 +358,7 @@ describe('giving a role', () => {
 
     it('lets them be picked again', async () => {
       vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: removed });
-      show('author', people(AUTHOR), IT_ADMIN);
+      show('author', people(AUTHOR), ADMIN);
       await pick(AUTHOR);
       await remove();
       await answered('status', /no longer has/);
@@ -364,7 +368,7 @@ describe('giving a role', () => {
 
     it('clears each time, though the same sentence is said twice', async () => {
       vi.mocked(changePersonAction).mockResolvedValue({ kind: 'done', person: removed });
-      show('author', people(AUTHOR), IT_ADMIN);
+      show('author', people(AUTHOR), ADMIN);
       for (let time = 0; time < 2; time += 1) {
         await pick(AUTHOR);
         await screen.findByText('This person already has this role.');
@@ -379,7 +383,7 @@ describe('giving a role', () => {
       let finish: (result: Awaited<ReturnType<typeof changePersonAction>>) => void = () =>
         undefined;
       vi.mocked(changePersonAction).mockReturnValue(new Promise((resolve) => (finish = resolve)));
-      show('author', people(AUTHOR), IT_ADMIN);
+      show('author', people(AUTHOR), ADMIN);
       await remove();
       await pick(NEWCOMER);
       finish({ kind: 'done', person: removed });
@@ -391,7 +395,7 @@ describe('giving a role', () => {
   });
 
   it('reads that reason out with the field the person was picked in', async () => {
-    show('author', people(AUTHOR), IT_ADMIN);
+    show('author', people(AUTHOR), ADMIN);
     await pick(AUTHOR);
     await screen.findByRole('alert');
     const field = screen.queryByRole('button', {

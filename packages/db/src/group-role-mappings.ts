@@ -123,7 +123,7 @@ function merged(current: GroupRoleMappingRow, changes: Partial<Grant>) {
 const unchanged = (row: GroupRoleMappingRow, next: Grant) =>
   next.role === row.role && next.groupPath === row.groupPath && next.orgUnitId === row.orgUnitId;
 
-// Only an IT admin can withdraw IT admin grants. If they keep theirs, a holder remains.
+// Only an admin can withdraw admin grants. If they keep theirs, an admin remains.
 async function checkWithdrawal(scene: Scene, row: GroupRoleMappingRow) {
   const source = mappingSource(row.id);
   const held = scene.me.roles.find((grant) => grant.role === row.role);

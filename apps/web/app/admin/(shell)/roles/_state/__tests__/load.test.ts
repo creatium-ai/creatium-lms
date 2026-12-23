@@ -65,10 +65,9 @@ describe('loading the roles page', () => {
     );
     const view = await loadRoles(state());
     expect(view.counts.map(({ role, count }) => [role, count])).toEqual([
-      ['it_admin', 0],
-      ['admin', 0],
-      ['author', 2],
       ['manager', 0],
+      ['author', 2],
+      ['admin', 0],
       ['auditor', 0],
     ]);
     expect(view.holders).toMatchObject({ kind: 'people', next: 'next', recovered: false });
@@ -80,7 +79,7 @@ describe('loading the roles page', () => {
   it('says a count is more than one page when the API has more', async () => {
     people.mockResolvedValue(page(100, 'more'));
     const [first] = (await loadRoles(state())).counts;
-    expect(first).toEqual({ role: 'it_admin', count: 100, more: true });
+    expect(first).toEqual({ role: 'manager', count: 100, more: true });
   });
 
   it('leaves a count unknown when it could not be read', async () => {

@@ -4,7 +4,7 @@ import type { Role } from '@open-lms/contracts';
 import { Button, Dialog, Notice, Select, TextField } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { ROLE_LABELS } from '../../../../_menu/access';
-import { describeRole } from '../../../people/_copy/roles';
+import { describeRole, isGiven } from '../../../people/_copy/roles';
 import * as C from '../_copy/mappings';
 import type { MappingRow } from '../_state/load';
 import * as S from './styles';
@@ -27,12 +27,15 @@ export interface MappingFormDialogProps {
 interface FieldsProps {
   form: MappingForm;
   roles: readonly Role[];
+  /** The role to change, which stays a choice also when it is no longer given. */
+  current: Role | null;
   /** The group is not asked for when only the role is changed. */
   withGroup: boolean;
 }
 
-function Fields({ form, roles, withGroup }: FieldsProps): JSX.Element {
-  const options = roles.map((role) => ({
+function Fields({ form, roles, current, withGroup }: FieldsProps): JSX.Element {
+  const choices = roles.filter((role) => isGiven(role) || role === current);
+  const options = choices.map((role) => ({
     value: role,
     label: ROLE_LABELS[role],
     description: describeRole(role),
@@ -96,7 +99,7 @@ export function MappingFormDialog(props: MappingFormDialogProps): JSX.Element {
       }
     >
       <S.Form id={formId} onSubmit={form.submit} noValidate aria-label={copy.title}>
-        <Fields form={form} roles={roles} withGroup={row === null} />
+        <Fields form={form} roles={roles} current={row?.role ?? null} withGroup={row === null} />
       </S.Form>
     </Dialog>
   );

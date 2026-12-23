@@ -12,6 +12,7 @@ import {
   LEARNER,
   LEARNER_ALLOWS,
   roleLabel,
+  rolesShown,
   sourcesNote,
 } from '../_copy/roles';
 import { ActionMessage, placeOf } from './ActionMessage';
@@ -187,15 +188,24 @@ export function RolesSection(props: RolesSectionProps): JSX.Element {
   );
 }
 
+/** Whether the last change was about this role: its answer is said on the role's own row. */
+function isAnswered({ outcome }: PersonChanges, role: Role): boolean {
+  const action = outcome?.action;
+  return (action?.kind === 'give_role' || action?.kind === 'remove_role') && action.role === role;
+}
+
 function ManagedRoles({ person, viewer, changes }: RolesSectionProps): JSX.Element {
   const [asked, setAsked] = useState<{ role: Role | null; open: boolean }>({
     role: null,
     open: false,
   });
+  const roles = rolesShown(
+    (role) => sourcesOf(person, role).length > 0 || isAnswered(changes, role),
+  );
   return (
     <>
       <S.RoleList aria-label="Roles">
-        {ROLES.map((role) => (
+        {roles.map((role) => (
           <RoleRow
             key={role}
             person={person}

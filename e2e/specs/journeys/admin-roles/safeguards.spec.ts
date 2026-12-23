@@ -2,7 +2,6 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
-import { controlOrgTree } from '../../../helpers/org-tree-api';
 import { controlPeople } from '../../../helpers/people-api';
 import type { PeopleControl } from '../../../mock-api/people';
 import { UNITS } from '../../../mock-api/org-tree-data';
@@ -13,7 +12,6 @@ const ROLES_PATH = '/admin/roles';
 const OPERATIONS = `?unit=${UNITS.operations}`;
 const DEACTIVATED = 'This person is deactivated, so they cannot be given this role.';
 const ALREADY_HELD = 'This person already has this role.';
-const ABOVE_YOU = 'This person can do more than you, so you cannot change their roles.';
 const GIVE_MANAGER = 'Make someone a manager of this unit';
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
@@ -98,15 +96,8 @@ test.describe('who is made a manager of a unit', () => {
     await expectRefusedUpFront(page, ALREADY_HELD);
   });
 
-  test('an admin is not offered an IT admin', async ({ page, signInAs }) => {
+  test('an admin makes another admin a manager', async ({ page, signInAs }) => {
     await signInAs('admin');
-    await open(page, OPERATIONS);
-    await pickPerson(page, GIVE_MANAGER, 'asha', 'Asha Rao');
-    await expectRefusedUpFront(page, ABOVE_YOU);
-  });
-
-  test('an IT admin still makes an IT admin a manager', async ({ page, signInAs }) => {
-    await signInAs('it-admin');
     await open(page, OPERATIONS);
     await pickPerson(page, GIVE_MANAGER, 'asha', 'Asha Rao');
     await page.getByRole('alertdialog').getByRole('button', { name: 'Make manager' }).click();
@@ -117,7 +108,6 @@ test.describe('who is made a manager of a unit', () => {
   type Patch = Extract<PeopleControl, { op: 'edit' }>['patch'];
   const MEANWHILE: readonly [string, Patch, string][] = [
     ['deactivated', { status: 'deactivated' }, DEACTIVATED],
-    ['made an IT admin', { roles: [{ role: 'it_admin', sources: ['manual'] }] }, ABOVE_YOU],
   ];
 
   for (const [what, patch, reason] of MEANWHILE) {
@@ -139,25 +129,4 @@ test.describe('who is made a manager of a unit', () => {
       await expect(main(page).getByText(RAW_API_TEXT)).toHaveCount(0);
     });
   }
-
-  test('an admin who removes an IT admin as a manager is refused, with the reason', async ({
-    page,
-    request,
-    signInAs,
-  }) => {
-    const token = await signInAs('admin');
-    await controlOrgTree(request, token, {
-      op: 'manage',
-      unitId: UNITS.operations,
-      personId: PEOPLE['it-admin'].id,
-    });
-    await open(page, OPERATIONS);
-    const managers = units(page).getByRole('list', { name: 'Managers of Operations' });
-    await units(page)
-      .getByRole('button', { name: 'Remove Asha Rao as a manager of Operations' })
-      .click();
-    await expect(units(page).getByRole('alert').filter({ hasText: ABOVE_YOU })).toBeVisible();
-    await expect(managers.getByRole('link', { name: 'Asha Rao' })).toBeVisible();
-    await expect(main(page).getByText(RAW_API_TEXT)).toHaveCount(0);
-  });
 });

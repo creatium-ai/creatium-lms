@@ -185,7 +185,7 @@ describe('group paths in a signed access token', () => {
     expect(await grants()).toEqual([]);
   });
 
-  it('guards deliberate removal of the last admin grants but still follows membership loss', async () => {
+  it('keeps an admin from their own last admin role but still follows membership loss', async () => {
     const organisationId = await seedOrganisation(t.db);
     const sub = crypto.randomUUID();
     const userId = await seedPerson(t.db, organisationId, { externalId: sub, status: 'active' });
@@ -198,13 +198,6 @@ describe('group paths in a signed access token', () => {
     // This mapping is the caller's only way to manage roles.
     await asAdmin().expect(403);
     await t.db.insert(schema.roleAssignments).values({ organisationId, userId, role: 'admin' });
-    // Both IT admins would lose their role together.
-    const other = crypto.randomUUID();
-    await seedPerson(t.db, organisationId, { externalId: other, status: 'active' });
-    const otherToken = await signIn.idp.token({ sub: other, groups: [groupPath] });
-    await request(app).get('/me').set('authorization', `Bearer ${otherToken}`).expect(200);
-    await request(app).patch(url).set('authorization', auth).send({ role: 'author' }).expect(409);
-    await asAdmin().expect(409);
 
     const withoutGroup = await signIn.idp.token({ sub });
     const me = await request(app)
@@ -212,8 +205,6 @@ describe('group paths in a signed access token', () => {
       .set('authorization', `Bearer ${withoutGroup}`)
       .expect(200);
     expect(me.body.roles).toEqual(['admin']);
-    await request(app).delete(url).set('authorization', `Bearer ${withoutGroup}`).expect(403);
-    await t.db.insert(schema.roleAssignments).values({ organisationId, userId, role: 'it_admin' });
     await asAdmin().expect(204);
   });
 

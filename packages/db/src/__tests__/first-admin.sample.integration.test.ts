@@ -10,9 +10,11 @@ import { linkPersonToSubject } from '../sign-in.js';
 
 // The sample organisation is dated months back, so it is the oldest in any install it is loaded
 // into, and its IT admin is one a developer signs in as.
+const ADMINS = { role: 'it_admin', adminRoles: ['it_admin', 'admin'] };
+
 describe('bootstrapFirstAdmin beside the sample organisation', () => {
   let t: OpenTestDb;
-  const first = { email: 'owner@example.test', organisationName: 'Acme', role: 'it_admin' };
+  const first = { email: 'owner@example.test', organisationName: 'Acme', ...ADMINS };
   const SAMPLE_IT_ADMIN = 'ada.alder@example.test';
 
   beforeEach(async () => {

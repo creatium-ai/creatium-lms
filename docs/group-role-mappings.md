@@ -76,8 +76,8 @@ header limit. Admins still need [local two-step sign-in](sign-in-saml.md#two-ste
 ## Manage mappings
 
 Use an access token with `roles.manage` across the organisation. The account determines the
-organisation. Only an IT admin can create, change or remove an `it_admin` mapping. Keep a
-directly granted IT admin account available in case the provider stops sending groups.
+organisation. Only an admin can create, change or remove an `admin` or `it_admin` mapping. Keep a
+directly granted admin account available in case the provider stops sending groups.
 
 Set `API` to the LMS API base URL and `ADMIN_TOKEN` to the administrator's access token.
 To grant a role across the organisation, omit `orgUnitId` or set it to `null`.
@@ -112,7 +112,8 @@ Keycloak paths need a leading slash and a name in every segment. A parent path d
 match a child path. Unknown groups grant nothing. A group can have multiple mappings.
 Repeating the same path, role and scope returns 409.
 
-The organisation-wide roles are `author`, `manager`, `auditor`, `admin` and `it_admin`. An
+The organisation-wide roles are `author`, `manager`, `auditor`, `admin` and `it_admin`. The last
+two allow the same, everything, and the admin area shows both as **Admin**. An
 `auditor` reads people, progress and the audit log and changes nothing. Only `manager` can be
 scoped to a unit. It grants `people.read` and `progress.read` within that subtree.
 Move or remove its mapping before deleting the unit.
@@ -135,7 +136,7 @@ and their original timestamps intact.
 
 Editing or deleting a mapping immediately withdraws its previous grants. A replacement takes
 effect on each person's next authenticated request. The API refuses changes that would remove
-your own last role-management permission or leave no active IT admin. Membership loss still
+your own last role-management permission or leave no active admin. Membership loss still
 takes effect when a token omits the group.
 
 The audit log keeps the actor, request ID, mapping ID, group path, role and unit for each

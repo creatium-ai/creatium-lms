@@ -63,7 +63,9 @@ export type MyName = z.infer<typeof MyName>;
 
 /** In a people list's role filter: the people nobody gave a role, across the organisation or over a unit. */
 export const NO_ROLE = 'none';
-export const PEOPLE_ROLE_FILTERS = [...ROLES, NO_ROLE] as const;
+/** The same filter's value for everyone who holds one of `ADMIN_ROLES`. */
+export const ANY_ADMIN = 'any_admin';
+export const PEOPLE_ROLE_FILTERS = [...ROLES, ANY_ADMIN, NO_ROLE] as const;
 export const PeopleRoleFilter = z.enum(PEOPLE_ROLE_FILTERS);
 export type PeopleRoleFilter = z.infer<typeof PeopleRoleFilter>;
 

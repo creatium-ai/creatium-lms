@@ -24,14 +24,16 @@ const LEARNER: RoleWords = {
   can: 'Your courses and your progress will be in one place.',
 };
 
+const ADMIN: RoleWords = {
+  article: 'an',
+  name: 'admin',
+  can: 'You can manage people, teams, courses and platform settings.',
+};
+
 /** Strongest first, as in the contract's `ROLES`: a mail names the first one the person holds. */
 export const ROLE_WORDS: Readonly<Record<Role, RoleWords>> = {
-  it_admin: {
-    article: 'an',
-    name: 'IT admin',
-    can: 'You can manage people, teams, courses and platform settings.',
-  },
-  admin: { article: 'an', name: 'admin', can: 'You can manage people, teams and courses.' },
+  it_admin: ADMIN,
+  admin: ADMIN,
   author: { article: 'a', name: 'creator', can: 'You can create and manage courses.' },
   manager: { article: 'a', name: 'manager', can: 'You can see people and their progress.' },
   auditor: {

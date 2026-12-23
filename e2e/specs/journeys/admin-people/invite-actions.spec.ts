@@ -228,46 +228,6 @@ test.describe('the keyboard focus after an invite action', () => {
   });
 });
 
-test.describe('the invite of someone who may do more than the admin looking', () => {
-  // As another admin would: the person waiting is made an IT admin behind the page's back.
-  const IT_ADMIN = { roles: [{ role: 'it_admin', sources: ['manual'] }] };
-
-  test('has no menu on their row, though the row still says how it stands', async ({
-    page,
-    signInAs,
-    request,
-  }) => {
-    const people = new PeoplePage(page);
-    const invite = new InvitePage(page);
-    const token = await signInAs('admin');
-    await controlPeople(request, token, { op: 'edit', id: INVITE_FIXTURES.sent, patch: IT_ADMIN });
-    await people.openList(WAITING);
-    await expect(people.person(SENT.name)).toBeVisible();
-    await expect(people.results).toContainText('Invited yesterday');
-    await expect(invite.menu(SENT.name)).toHaveCount(0);
-    await expect(invite.menu(MAIL_FAILED.name)).toBeVisible();
-    await expectSound(page);
-  });
-
-  test('has no buttons on their page, and no line that says to send it again', async ({
-    page,
-    signInAs,
-    request,
-  }) => {
-    const people = new PeoplePage(page);
-    const invite = new InvitePage(page);
-    const token = await signInAs('admin');
-    const id = INVITE_FIXTURES.linkOnly;
-    await controlPeople(request, token, { op: 'edit', id, patch: IT_ADMIN });
-    await people.openPerson(id);
-    await expect(invite.card).toContainText('Not emailed');
-    await expect(invite.card).toContainText('so no invite was emailed.');
-    await expect(invite.card.getByRole('button')).toHaveCount(0);
-    await expect(invite.card).not.toContainText('Send the invite again');
-    await expectSound(page);
-  });
-});
-
 test.describe('the invite on a person’s page', () => {
   test('says when it went out and until when its link works, and can be sent again', async ({
     page,

@@ -22,6 +22,7 @@ export function policy(needs: 'people' | 'roles'): PeoplePolicy {
     mayAssign: (actorRoles, role) => within(can([role]), can(actorRoles)),
     canManageRoles: (roles) => can(roles).includes('roles'),
     protectedRole: 'it_admin',
+    keptRoles: ['it_admin'],
   };
 }
 

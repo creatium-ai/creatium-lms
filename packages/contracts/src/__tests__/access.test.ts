@@ -1,17 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { needsCode, PERMISSIONS, permissionsOf, ROLE_PERMISSIONS, ROLES } from '../access.js';
+import {
+  ADMIN_ROLES,
+  needsCode,
+  PERMISSIONS,
+  permissionsOf,
+  ROLE_PERMISSIONS,
+  ROLES,
+} from '../access.js';
 
 describe('permissionsOf', () => {
   it('gives nothing to someone with no roles', () => {
     expect(permissionsOf([])).toEqual([]);
   });
 
-  it('gives an IT admin every permission', () => {
-    expect(permissionsOf(['it_admin'])).toEqual([...PERMISSIONS]);
-  });
-
-  it('gives an admin everything except the platform', () => {
-    expect(permissionsOf(['admin'])).toEqual(PERMISSIONS.filter((p) => p !== 'platform.manage'));
+  it.each(ADMIN_ROLES)('gives an admin every permission, stored as %s', (role) => {
+    expect(permissionsOf([role])).toEqual([...PERMISSIONS]);
   });
 
   it('keeps an author to courses', () => {
@@ -35,10 +38,8 @@ describe('permissionsOf', () => {
     expect(permissionsOf(roles).includes('context.manage')).toBe(may);
   });
 
-  it('keeps the platform to the IT admin', () => {
-    expect(permissionsOf(['admin', 'author', 'manager', 'auditor'])).not.toContain(
-      'platform.manage',
-    );
+  it('keeps the platform to admins', () => {
+    expect(permissionsOf(['author', 'manager', 'auditor'])).not.toContain('platform.manage');
   });
 
   it('adds the roles together without repeats, in the order of the permission list', () => {
@@ -55,6 +56,11 @@ describe('permissionsOf', () => {
 });
 
 describe('the role list', () => {
+  it('names every role that may do everything as an admin role', () => {
+    const everything = ROLES.filter((role) => permissionsOf([role]).length === PERMISSIONS.length);
+    expect(everything).toEqual([...ADMIN_ROLES]);
+  });
+
   it('maps every role, and only to known permissions', () => {
     for (const role of ROLES) {
       expect(ROLE_PERMISSIONS[role].length).toBeGreaterThan(0);

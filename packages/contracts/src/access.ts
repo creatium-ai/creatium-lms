@@ -20,14 +20,22 @@ export const ROLES = ['it_admin', 'admin', 'author', 'manager', 'auditor'] as co
 export const Role = z.enum(ROLES);
 export type Role = z.infer<typeof Role>;
 
-const PLATFORM: Permission = 'platform.manage';
 const PEOPLE_READ = 'people.read' satisfies Permission;
 const PROGRESS_READ = 'progress.read' satisfies Permission;
 const AUDIT_READ = 'audit.read' satisfies Permission;
 
+/**
+ * The two roles that may do everything. The first person of an install holds `it_admin`, everyone
+ * after them is given `admin`, and the pages show both as Admin.
+ */
+export const ADMIN_ROLES = ['it_admin', 'admin'] as const satisfies readonly Role[];
+
+/** Kept by those who hold it, but offered to nobody new: not on a page, and not in a file. */
+export const NO_LONGER_GIVEN = 'auditor' satisfies Role;
+
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   it_admin: PERMISSIONS,
-  admin: PERMISSIONS.filter((permission) => permission !== PLATFORM),
+  admin: PERMISSIONS,
   author: ['courses.manage'],
   manager: [PEOPLE_READ, PROGRESS_READ],
   // Reads and changes nothing: only permissions no route that writes asks for may go here.

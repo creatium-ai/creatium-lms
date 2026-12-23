@@ -348,15 +348,14 @@ describe('PATCH /people/:id', () => {
     expect(await auditAbout(t, stranger)).toEqual([]);
   });
 
-  it('refuses an admin changing the email of an IT admin who has not signed in yet', async () => {
+  it('lets an admin change the email of an IT admin who has not signed in yet', async () => {
     const itAdmin = await invited({ email: 'first-admin@example.test' });
     await giveRoleRow(t, org, itAdmin, 'it_admin', 'bootstrap');
 
     const res = await change(itAdmin, { email: 'mine-now@example.test' });
 
-    expect(res.status).toBe(403);
-    expect(codeOf(res.body)).toBe('forbidden');
-    expect(await personRow(t, itAdmin)).toMatchObject({ email: 'first-admin@example.test' });
+    expect(res.status).toBe(200);
+    expect(await personRow(t, itAdmin)).toMatchObject({ email: 'mine-now@example.test' });
   });
 
   it.each([

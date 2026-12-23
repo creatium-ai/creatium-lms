@@ -20,7 +20,7 @@ SCIM `externalId`.
 
 ## Issue and rotate a token
 
-As an IT admin with `platform.manage`, set `ADMIN_ACCESS_TOKEN` to your usual LMS access token
+As an admin with `platform.manage`, set `ADMIN_ACCESS_TOKEN` to your usual LMS access token
 and call `POST /admin/scim/tokens` on the API. The label is optional. Use a descriptive name
 for the connection.
 
@@ -149,7 +149,7 @@ fields omitted from the response.
 The directory can find existing people and groups in the token's organisation, including
 those added by hand. Look up a person before creating them. A duplicate username, email or
 directory ID returns `409 uniqueness`. A person's email is fixed after their first sign-in.
-The last active IT admin cannot be deactivated.
+The last active admin cannot be deactivated.
 
 When another change holds what a request needs, the answer is `503` with `Retry-After`. Nothing was
 written: send the same request again.

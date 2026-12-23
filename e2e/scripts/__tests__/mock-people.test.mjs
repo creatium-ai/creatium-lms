@@ -75,10 +75,6 @@ test('a person who is not there is not found', () => {
   assert.equal(refusal(deactivatePerson(scene(organisation(), ADMIN), id(99))), 'not_found');
 });
 
-test('an admin cannot change an IT admin', () => {
-  assert.equal(refusal(deactivatePerson(scene(organisation(), ADMIN), IT)), 'above_actor');
-});
-
 test('nobody deactivates themself', () => {
   assert.equal(refusal(deactivatePerson(scene(organisation(), ADMIN), ADMIN)), 'self');
 });
@@ -102,13 +98,6 @@ test('reactivating returns a person who had signed in to active', () => {
   assert.equal(reactivatePerson(scene(people, ADMIN), PLAIN).person.status, 'active');
 });
 
-test('an admin cannot give the IT admin role', () => {
-  assert.equal(
-    refusal(giveRole(roles(organisation(), ADMIN), PLAIN, 'it_admin')),
-    'role_above_actor',
-  );
-});
-
 test('giving a role adds it by hand, once', () => {
   const people = organisation();
   giveRole(roles(people, ADMIN), PLAIN, 'author');
@@ -124,8 +113,7 @@ const TO_DEACTIVATED = [
   [ADMIN, 'admin', 'deactivated'],
   [ADMIN, 'author', 'deactivated'],
   [ADMIN, 'manager', 'deactivated'],
-  // A role above the caller is said first, as the real API does.
-  [ADMIN, 'it_admin', 'role_above_actor'],
+  [ADMIN, 'it_admin', 'deactivated'],
   [MANAGER, 'author', 'not_allowed'],
 ];
 
@@ -148,10 +136,18 @@ test('removing your own last role that manages roles is refused', () => {
   assert.equal(refusal(removeRole(roles(organisation(), ADMIN), ADMIN, 'admin')), 'own_admin_role');
 });
 
-test('the last active IT admin cannot give the role up', () => {
+test('one of the two admin roles can go while the other stays', () => {
+  const people = organisation().filter((one) => one.id !== ADMIN);
+  giveRole(roles(people, IT), IT, 'admin');
+  assert.equal(refusal(removeRole(roles(people, IT), IT, 'it_admin')), 'ok');
+  assert.equal(refusal(removeRole(roles(people, IT), IT, 'admin')), 'own_admin_role');
+});
+
+test('asking for any admin lists whoever holds either admin role, once', () => {
   const people = organisation();
   giveRole(roles(people, IT), IT, 'admin');
-  assert.equal(refusal(removeRole(roles(people, IT), IT, 'it_admin')), 'last_holder');
+  const listed = listPeople(people, { role: 'any_admin', limit: 50 }).items.map(({ id }) => id);
+  assert.deepEqual(listed.sort(), [IT, ADMIN].sort());
 });
 
 test('an IT admin can give the role up when another active one remains', () => {

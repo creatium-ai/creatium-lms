@@ -1,4 +1,9 @@
-import { type FirstAdminBody, type FirstAdminState, type Role } from '@open-lms/contracts';
+import {
+  ADMIN_ROLES,
+  type FirstAdminBody,
+  type FirstAdminState,
+  type Role,
+} from '@open-lms/contracts';
 import { bootstrapFirstAdmin, firstAdminStanding, type Database } from '@open-lms/db';
 import { ApiError } from './errors.js';
 import { type Log } from './http/request-context.js';
@@ -74,7 +79,12 @@ async function grant(
   if ((await asked(firstPassword.stateOf(nobody))) === 'ready') {
     throw notOpen();
   }
-  await bootstrapFirstAdmin(db, { email, organisationName: 'My organisation', role: ROLE });
+  await bootstrapFirstAdmin(db, {
+    email,
+    organisationName: 'My organisation',
+    role: ROLE,
+    adminRoles: ADMIN_ROLES,
+  });
   const standing = await firstAdminStanding(db);
   if (standing.kind !== 'waiting' || standing.email !== email) {
     throw notOpen();

@@ -1,4 +1,4 @@
-import { and, eq, exists, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, eq, exists, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import * as schema from '../schema.js';
 import { type Held } from './change.js';
@@ -7,16 +7,16 @@ import { rolesOf } from './read.js';
 const { organisations, roleAssignments, users } = schema;
 
 // Last-holder checks count mapped grants too, even though they cannot block recovery.
-export const isActiveHolder = (person: Held, role: string): boolean =>
+export const isActiveHolder = (person: Held, kept: readonly string[]): boolean =>
   person.row.status === 'active' &&
   person.row.externalId !== null &&
-  person.roles.some((held) => held.role === role);
+  person.roles.some((held) => kept.includes(held.role));
 
 // A mapping can be withdrawn from every holder at once. Count only independent grants.
 function holdsRole(
   tx: Transaction,
   organisationId: string,
-  role: string,
+  kept: readonly string[],
   withdrawnSource?: string,
 ) {
   return tx
@@ -26,7 +26,7 @@ function holdsRole(
       and(
         eq(roleAssignments.organisationId, organisationId),
         eq(roleAssignments.userId, users.id),
-        eq(roleAssignments.role, role),
+        inArray(roleAssignments.role, [...kept]),
         withdrawnSource === undefined ? undefined : ne(roleAssignments.source, withdrawnSource),
         isNull(roleAssignments.orgUnitId),
       ),
@@ -53,14 +53,15 @@ export async function readRolesAlone(tx: Transaction, person: Held): Promise<Hel
   return { ...person, roles: roles.get(id) ?? [] };
 }
 
+/** Whether nobody else who is active holds one of the kept roles. */
 // Locks the organisation first: else two requests removing different holders each see the other.
 export async function isLastActiveHolder(
   tx: Transaction,
   person: Held,
-  role: string,
+  kept: readonly string[],
   withdrawnSource?: string,
 ): Promise<boolean> {
-  if (!isActiveHolder(person, role)) {
+  if (!isActiveHolder(person, kept)) {
     return false;
   }
   const { organisationId } = person.row;
@@ -74,7 +75,7 @@ export async function isLastActiveHolder(
         ne(users.id, person.row.id),
         eq(users.status, 'active'),
         isNotNull(users.externalId),
-        exists(holdsRole(tx, organisationId, role, withdrawnSource)),
+        exists(holdsRole(tx, organisationId, kept, withdrawnSource)),
       ),
     )
     .limit(1);
