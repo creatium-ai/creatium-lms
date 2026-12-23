@@ -1,0 +1,31 @@
+name: Backup and restore test
+on:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/backup*.sh'
+      - 'scripts/__tests__/backup*.sh'
+      - 'scripts/restore.sh'
+      - 'scripts/__tests__/upgrade-sign-in.py'
+      - 'scripts/__tests__/admin-otp-test.py'
+      - 'deploy/keycloak/**'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'deploy/docker/keycloak-start.sh'
+      - 'deploy/compose/**'
+      - 'packages/db/migrations/**'
+      - '.github/workflows/backup.yml'
+permissions:
+  contents: read
+concurrency:
+  group: backup-restore-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  backup-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - run: shellcheck -x -P scripts scripts/{backup,backup-common,restore}.sh scripts/__tests__/backup-restore-test.sh
+      - run: bash scripts/__tests__/backup-restore-test.sh

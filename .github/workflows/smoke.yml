@@ -1,0 +1,413 @@
+name: Clean-install smoke test
+on:
+  pull_request:
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'deploy/**'
+      - 'scripts/smoke.sh'
+      - 'scripts/__tests__/web-sign-in-test.py'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'scripts/register-mcp-client.mjs'
+      - 'pnpm-lock.yaml'
+      - 'render.yaml'
+      - '.github/workflows/smoke.yml'
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: smoke-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - name: Check Helm, Render and Compose session defaults against the realm
+        shell: bash
+        run: |
+          defaults=$(jq '{
+            LMS_SSO_IDLE_SECONDS: .ssoSessionIdleTimeout,
+            LMS_SSO_MAX_SECONDS: .ssoSessionMaxLifespan,
+            LMS_REMEMBER_ME_IDLE_SECONDS: .ssoSessionIdleTimeoutRememberMe,
+            LMS_REMEMBER_ME_MAX_SECONDS: .ssoSessionMaxLifespanRememberMe,
+            LMS_ACCESS_TOKEN_SECONDS: .accessTokenLifespan,
+            LMS_OFFLINE_IDLE_SECONDS: .offlineSessionIdleTimeout,
+            LMS_OFFLINE_MAX_SECONDS: .offlineSessionMaxLifespan
+          }' deploy/keycloak/lms-realm.json)
+          yq -o=json '.keycloakSession' deploy/helm/open-lms/values.yaml |
+            jq -e --argjson defaults "$defaults" '. == $defaults'
+          yq -o=json '.services' render.yaml |
+            jq -e --argjson defaults "$defaults" '
+              [.[] | {name, settings: ([.envVars[]? | select(.key as $k | $defaults | has($k))] | from_entries)}
+              | select(.settings != {})] == [{name: "auth", settings: ($defaults | map_values(tostring))}]'
+          # Check both the variable name and fallback in each Compose substitution.
+          yq -o=json '.services.keycloak.environment' deploy/compose/docker-compose.yml |
+            jq -e --argjson defaults "$defaults" '
+              with_entries(select(.key | test("^LMS_.*_SECONDS$"))) ==
+              ($defaults | with_entries(.value = ("${" + .key + "-" + (.value | tostring) + "}")))'
+      - name: Check clean install and Keycloak browser flow binding
+        run: bash scripts/smoke.sh
+      - name: Verify session overrides and offline access in Compose and the production image
+        shell: bash
+        working-directory: deploy/compose
+        env:
+          COMPOSE_PROJECT_NAME: open-lms-session-test
+          KEYCLOAK_DB: postgres
+          LMS_SSO_IDLE_SECONDS: '1500'
+          LMS_SSO_MAX_SECONDS: '28800'
+          LMS_REMEMBER_ME_IDLE_SECONDS: '2700'
+          LMS_REMEMBER_ME_MAX_SECONDS: '43200'
+          LMS_ACCESS_TOKEN_SECONDS: '180'
+          LMS_OFFLINE_IDLE_SECONDS: '1200'
+          LMS_OFFLINE_MAX_SECONDS: '21600'
+          LMS_SIGN_IN_TITLE: "Learn {it} at Bo's & Co"
+        run: |
+          export POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          export KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD"
+          cleanup() {
+            docker rm -f session-auth >/dev/null 2>&1 || true
+            docker compose down -v
+          }
+          trap cleanup EXIT
+
+          # Health can go green before the background update has finished.
+          wait_for_apply() {
+            local logs
+            for _ in {1..180}; do
+              logs=$(docker logs "$container" 2>&1)
+              if [[ "$logs" == *'LMS session lengths applied.'* ]]; then return; fi
+              if [[ "$logs" == *'LMS session lengths failed.'* ]] ||
+                 [[ "$(docker inspect --format '{{.State.Running}}' "$container")" != true ]]; then break; fi
+              sleep 3
+            done
+            echo 'Keycloak did not apply session lengths on startup' >&2
+            return 1
+          }
+          get() {
+            docker exec -e KC_CLI_PASSWORD "$container" /opt/keycloak/bin/kcadm.sh get "$@" \
+              --no-config --server http://localhost:8080 --realm master --user admin
+          }
+          check_limits() {
+            get realms/lms | jq -e --argjson offlineIdle "$1" --argjson offlineMax "$2" '
+              .ssoSessionIdleTimeout == 1500 and .ssoSessionMaxLifespan == 28800 and
+              .ssoSessionIdleTimeoutRememberMe == 2700 and .ssoSessionMaxLifespanRememberMe == 43200 and
+              .accessTokenLifespan == 180 and .offlineSessionIdleTimeout == $offlineIdle and
+              .offlineSessionMaxLifespanEnabled == true and .offlineSessionMaxLifespan == $offlineMax and
+              .adminEventsEnabled == true and .adminEventsDetailsEnabled == true and
+              .registrationAllowed == false and .bruteForceProtected == true'
+          }
+          KC_HOSTNAME=https://id.example.test KC_PROXY_HEADERS=xforwarded LMS_WEB_URL=https://web.example.test \
+            docker compose config --format json | jq -e '
+              .services.keycloak.environment.KC_HOSTNAME == "https://id.example.test" and
+              .services.keycloak.environment.KC_PROXY_HEADERS == "xforwarded" and
+              .services.keycloak.environment.LMS_WEB_URL == "https://web.example.test" and
+              .services.api.environment.OIDC_ISSUER == "https://id.example.test/realms/lms"'
+          docker compose up -d --wait --wait-timeout 300 keycloak postgres
+          container=$(docker compose ps -q keycloak)
+          docker compose exec -T postgres psql -X -U lms -d lms -Atc "
+            SELECT to_regclass('public.realm') IS NULL AND
+              (SELECT count(*) FROM keycloak.realm WHERE name IN ('master', 'lms')) = 2 AND
+              (SELECT NOT rolsuper FROM pg_roles WHERE rolname='keycloak') AND
+              (SELECT tableowner = 'keycloak' FROM pg_tables WHERE schemaname='keycloak' AND tablename='realm')" |
+            grep -qx t
+          docker logs "$container" 2>&1 | grep -F 'Profile prod activated'
+          wait_for_apply
+          check_limits 1200 21600
+
+          # The install's own heading on Keycloak's sign-in page, with the usual line under it.
+          for _ in {1..60}; do
+            if docker logs "$container" 2>&1 | grep -qF 'LMS sign-in words applied.'; then break; fi
+            sleep 2
+          done
+          sign_in_page() {
+            curl -fsS -G http://localhost:8080/realms/lms/protocol/openid-connect/auth \
+              -d client_id=lms-web -d response_type=code -d scope=openid -d code_challenge_method=S256 \
+              -d code_challenge=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456 \
+              --data-urlencode redirect_uri=http://localhost:3000/
+          }
+          sign_in_page | python3 -c '
+          import html, sys
+          page = html.unescape(sys.stdin.read())
+          assert "<p>Learn {it} at Bo\u0027s & Co</p><p>Courses, people and results in one place</p>" in page
+          assert "learning that sticks" not in page'
+          # Empty again: the usual heading is back.
+          docker exec -e KC_CLI_PASSWORD -e LMS_SIGN_IN_TITLE= "$container" \
+            bash /opt/keycloak/bin/apply-sign-in-words.sh | grep -Fx 'turned off'
+          sign_in_page | grep -F 'learning that sticks'
+          get admin-events -r lms | jq -e '
+            any(.[]; .operationType == "UPDATE" and .resourceType == "REALM" and
+              (.representation | fromjson | .offlineSessionMaxLifespan == 21600))'
+          get clients -r lms -q clientId=lms-web | jq -e '
+            length == 1 and .[0].clientId == "lms-web" and
+            (.[0].defaultClientScopes | contains(["basic", "profile", "email", "roles"])) and
+            ((.[0].defaultClientScopes + .[0].optionalClientScopes) | index("offline_access") == null)'
+          redirect=$(curl -fsS -G -o /dev/null -w '%{redirect_url}' \
+            http://localhost:8080/realms/lms/protocol/openid-connect/auth \
+            -d client_id=lms-web -d response_type=code -d code_challenge_method=S256 \
+            -d code_challenge=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456 \
+            --data-urlencode redirect_uri=http://localhost:3000/ --data-urlencode 'scope=openid offline_access')
+          [[ "$redirect" == *"error=invalid_scope"* ]]
+
+          # Keycloak refuses a sign-in that asks for a scope its client lacks. Claude adds
+          # offline_access and ChatGPT the OpenID Connect scopes, so ask as each of them does.
+          admin_token=$(curl -fsS http://localhost:8080/realms/master/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=admin-cli -d username=admin \
+            --data-urlencode "password=$KEYCLOAK_ADMIN_PASSWORD" | jq -er '.access_token')
+          register() {
+            OIDC_ISSUER=http://localhost:8080/realms/lms MCP_RESOURCE_URL=https://learn.example.test/mcp \
+              KEYCLOAK_ADMIN_TOKEN="$admin_token" node ../../scripts/register-mcp-client.mjs \
+              --client "$1" --redirect "$2"
+          }
+          asks() {
+            curl -fsS -G -o /dev/null -w '%{redirect_url}' \
+              http://localhost:8080/realms/lms/protocol/openid-connect/auth \
+              -d client_id="$1" -d response_type=code -d prompt=none -d code_challenge_method=S256 \
+              -d code_challenge=abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456 \
+              --data-urlencode "redirect_uri=$2" --data-urlencode "scope=$3"
+          }
+          claude=https://claude.ai/api/mcp/auth_callback
+          chatgpt=https://chatgpt.com/connector_platform_oauth_redirect
+          register lms-claude "$claude"
+          register lms-chatgpt "$chatgpt"
+          # Nobody is signed in, so a request Keycloak accepts comes back as login_required.
+          [[ "$(asks lms-claude "$claude" 'openid mcp:read offline_access')" == "$claude"\?*error=login_required* ]]
+          [[ "$(asks lms-chatgpt "$chatgpt" 'openid email profile mcp:read')" == "$chatgpt"\?*error=login_required* ]]
+          [[ "$(asks lms-claude "$claude" 'openid mcp:read address')" == *error=invalid_scope* ]]
+
+          # Keep the manual path covered independently of automatic startup.
+          docker compose exec -T -e KC_CLI_PASSWORD -e LMS_OFFLINE_MAX_SECONDS=7200 keycloak \
+            bash /opt/keycloak/bin/apply-session-length.sh
+          check_limits 1200 7200
+
+          # Exercise the in-place upgrade command for older Compose containers.
+          docker compose cp ../keycloak/apply-session-length.sh keycloak:/tmp/apply-session-length.sh
+          docker compose exec -T -e KC_CLI_PASSWORD -e LMS_OFFLINE_IDLE_SECONDS=1800 \
+            -e LMS_OFFLINE_MAX_SECONDS=36000 keycloak bash /tmp/apply-session-length.sh
+          check_limits 1800 36000
+
+          # Render/Railway run the bundled entrypoint, with the admin console off.
+          # Reuse the same database to exercise a redeploy that skips realm import.
+          docker compose stop keycloak
+          docker build -t session-auth -f ../docker/keycloak.Dockerfile ../..
+          export DATABASE_URL="postgres://lms:$POSTGRES_PASSWORD@postgres:5432/lms"
+          export KC_BOOTSTRAP_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD"
+          for idle in 1200 900; do
+            container=$(docker run -d --name session-auth --network "${COMPOSE_PROJECT_NAME}_default" \
+              -e DATABASE_URL -e KC_DB_SCHEMA=keycloak -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD \
+              -e RENDER_EXTERNAL_URL=https://auth.example.test -e LMS_SSO_IDLE_SECONDS="$idle" session-auth)
+            wait_for_apply
+            get realms/lms | jq -e --argjson idle "$idle" '
+              .ssoSessionIdleTimeout == $idle and .offlineSessionMaxLifespan == 36000'
+            docker stop --timeout 30 session-auth
+            test "$(docker inspect --format '{{.State.ExitCode}}' session-auth)" != 137
+            docker rm session-auth
+          done
+
+  # Exercise the one-click images and the standalone Helm command too.
+  one-click:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Build the API and production Keycloak
+        run: |
+          docker build -f deploy/docker/api.Dockerfile -t lms-api .
+          docker build -f deploy/docker/keycloak.Dockerfile -t lms-auth .
+      - name: Check the hostname guard, migrations and sign-in across Keycloak restarts
+        shell: bash
+        run: |
+          if output=$(docker run --rm lms-auth 2>&1); then
+            echo 'Keycloak started without a hostname' >&2
+            exit 1
+          fi
+          grep -q 'KC_HOSTNAME' <<<"$output"
+
+          export POSTGRES_PASSWORD DATABASE_URL
+          POSTGRES_PASSWORD=$(openssl rand -hex 16)
+          DATABASE_URL="postgres://lms:$POSTGRES_PASSWORD@127.0.0.1:5432/lms"
+          docker run -d --name db -p 127.0.0.1:5432:5432 -e POSTGRES_USER=lms -e POSTGRES_PASSWORD postgres:17
+          for _ in {1..60}; do
+            if docker exec db pg_isready -h 127.0.0.1 -U lms -d lms; then break; fi
+            sleep 1
+          done
+          docker run --rm --network host -e DATABASE_URL -e DB_EXTRA_SCHEMAS=keycloak lms-api node dist/migrate.js
+          docker exec db psql -U lms -d lms -Atc \
+            "select to_regnamespace('keycloak') is not null and exists(select 1 from drizzle.__drizzle_migrations)" |
+            grep -qx t
+
+          docker run -d --network host --name api -e DATABASE_URL -e OIDC_AUDIENCE=lms-web \
+            -e OIDC_JWKS_URL=http://127.0.0.1:8080/realms/lms/protocol/openid-connect/certs lms-api
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4000/health
+          status() { curl -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer invalid' http://127.0.0.1:4000/me; }
+          test "$(status)" = 503
+
+          export KC_BOOTSTRAP_ADMIN_PASSWORD
+          KC_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          start_auth() {
+            docker run -d --network host --name auth -e DATABASE_URL -e KC_DB_SCHEMA=keycloak \
+              -e KC_WAIT_FOR=127.0.0.1:4000 -e RENDER_EXTERNAL_URL=https://auth.example.test \
+              -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD \
+              -e LMS_WEB_URL="$1" -e LMS_SSO_IDLE_SECONDS=1200 \
+              -e BOOTSTRAP_ADMIN_EMAIL=first@example.test -e FIRST_ADMIN_PASSWORD lms-auth
+          }
+          # The first admin as Keycloak keeps them: one account, its roles and its password's age.
+          first_admin() {
+            local auth=http://127.0.0.1:8080 token user id
+            token=$(printf %s "$KC_BOOTSTRAP_ADMIN_PASSWORD" | curl -q -fsS \
+              "$auth/realms/master/protocol/openid-connect/token" \
+              -d grant_type=password -d client_id=admin-cli -d username=admin \
+              --data-urlencode password@- | jq -er .access_token) || return
+            get() { curl -q -fsS -H @- "$auth/admin/realms/lms/$1" <<<"Authorization: Bearer $token"; }
+            user=$(get 'users?username=first@example.test&exact=true' | jq -ec 'select(length == 1) | .[0]') || return
+            id=$(jq -r .id <<<"$user")
+            jq -e '.enabled and .emailVerified and (.requiredActions | sort == ["UPDATE_PASSWORD", "UPDATE_PROFILE"])' <<<"$user" >&2 || return
+            get "users/$id/role-mappings/realm" | jq -e '[.[].name] | sort == ["default-roles-lms", "lms-admin"]' >&2 || return
+            get "users/$id/credentials" | jq -ec --arg id "$id" 'select(length == 1) | [$id, .[0].id, .[0].createdDate]'
+          }
+          # Waits until the startup log has the line.
+          auth_says() {
+            for _ in {1..90}; do
+              if docker logs auth 2>&1 | grep -Fq "$1"; then return; fi
+              sleep 2
+            done
+            echo "Keycloak never logged: $1" >&2
+            return 1
+          }
+          # Keycloak can answer requests before the startup script updates the client.
+          wait_for_client() {
+            local origin=$1 auth=http://127.0.0.1:8080 token id
+            for _ in {1..120}; do
+              if [[ $(docker inspect -f '{{.State.Running}}' auth) != true ]]; then
+                echo 'Keycloak exited before the client was ready' >&2
+                return 1
+              fi
+              if token=$(printf %s "$KC_BOOTSTRAP_ADMIN_PASSWORD" | curl -q -fs --max-time 5 \
+                "$auth/realms/master/protocol/openid-connect/token" \
+                -d grant_type=password -d client_id=admin-cli -d username=admin \
+                --data-urlencode password@- | jq -er '.access_token') &&
+                id=$(curl -q -fsS --max-time 5 -H @- <<<"Authorization: Bearer $token" \
+                  "$auth/admin/realms/lms/clients?clientId=lms-web" | jq -er --arg origin "$origin" '
+                    select(length == 1) | .[0] | select(
+                      .clientId == "lms-web" and .redirectUris == [$origin + "/*"] and
+                      .webOrigins == [$origin] and .attributes["post.logout.redirect.uris"] == ($origin + "/*") and
+                      .attributes["pkce.code.challenge.method"] == "S256"
+                    ) | .id'); then
+                echo "$id"
+                return
+              fi
+              sleep 2
+            done
+            echo "Timed out waiting for lms-web settings for $origin" >&2
+            return 1
+          }
+
+          export FIRST_ADMIN_PASSWORD
+          FIRST_ADMIN_PASSWORD=$(openssl rand -base64 32) # what Render generates
+          start_auth https://web.example.test
+          for _ in {1..120}; do
+            if docker logs api | grep -Fq '"issuer":"https://auth.example.test/realms/lms"'; then break; fi
+            sleep 2
+          done
+          docker logs api | grep -F '"issuer":"https://auth.example.test/realms/lms"'
+          test "$(status)" = 401
+          client_id=$(wait_for_client https://web.example.test)
+
+          # A valid PKCE request without a session redirects back to the imported web origin.
+          redirect=$(curl -fsS -o /dev/null -w '%{redirect_url}' -G \
+            http://127.0.0.1:8080/realms/lms/protocol/openid-connect/auth \
+            -d client_id=lms-web -d response_type=code -d scope=openid -d prompt=none \
+            -d code_challenge_method=S256 -d "code_challenge=$(openssl rand -hex 32)" \
+            --data-urlencode redirect_uri=https://web.example.test/callback)
+          [[ "$redirect" == https://web.example.test/callback\?*error=login_required* ]]
+
+          auth_says 'First admin account applied.'
+          admin=$(first_admin)
+          # Only the right password gets as far as being told to choose a new one.
+          answer=$(printf %s "$FIRST_ADMIN_PASSWORD" | curl -sS \
+            http://127.0.0.1:8080/realms/lms/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=admin-cli -d username=first@example.test \
+            --data-urlencode password@- | jq -r .error_description)
+          test "$answer" = 'Account is not fully set up'
+
+          # Reuse the database. Import skips existing realms, so the same client must be updated.
+          docker stop auth
+          docker rm auth
+          start_auth https://new.example.test
+          test "$(wait_for_client https://new.example.test)" = "$client_id"
+          # One worker applies both updates: the web address, then the session lengths.
+          for _ in {1..60}; do
+            logs=$(docker logs auth 2>&1)
+            if [[ "$logs" == *'LMS session lengths applied.'* ]]; then break; fi
+            sleep 2
+          done
+          [[ "$logs" == *'applied LMS_WEB_URL to lms-web'*'LMS session lengths applied.'* ]]
+          # A restart leaves the first admin's account as it is, password included.
+          auth_says 'First admin account applied.'
+          test "$(first_admin)" = "$admin"
+          # A first admin who was deleted does not come back, although nobody holds lms-admin.
+          token=$(printf %s "$KC_BOOTSTRAP_ADMIN_PASSWORD" | curl -q -fsS \
+            http://127.0.0.1:8080/realms/master/protocol/openid-connect/token \
+            -d grant_type=password -d client_id=admin-cli -d username=admin \
+            --data-urlencode password@- | jq -er .access_token)
+          curl -q -fsS -X DELETE -H @- <<<"Authorization: Bearer $token" \
+            "http://127.0.0.1:8080/admin/realms/lms/users/$(jq -r '.[0]' <<<"$admin")"
+          docker restart auth
+          for _ in {1..90}; do
+            if [[ $(docker logs auth 2>&1 | grep -Fc 'First admin account applied.') == 2 ]]; then break; fi
+            sleep 2
+          done
+          test "$(docker logs auth 2>&1 | grep -Fc 'First admin account applied.')" = 2
+          if first_admin; then
+            echo 'The deleted first admin came back' >&2
+            exit 1
+          fi
+      - name: Start the one-file install for Coolify and Dokploy
+        shell: bash
+        env:
+          COMPOSE_PROJECT_NAME: one-file
+          OPEN_LMS_IMAGES: open-lms
+          OPEN_LMS_VERSION: ci
+          BOOTSTRAP_ADMIN_EMAIL: first@example.test
+          SERVICE_URL_WEB: https://web.example.test
+          SERVICE_URL_AUTH: https://auth.example.test
+        run: |
+          docker rm -f auth api db
+          docker tag lms-api open-lms-api:ci
+          docker tag lms-auth open-lms-keycloak:ci
+          docker build -f deploy/docker/seaweedfs.Dockerfile -t open-lms-files:ci .
+          docker build -f deploy/docker/next.Dockerfile --build-arg APP=web -t open-lms-web:ci .
+          for name in DB FILES KEYCLOAK FIRSTADMIN INVITES; do
+            export "SERVICE_PASSWORD_$name=$(openssl rand -hex 16)"
+          done
+          compose=(docker compose -f deploy/one-click/docker-compose.yml)
+          trap '(( $? == 0 )) || "${compose[@]}" logs --no-color --tail=60' EXIT
+          "${compose[@]}" up -d --wait --wait-timeout 420
+
+          # The page's sign-in link leads to the public address of this install's own Keycloak.
+          "${compose[@]}" exec -T web node -e '
+            fetch("http://localhost:3000/auth/sign-in", { redirect: "manual" }).then((res) => {
+              const to = res.headers.get("location") ?? "";
+              if (!to.startsWith("https://auth.example.test/realms/lms/")) throw new Error(to);
+            })'
+          for line in 'applied LMS_WEB_URL to lms-web' 'LMS invite client applied.' 'First admin account applied.'; do
+            for _ in {1..90}; do
+              if "${compose[@]}" logs auth 2>&1 | grep -F "$line"; then continue 2; fi
+              sleep 2
+            done
+            echo "Keycloak never logged: $line" >&2
+            exit 1
+          done
+          "${compose[@]}" logs api | grep -F '"issuer":"https://auth.example.test/realms/lms"'
+          "${compose[@]}" down -v
+      - name: Show startup logs on failure
+        if: failure()
+        run: |
+          docker logs api || true
+          docker logs auth || true

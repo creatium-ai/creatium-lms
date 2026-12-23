@@ -1,0 +1,165 @@
+name: Helm
+on:
+  pull_request:
+    paths:
+      - 'deploy/helm/**'
+      - 'deploy/docker/*.Dockerfile'
+      - 'deploy/keycloak/lms-realm.json'
+      - 'deploy/compose/docker-compose.yml'
+      - 'scripts/__tests__/helm-install-test.sh'
+      - 'scripts/__tests__/helm-install-test.test.mjs'
+      - '.github/workflows/helm.yml'
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: helm-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+        working-directory: deploy/helm/open-lms
+    env:
+      KUBE_VERSION: '1.27.0'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.22.2, checksum-policy: required }
+      - name: Install kubeconform
+        working-directory: ${{ runner.temp }}
+        env:
+          KUBECONFORM_VERSION: v0.8.0
+          KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+        run: |
+          curl -fsSL --retry 3 --max-time 30 -o kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          echo "$KUBECONFORM_SHA256  kubeconform.tar.gz" | sha256sum --check -
+          tar -xzf kubeconform.tar.gz kubeconform
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Validate disposable fixtures against Kubernetes and Compose
+        run: |
+          kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION" ../install-test.yaml
+          ruby -ryaml -e '
+            services = YAML.safe_load_file("../../compose/docker-compose.yml").fetch("services")
+            fixtures = YAML.load_stream(File.read("../install-test.yaml"))
+            %w[postgres valkey storage keycloak].each do |name|
+              service = services.fetch(name)
+              pod = fixtures.find { |m| m["kind"] == "Pod" && m.dig("metadata", "name") == name }
+              container = pod.dig("spec", "containers", 0)
+              image = service.fetch("image")
+              image = image.delete_prefix("${KEYCLOAK_IMAGE:-").delete_suffix("}") if name == "keycloak"
+              abort "#{name} image differs from Compose" unless container["image"] == image
+              # This throwaway Keycloak runs in dev mode with its own file, unlike the Compose one.
+              next if name == "keycloak"
+              abort "#{name} args differ from Compose" unless container["args"] == service["command"]&.split
+            end
+          '
+      - name: Validate defaults
+        run: |
+          helm lint --strict . --kube-version "$KUBE_VERSION"
+          helm template open-lms . --kube-version "$KUBE_VERSION" |
+            kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION"
+      - name: Validate external Keycloak session settings
+        run: |
+          defaults=$(helm template open-lms .)
+          overrides=keycloakSession.LMS_ACCESS_TOKEN_SECONDS=90,keycloakSession.LMS_OFFLINE_MAX_SECONDS=7200
+          custom=$(helm template open-lms . --set "$overrides")
+          # Session settings belong only in operator notes, never in workloads.
+          test "$defaults" = "$custom"
+          # helm template omits NOTES.txt. Expose it only in a temporary chart.
+          preview=$(mktemp -d)
+          trap 'rm -rf "$preview"' EXIT
+          cp -R . "$preview"
+          echo 'notes: |{{ include "open-lms/templates/NOTES.txt" . | nindent 2 }}' > "$preview/templates/preview.yaml"
+          notes=$(helm template open-lms "$preview" --show-only templates/preview.yaml)
+          grep -F 'LMS_OFFLINE_IDLE_SECONDS=1800 ' <<< "$notes"
+          grep -F 'LMS_OFFLINE_MAX_SECONDS=36000 ' <<< "$notes"
+          notes=$(helm template open-lms "$preview" --show-only templates/preview.yaml --set "$overrides")
+          grep -F 'LMS_ACCESS_TOKEN_SECONDS=90' <<< "$notes"
+          grep -F 'LMS_OFFLINE_MAX_SECONDS=7200 ' <<< "$notes"
+          grep -F 'bash deploy/keycloak/apply-session-length.sh' <<< "$notes"
+
+          reject_session() {
+            local setting=$1 output
+            shift
+            if output=$(helm template open-lms . --set "keycloakSession.$setting" "$@" 2>&1); then
+              echo "Expected Helm to reject $setting" >&2
+              exit 1
+            fi
+            grep -F "${setting%%=*}" <<< "$output"
+          }
+          # Keep other limits valid so each rejection tests one rule.
+          reject_session LMS_OFFLINE_MAX_SECONDS=null
+          reject_session LMS_ACCESS_TOKEN_SECONDS=59
+          reject_session LMS_ACCESS_TOKEN_SECONDS=3601 \
+            --set keycloakSession.LMS_SSO_IDLE_SECONDS=4000,keycloakSession.LMS_REMEMBER_ME_IDLE_SECONDS=4000
+          for prefix in LMS_SSO LMS_REMEMBER_ME; do
+            reject_session LMS_ACCESS_TOKEN_SECONDS=301 --set "keycloakSession.${prefix}_IDLE_SECONDS=300"
+          done
+          for prefix in LMS_SSO LMS_REMEMBER_ME LMS_OFFLINE; do
+            reject_session "${prefix}_IDLE_SECONDS=299" --set keycloakSession.LMS_ACCESS_TOKEN_SECONDS=60
+            reject_session "${prefix}_MAX_SECONDS=899" --set "keycloakSession.${prefix}_IDLE_SECONDS=300"
+            reject_session "${prefix}_MAX_SECONDS=2147483648"
+            reject_session "${prefix}_IDLE_SECONDS=36001"
+            helm template open-lms . --set keycloakSession.LMS_ACCESS_TOKEN_SECONDS=60 \
+              --set "keycloakSession.${prefix}_IDLE_SECONDS=300,keycloakSession.${prefix}_MAX_SECONDS=900" >/dev/null
+          done
+          # Access may equal either online idle limit and exceed the offline idle limit.
+          helm template open-lms . --set keycloakSession.LMS_ACCESS_TOKEN_SECONDS=3600 \
+            --set keycloakSession.LMS_SSO_IDLE_SECONDS=3600,keycloakSession.LMS_REMEMBER_ME_IDLE_SECONDS=3600 \
+            --set keycloakSession.LMS_OFFLINE_IDLE_SECONDS=900,keycloakSession.LMS_OFFLINE_MAX_SECONDS=900 >/dev/null
+      - name: Validate CI values
+        run: |
+          helm lint --strict . -f values-ci.yaml --kube-version "$KUBE_VERSION"
+          helm template open-lms . -f values-ci.yaml --kube-version "$KUBE_VERSION" |
+            kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION"
+      - name: Check extra schemas on the migration Job
+        run: |
+          helm template open-lms . --kube-version "$KUBE_VERSION" --show-only templates/migrations.yaml \
+            --set-string 'config.DB_EXTRA_SCHEMAS=keycloak\,audit' |
+            ruby -ryaml -e '
+              job = YAML.safe_load(STDIN.read)
+              container = job.dig("spec", "template", "spec", "containers", 0)
+              env = container.fetch("env").to_h { |entry| [entry.fetch("name"), entry] }
+              abort "Unexpected migration environment" if container.key?("envFrom") || env.keys.sort != %w[DATABASE_URL DB_EXTRA_SCHEMAS]
+              abort "Missing inline schemas" unless env.dig("DB_EXTRA_SCHEMAS", "value") == "keycloak,audit"
+            '
+      - name: Validate development Secret and upgrade hooks
+        run: |
+          helm template open-lms . --is-upgrade --kube-version "$KUBE_VERSION" \
+            --set devSecret.create=true,api.autoscaling.enabled=true,api.autoscaling.maxReplicas=5 \
+            --set-string devSecret.stringData.DATABASE_URL=postgresql://database/lms \
+            --set-string devSecret.stringData.REDIS_URL=redis://cache |
+            kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION"
+
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 19
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with: { version: v3.22.2, checksum-policy: required }
+      - name: Install kind
+        working-directory: ${{ runner.temp }}
+        env:
+          KIND_VERSION: v0.30.0
+          KIND_SHA256: 517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889
+        run: |
+          curl -fsSL --retry 3 --max-time 30 -o kind \
+            "https://github.com/kubernetes-sigs/kind/releases/download/$KIND_VERSION/kind-linux-amd64"
+          echo "$KIND_SHA256  kind" | sha256sum --check -
+          chmod +x kind
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Build images and exercise the release on kind
+        env:
+          API_IMAGE: open-lms/api:${{ github.sha }}
+          WEB_IMAGE: open-lms/web:${{ github.sha }}
+        run: |
+          shellcheck scripts/__tests__/helm-install-test.sh
+          timeout --kill-after=45s 17m bash scripts/__tests__/helm-install-test.sh

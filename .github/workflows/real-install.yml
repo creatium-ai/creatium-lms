@@ -1,0 +1,102 @@
+name: Courses on a real install
+# A fresh Compose install with a customer's settings, used by people in a real browser.
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: real-install-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  courses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BOOTSTRAP_ADMIN_EMAIL: first-admin@example.test
+      COMPOSE_PROJECT_NAME: open-lms-real
+      COMPOSE_FILE: deploy/compose/docker-compose.yml
+      COMPOSE_ENV_FILES: /dev/null
+      COMPOSE_ENV_FILE: /dev/null
+      KEYCLOAK_DB: postgres
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - name: Make passwords for this run only
+        run: |
+          for name in POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD PERSON_PASSWORD; do
+            value=$(openssl rand -hex 16)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+      # The file store refuses uploads when little disk is left, and the build needs a lot of it.
+      - name: Make room on the disk
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+      - name: Install the LMS
+        run: docker compose up -d --build --wait --wait-timeout 900
+      - run: pnpm install --frozen-lockfile --filter @open-lms/e2e...
+      # Ubuntu's mirror is sometimes very slow. A second try keeps the packages that did arrive.
+      - name: Install the browsers
+        timeout-minutes: 21
+        run: |
+          browsers() {
+            timeout -k 10 600 pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium firefox webkit
+          }
+          browsers || {
+            echo "::warning::The browsers took over 10 minutes or failed. Trying once more."
+            sudo pkill apt-get || true
+            sleep 5
+            sudo dpkg --configure -a
+            browsers
+          }
+      - name: Put a page and a video on another address
+        run: |
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          site=$(mktemp -d)
+          echo '<!doctype html><title>Price talk</title><h1>Price talk, the reading</h1>' > "$site/price-talk.html"
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=15 -t 20 -c:v libvpx -b:v 400k "$site/tour.webm"
+          # Uploads go in parts of 8 MiB. Noise makes ten seconds large enough for two of them.
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=10 -t 10 -vf noise=alls=80:allf=t \
+            -c:v libvpx -deadline realtime -cpu-used 8 -qmin 0 -qmax 25 -b:v 9M "$site/upload.webm"
+          (($(stat -c %s "$site/upload.webm") > 8 * 1024 * 1024))
+          ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=15 -t 5 -c:v libx264 -pix_fmt yuv420p "$site/upload.mp4"
+          nohup python3 -m http.server 5005 --directory "$site" > /dev/null 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:5005/tour.webm
+      - run: pnpm --filter @open-lms/e2e test:e2e:real-install
+      # Docker restarts everything at once and ignores `depends_on`, just as after a reboot.
+      - name: Everything comes back after a restart of Docker
+        timeout-minutes: 8
+        run: |
+          state() { docker inspect -f "$2" "$(docker compose ps -aq "$1")"; }
+          ended=$(state keycloak-db '{{.State.FinishedAt}}')
+          sudo systemctl restart docker
+          for service in postgres valkey storage keycloak api web; do
+            deadline=$((SECONDS + 300))
+            until [[ $(state "$service" '{{.State.Health.Status}}') == healthy ]]; do
+              if ((SECONDS >= deadline)); then echo "$service did not come back" >&2; exit 1; fi
+              sleep 3
+            done
+          done
+          curl -fsS http://localhost:4000/ready
+          curl -fsS -o /dev/null http://localhost:3000/health
+          # The one-time job stays as it was.
+          [[ $(state keycloak-db '{{.State.Status}}') == exited ]]
+          [[ $(state keycloak-db '{{.State.FinishedAt}}') == "$ended" ]]
+      - name: Keep the server logs
+        if: always()
+        run: |
+          mkdir -p e2e/real-install/out
+          docker compose logs --no-color --timestamps > e2e/real-install/out/servers.log
+          df -h /
+          docker compose exec -T storage wget -q -O - http://localhost:9333/dir/status || true
+          docker compose logs --no-color --tail 150 api web keycloak storage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-install-pictures
+          path: e2e/real-install/out
+          retention-days: 7

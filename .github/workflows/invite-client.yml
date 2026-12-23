@@ -1,0 +1,25 @@
+name: Invite client on a real Keycloak
+on:
+  pull_request:
+    paths:
+      - 'deploy/docker/keycloak*'
+      - 'deploy/keycloak/create-invite-client.sh'
+      - 'deploy/keycloak/lms-realm.json'
+      - 'scripts/__tests__/invite-client-test.sh'
+      - '.github/workflows/invite-client.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: invite-client-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  invite-client:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Made at start-up, with one right and the secret that is set
+        run: bash scripts/__tests__/invite-client-test.sh

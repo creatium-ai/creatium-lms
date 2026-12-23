@@ -1,0 +1,310 @@
+name: Compose upgrade
+# Two long jobs, so a pull request runs them only when it changes something an upgrade goes through.
+# Everything else is covered once a day on main, and release.yml asks for a green run.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, fix/keycloak-pin-and-data]
+    paths:
+      - 'packages/db/**'
+      # How the API starts.
+      - 'apps/api/src/index.ts'
+      - 'apps/api/src/instrument.ts'
+      - 'apps/api/src/config.ts'
+      - 'apps/api/src/migrate.ts'
+      - 'apps/api/src/first-admin.ts'
+      - 'apps/api/src/readiness.ts'
+      - 'apps/api/src/storage/**'
+      - 'apps/api/src/**/start.ts'
+      - 'apps/api/src/**/settings.ts'
+      # What the health checks ask.
+      - 'apps/api/src/routes/status.ts'
+      - 'deploy/compose/**'
+      - 'deploy/docker/**'
+      - 'deploy/keycloak/**'
+      - 'scripts/upgrade*'
+      - 'scripts/__tests__/upgrade*'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'scripts/__tests__/admin-otp-test.py'
+      - 'scripts/backup*'
+      - 'scripts/__tests__/backup*'
+      - 'scripts/restore.sh'
+      - '.github/workflows/upgrade.yml'
+      - '.env.example'
+      - '.dockerignore'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: upgrade-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # One layout that breaks says nothing about the other, so both run to the end.
+      fail-fast: false
+      matrix:
+        layout: [layer, volume]
+    services:
+      registry:
+        image: registry:2
+        ports: ['127.0.0.1:5000:5000']
+    env:
+      LAYOUT: ${{ matrix.layout }}
+      LMS_IMAGE_PREFIX: localhost:5000/open-lms
+      COMPOSE_PROJECT_NAME: open-lms-upgrade
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          # On a pull request the merge result, not the branch head: a branch cut before this job
+          # existed has no scripts/upgrade.sh of its own.
+          ref: ${{ github.sha }}
+          path: pr
+          fetch-depth: ${{ github.event_name == 'pull_request' && 1 || 0 }}
+          persist-credentials: false
+      - name: Choose the version to upgrade from
+        id: from
+        working-directory: pr
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # On main: the last release. Before the first one, the newest other commit this passed on, so
+          # a broken upgrade stays red until it is fixed. With neither, what main was a day ago.
+          from=$BASE
+          [[ -n $from ]] || from=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null) || {
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/upgrade.yml/runs?branch=main&status=success&per_page=100" \
+              --jq '.workflow_runs[] | select(.event != "pull_request") | .head_sha')
+            for sha in $passed; do
+              # Only a commit HEAD came after: not HEAD itself, nor a newer one when an old run is repeated.
+              if git merge-base --is-ancestor "$sha" HEAD^ 2>/dev/null; then from=$sha; break; fi
+            done
+            [[ -n $from ]] || from=$(git rev-list -1 --first-parent --before='24 hours ago' HEAD^)
+          }
+          echo "Upgrading from ${from:?no earlier version found}"
+          echo "ref=$from" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ steps.from.outputs.ref }}
+          path: main
+          persist-credentials: false
+      - run: shellcheck -x -P scripts scripts/upgrade.sh scripts/restore.sh deploy/compose/keycloak-db.sh
+        working-directory: pr
+      - name: Build both revisions and publish to the runner's registry
+        run: |
+          for tag in main pr; do
+            docker build -t "$LMS_IMAGE_PREFIX/api:$tag" -f "$tag/deploy/docker/api.Dockerfile" "$tag"
+            docker build -t "$LMS_IMAGE_PREFIX/web:$tag" -f "$tag/deploy/docker/next.Dockerfile" --build-arg APP=web "$tag"
+          done
+          for service in api web; do
+            docker push --all-tags "$LMS_IMAGE_PREFIX/$service"
+            # The upgrade must pull the PR images before it can start them.
+            docker image rm "$LMS_IMAGE_PREFIX/$service:pr"
+          done
+      - name: Upgrade a populated main install and recreate the apps
+        working-directory: pr
+        shell: bash
+        run: |
+          set +x
+          set -Eeuo pipefail
+          trap 'echo "Failed at line $LINENO: $BASH_COMMAND" >&2' ERR
+          unset KEYCLOAK_IMAGE KEYCLOAK_DATA KEYCLOAK_DB
+          docker compose -f deploy/compose/docker-compose.yml --env-file .env.example config --quiet
+          umask 077
+          export KEYCLOAK_ADMIN_PASSWORD
+          KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          {
+            printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 16)"
+            printf 'KEYCLOAK_ADMIN_PASSWORD=%s\n' "$KEYCLOAK_ADMIN_PASSWORD"
+          } > .env
+          compose=(docker compose --env-file .env -f deploy/compose/docker-compose.yml)
+          images=("${compose[@]}" -f deploy/compose/images.yml)
+          account() { python3 scripts/__tests__/upgrade-sign-in.py "$1" "$RUNNER_TEMP/account.json"; }
+          trap 'rm -f "$RUNNER_TEMP/account.json"; KEYCLOAK_DB=postgres "${compose[@]}" down -v --remove-orphans' EXIT
+          check_stack() {
+            "${compose[@]}" ps
+            for service in postgres valkey storage keycloak api web; do
+              id=$("${compose[@]}" ps -q "$service")
+              [[ $(docker inspect -f '{{.State.Health.Status}}' "$id") == healthy ]]
+              if [[ $service == api || $service == web ]]; then
+                [[ $(docker inspect -f '{{.Config.Image}}' "$id") == "$LMS_IMAGE_PREFIX/$service:$1" ]]
+              fi
+            done
+            # Not 127.0.0.1: SCORM packages play from there.
+            curl -fsS http://localhost:4000/health | jq -e --arg tag "$1" '.version == $tag'
+          }
+
+          # Keep both historical layouts even after main itself switches to Postgres.
+          # Remove the new database dependency and its interpolation guard from the fixture.
+          yq -i 'del(.services.keycloak-db, .services.keycloak.depends_on, .services.keycloak.environment.KC_DB)' \
+            ../main/deploy/compose/docker-compose.yml
+          cat > "$RUNNER_TEMP/legacy.yml" <<'YAML'
+          services:
+            keycloak:
+              image: quay.io/keycloak/keycloak:26.8.2
+              command: start-dev --import-realm
+              environment: !override
+                KC_ADMIN_CONSOLE: 'on'
+                KC_BOOTSTRAP_ADMIN_USERNAME: admin
+                KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+                KC_HEALTH_ENABLED: 'true'
+                KC_HOSTNAME: http://localhost:8080
+              volumes: !override
+                - ../keycloak/lms-realm.json:/opt/keycloak/data/import/lms-realm.json:ro
+                - ../keycloak/themes/open-lms:/opt/keycloak/themes/open-lms:ro
+                - ../docker/keycloak-start.sh:/opt/keycloak/bin/keycloak-start.sh:ro
+                - ../keycloak/apply-session-length.sh:/opt/keycloak/bin/apply-session-length.sh:ro
+          volumes:
+            keycloak-data:
+          YAML
+          if [[ $LAYOUT == volume ]]; then
+            echo 'KEYCLOAK_DATA=keycloak-data' >> .env
+            sed -i -e 's/26.8.2/26.8.4/' -e '/volumes: !override/a\      - keycloak-data:/opt/keycloak/data' "$RUNNER_TEMP/legacy.yml"
+          fi
+          KEYCLOAK_DATA=keycloak-data \
+          LMS_VERSION=main LMS_API_IMAGE="$LMS_IMAGE_PREFIX/api:main" LMS_WEB_IMAGE="$LMS_IMAGE_PREFIX/web:main" \
+            docker compose --env-file .env -f ../main/deploy/compose/docker-compose.yml \
+              -f deploy/compose/images.yml -f "$RUNNER_TEMP/legacy.yml" up -d --no-build --wait --wait-timeout 600
+          KEYCLOAK_DB=postgres check_stack main
+          old=$(KEYCLOAK_DB=postgres "${compose[@]}" ps -q keycloak)
+          old_image=$(docker inspect -f '{{.Image}}' "$old")
+          old_start=$(docker inspect -f '{{.State.StartedAt}}' "$old")
+          if [[ $LAYOUT == layer ]]; then
+            [[ $(docker inspect -f '{{.Config.Image}}' "$old") == quay.io/keycloak/keycloak:26.8.2 ]]
+            docker inspect -f '{{json .Mounts}}' "$old" | jq -e 'all(.[]; .Destination != "/opt/keycloak/data")'
+          else
+            [[ $(docker inspect -f '{{.Config.Image}}' "$old") == quay.io/keycloak/keycloak:26.8.4 ]]
+            docker inspect -f '{{json .Mounts}}' "$old" |
+              jq -e 'any(.[]; .Destination == "/opt/keycloak/data" and .Type == "volume")'
+          fi
+          account enroll
+          signing_keys() {
+            curl -q -fsS --noproxy localhost http://localhost:8080/realms/lms/protocol/openid-connect/certs |
+              jq -ce '[.keys[] | select(.use == "sig") | .kid] | sort |
+                select(length > 0 and all(.[]; type == "string" and length > 0))'
+          }
+          keys=$(signing_keys)
+          check_account() {
+            account check
+            [[ $(signing_keys) == "$keys" ]]
+          }
+          check_account
+
+          # Use the unmodified old env. Interpolation must fail before any container changes.
+          snapshot() {
+            KEYCLOAK_DB=postgres "${compose[@]}" ps -aq |
+              xargs docker inspect -f '{{.Id}} {{.State.StartedAt}}' | sort
+          }
+          before=$(snapshot)
+          if "${compose[@]}" up -d --build > "$RUNNER_TEMP/guard.log" 2>&1; then
+            echo "Compose accepted a legacy env file" >&2
+            exit 1
+          fi
+          grep -Fq 'Run scripts/upgrade.sh first, see docs/upgrade.md' "$RUNNER_TEMP/guard.log"
+          [[ $(snapshot) == "$before" ]]
+          [[ $(KEYCLOAK_DB=postgres "${compose[@]}" ps -q keycloak) == "$old" ]]
+          [[ $(docker inspect -f '{{.State.StartedAt}}' "$old") == "$old_start" ]]
+          check_account
+
+          check_keycloak() {
+            local id
+            id=$("${compose[@]}" ps -q keycloak)
+            # The rollback script starts the image by its ID, so compare IDs, not names.
+            [[ $(docker inspect -f '{{.Image}}' "$id") == $(docker image inspect -f '{{.Id}}' quay.io/keycloak/keycloak:26.8.4) ]]
+            [[ $id != "$old" ]]
+            [[ $("${sql[@]}" "SELECT count(*) FROM keycloak.credential WHERE type='otp'") == 1 ]]
+            check_account
+          }
+          sql=("${compose[@]}" exec -T postgres psql -X -U lms -d lms -v ON_ERROR_STOP=1 -Atc)
+          KEYCLOAK_DB=postgres "${sql[@]}" "INSERT INTO organisations (name) VALUES ('Upgrade test')"
+          s3=(aws --no-sign-request --region us-east-1 --endpoint-url http://127.0.0.1:8333 s3)
+          # A release that makes the bucket itself may have done so already.
+          "${s3[@]}" ls s3://lms >/dev/null 2>&1 || "${s3[@]}" mb s3://lms
+          printf 'Lesson from main\n' > "$RUNNER_TEMP/lesson"
+          "${s3[@]}" cp "$RUNNER_TEMP/lesson" s3://lms/lesson
+
+          scripts/upgrade.sh pr
+          [[ $(grep -cx 'KEYCLOAK_DB=postgres' .env) == 1 ]]
+          check_stack pr
+          check_keycloak
+          test -s backups/*/keycloak-h2.tar
+          migrated=$("${compose[@]}" ps -q keycloak)
+          "${compose[@]}" up -d --force-recreate --wait --wait-timeout 600 keycloak
+          [[ $("${compose[@]}" ps -q keycloak) != "$migrated" ]]
+          check_keycloak
+          expected=$(jq '.entries | length' packages/db/migrations/meta/_journal.json)
+          [[ $("${sql[@]}" 'SELECT count(*) FROM drizzle.__drizzle_migrations') == "$expected" ]]
+          grep -qx 'LMS_VERSION=pr' .env.installed
+          test -s backups/*/database.dump
+          cmp "$RUNNER_TEMP/lesson" backups/*/objects/lesson
+
+          "${images[@]}" --env-file .env.installed up -d --no-build --no-deps --force-recreate \
+            --wait --wait-timeout 300 api web
+          check_stack pr
+          [[ $("${sql[@]}" "SELECT count(*) FROM organisations WHERE name = 'Upgrade test'") == 1 ]]
+          "${s3[@]}" cp s3://lms/lesson - | cmp "$RUNNER_TEMP/lesson" -
+
+          if "${compose[@]}" run --rm -T --no-deps keycloak-db migrate; then
+            echo 'Accepted an occupied migration target' >&2
+            exit 1
+          fi
+          if [[ $LAYOUT == volume ]]; then
+            docker run --rm -v "${COMPOSE_PROJECT_NAME}_keycloak-data:/legacy:ro" postgres:17 test -s /legacy/h2/keycloakdb.mv.db
+          fi
+          current=$("${compose[@]}" ps -q keycloak)
+          if scripts/upgrade.sh pr; then exit 1; fi
+          [[ $("${compose[@]}" ps -q keycloak) == "$current" ]]
+          BACKUP_DIR="$RUNNER_TEMP/forced" scripts/upgrade.sh --force pr
+          [[ $("${compose[@]}" ps -q keycloak) != "$current" ]]
+          check_keycloak
+          check_stack pr
+
+          # A source upgrade also recreates the same image, without another app build.
+          current=$("${compose[@]}" ps -q keycloak)
+          env -u LMS_IMAGE_PREFIX BACKUP_DIR="$RUNNER_TEMP/repeat" scripts/upgrade.sh --keycloak-only
+          [[ $("${compose[@]}" ps -q keycloak) != "$current" ]]
+          [[ $(grep -cx 'KEYCLOAK_DB=postgres' .env) == 1 ]]
+          [[ $(find backups "$RUNNER_TEMP"/{repeat,forced} -name keycloak-h2.tar | wc -l) == 1 ]]
+          test -s "$RUNNER_TEMP"/repeat/*/keycloak.sql
+          check_keycloak
+          check_stack pr
+
+          # Prove both backups can undo a deletion, including the old image and signing keys.
+          account delete
+          bash "$RUNNER_TEMP"/repeat/*/restore-keycloak.sh
+          check_keycloak
+          [[ $("${sql[@]}" "SELECT count(*) FROM pg_namespace WHERE nspname LIKE 'keycloak_replaced_%'") == 1 ]]
+
+          # A backup from before the move has no accounts. Restoring it must not delete the live ones.
+          if scripts/restore.sh --yes backups/*/ 2>"$RUNNER_TEMP/restore.log"; then exit 1; fi
+          grep -F 'no sign-in accounts' "$RUNNER_TEMP/restore.log"
+          check_keycloak
+          check_stack pr
+          account delete
+          ln -s "$PWD"/backups/*/keycloak-h2.tar .env.keycloak-pending
+          if scripts/upgrade.sh --keycloak-only 2>"$RUNNER_TEMP/retry.log"; then exit 1; fi
+          grep -F 'restore-keycloak.sh' "$RUNNER_TEMP/retry.log"
+          # The same steps as the printed app rollback.
+          "${compose[@]}" stop web api keycloak
+          scripts/restore.sh --yes --delete-accounts backups/*/
+          bash backups/*/restore-keycloak.sh
+          [[ ! -L .env.keycloak-pending ]]
+          if "${compose[@]}" config --quiet; then exit 1; fi
+          restored=$(KEYCLOAK_DB=postgres "${compose[@]}" ps -q keycloak)
+          [[ $(docker inspect -f '{{.Image}}' "$restored") == "$old_image" ]]
+          check_account
+          KEYCLOAK_DB=postgres "${images[@]}" --env-file .env.installed up -d --no-build --no-deps \
+            --wait --wait-timeout 300 api web
+          [[ $(KEYCLOAK_DB=postgres "${sql[@]}" "SELECT count(*) FROM organisations WHERE name = 'Upgrade test'") == 1 ]]
+          BACKUP_DIR="$RUNNER_TEMP/retry" scripts/upgrade.sh --keycloak-only
+          check_keycloak
+      # Disposable accounts only. A real upgrade keeps these logs in the private backup.
+      - name: Show the Keycloak move logs
+        if: failure()
+        working-directory: pr
+        run: tail -n 60 backups/*/keycloak-*port.log "$RUNNER_TEMP"/*/*/keycloak-*port.log 2>/dev/null || true

@@ -1,0 +1,39 @@
+name: Every browser test
+# Pull requests and main run the smoke tests only (ci.yml). This runs the journeys too, once a day.
+on:
+  schedule:
+    - cron: '47 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: browser-tests-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      # A failure in one part must not hide those in the others.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
+      # Playwright's web server reruns this build; turbo serves it from cache.
+      - run: pnpm turbo run build --filter=@open-lms/web
+      - run: pnpm --filter @open-lms/e2e test:e2e --shard=${{ matrix.part }}/3
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.part }}
+          path: e2e/playwright-report
+          retention-days: 7

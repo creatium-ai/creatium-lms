@@ -1,0 +1,85 @@
+name: LMS session expiry
+on:
+  pull_request:
+    paths:
+      - 'deploy/keycloak/**'
+      - 'deploy/docker/keycloak*'
+      - 'deploy/docker/api.Dockerfile'
+      - 'apps/api/src/auth/**'
+      - 'apps/api/src/routes/me.ts'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'scripts/__tests__/session-end-test.py'
+      - 'scripts/__tests__/test_session_end.py'
+      - '.github/workflows/session-end.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: session-end-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  session-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Check the session and sign-in helpers
+        run: python3 -m unittest discover -s scripts/__tests__
+      - name: Time idle and active sessions on the one-click images
+        shell: bash
+        env:
+          BOOTSTRAP_ADMIN_EMAIL: session-api@example.test
+          LMS_SSO_IDLE_SECONDS: '300'
+          LMS_SSO_MAX_SECONDS: '900'
+          LMS_REMEMBER_ME_IDLE_SECONDS: '300'
+          LMS_REMEMBER_ME_MAX_SECONDS: '900'
+          LMS_OFFLINE_IDLE_SECONDS: '300'
+          LMS_OFFLINE_MAX_SECONDS: '900'
+          LMS_ACCESS_TOKEN_SECONDS: '60'
+        run: |
+          set -euo pipefail
+          trap 'docker rm -fv session-api session-auth session-db >/dev/null 2>&1 || true' EXIT
+          export POSTGRES_PASSWORD DATABASE_URL KEYCLOAK_ADMIN_PASSWORD KC_BOOTSTRAP_ADMIN_PASSWORD
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          DATABASE_URL="postgres://lms:$POSTGRES_PASSWORD@127.0.0.1:5432/lms"
+          KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          KC_BOOTSTRAP_ADMIN_PASSWORD=$KEYCLOAK_ADMIN_PASSWORD
+
+          # Overlap the API build with Keycloak startup. Reserve 15 minutes for real sessions.
+          docker build -f deploy/docker/api.Dockerfile -t session-api . &
+          api_build=$!
+          docker run -d --name session-db -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_USER=lms -e POSTGRES_PASSWORD postgres:17
+          docker build -f deploy/docker/keycloak.Dockerfile -t session-auth .
+          for _ in {1..30}; do
+            if docker exec session-db pg_isready -h 127.0.0.1 -U lms -d lms; then break; fi
+            sleep 1
+          done
+          docker exec session-db psql -U lms -d lms -c 'CREATE SCHEMA keycloak'
+          docker run -d --network host --name session-auth -e DATABASE_URL -e KC_DB_SCHEMA=keycloak \
+            -e KC_HOSTNAME=http://localhost:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
+            -e KC_BOOTSTRAP_ADMIN_PASSWORD -e LMS_SSO_IDLE_SECONDS -e LMS_SSO_MAX_SECONDS \
+            -e LMS_REMEMBER_ME_IDLE_SECONDS -e LMS_REMEMBER_ME_MAX_SECONDS \
+            -e LMS_OFFLINE_IDLE_SECONDS -e LMS_OFFLINE_MAX_SECONDS -e LMS_ACCESS_TOKEN_SECONDS session-auth
+
+          wait "$api_build"
+          docker run -d --network host --name session-api -e DATABASE_URL -e MIGRATE_ON_START=true \
+            -e BOOTSTRAP_ADMIN_EMAIL -e OIDC_ISSUER=http://localhost:8080/realms/lms -e OIDC_AUDIENCE=lms-web \
+            -e OIDC_JWKS_URL=http://127.0.0.1:8080/realms/lms/protocol/openid-connect/certs session-api
+          curl -fsS --retry 30 --retry-connrefused --retry-delay 1 http://127.0.0.1:4000/health
+
+          # Realm readiness alone races the background kcadm update. Never dump container logs.
+          for _ in {1..90}; do
+            logs=$(docker logs session-auth 2>&1)
+            if [[ "$logs" == *'LMS session lengths applied.'* ]]; then break; fi
+            if [[ "$logs" == *'session lengths failed'* ]] ||
+              [[ $(docker inspect -f '{{.State.Running}}' session-auth) != true ]]; then break; fi
+            sleep 2
+          done
+          if [[ "$logs" != *'LMS session lengths applied.'* ]]; then
+            echo 'Keycloak did not apply session lengths on startup' >&2
+            exit 1
+          fi
+          python3 -u scripts/__tests__/session-end-test.py

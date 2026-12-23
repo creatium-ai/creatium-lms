@@ -1,0 +1,78 @@
+name: SCIM account sync
+on:
+  pull_request:
+    paths:
+      - 'apps/api/src/scim/**'
+      - 'apps/api/src/routes/scim-tokens.ts'
+      - 'apps/api/src/routes/me.ts'
+      - 'apps/api/src/routes/group*.ts'
+      - 'apps/api/src/routes/people*.ts'
+      - 'apps/api/src/auth/**'
+      - 'apps/api/src/first-admin.ts'
+      - 'apps/api/src/app.ts'
+      - 'apps/api/src/http/**'
+      - 'packages/contracts/src/access.ts'
+      - 'packages/contracts/src/groups.ts'
+      - 'packages/contracts/src/people.ts'
+      - 'packages/db/src/scim*.ts'
+      - 'packages/db/src/schema/scim.ts'
+      - 'packages/db/src/schema/people.ts'
+      - 'packages/db/src/schema/groups.ts'
+      - 'packages/db/migrations/*scim*.sql'
+      - 'packages/db/src/people/**'
+      - 'packages/db/src/groups/**'
+      - 'packages/db/src/first-admin.ts'
+      - 'packages/db/src/sign-in.ts'
+      - 'deploy/compose/docker-compose.yml'
+      - 'deploy/docker/api.Dockerfile'
+      - 'deploy/docker/keycloak-start.sh'
+      - 'deploy/keycloak/**'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'scripts/__tests__/admin-otp-test.py'
+      - 'scripts/__tests__/session-end-test.py'
+      - 'scripts/__tests__/scim-test.py'
+      - 'scripts/__tests__/test_scim.py'
+      - 'docs/scim.md'
+      - '.github/workflows/scim.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: scim-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  scim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Check the replay and sign-in helpers
+        run: python3 -m unittest discover -s scripts/__tests__
+      - name: Replay SCIM requests with Postgres and Keycloak
+        shell: bash
+        env:
+          BOOTSTRAP_ADMIN_EMAIL: scim-admin@example.test
+          no_proxy: localhost
+        run: |
+          set +x
+          set -euo pipefail
+          KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          export KEYCLOAK_ADMIN_PASSWORD POSTGRES_PASSWORD KEYCLOAK_DB=postgres
+          compose=(docker compose --env-file /dev/null -p open-lms-scim -f deploy/compose/docker-compose.yml)
+          trap '"${compose[@]}" down -v --remove-orphans' EXIT
+          "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
+
+          # Inspect both streams before printing anything, including on failure.
+          result=0
+          output=$(python3 -u scripts/__tests__/scim-test.py 2>&1) || result=$?
+          logs=$("${compose[@]}" logs --no-color 2>&1)
+          bearer='scim_[[:xdigit:]-]{36}\.[[:alnum:]_-]{43}'
+          if [[ $output =~ $bearer || $logs =~ $bearer ]]; then
+            echo 'SCIM bearer found in output or service logs' >&2
+            exit 1
+          fi
+          printf '%s\n' "$output"
+          exit "$result"

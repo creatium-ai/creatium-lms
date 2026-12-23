@@ -1,0 +1,72 @@
+name: Main suites
+# The slow suites that every merge used to start, in one go every four hours. They find what two
+# pull requests break together. The other suites run once a day, in release-suites.yml.
+on:
+  schedule:
+    - cron: '23 */4 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: main-suites-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  changed:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.last.outputs.run }}
+    steps:
+      - name: Skip a commit these suites already passed on
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run=true
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            # 'Release suites' runs these too.
+            for workflow in main-suites release-suites; do
+              passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq .total_count)
+              if [[ $passed =~ ^[1-9][0-9]*$ ]]; then run=false; fi
+            done
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/smoke.yml
+    permissions:
+      contents: read
+  admin-otp:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/admin-otp.yml
+    permissions:
+      contents: read
+  scim:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/scim.yml
+    permissions:
+      contents: read
+  saml:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/saml.yml
+    permissions:
+      contents: read
+  ldap:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/ldap.yml
+    permissions:
+      contents: read
+  real-install:
+    needs: changed
+    if: needs.changed.outputs.run == 'true'
+    uses: ./.github/workflows/real-install.yml
+    permissions:
+      contents: read

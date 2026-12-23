@@ -1,0 +1,72 @@
+name: Publish images to GHCR
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Per commit, not per branch: GitHub keeps one waiting run per group, so a shared group would
+    # skip the commits in the middle of several quick merges.
+    concurrency:
+      group: publish-images-sha-${{ github.sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Publish the commit images, then update main
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+          images=()
+          publish() {
+            local tag="$1:$GITHUB_SHA" error
+            images+=("$1")
+            shift
+
+            # Reuse published images on retries. Only build if the registry reports a missing tag.
+            if error=$(docker pull --platform linux/amd64 "$tag" 2>&1); then
+              echo "Reusing $tag"
+              return
+            fi
+            case "$error" in
+              *"manifest unknown"*|*"name unknown"*|*"$tag: not found"*) ;;
+              *) echo "$error" >&2; exit 1 ;;
+            esac
+
+            docker build --platform linux/amd64 \
+              --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$tag" "$@" .
+            docker push "$tag"
+          }
+
+          publish ghcr.io/profjim-inc/open-lms-api -f deploy/docker/api.Dockerfile
+          publish ghcr.io/profjim-inc/open-lms-web -f deploy/docker/next.Dockerfile --build-arg APP=web
+          publish ghcr.io/profjim-inc/open-lms-keycloak -f deploy/docker/keycloak.Dockerfile
+          publish ghcr.io/profjim-inc/open-lms-files -f deploy/docker/seaweedfs.Dockerfile
+
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            # Rerunning an old workflow keeps its original ref and SHA.
+            tip=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+            if [[ "$tip" != "$GITHUB_SHA" ]]; then
+              echo "Skipping the main tags because main has moved to $tip."
+              exit 0
+            fi
+            for image in "${images[@]}"; do
+              docker tag "$image:$GITHUB_SHA" "$image:main"
+              docker push "$image:main"
+            done
+          fi
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

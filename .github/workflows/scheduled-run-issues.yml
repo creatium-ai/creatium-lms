@@ -1,0 +1,55 @@
+name: Issues for scheduled runs
+# Nobody waits for a scheduled run, so one that does not pass opens an issue, one per workflow. The
+# next run that fails adds a comment and the next green one closes it. It is
+# assigned to the login in the repository variable SCHEDULED_RUN_OWNER, so GitHub tells that person.
+on:
+  # Runs main's version of this file. It checks nothing out and only reads which run ended and how.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    # By name. A test compares this list with the workflows that have a schedule.
+    workflows: [Main suites, Release suites, Compose upgrade, Every browser test]
+    types: [completed]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: scheduled-run-issues-${{ github.event.workflow_run.workflow_id }}
+  cancel-in-progress: false
+jobs:
+  issue:
+    # Someone who starts a run by hand sees it fail. When it passes, it closes the issue too.
+    if: >-
+      github.event.workflow_run.event == 'schedule' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the workflow's issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: 'Scheduled run does not pass: ${{ github.event.workflow_run.name }}'
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          OWNER: ${{ vars.SCHEDULED_RUN_OWNER }}
+        run: |
+          set -euo pipefail
+          issues=repos/$GITHUB_REPOSITORY/issues
+          number=$(gh api --paginate "$issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.title == env.TITLE) | .number')
+          number=${number%%$'\n'*}
+          # A suite that runs out of time ends as `cancelled`, so only `success` counts as passed.
+          if [[ $CONCLUSION == success ]]; then
+            [[ -n $number ]] || exit 0
+            gh api --silent "$issues/$number/comments" -f body="Passed on $COMMIT: $RUN_URL"
+            gh api --silent -X PATCH "$issues/$number" -f state=closed -f state_reason=completed
+          elif [[ -n $number ]]; then
+            gh api --silent "$issues/$number/comments" -f body="Ended as \`$CONCLUSION\` on $COMMIT: $RUN_URL"
+          else
+            open_issue() { gh api --silent "$issues" -f title="$TITLE" -f body="$body" "$@"; }
+            body="Ended as \`$CONCLUSION\` on $COMMIT: $RUN_URL
+
+          A later run that does not pass adds a comment here. The next green one closes this issue."
+            # Without an owner too: GitHub refuses one who has left.
+            { [[ -n $OWNER ]] && open_issue -f "assignees[]=$OWNER"; } || open_issue
+          fi

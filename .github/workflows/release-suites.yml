@@ -1,0 +1,64 @@
+name: Release suites
+# Every slow suite on main, once a day and by hand. release.yml refuses a commit without a green run.
+on:
+  schedule:
+    # The same minute as upgrade.yml, so both mostly test one commit. A release needs both on it.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release-suites-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  smoke:
+    uses: ./.github/workflows/smoke.yml
+    permissions:
+      contents: read
+  admin-otp:
+    uses: ./.github/workflows/admin-otp.yml
+    permissions:
+      contents: read
+  scim:
+    uses: ./.github/workflows/scim.yml
+    permissions:
+      contents: read
+  saml:
+    uses: ./.github/workflows/saml.yml
+    permissions:
+      contents: read
+  ldap:
+    uses: ./.github/workflows/ldap.yml
+    permissions:
+      contents: read
+  real-install:
+    uses: ./.github/workflows/real-install.yml
+    permissions:
+      contents: read
+  backup:
+    uses: ./.github/workflows/backup.yml
+    permissions:
+      contents: read
+  helm:
+    uses: ./.github/workflows/helm.yml
+    permissions:
+      contents: read
+  session-end:
+    uses: ./.github/workflows/session-end.yml
+    permissions:
+      contents: read
+  https:
+    uses: ./.github/workflows/https.yml
+    permissions:
+      contents: read
+  email-code:
+    uses: ./.github/workflows/email-code.yml
+    permissions:
+      contents: read
+  forgot-password:
+    uses: ./.github/workflows/forgot-password.yml
+    permissions:
+      contents: read
+  invite-client:
+    uses: ./.github/workflows/invite-client.yml
+    permissions:
+      contents: read

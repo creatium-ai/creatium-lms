@@ -1,0 +1,46 @@
+name: SAML sign-in
+on:
+  pull_request:
+    paths:
+      - 'deploy/keycloak/**'
+      - 'deploy/compose/docker-compose.yml'
+      - 'scripts/*saml*'
+      - 'scripts/__tests__/*saml*'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'apps/api/src/auth/group-claims.ts'
+      - 'apps/api/src/auth/token.ts'
+      - 'packages/contracts/src/group-role-mappings.ts'
+      - 'docs/sign-in-saml.md'
+      - 'docs/group-role-mappings.md'
+      - '.github/workflows/saml.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: saml-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  saml-broker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - run: pnpm --filter open-lms --filter @open-lms/api... install --frozen-lockfile
+      - run: pnpm --filter @open-lms/contracts build
+      - name: Test SAML sign-in and refresh for two linked schools before and after a realm upgrade
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Keycloak uses its own schema in Postgres.
+          KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          export KEYCLOAK_ADMIN_PASSWORD POSTGRES_PASSWORD KEYCLOAK_DB=postgres
+          compose=(docker compose -p open-lms-saml -f deploy/compose/docker-compose.yml)
+          trap '"${compose[@]}" down -v' EXIT
+          "${compose[@]}" up -d --wait --wait-timeout 300 keycloak
+          python3 -u scripts/__tests__/saml-broker-test.py

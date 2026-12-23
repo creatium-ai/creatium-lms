@@ -1,0 +1,40 @@
+name: LDAP sign-in
+on:
+  pull_request:
+    paths:
+      - 'deploy/compose/**'
+      - 'deploy/keycloak/**'
+      - 'scripts/*ldap*'
+      - 'scripts/__tests__/*ldap*'
+      - 'docs/sign-in-ldap.md'
+      - 'deploy/docker/keycloak-start.sh'
+      - '.github/workflows/ldap.yml'
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: ldap-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  ldap-sign-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - run: shellcheck -x scripts/__tests__/ldap-test.sh scripts/__tests__/ldap-test-common.sh
+      - run: bash scripts/__tests__/ldap-test.sh
+
+  ldap-ad-sign-in:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc }
+      - run: shellcheck -x scripts/__tests__/ldap-ad-test.sh scripts/__tests__/ldap-test-common.sh
+      - run: node --test scripts/__tests__/ldap.test.mjs scripts/__tests__/ldap-ad.test.mjs
+      - run: bash scripts/__tests__/ldap-ad-test.sh

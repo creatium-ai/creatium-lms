@@ -1,0 +1,107 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  # On main, let the run finish: a cancelled one hides a broken main.
+  # A newer push replaces a run that still waits, and checks its commits too.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  # One job for every check: each job is billed by the whole minute and installs again.
+  # The quick checks come first, so a leak or a lint error stops the run early.
+  check:
+    runs-on: ubuntu-latest
+    # Only for a run that hangs: a good one can take more than 40 minutes.
+    timeout-minutes: 75
+    # A real Postgres for the tests that need two connections at once. The in-process one has one.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: lms
+          POSTGRES_PASSWORD: lms
+          POSTGRES_DB: lms
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U lms -d lms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Empty on push, so main always checks every package.
+      TURBO_SCM_BASE: ${{ github.event.pull_request.base.sha }}
+      TURBO_SCM_HEAD: ${{ github.event.pull_request.head.sha }}
+      TEST_POSTGRES_URL: postgres://lms:lms@localhost:5432/lms
+      TEST_S3_ENDPOINT: http://localhost:8333
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        # --affected diffs the PR head against its base, and gitleaks reads the commits, so both
+        # need the full history.
+        with: { fetch-depth: 0, persist-credentials: false }
+      # The gitleaks CLI is MIT-licensed; the GitHub Action needs a paid key for organisations.
+      # Without --log-opts gitleaks runs `git log --all`, so one unmerged branch fails every run.
+      # A pull request scans its own commits; a push to main scans main's whole history.
+      - name: Secrets
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 git /repo --redact --verbose --log-opts="$LOG_OPTS"
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || 'HEAD' }}
+      - name: Private names
+        run: bash scripts/check-private-names.sh
+        env:
+          PRIVATE_NAMES: '${{ secrets.PRIVATE_NAMES }}'
+          PR_FROM_FORK: '${{ github.event.pull_request.head.repo.fork }}'
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Licences
+        run: node scripts/check-licenses.mjs
+      # turbo-args: `--affected` on a PR; empty on main or when a PR changes a shared root file.
+      # browser-smoke: false only on a PR that changes nothing the smoke tests load.
+      - id: scope
+        run: node scripts/ci-turbo-scope.mjs
+      - run: pnpm format:check
+      - run: pnpm lint ${{ steps.scope.outputs.turbo-args }}
+      - run: pnpm typecheck ${{ steps.scope.outputs.turbo-args }}
+      # Always: some of these tests read the whole repo, so any change can break one.
+      - run: pnpm test:scripts
+      - run: pnpm build ${{ steps.scope.outputs.turbo-args }}
+      # Only @smoke tests gate PRs and main; browser-tests.yml runs the journeys once a day.
+      - name: Browser smoke tests
+        id: smoke
+        if: steps.scope.outputs.browser-smoke != 'false'
+        run: |
+          # Fails fast, before browsers are installed, when the smoke suite outgrows its cap.
+          pnpm --filter @open-lms/e2e check:smoke-cap
+          pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
+          # Playwright's web server reruns this build; turbo serves it from cache.
+          pnpm turbo run build --filter=@open-lms/web
+          pnpm --filter @open-lms/e2e test:e2e:smoke
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.smoke.outcome == 'failure'
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 14
+      # The file store Compose runs. A step, because a service container takes no command.
+      # It allows as many 1 GB volumes as the disk has room for, too few here for a bucket per test file.
+      - name: Start SeaweedFS
+        id: storage
+        run: |
+          docker run -d --name storage -p 8333:8333 chrislusf/seaweedfs:4.59 server -volume.max=10000 -s3 -s3.port=8333
+          for _ in $(seq 60); do
+            curl -sf -o /dev/null "$TEST_S3_ENDPOINT" && exit 0
+            sleep 1
+          done
+          docker logs storage
+          exit 1
+      # The longest step, so it goes last.
+      - run: pnpm test ${{ steps.scope.outputs.turbo-args }}
+      - if: failure() && steps.storage.outcome != 'skipped'
+        name: Show what SeaweedFS refused
+        run: docker logs storage 2>&1 | grep -E '^[EF]' | tail -40

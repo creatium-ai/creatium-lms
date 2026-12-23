@@ -1,0 +1,95 @@
+name: Release
+# Pushing a tag such as v0.1.0 gives that commit's images the same number and writes the release
+# page. Nothing is built here, so a release is exactly what was tested on main. See docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    steps:
+      - name: Number the images and write the release page
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$*"; exit 1; }
+          number='(0|[1-9][0-9]*)'
+          [[ $GITHUB_REF_NAME =~ ^v$number\.$number\.$number(-(alpha|beta|rc)\.$number)?$ ]] ||
+            fail "$GITHUB_REF_NAME is not a release number such as v0.1.0 or v0.1.0-rc.1"
+          prerelease=()
+          if [[ $GITHUB_REF_NAME == *-* ]]; then prerelease=(--prerelease); fi
+
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          [[ $place == identical || $place == behind ]] || fail "$GITHUB_SHA is not on main"
+
+          # Images are published on every push to main, also when its tests fail.
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count)
+          [[ $passed =~ ^[1-9][0-9]*$ ]] || fail "CI has not passed on main for $GITHUB_SHA. Wait for it, or run it again, then run this again."
+
+          # This one runs on main once a day, and by hand.
+          upgraded=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/upgrade.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq .total_count)
+          [[ $upgraded =~ ^[1-9][0-9]*$ ]] || fail "'Compose upgrade' has not passed on main for $GITHUB_SHA. Release a commit it passed on, or run it on main while this is the newest commit. Then run this again."
+
+          # Every other slow suite, at the same time of day, and by hand.
+          suites=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release-suites.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq .total_count)
+          [[ $suites =~ ^[1-9][0-9]*$ ]] || fail "'Release suites' has not passed on main for $GITHUB_SHA. Release a commit it passed on, or run it on main while this is the newest commit. Then run this again."
+
+          printf '%s\n' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+          # The digest of a tag, or nothing if there is no such tag. Any other answer stops the run.
+          digest_of() {
+            local answer
+            if answer=$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>&1); then
+              printf %s "$answer"
+              return
+            fi
+            case "$answer" in
+              *"manifest unknown"*|*"name unknown"*|*"$1: not found"*) ;;
+              *) echo "$answer" >&2; return 1 ;;
+            esac
+          }
+
+          # Look at everything before changing anything.
+          names=(api web keycloak)
+          digests=()
+          for name in "${names[@]}"; do
+            image=ghcr.io/profjim-inc/open-lms-$name
+            digest=$(digest_of "$image:$GITHUB_SHA")
+            [[ -n $digest ]] || fail "No $name image for $GITHUB_SHA. Wait for 'Publish images to GHCR', then run this again."
+            taken=$(digest_of "$image:$GITHUB_REF_NAME")
+            [[ -z $taken || $taken == "$digest" ]] || fail "$image:$GITHUB_REF_NAME already is another image. Use a new number."
+            digests+=("$digest")
+          done
+
+          notes="Upgrade an install with \`git fetch --tags && git checkout $GITHUB_REF_NAME\` and then
+          \`scripts/upgrade.sh $GITHUB_REF_NAME\`. Read the [upgrade guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/upgrade.md) first.
+
+          | Image | Digest |
+          | --- | --- |"
+          for i in "${!names[@]}"; do
+            image=ghcr.io/profjim-inc/open-lms-${names[i]}
+            # A plain copy, so the number and the commit keep the same digest.
+            docker buildx imagetools create --prefer-index=false --tag "$image:$GITHUB_REF_NAME" "$image@${digests[i]}"
+            notes+=$'\n'"| \`$image:$GITHUB_REF_NAME\` | \`${digests[i]}\` |"
+          done
+
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "The release page is already there."
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$GITHUB_REF_NAME" --notes "$notes" --generate-notes "${prerelease[@]}"
+          fi
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io

@@ -1,0 +1,69 @@
+import type { NextRequest } from 'next/server';
+import { PROBLEM_PATH, postTo, sendTo, sendToProblem } from '../../_auth/answers';
+import {
+  ATTEMPT_COOKIE,
+  newAttempt,
+  unpackAttempts,
+  writeAttempts,
+  type Entry,
+} from '../../_auth/attempt';
+import { authorizationUrl } from '../../_auth/oidc';
+import { signInSettings, type SignInSettings } from '../../_auth/settings';
+import { isSameOrigin } from '../../learner-api/learner-route';
+
+const MAX_HINT = 254;
+const FORBIDDEN = 403;
+
+/** SignInForm sends the problem page's own path and query back as returnTo. */
+function retryFor(asked: string | null, entries: Entry[]): Entry | undefined {
+  if (!asked?.startsWith(`${PROBLEM_PATH}?`)) {
+    return undefined;
+  }
+  const id = new URLSearchParams(asked.slice(PROBLEM_PATH.length)).get('retry');
+  return entries.find((entry) => 'retry' in entry && entry.retry === id);
+}
+
+function begin(
+  request: NextRequest,
+  settings: SignInSettings,
+  asked: string | null,
+  hints: { provider?: string; email?: string },
+): Response {
+  const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
+  const retry = retryFor(asked, entries);
+  const attempt = newAttempt(retry?.returnTo ?? asked);
+  const address = authorizationUrl(settings, { ...attempt, provider: hints.provider });
+  const response = hints.email ? postTo(address, { login_hint: hints.email }) : sendTo(address);
+  const others = entries.filter((entry) => entry !== retry);
+  writeAttempts(response.cookies, [attempt, ...others], request.cookies);
+  return response;
+}
+
+/** `?returnTo=` is the page to open afterwards. `provider` is an optional hint. */
+export function GET(request: NextRequest): Response {
+  const settings = signInSettings();
+  if (settings === null) {
+    return sendToProblem('not_configured');
+  }
+  const query = request.nextUrl.searchParams;
+  return begin(request, settings, query.get('returnTo'), {
+    provider: query.get('provider')?.slice(0, MAX_HINT),
+  });
+}
+
+/** The same with the email of who is signing in. It goes on in the body, so no address ever has it. */
+export async function POST(request: NextRequest): Promise<Response> {
+  if (!isSameOrigin(request)) {
+    return new Response(null, { status: FORBIDDEN });
+  }
+  const settings = signInSettings();
+  if (settings === null) {
+    return sendToProblem('not_configured');
+  }
+  const form = await request.formData().catch(() => null);
+  const field = (name: string): string => {
+    const value = form?.get(name);
+    return typeof value === 'string' ? value.trim() : '';
+  };
+  return begin(request, settings, field('returnTo'), { email: field('email').slice(0, MAX_HINT) });
+}

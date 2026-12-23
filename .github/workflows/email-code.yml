@@ -1,0 +1,26 @@
+name: Emailed sign-in code on a real Keycloak
+on:
+  pull_request:
+    paths:
+      - 'deploy/keycloak/email-code/**'
+      - 'deploy/keycloak/lms-realm.json'
+      - 'deploy/docker/keycloak.Dockerfile'
+      - 'deploy/docker/keycloak-start.sh'
+      - 'scripts/__tests__/email-code-*'
+      - '.github/workflows/email-code.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: email-code-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  email-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - run: shellcheck scripts/__tests__/email-code-test.sh deploy/keycloak/email-code/build.sh
+      - run: bash scripts/__tests__/email-code-test.sh

@@ -1,0 +1,225 @@
+name: Merge gate
+# The slow suites, once per pull request: the label `ready-to-merge` starts the ones that the changed
+# files need. The last job writes the commit status `merge-gate` for the commit that was tested. A
+# push makes a commit without that status, so it takes the label off and stops the suites.
+# Require the commit status, never a job of this file: GitHub counts a skipped job as passed.
+on:
+  pull_request:
+    types: [labeled, synchronize]
+permissions: {}
+concurrency:
+  # One gate per pull request: the label again stops it, and so does a push while the label is on. Any
+  # other run gets a group of its own. GitHub can start the run of a push after the label's run.
+  group: >-
+    pr-gate-${{ (github.event.action == 'labeled' && github.event.label.name == 'ready-to-merge' ||
+    github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'ready-to-merge')) &&
+    github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  # Also where the gate does not run: into another branch than main. The label can then be added once
+  # the pull request goes into main.
+  unlabel:
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'ready-to-merge') &&
+      (github.event.action == 'synchronize' || github.event.pull_request.base.ref != 'main')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Take the label off
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # Not `gh pr edit`, which needs more rights than this token has.
+          if ! answer=$(gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$PR/labels/ready-to-merge" 2>&1); then
+            # Someone else may have taken it off.
+            [[ $answer == *'HTTP 404'* ]] || { echo "$answer"; exit 1; }
+          fi
+
+  plan:
+    if: >-
+      github.event.action == 'labeled' && github.event.label.name == 'ready-to-merge' &&
+      github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    outputs:
+      smoke: ${{ steps.plan.outputs.smoke }}
+      upgrade: ${{ steps.plan.outputs.upgrade }}
+      backup: ${{ steps.plan.outputs.backup }}
+      helm: ${{ steps.plan.outputs.helm }}
+      admin-otp: ${{ steps.plan.outputs.admin-otp }}
+      scim: ${{ steps.plan.outputs.scim }}
+      saml: ${{ steps.plan.outputs.saml }}
+      ldap: ${{ steps.plan.outputs.ldap }}
+      session-end: ${{ steps.plan.outputs.session-end }}
+      https: ${{ steps.plan.outputs.https }}
+      email-code: ${{ steps.plan.outputs.email-code }}
+      forgot-password: ${{ steps.plan.outputs.forgot-password }}
+      invite-client: ${{ steps.plan.outputs.invite-client }}
+    steps:
+      - name: Set the merge-gate status to pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state=pending -f context=merge-gate \
+            -f description='The slow suites are running' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      # The merge commit that the suites test. Its parents are main and the pull request. The history
+      # comes without the old files, because only their names count.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { fetch-depth: 0, filter: 'blob:none', persist-credentials: false }
+      # Runs the pull request's own code, so it gets no token.
+      - name: Choose the suites
+        id: plan
+        env:
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          # Right after a push it can still be the merge commit of the push before.
+          if [[ $(git rev-parse HEAD^2) != "$HEAD" ]]; then
+            echo "::error::GitHub had not merged $HEAD with main yet. Take the label off and add it again."
+            exit 1
+          fi
+          # What the pull request changed since it left main, as in a trigger. From this commit and not
+          # from GitHub's list, which has moved on when an old run is repeated.
+          # --no-renames: a file moved out of a place changes that place too.
+          git diff --name-only --no-renames -z HEAD^1...HEAD^2 > "$RUNNER_TEMP/files"
+          node scripts/plan-suites.mjs < "$RUNNER_TEMP/files"
+
+  smoke:
+    needs: plan
+    if: needs.plan.outputs.smoke == 'true'
+    uses: ./.github/workflows/smoke.yml
+    permissions:
+      contents: read
+  upgrade:
+    needs: plan
+    if: needs.plan.outputs.upgrade == 'true'
+    uses: ./.github/workflows/upgrade.yml
+    permissions:
+      contents: read
+      actions: read
+  backup:
+    needs: plan
+    if: needs.plan.outputs.backup == 'true'
+    uses: ./.github/workflows/backup.yml
+    permissions:
+      contents: read
+  helm:
+    needs: plan
+    if: needs.plan.outputs.helm == 'true'
+    uses: ./.github/workflows/helm.yml
+    permissions:
+      contents: read
+  admin-otp:
+    needs: plan
+    if: needs.plan.outputs.admin-otp == 'true'
+    uses: ./.github/workflows/admin-otp.yml
+    permissions:
+      contents: read
+  scim:
+    needs: plan
+    if: needs.plan.outputs.scim == 'true'
+    uses: ./.github/workflows/scim.yml
+    permissions:
+      contents: read
+  saml:
+    needs: plan
+    if: needs.plan.outputs.saml == 'true'
+    uses: ./.github/workflows/saml.yml
+    permissions:
+      contents: read
+  ldap:
+    needs: plan
+    if: needs.plan.outputs.ldap == 'true'
+    uses: ./.github/workflows/ldap.yml
+    permissions:
+      contents: read
+  session-end:
+    needs: plan
+    if: needs.plan.outputs.session-end == 'true'
+    uses: ./.github/workflows/session-end.yml
+    permissions:
+      contents: read
+  https:
+    needs: plan
+    if: needs.plan.outputs.https == 'true'
+    uses: ./.github/workflows/https.yml
+    permissions:
+      contents: read
+  email-code:
+    needs: plan
+    if: needs.plan.outputs.email-code == 'true'
+    uses: ./.github/workflows/email-code.yml
+    permissions:
+      contents: read
+  forgot-password:
+    needs: plan
+    if: needs.plan.outputs.forgot-password == 'true'
+    uses: ./.github/workflows/forgot-password.yml
+    permissions:
+      contents: read
+  invite-client:
+    needs: plan
+    if: needs.plan.outputs.invite-client == 'true'
+    uses: ./.github/workflows/invite-client.yml
+    permissions:
+      contents: read
+
+  report:
+    needs:
+      [
+        plan,
+        smoke,
+        upgrade,
+        backup,
+        helm,
+        admin-otp,
+        scim,
+        saml,
+        ldap,
+        session-end,
+        https,
+        email-code,
+        forgot-password,
+        invite-client,
+      ]
+    # Also after a failure and when someone cancels the run, so the status never stays green or pending.
+    if: always() && needs.plan.result != 'skipped'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Write the merge-gate status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          # A skipped suite is fine only when the plan says the pull request does not need it.
+          missing=$(jq -r '
+            .plan as $plan | if $plan.result != "success" then "plan" else
+              [del(.plan) | to_entries[]
+                | select(.value.result != "success")
+                | select(.value.result != "skipped" or $plan.outputs[.key] != "false")
+                | .key] | join(", ")
+            end' <<<"$NEEDS")
+          state=success
+          description='Every slow suite this pull request needs has passed'
+          if [[ -n $missing ]]; then
+            state=failure
+            description="Not passed: ${missing:0:120}"
+          fi
+          echo "$description"
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state="$state" -f context=merge-gate \
+            -f description="$description" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          [[ $state == success ]]

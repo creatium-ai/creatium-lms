@@ -1,0 +1,14 @@
+{
+  "name": "@open-lms/config",
+  "version": "0.0.0",
+  "private": true,
+  "files": [
+    "tsconfig.base.json",
+    "eslint",
+    "vitest"
+  ],
+  "scripts": {
+    "lint": "eslint eslint vitest",
+    "test": "vitest run"
+  }
+}

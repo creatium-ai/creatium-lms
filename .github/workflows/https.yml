@@ -1,0 +1,35 @@
+name: HTTPS on one server
+on:
+  pull_request:
+    paths:
+      - 'deploy/compose/**'
+      - 'deploy/docker/**'
+      - 'deploy/keycloak/**'
+      - 'apps/web/app/auth/**'
+      - 'apps/web/app/_auth/**'
+      - 'scripts/__tests__/https-test.sh'
+      - 'scripts/__tests__/web-sign-in-test.py'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - '.github/workflows/https.yml'
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: https-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  https:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Point the test names at this machine
+        run: echo '127.0.0.1 learn.example.test auth.example.test content.example.net' | sudo tee -a /etc/hosts
+      - name: Show what already listens on the ports the proxy needs
+        run: sudo ss -ltnup '( sport = :80 or sport = :443 )'
+      - name: Certificates, sign-in and what stays private
+        run: bash scripts/__tests__/https-test.sh
+      - name: Show who holds the ports
+        if: failure()
+        run: sudo ss -anp '( sport = :80 or sport = :443 )'

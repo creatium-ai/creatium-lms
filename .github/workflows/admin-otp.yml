@@ -1,0 +1,63 @@
+name: Admin two-step sign-in
+on:
+  pull_request:
+    paths:
+      - 'deploy/keycloak/lms-realm.json'
+      - 'deploy/compose/**'
+      - 'deploy/docker/keycloak-start.sh'
+      - 'deploy/keycloak/create-first-admin.sh'
+      - 'scripts/first-admin.sh'
+      - 'scripts/__tests__/first-admin-test.py'
+      - 'apps/api/src/auth/**'
+      - 'apps/api/src/http/access.ts'
+      - 'apps/api/src/http/route.ts'
+      - 'apps/api/src/routes/scim-tokens.ts'
+      - 'packages/contracts/src/access.ts'
+      - 'scripts/__tests__/admin-otp-test.py'
+      - 'scripts/__tests__/test_admin_otp.py'
+      - 'scripts/__tests__/keycloak_sign_in.py'
+      - 'scripts/__tests__/saml-broker-test.py'
+      - '.github/workflows/admin-otp.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: admin-otp-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  admin-otp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Check RFC 6238 SHA1 vectors and sign-in helpers
+        run: python3 -m unittest discover -s scripts/__tests__ -p test_admin_otp.py
+      - name: Test admin and learner sign-in on a fresh stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          export BOOTSTRAP_ADMIN_EMAIL=otp-admin@example.test
+          KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 24)
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          export KEYCLOAK_ADMIN_PASSWORD POSTGRES_PASSWORD KEYCLOAK_DB=postgres
+          compose=(docker compose --env-file /dev/null -p open-lms-admin-otp -f deploy/compose/docker-compose.yml)
+          first_admin() {
+            COMPOSE_PROJECT_NAME=open-lms-admin-otp COMPOSE_ENV_FILE=/dev/null \
+              python3 scripts/__tests__/first-admin-test.py
+          }
+          cleanup() {
+            (( $? == 0 )) || "${compose[@]}" logs --no-color --tail=100 keycloak api || true
+            "${compose[@]}" down -v --remove-orphans
+          }
+          trap cleanup EXIT
+          export REQUIRE_ADMIN_MFA=false
+          "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
+          # Turned off: nobody is asked for a code.
+          first_admin
+          # As installed, with no setting. Only the API restarts.
+          unset REQUIRE_ADMIN_MFA
+          "${compose[@]}" up -d --wait --wait-timeout 300 api
+          first_admin
+          python3 scripts/__tests__/admin-otp-test.py
