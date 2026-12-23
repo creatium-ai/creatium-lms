@@ -1,5 +1,6 @@
 'use client';
 
+import type { InviteOpenResponse } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
 import { Suspense, use, type JSX, type ReactNode } from 'react';
@@ -49,7 +50,7 @@ const KEEP_LEARNING = (
  * A form of their own, so an email typed above is not sent along. With one company sign-in,
  * "SSO" says enough. With more, each needs its own name, in full.
  */
-function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element | null {
+function OtherWays({ path, returnTo, invite, ways: asked }: OtherWaysProps): JSX.Element | null {
   const ways = use(asked);
   const providers = ways.kind === 'known' ? ways.providers : [];
   if (providers.length === 0) {
@@ -57,7 +58,7 @@ function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element
   }
   const short = providers.filter(({ alias }) => alias !== GOOGLE).length === 1;
   return (
-    <form action={path} method="get" onSubmit={keepQuery}>
+    <form action={path} method="get" onSubmit={invite ? undefined : keepQuery}>
       <input type="hidden" name="returnTo" value={returnTo} />
       <S.Or>{C.or}</S.Or>
       <S.Ways data-short={short || undefined}>
@@ -70,6 +71,7 @@ function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element
 }
 
 export interface SignInProps {
+  invite?: Pick<InviteOpenResponse, 'email' | 'landing'> | undefined;
   brand: EntryBrand;
   /** Where the form goes: the route that starts sign-in at Keycloak. */
   path: string;
@@ -105,6 +107,33 @@ interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'own'> 
   returnTo: string;
 }
 
+function AdminEmail({
+  path,
+  returnTo,
+  ways,
+  invite,
+  submit,
+}: OtherWaysProps & { submit: ReactNode }): JSX.Element {
+  return (
+    <form action={path} method="post" onSubmit={invite ? undefined : keepQuery}>
+      <input type="hidden" name="returnTo" value={returnTo} />
+      <TextField
+        size="lg"
+        type="email"
+        name="email"
+        label={<Words ways={ways} usual={C.email} code={C.codeEmail} />}
+        defaultValue={invite?.email}
+        readOnly={!!invite}
+        placeholder={C.placeholder}
+        autoComplete="email"
+      />
+      <Button type="submit" size="lg" fullWidth>
+        {submit}
+      </Button>
+    </form>
+  );
+}
+
 const SetupInstead = (): JSX.Element => (
   <>
     <ByWidth wide={C.noAccount} phone={C.phoneNoAccount} />{' '}
@@ -120,39 +149,32 @@ const SetupInstead = (): JSX.Element => (
  */
 export function SignIn(props: SignInProps): JSX.Element {
   const { brand, path, learner = false, own = {}, ways } = props;
-  const returnTo = usePathname();
+  const { invite } = props;
+  const pathname = usePathname();
+  const returnTo = invite?.landing ?? pathname;
   const submit = <Words ways={ways} usual={C.next} code={C.sendCode} />;
   const alternatives = (
     <Suspense fallback={null}>
-      <OtherWays path={path} returnTo={returnTo} ways={ways} />
+      <OtherWays invite={invite} path={path} returnTo={returnTo} ways={ways} />
     </Suspense>
   );
   if (learner) {
     return (
-      <LearnerSignIn {...{ brand, own, path, returnTo, submit }}>{alternatives}</LearnerSignIn>
+      <LearnerSignIn inviteEmail={invite?.email} {...{ brand, own, path, returnTo, submit }}>
+        {alternatives}
+      </LearnerSignIn>
     );
   }
   const words = { phoneTitle: own.title ?? KEEP_LEARNING, ...own };
   return (
     <EntryPage brand={brand} label={C.signIn} adminSignIn={!learner} {...words}>
-      <form action={path} method="post" onSubmit={keepQuery}>
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <TextField
-          size="lg"
-          type="email"
-          name="email"
-          label={<Words ways={ways} usual={C.email} code={C.codeEmail} />}
-          placeholder={C.placeholder}
-          autoComplete="email"
-        />
-        <Button type="submit" size="lg" fullWidth>
-          {submit}
-        </Button>
-      </form>
+      <AdminEmail {...{ path, returnTo, ways, invite, submit }} />
       {alternatives}
-      <S.Foot>
-        <SetupInstead />
-      </S.Foot>
+      {!invite && (
+        <S.Foot>
+          <SetupInstead />
+        </S.Foot>
+      )}
     </EntryPage>
   );
 }

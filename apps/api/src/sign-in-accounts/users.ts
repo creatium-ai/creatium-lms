@@ -77,22 +77,27 @@ export async function accountById(call: AdminCall, id: string): Promise<Account>
   return toAccount(body);
 }
 
-/**
- * A new account with no credential. A clash means someone made it a moment ago. The person gives
- * their name at the first sign-in. Asked for here, because the server's own check for a missing
- * name opens the same page with both fields already marked as wrong.
- */
+/** Only new email-code accounts get a default profile. Existing accounts are never updated. */
 export async function createAccount(
   call: AdminCall,
   email: string,
-  afterCreate?: (location: string) => Promise<void>,
+  invite?: {
+    profile: { firstName: string | undefined; lastName: string | undefined };
+    afterCreate(location: string): Promise<void>;
+  },
 ): Promise<'created' | 'exists'> {
-  const requiredActions = ['UPDATE_PROFILE'];
-  const body = { username: email, email, emailVerified: true, enabled: true, requiredActions };
+  const body = {
+    username: email,
+    email,
+    emailVerified: true,
+    enabled: true,
+    ...invite?.profile,
+    requiredActions: ['UPDATE_PROFILE'],
+  };
   const { status, location } = await call({ method: 'POST', path: '/users', body });
   if (status === 201) {
     if (location) {
-      await afterCreate?.(location);
+      await invite?.afterCreate(location);
     }
     return 'created';
   }

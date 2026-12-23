@@ -21,19 +21,36 @@ function createdId(settings: AccountSettings, location: string): string | undefi
   return /^[a-zA-Z0-9_-]+$/.test(id) ? id : undefined;
 }
 
-export function onInviteCreated(call: AdminCall, settings: AccountSettings, person: InvitedPerson) {
+function inviteProfile(email: string) {
+  const local = email.split(/[@+]/, 1)[0] ?? '';
+  const names =
+    local
+      .match(/\p{L}[\p{L}\p{M}]*/gu)
+      ?.map((word) => word.charAt(0).toUpperCase() + word.slice(1)) ?? [];
+  const [firstName, ...rest] = names;
+  return { firstName, lastName: rest.join(' ') || undefined };
+}
+
+export function emailInvite(call: AdminCall, settings: AccountSettings, person: InvitedPerson) {
   if (!settings.inviteEmailCode || person.secondStep) {
     return undefined;
   }
-  return async (location: string): Promise<void> => {
-    const id = createdId(settings, location);
-    if (!id) {
-      return;
-    }
-    const account = await findAccount(call, person.email);
-    if (account?.id === id && account.verifiedLocalCandidate && !(await hasWayIn(call, account))) {
-      await ensureRole(call, id, EMAIL_INVITE_ROLE);
-    }
+  return {
+    profile: inviteProfile(person.email),
+    async afterCreate(location: string): Promise<void> {
+      const id = createdId(settings, location);
+      if (!id) {
+        return;
+      }
+      const account = await findAccount(call, person.email);
+      if (
+        account?.id === id &&
+        account.verifiedLocalCandidate &&
+        !(await hasWayIn(call, account))
+      ) {
+        await ensureRole(call, id, EMAIL_INVITE_ROLE);
+      }
+    },
   };
 }
 

@@ -180,12 +180,16 @@ def mark_invite(user):
 
 def only_marked_local_invites_can_skip_the_first_password():
     """a local invite works twice, but removing its role invalidates an outstanding code"""
-    email, _, user = person("local-invite")
+    email, _, user = person("local-invite", firstName="Alex", requiredActions=["UPDATE_PROFILE"])
     remove_password(user)
     mark_invite(user)
     for count in (1, 2):
         browser, attempt = ask(email)
-        require_signed_in(attempt, browser.submit(code=code_for(email, count)))
+        page = browser.submit(code=code_for(email, count))
+        if count == 1:
+            assert {"firstName", "lastName"} <= page.inputs
+            page = browser.submit(email=email, firstName="Alex", lastName="Rivera")
+        require_signed_in(attempt, page)
     browser, _ = ask(email)
     code = code_for(email, 3)
     admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-email-invite")], "DELETE")

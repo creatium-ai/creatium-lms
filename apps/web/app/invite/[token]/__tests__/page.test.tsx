@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
@@ -7,7 +7,13 @@ import { createPasswordAction } from '../../_actions/password-action';
 import { CONFIRM, CREATE, INVITED, NOT_VALID, PASSWORD } from '../../_ui/copy';
 import InvitePage, { dynamic, metadata } from '../page';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+  usePathname: () => '/invite/private-link',
+}));
+vi.mock('../../../_auth/kept-sign-in-ways', () => ({
+  keptSignInWays: async () => ({ kind: 'known', password: true, emailCode: true, providers: [] }),
+}));
 vi.mock('../../../_api/open-invite', () => ({ openInvite: vi.fn() }));
 vi.mock('../../_actions/password-action', () => ({ createPasswordAction: vi.fn() }));
 
@@ -26,6 +32,35 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the invite page', () => {
+  it.each([
+    ['/', 'Welcome back!'],
+    ['/admin', 'Admin sign-in'],
+  ] as const)(
+    'opens the prefilled portal for %s and never posts the invite URL',
+    async (landing, title) => {
+      const email = 'ana+60@example.org';
+      open.mockResolvedValue({
+        kind: 'open',
+        invite: { organisationName: 'School', email, landing, account: 'ready' },
+      });
+      await act(async () => {
+        await show(LINK_PART);
+      });
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+      const button = await screen.findByRole<HTMLButtonElement>('button', { name: 'Send code' });
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Email' });
+      expect(input.value).toBe(email);
+      expect(input.readOnly).toBe(true);
+      const form = button.form!;
+      expect(form.method).toBe('post');
+      expect(form.getAttribute('action')).toBe('/auth/sign-in');
+      form.addEventListener('submit', (e) => e.preventDefault());
+      await userEvent.setup().click(button);
+      expect(Object.fromEntries(new FormData(form))).toEqual({ email, returnTo: landing });
+      expect(screen.queryByText(INVITED)).toBeNull();
+    },
+  );
+
   it('opens the link in its address and shows the invite', async () => {
     open.mockResolvedValue({
       kind: 'open',
