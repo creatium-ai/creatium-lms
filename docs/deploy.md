@@ -405,7 +405,7 @@ With [the one-time code off](#turn-it-off-for-admins), skip the QR code and step
 4. Setting up the app does not open the admin pages yet, so the LMS sends you back for a code.
    Wait for a **fresh code** in the app and enter it. If you are not asked, sign out and sign in
    again.
-5. Open the **Account** menu. Confirm **Roles** includes **IT admin** (`it_admin` in
+5. Open the **Account** menu. Confirm **Roles** includes **Admin** (`it_admin` in
    the API's `GET /me` response). If missing, keep the settings and check
    [two-step sign-in](#two-step-sign-in-for-admins).
 6. Only after that check, remove the first admin settings.
@@ -547,7 +547,7 @@ call.
 - **The password** is 8 to 128 characters, and any password policy of the realm applies on top.
   It can be chosen once. After that the link never changes it. See
   [forgotten passwords](#forgotten-passwords).
-- **Someone invited as an admin, IT admin or auditor** gets the `lms-admin` role on their account as it is
+- **Someone invited as an admin or auditor** gets the `lms-admin` role on their account as it is
   made, before it has a password. Keycloak then asks them to set up a one-time code at their
   first sign-in, and the LMS gives them their admin role. If the role could not be given, the log
   says `invite account role failed`, and the page takes no password until it can: check that the
@@ -596,7 +596,7 @@ Use this for your own Keycloak, or when the command does not fit.
 6. Under **Credentials → Set password**, save a unique password with **Temporary** on.
 7. Continue with the [first sign-in](#first-sign-in).
 
-For recovery, set `BOOTSTRAP_ADMIN_EMAIL` and restart the API only if no active IT admin
+For recovery, set `BOOTSTRAP_ADMIN_EMAIL` and restart the API only if no active `it_admin`
 with a direct grant has signed in. A group grant does not block recovery. For a lost
 device, use [authenticator recovery](#recover-a-lost-authenticator).
 
@@ -605,7 +605,7 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 Open `/admin/setup` in the web app to name your organisation and save your choices for
 sign-in, people and content. You can return to the page to change them.
 
-An IT admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
+An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
 Existing organisations on upgrade and the sample organisation have a completion date
 but no saved choices.
@@ -813,7 +813,7 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an IT admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 

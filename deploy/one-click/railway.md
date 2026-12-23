@@ -151,6 +151,6 @@ Read `FIRST_ADMIN_PASSWORD` in the `auth` variables. Use it with that email at t
 domain's `/admin` page for the [first sign-in](../../docs/deploy.md#first-sign-in).
 You need an authenticator app. To go without the one-time code, set `REQUIRE_ADMIN_MFA` to `false`
 on `api` before you deploy. `auth` takes it from there.
-After you confirm the IT admin role, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
+After you confirm the Admin role, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
 from `auth` before removing `BOOTSTRAP_ADMIN_EMAIL` from `api`. Redeploy both and
 [check the installation](../../docs/deploy.md#check-the-installation).

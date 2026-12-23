@@ -140,4 +140,4 @@ caproverOneClickApp:
       Enable HTTPS on both $$cap_appname-web and $$cap_appname-auth. Sign-in works only after both have HTTPS.
       Wait for "First admin account applied." in the auth log. Read FIRST_ADMIN_PASSWORD in the auth app's environment.
       Open https://$$cap_appname-web.$$cap_root_domain/admin with that email and password. Set up an authenticator and choose a new password.
-      Once you see IT admin, remove FIRST_ADMIN_PASSWORD and BOOTSTRAP_ADMIN_EMAIL from auth and BOOTSTRAP_ADMIN_EMAIL from api.
+      Once the Account menu shows Admin under Roles, remove FIRST_ADMIN_PASSWORD and BOOTSTRAP_ADMIN_EMAIL from auth and BOOTSTRAP_ADMIN_EMAIL from api.

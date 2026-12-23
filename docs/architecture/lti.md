@@ -21,7 +21,7 @@ at `/lti` (like SCIM), because LTI has its own wire formats.
 Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an LTI course
 answer 503 `lti_unavailable`, and the API logs why at start.
 
-An IT admin (`platform.manage`) registers a tool in Settings > Outside tools, or at
+An admin (`platform.manage`) registers a tool in Settings > Outside tools, or at
 `POST /admin/lti/tools` with its login
 initiation URL, redirect URIs (matched exactly), target link URI, a key set URL or a pasted
 public key, custom parameters, and which of name, email and roles the tool may receive. The

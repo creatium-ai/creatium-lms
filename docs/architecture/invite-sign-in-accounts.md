@@ -17,7 +17,7 @@ sequenceDiagram
   participant SignIn as Sign-in server
   Admin->>API: POST /invites
   API->>SignIn: find the account by exact email, create it if absent (no password)
-  API->>SignIn: for an admin, IT admin or auditor: give the account the role that asks for a code
+  API->>SignIn: for an admin or auditor: give the account the role that asks for a code
   API-->>Person: mail with the invite link
   Person->>API: GET /invites/open/:token
   API->>SignIn: does the account have a password? Make it now if the invite could not
@@ -37,7 +37,7 @@ sequenceDiagram
    that the account has no password yet, and sets it.
 4. The person signs in on the usual sign-in page. Their first sign-in accepts the invite, as
    before. The sign-in server asks for their name if it has none.
-5. For someone invited as an admin, IT admin or auditor, the account gets `lms-admin` as it is made, so
+5. For someone invited as an admin or auditor, the account gets `lms-admin` as it is made, so
    Keycloak asks them to set up a one-time code at first sign-in and the LMS gives them their role.
    With `REQUIRE_ADMIN_MFA=false`, none of the steps about `lms-admin` on this page happen.
 
