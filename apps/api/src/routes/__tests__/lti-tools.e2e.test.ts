@@ -82,9 +82,9 @@ describe('registering an LTI tool', () => {
   });
 
   it('is only for those who manage the platform', async () => {
-    const orgAdmin = await world.actor(['admin']);
-    expect((await orgAdmin.call('post', '/admin/lti/tools', tool.registration())).status).toBe(403);
-    expect((await orgAdmin.call('get', '/admin/lti/tools')).status).toBe(403);
+    const author = await world.actor(['author']);
+    expect((await author.call('post', '/admin/lti/tools', tool.registration())).status).toBe(403);
+    expect((await author.call('get', '/admin/lti/tools')).status).toBe(403);
   });
 });
 
@@ -157,9 +157,9 @@ describe('testing a tool', () => {
   });
 
   it('is only for those who manage the platform, and only for a tool that is there', async () => {
-    const orgAdmin = await world.actor(['admin']);
+    const author = await world.actor(['author']);
     const path = `/admin/lti/tools/${await saved(admin)}/test`;
-    expect((await orgAdmin.call('post', path)).status).toBe(403);
+    expect((await author.call('post', path)).status).toBe(403);
     const gone = `/admin/lti/tools/${crypto.randomUUID()}/test`;
     expect((await admin.call('post', gone)).status).toBe(404);
   });

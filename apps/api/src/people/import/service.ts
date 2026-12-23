@@ -28,7 +28,7 @@ import { teamFinder } from './teams.js';
 
 const RULES = { people: peoplePolicy('people.manage'), roles: peoplePolicy('roles.manage') };
 
-// As when a role is given by hand, and never the IT admin role: a file is too easy to get wrong.
+// As when a role is given by hand, and never the role of the first person: a file gives `admin`.
 const mayGive =
   ({ roles }: Principal) =>
   (role: Role): boolean =>

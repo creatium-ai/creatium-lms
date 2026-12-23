@@ -91,16 +91,13 @@ describe('POST /people/:id/deactivate', () => {
     expect(await auditAbout(t, stranger)).toEqual([]);
   });
 
-  it('refuses an admin deactivating an IT admin', async () => {
-    const res = await post(`/people/${itAdmin.id}/deactivate`);
-    expect(res.status).toBe(403);
-    expect(await personRow(t, itAdmin.id)).toMatchObject({ status: 'active' });
-  });
-
-  it('lets an IT admin deactivate another IT admin', async () => {
+  it.each([
+    ['an admin', () => admin],
+    ['an IT admin', () => itAdmin],
+  ])('lets %s deactivate an IT admin', async (_who, by) => {
     const second = await seedPrincipal(t, org, 'it_admin');
-    const res = await post(`/people/${second.id}/deactivate`, itAdmin);
-    expect(res.status).toBe(200);
+    expect((await post(`/people/${second.id}/deactivate`, by())).status).toBe(200);
+    expect(await personRow(t, second.id)).toMatchObject({ status: 'deactivated' });
   });
 
   it('is refused to someone who may only read people', async () => {
@@ -154,12 +151,12 @@ describe('POST /people/:id/reactivate', () => {
     expect(await personRow(t, elsewhere)).toMatchObject({ status: 'deactivated' });
   });
 
-  it('refuses an admin bringing back an IT admin', async () => {
+  it('lets an admin bring back an IT admin', async () => {
     const id = await seedPerson(t.db, org, { ...gone, externalId: 'subject-it-back' });
     await giveRoleRow(t, org, id, 'it_admin');
     const res = await post(`/people/${id}/reactivate`);
-    expect(res.status).toBe(403);
-    expect(await personRow(t, id)).toMatchObject({ status: 'deactivated' });
+    expect(res.status).toBe(200);
+    expect(await personRow(t, id)).toMatchObject({ status: 'active' });
   });
 
   it('is refused to someone who may only read people', async () => {
@@ -211,22 +208,12 @@ describe('PUT /people/:id/roles/:role', () => {
     },
   );
 
-  it('refuses an admin giving the IT admin role', async () => {
+  it.each([
+    ['an admin', () => admin],
+    ['an IT admin', () => itAdmin],
+  ])('lets %s give the IT admin role', async (_who, by) => {
     const id = await seedPerson(t.db, org);
-    const res = await give(id, 'it_admin');
-    expect(res.status).toBe(403);
-    expect(codeOf(res.body)).toBe('forbidden');
-    expect(await roleRows(t, id)).toEqual([]);
-  });
-
-  it('refuses an admin giving themselves the IT admin role', async () => {
-    expect((await give(admin.id, 'it_admin')).status).toBe(403);
-    expect(await roleRows(t, admin.id)).toEqual([{ role: 'admin', source: 'manual' }]);
-  });
-
-  it('lets an IT admin give the IT admin role', async () => {
-    const id = await seedPerson(t.db, org);
-    const res = await give(id, 'it_admin', itAdmin);
+    const res = await give(id, 'it_admin', by());
     expect(res.status).toBe(200);
     expect(res.body.roles).toEqual([{ role: 'it_admin', sources: ['manual'] }]);
   });
@@ -336,10 +323,11 @@ describe('DELETE /people/:id/roles/:role', () => {
     expect(await roleRows(t, id)).toEqual(left);
   });
 
-  it('refuses an admin removing the IT admin role from someone', async () => {
-    const res = await remove(itAdmin.id, 'it_admin');
-    expect(res.status).toBe(403);
-    expect(await roleRows(t, itAdmin.id)).toEqual([{ role: 'it_admin', source: 'manual' }]);
+  it('lets an admin remove the IT admin role from someone', async () => {
+    const second = await seedPrincipal(t, org, 'it_admin');
+    const res = await remove(second.id, 'it_admin');
+    expect(res.status).toBe(200);
+    expect(await roleRows(t, second.id)).toEqual([]);
   });
 
   it('refuses the caller removing their own last role that manages roles', async () => {
@@ -349,15 +337,14 @@ describe('DELETE /people/:id/roles/:role', () => {
     expect(await roleRows(t, admin.id)).toEqual([{ role: 'admin', source: 'manual' }]);
   });
 
-  it('answers 409 when the last active IT admin would lose the IT admin role', async () => {
+  it('lets the only admin give up one of the two admin roles, but not both', async () => {
     const solo = await seedOrganisation(t.db);
     const only = await seedPrincipal(t, solo, 'it_admin', 'admin');
 
-    const res = await remove(only.id, 'it_admin', only);
-
-    expect(res.status).toBe(409);
-    expect(codeOf(res.body)).toBe('conflict');
-    expect(await roleRows(t, only.id)).toHaveLength(2);
+    expect((await remove(only.id, 'it_admin', only)).status).toBe(200);
+    const afterwards = { ...only, roles: ['admin'] };
+    expect((await remove(only.id, 'admin', afterwards)).status).toBe(403);
+    expect(await roleRows(t, only.id)).toEqual([{ role: 'admin', source: 'manual' }]);
   });
 
   it('lets an IT admin drop the IT admin role while another active IT admin remains', async () => {

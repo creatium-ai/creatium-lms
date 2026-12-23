@@ -131,12 +131,10 @@ describe('the people API with a real signed token', () => {
     });
   });
 
-  it('refuses the new admin what only an IT admin may do', async () => {
-    expect((await call(mina).put(`/people/${minaId}/roles/it_admin`)).status).toBe(403);
-    expect((await call(mina).post(`/people/${ownerId}/deactivate`)).status).toBe(403);
-    expect((await call(mina).patch(`/people/${ownerId}`, { displayName: 'Mine' })).status).toBe(
-      403,
-    );
+  it('lets the new admin do all that the first admin may', async () => {
+    const [first, second] = [await call(owner).get('/me'), await call(mina).get('/me')];
+    expect(first.body.roles).toEqual(['it_admin']);
+    expect(second.body.permissions).toEqual(first.body.permissions);
   });
 
   it('answers 404 to a signed-in admin of another organisation, on every route', async () => {

@@ -15,7 +15,7 @@ export const deactivate: Step<AccountScene> = async ({ tx, actor, policy }, targ
   if (target.row.status === 'deactivated') {
     return undefined;
   }
-  if (await isLastActiveHolder(tx, target, policy.protectedRole)) {
+  if (await isLastActiveHolder(tx, target, policy.keptRoles)) {
     return 'last_holder';
   }
   await tx

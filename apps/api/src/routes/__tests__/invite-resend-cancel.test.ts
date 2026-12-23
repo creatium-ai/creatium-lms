@@ -211,14 +211,13 @@ describe('POST /people/:id/invite/resend', () => {
     expect(errorOf(res.body).code).toBe('not_found');
   });
 
-  it('answers 403 for a person who may do more than the caller', async () => {
+  it('lets an admin resend the invite of an IT admin', async () => {
     const above = await invited(w, w.itAdmin, { role: 'it_admin' });
     await aMinuteLater(w, above.personId);
 
     const res = await resend(above.personId);
 
-    expect(res.status).toBe(403);
-    expect((await open(above.token)).status).toBe(200);
+    expect(res.status).toBe(200);
   });
 
   it('answers 403 to someone who may not manage people, and 400 for an id that is not one', async () => {
@@ -306,15 +305,13 @@ describe('POST /people/:id/invite/cancel', () => {
     expect((await cancel(first.personId)).status).toBe(409);
   });
 
-  it('answers 404 for nobody, 403 above the caller, 403 without the permission, 400 for a bad id', async () => {
-    const above = await invited(w, w.itAdmin, { role: 'it_admin' });
+  it('answers 404 for nobody, 403 without the permission, 400 for a bad id', async () => {
     const first = await invited(w);
 
     expect((await cancel(crypto.randomUUID())).status).toBe(404);
-    expect((await cancel(above.personId)).status).toBe(403);
     expect((await cancel(first.personId, w.manager)).status).toBe(403);
     expect((await cancel('ada')).status).toBe(400);
-    expect((await open(above.token)).status).toBe(200);
+    expect((await open(first.token)).status).toBe(200);
   });
 
   it('lets the person be reactivated and invited again with a first link', async () => {

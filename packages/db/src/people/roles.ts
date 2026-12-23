@@ -69,10 +69,9 @@ export async function roleLossRefusal(
   if (target.row.id === me.row.id && !policy.canManageRoles(left)) {
     return 'own_admin_role';
   }
-  if (
-    role === policy.protectedRole &&
-    (await isLastActiveHolder(tx, target, role, withdrawnSource))
-  ) {
+  const { keptRoles } = policy;
+  const losesThemAll = keptRoles.includes(role) && !left.some((name) => keptRoles.includes(name));
+  if (losesThemAll && (await isLastActiveHolder(tx, target, keptRoles, withdrawnSource))) {
     return 'last_holder';
   }
   return undefined;
@@ -84,8 +83,9 @@ function removeStep(role: string): Step {
       return 'role_above_actor';
     }
     // A mapping that also gives the role may be going at this moment.
-    const target =
-      role === scene.policy.protectedRole ? await readRolesAlone(scene.tx, person) : person;
+    const target = scene.policy.keptRoles.includes(role)
+      ? await readRolesAlone(scene.tx, person)
+      : person;
     const sources = target.roles.find((held) => held.role === role)?.sources ?? [];
     if (!sources.includes(BY_HAND)) {
       return undefined;
