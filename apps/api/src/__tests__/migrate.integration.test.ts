@@ -44,3 +44,30 @@ it('rejects invalid extra schemas before applying any migrations', async () => {
     await close();
   }
 });
+
+it('runs in a database that allows no schema besides public, and keeps data on rerun', async () => {
+  vi.stubEnv('DB_ONE_SCHEMA', 'true');
+  const { db, close } = await openTestDb(null);
+  const migrationDb = db as unknown as Db;
+  const history = async () =>
+    (await db.execute(sql`select * from public.__drizzle_migrations order by id`)).rows;
+  try {
+    // The user of DigitalOcean's small database has only these rights.
+    await db.execute(sql`create role app`);
+    await db.execute(sql`grant create, usage on schema public to app`);
+    await db.execute(sql`create extension pg_trgm`);
+    await db.execute(sql`set role app`);
+    await expect(db.execute(sql`create schema if not exists public`)).rejects.toThrow();
+
+    await migrate(migrationDb);
+    const applied = await history();
+    expect(applied.length).toBeGreaterThan(0);
+    const id = await seedOrganisation(db);
+
+    await migrate(migrationDb);
+    expect(await history()).toEqual(applied);
+    expect(await db.select().from(schema.organisations)).toMatchObject([{ id }]);
+  } finally {
+    await close();
+  }
+});
