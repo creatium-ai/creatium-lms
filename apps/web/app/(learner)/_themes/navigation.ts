@@ -1,8 +1,9 @@
+import { LEARNER_HOME } from '../_ui/routes';
 import type { Section } from './types';
 
 /** The learner menu. Every theme draws these same items, in its own way. */
 export const NAVIGATION: readonly { section: Section; label: string; href: string }[] = [
-  { section: 'home', label: 'Home', href: '/' },
+  { section: 'home', label: 'Home', href: LEARNER_HOME },
   { section: 'courses', label: 'Courses', href: '/courses' },
   { section: 'settings', label: 'Settings', href: '/settings' },
 ];
@@ -22,9 +23,7 @@ export function openSection(pathname: string): OpenSection | null {
   if (pathname.startsWith('/connections/')) {
     return { section: 'settings', current: 'true' };
   }
-  const found = NAVIGATION.find(
-    ({ href }) => pathname === href || (href !== '/' && pathname.startsWith(`${href}/`)),
-  );
+  const found = NAVIGATION.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
   return found
     ? { section: found.section, current: found.href === pathname ? 'page' : 'true' }
     : null;

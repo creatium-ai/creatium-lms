@@ -49,7 +49,7 @@ describe.each(THEMES)('$name', ({ Shell, Home }) => {
       </Shell>,
     );
     const link = (name: string) => screen.getByRole('link', { name });
-    expect(link('Home').getAttribute('href')).toBe('/');
+    expect(link('Home').getAttribute('href')).toBe('/learner');
     expect(link('Courses').getAttribute('aria-current')).toBe('page');
     expect(link('Settings').getAttribute('aria-current')).toBeNull();
     expect(screen.getByRole('main').id).toBe('learner-main');

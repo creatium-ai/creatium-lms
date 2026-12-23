@@ -29,7 +29,7 @@ function open(path: string, coach: Coach | null): void {
       signOutPath={null}
       coach={coach}
     >
-      {path === '/' ? <Home home={{ coach, skills: [], courses: [] }} /> : <p>A lesson</p>}
+      {path === '/learner' ? <Home home={{ coach, skills: [], courses: [] }} /> : <p>A lesson</p>}
     </Shell>,
   );
 }
@@ -64,7 +64,7 @@ describe('the coach as a tutor', () => {
   });
 
   it('opens from the home too, which has no second button in the bar', () => {
-    open('/', COACH);
+    open('/learner', COACH);
     expect(screen.queryByRole('button', { name: 'Ask your coach' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Talk to your coach' }));
     expect(sheet()).toBeTruthy();

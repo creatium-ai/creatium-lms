@@ -234,7 +234,7 @@ describe('the account menu', () => {
     renderShell(MANAGER);
     const list = await openAccountMenu(/Daniel Okafor/);
     fireEvent.click(within(list).getByRole('menuitem', { name: 'My learning' }));
-    expect(navigation.push).toHaveBeenCalledWith('/');
+    expect(navigation.push).toHaveBeenCalledWith('/learner');
   });
 
   it('has no sign-out item while sign-out is not wired', async () => {

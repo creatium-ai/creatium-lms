@@ -1,3 +1,4 @@
+export const LEARNER_HOME = '/learner';
 export const MY_COURSES_PATH = '/courses';
 export const MY_COURSES_TITLE = 'My courses';
 export const SETTINGS_PATH = '/settings';
