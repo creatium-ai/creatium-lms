@@ -20,8 +20,10 @@ const viewerWith = (...roles: Role[]): Viewer => {
   const me = personWith(...roles);
   return { id: me.id, permissions: me.permissions };
 };
-const show = (person: Person, viewer: Viewer) =>
-  renderInTheme(<PersonScreen view={{ kind: 'person', person }} viewer={viewer} added={false} />);
+const screenOf = (person: Person, viewer: Viewer) => (
+  <PersonScreen view={{ kind: 'person', person }} viewer={viewer} added={false} />
+);
+const show = (person: Person, viewer: Viewer) => renderInTheme(screenOf(person, viewer));
 const roles = () => within(screen.getByRole('region', { name: 'Roles' }));
 const roleSwitch = (name: string) =>
   roles().getByRole<HTMLButtonElement>('switch', { name: new RegExp(`^${name}`) });
@@ -89,6 +91,19 @@ describe('the switch of the auditor role, which nobody is newly given', () => {
     show(aPerson({ roles: [held('auditor')] }), ADMIN);
     expect(roleSwitch('Auditor').disabled).toBe(false);
     expect(roleSwitch('Auditor').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('stays to show it was removed, but cannot be switched on again', async () => {
+    const person = aPerson({ roles: [] });
+    action.mockResolvedValue({ kind: 'done', person });
+    const { rerender } = show(aPerson({ roles: [held('auditor')] }), ADMIN);
+
+    await userEvent.click(roleSwitch('Auditor'));
+    rerender(screenOf(person, ADMIN));
+
+    expect(roleSwitch('Auditor').getAttribute('aria-checked')).toBe('false');
+    expect(roleSwitch('Auditor').disabled).toBe(true);
+    expect(roles().getByText(BLOCK_COPY.no_longer_given)).toBeTruthy();
   });
 });
 

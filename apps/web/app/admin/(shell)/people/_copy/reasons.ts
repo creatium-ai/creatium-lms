@@ -18,6 +18,7 @@ export const ROLE_BLOCK_COPY: Readonly<Record<RoleBlock, string>> = {
   own_last_manager:
     'This is your last role that lets you manage roles, so you cannot remove it. Ask another admin.',
   deactivated: DEACTIVATED,
+  no_longer_given: 'This role is no longer given to anyone new.',
 };
 
 /** Why the API said no, in words for the person who clicked. One line per reason the API has. */

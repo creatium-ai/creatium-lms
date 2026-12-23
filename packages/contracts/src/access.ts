@@ -30,6 +30,9 @@ const AUDIT_READ = 'audit.read' satisfies Permission;
  */
 export const ADMIN_ROLES = ['it_admin', 'admin'] as const satisfies readonly Role[];
 
+/** Kept by those who hold it, but offered to nobody new: not on a page, and not in a file. */
+export const NO_LONGER_GIVEN = 'auditor' satisfies Role;
+
 export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   it_admin: PERMISSIONS,
   admin: PERMISSIONS,

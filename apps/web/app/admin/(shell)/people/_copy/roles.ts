@@ -1,5 +1,6 @@
 import {
   needsCode,
+  NO_LONGER_GIVEN,
   PERMISSIONS,
   ROLE_PERMISSIONS,
   ROLES,
@@ -26,14 +27,14 @@ export const ALLOWS: Readonly<Record<Permission, string>> = {
 // Up to this many missing permissions, "everything except" reads shorter than the full list.
 const FEW = 2;
 
-const NOT_GIVEN: Role = 'auditor';
 /** From the role that adds least to the one that adds most. The auditor stands last, as designed. */
 export const ROLES_IN_ORDER: readonly Role[] = [
-  ...ROLES.filter((role) => role === asShown(role) && role !== NOT_GIVEN).reverse(),
-  NOT_GIVEN,
+  ...ROLES.filter((role) => role === asShown(role) && role !== NO_LONGER_GIVEN).reverse(),
+  NO_LONGER_GIVEN,
 ];
 /** Whether pages offer the role: nobody is newly made an auditor here, who is one stays one. */
-export const isGiven = (role: Role): boolean => ROLES_IN_ORDER.includes(role) && role !== NOT_GIVEN;
+export const isGiven = (role: Role): boolean =>
+  ROLES_IN_ORDER.includes(role) && role !== NO_LONGER_GIVEN;
 /** The roles to choose from, strongest first: those that can be given, and any other in use. */
 export const rolesShown = (inUse: (role: Role) => boolean): Role[] =>
   ROLES.filter((role) => ROLES_IN_ORDER.includes(role) && (isGiven(role) || inUse(role)));

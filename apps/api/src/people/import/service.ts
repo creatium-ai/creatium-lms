@@ -1,5 +1,6 @@
 import {
   IMPORT_LIMITS,
+  NO_LONGER_GIVEN,
   type ImportCheckResponse,
   type ImportOutcome,
   type ImportResponse,
@@ -28,11 +29,12 @@ import { teamFinder } from './teams.js';
 
 const RULES = { people: peoplePolicy('people.manage'), roles: peoplePolicy('roles.manage') };
 
-// As when a role is given by hand, and never the role of the first person: a file gives `admin`.
+// As when a role is given on a page, and never the role of the first person: a file gives `admin`.
 const mayGive =
   ({ roles }: Principal) =>
   (role: Role): boolean =>
     role !== RULES.roles.protectedRole &&
+    role !== NO_LONGER_GIVEN &&
     RULES.roles.mayAct(roles) &&
     RULES.roles.mayAssign(roles, role);
 

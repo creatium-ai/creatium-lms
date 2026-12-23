@@ -1,4 +1,10 @@
-import { permissionsOf, type Permission, type Person, type Role } from '@open-lms/contracts';
+import {
+  NO_LONGER_GIVEN,
+  permissionsOf,
+  type Permission,
+  type Person,
+  type Role,
+} from '@open-lms/contracts';
 import { BY_HAND } from '../_copy/roles';
 
 /** The signed-in person, as far as these rules care: who they are and what `/me` says they may do. */
@@ -128,7 +134,8 @@ export const isWaiting = (person: Pick<Person, 'status' | 'hasSignedIn'>): boole
 export const canChangeInvite = (viewer: Viewer, target: Person): boolean =>
   isWaiting(target) && abilitiesFor(viewer, target).canSetStatus;
 
-export type RoleBlock = 'role_above_you' | 'not_by_hand' | 'own_last_manager' | 'deactivated';
+export type RoleBlock =
+  'role_above_you' | 'not_by_hand' | 'own_last_manager' | 'deactivated' | 'no_longer_given';
 
 const sourcesOf = (person: Person, role: string): readonly string[] =>
   person.roles.find((held) => held.role === role)?.sources ?? [];
@@ -138,6 +145,14 @@ function isOwnLastManagerRole(viewer: Viewer, target: Person, role: Role): boole
   const staysHeld = sourcesOf(target, role).some((source) => source !== BY_HAND);
   const left = roleNames(target).filter((name) => name !== role || staysHeld);
   return target.id === viewer.id && !permissionsOf(left).includes(MANAGE_ROLES);
+}
+
+/** Why a role the person does not hold cannot be given. An auditor just removed is still shown. */
+function whyNotGiven(target: Person, role: Role): RoleBlock | null {
+  if (cannotBeGiven(target)) {
+    return 'deactivated';
+  }
+  return role === NO_LONGER_GIVEN ? 'no_longer_given' : null;
 }
 
 /**
@@ -150,7 +165,7 @@ export function roleBlocked(viewer: Viewer, target: Person, role: Role): RoleBlo
   }
   const sources = sourcesOf(target, role);
   if (sources.length === 0) {
-    return cannotBeGiven(target) ? 'deactivated' : null;
+    return whyNotGiven(target, role);
   }
   if (!sources.includes(BY_HAND)) {
     return 'not_by_hand';
