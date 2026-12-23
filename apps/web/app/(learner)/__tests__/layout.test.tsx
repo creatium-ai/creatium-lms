@@ -22,6 +22,7 @@ vi.mock(
 );
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cleanup();
   // Only the pictures asked for early: the styles in the head are needed by the next test.
   document.head.querySelectorAll('link').forEach((link) => link.remove());
@@ -55,7 +56,7 @@ it('gives a signed-out learner the sign-in page, and comes back to the page they
   await act(async () => {
     renderInTheme(page);
   });
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign in to keep learning');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back!');
   expect(screen.queryByText('A course')).toBeNull();
   for (const name of ['Continue', 'Google']) {
     const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
@@ -67,6 +68,9 @@ it('gives a signed-out learner the sign-in page, and comes back to the page they
 });
 
 it('tells a learner that a code is coming where Keycloak emails one', async () => {
+  vi.stubEnv('LMS_LOGO', '/public-dark.svg');
+  vi.stubEnv('LMS_LOGO_ON_LIGHT', '/public-light.svg');
+  vi.stubEnv('LMS_NAME', 'Example Academy');
   resetNavigation('/courses/abc');
   vi.mocked(loadLearner).mockResolvedValue({ kind: 'signed_out' });
   vi.mocked(keptSignInWays).mockResolvedValue({
@@ -79,6 +83,17 @@ it('tells a learner that a code is coming where Keycloak emails one', async () =
   await act(async () => {
     renderInTheme(page);
   });
-  expect(screen.getByRole('button', { name: 'Send code' })).toBeTruthy();
-  expect(screen.getByLabelText(/we’ll send a code/)).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Example Academy' }).getAttribute('src')).toBe(
+    '/public-dark.svg',
+  );
+  expect(screen.getByText('LMS')).toBeTruthy();
+  const email = screen.getByRole<HTMLInputElement>('textbox', { name: 'Email' });
+  email.value = 'learner@example.org';
+  const form = screen.getByRole<HTMLButtonElement>('button', { name: 'Send code' }).form!;
+  expect(form.method).toBe('post');
+  expect(form.getAttribute('action')).toBe('/auth/sign-in');
+  expect(Object.fromEntries(new FormData(form))).toEqual({
+    email: email.value,
+    returnTo: '/courses/abc',
+  });
 });

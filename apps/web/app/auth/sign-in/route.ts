@@ -32,6 +32,10 @@ function begin(
   const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
   const retry = retryFor(asked, entries);
   const attempt = newAttempt(retry?.returnTo ?? asked);
+  // Presentation only. Keep every random byte and use the attempt cookie's URL-safe alphabet.
+  if (hints.email && !/^\/admin(?:[/?]|$)/.test(attempt.returnTo)) {
+    attempt.state = 'learner-' + attempt.state;
+  }
   const address = authorizationUrl(settings, { ...attempt, provider: hints.provider });
   const response = hints.email ? postTo(address, { login_hint: hints.email }) : sendTo(address);
   const others = entries.filter((entry) => entry !== retry);

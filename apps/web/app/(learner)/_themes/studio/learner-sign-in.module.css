@@ -1,0 +1,139 @@
+.page.page {
+  display: grid;
+  grid-template-rows: minmax(48px, 1fr) auto minmax(48px, 1fr);
+  justify-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  gap: 20px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: start;
+  margin-top: 16px;
+  max-width: 100%;
+  font-size: 24px;
+  font-weight: 600;
+  text-shadow: 0 1px 6px var(--night);
+}
+.brand small {
+  font-size: 16px;
+  font-weight: 500;
+}
+.brand img {
+  display: block;
+  width: auto;
+  height: 30px;
+  max-width: min(160px, 60vw);
+  object-fit: contain;
+  filter: drop-shadow(0 1px 4px var(--night));
+}
+.card {
+  width: min(440px, 100%);
+  padding: 24px 20px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--panel);
+  backdrop-filter: blur(18px);
+}
+.card h1 {
+  font-size: clamp(28px, 5vw, 36px);
+  line-height: 1.15;
+  font-weight: 400;
+}
+.card p {
+  margin-top: 16px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.card form {
+  display: grid;
+  gap: 20px;
+  margin-top: 24px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.field {
+  position: relative;
+  display: flex;
+  align-items: end;
+  height: 54px;
+  text-align: left;
+}
+.field input {
+  color-scheme: dark;
+  caret-color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--line-strong);
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  line-height: 22px;
+  padding: 0;
+  width: 100%;
+  height: 26px;
+  border-radius: 0;
+}
+.field span {
+  position: absolute;
+  inset-inline-start: 0;
+  bottom: 1px;
+  font-size: 16px;
+  pointer-events: none;
+  transform-origin: left bottom;
+}
+.field input:focus {
+  outline: none;
+  border-color: var(--ink);
+  box-shadow: 0 1px var(--ink);
+}
+.field input:is(:focus, :not(:placeholder-shown), :autofill, :-webkit-autofill) + span {
+  transform: translateY(-33px) scale(0.82);
+}
+/* Keep the glass visible underneath the browser's saved-address highlight. */
+.field input:is(:autofill, :-webkit-autofill) {
+  background-clip: text;
+  -webkit-text-fill-color: var(--ink);
+}
+.card .submit {
+  background: var(--line);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--corner-small);
+  min-height: 50px;
+  font-size: 17px;
+}
+.card .submit:hover {
+  background: var(--pill);
+}
+.card .submit:active {
+  background: var(--night);
+}
+.card .submit:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+.card form[method='get'] > div:first-of-type {
+  color: var(--ink-soft);
+}
+@media (width >= 761px) {
+  .page.page {
+    padding-inline: clamp(48px, 8vw, 100px);
+  }
+  .card {
+    justify-self: end;
+    padding: 32px;
+    border-radius: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .field span {
+    transition: transform 150ms;
+  }
+  .card .submit {
+    transition: background-color 150ms;
+  }
+}

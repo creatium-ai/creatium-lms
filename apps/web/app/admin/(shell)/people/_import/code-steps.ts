@@ -1,4 +1,5 @@
 import {
+  ImportCodeLeft,
   needsCode,
   type ImportCheckResponse,
   type ImportRow,
@@ -19,7 +20,7 @@ export interface CodeNews {
   more: number;
 }
 
-const BY_HAND = ['check_device', 'unconfirmed'] as const;
+const BY_HAND = ImportCodeLeft.shape.state.options;
 const plain = (text: string): CodeNews => ({ leftToDo: false, text, people: [], more: 0 });
 
 const givesCodeRole = ({ outcome, role }: ImportRow): boolean =>

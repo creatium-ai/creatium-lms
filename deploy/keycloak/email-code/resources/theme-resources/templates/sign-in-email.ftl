@@ -6,6 +6,7 @@
 <#if section = "header">
   ${msg("loginAccountTitle")}
 <#elseif section = "form">
+  <#include "portal-style.ftl">
   <form id="lms-email-code" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" novalidate="novalidate">
     <@field.input name="email" label=msg("emailCodeAsk") autocomplete="email" autofocus=true />
     <@buttons.actionGroup>

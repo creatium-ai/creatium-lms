@@ -124,6 +124,20 @@ describe('a role that needs a one-time code, given to someone with an account', 
     expect(user.roles).not.toContain(SERVER_ROLE);
   });
 
+  it('requires a temporary password before enabling MFA for an email-only invite', async () => {
+    const marker = 'lms-email-invite';
+    server.roles.push({ id: crypto.randomUUID(), name: marker });
+    const { id, user } = await someone({ credentials: [], roles: [marker] });
+
+    expect((await give(id, 'admin')).signInCode?.state).toBe('needs_password');
+    expect(wrote()).toEqual([]);
+    expect(user.roles).toEqual([marker]);
+
+    user.credentials.push({ ...PASSWORD, temporary: true });
+    expect((await give(id, 'admin')).signInCode?.state).toBe('asked');
+    expect(user.roles).toContain(SERVER_ROLE);
+  });
+
   it('works again for someone who holds it, and writes nothing twice', async () => {
     const { id } = await someone();
     await give(id, 'admin');

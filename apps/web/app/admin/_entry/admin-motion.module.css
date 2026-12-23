@@ -1,0 +1,129 @@
+.adminReel {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --cycle: 35s;
+}
+
+.adminShot {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  --delay: -1.225s;
+  --from: scale(1.005);
+  --to: translate(-2%, 1%) scale(1.09);
+}
+
+.adminShot:nth-child(2) {
+  --delay: -29.225s;
+  --from: translate(-3%, 1%) scale(1.11);
+  --to: translate(2%, 0) scale(1.06);
+}
+
+.adminShot:nth-child(3) {
+  --delay: -22.225s;
+  --from: translate(1%, 1.8%) scale(1.1);
+  --to: scale(1.005);
+}
+
+.adminShot:nth-child(4) {
+  --delay: -15.225s;
+  --from: translate(1%, 2%) scale(1.08);
+  --to: translate(-2%, -2%) scale(1.11);
+}
+
+.adminShot:nth-child(5) {
+  --delay: -8.225s;
+  --from: translate(2%, 0) scale(1.06);
+  --to: translate(-1%, 1%) scale(1.04);
+}
+
+.adminShot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 75% center;
+}
+
+/* Keep the subject opposite the form, including the two left-facing source photos. */
+.adminShot:nth-child(even) img {
+  scale: -1 1;
+  object-position: 25% center;
+}
+
+@media (max-width: 859.95px) {
+  .adminReel {
+    height: 340px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .adminReel[data-motion] .adminShot {
+    animation: dissolve var(--cycle) linear var(--delay) infinite;
+  }
+
+  .adminReel[data-motion] img {
+    animation: camera var(--cycle) linear var(--delay) infinite;
+  }
+
+  .adminReel[data-motion] .adminShot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 34%, #ffdda544 44%, transparent 58%);
+    animation: glimmer var(--cycle) linear var(--delay) infinite;
+  }
+
+  .adminReel[data-motion] .adminShot:nth-child(even)::after {
+    background: radial-gradient(ellipse at 62% 25%, #ffd79545, transparent 36%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adminShot:not(:first-child) {
+    display: none;
+  }
+}
+
+/* Each scene occupies a fifth of the cycle, with 3.5% overlap for the transition. */
+@keyframes dissolve {
+  0%,
+  23.5%,
+  100% {
+    opacity: 0;
+  }
+  3.5%,
+  20% {
+    opacity: 1;
+  }
+}
+
+@keyframes camera {
+  0% {
+    transform: var(--from);
+  }
+  23.5%,
+  100% {
+    transform: var(--to);
+  }
+}
+
+@keyframes glimmer {
+  0%,
+  23.5%,
+  100% {
+    opacity: 0;
+    transform: translateX(22%);
+  }
+  10% {
+    opacity: 0.6;
+    transform: translateX(4%);
+  }
+  20% {
+    opacity: 0.12;
+    transform: translateX(-24%);
+  }
+}

@@ -148,7 +148,9 @@ address stops the start, naming the setting and not its value. Compose passes th
   gives the account `lms-admin`, and never makes an account or removes the role. An account with
   an outside sign-in linked to it is left alone: whoever controls that sign-in could set up the
   device, so a person [checks it first](../sign-in-saml.md#two-step-sign-in-after-saml). The answer's
-  `signInCode` says how it stands: `asked`, `check_device`, `no_account` or `unconfirmed`. A role held
+  `signInCode` says how it stands. For an account with `lms-email-invite` and no credentials,
+  `needs_password` leaves the realm role unchanged until an operator sets a temporary password
+  and assigns the realm role. Other outcomes are `asked`, `check_device`, `no_account` or `unconfirmed`. A role held
   over one team is never one of these, and makes no call.
 - **With mail off** whoever invited holds the link and could set the first password: the same
   trust as handing over a temporary password by hand.

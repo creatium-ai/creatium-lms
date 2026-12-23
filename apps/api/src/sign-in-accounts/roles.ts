@@ -15,8 +15,13 @@ async function rolesFrom(call: AdminCall, path: string, step: Step): Promise<Nam
 
 const mappings = (id: string): string => `${userPath(id)}/role-mappings/realm`;
 
+export async function heldRoles(call: AdminCall, id: string) {
+  const roles = await rolesFrom(call, mappings(id), 'roles');
+  return new Set(roles.map((role) => role.name));
+}
+
 export async function holdsRole(call: AdminCall, id: string, name: string): Promise<boolean> {
-  return (await rolesFrom(call, mappings(id), 'roles')).some((role) => role.name === name);
+  return (await heldRoles(call, id)).has(name);
 }
 
 /**
@@ -32,6 +37,11 @@ export async function ensureRole(
   if (await holdsRole(call, id, name)) {
     return 'held';
   }
+  await giveMissingRole(call, id, name);
+  return 'given';
+}
+
+export async function giveMissingRole(call: AdminCall, id: string, name: string): Promise<void> {
   const path = mappings(id);
   const offered = await rolesFrom(call, `${path}/available`, 'role_offer');
   const role = offered.find((one) => one.name === name && typeof one.id === 'string');
@@ -42,5 +52,4 @@ export async function ensureRole(
   if (status !== 204 && status !== 200) {
     throw new AccountsFault('status', { step: 'role', status });
   }
-  return 'given';
 }

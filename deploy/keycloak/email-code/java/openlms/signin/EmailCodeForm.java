@@ -110,7 +110,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
       boolean waiting = SentCode.in(context.getAuthenticationSession()) != null;
       context.challenge(
           waiting
-              ? codeForm(context, address).setError("emailCodeTooMany").createForm("sign-in-code.ftl")
+              ? timedForm(context, address).setError("emailCodeTooMany").createForm("sign-in-code.ftl")
               : emailPage(context, "emailCodeTooMany"));
       return;
     }
@@ -119,7 +119,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     if (mayUseCode(context, person)) {
       CodeMail.sendLater(context.getSession(), context.getRealm(), person, code);
     }
-    LoginFormsProvider page = codeForm(context, address);
+    LoginFormsProvider page = timedForm(context, address);
     if (again) {
       page.setSuccess("emailCodeSentAgain");
     }
@@ -132,7 +132,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
         : context.getSession().users().getUserById(context.getRealm(), sent.personId());
     if (!SentCode.isCode(typed)) {
       // A slip, not a guess, so it costs no try.
-      context.challenge(codeForm(context, sent.address())
+      context.challenge(timedForm(context, sent.address())
           .addError(new FormMessage("code", "emailCodeSixDigits"))
           .createForm("sign-in-code.ftl"));
       return;
@@ -172,7 +172,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     }
     context.failureChallenge(
         AuthenticationFlowError.INVALID_CREDENTIALS,
-        codeForm(context, sent.address())
+        timedForm(context, sent.address())
             .addError(new FormMessage("code", message))
             .createForm("sign-in-code.ftl"));
   }
@@ -184,8 +184,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
   }
 
   /**
-   * Only for an account with a password here. One that a school, a company or Google signs in is
-   * theirs to close, and an invited person may be one of those before their first sign-in.
+   * A local password or an explicit invitation is required. Check again on every submission.
    *
    * <p>An admin also needs their one-time code set up already. Keycloak would else let whoever reads
    * the mailbox set it up, which "Forgot password?" refuses too.
@@ -198,8 +197,11 @@ final class EmailCodeForm extends UsernamePasswordForm {
         || AuthenticatorUtils.getDisabledByBruteForceEventError(context, person) != null) {
       return false;
     }
+    if (isAdminWithoutSecondStep(context.getRealm(), person)) {
+      return false;
+    }
     return person.credentialManager().isConfiguredFor(PasswordCredentialModel.TYPE)
-        && !isAdminWithoutSecondStep(context.getRealm(), person);
+        || LocalInvite.eligible(context, person);
   }
 
   private static boolean isAdminWithoutSecondStep(RealmModel realm, UserModel person) {
@@ -209,8 +211,14 @@ final class EmailCodeForm extends UsernamePasswordForm {
         && !person.credentialManager().isConfiguredFor(OTPCredentialModel.TYPE);
   }
 
+  /** An untrusted presentation hint. It grants no role, membership or access. */
+  private static LoginFormsProvider portalForm(AuthenticationFlowContext context) {
+    String state = context.getAuthenticationSession().getClientNote("state");
+    return context.form().setAttribute("learnerView", state != null && state.startsWith("learner-"));
+  }
+
   private static Response emailPage(AuthenticationFlowContext context, String problem) {
-    LoginFormsProvider form = context.form();
+    LoginFormsProvider form = portalForm(context);
     if (problem != null) {
       form.addError(new FormMessage("email", problem));
     }
@@ -218,10 +226,19 @@ final class EmailCodeForm extends UsernamePasswordForm {
   }
 
   private static LoginFormsProvider codeForm(AuthenticationFlowContext context, String address) {
-    return context.form().setAttribute("emailCodeAddress", address);
+    return portalForm(context).setAttribute("emailCodeAddress", address);
+  }
+
+  /** Only relative seconds leave the server. Neither timer grants permission to sign in. */
+  private static LoginFormsProvider timedForm(AuthenticationFlowContext context, String address) {
+    SentCode sent = SentCode.in(context.getAuthenticationSession());
+    long left = sent == null ? 0 : sent.until() - java.time.Instant.now().getEpochSecond();
+    return codeForm(context, address)
+        .setAttribute("secondsLeft", Math.max(0L, left))
+        .setAttribute("validitySeconds", SentCode.MINUTES * 60);
   }
 
   private static Response codePage(AuthenticationFlowContext context, String address) {
-    return codeForm(context, address).createForm("sign-in-code.ftl");
+    return timedForm(context, address).createForm("sign-in-code.ftl");
   }
 }

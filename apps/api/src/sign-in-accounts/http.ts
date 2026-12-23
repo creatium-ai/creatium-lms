@@ -11,6 +11,7 @@ export interface HttpRequest {
 export interface HttpAnswer {
   status: number;
   body: unknown;
+  location?: string;
 }
 
 /** The one way a request leaves for the sign-in server. Tests put a fake here. */
@@ -40,7 +41,12 @@ export function fetchHttp(options: FetchHttpOptions = {}): Http {
       // A redirect could carry the token to another host.
       const signal = AbortSignal.timeout(timeoutMs);
       const response = await send(url, { ...request, redirect: 'error', signal });
-      return { status: response.status, body: readJson(await response.text()) };
+      const location = response.status === 201 && response.headers.get('location');
+      return {
+        status: response.status,
+        body: readJson(await response.text()),
+        ...(location ? { location } : {}),
+      };
     } catch (err) {
       const late = err instanceof Error && err.name === 'TimeoutError';
       throw new AccountsFault(late ? 'timeout' : 'unreachable');

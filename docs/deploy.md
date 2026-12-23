@@ -1027,14 +1027,41 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **Admins get a code only once their second step is set up,** and then still enter it. The first time
   they sign in with their password. Otherwise anyone who reads the mailbox could set up that step and
   be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
-- **Only accounts with a password here** get a code. People who sign in through a directory, a school,
-  a company or Google do not: closing the account there must be enough.
+- **By default a local password is required** before email sign-in. The optional local invitation
+  flow below makes an exception for explicitly marked accounts.
 - **Keycloak's own administrators** always use their password.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
 Whoever can read a person's email can sign in as them, as with **Forgot password?**. Keep two-step
 sign-in on for admins.
+
+#### Email codes for new local invitations
+
+First verify that the account service can create local users, mail delivery works and an existing
+user can sign in with a code. Keep the switches off for installations that rely on external sign-in.
+
+1. Deploy the updated provider and API. New realms include the `lms-email-invite` role.
+   For an existing realm, create that realm role with no composites. Never make it a default,
+   group or identity-provider role. The invitation service must be allowed to assign it.
+2. Set `LMS_EMAIL_CODE=true` and `LMS_INVITE_EMAIL_CODE=true` on both Keycloak and the API.
+   Restart Keycloak first, then the API. Leave the invitation switch off until both are ready.
+3. Invite a new local learner. Open the invite, continue to sign-in and request an email code.
+   On first sign-in the learner may still need to complete their profile. Subsequent visits use
+   the same email flow.
+
+The API marks only the account it just created. A pre-existing account, a concurrent creation,
+a directory account or an external identity never gets this exception. The role grants no LMS
+permissions. Keycloak checks it again when the code is entered. First-admin setup stays unchanged.
+Invitations requiring an authenticator retain the password and enrollment flow.
+
+If an email-only learner later needs an authenticator for a new role, the LMS saves the role
+and tells you to [set a temporary password](#admins-without-a-one-time-code) first. After that,
+assign the indicated realm role in Keycloak under **Users → Role mapping**. At the next sign-in
+they use the temporary password and set up their authenticator.
+
+To roll back, disable `LMS_INVITE_EMAIL_CODE` on the API and then Keycloak. Check outstanding
+invitations and provide password setup or account recovery for users with no other sign-in method.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
 Keycloak version. Our image does that. To turn it off, remove the setting and restart Keycloak.
@@ -1100,7 +1127,7 @@ to the internet, limit requests to `/realms/lms/login-actions/reset-credentials`
 | Is an admin without a one-time code                      | [Refused](#admins-without-a-one-time-code)                  |
 | Signs in through a school, company or LDAP directory     | Refused. They change their password there                   |
 | Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is             |
-| Was invited and has no password yet                      | Refused. They use the link in their invite                  |
+| Was invited and has no password yet                      | Refused. Eligible email-only invitees request an email code. Others use their invite link. |
 
 If a one-time code was lost too, see [recover a lost authenticator](#recover-a-lost-authenticator).
 

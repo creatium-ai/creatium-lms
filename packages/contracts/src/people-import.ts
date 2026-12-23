@@ -92,7 +92,7 @@ export const ImportCodeLeft = z.object({
   id: z.guid(),
   email: z.string(),
   displayName: z.string().nullable(),
-  state: SignInCode.shape.state.extract(['check_device', 'unconfirmed']),
+  state: SignInCode.shape.state.extract(['check_device', 'needs_password', 'unconfirmed']),
 });
 export type ImportCodeLeft = z.infer<typeof ImportCodeLeft>;
 

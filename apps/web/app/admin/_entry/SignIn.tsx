@@ -3,6 +3,7 @@
 import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
 import { Suspense, use, type JSX, type ReactNode } from 'react';
+import { LearnerSignIn } from '../../(learner)/_themes/studio/LearnerSignIn';
 import type { SignInProvider, SignInWays } from '../../_auth/sign-in-ways';
 import { keepQuery } from '../_ui/StateActions';
 import { ENTRY_COPY as C, SIGN_UP_PATH } from './copy';
@@ -120,13 +121,20 @@ const SetupInstead = (): JSX.Element => (
 export function SignIn(props: SignInProps): JSX.Element {
   const { brand, path, learner = false, own = {}, ways } = props;
   const returnTo = usePathname();
-  const words = {
-    ...(learner && { title: KEEP_LEARNING, lead: C.learnerLead }),
-    phoneTitle: own.title ?? KEEP_LEARNING,
-    ...own,
-  };
+  const submit = <Words ways={ways} usual={C.next} code={C.sendCode} />;
+  const alternatives = (
+    <Suspense fallback={null}>
+      <OtherWays path={path} returnTo={returnTo} ways={ways} />
+    </Suspense>
+  );
+  if (learner) {
+    return (
+      <LearnerSignIn {...{ brand, own, path, returnTo, submit }}>{alternatives}</LearnerSignIn>
+    );
+  }
+  const words = { phoneTitle: own.title ?? KEEP_LEARNING, ...own };
   return (
-    <EntryPage brand={brand} label={C.signIn} {...words}>
+    <EntryPage brand={brand} label={C.signIn} adminSignIn={!learner} {...words}>
       <form action={path} method="post" onSubmit={keepQuery}>
         <input type="hidden" name="returnTo" value={returnTo} />
         <TextField
@@ -138,13 +146,13 @@ export function SignIn(props: SignInProps): JSX.Element {
           autoComplete="email"
         />
         <Button type="submit" size="lg" fullWidth>
-          <Words ways={ways} usual={C.next} code={C.sendCode} />
+          {submit}
         </Button>
       </form>
-      <Suspense fallback={null}>
-        <OtherWays path={path} returnTo={returnTo} ways={ways} />
-      </Suspense>
-      <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead />}</S.Foot>
+      {alternatives}
+      <S.Foot>
+        <SetupInstead />
+      </S.Foot>
     </EntryPage>
   );
 }

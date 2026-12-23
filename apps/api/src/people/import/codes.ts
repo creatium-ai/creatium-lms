@@ -1,7 +1,7 @@
 import {
   IMPORT_LIMITS,
   needsCode,
-  type ImportCodeLeft,
+  ImportCodeLeft,
   type ImportSignInCode,
   type Role,
   type SignInCode,
@@ -12,7 +12,7 @@ import { type Log } from '../../http/request-context.js';
 import { leftByHand, signInCodeFor, type CodeSetup } from '../sign-in-code.js';
 
 const AT_ONCE = 5;
-const BY_HAND: ImportCodeLeft['state'][] = ['check_device', 'unconfirmed'];
+const BY_HAND = ImportCodeLeft.shape.state.options;
 
 export interface ImportDeps {
   db: Database;

@@ -77,9 +77,7 @@ it('offers a retry and the safe reference if saved answers could not be read', a
 it('shows the signed-out screen if the session ends between the checks', async () => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: false, kind: 'signed_out' });
   renderInTheme(await Setup());
-  expect(
-    screen.getByRole('heading', { name: 'Run interactive learning that sticks' }),
-  ).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Admin sign-in' })).toBeTruthy();
 });
 
 it('focuses Ready when the server revalidates setup with a new version after saving', async () => {

@@ -62,12 +62,40 @@ describe("an install's own words", () => {
     vi.stubEnv('LMS_SIGN_IN_TITLE', '  ');
     vi.stubEnv('LMS_SIGN_IN_TEXT', 'Training for our stores');
     await openSignIn(known);
-    expect(page()).toContain('learning that sticks');
+    expect(page()).toContain('Admin sign-in');
     expect(page()).toContain('Training for our stores');
   });
 });
 
 describe('the admin sign-in page', () => {
+  it('keeps all five decorative photos out of the sign-in controls', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      await openSignIn({ kind: 'unknown' });
+      const heading = screen.getByRole('heading', { name: 'Admin sign-in' });
+      expect(heading.closest('section')).toBeTruthy();
+      const photos = document.querySelectorAll('img[alt=""]');
+      expect(Array.from(photos, (photo) => photo.getAttribute('src'))).toEqual(
+        [1, 2, 3, 4, 5].map((n) => `/entry/admin/scene-${n}.webp`),
+      );
+      expect(screen.getAllByRole('button')).toEqual([
+        screen.getByRole('button', { name: 'Continue' }),
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renders a single static photo without motion support', async () => {
+    await openSignIn({ kind: 'unknown' });
+    expect(document.querySelectorAll('img[alt=""]')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Pause background' })).toBeNull();
+  });
+
   it('sends the email on, and comes back to the page the person wanted', async () => {
     await openSignIn({ kind: 'known', password: true, providers: [] });
     screen.getByLabelText<HTMLInputElement>('Work email').value = 'asha@example.com';
@@ -95,9 +123,14 @@ describe('the admin sign-in page', () => {
 
   it('says that it sends a code where Keycloak emails one', async () => {
     await openSignIn({ kind: 'known', password: true, emailCode: true, providers: [GOOGLE] });
-    const email = screen.getByLabelText<HTMLInputElement>(
-      'Enter your email and we’ll send a code.',
-    );
+    const email = screen.getByLabelText<HTMLInputElement>('Email');
+    expect(screen.getByRole('heading', { name: 'Admin sign-in' })).toBeTruthy();
+    expect(screen.queryByText(/learning that sticks|courses, people/i)).toBeNull();
+    if (!email.form) {
+      throw new Error('Email must be in the sign-in form');
+    }
+    expect(getComputedStyle(email.form).gap).toBe('20px');
+    expect(screen.getByRole('button', { name: 'Google' })).toBeTruthy();
     email.value = 'asha@example.com';
     expect(pressed('Send code', 'post').searchParams.get('email')).toBe('asha@example.com');
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
@@ -139,6 +172,13 @@ describe('the logo on the sign-in page', () => {
     await openSignIn({ kind: 'unknown' });
     const logo = screen.getByRole('img', { name: 'Example Academy' });
     expect(logo.getAttribute('src')).toBe('https://cdn.example.org/logo.svg');
+    const product = screen.getByText('LMS');
+    expect(product.parentElement).toBe(logo.parentElement);
+    expect(getComputedStyle(product).fontSize).toBe('16px');
+    if (!logo.parentElement) {
+      throw new Error('Logo must be in a header');
+    }
+    expect(getComputedStyle(logo.parentElement).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(screen.getByRole('link', { name: 'Sign up' }).getAttribute('href')).toBe(
       '/admin/sign-up',
     );

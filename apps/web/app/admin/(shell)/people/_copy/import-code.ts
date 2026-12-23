@@ -1,4 +1,5 @@
 import type { ImportCodeLeft } from '@open-lms/contracts';
+import { passwordFirst } from './sign-in-code';
 
 /** What is left to do by hand, in the words used when one role is given: see `sign-in-code.ts`. */
 export type StepLeft = ImportCodeLeft['state'];
@@ -8,6 +9,9 @@ const WHERE = 'in Keycloak, under Users, Role mapping';
 /** Said once for everyone with the same step left, before their names. */
 export function stepCopy(state: StepLeft, serverRole: string, count: number): string {
   const one = count === 1;
+  if (state === 'needs_password') {
+    return passwordFirst(one ? 'this person' : 'each person', serverRole);
+  }
   if (state === 'check_device') {
     return `One more step is left. ${one ? 'This person signs' : 'These people sign'} in through a school or company, so someone must check their device first: whoever runs sign-in has them set up a one-time code, checks with them that only their own device is listed, and then assigns ${serverRole} to them ${WHERE}.`;
   }

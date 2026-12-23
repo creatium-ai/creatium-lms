@@ -5,6 +5,10 @@ type Who = Pick<Person, 'email'>;
 // Not that the role is of no use yet: an install may not ask admins for a code.
 const LEFT = 'One more step is left.';
 
+export const passwordFirst = (who: string, serverRole: string): string =>
+  `Ask the Keycloak administrator to verify ${who} and set a temporary password first. ` +
+  `Then assign ${serverRole} in Keycloak under Users, Role mapping.`;
+
 /**
  * What to say about the one-time code after a role that needs one was given: that sign-in asks
  * for it, or what is left to do, for which account and where.
@@ -16,6 +20,7 @@ const SAID: Readonly<Record<SignInCode['state'], (person: Who, serverRole: strin
     `${LEFT} ${email} signs in through a school or company, so someone must check their device first: ` +
     'whoever runs sign-in has them set up a one-time code, checks with them that only their own ' +
     `device is listed, and then assigns ${serverRole} to them in Keycloak, under Users, Role mapping.`,
+  needs_password: ({ email }, serverRole) => passwordFirst(email, serverRole),
   no_account: ({ email }) =>
     `${LEFT} There is no sign-in account for ${email} yet. Once there is one, remove this role and ` +
     'give it again to turn on their one-time code.',

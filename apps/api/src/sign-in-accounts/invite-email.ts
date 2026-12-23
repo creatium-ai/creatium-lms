@@ -1,0 +1,53 @@
+import { type InvitedPerson } from '../invites/accounts.js';
+import { type AdminCall } from './admin-api.js';
+import { ensureRole, holdsRole } from './roles.js';
+import { type AccountSettings } from './settings.js';
+import { type Account, findAccount, hasWayIn } from './users.js';
+
+export const EMAIL_INVITE_ROLE = 'lms-email-invite';
+
+/** A Location is evidence of which user was created, never a URL to fetch. */
+function createdId(settings: AccountSettings, location: string): string | undefined {
+  const users = '/admin/realms/' + encodeURIComponent(settings.realm) + '/users/';
+  const address = URL.parse(location, settings.baseUrl);
+  if (!address || address.search || address.hash) {
+    return undefined;
+  }
+  const prefix = new URL(settings.baseUrl + users).pathname;
+  if (!address.pathname.startsWith(prefix)) {
+    return undefined;
+  }
+  const id = address.pathname.slice(prefix.length);
+  return /^[a-zA-Z0-9_-]+$/.test(id) ? id : undefined;
+}
+
+export function onInviteCreated(call: AdminCall, settings: AccountSettings, person: InvitedPerson) {
+  if (!settings.inviteEmailCode || person.secondStep) {
+    return undefined;
+  }
+  return async (location: string): Promise<void> => {
+    const id = createdId(settings, location);
+    if (!id) {
+      return;
+    }
+    const account = await findAccount(call, person.email);
+    if (account?.id === id && account.verifiedLocalCandidate && !(await hasWayIn(call, account))) {
+      await ensureRole(call, id, EMAIL_INVITE_ROLE);
+    }
+  };
+}
+
+/** Only used once the credential, directory and external identity checks have all returned false. */
+export async function emailReady(
+  call: AdminCall,
+  settings: AccountSettings,
+  person: InvitedPerson,
+  account: Account,
+): Promise<boolean> {
+  return Boolean(
+    settings.inviteEmailCode &&
+    !person.secondStep &&
+    account.verifiedLocalCandidate &&
+    (await holdsRole(call, account.id, EMAIL_INVITE_ROLE)),
+  );
+}

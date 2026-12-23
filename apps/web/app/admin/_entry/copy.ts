@@ -1,4 +1,5 @@
 export const ENTRY_COPY = {
+  adminSignIn: 'Admin sign-in',
   titleTop: 'Run interactive',
   titleEnd: 'learning that sticks',
   /** Beside the install's own logo. */
@@ -12,7 +13,7 @@ export const ENTRY_COPY = {
   next: 'Continue',
   email: 'Work email',
   /** When Keycloak emails a code instead. */
-  codeEmail: 'Enter your email and we’ll send a code.',
+  codeEmail: 'Email',
   sendCode: 'Send code',
   placeholder: 'you@company.com',
   or: 'or',

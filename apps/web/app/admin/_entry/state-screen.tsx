@@ -9,8 +9,9 @@ import type { EntryBrand } from './BrandName';
 import { SignIn } from './SignIn';
 import { signInWords } from './sign-in-words';
 
-export function entryBrand(): EntryBrand {
-  return { name: brandOf().logo, picture: logoOnLight() };
+export function entryBrand(learner = false): EntryBrand {
+  const { logo, picture } = brandOf();
+  return { name: logo, picture: learner ? picture : logoOnLight() };
 }
 
 /** The page a signed-out person gets in place of any other: the learner's, or the admin's. */
@@ -19,7 +20,7 @@ export function signInPage(learner: boolean): ReactNode {
   const ways = keptSignInWays();
   return (
     <SignIn
-      brand={entryBrand()}
+      brand={entryBrand(learner)}
       path={SIGN_IN_PATH}
       learner={learner}
       own={signInWords()}
