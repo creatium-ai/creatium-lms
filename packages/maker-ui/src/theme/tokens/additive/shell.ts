@@ -18,6 +18,8 @@ export const shell = {
   drawerWidthShort: 520,
   drawerRowHeight: 52,
   flyoutWidth: 320,
+  // A flyout whose pages have photos: Maker admin's cards.
+  flyoutCards: { width: 372, photo: 100 },
   // DS grounds.css: fades the mirrored ground copy in at each tile edge.
   groundSeamMask:
     'repeating-linear-gradient(180deg, #000 0, transparent 12%, transparent 88%, #000 100%)',

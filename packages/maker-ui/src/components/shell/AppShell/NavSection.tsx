@@ -7,6 +7,7 @@ import { LinkLabel, LinkTile } from './NavLink.styles';
 import { Chevron, SectionButton, SectionList } from './NavSection.styles';
 import { SectionFlyout } from './SectionFlyout';
 import { sectionHolds } from './shellModel';
+import { useRevealed } from './useRevealed';
 import { useSectionFlyout } from './useSectionFlyout';
 
 export interface NavSectionProps {
@@ -32,7 +33,7 @@ interface TriggerProps {
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
-/** The section's row or rail item: a disclosure button, marked while one of its pages is open. */
+/** The section's row or rail item: a disclosure button, marked while its flyout or a page of it is open. */
 function SectionTrigger({ section, active, expanded, controls, onClick, buttonRef }: TriggerProps) {
   return (
     <SectionButton
@@ -59,7 +60,7 @@ function RailSection(props: SectionProps): JSX.Element {
     <>
       <SectionTrigger
         section={props.section}
-        active={sectionHolds(props.section, props.activeKey)}
+        active={flyout.open || sectionHolds(props.section, props.activeKey)}
         expanded={flyout.open}
         controls={id}
         onClick={flyout.toggle}
@@ -76,6 +77,7 @@ function ListSection({ section, activeKey, ...targets }: Omit<SectionProps, 'clo
   const holds = sectionHolds(section, activeKey);
   const [open, setOpen] = useState(holds);
   const id = `${useId()}-pages`;
+  const list = useRevealed<HTMLUListElement>(open);
   return (
     <>
       <SectionTrigger
@@ -86,7 +88,7 @@ function ListSection({ section, activeKey, ...targets }: Omit<SectionProps, 'clo
         onClick={() => setOpen((was) => !was)}
       />
       {open ? (
-        <SectionList id={id}>
+        <SectionList id={id} ref={list}>
           {section.items.map((item) => (
             <li key={item.key}>
               <NavLink item={item} active={item.key === activeKey} {...targets} />

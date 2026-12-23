@@ -1,6 +1,14 @@
 import type { ElementType, JSX, MouseEvent } from 'react';
 import type { ShellNavItem } from './AppShell.types';
-import { HiddenText, LinkBadge, LinkDot, LinkLabel, LinkRoot, LinkTile } from './NavLink.styles';
+import {
+  HiddenText,
+  LinkBadge,
+  LinkDot,
+  LinkLabel,
+  LinkPhoto,
+  LinkRoot,
+  LinkTile,
+} from './NavLink.styles';
 import { badgeText } from './shellModel';
 
 export interface NavLinkProps {
@@ -35,7 +43,7 @@ function Dot({ dot }: Pick<ShellNavItem, 'dot'>) {
 
 /** One sidebar destination: tile, label, optional count badge. */
 export function NavLink({ item, active, linkComponent, onNavigate }: NavLinkProps): JSX.Element {
-  const { label, href, icon, count, countLabel, dot, onClick } = item;
+  const { label, href, icon, image, count, countLabel, dot, onClick } = item;
   const handleClick = (event: MouseEvent<HTMLElement>): void => {
     onClick?.(event);
     onNavigate?.();
@@ -47,7 +55,7 @@ export function NavLink({ item, active, linkComponent, onNavigate }: NavLinkProp
       aria-current={active ? 'page' : undefined}
       onClick={handleClick}
     >
-      <LinkTile aria-hidden="true">{icon}</LinkTile>
+      {image ? <LinkPhoto src={image} alt="" /> : <LinkTile aria-hidden="true">{icon}</LinkTile>}
       <LinkLabel>{label}</LinkLabel>
       <Badge count={count} countLabel={countLabel} />
       <Dot dot={dot} />

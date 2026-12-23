@@ -7,6 +7,9 @@ const RAIL = '[data-layout="rail"] &';
 const DRAWER = '[data-drawer] &';
 // The current page's link, or a section holding it.
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
+// Beside an open flyout only its section looks selected; the place of the current page waits.
+const WAITING = '[data-layout="rail"]:has([data-section-flyout]) li >';
+const NOT_OPEN = ':is([aria-current="page"], [data-active="true"]):not([aria-expanded="true"])';
 const BORDER_BOX = 'border-box';
 
 // v14 `.dest` row in the full sidebar; `.item` column (tile over label) in the rail.
@@ -27,7 +30,7 @@ export function navRowStyles({ theme }: { theme: Theme }): CSSObject {
     cursor: 'pointer',
     transition: quick(theme, ['background-color']),
     '&:hover': { background: rail.tile },
-    '&[aria-current="page"]': { background: rail.tile, fontWeight: 500 },
+    '&[aria-current="page"], &[data-active="true"]': { background: rail.tile, fontWeight: 500 },
     '&:focus-visible': { ...focusRing(theme, 'onDark'), outlineOffset: -2 },
     [DRAWER]: { ...theme.typography.body, minHeight: additive.shell.drawerRowHeight },
     [RAIL]: {
@@ -41,6 +44,7 @@ export function navRowStyles({ theme }: { theme: Theme }): CSSObject {
       // In the rail only the tile answers the pointer; the plate marks the current page.
       '&:hover:not([aria-current="page"], [data-active="true"])': { background: 'transparent' },
     },
+    [`${WAITING} &${NOT_OPEN}`]: { background: 'transparent' },
   };
 }
 
@@ -65,8 +69,22 @@ export const LinkTile = styled('span')(({ theme }) => {
     '*:active > &': { background: rail.tilePressed },
     [CURRENT]: { background: rail.tileSelected, boxShadow: rail.tileSelectedShadow },
     '[aria-current="page"]:hover > &': { background: rail.tileSelectedHover },
+    [`${WAITING} ${NOT_OPEN} > &`]: {
+      background: rail.tile,
+      boxShadow: 'none',
+    },
   };
 });
+
+// A page's photo in place of its tile, in a section's list.
+export const LinkPhoto = styled('img')(({ theme }) => ({
+  flex: 'none',
+  width: 40,
+  height: 40,
+  objectFit: 'cover',
+  borderRadius: theme.maker.corner.controlSm,
+  background: theme.maker.rail.tile,
+}));
 
 export const LinkLabel = styled('span')({
   flex: '1 1 auto',

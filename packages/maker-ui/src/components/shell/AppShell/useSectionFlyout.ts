@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { tabbables, useEscapeKey, useLayer, useOutsideClick } from '../../internal';
 
@@ -23,7 +23,32 @@ function useFocusOnOpen(open: boolean, panelRef: RefObject<HTMLElement | null>):
   }, [open, panelRef]);
 }
 
-/** A non-modal flyout beside the rail: a layer that closes on Escape or a pointer outside it. */
+/** Closes the panel once focus is past it, so the keyboard never leaves two panels open. */
+function useFocusLeave(
+  open: boolean,
+  inside: readonly RefObject<HTMLElement | null>[],
+  onLeave: () => void,
+): void {
+  const latest = useRef({ inside, onLeave });
+  useEffect(() => {
+    latest.current = { inside, onLeave };
+  });
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const follow = ({ target }: FocusEvent): void => {
+      const { inside: parts, onLeave: leave } = latest.current;
+      if (!parts.some((part) => part.current?.contains(target as Node))) {
+        leave();
+      }
+    };
+    document.addEventListener('focusin', follow);
+    return () => document.removeEventListener('focusin', follow);
+  }, [open]);
+}
+
+/** A non-modal flyout beside the rail: it closes on Escape, or a pointer or focus outside it. */
 export function useSectionFlyout(): SectionFlyout {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -38,6 +63,7 @@ export function useSectionFlyout(): SectionFlyout {
   const toggle = useCallback(() => setOpen((was) => !was), []);
   useFocusOnOpen(open, panelRef);
   useOutsideClick({ active: open, inside: [panelRef, triggerRef], onOutside: () => close() });
+  useFocusLeave(open, [panelRef, triggerRef], close);
   useEscapeKey({
     active: open,
     when: isTop,

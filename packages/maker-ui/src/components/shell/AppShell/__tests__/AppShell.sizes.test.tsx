@@ -61,8 +61,8 @@ describe('the rail on a high window', () => {
       'nav[data-layout="rail"] ul',
     ) as Element;
 
-  it('spreads six places from under the brand to over the account', () => {
-    const list = listOf(6);
+  it('spreads eight places from under the brand to over the account', () => {
+    const list = listOf(8);
     const nav = list.closest('nav') as Element;
     const grown = [nav, list.parentElement as Element, list].map(
       (part) => declarationsFor(part).flex,
@@ -73,7 +73,7 @@ describe('the rail on a high window', () => {
   });
 
   it('keeps fewer places together at the top', () => {
-    expect(declarationsFor(listOf(5))['justify-content']).toBeUndefined();
+    expect(declarationsFor(listOf(7))['justify-content']).toBeUndefined();
   });
 });
 
