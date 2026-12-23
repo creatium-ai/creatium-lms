@@ -16,10 +16,13 @@ describe('MCP controls', () => {
 
   it('requires platform.manage for both operations', async () => {
     await request(world.server).get(path).expect(401);
-    for (const caller of [await world.actor(), await world.actor(['admin'])]) {
+    for (const caller of [await world.actor(), await world.actor(['manager'])]) {
       expect((await caller.call('get', path)).status).toBe(403);
       expect((await caller.call('patch', path, initial)).status).toBe(403);
     }
+  });
+  it.each(['admin', 'it_admin'] as const)('lets a person who is %s read them', async (role) => {
+    expect((await (await world.actor([role])).call('get', path)).status).toBe(200);
   });
   it('rejects changing the server switch or the target organization', async () => {
     const admin = await world.actor(['it_admin']);

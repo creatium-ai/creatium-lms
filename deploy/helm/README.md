@@ -88,7 +88,7 @@ and skip the import. A realm holds users and sign-in rules.
 ## 5. Create the API Secret
 
 Save `$HOME/.config/open-lms/api.env` with your own values. URL-encode credentials in
-connection URLs. A fresh install needs `BOOTSTRAP_ADMIN_EMAIL` for the first IT admin.
+connection URLs. A fresh install needs `BOOTSTRAP_ADMIN_EMAIL` for the first admin.
 Use the email you will verify in Keycloak.
 
 ```dotenv
@@ -188,11 +188,11 @@ within 24 hours.
    Run the bucket test from a pod that can reach your storage: an address such as
    `seaweedfs-s3.data.svc.cluster.local` works only inside the cluster.
 5. [Create the first admin](../../docs/deploy.md#create-the-first-admin) in your external
-   Keycloak console. Confirm IT admin access after signing back in with a new code.
+   Keycloak console. Confirm admin access after signing back in with a new code.
 
 ### Remove the bootstrap email
 
-After confirming IT admin access, delete the `BOOTSTRAP_ADMIN_EMAIL` line from
+After confirming admin access, delete the `BOOTSTRAP_ADMIN_EMAIL` line from
 `$HOME/.config/open-lms/api.env`.
 
 Remove the same key from the live Secret. If you use `devSecret` instead, delete it from

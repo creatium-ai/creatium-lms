@@ -128,12 +128,11 @@ server and it holds no passwords.
 
 Six sample people are kept for this, as they would be before a first sign-in. Give one of them an
 account on your sign-in server with the same email address, marked as verified, and the first
-sign-in with it is linked to that person. None of the six is an auditor: to try that role, give it to
-one of them under **People**.
+sign-in with it is linked to that person. None of the six is an auditor.
 
 | Email                     | Signs in as                            |
 | ------------------------- | -------------------------------------- |
-| `ada.alder@example.test`  | IT admin                               |
+| `ada.alder@example.test`  | Admin                                  |
 | `bram.birch@example.test` | Admin                                  |
 | `cleo.cedar@example.test` | Author                                 |
 | `dara.dune@example.test`  | Manager of the whole organisation      |
@@ -148,12 +147,12 @@ leave the install.
 
 ## The sample organisation and the first admin
 
-`BOOTSTRAP_ADMIN_EMAIL` never puts the first admin in the sample organisation, and a sample IT
-admin who has signed in does not count as "an IT admin has signed in". So loading the sample
+`BOOTSTRAP_ADMIN_EMAIL` never puts the first admin in the sample organisation, and a sample
+admin who has signed in does not count as "an admin has signed in". So loading the sample
 before the real first sign-in does not lock the owner out. If the setting names a sample person,
 the API logs an error at start and gives nobody a role: use another address.
 
-The sample IT admin can still do everything an IT admin can do, across the install. That is
+The sample admins can still do everything an admin can do, across the install. That is
 another reason to load the sample only on an install nobody relies on.
 
 ## Adding a table to the sample

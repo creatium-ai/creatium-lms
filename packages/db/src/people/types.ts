@@ -29,7 +29,8 @@ export interface PagePosition {
 export interface PeopleFilter {
   search?: string;
   status?: PersonStatus;
-  role?: string;
+  /** One role, or several of which they hold at least one. */
+  role?: string | readonly string[];
   /** Only people who hold no role at all, across the organisation or over a unit. */
   noRole?: boolean;
   limit: number;
@@ -54,7 +55,10 @@ export interface PeoplePolicy {
   mayManage: (actorRoles: string[], targetRoles: string[]) => boolean;
   mayAssign: (actorRoles: string[], role: string) => boolean;
   canManageRoles: (roles: string[]) => boolean;
+  /** Never given by a file of people. */
   protectedRole: string;
+  /** At least one active person who has signed in keeps one of these. */
+  keptRoles: readonly string[];
 }
 
 export type Refusal =

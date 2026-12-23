@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 it('checks permission and the organisation again before saving a draft', async () => {
-  vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('admin'));
+  vi.mocked(loadMe).mockResolvedValueOnce(signedInAs('manager'));
   expect(await saveSetup(organisationId, input)).toEqual({ kind: 'refused' });
   expect(await saveSetup('different', input)).toEqual({ kind: 'refused' });
   expect(putSetup).not.toHaveBeenCalled();

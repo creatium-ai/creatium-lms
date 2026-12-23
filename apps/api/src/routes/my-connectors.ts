@@ -41,6 +41,7 @@ const OWN: PeoplePolicy = {
   mayAssign: () => false,
   canManageRoles: () => false,
   protectedRole: '',
+  keptRoles: [],
 };
 
 const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');

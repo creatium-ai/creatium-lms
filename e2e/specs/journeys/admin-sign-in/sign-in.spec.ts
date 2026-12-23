@@ -93,7 +93,7 @@ test.describe('the sign-in settings', () => {
     await expect(row.getByRole('button')).toHaveCount(0);
   });
 
-  test('an admin manages the groups, and sees no sync tokens', async ({ page, signInAs }) => {
+  test('an admin manages every group and the sync tokens', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
     await expect(mappings(page)).toHaveCount(4);
@@ -101,14 +101,14 @@ test.describe('the sign-in settings', () => {
     const dialog = page.getByRole('dialog', { name: 'Add a mapping' });
     await dialog.getByRole('combobox', { name: 'Role' }).click();
     await expect(page.getByRole('option', { name: /^Creator/ })).toBeVisible();
-    await expect(page.getByRole('option', { name: /^IT admin/ })).toHaveCount(0);
+    await expect(page.getByRole('option', { name: /^Admin/ })).toHaveCount(1);
+    await expect(page.getByRole('option', { name: /^Auditor/ })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     const itAdmins = mappings(page).filter({ hasText: '/IT-Platform' });
-    await expect(itAdmins).toContainText('Only an IT admin can change this');
-    await expect(itAdmins.getByRole('button')).toHaveCount(0);
-    await expect(main(page).getByText('Account sync (SCIM)')).toHaveCount(0);
-    await expect(main(page).getByRole('button', { name: 'Create token' })).toHaveCount(0);
+    await expect(itAdmins).toContainText('gives Admin');
+    await expect(itAdmins.getByRole('button')).toHaveCount(2);
+    await expect(main(page).getByRole('button', { name: 'Create token' })).toBeVisible();
     await expectNoA11yViolations(page);
   });
 

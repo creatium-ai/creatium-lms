@@ -5,8 +5,9 @@ import type { Role } from '@open-lms/contracts';
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import { roleLabel } from '../../people/_copy/roles';
-import { MATRIX, MATRIX_ROLES, type Level, type MatrixRow } from '../_copy/matrix';
+import { MATRIX, type Level, type MatrixRow } from '../_copy/matrix';
 import * as C from '../_copy/screen';
+import { columnRoles } from '../_rules/shown';
 import type { RoleCount } from '../_state/load';
 import { Held } from './Held';
 import * as S from './RoleCards.styles';
@@ -65,7 +66,7 @@ export function RoleCards({ counts, learners }: RoleCardsProps): JSX.Element {
   return (
     <S.Cards aria-label={C.TITLE}>
       <RoleCard name={C.LEARNER} who={C.learnerText(learners)} levelOf={learnerLevel} />
-      {MATRIX_ROLES.map((role) => (
+      {columnRoles(counts).map((role) => (
         <RoleCard
           key={role}
           name={roleLabel(role)}

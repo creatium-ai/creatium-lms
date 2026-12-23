@@ -1,4 +1,6 @@
 import {
+  ADMIN_ROLES,
+  ANY_ADMIN,
   NewPersonBody,
   NO_ROLE,
   PeoplePage,
@@ -6,6 +8,7 @@ import {
   Person,
   PersonChangesBody,
   PersonParams,
+  type Role,
 } from '@open-lms/contracts';
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
@@ -25,9 +28,16 @@ const MANAGE_PEOPLE = 'people.manage';
 // Someone who holds it over a unit reads the people in it and below it, and nobody else.
 const READ_PEOPLE = overUnits('people.read');
 
-// The filter's "no role" value is not a role anyone holds, so it is asked for on its own.
-const roleFilter = (role: PeopleQuery['role']): { role?: string; noRole?: boolean } =>
-  role === NO_ROLE ? { noRole: true } : { role };
+// Two values of the filter are not a role anyone holds: no role at all, and any of the admin roles.
+function roleFilter(role: PeopleQuery['role']): {
+  role?: Role | readonly Role[];
+  noRole?: boolean;
+} {
+  if (role === NO_ROLE) {
+    return { noRole: true };
+  }
+  return { role: role === ANY_ADMIN ? ADMIN_ROLES : role };
+}
 
 function registerReading(api: Api, db: () => Database): void {
   api.route({

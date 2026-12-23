@@ -125,13 +125,8 @@ test('a deactivated person is told apart, with whether they signed in before and
   const byItAdmin = invite(scene(IT, { people }), emails).results.map(marksOf);
 
   const NOTHING = [undefined, undefined, undefined];
-  assert.deepEqual(byAdmin, [
-    [true, true, true],
-    [true, false, true],
-    [true, true, false],
-    NOTHING,
-  ]);
-  assert.deepEqual(byItAdmin[2], [true, true, true]);
+  assert.deepEqual(byAdmin, [[true, true, true], [true, false, true], [true, true, true], NOTHING]);
+  assert.deepEqual(byItAdmin, byAdmin);
 });
 
 for (const mail of ['not_configured', 'failed']) {
@@ -160,13 +155,6 @@ test('the role is given, and the page behind the link lands in the admin area', 
 
   assert.deepEqual(stored(s, 'new@example.com').roles, [held('manager')]);
   assert.equal(openInvite(s.links, tokenOf(result.link), NOW).landing, '/admin');
-});
-
-test('a role above the inviter refuses the whole request and adds nobody', () => {
-  const s = scene();
-  const outcome = invite(s, ['new@example.com'], { role: 'it_admin' });
-  assert.deepEqual(outcome, { ok: false, refused: 'role_above_actor' });
-  assert.equal(s.people.length, organisation().length);
 });
 
 test('a role from someone who may not give roles refuses the whole request', () => {
@@ -294,11 +282,10 @@ test('a changed address stops the link, and the invite can be sent again at once
   assert.equal(resendInvite({ ...s, now: at(1000) }, result.personId).ok, true);
 });
 
-test('an unknown person is not found, and an IT admin is out of an admin’s reach', () => {
+test('an unknown person is not found', () => {
   const s = scene();
   assert.equal(resendInvite(s, id(99)).refused, 'not_found');
   assert.equal(cancelInvite(s, id(99)).refused, 'not_found');
-  assert.equal(resendInvite(s, IT).refused, 'above_actor');
 });
 
 test('cancel deactivates the person, ends the invite and the link', () => {

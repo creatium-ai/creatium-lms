@@ -52,7 +52,7 @@ describe('the role an invite mail names', () => {
     ['author', 'as a creator.', false],
     ['manager', 'as a manager.', false],
     ['admin', 'as an admin.', true],
-    ['it_admin', 'as an IT admin.', true],
+    ['it_admin', 'as an admin.', true],
     ['auditor', 'as an auditor.', true],
   ] as const)('is the one of the invite: %s', async (role, named, code) => {
     const { email } = await inviteAs(role);

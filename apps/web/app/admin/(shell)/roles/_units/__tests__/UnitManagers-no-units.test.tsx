@@ -11,7 +11,7 @@ vi.mock('../../_actions/actions', () => ({
   changeUnitRoleAction: vi.fn(),
 }));
 
-const STATE: RolesState = { role: 'it_admin', after: null, unit: null };
+const STATE: RolesState = { role: 'admin', after: null, unit: null };
 const VIEWER = { id: 'viewer', permissions: ['roles.manage'] } as const;
 
 afterEach(cleanup);

@@ -30,7 +30,7 @@ export const COLUMNS: readonly { name: string; about: string }[] = [
   { name: 'email', about: 'One person on each line.' },
   { name: 'name', about: 'As it should show in the LMS.' },
   { name: 'team', about: 'The name of a team you have. Leave it empty for no team.' },
-  { name: 'role', about: 'Learner, Manager, Creator, Auditor or Admin. Empty means learner.' },
+  { name: 'role', about: 'Learner, Manager, Creator or Admin. Empty means learner.' },
 ];
 export const GET_EXAMPLE = 'Download an example file';
 

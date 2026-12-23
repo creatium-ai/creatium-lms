@@ -42,9 +42,13 @@ describe('shellData', () => {
 
   it('shows roles in plain words', () => {
     expect(shellData(me(['it_admin', 'author']), OPTIONS).person.roles).toEqual([
-      'IT admin',
+      'Admin',
       'Creator',
     ]);
+  });
+
+  it('says Admin once for a person with both admin roles', () => {
+    expect(shellData(me(['it_admin', 'admin']), OPTIONS).person.roles).toEqual(['Admin']);
   });
 
   it.each<[Role, string[]]>([
@@ -60,7 +64,7 @@ describe('shellData', () => {
 
   it.each<[Role, string[]]>([
     ['it_admin', ['connectors', 'mcp', 'outside-tools', 'sign-in', 'ai', 'ai-coach', 'audit']],
-    ['admin', ['connectors', 'sign-in', 'ai-coach', 'audit']],
+    ['admin', ['connectors', 'mcp', 'outside-tools', 'sign-in', 'ai', 'ai-coach', 'audit']],
   ])('puts the settings pages %s may open under one rail item, as tabs', (role, expected) => {
     expect(settingsOf(me([role]))?.tabs?.map((tab) => tab.key)).toEqual(expected);
   });

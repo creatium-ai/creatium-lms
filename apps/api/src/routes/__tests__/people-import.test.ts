@@ -244,14 +244,19 @@ describe.each([CHECK, IMPORT])('POST %s', (path) => {
 describe('who may give which role by file', () => {
   const file = (role: string) => `email,role\nx@example.test,${role}`;
 
-  it.each(['admin', 'it_admin'] as const)('an %s gives any role but IT admin', async (role) => {
-    const caller = await seedPrincipal(t, org, role);
-    for (const given of ['admin', 'Creator', 'author', 'manager', 'Auditor']) {
-      expect((await check(file(given), caller)).counts.new).toBe(1);
-    }
-    expect(reasons(await check(file('IT admin'), caller))).toEqual({ 2: 'role_not_allowed' });
-    expect((await send(IMPORT, file('it_admin'), caller)).status).toBe(409);
-  });
+  it.each(['admin', 'it_admin'] as const)(
+    'an %s gives any role but IT admin and Auditor',
+    async (role) => {
+      const caller = await seedPrincipal(t, org, role);
+      for (const given of ['admin', 'Creator', 'author', 'manager']) {
+        expect((await check(file(given), caller)).counts.new).toBe(1);
+      }
+      for (const kept of ['IT admin', 'Auditor']) {
+        expect(reasons(await check(file(kept), caller))).toEqual({ 2: 'role_not_allowed' });
+      }
+      expect((await send(IMPORT, file('it_admin'), caller)).status).toBe(409);
+    },
+  );
 
   it('someone who manages people but not roles gives none', async () => {
     const caller: Principal = { ...admin, roles: [], permissions: ['people.manage'] };

@@ -53,15 +53,15 @@ describe('the groups to roles card', () => {
     expect(screen.getByRole('button', { name: 'Remove the mapping for /LMS-Admins' })).toBeTruthy();
   });
 
-  it('keeps an IT admin mapping to read only for an admin, and not for an IT admin', () => {
-    const items = listOf(row({ groupPath: '/IT', role: 'it_admin' }));
-    show(items, ['admin', 'author', 'manager']);
-    expect(rows()[0]?.textContent).toMatch(/gives IT admin.*Only an IT admin can change this/);
+  it('keeps an admin mapping to read only for someone who may not give that role', () => {
+    const items = listOf(row({ groupPath: '/IT', role: 'admin' }));
+    show(items, ['author', 'manager']);
+    expect(rows()[0]?.textContent).toMatch(/gives Admin.*Only an admin can change this/);
     expect(within(rows()[0] as HTMLElement).queryByRole('button')).toBeNull();
     cleanup();
     show(items);
     expect(within(rows()[0] as HTMLElement).getAllByRole('button')).toHaveLength(2);
-    expect(screen.queryByText(/Only an IT admin/)).toBeNull();
+    expect(screen.queryByText(/Only an admin/)).toBeNull();
   });
 
   it('names the team a role is held over, where only that one role can be held', () => {

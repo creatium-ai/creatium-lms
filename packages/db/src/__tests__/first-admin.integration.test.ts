@@ -4,9 +4,11 @@ import { bootstrapFirstAdmin } from '../first-admin.js';
 import * as schema from '../schema.js';
 import { findPersonBySubject, linkPersonToSubject } from '../sign-in.js';
 
+const ADMINS = { role: 'it_admin', adminRoles: ['it_admin', 'admin'] };
+
 describe('bootstrapFirstAdmin', () => {
   let t: OpenTestDb;
-  const first = { email: 'Owner@Example.test', organisationName: 'Acme', role: 'it_admin' };
+  const first = { email: 'Owner@Example.test', organisationName: 'Acme', ...ADMINS };
   const gone = { status: 'deactivated' as const, deactivatedAt: new Date() };
 
   beforeEach(async () => {
@@ -94,6 +96,19 @@ describe('bootstrapFirstAdmin', () => {
     const result = await bootstrapFirstAdmin(t.db, { ...first, email: 'other@example.test' });
 
     expect(result).toBe('ignored');
+    expect(await everything()).toEqual(before);
+  });
+
+  it('does nothing while a signed-in admin of the other admin role is left', async () => {
+    const organisationId = await seedOrganisation(t.db);
+    const left = await seedPerson(t.db, organisationId, { email: 'left@example.test' });
+    await t.db
+      .insert(schema.roleAssignments)
+      .values({ organisationId, userId: left, role: 'admin', source: 'manual' });
+    await signIn('left@example.test');
+    const before = await everything();
+
+    expect(await bootstrapFirstAdmin(t.db, first)).toBe('ignored');
     expect(await everything()).toEqual(before);
   });
 
