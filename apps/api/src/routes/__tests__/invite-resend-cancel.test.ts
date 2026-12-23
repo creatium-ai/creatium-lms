@@ -356,7 +356,7 @@ describe('an invite and the other things done to a person', () => {
     expect(opened.body).toMatchObject({ email });
   });
 
-  it('ends when the person becomes an IT admin and lets an IT admin invite them again', async () => {
+  it('ends when the person becomes an IT admin, and any admin may invite them again', async () => {
     const first = await invited(w);
 
     const res = await as(w, w.itAdmin).put(`/people/${first.personId}/roles/it_admin`);
@@ -364,8 +364,7 @@ describe('an invite and the other things done to a person', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ status: 'invited', invite: null });
     expect((await open(first.token)).status).toBe(404);
-    expect((await resend(first.personId, w.admin)).status).toBe(403);
-    expect((await resend(first.personId, w.itAdmin)).status).toBe(200);
+    expect((await resend(first.personId, w.admin)).status).toBe(200);
     const fresh = tokenIn(mailTo(w, first.email));
     expect((await open(fresh)).body.landing).toBe('/admin');
     expect((await open(first.token)).status).toBe(404);
