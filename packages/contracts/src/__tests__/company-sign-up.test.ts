@@ -1,0 +1,38 @@
+import { expect, it } from 'vitest';
+import { CompanySignUpBody, ConfirmCompanySignUpBody } from '../index.js';
+
+const company = { name: 'Birch Grove', email: 'team@example.test', slug: 'birch-grove' };
+const confirmation = {
+  id: '50d43792-57ac-4f15-bd91-bce9369c7757',
+  code: '012345',
+  password: '  test phrase  ',
+};
+
+it('normalizes the company and email, and accepts only the three fields needed to send mail', () => {
+  expect(
+    CompanySignUpBody.parse({ ...company, name: ' Birch Grove ', email: ' Team@EXAMPLE.TEST ' }),
+  ).toEqual(company);
+  for (const change of [
+    { slug: 'start' },
+    { name: 'Birch\r\nGrove' },
+    { name: 'Birch\u2028Grove' },
+    { email: 'not an email' },
+    { password: confirmation.password },
+  ]) {
+    expect(CompanySignUpBody.safeParse({ ...company, ...change }).success).toBe(false);
+  }
+});
+
+it('keeps leading zeroes and spaces and binds the code to the original details', () => {
+  expect(ConfirmCompanySignUpBody.parse(confirmation)).toEqual(confirmation);
+  for (const change of [
+    { code: '12345' },
+    { code: 'a12345' },
+    { code: 123456 },
+    { password: 'short' },
+    { email: 'other@example.test' },
+    { slug: 'other' },
+  ]) {
+    expect(ConfirmCompanySignUpBody.safeParse({ ...confirmation, ...change }).success).toBe(false);
+  }
+});

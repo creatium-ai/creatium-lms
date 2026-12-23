@@ -27,6 +27,7 @@ export interface KeycloakDeps {
 }
 
 export interface KeycloakAccounts extends SignInAccounts {
+  canSignIn(email: string): Promise<boolean>;
   readonly firstPassword: FirstPassword;
   readonly codeLater: CodeLater;
 }
@@ -52,7 +53,7 @@ async function logged<T>(log: Log, { personId }: InvitedPerson, job: () => Promi
 
 async function ensure({ call, log }: RoleGiver, person: InvitedPerson) {
   const found = await findAccount(call, person.email);
-  const outcome = found ? 'exists' : await createAccount(call, person.email);
+  const outcome = found ? 'exists' : await createAccount(call, person.email, person.name);
   log({ level: 'info', msg: `invite account ${outcome}`, personId: person.personId });
   return found;
 }
@@ -109,6 +110,7 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
         await roleAtInvite(giver, person, found);
       }
     },
+    canSignIn: async (email) => (await waiting(call, email)) === 'ready',
     firstPassword: firstPassword(giver),
     codeLater: { serverRole: giver.role, turnOn: (person) => roleLater(giver, person) },
   };

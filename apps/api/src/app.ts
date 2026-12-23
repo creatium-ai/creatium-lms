@@ -25,6 +25,7 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
+import { registerCompanySignUpRoutes } from './routes/company-sign-up.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
@@ -122,6 +123,7 @@ function registerDataRoutes(
   const invites = inviteSetup(options.invites);
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
+  registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
   registerProfileRoutes(api, db);
   registerMyNameRoutes(api, db);
   registerContextPolicyRoutes(api, db);

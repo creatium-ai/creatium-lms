@@ -186,6 +186,16 @@ services:
       # Names the connector in an assistant, with "LMS" after it. Learners see the name itself.
       LMS_NAME: ${LMS_NAME:-}
       COMPANY_ADDRESSES: ${COMPANY_ADDRESSES:-false}
+      COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
+      COMPANY_SIGN_UP_MAX_COMPANIES: ${COMPANY_SIGN_UP_MAX_COMPANIES:-}
+      COMPANY_SIGN_UP_CODE_MINUTES: ${COMPANY_SIGN_UP_CODE_MINUTES:-}
+      COMPANY_SIGN_UP_CODE_TRIES: ${COMPANY_SIGN_UP_CODE_TRIES:-}
+      COMPANY_SIGN_UP_WINDOW_MINUTES: ${COMPANY_SIGN_UP_WINDOW_MINUTES:-}
+      COMPANY_SIGN_UP_MAILS_PER_EMAIL: ${COMPANY_SIGN_UP_MAILS_PER_EMAIL:-}
+      COMPANY_SIGN_UP_MAILS_PER_IP: ${COMPANY_SIGN_UP_MAILS_PER_IP:-}
+      COMPANY_SIGN_UP_MAILS_TOTAL: ${COMPANY_SIGN_UP_MAILS_TOTAL:-}
+      COMPANY_SIGN_UP_CONFIRMS_PER_IP: ${COMPANY_SIGN_UP_CONFIRMS_PER_IP:-}
+      COMPANY_SIGN_UP_LOOKUPS_PER_IP: ${COMPANY_SIGN_UP_LOOKUPS_PER_IP:-}
       # Browser origins allowed at /mcp, comma-separated; empty refuses any request with an Origin.
       MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-}
       # Reads titles and links from a company system when true; off by default (docs/connectors.md).
@@ -228,6 +238,7 @@ services:
       # The name and logo learners see, and the look of their pages. See docs/learner-themes.md.
       LMS_NAME: ${LMS_NAME:-}
       COMPANY_ADDRESSES: ${COMPANY_ADDRESSES:-false}
+      COMPANY_SIGN_UP: ${COMPANY_SIGN_UP:-false}
       LMS_LOGO: ${LMS_LOGO:-}
       LMS_LOGO_ON_LIGHT: ${LMS_LOGO_ON_LIGHT:-}
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}

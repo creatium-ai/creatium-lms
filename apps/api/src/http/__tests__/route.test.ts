@@ -134,6 +134,7 @@ describe('input', () => {
 
     expect(handler).toHaveBeenCalledWith({
       principal: PERSON,
+      clientAddress: expect.any(String),
       requestId: expect.any(String),
       raw: expect.objectContaining({ length: expect.any(Number) }),
       params: { id: ID },

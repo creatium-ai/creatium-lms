@@ -1,4 +1,4 @@
-import { BlockList, isIPv4 } from 'node:net';
+import { BlockList, isIPv4, isIPv6 } from 'node:net';
 
 type Env = Record<string, string | undefined>;
 
@@ -62,6 +62,9 @@ privateIps.addSubnet('172.16.0.0', 12);
 privateIps.addSubnet('192.168.0.0', 16);
 privateIps.addAddress('::1', 'ipv6');
 privateIps.addSubnet('fc00::', 7, 'ipv6');
+
+export const isPrivateAddress = (ip: string): boolean =>
+  privateIps.check(ip, isIPv6(ip) ? 'ipv6' : 'ipv4');
 
 // Only local service names and private IP literals opt in. The operator controls private DNS.
 function privateHost(host: string): boolean {

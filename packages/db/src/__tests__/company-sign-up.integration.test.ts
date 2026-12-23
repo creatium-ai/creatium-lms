@@ -1,0 +1,228 @@
+import { eq, sql } from 'drizzle-orm';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  companyEmailKnown,
+  confirmCompanySignUp,
+  findPersonBySubject,
+  linkPersonToSubject,
+  nextCompanySlug,
+  saveCompanySignUp,
+} from '../index.js';
+import {
+  companySignUps,
+  organisations,
+  organisationSetups,
+  roleAssignments,
+  users,
+} from '../schema.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  sqlStateOf,
+  SQLSTATE,
+  type OpenTestDb,
+} from './test-db.js';
+
+const signUp = {
+  id: crypto.randomUUID(),
+  email: 'First@example.test',
+  name: 'Pine Creek',
+  slug: 'pine-creek',
+  codeHash: 'a'.repeat(64),
+  lifetimeMs: 15 * 60_000,
+};
+const request = { id: signUp.id, maxTries: 5, role: 'it_admin', displayName: () => 'Sam' };
+const provision = vi.fn(() => Promise.resolve());
+const callbacks = { verify: (hash: string) => hash === signUp.codeHash, provision };
+let t: OpenTestDb;
+
+beforeEach(async () => {
+  t = await openTestDb();
+  provision.mockClear();
+});
+
+afterEach(() => t.close());
+
+it('creates one admin and a finished setup, leaving the first bootstrap admin alone', async () => {
+  const organisationId = await seedOrganisation(t.db);
+  const userId = await seedPerson(t.db, organisationId, { source: 'bootstrap' });
+  await t.db
+    .insert(roleAssignments)
+    .values({ organisationId, userId, role: 'it_admin', source: 'bootstrap' });
+  await saveCompanySignUp(t.db, signUp);
+
+  const confirm = () => confirmCompanySignUp(t.db, request, callbacks);
+  expect((await Promise.all([confirm(), confirm()])).sort()).toEqual(['created', 'invalid']);
+
+  const [company] = await t.db
+    .select()
+    .from(organisations)
+    .where(eq(organisations.slug, signUp.slug));
+  expect(company.name).toBe('Pine Creek');
+  const [person] = await t.db.select().from(users).where(eq(users.organisationId, company.id));
+  expect(person.displayName).toBe('Sam');
+  expect(provision.mock.calls).toEqual([
+    [{ personId: person.id, organisationId: company.id, email: 'first@example.test' }],
+  ]);
+  // A resend begun while the account was being made must not reopen the completed sign-up.
+  await saveCompanySignUp(t.db, { ...signUp, id: crypto.randomUUID() });
+  expect(await t.db.select().from(companySignUps)).toMatchObject([
+    { id: signUp.id, organisationId: company.id, personId: person.id },
+  ]);
+  expect(await t.db.select().from(organisationSetups)).toMatchObject([
+    {
+      organisationId: company.id,
+      signIn: null,
+      people: null,
+      content: null,
+      completedAt: expect.any(Date),
+    },
+  ]);
+  expect(await t.db.select().from(roleAssignments)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ organisationId, userId, role: 'it_admin', source: 'bootstrap' }),
+      expect.objectContaining({
+        organisationId: company.id,
+        userId: person.id,
+        role: 'it_admin',
+        orgUnitId: null,
+      }),
+    ]),
+  );
+  expect(await linkPersonToSubject(t.db, { email: signUp.email, subject: 'pine-owner' })).toBe(
+    true,
+  );
+  expect(await findPersonBySubject(t.db, 'pine-owner')).toMatchObject({
+    organisationId: company.id,
+    roles: ['it_admin'],
+    status: 'active',
+  });
+});
+
+it('checks the whole install again after issuing the code, even for deactivated people', async () => {
+  expect(await companyEmailKnown(t.db, signUp.email)).toBe(false);
+  await saveCompanySignUp(t.db, signUp);
+  await seedOrganisation(t.db);
+  await seedPerson(t.db, await seedOrganisation(t.db), {
+    email: 'first@example.test',
+    status: 'deactivated',
+    deactivatedAt: new Date(),
+  });
+  expect(await companyEmailKnown(t.db, signUp.email)).toBe(true);
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  expect(provision).not.toHaveBeenCalled();
+  expect(await t.db.select().from(organisations)).toHaveLength(2);
+});
+
+it('counts wrong guesses in the database and invalidates the old id on resend', async () => {
+  await saveCompanySignUp(t.db, signUp);
+  const wrong = () => confirmCompanySignUp(t.db, request, { ...callbacks, verify: () => false });
+  await Promise.all(Array.from({ length: 8 }, wrong));
+  expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 5 }]);
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  const id = crypto.randomUUID();
+  await saveCompanySignUp(t.db, {
+    ...signUp,
+    id,
+    email: 'first@example.test',
+    codeHash: 'b'.repeat(64),
+  });
+  expect(await t.db.select().from(companySignUps)).toMatchObject([{ id, tries: 0 }]);
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  expect(await confirmCompanySignUp(t.db, { ...request, id }, callbacks)).toBe('invalid');
+  expect(provision).not.toHaveBeenCalled();
+});
+
+it('refuses expired codes and clears old rows on the next request', async () => {
+  const before = Date.now();
+  await saveCompanySignUp(t.db, signUp);
+  const [row] = await t.db.select().from(companySignUps);
+  expect(row.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 900_000);
+  expect(row.expiresAt.getTime()).toBeLessThanOrEqual(Date.now() + 900_000);
+  await t.db.update(companySignUps).set({ expiresAt: sql`now()` });
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  expect(provision).not.toHaveBeenCalled();
+  const id = crypto.randomUUID();
+  await saveCompanySignUp(t.db, { ...signUp, id, email: 'second@example.test' });
+  expect(await t.db.select().from(companySignUps)).toMatchObject([{ id }]);
+});
+
+it('rolls back on a sign-in refusal and accepts the same code again on the final try', async () => {
+  await saveCompanySignUp(t.db, signUp);
+  await t.db.update(companySignUps).set({ tries: 4 });
+  provision.mockRejectedValueOnce(new Error('refused'));
+  await expect(confirmCompanySignUp(t.db, request, callbacks)).rejects.toThrow('refused');
+  expect(await t.db.select().from(organisations)).toHaveLength(0);
+  expect(await t.db.select().from(users)).toHaveLength(0);
+  expect(await t.db.select().from(organisationSetups)).toHaveLength(0);
+  expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4, personId: null }]);
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
+  expect(await t.db.select().from(organisations)).toHaveLength(1);
+});
+
+it('honours an optional company cap, including organisations without slugs', async () => {
+  await seedOrganisation(t.db);
+  await saveCompanySignUp(t.db, signUp);
+  expect(await confirmCompanySignUp(t.db, { ...request, maxCompanies: 1 }, callbacks)).toBe('full');
+  expect(provision).not.toHaveBeenCalled();
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
+});
+
+it('finds the first gap in suffixes, and handles an address taken before confirmation', async () => {
+  expect(await nextCompanySlug(t.db, signUp.slug)).toBe('pine-creek');
+  await saveCompanySignUp(t.db, signUp);
+  const long = 'a'.repeat(37) + '-bc';
+  await t.db
+    .insert(organisations)
+    .values(
+      ['pine-creek', 'pine-creek-2', 'pine-creek-4', long].map((slug) => ({ name: slug, slug })),
+    );
+  expect(await nextCompanySlug(t.db, signUp.slug)).toBe('pine-creek-3');
+  expect(await nextCompanySlug(t.db, long)).toBe('a'.repeat(37) + '-2');
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toEqual({ taken: 'pine-creek' });
+  expect(provision).not.toHaveBeenCalled();
+  expect(await t.db.select().from(users)).toHaveLength(0);
+});
+
+it('ties the completed record to a person in that organisation and deletes it with them', async () => {
+  const organisationId = await seedOrganisation(t.db);
+  const elsewhere = await seedOrganisation(t.db);
+  const personId = await seedPerson(t.db, organisationId);
+  await saveCompanySignUp(t.db, signUp);
+  const set = (organisationId: string | null) =>
+    t.db.update(companySignUps).set({ organisationId, personId });
+  expect(await sqlStateOf(set(null))).toBe(SQLSTATE.check);
+  expect(await sqlStateOf(set(elsewhere))).toBe(SQLSTATE.foreignKey);
+  await set(organisationId);
+  await t.db.delete(users).where(eq(users.id, personId));
+  expect(await t.db.select().from(companySignUps)).toEqual([]);
+});
+
+it('continues a numbered suggestion when another company claimed it during sign-up', async () => {
+  await t.db
+    .insert(organisations)
+    .values(['birch', 'birch-2', 'birch-3'].map((slug) => ({ slug, name: slug })));
+  expect(await nextCompanySlug(t.db, 'birch-2')).toBe('birch-4');
+  expect(await nextCompanySlug(t.db, 'birch-7')).toBe('birch-7');
+});
+
+it('rolls back the whole company if another person claims the email while it is being created', async () => {
+  // PGlite has one connection. Add the competing person after the email check, with the same timing
+  // as a directory import finishing before our transaction commits.
+  const other = await seedOrganisation(t.db);
+  await saveCompanySignUp(t.db, signUp);
+  await t.db.execute(sql`
+    create function new_directory_member() returns trigger language plpgsql as $$
+    begin
+      insert into users (organisation_id,email)
+      select id, 'first@example.test' from organisations where id <> new.organisation_id;
+      return new;
+    end $$;`);
+  await t.db.execute(sql`create trigger joined_directory after insert on organisation_setups
+    for each row execute function new_directory_member();
+  `);
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  expect(await t.db.select().from(organisations)).toMatchObject([{ id: other }]);
+  expect(await t.db.select().from(roleAssignments)).toHaveLength(0);
+});

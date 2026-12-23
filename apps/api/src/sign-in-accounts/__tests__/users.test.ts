@@ -116,6 +116,16 @@ describe('createAccount', () => {
     });
   });
 
+  it('does not ask for a name it was given', async () => {
+    const w = world(ok(undefined, 201));
+    const name = { firstName: 'Asha', lastName: 'Rao' };
+
+    expect(await createAccount(w.call, EMAIL, name)).toBe('created');
+    const body: unknown = JSON.parse(w.asked()[0].body ?? '');
+    expect(body).toMatchObject(name);
+    expect(body).not.toHaveProperty('requiredActions');
+  });
+
   it('reads a clash as an account that is there already', async () => {
     const clash = ok({ errorMessage: 'User exists with same email' }, 409);
 

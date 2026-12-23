@@ -20,6 +20,7 @@ export * from './enrolment-rules/index.js';
 export * from './learning-paths/index.js';
 export * from './videos/index.js';
 export * from './first-admin.js';
+export * from './company-sign-up.js';
 export * from './people/index.js';
 export * from './invites/index.js';
 export * from './library/index.js';
