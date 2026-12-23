@@ -29,7 +29,7 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
     await signInAs('it-admin');
     await people.openList();
     await expectAllDrawnForTouch({
-      'People tab': groups.tab('People'),
+      'Members tab': groups.tab('Members'),
       'Groups tab': groups.tab('Groups'),
       Previous: people.pageButton('Previous'),
       Next: people.pageButton('Next'),

@@ -23,7 +23,7 @@ for (const [persona, path, heading] of LED) {
     await shell.open(SETTINGS);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(shell.heading(heading)).toBeVisible();
-    await expect(shell.settingsTabs).toBeVisible();
+    await expect(shell.settingsPlace('Connectors')).toBeVisible();
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
   });
@@ -45,7 +45,7 @@ for (const [persona, heading] of NOT_LED) {
     await expect(page).toHaveURL(new RegExp(`${SETTINGS}$`));
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await expect(page.getByText('This page does not exist')).toHaveCount(0);
-    await expect(shell.settingsTabs).toHaveCount(0);
+    await expect(shell.main.getByText(/^Settings ·/)).toHaveCount(0);
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
   });

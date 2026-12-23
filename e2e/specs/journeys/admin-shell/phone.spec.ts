@@ -26,7 +26,7 @@ test.describe('the admin shell on a phone', () => {
       await shell.openMenuButton.tap();
       await expect(shell.drawer).toBeVisible();
       await expect(shell.menuLink('Home')).toBeFocused();
-      await expect(shell.menu.getByRole('link')).toHaveCount(8);
+      await expect(shell.menuPlaces).toHaveCount(6);
       await expectNoA11yViolations(page);
     });
 
@@ -54,7 +54,8 @@ test.describe('the admin shell on a phone', () => {
 
     await test.step('choosing a page closes it and shows the page', async () => {
       await shell.openMenuButton.tap();
-      await shell.menuLink('People').tap();
+      await shell.sectionButton('People').tap();
+      await shell.menuLink('Members').tap();
       await expect(page).toHaveURL(/\/admin\/people$/);
       await expect(shell.drawer).toHaveCount(0);
       await expect(shell.heading('Your people')).toBeInViewport();
@@ -115,14 +116,17 @@ test.describe('the admin shell on a phone', () => {
 
     await shell.openMenuButton.tap();
     await expectTouchTarget(shell.closeMenuButton, 'close menu button');
-    for (const link of await shell.menu.getByRole('link').all()) {
+    for (const link of await shell.menuPlaces.all()) {
       await expectTouchTarget(link, `menu link ${await link.innerText()}`);
     }
 
-    await shell.open('/admin/settings/connectors');
-    for (const tab of await shell.settingsTabs.getByRole('tab').all()) {
-      await expectTouchTarget(tab, `settings tab ${await tab.innerText()}`);
+    await shell.sectionButton('Settings').tap();
+    for (const link of await shell.menu.getByRole('link').all()) {
+      await expectTouchTarget(link, `menu link ${await link.innerText()}`);
     }
+    await shell.menuLink('Connectors').tap();
+    await expect(shell.settingsPlace('Connectors')).toBeVisible();
+    await expect(shell.drawer).toHaveCount(0);
   });
 
   test('nothing scrolls sideways on the narrowest phone', async ({ page, signInAs }) => {

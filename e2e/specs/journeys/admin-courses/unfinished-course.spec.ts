@@ -3,7 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
-import { AdminShellPage } from '../../../pages/admin-shell-page';
+import { AdminShellPage, HOME_HEADING } from '../../../pages/admin-shell-page';
 import { CoursesPage, KEPT_COURSE_KEY } from '../../../pages/courses-page';
 
 const NAME = 'Price talk';
@@ -49,8 +49,8 @@ test('an unfinished course is back after leaving the page, until it is saved', a
   });
 
   await test.step('a menu link leaves; coming back finds all of it, and says so', async () => {
-    await menuTo('People');
-    await expect(shell.heading('Your people')).toBeVisible();
+    await menuTo('Home');
+    await expect(shell.heading(HOME_HEADING)).toBeVisible();
     await startNewCourse();
     await expect(courses.heading('Content')).toBeVisible();
     await expect(item).toBeVisible();

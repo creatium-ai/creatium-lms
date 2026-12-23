@@ -33,7 +33,7 @@ test('a manager over one team sees the people of their teams, and can change not
     await expect(people.main.getByText(MINE)).toBeVisible();
     await expect(people.people).toHaveCount(MY_PEOPLE);
     if (!isMobile) {
-      expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics']);
+      expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Analytics']);
     }
   });
 

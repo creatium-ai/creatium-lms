@@ -55,7 +55,7 @@ test.describe('one person', () => {
       await expectTouchTarget(people.button('Edit'), 'edit');
       await expectTouchTarget(people.role('Creator'), 'a role switch');
       await expectTouchTarget(people.button('Deactivate'), 'deactivate');
-      await expectTouchTarget(people.link('People'), 'back to the list');
+      await expectTouchTarget(people.link('Members'), 'back to the list');
     });
 
     await test.step('an email is fixed once the person has signed in, with the reason', async () => {
@@ -81,7 +81,7 @@ test.describe('one person', () => {
     });
 
     await test.step('the list shows the new name without a reload', async () => {
-      await people.link('People').click();
+      await people.link('Members').click();
       await people.search.fill('ndlovu');
       await expect(people.person('Grace Mbeki-Ndlovu')).toBeVisible();
     });
@@ -405,7 +405,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
       await controlPeople(request, token, { op: 'fail', mode: 'forbidden' });
       await people.role('Creator').click();
       await expect(people.main.getByText('You can no longer see people')).toBeVisible();
-      await expect(page).toHaveTitle('People · Open LMS admin');
+      await expect(page).toHaveTitle('Members · Open LMS admin');
       await expectSound(people, page);
     });
   });

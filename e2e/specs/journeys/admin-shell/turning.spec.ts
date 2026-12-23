@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -5,8 +6,12 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 
 const PORTRAIT = { width: 390, height: 844 };
 const LANDSCAPE = { width: 844, height: 390 };
-// Lower than any laptop window: the rail is at its closest here and still too long.
+// The lowest window that still has the rail: any lower one gets the phone menu.
 const LOWEST = { width: 1024, height: 500 };
+/** Today's places fit even there, so a longer menu is stood in for by taller places. */
+const TALL_PLACES = '[data-layout="rail"] nav li { min-height: 90px }';
+/** The most room between two places in the rail. */
+const PLACE_GAP = 8;
 const LAPTOPS = [
   { width: 960, height: 540 },
   { width: 1366, height: 650 },
@@ -15,6 +20,14 @@ const LAPTOPS = [
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ];
+
+async function withTallPlaces(page: Page): Promise<void> {
+  await page.addInitScript((css) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets = [sheet];
+  }, TALL_PLACES);
+}
 
 test.describe('the admin shell on a short screen', () => {
   test.skip(noMockApi, 'signs in through the mock API');
@@ -28,12 +41,12 @@ test.describe('the admin shell on a short screen', () => {
     await signInAs('it-admin');
     await shell.openShell('/admin/people');
     await shell.openMenuButton.click();
-    await expect(shell.menuLink('People')).toBeFocused();
+    await expect(shell.menuLink('Members')).toBeFocused();
 
     await page.setViewportSize(LANDSCAPE);
     await expect(shell.drawer).toBeVisible();
-    await expect(shell.menuLink('People')).toBeFocused();
-    for (const link of await shell.menu.getByRole('link').all()) {
+    await expect(shell.menuLink('Members')).toBeFocused();
+    for (const link of await shell.menuPlaces.all()) {
       await expect(link).toBeInViewport({ ratio: 1 });
     }
     await expectNoA11yViolations(page);
@@ -69,7 +82,7 @@ test.describe('the admin shell on a short screen', () => {
       await test.step(`${size.width} by ${size.height}`, async () => {
         await page.setViewportSize(size);
         await shell.openShell('/admin');
-        for (const link of await shell.menu.getByRole('link').all()) {
+        for (const link of await shell.menuPlaces.all()) {
           await expect(link).toBeInViewport({ ratio: 1 });
           expect(
             (await link.boundingBox())?.height,
@@ -80,12 +93,14 @@ test.describe('the admin shell on a short screen', () => {
         await expect(shell.railArrow('down')).toHaveCount(0);
         const hidden = await shell.menuBox.evaluate((box) => box.scrollHeight - box.clientHeight);
         expect(hidden, 'nothing to scroll to').toBeLessThanOrEqual(1);
-        const [box, last] = await Promise.all([
-          shell.menuBox.boundingBox(),
-          shell.menuLink('Settings').boundingBox(),
-        ]);
-        const bottomOf = (part: typeof box): number => (part?.y ?? 0) + (part?.height ?? 0);
-        expect(bottomOf(box) - bottomOf(last), 'no empty foot').toBeLessThanOrEqual(1);
+        const boxes = await Promise.all(
+          (await shell.menuPlaces.all()).map((place) => place.boundingBox()),
+        );
+        const gaps = boxes.slice(1).map((box, at) => {
+          const above = boxes[at];
+          return (box?.y ?? 0) - (above?.y ?? 0) - (above?.height ?? 0);
+        });
+        expect(Math.max(...gaps), 'the places stay together').toBeLessThanOrEqual(PLACE_GAP);
       });
     }
   });
@@ -93,9 +108,10 @@ test.describe('the admin shell on a short screen', () => {
   test('the rail of a very low window scrolls inside itself', async ({ page, signInAs }) => {
     const shell = new AdminShellPage(page);
     await page.setViewportSize(LOWEST);
+    await withTallPlaces(page);
     await signInAs('it-admin');
     await shell.openShell('/admin/settings/connectors');
-    await expect(shell.menuLink('Settings'), 'it starts at the current page').toBeInViewport();
+    await expect(shell.menuPlace('Settings'), 'it starts at the current page').toBeInViewport();
     await expect(shell.accountButton('Asha Rao')).toBeInViewport({ ratio: 1 });
     await shell.menuLink('Home').focus();
     await expect(shell.menuLink('Home')).toBeInViewport({ ratio: 1 });
@@ -108,6 +124,7 @@ test.describe('the admin shell on a short screen', () => {
   }) => {
     const shell = new AdminShellPage(page);
     await page.setViewportSize(LOWEST);
+    await withTallPlaces(page);
     await signInAs('it-admin');
     await shell.openShell('/admin/settings/connectors');
 
