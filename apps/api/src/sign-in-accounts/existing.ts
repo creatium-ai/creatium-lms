@@ -18,7 +18,7 @@ export async function passForExisting(
   call: AdminCall,
   settings: AccountSettings,
   email: string,
-): Promise<string | undefined> {
+): Promise<{ signInId: string; signInPass: string } | undefined> {
   const { adminRole } = settings;
   const found = await findAccount(call, email);
   const account = found && (await ownAccounts(call, adminRole).look(found.id));
@@ -29,5 +29,6 @@ export async function passForExisting(
     account.password &&
     account.twoStepSince === undefined &&
     (await holdsRoleAnyWay(call, found.id, adminRole));
-  return authenticatorMissing ? undefined : signInPass(settings, found.id);
+  const pass = authenticatorMissing ? undefined : signInPass(settings, found.id);
+  return pass ? { signInId: found.id, signInPass: pass } : undefined;
 }

@@ -106,7 +106,7 @@ export interface SignInAccounts {
    * A way in to an account that exists, right after a code from its mailbox was typed. Undefined
    * when that must not be enough. Reads only.
    */
-  passFor?(email: string): Promise<string | undefined>;
+  passFor?(email: string): Promise<{ signInId: string; signInPass: string } | undefined>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
   /** There only when accounts can be made that need no password. */

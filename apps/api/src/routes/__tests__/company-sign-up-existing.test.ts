@@ -127,7 +127,10 @@ describe('the right code from someone who has an account', () => {
     expect(await companies()).toBe(before);
     expect(keycloak.users).toEqual(kept);
     expect(writes()).toEqual([]);
-    expect(JSON.stringify(logs.lines())).not.toContain(signInPass);
+    const said = JSON.stringify(logs.lines());
+    expect(said).toContain(`"signInId":"${id}"`);
+    expect(said).not.toContain(signInPass);
+    expect(said).not.toContain(email);
   });
 
   it.each([
@@ -167,21 +170,26 @@ describe('the right code from someone who has an account', () => {
     const answer = await type(app, typed);
     expect(answer).toMatchObject({ status: 200, body: { existing: true } });
     expect(answer.body).toEqual({ existing: true });
+    const said = JSON.stringify(logs.lines());
+    expect(said).toContain('the sign-in server answered 500');
+    expect(said).not.toContain(email);
   });
 
-  it('opens no account after twenty codes in a day, however many were mailed', async () => {
+  it('opens no account after ten wrong codes in a day, over new codes and API instances', async () => {
     account();
     await inTheLms();
-    const app = server();
-    for (let codes = 0; codes < 4; codes++) {
+    for (let codes = 0; codes < 2; codes++) {
+      const app = server();
       const { id, code } = await mailed(app);
       const wrong = code === '100000' ? '200000' : '100000';
       for (let tries = 0; tries < 5; tries++) {
-        expect((await type(app, { id, code: wrong })).status).toBe(400);
+        const answer = await type(app, { id, code: wrong });
+        expect(answer.status).toBe(400);
+        expect(JSON.stringify(answer.body)).toContain('incorrect or has expired');
       }
     }
     // The right one leads to the usual sign-in, which has its own limits and lock.
-    const answer = await type(app, await mailed(app));
-    expect(answer.body).toEqual({ existing: true });
+    const app = server();
+    expect((await type(app, await mailed(app))).body).toEqual({ existing: true });
   });
 });

@@ -1,30 +1,58 @@
 import { type CheckCompanySignUpResponse } from '@open-lms/contracts';
+import { type Log } from '../http/request-context.js';
+import { AccountsFault } from '../sign-in-accounts/fault.js';
 import { type SignUp } from './service.js';
 
 type Existing = Extract<CheckCompanySignUpResponse, { existing: true }>;
+
+interface RightCode {
+  email: string;
+  known: boolean;
+  guessed: boolean;
+}
+
+/** Only our own fault names what went wrong. Any other error could hold an address. */
+const lookupFailed = (log: Log, err: unknown): undefined => {
+  const why = err instanceof AccountsFault ? err.message : 'unexpected error';
+  log({ level: 'warn', msg: 'company sign-up: the account could not be looked up', why });
+};
+
+async function passFor(
+  { accounts, password }: Pick<SignUp, 'accounts' | 'password'>,
+  email: string,
+  log: Log,
+): Promise<string | undefined> {
+  if (await password.isRequired()) {
+    return undefined;
+  }
+  const given = await accounts.passFor?.(email).catch((err: unknown) => lookupFailed(log, err));
+  if (given) {
+    const { signInId } = given;
+    log({ level: 'info', msg: 'company sign-up: sign-in pass given for a right code', signInId });
+  }
+  return given?.signInPass;
+}
 
 /**
  * What someone with an account gets for a right code: a way in, and nothing new. Undefined for
  * someone new. Call it only after the code was right, as the answer says that the account exists.
  *
- * The pass is for installs whose sign-in page takes an emailed code as well. Whenever there is
- * none, or the sign-in server is silent, the person goes to that page with their email filled in.
- * So they do when too many codes were tried for the email (`trusted`): that page has its own lock.
+ * The pass is for installs whose sign-in page takes an emailed code as well. Without one the person
+ * goes to that page with their email filled in. So does someone whose code may be a guess: that page
+ * has its own limits and lock.
  */
 export async function existingSignIn(
-  { accounts, password }: Pick<SignUp, 'accounts' | 'password'>,
-  { email, known, trusted }: { email: string; known: boolean; trusted: boolean },
+  setup: Pick<SignUp, 'accounts' | 'password'>,
+  { email, known, guessed }: RightCode,
+  log: Log,
 ): Promise<Existing | undefined> {
   // With no answer they go on as someone new. The confirmation asks again before making anything.
-  if (!known && !(await accounts.canSignIn(email).catch(() => false))) {
+  const has =
+    known ||
+    (await setup.accounts.canSignIn(email).catch((err: unknown) => lookupFailed(log, err)));
+  if (!has) {
     return undefined;
   }
-  if (!trusted) {
-    return { existing: true };
-  }
-  const signInPass = await password
-    .mayBeSkipped()
-    .then(() => accounts.passFor?.(email))
-    .catch(() => undefined);
+  const signInPass = guessed ? undefined : await passFor(setup, email, log);
   return { existing: true, ...(signInPass ? { signInPass } : {}) };
 }

@@ -4,9 +4,6 @@ import { attemptCap, type AttemptCap } from '../invites/attempts.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
-/** Codes typed for one email in a day, in all its sign-ups together, that may still sign it in. */
-const CODES_PER_EMAIL = 20;
 
 /** One `COMPANY_SIGN_UP_` number. Empty means it was not given. */
 export function limitSetting(
@@ -47,7 +44,6 @@ export function signUpLimits(env: Env) {
   const perEmail = cap(limitSetting(env, 'MAILS_PER_EMAIL') ?? 5);
   const ceiling = limitSetting(env, 'MAILS_TOTAL');
   const total = ceiling === undefined ? undefined : cap(ceiling);
-  const typed = attemptCap({ most: CODES_PER_EMAIL, windowMs: DAY_MS });
 
   return {
     minutes: limitSetting(env, 'CODE_MINUTES', 15) ?? 15,
@@ -55,8 +51,6 @@ export function signUpLimits(env: Env) {
     maxCompanies: limitSetting(env, 'MAX_COMPANIES'),
     lookup: (ip: string) => take(lookups, ip),
     confirm: (ip: string) => take(confirmations, ip),
-    /** Counts one typed code. False after too many, when no code may open an account any more. */
-    mayOpenAccount: (email: string): boolean => typed.take(email),
     mail(ip: string, email: string, log: Log) {
       take(perIp, ip);
       take(perEmail, email);

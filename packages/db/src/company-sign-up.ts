@@ -1,8 +1,14 @@
+import { createHash } from 'node:crypto';
 import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
 import { closedCompanyEmail, openOrganisation } from './company-access.js';
 import { insertRole } from './people/roles.js';
-import { companySignUps as signUps, organisations, users } from './schema.js';
+import {
+  companySignUps as signUps,
+  companySignUpWrongCodes as wrongCodes,
+  organisations,
+  users,
+} from './schema.js';
 import { type Database } from './sign-in.js';
 
 type Pending = typeof signUps.$inferSelect;
@@ -34,7 +40,13 @@ interface Account {
   provision: (person: NewAdmin) => Promise<void>;
 }
 
-type CheckedCode = { right: false; email: string } | { right: true; email: string; known: boolean };
+interface RightCode {
+  email: string;
+  /** The email is somebody's here. `confirmCompanySignUp` makes no company for them. */
+  known: boolean;
+  /** Too many wrong codes in the last day, so this one may be a guess. */
+  guessed: boolean;
+}
 
 type Confirmed = 'created' | 'invalid' | { taken: string } | 'full';
 
@@ -61,6 +73,7 @@ export async function saveCompanySignUp(
   db: Database,
   { email, lifetimeMs, ...code }: NewCode,
 ): Promise<void> {
+  await db.delete(wrongCodes).where(lte(wrongCodes.typedAt, aDayAgo));
   await db
     .delete(signUps)
     .where(
@@ -100,29 +113,50 @@ async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
   return held;
 }
 
+/** As the sign-in page locks an account for a while, but nobody is locked out by this one. */
+const MOST_WRONG = 10;
+const aDayAgo = sql`clock_timestamp() - interval '1 day'`;
+const digestOf = (email: string): string => createHash('sha256').update(email).digest('hex');
+
+async function guessedTooOften(tx: Transaction, email: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ wrong: count() })
+    .from(wrongCodes)
+    .where(and(eq(wrongCodes.emailHash, digestOf(email)), gt(wrongCodes.typedAt, aDayAgo)));
+  return row.wrong >= MOST_WRONG;
+}
+
 /**
  * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
- * the same step. A wrong one costs a try, as at confirmation. Undefined when there was none to try.
- * No code is right for a closed company's email. `known`: the email is somebody's here, and
- * `confirmCompanySignUp` makes no company for them.
+ * the same step. A wrong one costs a try, as at confirmation. Undefined when it was not right, and
+ * always for a closed company's email. The row is held, so the codes typed for one email are counted
+ * one after the other.
  */
 export function checkCompanySignUp(
   db: Database,
   { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
   verify: (codeHash: string) => boolean,
-): Promise<CheckedCode | undefined> {
+): Promise<RightCode | undefined> {
   return db.transaction(async (tx) => {
     const pending = await takeTry(tx, attempt);
     if (!pending) {
       return undefined;
     }
     const { id, email } = pending;
-    if (!verify(pending.codeHash) || (await closedCompanyEmail(tx, email))) {
-      return { right: false, email };
+    if (!verify(pending.codeHash)) {
+      await tx.insert(wrongCodes).values({ emailHash: digestOf(email) });
+      return undefined;
+    }
+    if (await closedCompanyEmail(tx, email)) {
+      return undefined;
     }
     const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
     await tx.update(signUps).set({ codeHash, tries: 0, expiresAt }).where(eq(signUps.id, id));
-    return { right: true, email, known: await companyEmailKnown(tx, email) };
+    return {
+      email,
+      known: await companyEmailKnown(tx, email),
+      guessed: await guessedTooOften(tx, email),
+    };
   });
 }
 

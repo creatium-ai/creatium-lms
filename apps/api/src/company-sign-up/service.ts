@@ -127,7 +127,11 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
  * A right code is swapped for the proof at once, so it works only once and cannot be tried again.
  * Someone with an account is signed in instead. Only a right code tells the two apart.
  */
-export async function check(db: Database, setup: SignUp, { id, code }: CheckCompanySignUpBody) {
+export async function check(
+  db: Database,
+  setup: SignUp,
+  { body: { id, code }, log }: { body: CheckCompanySignUpBody; log: Log },
+) {
   const { maxTries, minutes } = setup.limits;
   const proof = newProof();
   const digest = await codeHash(id, code);
@@ -136,12 +140,10 @@ export async function check(db: Database, setup: SignUp, { id, code }: CheckComp
     { id, maxTries, lifetimeMs: minutes * MINUTE_MS, codeHash: await codeHash(id, proof) },
     (hash) => matchesCode(hash, digest),
   );
-  // Right or wrong, so that guessing goes on counting from one code to the next.
-  const trusted = person !== undefined && setup.limits.mayOpenAccount(person.email);
-  if (!person?.right) {
+  if (!person) {
     throw invalidCode();
   }
-  return (await existingSignIn(setup, { ...person, trusted })) ?? { proof };
+  return (await existingSignIn(setup, person, log)) ?? { proof };
 }
 
 export const companiesFull = () =>
