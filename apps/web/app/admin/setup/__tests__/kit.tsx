@@ -1,6 +1,5 @@
 import type { Setup } from '@open-lms/contracts';
 import { fireEvent, screen } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
 import { freshLocalStorage } from '../../../../test/local-storage';
 import { renderInTheme } from '../../../../test/render';
@@ -18,21 +17,11 @@ export const FRESH: Setup = {
 export const DONE: Setup = { ...FRESH, version: 1, completedAt: '2026-12-22T10:00:00Z' };
 export const PLAIN: BrandView = {
   look: null,
+  theme: null,
   logo: null,
   background: null,
   signIn: null,
   adminHome: null,
-};
-
-// Next makes native history changes visible to useSearchParams, including browser Back.
-const subscribe = (tell: () => void) => {
-  window.addEventListener('popstate', tell);
-  return () => window.removeEventListener('popstate', tell);
-};
-export const navigationMock = {
-  useSearchParams: () =>
-    new URLSearchParams(useSyncExternalStore(subscribe, () => location.search)),
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 };
 
 export function followHistory(): void {
@@ -54,6 +43,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       initial={FRESH}
       product={{ name: 'Your LMS', picture: null }}
       brand={PLAIN}
+      fallback="paper"
       standard={null}
       person="Ria Shah"
       firstName="Ria"

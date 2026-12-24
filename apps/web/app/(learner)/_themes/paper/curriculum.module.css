@@ -1,0 +1,256 @@
+/* The modules of a course, each with its lessons. On a phone they stand on the page itself. */
+.sheet {
+  min-width: 0;
+}
+
+.sheet h2 {
+  margin-bottom: 6px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+  color: var(--teal);
+}
+
+.module h3 {
+  margin: 0;
+  font: inherit;
+}
+
+.module button,
+.module [data-head] {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  text-align: start;
+}
+
+.number {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--teal);
+  background: var(--gold-tint);
+  border-radius: 50%;
+}
+
+.number[data-done='true'] {
+  color: var(--on-teal);
+  background: var(--teal);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+}
+
+.module small {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.module h3 small {
+  flex: 0 1 auto;
+  max-width: 40%;
+  text-align: end;
+}
+
+.module h3 svg {
+  flex: none;
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.module [aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+.module .number svg {
+  rotate: none;
+  stroke: currentcolor;
+}
+
+.module ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding-bottom: 12px;
+}
+
+.module ul[hidden] {
+  display: none;
+}
+
+.lesson {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 62px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 18px;
+}
+
+.lesson:has(a):hover {
+  background: var(--hover);
+}
+
+.lesson[data-next='true'] {
+  background: color-mix(in srgb, var(--gold-tint) 60%, transparent);
+}
+
+.kind {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--teal);
+  background: var(--gold-tint);
+  border-radius: 14px;
+}
+
+.kind svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name b {
+  display: block;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+}
+
+/* The whole line is the link. */
+.lesson a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+}
+
+.lesson a:focus-visible {
+  outline: none;
+}
+
+.lesson:has(a:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.done {
+  flex: none;
+  color: var(--teal-mid);
+}
+
+@media (width >= 700px) {
+  .sheet {
+    padding: 24px 28px 12px;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: 32px;
+  }
+
+  .sheet h2 {
+    margin-bottom: 8px;
+    font-size: 20px;
+  }
+
+  .module button,
+  .module [data-head] {
+    min-height: 66px;
+  }
+}
+
+/* A phone shows names and what is done. The kind of a lesson is its small picture. */
+@media (width < 700px) {
+  .module button,
+  .module [data-head] {
+    gap: 10px;
+    min-height: 52px;
+  }
+
+  .number {
+    width: auto;
+    min-width: 18px;
+    height: 24px;
+    color: var(--number);
+    background: none;
+  }
+
+  .number[data-done='true'] {
+    color: var(--teal-mid);
+    background: none;
+  }
+
+  .title,
+  .name b {
+    font-size: 15px;
+  }
+
+  .module small {
+    font-size: 13px;
+  }
+
+  .lesson {
+    gap: 12px;
+    min-height: 48px;
+    padding: 6px 12px 6px 28px;
+  }
+
+  .kind {
+    width: 20px;
+    height: 20px;
+    color: var(--ink-soft);
+    background: none;
+    border-radius: 0;
+  }
+
+  .lesson[data-next='true'] {
+    background: none;
+  }
+
+  .lesson[data-next='true'] b,
+  .lesson[data-next='true'] .kind {
+    font-weight: 600;
+    color: var(--number);
+  }
+
+  .name small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -5,7 +5,7 @@ import { resetNavigation } from '../../../test/next-navigation';
 import { renderInTheme } from '../../../test/render';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { loadLearner } from '../_guard/who';
-import { currentTheme } from '../_themes';
+import { studio } from '../_themes/studio';
 import LearnerLayout from '../layout';
 
 vi.mock('../_guard/who', () => ({ loadLearner: vi.fn() }));
@@ -14,8 +14,18 @@ vi.mock('../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 vi.mock('../_guard/account', () => ({ loadAccount: vi.fn() }));
 vi.mock('../../_api/brand', () => ({
   loadBrand: vi.fn(() =>
-    Promise.resolve({ look: null, logo: null, background: null, signIn: null, adminHome: null }),
+    Promise.resolve({
+      look: null,
+      logo: null,
+      background: null,
+      signIn: null,
+      adminHome: null,
+      theme: null,
+    }),
   ),
+}));
+vi.mock('../../admin/_ui/maker-ground.webp', () => ({
+  default: { src: '/media/ground.0a1b2c.webp' },
 }));
 vi.mock('../_themes/studio/room.webp', () => ({ default: { src: '/media/room.0a1b2c.webp' } }));
 vi.mock(
@@ -30,7 +40,7 @@ afterEach(() => {
 });
 
 it.each([
-  ['of the theme', null],
+  ['of the theme that was picked', null],
   ['of the organisation', '/learner-api/me/background?v=1'],
 ])('asks for the picture %s before it knows who is here', async (_whose, background) => {
   vi.mocked(loadBrand).mockResolvedValue({
@@ -39,14 +49,13 @@ it.each([
     background,
     signIn: null,
     adminHome: null,
+    theme: 'studio',
   });
   vi.mocked(loadLearner).mockReturnValue(new Promise(() => undefined));
   void LearnerLayout({ children: null });
   await vi.waitFor(() => {
     const asked = [...document.head.querySelectorAll('link[rel="preload"][as="image"]')];
-    expect(asked.map((link) => link.getAttribute('href'))).toEqual([
-      background ?? currentTheme().picture,
-    ]);
+    expect(asked.map((link) => link.getAttribute('href'))).toEqual([background ?? studio.picture]);
   });
 });
 

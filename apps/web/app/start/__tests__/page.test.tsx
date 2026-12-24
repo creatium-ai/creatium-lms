@@ -134,7 +134,8 @@ describe('a company starting on its own', () => {
     await click('Continue');
     await waitFor(() => expect(title().textContent).toBe('Check your email'));
     expect(title()).toBe(document.activeElement);
-    expect(screen.getByText(EMAIL)).toBeTruthy();
+    // The same words for an email that has an account, whose mail has a link and no code.
+    expect(screen.getByText(/^We sent a code or sign-in link to/).textContent).toContain(EMAIL);
     expect(field('Code').autocomplete).toBe('one-time-code');
     expect(bodies()).toEqual([{ name: 'River Mill', email: EMAIL, slug: 'river-mill-2' }]);
   });
@@ -213,8 +214,8 @@ describe('a company starting on its own', () => {
     expect(field('Code')).toBe(document.activeElement);
     expect(field('Code').getAttribute('aria-invalid')).toBe('true');
     send.mockResolvedValueOnce(Response.json({ id: SECOND }));
-    await click('Send a new code');
-    await waitFor(() => expect(screen.getByText('A new code is on its way.')).toBeTruthy());
+    await click('Send a new email');
+    await waitFor(() => expect(screen.getByText('A new email is on its way.')).toBeTruthy());
     expect(field('Code').value).toBe('');
     type('Code', '000731');
     await screen.findByLabelText('New password');
@@ -288,6 +289,37 @@ describe('a company starting on its own', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Use river-mill-3' }));
     expect(field('Company address').getAttribute('aria-invalid')).toBeNull();
     expect(field('Company name').value).toBe('River Mill');
+  });
+
+  it('leaves no extra Back step behind "Use another email"', async () => {
+    await details();
+    const back = vi.spyOn(history, 'back');
+    for (const times of [1, 2]) {
+      await click('Continue');
+      await screen.findByRole('button', { name: `Use another email, ${EMAIL}` });
+      await click(`Use another email, ${EMAIL}`);
+      expect(title().textContent).toBe('Start free');
+      expect(back).toHaveBeenCalledTimes(times);
+    }
+    back.mockRestore();
+  });
+
+  it('goes back once the new email is sent when Back is pressed meanwhile', async () => {
+    await details();
+    await click('Continue');
+    await screen.findByRole('button', { name: 'Send a new email' });
+    let answer: (response: Response) => void = () => undefined;
+    send.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.click(screen.getByRole('button', { name: 'Send a new email' }));
+    const steps = vi.spyOn(history, 'pushState');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    // The step Back took away is there again, so another Back stays on the page too.
+    expect(steps).toHaveBeenCalledOnce();
+    expect(title().textContent).toBe('Check your email');
+    answer(Response.json({ id: SECOND }));
+    await waitFor(() => expect(title().textContent).toBe('Start free'));
+    expect(field('Work email').value).toBe(EMAIL);
+    steps.mockRestore();
   });
 
   it('says when to wait and when to try again', async () => {

@@ -7,6 +7,7 @@ import { loadMe } from '../../_api/me';
 import { addSample } from '../../_api/courses';
 import { fetchSetup, putSetup } from '../../_api/setup';
 import { COURSES_PATH } from '../(shell)/courses/_list/list-state';
+import { invitePeople, type SendResult } from '../(shell)/people/_actions/invites';
 import { ADMIN_HOME, entryByKey } from '../_menu/menu';
 
 const GENERAL_PATH = entryByKey('general').path;
@@ -90,11 +91,27 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
   return result;
 }
 
+export type SampleResult = { kind: 'added'; course: string } | { kind: 'refused' | 'failed' };
+
 /** Adds the sample, and answers the id of the course to open first. Asking again adds nothing. */
-export async function addSampleAction(): Promise<string | null> {
-  const course = await addSample();
-  if (course.ok) {
-    revalidatePath(COURSES_PATH);
+export async function addSampleAction(organisationId: string): Promise<SampleResult> {
+  if (!(await maySetUp(organisationId))) {
+    return { kind: 'refused' };
   }
-  return course.ok ? course.data.id : null;
+  const course = await addSample();
+  if (!course.ok) {
+    return { kind: 'failed' };
+  }
+  revalidatePath(COURSES_PATH);
+  return { kind: 'added', course: course.data.id };
+}
+
+export type TeamResult = SendResult | { kind: 'other_company' };
+
+/** Invites into the company the page was opened for, and into no other. */
+export async function inviteTeamAction(
+  organisationId: string,
+  input: unknown,
+): Promise<TeamResult> {
+  return (await maySetUp(organisationId)) ? invitePeople(input) : { kind: 'other_company' };
 }

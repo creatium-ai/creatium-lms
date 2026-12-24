@@ -57,8 +57,8 @@ test('start free, paste the code, make a password and go on to sign-in', async (
   await code.fill('472601');
   await expect(page.getByRole('alert').getByText('This code is not right')).toBeVisible();
   await expect(code).toBeFocused();
-  await page.getByRole('button', { name: 'Send a new code' }).click();
-  await expect(page.getByText('A new code is on its way.')).toBeVisible();
+  await page.getByRole('button', { name: 'Send a new email' }).click();
+  await expect(page.getByText('A new email is on its way.')).toBeVisible();
   // The sixth digit sends it.
   await code.fill(CODE);
 

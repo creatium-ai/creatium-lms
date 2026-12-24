@@ -5,48 +5,49 @@ import { change } from '../../../helpers/learning';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { LearnerPage } from '../../../pages/learner-page';
 
-const cards = (page: Page) =>
-  page.getByRole('list', { name: 'Your courses' }).getByRole('listitem');
+const active = (page: Page) => page.getByRole('region', { name: 'Active course' });
 
-test.describe('the home of a learner with no skills, for each kind of learner', () => {
+test.describe('the home, for each kind of learner', () => {
   test('one new course: its card leads to it', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('starting-learner');
     await learner.open('/learner');
-    await expect(cards(page)).toHaveCount(1);
-    await expect(cards(page).getByRole('img', { name: 'Not started', exact: true })).toBeVisible();
-    await atEverySize(page, () => expect(learner.link('Upskill in Lifting safely')).toBeVisible());
+    await expect(active(page)).toContainText('Not started');
+    await expect(learner.button('Change course')).toHaveCount(0);
+    await atEverySize(page, () => expect(learner.link('Start Lifting safely')).toBeVisible());
     await page.setViewportSize({ width: 360, height: 800 });
-    await expectTouchTarget(learner.link('Upskill in Lifting safely'), 'Upskill');
+    await expectTouchTarget(learner.link('Start Lifting safely'), 'Start');
   });
 
   test('by keyboard: from the card to the course', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('starting-learner');
     await learner.open('/learner');
-    const upskill = learner.link('Upskill in Lifting safely');
+    const start = learner.link('Start Lifting safely');
     // Until the card takes the placeholder's place it cannot take the focus.
-    await expect(upskill).toBeVisible();
+    await expect(start).toBeVisible();
     await learner.main.focus();
-    // A coach, where there is one, comes before the cards.
     await expect(async () => {
       await page.keyboard.press('Tab');
-      await expect(upskill).toBeFocused({ timeout: 100 });
+      await expect(start).toBeFocused({ timeout: 100 });
     }).toPass({ timeout: 5000 });
     await page.keyboard.press('Enter');
     await expect(learner.heading('Lifting safely')).toBeVisible();
     await expect(learner.main).toBeFocused();
   });
 
-  test('every course finished: all of them at 100%', async ({ page, signInAs }) => {
+  test('every course finished: it says so, and the courses still open', async ({
+    page,
+    signInAs,
+  }) => {
     const learner = new LearnerPage(page);
     await signInAs('finished-learner');
     await learner.open('/learner');
-    await expect(cards(page)).toHaveCount(2);
-    await atEverySize(page, async () => {
-      await expect(cards(page).filter({ hasText: '100%' })).toHaveCount(2);
-    });
-    await expect(cards(page).getByRole('img', { name: 'Completed' })).toHaveCount(2);
+    await atEverySize(page, () =>
+      expect(active(page)).toContainText('You have finished all your courses'),
+    );
+    await expect(active(page).getByRole('link', { name: /^Open / })).toBeVisible();
+    await expect(learner.button('Change course')).toBeVisible();
   });
 
   test('no course at all: it says what will show here', async ({ page, signInAs }) => {
@@ -54,23 +55,19 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
     await signInAs('new-learner');
     await learner.open('/learner');
     await atEverySize(page, () => expect(learner.main).toContainText('No courses yet'));
-    await expect(cards(page)).toHaveCount(0);
+    await expect(active(page)).toHaveCount(0);
   });
 
-  test('a course made of modules: how far it is, and its items on the next page', async ({
+  test('a course made of modules fits at every size, with the list open too', async ({
     page,
     signInAs,
   }) => {
     const learner = new LearnerPage(page);
     await signInAs('modules-learner');
     await learner.open('/learner');
-    const card = cards(page).filter({ hasText: 'Sales onboarding' });
-    await expect(card).toContainText('16%');
-    await atEverySize(page, () => expect(card).toBeVisible());
-    await learner.link('Upskill in Sales onboarding').click();
-    await expect(learner.heading('Sales onboarding')).toBeVisible();
-    await learner.link('Start Why price objections happen').click();
-    await expect(learner.heading('Why price objections happen')).toBeVisible();
+    await atEverySize(page, () => expect(learner.link('Continue Sales onboarding')).toBeVisible());
+    await learner.button('Change course').click();
+    await atEverySize(page, () => expect(learner.link(/^Your first day/)).toBeVisible());
   });
 
   test('courses that do not load leave the home open, and can be tried again', async ({
@@ -87,6 +84,6 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
       expect(learner.main).toContainText('Your courses could not load.'),
     );
     await learner.button('Try again').click();
-    await expect(learner.link('Upskill in Lifting safely')).toBeVisible();
+    await expect(learner.link('Start Lifting safely')).toBeVisible();
   });
 });

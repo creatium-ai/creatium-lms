@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID, linkCourse, myCourse } from '../../../../../test/learning';
 import { signedInAs } from '../../../../../test/me';
@@ -158,6 +158,7 @@ describe('a course made of modules', () => {
     holds(outline());
     await open();
     expect(heading()).toBe('Sales onboarding');
+    fireEvent.click(screen.getByRole('button', { name: /^The basics/ }));
     expect(screen.getByRole('link', { name: 'Start Price objections' }).getAttribute('href')).toBe(
       `/courses/${COURSE_ID}/items/${ITEMS.objections}`,
     );
@@ -169,7 +170,7 @@ describe('a course made of modules', () => {
     expect(heading()).toBe('Sales onboarding');
     expect(screen.getByText('About selling.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
-    expect(screen.queryByText('In this course')).toBeNull();
+    expect(screen.queryByText('Course progress')).toBeNull();
   });
 
   it('says why when its modules cannot be read', async () => {

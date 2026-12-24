@@ -1,6 +1,6 @@
 import type { MyCourse } from '../../_api/my-course';
 import { toCourseRow, type CourseRow } from '../_courses/course-row';
-import { upskillPath } from '../_ui/routes';
+import { homeCoursePath } from '../_ui/routes';
 import type { CourseCard } from './model';
 
 const FIRST: Readonly<Record<CourseRow['state'], number>> = {
@@ -10,12 +10,16 @@ const FIRST: Readonly<Record<CourseRow['state'], number>> = {
 };
 const ALL_DONE = 100;
 
-function percentOf({ state, percent }: CourseRow): number | null {
+export function shownPercent({ state, percent }: CourseRow): number | null {
   if (state === 'not_started') {
     return null;
   }
   return state === 'completed' ? ALL_DONE : (percent ?? 0);
 }
+
+/** The course the cards start with. */
+export const firstOf = (courses: readonly MyCourse[]): MyCourse | undefined =>
+  courses.filter(({ available }) => available).sort((a, b) => FIRST[a.state] - FIRST[b.state])[0];
 
 /** Also true when they have no cards, because each was taken offline once it was finished. */
 export const isAllFinished = (courses: readonly MyCourse[]): boolean =>
@@ -25,13 +29,13 @@ export const isAllFinished = (courses: readonly MyCourse[]): boolean =>
 export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
   return courses
     .filter(({ available }) => available)
-    .map((course) => ({ row: toCourseRow(course), href: upskillPath(course.course.id) }))
+    .map((course) => ({ row: toCourseRow(course), id: course.course.id }))
     .sort((a, b) => FIRST[a.row.state] - FIRST[b.row.state])
-    .map(({ row, href }) => ({
-      id: row.key,
+    .map(({ row, id }) => ({
+      id,
       title: row.title,
       state: row.state,
-      percent: percentOf(row),
-      href,
+      percent: shownPercent(row),
+      href: homeCoursePath(id),
     }));
 }

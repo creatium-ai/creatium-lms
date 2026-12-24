@@ -9,6 +9,7 @@ import { keepStart, NOTHING_KEPT, STARTS, type Kept, type Start } from './steps'
 import { useSample } from './useSample';
 
 export interface ContentStepProps extends Omit<StepBase, 'onSkip' | 'onNext'> {
+  organisationId: string;
   start: Start;
   onStart: (start: Start) => void;
   onDone: (kept: Kept) => void;
@@ -21,9 +22,9 @@ const photoOf = (one: Start): CSSProperties => ({
 
 /** The sample course, or one of their own: that one is made after setup, on the usual page. */
 export function ContentStep(props: ContentStepProps): JSX.Element {
-  const { start, onStart, onDone, ...frame } = props;
+  const { organisationId, start, onStart, onDone, ...frame } = props;
   const group = useId();
-  const sample = useSample((course) => onDone({ start: 'sample', course }));
+  const sample = useSample(organisationId, (course) => onDone({ start: 'sample', course }));
   return (
     <StepFrame
       {...frame}

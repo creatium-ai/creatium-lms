@@ -19,24 +19,63 @@ export interface Coach {
   href: string | null;
 }
 
-/** A course on the home, in the place of a skill. */
+type CourseState = 'not_started' | 'in_progress' | 'completed';
+
+/** One of the person's courses, to change to. */
 export interface CourseCard {
   id: string;
   title: string;
-  state: 'not_started' | 'in_progress' | 'completed';
+  state: CourseState;
   /** How far, 0 to 100, or null before the start. */
   percent: number | null;
+  /** The home, open on this course. */
   href: string;
 }
 
-export interface LearnerHome {
-  /** Null when no coach is linked: the theme then gives its space to the skills. */
+/** One card beside the course. Only one of them is `current`: where Continue leads. */
+export interface HomeModule {
+  id: string;
+  title: string;
+  state: 'done' | 'current' | 'started' | 'not_started';
+  /** How far, 0 to 100. */
+  percent: number;
+  /** Its next lesson, or its first one once it is done. */
+  href: string;
+}
+
+/** The course the home is open on. */
+export interface HomeCourse {
+  id: string;
+  title: string;
+  state: CourseState;
+  percent: number | null;
+  action: 'Start' | 'Continue' | 'Open';
+  /** Where the action leads: the next lesson, or the course where it has no lessons to choose. */
+  href: string;
+  /** Everything in the course by type. */
+  upskillHref: string;
+  /** A course that was never divided into modules has its lessons as cards. */
+  unit: 'Modules' | 'Lessons';
+  /** Empty for a course of one item. Null when they could not be read. */
+  modules: readonly HomeModule[] | null;
+}
+
+export interface HomeCourses {
+  /** The courses that can open, the started ones first. Null when they could not be read. */
+  courses: readonly CourseCard[] | null;
+  /** There are more than these: the page with all courses has them. */
+  hasMore: boolean;
+  /** They had courses and finished every one. */
+  hasFinishedAll: boolean;
+  /** Null when there is no course to open. */
+  active: HomeCourse | null;
+}
+
+export interface LearnerHome extends HomeCourses {
+  /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
+  /** The skills of their profile. Empty for most people. */
   skills: readonly Skill[];
-  /** Shown while there are no skills. Null when they could not be read. */
-  courses?: readonly CourseCard[] | null;
-  /** They had courses and finished them all. Said when none is left to show as a card. */
-  hasFinishedAll?: boolean;
 }
 
 export type SkillLevel = 'not_started' | 'needs_work' | 'on_track';

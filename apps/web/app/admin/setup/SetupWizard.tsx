@@ -1,6 +1,6 @@
 'use client';
 
-import type { Setup } from '@open-lms/contracts';
+import type { LearnerThemeId, Setup } from '@open-lms/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import type { BrandView } from '../../_api/brand';
@@ -12,7 +12,7 @@ import { useDoubleTapGuard } from '../_ui/useDoubleTapGuard';
 import { BrandStep } from './BrandStep';
 import { ContentStep } from './ContentStep';
 import { rememberVisit } from './first-visit';
-import { PeopleStep } from './PeopleStep';
+import { PeopleStep, useInvited } from './PeopleStep';
 import { Ready } from './Ready';
 import * as S from './setup-styles';
 import type { StepBase } from './StepFrame';
@@ -25,6 +25,8 @@ export interface SetupWizardProps {
   initial: Setup;
   product: EntryBrand;
   brand: BrandView;
+  /** The learner theme while none was picked. */
+  fallback: LearnerThemeId;
   /** The learner theme's own picture. */
   standard: string | null;
   person: string;
@@ -61,8 +63,9 @@ function useWizard(props: SetupWizardProps) {
   // The address only has to survive a reload: it changes a moment after a click.
   const [kept, setKept] = useState(() => keptFrom(params));
   const heading = useHeadingFocus(screen);
-  const brand = useBrand(props.brand);
+  const brand = useBrand(props.brand, props.fallback);
   const name = useName(organisationId, saved, accept);
+  const invited = useInvited();
   const finish = useFinish(organisationId, (setup) => {
     accept(setup);
     goTo('ready', kept);
@@ -72,7 +75,7 @@ function useWizard(props: SetupWizardProps) {
     brand.reset();
     name.reset();
   };
-  return { saved, screen, kept, setKept, heading, brand, name, finish, forget };
+  return { saved, screen, kept, setKept, heading, brand, name, invited, finish, forget };
 }
 
 type Wizard = ReturnType<typeof useWizard>;
@@ -91,18 +94,26 @@ const between = (
 
 function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }): JSX.Element {
   const { saved, screen, kept, heading, brand, name, finish } = wizard;
-  const { product, standard, person, firstName } = props;
+  const { organisationId, product, standard, person, firstName } = props;
   const preview = { company: saved.name, person, firstName };
   const to = (back: Screen, on: Screen) => between({ product, heading }, back, on, kept);
   switch (screen) {
     case 'ready':
       return <Ready {...{ heading, preview, standard, brand, kept }} address={props.address} />;
     case 'people':
-      return <PeopleStep {...to('content', 'ready')} mailReady={props.mailReady} finish={finish} />;
+      return (
+        <PeopleStep
+          {...to('content', 'ready')}
+          {...{ organisationId, finish }}
+          invited={wizard.invited}
+          mailReady={props.mailReady}
+        />
+      );
     case 'content':
       return (
         <ContentStep
           {...to('brand', 'people')}
+          organisationId={organisationId}
           start={kept.start}
           onStart={(start) => wizard.setKept({ start, course: null })}
           onDone={(next) => {

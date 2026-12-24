@@ -1,18 +1,17 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { invitePeopleAction } from '../../(shell)/people/_actions/invite-actions';
-import { finishSetup } from '../actions';
-import { button, DONE, followHistory, heading, openWizard, press } from './kit';
+import { finishSetup, inviteTeamAction } from '../actions';
+import { button, COMPANY, DONE, followHistory, heading, openWizard, press } from './kit';
 
 vi.mock('../../_ui/double-tap', () => ({ DOUBLE_TAP_MS: 0 }));
-vi.mock('next/navigation', async () => (await import('./kit')).navigationMock);
+vi.mock('next/navigation', async () => (await import('./navigation')).navigationMock);
 vi.mock('../actions', () => ({
   saveSetup: vi.fn(),
   finishSetup: vi.fn(),
   addSampleAction: vi.fn(),
+  inviteTeamAction: vi.fn(),
 }));
-vi.mock('../../(shell)/people/_actions/invite-actions', () => ({ invitePeopleAction: vi.fn() }));
 vi.mock('../../(shell)/brand/_screen/actions', () => ({}));
 
 const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Emails' });
@@ -78,6 +77,19 @@ it('takes a pasted column of a spreadsheet, and the last address when the box is
   expect(inList()).toHaveLength(4);
 });
 
+it('puts what is pasted in place of the selected text, and nothing else', async () => {
+  openWizard('people');
+  const user = userEvent.setup();
+  await user.type(field(), 'jo');
+  field().setSelectionRange(0, 2);
+  await user.paste('kim@example.org');
+  expect(inList()).toEqual(['kim@example.org']);
+  await user.type(field(), 'lee@.org');
+  field().setSelectionRange(4, 4);
+  await user.paste('example');
+  expect(inList()).toEqual(['kim@example.org', 'lee@example.org']);
+});
+
 it('names a wrong address under the box, once, until it is gone', async () => {
   openWizard('people');
   const said = 'nobody is not an email address. Remove it or type it again.';
@@ -88,11 +100,11 @@ it('names a wrong address under the box, once, until it is gone', async () => {
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(said));
   expect(line?.textContent).toBe('Separate emails with commas.');
   await userEvent.click(button('Remove nobody'));
-  expect(screen.getByRole('alert').textContent).toBe('');
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('sends what is typed too, then finishes setup', async () => {
-  vi.mocked(invitePeopleAction).mockResolvedValue({
+  vi.mocked(inviteTeamAction).mockResolvedValue({
     kind: 'sent',
     makesAccounts: true,
     results: [{ email: 'jo@example.org', outcome: 'invited', mail: 'sent' }],
@@ -101,7 +113,7 @@ it('sends what is typed too, then finishes setup', async () => {
   fireEvent.change(field(), { target: { value: 'jo@example.org' } });
   press('Send invites');
   await waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
-  expect(invitePeopleAction).toHaveBeenCalledExactlyOnceWith({
+  expect(inviteTeamAction).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     emails: ['jo@example.org'],
     role: null,
     unitId: null,
@@ -116,12 +128,22 @@ it.each([
   fireEvent.change(field(), { target: { value: typed } });
   press('Send invites');
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(words));
-  expect(invitePeopleAction).not.toHaveBeenCalled();
+  expect(inviteTeamAction).not.toHaveBeenCalled();
+  expect(finishSetup).not.toHaveBeenCalled();
+});
+
+it('says so when another tab has changed the company, and invites nobody', async () => {
+  vi.mocked(inviteTeamAction).mockResolvedValue({ kind: 'other_company' });
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/right company/));
+  expect(inList()).toEqual(['jo@example.org']);
   expect(finishSetup).not.toHaveBeenCalled();
 });
 
 it('keeps the addresses when they could not be sent', async () => {
-  vi.mocked(invitePeopleAction).mockRejectedValueOnce(new Error('private'));
+  vi.mocked(inviteTeamAction).mockRejectedValueOnce(new Error('private'));
   openWizard('people');
   fireEvent.change(field(), { target: { value: 'jo@example.org' } });
   press('Send invites');
@@ -132,7 +154,7 @@ it('keeps the addresses when they could not be sent', async () => {
 
 it('shows the links to pass on before going further, and invites nobody twice', async () => {
   const link = 'https://learn.example.org/invite/1';
-  vi.mocked(invitePeopleAction).mockResolvedValue({
+  vi.mocked(inviteTeamAction).mockResolvedValue({
     kind: 'sent',
     makesAccounts: true,
     results: [{ email: 'jo@example.org', outcome: 'invited', mail: 'not_configured', link }],
@@ -143,9 +165,16 @@ it('shows the links to pass on before going further, and invites nobody twice', 
   await waitFor(() => expect(button('Continue')).toBeTruthy());
   expect(heading().textContent).toBe('Invite your team');
   expect(finishSetup).not.toHaveBeenCalled();
+  // The link is shown once, so going back a step must not lose it.
+  expect(document.body.innerHTML).toContain(link);
+  press('Back');
+  expect(heading().textContent).toBe('Start with a course');
+  press('Skip');
+  expect(heading().textContent).toBe('Invite your team');
+  expect(document.body.innerHTML).toContain(link);
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
-  expect(invitePeopleAction).toHaveBeenCalledOnce();
+  expect(inviteTeamAction).toHaveBeenCalledOnce();
 });
 
 it('tells the admin that links are to be copied where no mail goes out', () => {

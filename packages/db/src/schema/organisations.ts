@@ -1,6 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
+// Same list as in @open-lms/contracts; a test in the API keeps them equal.
+export const LEARNER_THEME_IDS = ['paper', 'studio'] as const;
+
 export const organisations = pgTable(
   'organisations',
   {
@@ -10,6 +13,8 @@ export const organisations = pgTable(
     closedAt: timestamp('closed_at', { withTimezone: true }),
     /** When the install's ready courses were given. They are given once, whatever becomes of them. */
     readyCoursesAt: timestamp('ready_courses_at', { withTimezone: true }),
+    /** The look of its learner app; null for the default. No check: an id that is gone means the default. */
+    learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

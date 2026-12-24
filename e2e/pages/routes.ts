@@ -36,7 +36,6 @@ const ADMIN_SECTIONS: readonly Section[] = [
   { name: 'admin courses', path: '/admin/courses', heading: 'Your courses' },
   ANALYTICS,
   { name: 'admin roles', path: '/admin/roles', heading: 'Roles' },
-  { name: 'admin your account', path: '/admin/settings/account', heading: 'Your account' },
   {
     name: 'admin connectors',
     path: '/admin/settings/connectors',

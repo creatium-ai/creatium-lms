@@ -1,76 +1,21 @@
 'use client';
 
-import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
-import type { MyCourseList } from '../../../_api/my-course';
+import { useRef, useState, type JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import { hasNoCourses } from '../../_courses/no-courses';
 import { dueOfRow, groupCourses, type Grouped, type PathDue } from '../../_courses/path-groups';
-import { useCoursePages, type CoursePages } from '../../_courses/use-course-pages';
+import { useActiveCourse } from '../../_courses/use-active-course';
+import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
+import { Shown, useFocusAdded } from '../_shared/added-courses';
 import type { CoursesProps } from '../types';
 import { ActiveCourse } from './ActiveCourse';
 import { CourseList } from './CourseList';
 import styles from './courses.module.css';
-import { NoCourses } from './EmptyCard';
-import { MoreCourses } from './MoreCourses';
+import { MoreCourses, NoCourses } from './parts';
 import { PathList } from './PathList';
 import ui from './ui.module.css';
-
-type OpenRow = CourseRow & { href: string };
-const canOpen = (row: CourseRow): row is OpenRow => row.href !== null;
-
-interface ActiveChoice extends Grouped {
-  picked: string | null;
-}
-
-/** The course picked, else the next one of the most urgent path, else one started, else the newest. */
-function activeOf({ groups, singles, picked }: ActiveChoice): OpenRow | undefined {
-  const urgent = groups.filter((group) => !group.isDone);
-  const inPaths = urgent.flatMap(({ steps }) => steps.flatMap(({ row }) => row ?? []));
-  const others = singles.filter((row) => row.state !== 'completed').filter(canOpen);
-  const chosen = [...inPaths, ...others].filter(canOpen).find((row) => row.key === picked);
-  if (chosen === undefined && urgent[0] !== undefined) {
-    // While its next course is not known, no later one takes the place.
-    const next = urgent[0].steps[0]?.row;
-    return next && canOpen(next) ? next : undefined;
-  }
-  return chosen ?? others.find((row) => row.state === 'in_progress') ?? others[0];
-}
-
-interface Active {
-  row: OpenRow | undefined;
-  pick: (key: string) => void;
-  /** Keeps the same one while more of this list loads, also when one already started comes in. */
-  hold: () => void;
-}
-
-function useActive(first: MyCourseList, grouped: Grouped): Active {
-  const [picked, setPicked] = useState<string | null>(null);
-  const [held, setHeld] = useState<{ key: string; first: MyCourseList } | null>(null);
-  const kept = held?.first === first ? held.key : null;
-  const row = activeOf({ ...grouped, picked: picked ?? kept });
-  return { row, pick: setPicked, hold: () => setHeld(row ? { key: row.key, first } : null) };
-}
-
-/** Moves focus to the first course a new page added that is on screen, or its row when it is no link. */
-function useFocusAdded(root: RefObject<HTMLElement | null>, pages: CoursePages): void {
-  const { firstAdded, items } = pages;
-  useEffect(() => {
-    if (firstAdded < 0) {
-      return;
-    }
-    const added = new Set(items.slice(firstAdded).map((item) => item.enrolmentId));
-    const rows = [...(root.current?.querySelectorAll<HTMLElement>('[data-course]') ?? [])];
-    const row = rows.find((each) => added.has(each.dataset.course ?? ''));
-    const target = row?.querySelector<HTMLElement>('a') ?? row ?? root.current;
-    if (target && !(target instanceof HTMLAnchorElement)) {
-      target.tabIndex = -1;
-    }
-    target?.focus();
-    // A page adds its courses at once, so where they start changes whenever they do.
-  }, [firstAdded]);
-}
 
 interface FilterProps {
   showFinished: boolean;
@@ -108,16 +53,8 @@ function Empty({ showFinished, active, moreToLoad }: EmptyProps): JSX.Element {
   return <p className={ui.empty}>{moreToLoad ? 'None among the courses shown so far.' : all}</p>;
 }
 
-function Shown({ pages }: { pages: CoursePages }): JSX.Element {
-  return (
-    <VisuallyHidden role="status">
-      {pages.firstAdded >= 0 ? `Showing ${pages.items.length} courses.` : ''}
-    </VisuallyHidden>
-  );
-}
-
 interface AssignedProps extends Grouped {
-  active: OpenRow | undefined;
+  active: CourseRow | undefined;
   dueOf: (row: CourseRow) => PathDue | undefined;
   onMakeActive: (row: CourseRow) => void;
   moreToLoad: boolean;
@@ -151,13 +88,14 @@ function Assigned(props: AssignedProps): JSX.Element {
   );
 }
 
-/** One active course at the top, the rest below. The choice lasts until the page is left. */
-function Listed({ first, due, paths, next }: CoursesProps): JSX.Element {
+/** One active course at the top, the rest below. */
+function Listed(props: CoursesProps): JSX.Element {
+  const { first, due, paths, next, asked = null, askedCourse } = props;
   const { pages, more } = useCoursePages(first);
   const root = useRef<HTMLDivElement>(null);
   useFocusAdded(root, pages);
-  const grouped = groupCourses(next ? [...pages.items, next] : pages.items, paths);
-  const { row: active, pick, hold } = useActive(first, grouped);
+  const grouped = groupCourses([...pages.items, next, askedCourse], paths);
+  const { row: active, pick, hold } = useActiveCourse(first, grouped, asked);
   const showMore = (): void => {
     hold();
     more();
@@ -179,7 +117,7 @@ function Listed({ first, due, paths, next }: CoursesProps): JSX.Element {
           {...grouped}
           active={active}
           dueOf={dueOf}
-          onMakeActive={({ key }) => pick(key)}
+          onMakeActive={pick}
           moreToLoad={pages.cursor !== null}
         />
         <MoreCourses pages={pages} more={showMore} />

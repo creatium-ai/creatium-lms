@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { changeLookAction } from '../../(shell)/brand/_screen/actions';
-import { invitePeopleAction } from '../../(shell)/people/_actions/invite-actions';
-import { addSampleAction, finishSetup, saveSetup } from '../actions';
+import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
+import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
+import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
 import { setupOpenedCookie } from '../first-visit';
 import {
+  button,
   COMPANY,
   DONE,
   followHistory,
@@ -22,17 +23,18 @@ vi.mock('../../_ui/double-tap', () => ({
     return tap.ms;
   },
 }));
-vi.mock('next/navigation', async () => (await import('./kit')).navigationMock);
+vi.mock('next/navigation', async () => (await import('./navigation')).navigationMock);
 vi.mock('../actions', () => ({
   saveSetup: vi.fn(),
   finishSetup: vi.fn(),
   addSampleAction: vi.fn(),
+  inviteTeamAction: vi.fn(),
 }));
-vi.mock('../../(shell)/people/_actions/invite-actions', () => ({ invitePeopleAction: vi.fn() }));
 vi.mock('../../(shell)/brand/_screen/actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
 }));
+vi.mock('../../(shell)/brand/_screen/shrink', () => ({ shrinkFor: vi.fn() }));
 
 const CONTENT = 'Start with a course';
 const COURSE = '5b1f6a0e-6d0f-4b43-8a51-0c6a1c7a0002';
@@ -45,7 +47,7 @@ const nothingSaved = () => {
   for (const action of [saveSetup, changeLookAction, addSampleAction]) {
     expect(action).not.toHaveBeenCalled();
   }
-  expect(invitePeopleAction).not.toHaveBeenCalled();
+  expect(inviteTeamAction).not.toHaveBeenCalled();
 };
 
 beforeEach(() => {
@@ -53,7 +55,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   followHistory();
   vi.mocked(finishSetup).mockResolvedValue({ kind: 'saved', setup: DONE });
-  vi.mocked(addSampleAction).mockResolvedValue(COURSE);
+  vi.mocked(addSampleAction).mockResolvedValue({ kind: 'added', course: COURSE });
 });
 afterEach(() => {
   cleanup();
@@ -108,6 +110,54 @@ it('saves a chosen color once Continue is pressed', async () => {
   expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(INK);
 });
 
+type Body = Awaited<ReturnType<typeof shrinkFor>>;
+const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
+
+/** A large picture, still being read until `read` is called. */
+function chooseLogo(): (body: Body) => void {
+  let read: (body: Body) => void = () => undefined;
+  vi.mocked(shrinkFor).mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+  const file = new File(['x'], 'logo.png', { type: 'image/png' });
+  fireEvent.change(screen.getByLabelText('Upload a logo', { selector: 'input' }), {
+    target: { files: [file] },
+  });
+  return (body) => read(body);
+}
+
+it('waits for a logo that is still being read before it saves and goes on', async () => {
+  const brand = { ...PLAIN, logo: '/brand/logo?v=1' };
+  vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
+  openWizard();
+  const read = chooseLogo();
+  press('Continue');
+  await waitFor(() => expect(button('Skip').disabled).toBe(true));
+  expect(heading().textContent).toBe('Make it yours');
+  read(BODY);
+  await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+  expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', BODY);
+});
+
+it('stays and says so when that logo cannot be read', async () => {
+  openWizard();
+  const read = chooseLogo();
+  press('Continue');
+  read(null);
+  await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+  expect(heading().textContent).toBe('Make it yours');
+  expect(changePictureAction).not.toHaveBeenCalled();
+});
+
+it('forgets a logo that was still being read when the step was skipped', async () => {
+  openWizard();
+  const read = chooseLogo();
+  press('Skip');
+  read(BODY);
+  press('Back');
+  press('Continue');
+  await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+  expect(changePictureAction).not.toHaveBeenCalled();
+});
+
 it('stays on the brand and says so when the color could not be saved', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'unreachable' });
   openWizard();
@@ -132,6 +182,8 @@ it('asks for the name only on an install that has none, and leaves setup open', 
   await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
   expect(field).toBe(document.activeElement);
   fireEvent.change(field, { target: { value: ' Oak Hill ' } });
+  // The picture of the LMS follows the typing.
+  expect(screen.getAllByText('Oak Hill').length).toBeGreaterThan(0);
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
@@ -142,12 +194,16 @@ it('asks for the name only on an install that has none, and leaves setup open', 
 });
 
 it('adds the sample course, and says so when it could not', async () => {
-  vi.mocked(addSampleAction).mockResolvedValueOnce(null);
+  vi.mocked(addSampleAction).mockResolvedValueOnce({ kind: 'failed' });
   openWizard('content');
   press('Continue');
   await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/could not be added/));
+  vi.mocked(addSampleAction).mockResolvedValueOnce({ kind: 'refused' });
+  press('Continue');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/right company/));
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
+  expect(addSampleAction).toHaveBeenLastCalledWith(COMPANY);
   press('Skip');
   await waitFor(() => expect(heading().textContent).toBe(READY));
   expect(ways()).toEqual([
@@ -207,6 +263,6 @@ it('does not take the second half of a double tap for an answer', () => {
   tap.ms = 60_000;
   openWizard('content');
   press('Back');
-  press('Skip');
+  press('Continue');
   expect(heading().textContent).toBe('Make it yours');
 });

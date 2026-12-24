@@ -23,7 +23,7 @@ export function useFinish(organisationId: string, onDone: (setup: Setup) => void
     if (result.kind === 'saved') {
       onDone(result.setup);
     } else {
-      setProblem(result.kind === 'refused' ? COPY.finishRefused : COPY.finishFailed);
+      setProblem(result.kind === 'refused' ? COPY.refused : COPY.finishFailed);
     }
   };
   return { busy, problem, run };

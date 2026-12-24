@@ -1,23 +1,32 @@
 'use client';
 
-import { keyframes, styled, type Theme } from '@mui/material/styles';
-import { ShellLink } from '../../admin/_ui/parts';
+import { keyframes, styled } from '@mui/material/styles';
+import { GLASS_EDGE, TEAL } from './tones';
 
 // Wide enough for the list beside the player: a big screen, or a phone on its side.
 export const SIDE_BY_SIDE =
-  '@media (min-width: 1000px), (min-width: 700px) and (max-height: 499.95px)';
+  '@media (min-width: 1100px), (min-width: 700px) and (max-height: 499.95px)';
+const FROM_TABLET = '@media (width >= 700px)';
+const BELOW_TABLET = '@media (width < 700px)';
 
+const ONE_COLUMN = 'minmax(0, 1fr)';
 const FADE = 40;
+const BACK = 44;
+const ALONE = 960;
 const goesOn = keyframes({ from: { maskSize: '100% 100%' } });
 
 export const Split = styled('div')(({ theme }) => ({
   display: 'grid',
+  gridTemplateColumns: ONE_COLUMN,
   gap: theme.maker.space.lg,
   minWidth: 0,
+  // Without a list a player as wide as the page would push its own title off the screen.
+  '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
   [SIDE_BY_SIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
     '&:has(> nav)': {
-      gridTemplateColumns: 'minmax(0, 1fr) clamp(224px, 28%, 320px)',
+      gridTemplateColumns: 'minmax(0, 1fr) clamp(224px, 31%, 372px)',
+      gap: 28,
       alignItems: 'start',
     },
   },
@@ -25,23 +34,35 @@ export const Split = styled('div')(({ theme }) => ({
 
 export const Column = styled('div')(({ theme }) => ({
   display: 'grid',
+  gridTemplateColumns: ONE_COLUMN,
   gap: theme.maker.space.md,
   minWidth: 0,
+  '& button': { borderRadius: 99 },
 }));
 
+/** On a phone the list stands on the page itself; from a tablet up it is a sheet of glass. */
 export const Panel = styled('nav')(({ theme }) => ({
   boxSizing: 'border-box',
   minWidth: 0,
-  padding: theme.maker.space.sm,
-  borderRadius: theme.maker.corner.container,
-  background: theme.maker.surface.inset,
+  marginInline: -theme.maker.space.sm,
+  [FROM_TABLET]: {
+    marginInline: 0,
+    padding: '24px 14px 16px',
+    background: 'var(--glass)',
+    backdropFilter: 'blur(22px) saturate(1.35)',
+    border: GLASS_EDGE,
+    borderRadius: 32,
+  },
   // Beside the player it stays in view and scrolls by itself: a course can hold 200 items.
   [SIDE_BY_SIDE]: {
     position: 'sticky',
+    // Level with the player, below the way back.
+    marginTop: BACK + theme.maker.space.md,
     top: theme.maker.space.md,
     maxHeight: `calc(100svh - ${theme.maker.space.md * 2}px)`,
     overflowY: 'auto',
     overscrollBehavior: 'contain',
+    scrollbarWidth: 'thin',
     // Fades at the bottom while it goes on below; a short list, or the end of one, does not.
     scrollPaddingBottom: FADE,
     maskImage: `linear-gradient(black calc(100% - ${FADE}px), transparent)`,
@@ -54,119 +75,58 @@ export const Panel = styled('nav')(({ theme }) => ({
 }));
 
 export const Head = styled('div')(({ theme }) => ({
+  position: 'relative',
   display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'baseline',
-  justifyContent: 'space-between',
-  gap: `0 ${theme.maker.space.sm}px`,
-  padding: theme.maker.space.xs,
-  color: theme.maker.text.primary,
-  '& h2': { ...theme.typography.sectionTitle, margin: 0 },
-  '& p': { ...theme.typography.label, margin: 0, fontVariantNumeric: 'tabular-nums' },
+  alignItems: 'center',
+  gap: theme.maker.space.md,
+  padding: '0 12px 12px',
+  [BELOW_TABLET]: { padding: '8px 12px' },
+  '& h2': {
+    margin: 0,
+    fontSize: 19,
+    fontWeight: 500,
+    lineHeight: '24px',
+    letterSpacing: '-0.03em',
+    color: TEAL,
+  },
+  '& p': {
+    ...theme.typography.body,
+    margin: '2px 0 0',
+    color: theme.maker.text.secondary,
+    fontVariantNumeric: 'tabular-nums',
+  },
 }));
 
-export const ModuleTitle = styled('h3')(({ theme }) => ({
-  ...theme.typography.label,
-  margin: 0,
-  color: theme.maker.text.primary,
-  overflowWrap: 'anywhere',
-  '& > span': { display: 'block', padding: theme.maker.space.xs },
-  '& button': {
+/** On a phone the list opens from its heading; anywhere wider it is always there. */
+export const More = styled('button')(({ theme }) => ({
+  display: 'none',
+  [BELOW_TABLET]: {
+    position: 'absolute',
+    inset: 0,
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: theme.maker.space.xs,
-    width: '100%',
-    minHeight: 48,
-    padding: theme.maker.space.xs,
-    font: 'inherit',
-    color: 'inherit',
-    textAlign: 'start',
+    justifyContent: 'flex-end',
+    padding: '0 12px',
+    color: theme.maker.text.secondary,
     cursor: 'pointer',
     background: 'none',
     border: 0,
-    borderRadius: theme.maker.corner.controlSm,
+    borderRadius: 16,
+    '&[aria-expanded="true"] svg': { rotate: '180deg' },
+    '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: -2 },
   },
-  '& button:hover': { background: theme.maker.surface.tertiaryHover },
-  '& button:focus-visible': {
-    outline: `2px solid ${theme.maker.border.focused}`,
-    outlineOffset: -2,
-  },
-  '& small': {
-    ...theme.typography.caption,
-    display: 'block',
-    color: theme.maker.text.secondary,
-  },
-  '& svg': { flex: 'none' },
-  '& [aria-expanded="true"] svg': { rotate: '180deg' },
 }));
 
-export const Items = styled('ul')(({ theme }) => ({
-  display: 'grid',
-  gap: theme.maker.space.xxs,
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-  '&[hidden]': { display: 'none' },
-}));
-
-const rowBox = (theme: Theme) => ({
-  boxSizing: 'border-box' as const,
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.maker.space.sm,
-  minHeight: 56,
-  padding: theme.maker.space.xs,
+export const Modules = styled('div')({
+  [BELOW_TABLET]: { '&[data-open="false"]': { display: 'none' } },
 });
 
-/** The room of a row that is not a link yet, while the page loads. */
-export const RowBox = styled('div')(({ theme }) => rowBox(theme));
-
-export const Row = styled(ShellLink)(({ theme }) => ({
-  ...rowBox(theme),
-  color: theme.maker.text.primary,
-  textDecoration: 'none',
-  borderRadius: theme.maker.corner.controlSm,
-  '&:hover': { background: theme.maker.surface.tertiaryHover },
-  '&[aria-current]': {
-    background: theme.maker.surface.muted,
-    boxShadow: `inset 0 0 0 2px ${theme.maker.border.bold}`,
-  },
-  '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
-}));
-
-export const Words = styled('span')(({ theme }) => ({
-  flex: 1,
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-  '& b': { ...theme.typography.body, display: 'block', fontWeight: 500 },
-  '& small': {
-    ...theme.typography.caption,
-    display: 'block',
-    color: theme.maker.text.secondary,
-  },
-}));
-
-export const Badge = styled('span')(({ theme }) => ({
-  ...theme.typography.caption,
+export const Items = styled('ul')({
   display: 'grid',
-  flex: 'none',
-  placeItems: 'center',
-  width: 28,
-  height: 28,
-  borderRadius: '50%',
-  color: theme.maker.text.primary,
-  border: `1px solid ${theme.maker.border.default}`,
-  fontVariantNumeric: 'tabular-nums',
-  '&[data-done="true"]': {
-    color: theme.maker.text.onAction,
-    background: theme.maker.surface.action,
-    borderColor: theme.maker.surface.action,
-  },
-}));
-
-export const Now = styled('span')(({ theme }) => ({
-  ...theme.typography.label,
-  flex: 'none',
-  color: theme.maker.text.primary,
-}));
+  gridTemplateColumns: ONE_COLUMN,
+  gap: 2,
+  margin: 0,
+  padding: '0 0 8px',
+  listStyle: 'none',
+  '&[hidden]': { display: 'none' },
+});

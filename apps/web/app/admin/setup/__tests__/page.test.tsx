@@ -22,8 +22,8 @@ vi.mock('../actions', () => ({
   saveSetup: vi.fn(),
   finishSetup: vi.fn(),
   addSampleAction: vi.fn(),
+  inviteTeamAction: vi.fn(),
 }));
-vi.mock('../../(shell)/people/_actions/invite-actions', () => ({}));
 vi.mock('../../(shell)/brand/_screen/actions', () => ({}));
 
 beforeEach(() => {

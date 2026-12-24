@@ -1,3 +1,4 @@
+import { LEARNER_THEMES, type LearnerThemeId } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { myCourse } from '../../../../test/learning';
@@ -6,8 +7,9 @@ import { resetRequest } from '../../../../test/next-headers';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import type { ApiFailure } from '../../../_api/call';
-import { listMyCourses } from '../../../_api/learning';
+import { listMyCourses, readMyCourse } from '../../../_api/learning';
 import { loadMe } from '../../../_api/me';
+import { loadBrand } from '../../../_api/brand';
 import { listMyPaths } from '../../../_api/my-paths';
 import CoursesPage, { generateMetadata } from '../(list)/page';
 
@@ -17,7 +19,8 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_api/learning', () => ({ listMyCourses: vi.fn() }));
+vi.mock('../../../_api/learning', () => ({ listMyCourses: vi.fn(), readMyCourse: vi.fn() }));
+vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
@@ -26,11 +29,16 @@ const fail = (failure: Partial<ApiFailure>) =>
     ok: false,
     failure: { code: 'internal', status: 500, requestId: null, ...failure },
   });
+const useTheme = (theme: LearnerThemeId) => {
+  const none = { look: null, logo: null, background: null, signIn: null, adminHome: null };
+  vi.mocked(loadBrand).mockResolvedValue({ ...none, theme });
+};
 const open = async () => renderInTheme(await CoursesPage({}));
 
 beforeEach(() => {
   resetNavigation('/courses');
   resetRequest();
+  useTheme('paper');
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
   vi.mocked(listMyCourses)
     .mockReset()
@@ -51,6 +59,23 @@ describe('the My courses page', () => {
     expect(listMyCourses).toHaveBeenCalledTimes(1);
     expect(listMyCourses).toHaveBeenCalledWith(undefined);
   });
+
+  it.each(LEARNER_THEMES)(
+    'keeps a course from a later page the active one after a reload, in %s',
+    async (theme) => {
+      useTheme(theme);
+      const { course } = myCourse();
+      const id = '00000000-0000-4000-8000-000000000026';
+      const later = { ...myCourse(), enrolmentId: id, course: { ...course, id, title: 'Toolbox' } };
+      vi.mocked(readMyCourse).mockResolvedValue({ ok: true, data: later });
+      const searchParams = Promise.resolve({ course: id });
+      renderInTheme(await CoursesPage({ searchParams }));
+      const active = document.querySelector('[data-course][aria-current="true"]');
+      const shown = active ?? screen.getByRole('region', { name: 'Active course' });
+      expect(shown.textContent).toContain('Toolbox');
+      expect(screen.getByText('Fire safety at work')).toBeTruthy();
+    },
+  );
 
   it('asks for no learning paths: whoever has one sees its courses', async () => {
     await open();

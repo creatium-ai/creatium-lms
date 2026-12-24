@@ -2,6 +2,8 @@
 .home {
   /* The least height of a card. Two rows of them always have their place. */
   --card: 128px;
+  /* The things to press on the sheet: only a little lighter than it. */
+  --tile: rgb(255 255 255 / 8%);
 
   display: grid;
   gap: var(--gap);
@@ -20,28 +22,23 @@
   position: relative;
   display: flex;
   align-items: flex-end;
-  height: 244px;
-  padding: 12px;
+  height: 212px;
   overflow: hidden;
-  background: var(--panel);
-  backdrop-filter: blur(18px);
-  border: 1px solid var(--line);
-  border-radius: var(--corner);
 }
 
 .coach img {
   position: absolute;
-  bottom: 34px;
+  bottom: 22px;
   left: 0;
   width: 100%;
-  height: 204px;
+  height: 190px;
   object-fit: contain;
   object-position: center bottom;
 }
 
 .initial {
   position: absolute;
-  top: calc(50% - 30px);
+  top: calc(50% - 28px);
   left: 50%;
   display: grid;
   place-items: center;
@@ -93,8 +90,7 @@
   flex-direction: column;
   min-height: var(--card);
   padding: 12px;
-  background: var(--panel);
-  backdrop-filter: blur(18px);
+  background: var(--tile);
   border-radius: var(--corner);
 }
 
@@ -223,6 +219,7 @@
   .home {
     --height: 492px;
     --card: 202px;
+    --tile: var(--panel);
 
     gap: var(--pad);
   }
@@ -234,17 +231,24 @@
   /* The cards bring their own sheet: it is as wide as they are. */
   .home[data-coach='off'] {
     padding: 0;
-    background: none;
-    backdrop-filter: none;
+  }
+
+  .home[data-coach='off']::before {
+    content: none;
+  }
+
+  /* With the coach, the sheet is light: the coach and the cards have their own places on it. */
+  .home[data-coach='on']::before {
+    background: var(--sheet);
+    backdrop-filter: blur(85.6px);
   }
 
   .coach {
     height: auto;
     min-height: var(--height);
     padding: 0 clamp(14px, 2vw, 29px) 39px;
-    background: none;
     backdrop-filter: blur(50px);
-    border-color: rgb(224 224 224 / 30%);
+    border: 1px solid rgb(224 224 224 / 30%);
     border-radius: 16px;
   }
 
@@ -263,10 +267,7 @@
 
   .card {
     padding: 15px 16px;
-    background: var(--panel);
     backdrop-filter: blur(50px);
-    border: 0;
-    border-radius: 16px;
   }
 
   .card h2 {

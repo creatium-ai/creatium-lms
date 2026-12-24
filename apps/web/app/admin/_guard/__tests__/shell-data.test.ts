@@ -22,6 +22,18 @@ const OPTIONS: ShellOptions = { signOutPath: null, initialLayout: 'rail' };
 const keysOf = (data: ReturnType<typeof shellData>): string[] =>
   data.groups.flatMap((group) => group.entries.map((entry) => entry.key));
 
+const ALL_SETTINGS = [
+  'account',
+  'general',
+  'connectors',
+  'mcp',
+  'outside-tools',
+  'sign-in',
+  'ai',
+  'ai-coach',
+  'audit',
+];
+
 const settingsOf = (person: Me) =>
   shellData(person, OPTIONS)
     .groups.flatMap((group) => [...group.entries])
@@ -66,22 +78,24 @@ describe('shellData', () => {
         'settings',
       ],
     ],
-    ['author', ['overview', 'courses', 'library']],
-    ['manager', ['overview', 'people', 'organisation', 'analytics']],
+    ['author', ['overview', 'courses', 'library', 'settings']],
+    ['manager', ['overview', 'people', 'organisation', 'analytics', 'settings']],
   ])('draws the rail of a person who is only %s', (role, expected) => {
     expect(keysOf(shellData(me([role]), OPTIONS))).toEqual(expected);
   });
 
   it.each<[Role, string[]]>([
-    ['it_admin', ['connectors', 'mcp', 'outside-tools', 'sign-in', 'ai', 'ai-coach', 'audit']],
-    ['admin', ['connectors', 'mcp', 'outside-tools', 'sign-in', 'ai', 'ai-coach', 'audit']],
+    ['it_admin', ALL_SETTINGS],
+    ['admin', ALL_SETTINGS],
+    ['auditor', ['account', 'audit']],
+    ['manager', ['account']],
   ])('puts the settings pages %s may open under one rail item, as tabs', (role, expected) => {
     expect(settingsOf(me([role]))?.tabs?.map((tab) => tab.key)).toEqual(expected);
   });
 
-  it('leads from the settings rail item to the first settings page the person may open', () => {
+  it('leads from the settings rail item to their own account', () => {
     expect(settingsOf(me([], { permissions: ['audit.read'] }))?.path).toBe(
-      '/admin/settings/audit-log',
+      '/admin/settings/account',
     );
   });
 

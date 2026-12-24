@@ -114,7 +114,8 @@ export function StartForm(props: StartFormProps): JSX.Element {
   const { brand, signInPath, passwordRequired } = props;
   const form = useSignUp();
   const { heading, card } = useFocus(form, form.created ? 'created' : form.step);
-  useBack(form.step !== 'details' && !form.created, () => !form.busy && form.changeEmail());
+  const later = form.step === 'details' ? 'first' : 'later';
+  useBack(form.created ? 'done' : later, form.busy !== undefined, form.changeEmail);
   const { title, lead } = wordsOf(form, passwordRequired);
   return (
     <EntryPage brand={brand} label={title} title={title} lead={lead} heading={heading}>

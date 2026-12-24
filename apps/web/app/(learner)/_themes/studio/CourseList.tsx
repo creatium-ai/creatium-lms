@@ -5,7 +5,6 @@ import type { PathDue } from '../../_courses/path-groups';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { CourseStatus } from './course-status';
 import styles from './courses.module.css';
-import { Cover } from './Cover';
 import ui from './ui.module.css';
 
 interface RowProps {
@@ -16,15 +15,12 @@ interface RowProps {
 
 function Summary({ row, due }: Omit<RowProps, 'onMakeActive'>): JSX.Element {
   return (
-    <>
-      <Cover id={row.key} />
-      <span className={ui.text}>
-        <b>{row.title}</b>
-        <span className={styles.status}>
-          <CourseStatus row={row} due={due} />
-        </span>
+    <span className={ui.text}>
+      <b>{row.title}</b>
+      <span className={styles.status}>
+        <CourseStatus row={row} due={due} />
       </span>
-    </>
+    </span>
   );
 }
 

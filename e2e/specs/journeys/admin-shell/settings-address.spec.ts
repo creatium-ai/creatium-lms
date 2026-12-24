@@ -15,6 +15,7 @@ const LED: readonly [Persona, string, string | RegExp][] = [
   ['manager', '/admin/settings/account', 'Your account'],
   ['author', '/admin/settings/account', 'Your account'],
   ['unit-manager', '/admin/settings/account', 'Your account'],
+  ['auditor', '/admin/settings/account', 'Your account'],
 ];
 
 for (const [persona, path, heading] of LED) {

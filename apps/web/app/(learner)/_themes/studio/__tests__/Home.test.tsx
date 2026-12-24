@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../test/render';
 import type { CourseCard, LearnerHome } from '../../../_home/model';
 import { Home } from '../Home';
-import { SECTION_ICONS } from '../section-icons';
+import { SECTION_ICONS } from '../../_shared/section-icons';
 
 vi.mock(
   'next/navigation',
@@ -22,8 +22,15 @@ const courses: CourseCard[] = [
   { id: 'b', title: 'First aid', state: 'not_started', percent: null, href: '/courses/b' },
   { id: 'c', title: 'Ladders', state: 'completed', percent: 100, href: '/courses/c' },
 ];
-const show = (home: Partial<LearnerHome>) =>
-  renderInTheme(<Home home={{ coach: null, skills: [], ...home }} />);
+const NOTHING: LearnerHome = {
+  coach: null,
+  skills: [],
+  courses: null,
+  hasMore: false,
+  hasFinishedAll: false,
+  active: null,
+};
+const show = (home: Partial<LearnerHome>) => renderInTheme(<Home home={{ ...NOTHING, ...home }} />);
 const titles = () => screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
 
 afterEach(cleanup);
@@ -47,7 +54,7 @@ describe('the courses, while there are no skills', () => {
     ]);
     expect(screen.getByRole('img', { name: 'In progress' })).toBeTruthy();
     const link = screen.getByRole('link', { name: 'Upskill in Fire safety' });
-    expect(link.getAttribute('href')).toBe('/courses/a');
+    expect(link.getAttribute('href')).toBe('/courses/a/upskill');
   });
 
   it.each([

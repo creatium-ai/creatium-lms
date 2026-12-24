@@ -1,11 +1,16 @@
 'use client';
 
-import { BRAND_PICTURE_KINDS, type BrandLook, type PictureBody } from '@open-lms/contracts';
-import { useState } from 'react';
+import {
+  BRAND_PICTURE_KINDS,
+  type BrandLook,
+  type LearnerThemeId,
+  type PictureBody,
+} from '@open-lms/contracts';
+import { useRef, useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
 import { lookOf } from '../../../_brand/pick-color';
-import { changeLookAction, changePictureAction } from './actions';
+import { changeLookAction, changePictureAction, changeThemeAction } from './actions';
 import type { BrandResult } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
@@ -16,6 +21,7 @@ type Picked = Partial<Record<PictureKind, PictureBody | null>>;
 
 export interface BrandDraft {
   look: BrandLook;
+  theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
   changed: boolean;
@@ -23,7 +29,10 @@ export interface BrandDraft {
   message: Message;
   /** Going back to the color in use brings back the accent in use with it. */
   setColor: (mainColor: string) => void;
+  setTheme: (theme: LearnerThemeId) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
+  /** Once every picture chosen is read. False when one could not be. */
+  settled: () => Promise<boolean>;
   remove: (kind: PictureKind) => void;
   /** True once nothing is left to save. */
   publish: () => Promise<boolean>;
@@ -47,19 +56,36 @@ const picturesOf = (picked: Picked, saved: BrandView): BrandDraft['pictures'] =>
 });
 
 interface Part {
-  /** The picture it is about, or the colors. */
-  of: PictureKind | 'look';
+  /** The picture it is about, the colors, or the theme. */
+  of: PictureKind | 'look' | 'theme';
   send: () => Promise<BrandResult>;
 }
 
+type Choice = Pick<BrandDraft, 'look' | 'theme'>;
+
+const choiceOf = ({ look, theme }: BrandView, fallback: LearnerThemeId): Choice => ({
+  look: look ?? STANDARD_LOOK,
+  theme: theme ?? fallback,
+});
+
+const lookFor = (mainColor: string, { look }: BrandView): BrandLook =>
+  look?.mainColor === mainColor ? look : lookOf(mainColor);
+
 /** Only what changed is sent, one part at a time. */
-function partsOf(look: BrandLook, picked: Picked, saved: BrandView): Part[] {
+function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
+  const { look, theme } = choice;
   const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
     const body = picked[kind];
     return body === undefined ? [] : [{ of: kind, send: () => changePictureAction(kind, body) }];
   });
-  const same = sameLook(look, saved.look ?? STANDARD_LOOK);
-  return same ? pictures : [{ of: 'look', send: () => changeLookAction(look) }, ...pictures];
+  const parts: Part[] = [];
+  if (theme !== inUse.theme) {
+    parts.push({ of: 'theme', send: () => changeThemeAction(theme) });
+  }
+  if (!sameLook(look, inUse.look)) {
+    parts.push({ of: 'look', send: () => changeLookAction(look) });
+  }
+  return [...parts, ...pictures];
 }
 
 type OnSaved = (part: Part['of'], brand: BrandView) => void;
@@ -78,14 +104,56 @@ async function sendAll(parts: readonly Part[], onSaved: OnSaved): Promise<BrandR
   return last;
 }
 
+type Say = (message: Message) => void;
+
+/** The pictures chosen here. Reading a large one takes seconds, and more can happen meanwhile. */
+function usePictures(say: Say) {
+  const [picked, setPicked] = useState<Picked>({});
+  // As it is now, also for a click made before the last picture was read.
+  const now = useRef<Picked>({});
+  const reading = useRef(new Set<Promise<boolean>>());
+  const round = useRef(0);
+  const change = (next: Picked) => {
+    now.current = next;
+    setPicked(next);
+  };
+  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
+    change({ ...now.current, [kind]: body });
+  const read = async (kind: PictureKind, file: File): Promise<boolean> => {
+    const started = round.current;
+    say(null);
+    const body = await shrinkFor(kind, file);
+    if (started !== round.current) {
+      return true;
+    }
+    if (body) {
+      put(kind, body);
+    } else {
+      say({ tone: 'failed', text: COPY.unreadable });
+    }
+    return body !== null;
+  };
+  const pick = async (kind: PictureKind, file: File) => {
+    const job = read(kind, file);
+    reading.current.add(job);
+    await job;
+    reading.current.delete(job);
+  };
+  const settled = async () => (await Promise.all(reading.current)).every(Boolean);
+  const clear = () => {
+    round.current += 1;
+    change({});
+  };
+  return { picked, now, put, pick, settled, clear };
+}
+
 /** Sends the changes and tells what came of it. */
-function usePublish(parts: readonly Part[], onSaved: OnSaved) {
+function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: OnSaved) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
   const publish = async (): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
-    const result = await sendAll(parts, onSaved);
+    const result = await sendAll(partsNow(), onSaved);
     setBusy(false);
     if (result?.kind === 'done') {
       setMessage({ tone: 'done', text: COPY.published });
@@ -97,45 +165,45 @@ function usePublish(parts: readonly Part[], onSaved: OnSaved) {
     }
     return result === null || result.kind === 'done';
   };
-  return { busy, message, setMessage, publish };
+  return { busy, publish };
 }
 
-/** The brand in use, what was changed here and not published, and what came of publishing. */
-export function useBrand(current: BrandView): BrandDraft {
+/**
+ * The brand in use, what was changed here and not published, and what came of publishing.
+ * `fallback` is the theme learners see while none was picked.
+ */
+export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
   const [saved, setSaved] = useState(current);
-  const [look, setLook] = useState(current.look ?? STANDARD_LOOK);
-  const [picked, setPicked] = useState<Picked>({});
-  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
-    setPicked((now) => ({ ...now, [kind]: body }));
-  const parts = partsOf(look, picked, saved);
-  const { setMessage, ...sending } = usePublish(parts, (part, brand) => {
+  const [choice, setChoice] = useState(choiceOf(current, fallback));
+  const [message, setMessage] = useState<Message>(null);
+  const { picked, now, put, pick, settled, clear } = usePictures(setMessage);
+  const inUse = choiceOf(saved, fallback);
+  const partsNow = () => partsOf(choice, inUse, now.current);
+  const sending = usePublish(setMessage, partsNow, (part, brand) => {
     setSaved(brand);
-    if (part !== 'look') {
+    if (part !== 'look' && part !== 'theme') {
       put(part, undefined);
     }
   });
-  const pick = async (kind: PictureKind, file: File) => {
-    const body = await shrinkFor(kind, file);
-    setMessage(body ? null : { tone: 'failed', text: COPY.unreadable });
-    if (body) {
-      put(kind, body);
-    }
+  const edit = (change: Partial<Choice>) => {
+    setMessage(null);
+    setChoice((before) => ({ ...before, ...change }));
   };
   return {
     ...sending,
-    look,
+    ...choice,
+    message,
     pictures: picturesOf(picked, saved),
-    changed: parts.length > 0,
-    setColor: (mainColor) => {
-      setMessage(null);
-      setLook(saved.look?.mainColor === mainColor ? saved.look : lookOf(mainColor));
-    },
+    changed: partsOf(choice, inUse, picked).length > 0,
+    setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
+    setTheme: (theme) => edit({ theme }),
     pick,
+    settled,
     // With none in use, taking back the one just chosen changes nothing.
     remove: (kind) => put(kind, saved[kind] === null ? undefined : null),
     reset: () => {
-      setLook(saved.look ?? STANDARD_LOOK);
-      setPicked({});
+      setChoice(inUse);
+      clear();
       setMessage(null);
     },
   };

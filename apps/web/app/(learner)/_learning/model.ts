@@ -7,6 +7,8 @@ export interface CourseItem {
   done: boolean;
   /** Begun, and not done yet. */
   started?: boolean;
+  /** How far, 0 to 1. Left out: done or not is all there is to say. */
+  progress?: number;
   /** Where it opens. */
   href: string;
 }
@@ -29,6 +31,8 @@ export interface Course {
   finishedOn: string | null;
   /** How far, 0 to 100, as the server counts it. Left out: the share of items done. */
   percent?: number;
+  /** How long all of it takes, such as "1 h 30 min". Left out unless every item has a length. */
+  duration?: string | null;
   /** The score that earns the certificate, or null when there is none. */
   certificateAt: number | null;
   modules: readonly CourseModule[];

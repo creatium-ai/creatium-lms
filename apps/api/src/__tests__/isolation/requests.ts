@@ -173,6 +173,10 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),
   ),
+  'PUT /admin/brand/theme': at(
+    () => '/admin/brand/theme',
+    () => ({ theme: 'paper' }),
+  ),
   'GET /me/ai-coach': at(() => '/me/ai-coach'),
   'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
   'PUT /admin/ai-coach': at(

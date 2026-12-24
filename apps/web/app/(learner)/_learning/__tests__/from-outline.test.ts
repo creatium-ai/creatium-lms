@@ -18,8 +18,15 @@ describe('a course of the API on the course screen', () => {
       kind: 'Video · 12 min',
       done: false,
       started: false,
+      progress: 0,
       href: `/courses/${COURSE_ID}/items/${ITEMS.objections}`,
     });
+  });
+
+  it('says how long all of it takes only when every item has a length', () => {
+    expect(toCourse(outline(), null).duration).toBeNull();
+    const timed = changed(outline(), (item) => ({ ...item, durationSeconds: 900 }));
+    expect(toCourse(timed, null).duration).toBe('1 h');
   });
 
   it('keeps the day it is due', () => {

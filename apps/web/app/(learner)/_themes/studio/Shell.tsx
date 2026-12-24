@@ -2,26 +2,28 @@
 
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
-import { learnerStyle } from '../../../_brand/learner-colors';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
+import { useKeptCourse } from '../../_courses/use-kept-course';
 import { LEARNER_HOME, MAIN_ID } from '../../_ui/routes';
-import { NAVIGATION, openSection } from '../navigation';
 import type { ShellProps } from '../types';
-import { AccountMenu } from './AccountMenu';
-import { AskCoach, CoachTalk } from './CoachTalk';
+import { AccountMenu, AskCoach, CoachTalk } from './parts';
 import { MakerColors } from './maker-colors';
-import { SECTION_ICONS } from './section-icons';
+import { openInRoom, ROOM_MENU } from './navigation';
+import { BrandLogo } from '../_shared/BrandLogo';
+import { SECTION_ICONS } from '../_shared/section-icons';
+import { roomStyle } from './room-style';
 import styles from './shell.module.css';
 
 function Navigation(): JSX.Element {
-  const open = openSection(usePathname());
+  const open = openInRoom(usePathname());
+  const withCourse = useKeptCourse();
   return (
     <nav className={styles.nav} aria-label="Main">
-      {NAVIGATION.map(({ section, label, href }) => (
+      {ROOM_MENU.map(({ section, label, href }) => (
         <ShellLink
           key={section}
-          href={href}
+          href={withCourse(href)}
           aria-current={open?.section === section ? open.current : undefined}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
@@ -31,6 +33,14 @@ function Navigation(): JSX.Element {
         </ShellLink>
       ))}
     </nav>
+  );
+}
+
+function Logo({ brand }: Pick<ShellProps, 'brand'>): JSX.Element {
+  return (
+    <ShellLink className={styles.logo} href={useKeptCourse()(LEARNER_HOME)}>
+      <BrandLogo brand={brand} />
+    </ShellLink>
   );
 }
 
@@ -55,15 +65,13 @@ export function Shell({
       className={styles.shell}
       data-menu={person === null ? 'off' : 'on'}
       data-picture={background === null ? undefined : 'own'}
-      style={{ ...learnerStyle(look), ...pictureStyle(background) }}
+      style={{ ...roomStyle(look), ...pictureStyle(background) }}
     >
       <CoachTalk coach={coach}>
         <SkipLink className={styles.skip} />
         <header className={styles.header}>
           <div className={styles.bar}>
-            <ShellLink className={styles.logo} href={LEARNER_HOME}>
-              {brand.picture === null ? brand.logo : <img src={brand.picture} alt={brand.logo} />}
-            </ShellLink>
+            <Logo brand={brand} />
             {person === null ? null : <Navigation />}
           </div>
           {isHome ? null : <AskCoach />}

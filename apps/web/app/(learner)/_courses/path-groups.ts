@@ -62,10 +62,12 @@ function groupOf(path: LearnerPath, rows: ReadonlyMap<string, CourseRow>): PathG
 
 /** The courses by path, in the order to take them, and those that are in no path. */
 export function groupCourses(
-  items: readonly MyCourse[],
+  items: readonly (MyCourse | null | undefined)[],
   paths: readonly LearnerPath[] | null | undefined,
 ): Grouped {
-  const rows = new Map(items.map((item) => [item.course.id, toCourseRow(item)]));
+  const rows = new Map(
+    items.flatMap((item) => (item ? [[item.course.id, toCourseRow(item)] as const] : [])),
+  );
   const groups = (paths ?? []).map((path) => groupOf(path, rows));
   const shown = new Set(groups.flatMap(({ steps }) => steps.map((step) => step.id)));
   return {

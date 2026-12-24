@@ -12,7 +12,7 @@ import { ActionLink } from '../../admin/_ui/parts';
 import { LocalDate } from '../_courses/LocalDate';
 import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Step, StepsRow } from './AfterItem.styles';
-import { DoneBanner } from './CourseView.styles';
+import { DoneBanner, Outcome } from './CourseView.styles';
 import { doneIn, itemsOf, type Place } from './outline-model';
 
 interface AfterItemProps {
@@ -47,18 +47,23 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
   );
 }
 
-function Steps({ outline, place }: AfterItemProps): JSX.Element {
+/** Beside the title, and at the bottom of a phone. Nothing moves on by itself. */
+export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
   const { item, previous, next } = place;
   const { courseId } = outline;
+  if (previous === null && next === null) {
+    return null;
+  }
   return (
-    <StepsRow aria-label="Previous and next item">
+    <StepsRow aria-label="Previous and next item" data-in-reach>
       {previous === null ? null : (
         <Step
           href={itemPath(courseId, previous.id)}
           aria-label={`Previous item: ${previous.title}`}
+          data-back
         >
           <ChevronLeftIcon />
-          Previous
+          <span>Previous</span>
         </Step>
       )}
       {next === null ? null : (
@@ -99,16 +104,13 @@ function Onwards({ outline }: Pick<AfterItemProps, 'outline'>): JSX.Element {
   );
 }
 
-/** Under the player: what the item came to, and where to go. Nothing moves on by itself. */
+/** What the item came to, and where to go once there is no next one. */
 export function AfterItem({ outline, place }: AfterItemProps): JSX.Element {
   const ends = place.item.state === 'completed' && (place.next === null || allDone(outline));
   return (
-    <>
+    <Outcome>
       <Finished outline={outline} place={place} />
-      {place.previous === null && place.next === null ? null : (
-        <Steps outline={outline} place={place} />
-      )}
       {ends ? <Onwards outline={outline} /> : null}
-    </>
+    </Outcome>
   );
 }

@@ -1,4 +1,4 @@
-/* The Studio frame. Phone first; the wider layouts follow at the end. */
+/* The Room frame. Phone first; the wider layouts follow at the end. */
 .shell {
   --ink: #fff;
   --ink-soft: rgb(255 255 255 / 92%);
@@ -6,8 +6,8 @@
   --panel: rgb(var(--tint, 12 12 13) / 62%);
   --row: rgb(var(--tint, 12 12 13) / 54%);
   --pill: rgb(var(--tint, 12 12 13) / 45%);
-  --corner: 14px;
-  --corner-small: 10px;
+  --corner: 16px;
+  --corner-small: 12px;
   --line: rgb(255 255 255 / 14%);
   --line-strong: rgb(255 255 255 / 60%);
   --edge: rgb(255 255 255 / 50%);
@@ -135,6 +135,13 @@
   }
 }
 
+/* A lesson has its own way on at the bottom of a phone: the menu leaves it the place. */
+@media (width < 700px) {
+  .shell:has([data-in-reach]) .nav {
+    display: none;
+  }
+}
+
 /* No box of its own on a phone, so the menu inside can sit at the bottom of the screen. */
 .bar {
   display: contents;
@@ -232,16 +239,6 @@
 
 .account summary svg {
   display: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate 0.2s;
-}
-
-.account[open] summary svg {
-  rotate: 180deg;
 }
 
 .footer {
@@ -328,6 +325,17 @@
   height: 44px;
 }
 
+/* The book beside the product's own name. */
+.logo:has(svg) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.logo svg {
+  flex: none;
+}
+
 /* Nobody is signed in: no menu, so no room is kept for it. */
 .shell[data-menu='off'] {
   --tabs: 0px;
@@ -374,7 +382,6 @@
       max(24px, env(safe-area-inset-left));
     font-weight: 300;
     --gap: 12px;
-    --corner: 16px;
   }
 
   /* The room as it is, with nothing over it. The glass keeps the text readable. */
@@ -483,29 +490,15 @@
   }
 
   .account summary {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    width: 81px;
+    width: 56px;
     height: 56px;
     margin: 0;
-    background: rgb(0 0 0 / 32%);
-    backdrop-filter: blur(50px);
-    border-radius: 12px;
-  }
-
-  .account summary:hover {
-    background: rgb(0 0 0 / 40%);
   }
 
   .account summary span {
-    width: 32px;
-    height: 32px;
-    font-size: 13px;
-  }
-
-  .account summary svg {
-    display: block;
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
   }
 
   .main {

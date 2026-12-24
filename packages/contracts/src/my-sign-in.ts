@@ -7,13 +7,15 @@ export const FRESH_SIGN_IN_SECONDS = 300;
 /** How the signed-in person signs in, for their own "Your account" card. Never about anyone else. */
 export const MySignIn = z.object({
   password: z.object({
-    set: z.boolean(),
+    /** Null: not known, as the account is looked after elsewhere. */
+    set: z.boolean().nullable(),
     /** False when a school, a company or a directory looks after this account. */
     canChange: z.boolean(),
   }),
   /** The code from an authenticator app, asked for after a password or an emailed code alike. */
   twoStep: z.object({
-    on: z.boolean(),
+    /** Null: not known, as for the password. */
+    on: z.boolean().nullable(),
     canTurnOn: z.boolean(),
     /** False when it is off already, or when this install requires it for the person's role. */
     canTurnOff: z.boolean(),

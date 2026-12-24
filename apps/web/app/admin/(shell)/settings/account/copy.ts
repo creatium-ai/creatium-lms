@@ -4,6 +4,8 @@ export const COPY = {
   password: 'Password',
   set: 'Set',
   notSet: 'Not set',
+  /** For both: it is not known here whether there is one. */
+  elsewhere: 'Managed where you sign in',
   create: 'Create password',
   change: 'Change password',
   save: 'Save password',

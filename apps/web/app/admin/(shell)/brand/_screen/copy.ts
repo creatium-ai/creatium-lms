@@ -8,6 +8,8 @@ export const COPY = {
   published: 'Published. People see it from the next page they open.',
   current: 'How your site looks to everyone.',
   unpublished: 'You have changes that are not published yet.',
+  theme: 'Learner theme',
+  themeHint: 'What learners see. Only this one opens.',
   logo: 'Logo',
   yourLogo: 'Your logo',
   color: 'Color',

@@ -1,12 +1,12 @@
 'use client';
 
 import { useRef, useState, type JSX } from 'react';
-import { invitePeopleAction } from '../(shell)/people/_actions/invite-actions';
-import type { SendResult, SentInvites } from '../(shell)/people/_actions/invites';
+import type { SentInvites } from '../(shell)/people/_actions/invites';
 import * as W from '../(shell)/people/_copy/invites';
 import { InviteResults } from '../(shell)/people/_invite/InviteResults';
 import { EMAIL_LIMIT } from '../(shell)/people/_invite/parse-emails';
 import { needsAccount, rowOf, type ResultRow } from '../(shell)/people/_invite/result-rows';
+import { inviteTeamAction, type TeamResult } from './actions';
 import { COPY, PEOPLE as C } from './copy';
 import { EmailChips } from './EmailChips';
 import { PHOTOS } from './picture';
@@ -17,12 +17,14 @@ import { useEmails, type TypedEmail } from './useEmails';
 import type { Finish } from './useFinish';
 
 const LOST = { kind: 'lost' } as const;
-type Refused = Exclude<SendResult, SentInvites> | typeof LOST;
+type Refused = Exclude<TeamResult, SentInvites> | typeof LOST;
 
 function wordsFor(result: Refused): string {
   switch (result.kind) {
     case 'lost':
       return W.NOT_SENT;
+    case 'other_company':
+      return COPY.refused;
     case 'company_limit':
       return result.message;
     case 'invalid':
@@ -50,9 +52,20 @@ const isSettled = ({ results, makesAccounts }: SentInvites): boolean =>
   !needsAccount(results, makesAccounts) &&
   results.map(rowOf).every(({ status }) => status === 'sent' || status === 'member');
 
-function useSend(onSettled: () => void) {
+/** Who was invited. Kept while setup is open: a link is shown once, and may not be copied yet. */
+export function useInvited() {
   const [sent, setSent] = useState<SentInvites | null>(null);
   const [rows, setRows] = useState<ResultRow[]>([]);
+  const keep = (result: SentInvites) => {
+    setSent(result);
+    setRows(result.results.map(rowOf));
+  };
+  return { sent, rows, setRows, keep };
+}
+
+type Invited = ReturnType<typeof useInvited>;
+
+function useSend(organisationId: string, { keep }: Invited, onSettled: () => void) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const send = async (emails: readonly TypedEmail[]) => {
@@ -63,23 +76,24 @@ function useSend(onSettled: () => void) {
     }
     setBusy(true);
     const body = { emails: emails.map(({ text }) => text), role: null, unitId: null };
-    const result = await invitePeopleAction(body).catch(() => LOST);
+    const result = await inviteTeamAction(organisationId, body).catch(() => LOST);
     setBusy(false);
     if (result.kind !== 'sent') {
       setProblem(wordsFor(result));
       return;
     }
     // Kept also when all is well: if setup then cannot be finished, nobody is invited twice.
-    setSent(result);
-    setRows(result.results.map(rowOf));
+    keep(result);
     if (isSettled(result)) {
       onSettled();
     }
   };
-  return { sent, rows, setRows, busy, problem, forget: () => setProblem(null), send };
+  return { busy, problem, forget: () => setProblem(null), send };
 }
 
 export interface PeopleStepProps extends Omit<StepBase, 'onSkip' | 'onNext'> {
+  organisationId: string;
+  invited: Invited;
   mailReady: boolean;
   /** Saves that setup is done, then goes on. */
   finish: Finish;
@@ -87,10 +101,11 @@ export interface PeopleStepProps extends Omit<StepBase, 'onSkip' | 'onNext'> {
 
 /** The last step. Skip finishes setup as well as Send does. */
 export function PeopleStep(props: PeopleStepProps): JSX.Element {
-  const { mailReady, finish, ...frame } = props;
+  const { organisationId, invited, mailReady, finish, ...frame } = props;
+  const { sent, rows, setRows } = invited;
   const onNext = () => void finish.run();
   const results = useRef<HTMLHeadingElement>(null);
-  const { sent, rows, setRows, busy, problem, forget, send } = useSend(onNext);
+  const { busy, problem, forget, send } = useSend(organisationId, invited, onNext);
   const list = useEmails(forget);
   const submit = () => (sent ? onNext() : void send(list.take(list.draft)));
   return (
