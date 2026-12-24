@@ -1,0 +1,59 @@
+'use client';
+
+import type { JSX, ReactNode } from 'react';
+import type { Course } from '../../../../_api/course-shape';
+import { STATE_COPY } from '../_copy/courses';
+import type { ModulesView } from '../_modules/load';
+import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
+import { EditLink, Rows } from '../_outline/details-styles';
+import { editPath, type CourseState } from './model';
+import * as S from './panel-styles';
+import { PublishControl } from './PublishControl';
+import { partsOf } from './SavedOutline';
+import type { Publishing } from './usePublish';
+
+export interface DetailsPanelProps {
+  course: Course;
+  state: CourseState;
+  content: ModulesView;
+  publishing: Publishing;
+  /** What the course may read about a learner. */
+  mayRead?: ReactNode;
+  /** Which groups and teams get it. Left out for someone who may not change that. */
+  assigned?: ReactNode;
+}
+
+/** The facts about a course with the ways to change them, and who gets it. */
+export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
+  const { course, state, content, publishing, mayRead, assigned } = props;
+  const facts = factsOf({ ...partsOf(course, content), status: STATE_COPY[state].label });
+  const rows = course.category === null ? facts : [['Category', course.category], ...facts];
+  return (
+    <S.Columns data-both={Boolean(assigned) || undefined}>
+      <S.Stack>
+        <S.PanelCard role="group" aria-label={DETAILS_COPY.label}>
+          <S.Head>
+            <S.Title>{DETAILS_COPY.label}</S.Title>
+          </S.Head>
+          <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
+          <Rows>
+            {rows.map(([term, value]) => (
+              <div key={term}>
+                <dt>{term}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </Rows>
+          <S.Changes>
+            <EditLink href={editPath(course.id)}>Edit details</EditLink>
+            {state === 'published' ? (
+              <PublishControl id={course.id} state={state} publishing={publishing} />
+            ) : null}
+          </S.Changes>
+        </S.PanelCard>
+        {mayRead}
+      </S.Stack>
+      {assigned}
+    </S.Columns>
+  );
+}

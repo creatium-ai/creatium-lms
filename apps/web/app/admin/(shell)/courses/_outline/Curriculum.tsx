@@ -6,9 +6,11 @@ import { kindLabel } from '../_copy/courses';
 import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
+import { moduleLine } from './module-line';
 import { EmptyModule } from './module-styles';
 import { NewTabName } from './NewTabName';
 import * as S from './outline-styles';
+import * as R from './rows-styles';
 
 const COPY = {
   empty: 'Nothing in this course yet.',
@@ -16,80 +18,112 @@ const COPY = {
   newTab: ' (opens in a new tab)',
 } as const;
 
-const itemsText = (count: number): string => (count === 1 ? '1 item' : `${count} items`);
+const lessonsText = (count: number): string => (count === 1 ? '1 lesson' : `${count} lessons`);
 
-function Item({ item }: { item: CurriculumItem }): JSX.Element {
+/** A card for each module, or numbered lines on the page itself. */
+type Look = 'cards' | 'rows';
+
+function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
+  return item.href ? (
+    <S.ItemLink
+      href={item.href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`${item.name}${COPY.newTab}`}
+    >
+      <NewTabName name={item.name} />
+    </S.ItemLink>
+  ) : (
+    <S.ItemName>{item.name}</S.ItemName>
+  );
+}
+
+function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
   const type = kindLabel(item.kind);
   return (
     <S.Item>
-      <S.Thumb src={defaultPictureOf(item.name)} alt="" />
+      {look === 'rows' ? (
+        <R.Kind>
+          <KindIcon kind={item.kind} />
+        </R.Kind>
+      ) : (
+        <S.Thumb src={defaultPictureOf(item.name)} alt="" />
+      )}
       <S.ItemText>
-        {item.href ? (
-          <S.ItemLink
-            href={item.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${item.name}${COPY.newTab}`}
-          >
-            <NewTabName name={item.name} />
-          </S.ItemLink>
-        ) : (
-          <S.ItemName>{item.name}</S.ItemName>
-        )}
+        <ItemName item={item} />
         {item.description ? <S.Soft>{item.description}</S.Soft> : null}
         <S.Soft>
-          <S.TypeInLine>{type} · </S.TypeInLine>
+          <S.TypeInLine data-type>{type} · </S.TypeInLine>
           {item.about}
         </S.Soft>
       </S.ItemText>
-      <S.TypeColumn>
-        <KindIcon kind={item.kind} />
-        {type}
-      </S.TypeColumn>
+      {look === 'rows' ? null : (
+        <S.TypeColumn>
+          <KindIcon kind={item.kind} />
+          {type}
+        </S.TypeColumn>
+      )}
     </S.Item>
   );
 }
 
-/** One module, closed until it is asked for. What has no name of its own, or stands alone, is open. */
-function Module({
-  module,
-  place,
-  alone,
-}: {
+interface ModuleProps {
   module: CurriculumModule;
+  /** Its number in the course. */
   place: number;
   alone: boolean;
-}) {
+  look: Look;
+}
+
+interface ToggleProps extends Omit<ModuleProps, 'alone'> {
+  isOpen: boolean;
+  controls: string;
+  onToggle: () => void;
+}
+
+function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleProps): JSX.Element {
+  const rows = look === 'rows';
+  const Toggle = rows ? R.Toggle : S.ModuleToggle;
+  const line = rows ? moduleLine(module) : null;
+  return (
+    <S.ModuleName>
+      <Toggle type="button" aria-expanded={isOpen} aria-controls={controls} onClick={onToggle}>
+        {rows ? (
+          <R.Number aria-hidden>{place}</R.Number>
+        ) : (
+          <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
+        )}
+        <span>
+          {module.title}
+          {line === null ? null : <R.Line>{line}</R.Line>}
+        </span>
+        <S.ModuleCount>{lessonsText(module.items.length)}</S.ModuleCount>
+        <ChevronDownIcon />
+      </Toggle>
+    </S.ModuleName>
+  );
+}
+
+/** One module, closed until it is asked for. What has no name of its own, or stands alone, is open. */
+function Module({ module, place, alone, look }: ModuleProps): JSX.Element {
   const { title, items } = module;
   const list = useId();
   const [open, setOpen] = useState(alone);
   const isOpen = open || title === null;
+  const head = { module, place, look, isOpen, controls: list, onToggle: () => setOpen(!open) };
+  const [Frame, Items] = look === 'rows' ? [R.Module, R.Items] : [S.Module, S.Items];
   return (
-    <S.Module>
-      {title === null ? null : (
-        <S.ModuleName>
-          <S.ModuleToggle
-            type="button"
-            aria-expanded={isOpen}
-            aria-controls={list}
-            onClick={() => setOpen(!open)}
-          >
-            <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
-            <span>{title}</span>
-            <S.ModuleCount>{itemsText(items.length)}</S.ModuleCount>
-            <ChevronDownIcon />
-          </S.ModuleToggle>
-        </S.ModuleName>
-      )}
-      <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null}>
-        <S.Items>
+    <Frame>
+      {title === null ? null : <ModuleHead {...head} />}
+      <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null && look === 'cards'}>
+        <Items>
           {items.map((item) => (
-            <Item key={item.key} item={item} />
+            <Item key={item.key} item={item} look={look} />
           ))}
-        </S.Items>
+        </Items>
         {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}
       </S.ModuleBody>
-    </S.Module>
+    </Frame>
   );
 }
 
@@ -99,21 +133,30 @@ export interface CurriculumProps {
   labelledBy: string;
   /** Said in place of the modules when they are not known. */
   problem?: ReactNode;
+  look?: Look;
 }
 
-/** What the course is made of: one card for each module, which opens to its items in order. */
-export function Curriculum({ modules, labelledBy, problem }: CurriculumProps): JSX.Element {
+/** What the course is made of: its modules, each of which opens to its items in order. */
+export function Curriculum(props: CurriculumProps): JSX.Element {
+  const { modules, labelledBy, problem, look = 'cards' } = props;
+  const [Modules, Empty] = look === 'rows' ? [R.Modules, R.Empty] : [S.Modules, S.Empty];
   return (
-    <S.Modules aria-labelledby={labelledBy}>
+    <Modules aria-labelledby={labelledBy}>
       {problem}
       {modules.length === 0 && !problem ? (
-        <S.Empty>
+        <Empty>
           <S.Soft>{COPY.empty}</S.Soft>
-        </S.Empty>
+        </Empty>
       ) : null}
       {modules.map((module, index) => (
-        <Module key={module.key} module={module} place={index + 1} alone={modules.length === 1} />
+        <Module
+          key={module.key}
+          module={module}
+          place={index + 1}
+          alone={modules.length === 1}
+          look={look}
+        />
       ))}
-    </S.Modules>
+    </Modules>
   );
 }

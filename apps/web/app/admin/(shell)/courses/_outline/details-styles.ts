@@ -79,14 +79,6 @@ export const Rows = styled('dl')(({ theme }) => ({
   },
 }));
 
-/** Side by side where they fit, each as wide as the others. */
-export const Actions = styled('div')({
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 10,
-  '& > *': { flex: '1 1 118px', justifyContent: 'center', whiteSpace: 'nowrap' },
-});
-
 /** Keeps "Edit details" at the foot of the card, however tall the curriculum makes it. */
 export const Edit = styled('div')({ marginTop: 'auto', marginBottom: -10 });
 

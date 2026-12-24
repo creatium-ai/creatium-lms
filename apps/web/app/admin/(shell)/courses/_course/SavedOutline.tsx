@@ -1,6 +1,6 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 import type { Course, ShownContent } from '../../../../_api/course-shape';
 import { STATE_COPY } from '../_copy/courses';
 import { CoursesProblem } from '../_list/CoursesProblem';
@@ -35,22 +35,15 @@ export function partsOf(course: Course, content: ModulesView) {
 export interface SavedOutlineProps {
   course: Course;
   content: ModulesView;
-  heading?: 'h1' | 'h2';
-  /** What can be done with it, on its own page. */
-  actions?: ReactNode;
-  children?: ReactNode;
 }
 
-/** A saved course, on its own page and in its last step. */
-export function SavedOutline(props: SavedOutlineProps): JSX.Element {
-  const { course, content, heading = 'h1', actions, children } = props;
+/** A saved course in its last step. */
+export function SavedOutline({ course, content }: SavedOutlineProps): JSX.Element {
   const edit = <EditLink href={editPath(course.id)}>Edit details</EditLink>;
   const canChange = content.kind === 'modules' && content.modules.canChange;
   return (
     <CourseOutline
       title={course.title}
-      heading={heading}
-      actions={actions}
       description={course.description}
       category={course.category}
       thumbnailUrl={course.thumbnailUrl}
@@ -60,8 +53,6 @@ export function SavedOutline(props: SavedOutlineProps): JSX.Element {
       editContent={
         canChange ? <EditLink href={contentPath(course.id)}>Edit content</EditLink> : null
       }
-    >
-      {children}
-    </CourseOutline>
+    />
   );
 }

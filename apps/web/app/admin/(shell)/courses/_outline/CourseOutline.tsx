@@ -9,13 +9,10 @@ import * as S from './outline-styles';
 export interface CourseOutlineProps extends DetailsCardProps, Pick<CurriculumProps, 'problem'> {
   /** The way to change what it is made of, for someone who can. */
   editContent?: ReactNode;
-  /** What follows the curriculum, beside the details. */
-  children?: ReactNode;
 }
 
 /**
- * A course at a glance: its curriculum, and its details beside it. The course's page and the last
- * step of a new course are both this, so what is previewed is what is there afterwards.
+ * A course at a glance, as its last step shows it: its curriculum, and its details beside it.
  */
 export function CourseOutline(props: CourseOutlineProps): JSX.Element {
   const id = useId();
@@ -26,10 +23,7 @@ export function CourseOutline(props: CourseOutlineProps): JSX.Element {
         <S.Title id={id}>Curriculum</S.Title>
         {props.editContent}
       </TitleRow>
-      <S.Main>
-        <Curriculum modules={props.modules} labelledBy={id} problem={props.problem} />
-        {props.children}
-      </S.Main>
+      <Curriculum modules={props.modules} labelledBy={id} problem={props.problem} />
     </S.Outline>
   );
 }

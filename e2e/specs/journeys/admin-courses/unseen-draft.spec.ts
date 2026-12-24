@@ -19,6 +19,7 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 async function unpublish(courses: CoursesPage, id: string): Promise<void> {
   await courses.openCourse(id);
+  await courses.openTab('Details');
   await courses.button('Unpublish').click();
   await courses.confirm('Unpublish').click();
   await expect(courses.main.getByText(/^Unpublished\./)).toBeVisible();
@@ -70,7 +71,7 @@ test('a draft with learners says that they do not see it, until it is published'
     await courses.button(/^Publish/).click();
     await expect(courses.heading('Your course is live')).toBeVisible();
     await courses.openCourse(SALE.id);
-    await expect(courses.button('Unpublish')).toBeVisible();
+    await expect(courses.button('Copy link')).toBeVisible();
     await expect(courses.main.getByText(ONE)).toHaveCount(0);
   });
 });

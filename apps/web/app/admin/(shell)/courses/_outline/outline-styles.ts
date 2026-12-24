@@ -31,19 +31,10 @@ export const Title = styled('h2')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
 }));
 
-/** The curriculum and what follows it. */
-export const Main = styled('div')(({ theme }) => ({
-  gridArea: 'modules',
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  alignContent: 'start',
-  gap: theme.maker.space.xl,
-  minWidth: 0,
-}));
-
 export const Modules = styled('section')({
   containerType: 'inline-size',
   containerName: 'curriculum',
+  gridArea: 'modules',
   display: 'grid',
   alignContent: 'start',
   gap: 14,
