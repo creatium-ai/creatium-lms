@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { createOnce } from '../create-once.js';
 import { courseItems, courseModules, libraryItems } from '../schema.js';
@@ -31,7 +31,10 @@ export interface ReadyCourse {
   category: string | null;
   objectives: string[];
   modules: { title: string; items: ReadyItem[] }[];
-  /** The addresses of the only companies it is for. Left out, it is for every company. */
+  /**
+   * The ids of the only companies it is for. Left out, it is for every company. Never an address:
+   * whoever signs up first can take one.
+   */
   onlyFor?: string[];
 }
 
@@ -47,7 +50,13 @@ const contentOf = ({ type, url, openIn, mayRecord }: ReadyItem) =>
 export const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
   sameId('ready-course', organisationId, title);
 
-/** Puts each link in the library once. Answers the library's id for each address it still has. */
+/** What makes two links the same one in the library: where it leads, what it is and how it opens. */
+function linkKey(url: string | null, shown: ReturnType<typeof linkColumns>): string {
+  return [url, shown.activity ?? 'link', shown.openIn, shown.mayRecord].join(' ');
+}
+const keyOfItem = (item: ReadyItem): string => linkKey(item.url, contentOf(item));
+
+/** Puts each link in the library once. Answers the library's id for each link it still has. */
 async function addToLibrary(
   tx: Transaction,
   actor: AuditActor,
@@ -56,7 +65,7 @@ async function addToLibrary(
   const { organisationId } = actor;
   const byId = new Map<string, ReadyItem>();
   for (const item of items) {
-    const id = sameId('ready-item', organisationId, item.url);
+    const id = sameId('ready-item', organisationId, keyOfItem(item));
     byId.set(id, byId.get(id) ?? item);
   }
   const addedBy = actor.type === 'scim_token' ? null : actor.id;
@@ -72,12 +81,12 @@ async function addToLibrary(
   for (const { id } of added) {
     await recordAudit(tx, actor, { action: 'library_item.created', targetId: id, details: {} });
   }
-  // One that was there before may have been given another address since.
+  // One that was there before may have been changed since.
   const kept = await tx
-    .select({ id: libraryItems.id, url: libraryItems.contentUrl })
+    .select()
     .from(libraryItems)
-    .where(inArray(libraryItems.id, [...byId.keys()]));
-  return new Map(kept.map(({ id, url }) => [url, id]));
+    .where(and(inArray(libraryItems.id, [...byId.keys()]), eq(libraryItems.kind, 'link')));
+  return new Map(kept.map((row) => [linkKey(row.contentUrl, row), row.id]));
 }
 
 async function addModules(
@@ -104,7 +113,7 @@ async function addModules(
         position,
         title: item.title,
         description: item.description,
-        libraryItemId: library.get(item.url) ?? null,
+        libraryItemId: library.get(keyOfItem(item)) ?? null,
       })),
     ),
   );

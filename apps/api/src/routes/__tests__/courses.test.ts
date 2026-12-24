@@ -125,7 +125,7 @@ describe('POST /courses/sample', () => {
   });
 
   it('gives a company that no ready course is for the built-in sample, and no hint', async () => {
-    const others = { ...readyCourse('Fire'), onlyFor: ['oak-school'] };
+    const others = { ...readyCourse('Fire'), onlyFor: [crypto.randomUUID()] };
     const own = await openWorld({ sampleCourses: [others] });
     const person = await own.actor(['author']);
     const sample = await add(person);

@@ -1,4 +1,9 @@
-import { companiesMissingReadyCourses, giveReadyCourses, type Database } from '@open-lms/db';
+import {
+  companiesMissingReadyCourses,
+  type Database,
+  giveReadyCourses,
+  unknownReadyCompanies,
+} from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type SampleCourses } from './settings.js';
@@ -54,6 +59,21 @@ export async function giveToEveryCompany(
   }
 }
 
+/** Says which ids in `onlyFor` are no company's, and nothing of the courses that name them. */
+export async function reportUnknownCompanies(
+  db: Database,
+  courses: SampleCourses,
+  log: Log,
+): Promise<void> {
+  for (const organisationId of await unknownReadyCompanies(db, courses)) {
+    log({
+      level: 'warn',
+      msg: 'LMS_SAMPLE_COURSE_FILE names a company in onlyFor that does not exist',
+      organisationId,
+    });
+  }
+}
+
 /** Looks now and then every quarter of an hour. Safe on several API servers at once. */
 export function startReadyCourses(
   db: Database,
@@ -62,6 +82,7 @@ export function startReadyCourses(
   everyMs = EVERY_MS,
 ): () => void {
   let running = false;
+  let reported = false;
   const look = async () => {
     if (running) {
       return;
@@ -69,6 +90,10 @@ export function startReadyCourses(
     running = true;
     try {
       await giveToEveryCompany(db, courses, log);
+      if (!reported) {
+        await reportUnknownCompanies(db, courses, log);
+        reported = true;
+      }
     } catch (error) {
       log({
         level: 'error',

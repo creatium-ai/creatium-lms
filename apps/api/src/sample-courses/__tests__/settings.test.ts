@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { loadSampleCourses } from '../settings.js';
 
+const COMPANY = '0b7c1d52-6f0e-4a35-9c1b-2d8e4f6a7b90';
 const LESSON = { type: 'video', title: 'The alarm', url: 'https://example.org/alarm' };
 const COURSE = { title: 'Fire safety', modules: [{ title: 'Lessons', items: [LESSON] }] };
 let folder: string;
@@ -35,7 +36,7 @@ it('is off without a file, and says nothing', async () => {
 it('reads the courses in order, and keeps the type, the objectives and the companies', async () => {
   const courses = [
     { ...COURSE, objectives: ['Find the nearest exit'] },
-    { ...COURSE, title: 'B', onlyFor: ['oak-school'] },
+    { ...COURSE, title: 'B', onlyFor: [COMPANY.toUpperCase()] },
   ];
   const read = await load(JSON.stringify({ courses }));
   expect(read.said).toEqual([]);
@@ -43,7 +44,7 @@ it('reads the courses in order, and keeps the type, the objectives and the compa
     { title: 'Fire safety', description: null, category: null, objectives: courses[0].objectives },
     {
       title: 'B',
-      onlyFor: ['oak-school'],
+      onlyFor: [COMPANY],
       objectives: [],
       modules: [{ items: [{ type: 'video', description: null }] }],
     },
@@ -78,7 +79,11 @@ it.each([
   ],
   ['another field', withItem({ secret: 'x' }), /not known/],
   ['no company named', JSON.stringify({ courses: [{ ...COURSE, onlyFor: [] }] }), /0\.onlyFor/],
-  ['no address', JSON.stringify({ courses: [{ ...COURSE, onlyFor: ['Oak!'] }] }), /onlyFor\.0/],
+  [
+    'an address of a company',
+    JSON.stringify({ courses: [{ ...COURSE, onlyFor: [COMPANY, 'oak-school'] }] }),
+    /onlyFor\.1: Give the id of a company, not its address/,
+  ],
   ['the same title twice', JSON.stringify({ courses: [COURSE, COURSE] }), /same title/],
 ])('refuses a file with %s, and says where', async (_what, text, words) => {
   const { courses, said } = await load(text);

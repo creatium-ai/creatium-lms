@@ -9,8 +9,9 @@ import {
   firstReadyCourse,
   giveReadyCourses,
   hasReadyCourses,
+  unknownReadyCompanies,
 } from '../give-ready-courses.js';
-import { type ReadyCourse } from '../ready-courses.js';
+import { addReadyCourses, type ReadyCourse } from '../ready-courses.js';
 
 const { auditEvents, courseItems, courseModules, courses, libraryItems, organisations } = schema;
 const ready = (title: string): ReadyCourse => ({
@@ -91,47 +92,75 @@ it('gives them once: a deleted or renamed course stays that way', async () => {
 });
 
 const only = (title: string, ...onlyFor: string[]): ReadyCourse => ({ ...ready(title), onlyFor });
-const call = (company: string, slug: string) =>
-  t.db.update(organisations).set({ slug }).where(eq(organisations.id, company));
 
 it('gives a course that names companies to those only', async () => {
-  await call(oak, 'oak-school');
-  await call(pine, 'pine-school');
-  const birch = await seedOrganisation(t.db);
-  const set: [ReadyCourse, ReadyCourse] = [only('Fire', 'oak-school'), ready('Water')];
-  for (const company of [oak, pine, birch]) {
+  const set: [ReadyCourse, ReadyCourse] = [only('Fire', oak), ready('Water')];
+  for (const company of [oak, pine]) {
     expect(await give(company, set)).toBe(true);
   }
   expect(await titlesOf(oak)).toEqual(['Fire', 'Water']);
   expect(await titlesOf(pine)).toEqual(['Water']);
-  // One without an address is never named.
-  expect(await titlesOf(birch)).toEqual(['Water']);
   expect(await companiesMissingReadyCourses(t.db, set)).toEqual([]);
 
+  const named: [ReadyCourse] = [only('Fire', oak)];
+  expect(hasReadyCourses(oak, named)).toBe(true);
+  expect(hasReadyCourses(pine, named)).toBe(false);
+});
+
+it('gives nothing to a company whose address is what a course names', async () => {
+  await t.db.update(organisations).set({ slug: 'oak-school' }).where(eq(organisations.id, pine));
   const named: [ReadyCourse] = [only('Fire', 'oak-school')];
-  expect(await hasReadyCourses(t.db, oak, named)).toBe(true);
-  expect(await hasReadyCourses(t.db, pine, named)).toBe(false);
-  expect(await hasReadyCourses(t.db, birch, named)).toBe(false);
+  expect(await give(pine, named)).toBe(false);
+  expect(await titlesOf(pine)).toEqual([]);
+});
+
+it('finds the ids that are no company, each once, and never a closed one', async () => {
+  const nobody = crypto.randomUUID();
+  await t.db.update(organisations).set({ closedAt: new Date() }).where(eq(organisations.id, pine));
+  const set: [ReadyCourse, ReadyCourse] = [only('Fire', oak, nobody), only('Water', pine, nobody)];
+  expect(await unknownReadyCompanies(t.db, set)).toEqual([nobody]);
+  expect(await unknownReadyCompanies(t.db, SET)).toEqual([]);
+});
+
+it('counts a course that setup added before the upgrade, also one deleted since', async () => {
+  // How the version before this one added them: nothing was noted on the company.
+  await addReadyCourses(t.db, install(oak), [SET[0]]);
+  const [fire] = await coursesOf(oak);
+  await deleteCourse(t.db, install(oak), fire.id);
+
+  expect(await companiesMissingReadyCourses(t.db, SET)).toEqual([oak, pine]);
+  expect(await give(oak)).toBe(true);
+  expect(await titlesOf(oak)).toEqual(['Water']);
+  expect(await companiesMissingReadyCourses(t.db, SET)).toEqual([pine]);
+  // Another company's courses say nothing of this one.
+  expect(await give(pine)).toBe(true);
+  expect(await titlesOf(pine)).toEqual(['Fire', 'Water']);
+});
+
+it('only notes the courses when a company had them all, and gives nothing', async () => {
+  await addReadyCourses(t.db, install(oak), SET);
+  await t.db.delete(courses).where(eq(courses.organisationId, oak));
+  expect(await give(oak)).toBe(false);
+  expect(await titlesOf(oak)).toEqual([]);
+  expect(await companiesMissingReadyCourses(t.db, SET)).toEqual([pine]);
 });
 
 it('gives a course once it is for the company too, and brings back nothing else', async () => {
-  await call(oak, 'oak-school');
-  await call(pine, 'pine-school');
   const set = (...companies: string[]): [ReadyCourse, ReadyCourse] => [
     ready('Water'),
     only('Fire', ...companies),
   ];
-  await give(oak, set('oak-school'));
-  await give(pine, set('oak-school'));
+  await give(oak, set(oak));
+  await give(pine, set(oak));
   await t.db.delete(courses).where(eq(courses.title, 'Water'));
 
-  const wider = set('oak-school', 'pine-school');
+  const wider = set(oak, pine);
   expect(await companiesMissingReadyCourses(t.db, wider)).toEqual([pine]);
   expect(await give(oak, wider)).toBe(false);
   expect(await give(pine, wider)).toBe(true);
   expect(await titlesOf(pine)).toEqual(['Fire']);
   // Taking a company off the list takes nothing away from it.
-  expect(await give(pine, set('oak-school'))).toBe(false);
+  expect(await give(pine, set(oak))).toBe(false);
   expect(await titlesOf(pine)).toEqual(['Fire']);
 });
 

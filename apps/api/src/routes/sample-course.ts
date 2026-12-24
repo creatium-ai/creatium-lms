@@ -30,7 +30,7 @@ export interface SampleOptions {
 async function openReadyCourse(db: Database, actor: AuditActor, courses: SampleCourses) {
   await giveReadyCourses(db, actor, courses);
   const course = await firstReadyCourse(db, actor.organisationId, courses);
-  if (!course && (await hasReadyCourses(db, actor.organisationId, courses))) {
+  if (!course && hasReadyCourses(actor.organisationId, courses)) {
     throw new ApiError(
       'conflict',
       'There is no ready-made course left to open. Create a course instead.',

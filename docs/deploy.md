@@ -829,8 +829,9 @@ has no setting for it yet.
   the microphone, the camera and the screen. Give it only to a site you trust. No other type can have it.
 - `description`, `category` and `objectives` can be left out. A course has at most 8 objectives.
 - Give each course a title of its own, and at most 20 courses.
-- `onlyFor` is a list of company addresses, such as `["north-school"]`: the course is only for those
-  companies. Left out, it is for every company. Other companies are never told that the course exists.
+- `onlyFor` is a list of company ids, such as `["0b7c1d52-6f0e-4a35-9c1b-2d8e4f6a7b90"]`: the course is
+  only for those companies. Left out, it is for every company. Other companies are never told that the
+  course exists. See "Courses for some companies only" below.
 - One course is enough. All courses for a company are added at once, published, and each link is also
   put in the Library. Admins see them in **Courses**. Nobody is enrolled.
 - "Try a sample course" in setup opens the course, or the first one when there are several.
@@ -847,6 +848,23 @@ After a change to the file, start the API again. A course added to the file goes
 for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
 is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
 with another title it counts as a new course, and every company gets it again.
+
+**Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
+an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
+at all, and the log says where it is. To find the id of the company with the address `north-school`:
+
+```bash
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file "${COMPOSE_ENV_FILE:-.env}")
+"${compose[@]}" exec postgres psql -U lms -d lms -c \
+  "SELECT id, name, slug FROM organisations WHERE slug = 'north-school'"
+```
+
+Leave out the `WHERE` part to see every company. Check the name before you copy the id. A company has
+to exist before a course can name it. When the API starts, it logs a warning with each id that is no
+company's.
+
+A company that got one of these courses from setup in an earlier version counts as having had it. If an
+admin deleted it, it does not come back.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.

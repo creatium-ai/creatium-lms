@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import {
-  CompanySlug,
   ContentUrl,
   CreateCourseBody,
   ItemDescription,
@@ -35,6 +34,9 @@ const Item = z
     { path: ['mayRecord'], message: 'Only a coach, roleplay or simulation in a frame can record' },
   );
 
+/** Not its address: that belongs to whoever signs up with it first. */
+const CompanyId = z.guid('Give the id of a company, not its address').toLowerCase();
+
 const { description, category, objectives } = CreateCourseBody.shape;
 
 const SampleCourse = z
@@ -43,7 +45,7 @@ const SampleCourse = z
     description: description.transform((text) => text || null),
     category: category.transform((text) => text || null),
     /** An empty list is refused: it would be easy to take for "every company". */
-    onlyFor: z.array(CompanySlug).min(1).max(MAX_COMPANIES).optional(),
+    onlyFor: z.array(CompanyId).min(1).max(MAX_COMPANIES).optional(),
     objectives: objectives.transform((lines) => lines ?? []),
     modules: z
       .array(z.strictObject({ title: Title, items: z.array(Item).min(1).max(MAX_MODULE_ITEMS) }))

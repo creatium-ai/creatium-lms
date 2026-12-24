@@ -39,19 +39,30 @@ it('gives every company the courses, and a second pass changes nothing', async (
 });
 
 it('gives a named company more than the others, and says nothing of it in the log', async () => {
-  const [oak] = await t.db
-    .insert(schema.organisations)
-    .values({ name: 'Oak', slug: 'oak-school' })
-    .returning();
+  const oak = await seedOrganisation(t.db);
   const other = await seedOrganisation(t.db);
-  const set: SampleCourses = [
-    readyCourse('Water'),
-    { ...readyCourse('Fire'), onlyFor: ['oak-school'] },
-  ];
+  const set: SampleCourses = [readyCourse('Water'), { ...readyCourse('Fire'), onlyFor: [oak] }];
   await giveToEveryCompany(t.db, set, log);
-  expect(await titlesOf(oak.id)).toEqual(['Fire', 'Water']);
+  expect(await titlesOf(oak)).toEqual(['Fire', 'Water']);
   expect(await titlesOf(other)).toEqual(['Water']);
-  expect(JSON.stringify(log.mock.calls)).not.toMatch(/Fire|oak/);
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/Fire|onlyFor/);
+});
+
+it('logs an id that is no company once, and nothing of the course', async () => {
+  const oak = await seedOrganisation(t.db);
+  const nobody = crypto.randomUUID();
+  const set: SampleCourses = [{ ...readyCourse('Fire'), onlyFor: [oak, nobody] }];
+  const stop = startReadyCourses(t.db, set, log, 20);
+  const warned = () => log.mock.calls.filter(([{ level }]) => level === 'warn');
+  try {
+    await vi.waitFor(() => expect(warned()).toHaveLength(1));
+    // Several more passes, without a second warning.
+    await new Promise((done) => setTimeout(done, 100));
+  } finally {
+    stop();
+  }
+  expect(warned()).toEqual([[expect.objectContaining({ organisationId: nobody })]]);
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/Fire|example\.org/);
 });
 
 it('goes on after a company that fails, and repairs that one on a later pass', async () => {

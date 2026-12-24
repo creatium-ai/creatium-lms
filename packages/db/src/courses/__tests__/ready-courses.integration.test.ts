@@ -110,6 +110,37 @@ it('lets only what the file names use the microphone and the camera', async () =
   await t.db.delete(libraryItems).where(like(libraryItems.contentUrl, `${url}/%`));
 });
 
+it('shares a library item only between links that are the same in every way', async () => {
+  const other = await seedActor(t.db, await seedOrganisation(t.db), 'author');
+  const url = 'https://example.org/one-address';
+  const video = item('video', 'Watch', url);
+  const coach = { ...item('coach', 'Talk', url), openIn: 'frame', mayRecord: true } as const;
+  const items: ReadyItem[] = [video, { ...video, openIn: 'frame' }, coach, { ...video }];
+  await addReadyCourses(t.db, other, [{ ...FIRST, modules: [{ title: 'One', items }] }]);
+
+  const { activity, openIn, mayRecord } = courseItems;
+  const linked = await t.db
+    .select({
+      item: { activity, openIn, mayRecord },
+      kept: {
+        activity: libraryItems.activity,
+        openIn: libraryItems.openIn,
+        mayRecord: libraryItems.mayRecord,
+      },
+      id: libraryItems.id,
+    })
+    .from(courseItems)
+    .innerJoin(libraryItems, eq(libraryItems.id, courseItems.libraryItemId))
+    .where(eq(courseItems.organisationId, other.organisationId))
+    .orderBy(asc(courseItems.position));
+  expect(linked).toHaveLength(4);
+  for (const { item: mine, kept } of linked) {
+    expect(kept).toEqual(mine);
+  }
+  expect(linked[3].id).toBe(linked[0].id);
+  expect(new Set(linked.map(({ id }) => id)).size).toBe(3);
+});
+
 it('leaves a renamed course alone, and brings a deleted one back', async () => {
   const { id } = await add();
   await t.db.update(courses).set({ title: 'Our fire drill' }).where(eq(courses.id, id));
