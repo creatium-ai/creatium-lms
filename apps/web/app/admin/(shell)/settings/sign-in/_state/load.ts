@@ -1,6 +1,7 @@
 import 'server-only';
 import type { GroupRoleMapping, Permission, Role, ScimToken } from '@open-lms/contracts';
-import type { ApiResult } from '../../../../../_api/admin-call';
+import { SignInSettings } from '@open-lms/contracts';
+import { callAdminApi, type ApiResult } from '../../../../../_api/admin-call';
 import { fetchGroupRoleMappings } from '../../../../../_api/group-role-mappings';
 import { fetchUnit } from '../../../../../_api/org-units';
 import { fetchScimTokens } from '../../../../../_api/scim-tokens';
@@ -32,6 +33,7 @@ export interface SyncView {
 /** What the screen shows. A part the person may not use is null, and is not read. */
 export interface SignInView {
   ways: SignInWays;
+  settings?: SignInSettings;
   mappings: MappingsView | null;
   sync: SyncView | null;
 }
@@ -79,12 +81,18 @@ async function loadSync(): Promise<SyncView> {
   };
 }
 
+async function readSettings() {
+  const result = await callAdminApi({ path: '/admin/sign-in-settings', shape: SignInSettings });
+  return result.ok && result.data.editable ? result.data : undefined;
+}
+
 /** The sign-in settings this person may use. The API decides again on every change. */
 export async function loadSignIn(permissions: readonly Permission[]): Promise<SignInView> {
-  const [ways, mappings, sync] = await Promise.all([
+  const [ways, mappings, sync, settings] = await Promise.all([
     fetchSignInWays(),
     permissions.includes(MAPPINGS) ? loadMappings(permissions) : null,
     permissions.includes(SYNC) ? loadSync() : null,
+    permissions.includes(SYNC) ? readSettings() : undefined,
   ]);
-  return { ways, mappings, sync };
+  return { ways, mappings, sync, ...(settings ? { settings } : {}) };
 }

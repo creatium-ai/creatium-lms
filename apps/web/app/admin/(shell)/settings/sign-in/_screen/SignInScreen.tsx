@@ -6,6 +6,7 @@ import { PageStack } from '../../../../_ui/parts';
 import { SettingsTabs } from '../../../../_ui/settings';
 import { INTRO } from '../_copy/screen';
 import type { SignInView } from '../_state/load';
+import { LoginOptions } from './LoginOptions';
 import { MappingsCard } from './MappingsCard';
 import { ProvidersCard } from './ProvidersCard';
 import * as S from './styles';
@@ -27,7 +28,11 @@ export function SignInScreen({ title, view }: SignInScreenProps): JSX.Element {
         description={INTRO}
       />
       <S.Cards>
-        <ProvidersCard ways={view.ways} />
+        {view.settings?.editable ? (
+          <LoginOptions key={view.settings.version} settings={view.settings} />
+        ) : (
+          <ProvidersCard ways={view.ways} />
+        )}
         {view.mappings ? <MappingsCard view={view.mappings} /> : null}
         {view.sync ? <SyncCard view={view.sync} /> : null}
       </S.Cards>

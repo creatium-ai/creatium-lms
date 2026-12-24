@@ -13,6 +13,7 @@ import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
+import { answerSignInSettings } from './sign-in-settings.ts';
 import { answerMcp } from './mcp.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
@@ -42,6 +43,7 @@ const NONCE = /~.*$/;
 type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 // Routes that live at one exact address.
 const FIXED_ROUTES = new Map<string, Handler>([
+  ['/admin/sign-in-settings', answerSignInSettings],
   ['/admin/mcp', answerMcp],
   ['/me/mcp-connection', answerMcp],
   ['/admin/overview', answerOverview],

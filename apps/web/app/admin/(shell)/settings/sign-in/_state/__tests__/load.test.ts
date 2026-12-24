@@ -7,10 +7,12 @@ import { loadSignIn } from '../load';
 const api = vi.hoisted(() => ({
   fetchGroupRoleMappings: vi.fn(),
   fetchScimTokens: vi.fn(),
+  callAdminApi: vi.fn(),
   fetchUnit: vi.fn(),
   scimAddress: vi.fn(),
   fetchSignInWays: vi.fn(),
 }));
+vi.mock('../../../../../../_api/admin-call', () => api);
 vi.mock('../../../../../../_api/group-role-mappings', () => api);
 vi.mock('../../../../../../_api/scim-tokens', () => api);
 vi.mock('../../../../../../_api/org-units', () => api);
@@ -27,6 +29,7 @@ beforeEach(() => {
   Object.values(api).forEach((mock) => mock.mockReset());
   api.fetchGroupRoleMappings.mockResolvedValue(list());
   api.fetchScimTokens.mockResolvedValue(list());
+  api.callAdminApi.mockResolvedValue({ ok: false });
   api.scimAddress.mockReturnValue(ADDRESS);
   api.fetchSignInWays.mockResolvedValue(WAYS);
 });
@@ -99,4 +102,16 @@ describe('when a read fails', () => {
       tokens: { kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } },
     });
   });
+});
+
+it('only loads editable settings for platform managers', async () => {
+  api.fetchGroupRoleMappings.mockResolvedValue(list());
+  api.fetchScimTokens.mockResolvedValue(list());
+  api.callAdminApi.mockClear();
+  await loadSignIn(['roles.manage']);
+  expect(api.callAdminApi).not.toHaveBeenCalled();
+  api.callAdminApi.mockResolvedValueOnce(ok({ editable: true }));
+  expect((await loadSignIn(BOTH)).settings).toEqual({ editable: true });
+  api.callAdminApi.mockResolvedValueOnce(ok({ editable: false }));
+  expect((await loadSignIn(BOTH)).settings).toBeUndefined();
 });
