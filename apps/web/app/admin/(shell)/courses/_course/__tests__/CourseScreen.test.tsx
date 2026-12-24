@@ -41,6 +41,8 @@ const SHOWN: CourseScreenProps = {
 };
 const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
+const showWith = (...objectives: string[]) =>
+  show({ view: { kind: 'course', course: aCourse({ objectives }) } });
 const TO_PUBLISH = PUBLISH_COPY.toPublish;
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
@@ -156,7 +158,7 @@ describe('the parts of the page', () => {
     show();
     expect(screen.queryByText(/After this course/)).toBeNull();
     cleanup();
-    show({ objectives: ['Answer a price objection', 'Close with a next step'] });
+    showWith('Answer a price objection', 'Close with a next step');
     const outcomes = within(screen.getByRole('region', { name: 'After this course, people can' }));
     expect(outcomes.getAllByRole('listitem').map((one) => one.textContent)).toEqual([
       'Answer a price objection',
@@ -166,7 +168,7 @@ describe('the parts of the page', () => {
   });
 
   it('opens the outcomes a phone leaves out, and closes them again', () => {
-    show({ objectives: ['One', 'Two', 'Three', 'Four'] });
+    showWith('One', 'Two', 'Three', 'Four');
     const left = () => document.querySelectorAll('li[data-more]').length;
     const press = (name: string) => fireEvent.click(screen.getByText(name));
     expect(left()).toBe(1);

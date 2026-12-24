@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
+import { coverColumns, type CoverRow } from './cover.js';
 import { dueOfEnrolment } from './due.js';
 import {
   beyond,
@@ -16,7 +17,7 @@ import { toPage, type Page } from './paging.js';
 const { attempts, courses, enrolments, users } = schema;
 
 export interface PersonCourse extends EnrolmentProgress {
-  course: { id: string; title: string; published: boolean };
+  course: CoverRow & { id: string; title: string; published: boolean };
 }
 
 export interface PersonCoursesRequest {
@@ -54,7 +55,12 @@ export async function listPersonCourses(
   const rows = await db
     .select({
       enrolment: enrolments,
-      course: { id: courses.id, title: courses.title, published: courses.published },
+      course: {
+        id: courses.id,
+        title: courses.title,
+        published: courses.published,
+        ...coverColumns,
+      },
       attempt: attempts,
       due: dueOfEnrolment,
       at: enrolledAtText,

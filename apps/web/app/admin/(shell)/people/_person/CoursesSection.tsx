@@ -70,7 +70,7 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
   const { title, state, share } = course;
   return (
     <CourseLine>
-      <CoursePicture course={{ title, thumbnailUrl: null }} />
+      <CoursePicture course={{ ...course, thumbnailUrl: null }} />
       <Name>
         {title}
         <Small>{STATE[state]}</Small>

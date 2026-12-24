@@ -69,6 +69,14 @@ describe('who did what to a course', () => {
     expect(await said(id)).toEqual([['course.updated', { changed: ['title', 'content'] }]]);
   });
 
+  it('names the objectives when a line changed, and not when they are sent again', async () => {
+    const id = await seeded({ objectives: ['Ask', 'Listen'] });
+    await updateCourse(t.db, author, id, { objectives: ['Ask', 'Listen'] });
+    expect(await said(id)).toEqual([]);
+    await updateCourse(t.db, author, id, { objectives: ['Listen', 'Ask'] });
+    expect(await said(id)).toEqual([['course.updated', { changed: ['objectives'] }]]);
+  });
+
   it('says nothing when a save changes nothing, or is refused', async () => {
     const id = await seeded({ title: 'Same' });
     await updateCourse(t.db, author, id, { title: 'Same', content: LINK_CONTENT });

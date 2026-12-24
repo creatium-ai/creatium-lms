@@ -129,13 +129,16 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
 const PICTURE_CACHE = 'private, no-store';
 
 /** Declares a learner route that answers a picture's own bytes. */
-export function learnerPicture(read: () => Promise<ApiResult<BrandPicture>>) {
-  return async function handler(request: Request): Promise<Response> {
+export function learnerPicture<P = object>(read: (params: P) => Promise<ApiResult<BrandPicture>>) {
+  return async function handler(
+    request: Request,
+    context: { params: Promise<P> },
+  ): Promise<Response> {
     if (!isSameOrigin(request)) {
       return refuse(403, 'forbidden');
     }
     try {
-      const result = await read();
+      const result = await read(await context.params);
       if (!result.ok) {
         return refuse(statusOf(result.failure), result.failure.code, result.failure.requestId);
       }

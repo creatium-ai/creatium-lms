@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveAiCoachPicture } from '../ai-coach.js';
 import { findBrandPicture, removeBrandPicture, saveBrandPicture } from '../brand.js';
+import { saveCoursePicture } from '../courses/cover.js';
 import { companyStorageBytes } from '../company-storage.js';
 import { addScormPackage } from '../courses/scorm/packages.js';
 import { deleteCourse } from '../courses/delete.js';
@@ -70,6 +71,21 @@ describe('all files of one company', () => {
     await expect(start(org, 1)).rejects.toMatchObject(tooMuch);
     await saveAiCoachPicture(t.db, actor, null);
     expect((await start(org, 40)).status).toBe('started');
+  });
+
+  it('counts the pictures of courses, with credit for the one that is replaced', async () => {
+    const actor = unnamed(org);
+    const course = await seedCourse(t.db, org);
+    const another = await seedCourse(t.db, org);
+    await seedScormPackage(t.db, org, course, { totalBytes: MiB - 50 });
+    await saveCoursePicture(t.db, actor, course, picture(30));
+    await saveCoursePicture(t.db, actor, another, picture(20));
+    await expect(saveCoursePicture(t.db, actor, course, picture(31))).rejects.toMatchObject(
+      tooMuch,
+    );
+    await saveCoursePicture(t.db, actor, course, picture(29));
+    await deleteCourse(t.db, actor, another);
+    await saveCoursePicture(t.db, actor, course, picture(50));
   });
 
   it('reserves a video once, releases a cancellation, expiry or course deletion and keeps the other company independent', async () => {

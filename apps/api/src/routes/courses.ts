@@ -75,9 +75,11 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
       const course = await createCourse(db(), actorOf(principal, requestId), {
         title: body.title,
         description: body.description || null,
+        objectives: body.objectives,
         category: body.category || null,
         content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
-        thumbnailUrl: body.thumbnailUrl ?? null,
+        thumbnailUrl: body.thumbnailUrl,
+        coverPhoto: body.coverPhoto,
       });
       if (!course) {
         throw noSuchTool();
