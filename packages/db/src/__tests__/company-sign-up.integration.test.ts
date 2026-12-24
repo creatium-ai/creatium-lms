@@ -79,6 +79,8 @@ it('creates one admin and a finished setup, leaving the first bootstrap admin al
   );
   expect(await checkCompanySignUp(t.db, { ...swap, id: resent.id }, callbacks.verify)).toEqual({
     email: 'first@example.test',
+    name: signUp.name,
+    slug: signUp.slug,
     known: true,
     guessed: false,
   });
@@ -281,7 +283,13 @@ it('trades a right code for the proof once, and the old code is gone everywhere'
 
   const both = await Promise.all([check(), check()]);
   expect(both.filter(Boolean)).toEqual([
-    { email: 'first@example.test', known: false, guessed: false },
+    {
+      email: 'first@example.test',
+      name: signUp.name,
+      slug: signUp.slug,
+      known: false,
+      guessed: false,
+    },
   ]);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
   const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
@@ -326,6 +334,8 @@ it('says that the email is known only for a right code, and makes nothing for th
   expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
   expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toEqual({
     email: 'first@example.test',
+    name: signUp.name,
+    slug: signUp.slug,
     known: true,
     guessed: false,
   });

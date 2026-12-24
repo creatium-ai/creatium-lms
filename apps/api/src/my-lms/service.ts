@@ -19,7 +19,8 @@ import { adminMfaRequired } from '../auth/settings.js';
 import { signInOf, type SignInMoment } from '../auth/signed-in-at.js';
 import { nameFrom } from '../company-sign-up/name.js';
 import { giveToNewCompany } from '../sample-courses/give.js';
-import { companiesFull, taken, type SignUp } from '../company-sign-up/service.js';
+import { companiesFull, taken } from '../company-sign-up/refusals.js';
+import { type SignUp } from '../company-sign-up/service.js';
 import { ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
@@ -91,6 +92,7 @@ export async function listMyLms(
   return {
     items: shown.map((lms) => ({ ...lms, open: lms.id === organisationId })),
     canCreate: await mayMake(db, making, principal, mine),
+    ...(accountsShareLms(process.env) ? {} : { oneEach: true as const }),
   };
 }
 

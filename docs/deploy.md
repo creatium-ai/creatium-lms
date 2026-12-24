@@ -1016,9 +1016,14 @@ leads to the first. The old address `/start` still works. Each six-digit code wo
 request that sent it. Asking for another code leaves earlier requests valid. Creating a company
 ends all other pending requests for that email.
 
-Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
-second account or company is made. The page looks the same for everyone until the right code is
-typed. A closed company's people get no email.
+Someone who already has an account gets a code too, and no second account is made. After they sign in,
+the company at the address they typed opens if they are in it. Otherwise it is made for them, when they
+may have another LMS: see [several LMSs with one account](#several-lmss-with-one-account). If they may
+not, the page says so, and the LMS they have stays one press away. Where each account has one LMS
+only, which is the default, they go to the LMS they have. An account that is in no LMS yet gets the
+company they typed as its first, unless a school, a company, Google or a directory signs it in. For everyone to make a company here, set
+`COMPANY_SHARED_ACCOUNTS=true` and `COMPANY_SIGN_UP_MORE=anyone`. The page looks the same for everyone
+until the right code is typed. A closed company's people get no email.
 
 The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with

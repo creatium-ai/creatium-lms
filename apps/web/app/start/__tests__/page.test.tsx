@@ -14,7 +14,9 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
+const kept = vi.hoisted(() => ({ set: vi.fn() }));
 vi.mock('next/headers', () => ({
+  cookies: async () => kept,
   headers: async () => new Headers({ 'x-forwarded-for': '192.0.2.1, 203.0.113.8' }),
 }));
 
@@ -60,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   send.mockReset();
+  kept.set.mockReset();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -127,7 +130,7 @@ describe('a company starting on its own', () => {
     const request = { name: 'Grove', slug: 'grove', email: EMAIL };
     expect((await sendCode({ ...request, password: TYPED })).ok).toBe(false);
     expect((await sendCode({ ...request, code: '123456' })).ok).toBe(false);
-    expect((await checkCode({ id: ID, code: '123456', password: TYPED })).ok).toBe(false);
+    expect((await checkCode({ id: ID, code: '123456', password: TYPED }, request)).ok).toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -206,8 +209,12 @@ describe('a company starting on its own', () => {
       send.mockResolvedValueOnce(Response.json({ existing: true, ...pass }));
       type('Code', '012345');
       await waitFor(() => expect(signIn.asked).toHaveLength(1));
-      // Their own first page: they may be a learner in the LMS they have.
-      expect(signIn.asked[0]?.fields).toEqual({ returnTo: '/sign-in', email: EMAIL, ...pass });
+      // The company they typed waits in a cookie that only the server reads.
+      const wanted = { name: 'River Mill', slug: 'river-mill-2', email: EMAIL };
+      const [, value, options] = kept.set.mock.lastCall as [string, string, object];
+      expect(JSON.parse(Buffer.from(value, 'base64url').toString())).toEqual(wanted);
+      expect(options).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/sign-up' });
+      expect(signIn.asked[0]?.fields).toEqual({ returnTo: '/sign-up/open', email: EMAIL, ...pass });
       expect(screen.getByText(/^You already have an account/)).toBeTruthy();
       expect(screen.queryByLabelText('New password')).toBeNull();
       expect(paths()).toEqual(['', '/check']);
