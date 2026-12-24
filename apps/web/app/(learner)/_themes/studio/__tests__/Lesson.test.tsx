@@ -76,7 +76,9 @@ describe('a lesson in the Room', () => {
 
   it('says when it was completed', async () => {
     await show(ITEMS.welcome, changed(outline(), done));
-    expect(screen.getByRole('status', { name: '' }).textContent).toMatch(/^Completed on /);
+    // The player has a status line of its own, empty here.
+    const said = screen.getAllByRole('status').map((line) => line.textContent);
+    expect(said).toContainEqual(expect.stringMatching(/^Completed on /));
   });
 
   it('is left by an arrow where the learner talks', async () => {
