@@ -49,6 +49,7 @@ main() {
   docker compose version >/dev/null 2>&1 || curl -fsSL https://get.docker.com | sh >/dev/null
 
   mkdir -p "$dir"
+  chmod 700 "$dir" # it holds the secrets
   cd "$dir"
   local file
   for file in deploy/one-click/docker-compose.yml deploy/compose/Caddyfile deploy/compose/https-proxy.sh; do
@@ -98,6 +99,7 @@ YAML
 
   put() {
     sed -i "/^$1=/d" .env
+    chmod 600 .env # some versions of sed give the new file the usual permissions
     printf '%s=%s\n' "$1" "$2" >>.env
   }
   if [[ ! -e secrets-made ]]; then

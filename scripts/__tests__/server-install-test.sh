@@ -76,5 +76,6 @@ grep -q 'Create your admin account' "$work/page" || fail "the page is not there"
 echo "== Only the proxy has ports on the server, and only root can read the secrets"
 open=$(docker ps --filter label=com.docker.compose.project=open-lms --format '{{.Ports}}' | grep -oE ':[0-9]+->' | sort -u | tr '\n' ' ')
 [ "$open" = ':443-> :80-> ' ] || fail "open ports: $open"
-[ "$(stat -c '%a %U' "$dir/.env")" = '600 root' ] || fail "others can read .env"
+secrets=$(stat -c '%a %U' "$dir" "$dir/.env" | tr '\n' ' ')
+[ "$secrets" = '700 root 600 root ' ] || fail "others can read the secrets: $secrets"
 echo "Server install test passed."
