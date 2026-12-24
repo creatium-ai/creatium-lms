@@ -100,6 +100,12 @@ describe('reading one company', () => {
     expect((await readMovedPage(t.db, org, 'videos')).rows).toEqual([]);
   });
 
+  it('reads dates the same way whatever style the database writes them in', async () => {
+    await t.db.execute(sql`set datestyle = 'German, DMY'`);
+    const copy = await copyOf(t.db, oak).finally(() => t.db.execute(sql`reset datestyle`));
+    expect(copy).toEqual(oakCopy);
+  });
+
   it('refuses a table that does not move, and a place that is none', async () => {
     await expect(readMovedPage(t.db, oak, 'scim_tokens')).rejects.toThrow('not a table that moves');
     await expect(readMovedPage(t.db, oak, 'users', ['a', 'b'])).rejects.toThrow('not a place');
