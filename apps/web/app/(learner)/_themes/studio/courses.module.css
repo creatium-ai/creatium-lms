@@ -18,6 +18,7 @@
 }
 
 .active h2 {
+  overflow-wrap: anywhere;
   margin-top: 1px;
   font-size: 17px;
   font-weight: 400;
@@ -144,6 +145,7 @@
 
 .listed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   min-width: 0;
 }
