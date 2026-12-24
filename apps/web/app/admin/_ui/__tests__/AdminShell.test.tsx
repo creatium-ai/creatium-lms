@@ -28,8 +28,8 @@ const COURSES = entry('courses', 'Courses', '/admin/courses');
 const CONNECTORS = entry('connectors', 'Connectors', '/admin/settings/connectors');
 const AUDIT = entry('audit', 'Audit log', '/admin/settings/audit-log');
 const SETTINGS: ShellEntry = {
-  ...entry('settings', 'Settings', CONNECTORS.path),
-  tabs: [CONNECTORS, AUDIT],
+  ...entry('settings', 'Settings', '/admin/settings'),
+  pages: [CONNECTORS, AUDIT],
 };
 
 const MANAGER: ShellData = {
@@ -116,6 +116,11 @@ describe('the menu', () => {
     expect([...current].map((link) => link.textContent)).toEqual(['Settings']);
   });
 
+  it('marks nothing on the own account, which opens from the picture', () => {
+    renderShell(IT_ADMIN, '/admin/settings/account');
+    expect(menu().querySelectorAll('[aria-current="page"]').length).toBe(0);
+  });
+
   it('marks nothing on an address no entry owns', () => {
     renderShell(MANAGER, '/admin/roles');
     expect(menu().querySelectorAll('[aria-current="page"]').length).toBe(0);
@@ -194,6 +199,7 @@ describe('on a phone', () => {
     ['/admin', 'Home'],
     ['/admin/people/42', 'People'],
     [AUDIT.path, 'Settings'],
+    ['/admin/settings/account', 'Your account'],
     ['/admin/nothing-here', 'Admin'],
   ])('the bar on %s says "%s"', (pathname, name) => {
     renderShell(IT_ADMIN, pathname);
@@ -204,7 +210,8 @@ describe('on a phone', () => {
     renderShell({ ...MANAGER, signOutPath: '/auth/sign-out' });
     await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
     const drawer = within(screen.getByRole('dialog'));
-    expect(drawer.getByText('Daniel Okafor')).toBeTruthy();
+    const account = drawer.getByRole('link', { name: /Daniel Okafor/ });
+    expect(account.getAttribute('href')).toBe('/admin/settings/account');
     const form = drawer.getByRole('button', { name: 'Sign out' }).closest('form');
     expect([form?.getAttribute('action'), form?.method]).toEqual(['/auth/sign-out', 'post']);
   });
@@ -223,11 +230,17 @@ describe('the account menu', () => {
     expect(screen.getByRole('button', { name: /Asha Rao/ })).toBeTruthy();
   });
 
-  it('shows the person, their email and their roles', async () => {
+  it('shows the person and their roles', async () => {
     renderShell(IT_ADMIN);
     await openAccountMenu(/Asha Rao/);
-    expect(screen.getByText('asha.rao@example.org')).toBeTruthy();
-    expect(screen.getByText('Roles: IT admin, Creator')).toBeTruthy();
+    expect(screen.getByText('IT admin, Creator')).toBeTruthy();
+  });
+
+  it('leads to their own account', async () => {
+    renderShell(MANAGER);
+    const list = await openAccountMenu(/Daniel Okafor/);
+    fireEvent.click(within(list).getByRole('menuitem', { name: 'Your account' }));
+    expect(navigation.push).toHaveBeenCalledWith('/admin/settings/account');
   });
 
   it('leads to the learner area', async () => {
@@ -255,9 +268,9 @@ describe('the account menu', () => {
     submit.mockRestore();
   });
 
-  it('shows no roles line for a person whose roles this build does not know', async () => {
+  it('shows the email of a person whose roles this build does not know', async () => {
     renderShell({ ...MANAGER, person: { ...MANAGER.person, roles: [] } });
     await openAccountMenu(/Daniel Okafor/);
-    expect(screen.queryByText(/^Roles:/)).toBeNull();
+    expect(screen.getByText('daniel.okafor@example.org')).toBeTruthy();
   });
 });

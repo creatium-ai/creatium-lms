@@ -1,13 +1,13 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { EmptyState, PageHeader } from '@open-lms/maker-ui';
+import { EmptyState } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX, type ReactNode } from 'react';
 import { ProblemCard } from '../../../../_list/ProblemCard';
 import type { ListProblem } from '../../../../_list/problem';
 import { AdminIcon } from '../../../../_ui/AdminIcon';
-import { Card, PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { Card } from '../../../../_ui/parts';
+import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import { Remove } from './Remove';
 import { SetUp } from './SetUp';
@@ -56,14 +56,10 @@ interface PageProps extends PartProps {
 }
 
 const Page = ({ entry, children }: PageProps): JSX.Element => (
-  <PageStack>
-    <PageHeader
-      tabs={<SettingsTabs current={entry.key} />}
-      title={entry.label}
-      description="Learners only see the apps you connect here. All of them only read."
-    />
+  <SettingsStack>
+    <SettingsPageTop entry={entry} />
     {children}
-  </PageStack>
+  </SettingsStack>
 );
 
 /** Which dialog is open, what the last one did, and where focus goes when it closes. */

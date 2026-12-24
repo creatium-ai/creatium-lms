@@ -1,8 +1,10 @@
 import type { AdminNeedsCode } from '@open-lms/contracts';
 import type { Me, MeResult } from '../../_api/me';
 import { canOpen, hasAdminAccess, sectionPathFor } from '../_menu/access';
+import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import {
   ADMIN_MENU,
+  ADMIN_SECTIONS,
   type AdminMenuEntry,
   type AdminMenuGroup,
   type AdminSectionKey,
@@ -39,7 +41,7 @@ export type PageDecision =
   | { kind: 'page_refused'; me: Me };
 
 export type SectionDecision =
-  { kind: 'go'; path: string } | { kind: 'state'; state: AdminState } | { kind: 'page_refused' };
+  { kind: 'open'; me: Me } | { kind: 'go'; path: string } | { kind: 'state'; state: AdminState };
 
 const state = (kind: AdminStateKind, requestId: string | null = null): ShellDecision => ({
   kind: 'state',
@@ -97,7 +99,10 @@ export function decidePage(
   return { kind: allowed ? 'allow' : 'page_refused', me: shell.me };
 }
 
-/** Where a section's own address leads: the shell's rule, then the first of its pages to open. */
+/**
+ * What a section's own address does, after the shell's rule: it lists the section's pages, or
+ * leads to the only one. A person who may open none is led to their own account.
+ */
 export function decideSection(
   result: MeResult,
   section: AdminSectionKey,
@@ -107,6 +112,8 @@ export function decideSection(
   if (shell.kind === 'state') {
     return shell;
   }
-  const path = sectionPathFor(shell.me, section, menu);
-  return path === null ? { kind: 'page_refused' } : { kind: 'go', path };
+  const path = sectionPathFor(shell.me, section, menu) ?? ACCOUNT_PATH;
+  return path === ADMIN_SECTIONS[section].path
+    ? { kind: 'open', me: shell.me }
+    : { kind: 'go', path };
 }

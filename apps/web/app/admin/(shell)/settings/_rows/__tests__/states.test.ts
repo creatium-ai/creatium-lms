@@ -1,0 +1,76 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
+import { fetchAiProviders } from '../../../../../_api/ai-provider';
+import { fetchConnectorApps } from '../../../../../_api/connector-apps';
+import { fetchLtiTools } from '../../../../../_api/lti-tools';
+import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
+import { fetchSetup } from '../../../../../_api/setup';
+import { rowStatesOf } from '../states';
+
+vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
+vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
+vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
+vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
+vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
+vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
+
+const READERS = {
+  general: fetchSetup,
+  ai: fetchAiProviders,
+  'ai-coach': readAiCoachToEdit,
+  connectors: fetchConnectorApps,
+  mcp: fetchMcpSettings,
+  'outside-tools': fetchLtiTools,
+};
+type Key = keyof typeof READERS;
+const KEYS = Object.keys(READERS) as Key[];
+const answers = (key: Key, answer: unknown) =>
+  vi.mocked(READERS[key]).mockResolvedValue(answer as never);
+const stateOf = (key: Key) => rowStatesOf([key])[key];
+const app = (clientId: string | null) => ({ clientId });
+
+beforeEach(() => vi.resetAllMocks());
+
+describe('how a settings page stands', () => {
+  it.each<[Key, unknown, string]>([
+    ['general', { name: 'North School' }, 'North School'],
+    ['ai', { status: 'ready', inUse: 'openai' }, 'OpenAI'],
+    ['ai', { status: 'ready', inUse: null }, 'Not set up'],
+    ['ai', { status: 'no_secrets_key', inUse: null }, 'Not set up'],
+    ['ai-coach', { isOn: true }, 'On'],
+    ['ai-coach', { isOn: false }, 'Off'],
+    ['connectors', { items: [app('one'), app(null), app('two')] }, '2 connected'],
+    ['connectors', { items: [app(null)] }, 'None'],
+    ['mcp', { serverEnabled: true, enabled: true }, 'On'],
+    ['mcp', { serverEnabled: true, enabled: false }, 'Off'],
+    ['mcp', { serverEnabled: false, enabled: true }, 'Off'],
+    ['outside-tools', { items: [] }, 'None'],
+    ['outside-tools', { items: [{}] }, '1 tool'],
+    ['outside-tools', { items: [{}, {}] }, '2 tools'],
+  ])('%s of %j is "%s"', async (key, data, expected) => {
+    answers(key, { ok: true, data });
+    expect(await stateOf(key)).toBe(expected);
+  });
+
+  it.each<[Key, string]>([
+    ['connectors', 'not_found'],
+    ['outside-tools', 'off'],
+  ])('%s is "Off" where this install has none', async (key, kind) => {
+    answers(key, { ok: false, kind });
+    expect(await stateOf(key)).toBe('Off');
+  });
+
+  it.each(KEYS)('%s says nothing when it could not be read', async (key) => {
+    answers(key, { ok: false, kind: 'unreadable' });
+    expect(await stateOf(key)).toBeNull();
+    vi.mocked(READERS[key]).mockRejectedValue(new Error('down'));
+    expect(await stateOf(key)).toBeNull();
+  });
+
+  it('reads only what was asked for, and nothing for a page without a state', () => {
+    answers('mcp', { ok: false, kind: 'unreadable' });
+    expect(Object.keys(rowStatesOf(['audit', 'mcp']))).toEqual(['mcp']);
+    expect(fetchSetup).not.toHaveBeenCalled();
+  });
+});

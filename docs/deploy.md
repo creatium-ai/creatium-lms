@@ -765,7 +765,7 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 ### Organisation setup
 
 Open `/admin/setup` in the web app to choose your logo and color, add a first course and
-invite people. Each step can be skipped. Change the company name later in Settings.
+invite people. Each step can be skipped. Change the company name later under **Settings → Company**.
 
 An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
@@ -965,7 +965,7 @@ Anyone can use **Start free** at `/start`. The first email contains a six-digit 
 Requesting a new code ends the old one. An address already in use gets a sign-in link
 instead. The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
-an emailed code, and can create a password later under **Settings → Your account**. With one they can
+an emailed code, and can create a password later under **Your account**, in the menu under their picture. With one they can
 use either. The page asks for a password after all when nobody could sign in by code: without our
 Keycloak image, `LMS_EMAIL_CODE` or mail settings on Keycloak. The API reads that from the header
 `X-LMS-Code-Sign-In` on Keycloak's sign-in page, so preserve it between the API and Keycloak.
@@ -1221,7 +1221,7 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
-4. **Choose what your organisation allows.** An admin opens **Settings → MCP** in the LMS. Once the
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under
    **Connection link**.
@@ -1565,7 +1565,7 @@ an install that requires it, including HTTP 403 after enrolment and 200 with a f
 ## Two-step sign-in for admins
 
 Nobody has to set up an authenticator app. **Each admin can turn on two-step sign-in for their own
-account** in the LMS, under **Settings → Your account**. The LMS asks them to sign in again first.
+account** in the LMS, under **Your account** in the menu under their picture. The LMS asks them to sign in again first.
 From then on Keycloak asks for a code from the app after their password and after an emailed code
 alike, and a forgotten password does not go around it. They can turn it off in the same place, again
 after a fresh sign-in. Each change sends them an email and is kept in the audit log.
@@ -1636,7 +1636,7 @@ says who is left to do by hand. Without it, assign the role yourself.
 
 Set `REQUIRE_ADMIN_MFA` to `false` in the same places, or remove it, and restart. New admins then no
 longer get `lms-admin`. **Admins you have already** are still asked by Keycloak. They can turn it off
-under **Settings → Your account**, which also takes that role off them. By hand, remove the role under
+under **Your account**, in the menu under their picture, which also takes that role off them. By hand, remove the role under
 **Role mapping**, and the authenticator under **Credentials**.
 
 ### Enrol an authenticator

@@ -13,8 +13,8 @@ const ENTRIES = entriesOf(ADMIN_MENU);
 const SERVED = /^(page|route|default)\.(tsx?|jsx?|mdx?)$/;
 const GUARDED_PAGE = /^export default adminPage\('([^']+)'/m;
 const GUARDED_NOT_FOUND = /^export default adminNotFoundPage\(\)/m;
-// A section's own address, which only leads on to one of the section's pages.
-const GUARDED_SECTION = /^export default adminSectionPage\('([^']+)'\);$/m;
+// A section's own address, which lists the section's pages.
+const GUARDED_SECTION = /^export default adminSectionPage\('([^']+)'/m;
 const GUARDED_SECTION_TITLE = /^export const generateMetadata = adminSectionTitle\('([^']+)'\);$/m;
 const GUARDED_DATA = /^export const GET = adminData\('([^']+)'/m;
 // A page below an entry's own may add its own name and rule; the key still has to match.

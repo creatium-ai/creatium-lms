@@ -2,8 +2,23 @@
 
 import { styled } from '@mui/material/styles';
 import { ShellAccount } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, MouseEventHandler } from 'react';
+import { ACCOUNT_PATH } from '../_menu/settings-entries';
+import { ShellLink } from './parts';
 import type { ShellPerson } from './shell-model';
+
+/** The person is the way to their own account. */
+const Person = styled(ShellLink)(({ theme }) => ({
+  flex: '1 1 auto',
+  minWidth: 0,
+  padding: theme.maker.space.xs,
+  margin: `0 0 0 -${theme.maker.space.xs}px`,
+  borderRadius: theme.maker.corner.controlSm,
+  color: 'inherit',
+  textDecoration: 'none',
+  '&:hover': { background: theme.maker.rail.tileHover },
+  '&:focus-visible': { outline: `2px solid ${theme.maker.scale.gold['400']}` },
+}));
 
 const SignOut = styled('button')(({ theme }) => {
   const { rail, corner, space, text, scale } = theme.maker;
@@ -22,19 +37,19 @@ const SignOut = styled('button')(({ theme }) => {
   };
 });
 
-/** Who is signed in, and the way out, in the phone menu. */
+/** Who is signed in, the way to their account, and the way out, in the phone menu. */
 export function DrawerAccount(props: {
   person: ShellPerson;
   signOutPath: string | null;
+  /** Closes the menu around the link. */
+  onLeave: MouseEventHandler<HTMLElement>;
 }): JSX.Element {
   const { person, signOutPath } = props;
   return (
     <>
-      <ShellAccount
-        name={person.name}
-        role={person.roles.join(', ') || undefined}
-        compact={false}
-      />
+      <Person href={ACCOUNT_PATH} onClick={props.onLeave}>
+        <ShellAccount name={person.name} role="Your account" compact={false} />
+      </Person>
       {signOutPath === null ? null : (
         <form action={signOutPath} method="post">
           <SignOut type="submit">Sign out</SignOut>
