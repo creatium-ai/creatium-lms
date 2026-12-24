@@ -101,7 +101,7 @@ export function PackageWindow({ opening, course, live }: OpenPackageProps): JSX.
   const [opened, setOpened] = useState(false);
   const { stop, begin } = course;
   const close = useCallback(async (note: CoverNote) => stop(note), [stop]);
-  useWatch({ opening, at: live.at, course, close });
+  useWatch({ opening, live, course, close });
   // For as long as this shows, as the browser reads it only once it has begun to follow the form.
   useNamedOrigin(opening.form !== null);
   const { attempt } = live.course;

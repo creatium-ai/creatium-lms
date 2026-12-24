@@ -38,8 +38,8 @@ const view = (changes: Partial<AnalyticsView> = {}): AnalyticsView => ({
   teamGone: false,
   ...changes,
 });
-const show = (changes: Partial<AnalyticsView> = {}) =>
-  renderInTheme(<AnalyticsScreen view={view(changes)} />);
+const show = (changes: Partial<AnalyticsView> = {}, everyone = true) =>
+  renderInTheme(<AnalyticsScreen view={view(changes)} everyone={everyone} />);
 const bars = () => within(screen.getByRole('list', { name: 'Courses' }));
 
 beforeEach(() => {
@@ -73,10 +73,20 @@ describe('the analytics page', () => {
   it('says what a figure counts to a screen reader, and on the card when pointed at', async () => {
     show();
     const card = screen.getByText('Completion rate').closest('div');
-    expect(card?.textContent).toContain('60 of 122 enrollments');
+    expect(card?.textContent).toContain('60 of 122 current enrollments');
     expect(screen.queryByRole('tooltip')).toBeNull();
     await userEvent.hover(screen.getByText('Completion rate'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 enrollments');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 current enrollments');
+  });
+
+  it('says once what the figures count, so that Enrolled and the total of the rate can differ', () => {
+    show();
+    expect(screen.getByText(/^Enrolled and Completed include/).textContent).toBe(
+      'Enrolled and Completed include enrollments removed since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
+    );
+    cleanup();
+    show({ figures: DOWN });
+    expect(screen.queryByText(/^Enrolled and Completed include/)).toBeNull();
   });
 
   it('leads to the whole list only when there is more than it shows', () => {
@@ -88,13 +98,13 @@ describe('the analytics page', () => {
     );
   });
 
-  it('shows a manager of some teams their figures and no courses', () => {
+  it('tells a manager of some teams whose numbers these are, with their courses', () => {
     const summary = aSummary({ covers: { units: [TEAM_ID] } });
-    show({ figures: { kind: 'figures', summary }, courses: null });
+    show({ figures: { kind: 'figures', summary } }, false);
     // As a fact, which a phone shows too.
     const whose = screen.getByText(/in the teams you manage/);
     expect(whose.closest('[data-fact]')).not.toBeNull();
-    expect(screen.queryByText('By course')).toBeNull();
+    expect(bars().getByRole('link')).toBeTruthy();
   });
 });
 
@@ -138,7 +148,7 @@ describe('the teams on the analytics page', () => {
     show({ teamGone: true });
     expect(screen.getByText(/That team is gone/)).toBeTruthy();
     cleanup();
-    renderInTheme(<AnalyticsScreen view={view()} exportFailed />);
+    renderInTheme(<AnalyticsScreen view={view()} everyone exportFailed />);
     expect(screen.getByText(/The file could not be made/)).toBeTruthy();
   });
 });

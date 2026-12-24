@@ -20,13 +20,16 @@ let support: string;
 async function enrolledIn(orgUnitId: string, title: string, completedAt: Date | null = null) {
   const { userId, courseId } = await seedEnrolment(w.db, w.org, { title });
   await w.db.insert(schema.orgUnitMembers).values({ organisationId: w.org, orgUnitId, userId });
+  const lastActiveAt = new Date(Date.now() - 60_000);
+  await w.db.insert(schema.learnerActivity).values({ organisationId: w.org, userId, lastActiveAt });
   if (completedAt) {
     await w.db.update(schema.enrolments).set({ completedAt }).where(byCourse(courseId));
   }
 }
 const byCourse = (courseId: string) => eq(schema.enrolments.courseId, courseId);
 
-// Sales has North below it; Support stands apart. One enrolment in each.
+// Sales has North below it; Support stands apart. In each, one
+// person is enrolled and has just learned.
 beforeAll(async () => {
   w = await openWorld();
   manager = await w.actor(['manager']);
@@ -75,6 +78,13 @@ describe('GET /progress/summary', () => {
     expect(summary.covers).toEqual({ units: [sales] });
     expect(summary.figures.enrolled).toBe(2);
     expect(summary.daily.at(-1)).toMatchObject({ enrolled: 2, completed: 1 });
+  });
+
+  it('counts the active learners of a manager’s unit, and nobody active in another', async () => {
+    const everyone = await summaryFor(manager);
+    expect(everyone.figures.activeLearners).toEqual({ last7Days: 3, last30Days: 3 });
+    const { figures } = await summaryFor(salesManager);
+    expect(figures.activeLearners).toEqual({ last7Days: 2, last30Days: 2 });
   });
 
   it('refuses a manager another unit, also after someone else has just read it', async () => {
