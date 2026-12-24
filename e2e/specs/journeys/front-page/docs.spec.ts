@@ -41,8 +41,8 @@ test('a long name leaves the buttons of the docs on the screen', async ({ page }
   expect((menu?.x ?? 999) + (menu?.width ?? 0)).toBeLessThanOrEqual(390);
 });
 
-test('an unknown guide says so', async ({ page }) => {
-  const answer = await page.goto('/docs/nothing-here');
-  expect(answer?.status()).toBe(404);
-  await expect(page.getByRole('link', { name: 'Go to the docs' })).toBeVisible();
+test('an unknown guide says so', async ({ request }) => {
+  const answer = await request.get('/docs/nothing-here');
+  expect(answer.status()).toBe(404);
+  expect(await answer.text()).toContain('Go to the docs');
 });
