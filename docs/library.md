@@ -68,10 +68,15 @@ are taking. The same goes the other way: a change you make in the course stays i
 
 ## Change or archive an item
 
-The Library page can't do this yet, but the API can. Both need the `courses.manage` permission.
+Open the menu on an item's card.
 
-- `PATCH /library-items/{id}` changes an item.
-- `POST /library-items/{id}/archive` puts it away. It is no longer offered, and courses that have
-  it keep it. `POST /library-items/{id}/restore` brings it back.
+- **Edit** changes its title, its description and what it opens.
+- **Archive** puts it away. It is no longer offered, and courses that have it keep it.
+
+To see what is archived, change **Available** next to the search to **Archived**. **Restore** in the menu there
+brings an item back. An uploaded video has no menu: it is changed as the course it is.
+
+The API does the same with `PATCH /library-items/{id}`, `POST /library-items/{id}/archive` and
+`POST /library-items/{id}/restore`. They need the `courses.manage` permission, as the page does.
 
 The audit log records each item that is added, changed, archived or restored.
