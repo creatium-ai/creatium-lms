@@ -13,7 +13,11 @@ export default {
   logging: { serverFunctions: false },
   transpilePackages: ['@open-lms/ui', '@open-lms/maker-ui'],
   // The text of the front page is read when it is asked for.
-  outputFileTracingIncludes: { '/': ['./app/_site/landing.html'] },
+  outputFileTracingIncludes: {
+    '/': ['./app/_site/landing.html'],
+    '/docs/[[...guide]]': ['./app/_site/docs/**/*.{md,html}'],
+    '/*.txt': ['./app/_site/docs/**/*.md'],
+  },
   // Links from before this page moved to the course it is about.
   redirects: async () => [
     {
