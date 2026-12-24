@@ -4,7 +4,9 @@ import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import { useCallback, useRef, useState, type JSX } from 'react';
 import { isTransient, launchPractice, type ClientFailure } from '../_client/learner-api';
-import { Actions, Lines, Panel, PanelTitle } from '../_course/CourseView.styles';
+import { Actions, Lines, Panel } from '../_course/CourseView.styles';
+import { LessonMark } from '../_course/LessonMark';
+import { useIsPlain } from '../_course/look';
 import type { PlayerProps } from '../_course/players';
 import type { LivePlayable, Playable } from '../_course/use-course';
 import { frameOrigin, type PracticeKind } from './messages';
@@ -67,14 +69,17 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
 }
 
 function Cover({ kind, course, start }: CoverProps): JSX.Element {
+  const isPlain = useIsPlain();
   const { title, start: first, again } = COPY[kind];
   const { status, begin } = start;
   return (
     <Panel>
-      <PanelTitle>{title}</PanelTitle>
+      <LessonMark course={course} plain={title} />
       <Lines>
         <p>It opens here on this page and may ask for your microphone and camera.</p>
-        {course.state === 'completed' ? null : <p>It counts as completed when the session ends.</p>}
+        {course.state === 'completed' ? null : (
+          <p data-more={!isPlain || undefined}>It counts as completed when the session ends.</p>
+        )}
       </Lines>
       <Actions>
         <Button

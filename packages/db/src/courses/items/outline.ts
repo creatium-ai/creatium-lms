@@ -15,6 +15,7 @@ import {
   type MyCourse,
   type MyCourseResult,
 } from '../my-course.js';
+import { videoBeforeOf, type VideoBefore } from '../video-before.js';
 
 const { attempts, courseItems, courseModules } = schema;
 
@@ -32,6 +33,7 @@ export interface MyItem {
   activity?: LinkActivityName;
   openIn?: LinkOpeningName;
   completion: LearnerCompletion;
+  video?: VideoBefore;
   state: LearnerState;
   attempt: AttemptState | null;
 }
@@ -71,6 +73,7 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   ...(item.activity === null ? {} : { activity: item.activity }),
   ...(item.openIn === 'tab' ? {} : { openIn: item.openIn }),
   completion: completionOf(item),
+  ...videoBeforeOf(item, attempt),
   state: stateOf(attempt),
   attempt: attemptStateOf(attempt),
 });
@@ -111,12 +114,12 @@ async function modulesOf(db: Database, course: MyCourse): Promise<MyModule[]> {
 
 // A course that was never divided is one module with one item, and both have the course's id.
 function asOneItem({ course, state, attempt }: MyCourse): MyModule[] {
-  const { id, title, description, kind, durationSeconds, linkHost, completion } = course;
+  const { id, title, description, kind, durationSeconds, linkHost, completion, video } = course;
   if (kind === null || completion === null) {
     return [];
   }
   const item = { id, title, description, kind, durationSeconds, linkHost, completion };
-  return [{ id, title: null, items: [{ ...item, state, attempt }] }];
+  return [{ id, title: null, items: [{ ...item, ...(video && { video }), state, attempt }] }];
 }
 
 /** What one of the person's courses is made of, and how far they are in each item. Only reads. */

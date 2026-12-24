@@ -9,6 +9,7 @@ import { sendFile } from './media.ts';
 import type { Session } from './sessions.ts';
 
 const CLIP = readFileSync(new URL('clip.webm', import.meta.url));
+const PREVIEW = /^\/me\/courses\/([\w-]+)\/video-preview$/;
 const ADDRESS = /^\/media\/videos\/([\w-]+)$/;
 
 interface Grant {
@@ -65,6 +66,27 @@ export function answerUploaded(req: IncomingMessage, res: ServerResponse, url: U
     res.end(
       JSON.stringify({ error: { code: 'playback_expired', message: 'mock', requestId: '' } }),
     );
+  }
+  return true;
+}
+
+/** Answers the file a still picture is drawn from. It starts nothing. False when it is not one. */
+export function answerPreview(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  session: Session | null,
+): boolean {
+  const courseId = PREVIEW.exec(url.pathname)?.[1];
+  if (courseId === undefined) {
+    return false;
+  }
+  const found = session?.enrolments.find(({ course }) => course.id === courseId);
+  if (found && !found.removed && found.course.published && fileOf(found) !== null) {
+    sendFile(req, res, CLIP, 'video/webm');
+  } else {
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { code: 'not_found', message: 'mock', requestId: '' } }));
   }
   return true;
 }

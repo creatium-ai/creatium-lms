@@ -16,6 +16,7 @@ import {
   NOT_FOUND,
   objectivesOf,
   stateOf,
+  videoBefore,
   type Answer,
 } from './learning.ts';
 import type { Session } from './sessions.ts';
@@ -38,6 +39,7 @@ function toItem(enrolment: MockEnrolment): MyItem {
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
     ...linkShown(content),
     completion,
+    ...videoBefore(enrolment),
     state: stateOf(enrolment),
     attempt: attemptOf(enrolment),
   };
