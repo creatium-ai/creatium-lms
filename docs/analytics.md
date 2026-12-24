@@ -6,8 +6,8 @@ by team and by course. It opens for anyone whose role has the `progress.read` pe
 ## Who sees what
 
 - **With `progress.read` across the organization:** everyone's numbers, and the list of courses.
-- **With `progress.read` over some teams only:** the numbers of those teams and the teams below
-  them. The list of courses is not shown, on the page or in the file.
+- **With `progress.read` over some teams only:** the same page and file, but only about the people in
+  those teams and the teams below them. A course shows when one of them is or was enrolled in it.
 
 The API decides this. A team outside someone's reach answers 404, as a team that does not exist does.
 
@@ -17,12 +17,15 @@ The API decides this. A team outside someone's reach answers 404, as a team that
 | --------------- | --------------------------------------------------------------------------------- |
 | Enrolled        | Enrollments made in the period, also those removed since.                         |
 | Completed       | Enrollments completed in the period, also those removed since.                    |
-| Completion rate | Of the enrollments that stand now, how many are completed. It has no period.      |
+| Completion rate | Of the current enrollments, how many are completed. It has no period.             |
 | Active learners | People who learned in the last 7 days when 7 days is chosen, else in the last 30. |
 
-An enrollment stands when it is not removed, its course is published and its person is not
-deactivated. The list of courses also has drafts, with the enrollments they keep, so its rows can add
-up to more than the completion rate counts.
+An enrollment is current when it is not removed, its course is published and its person is not
+deactivated. So **Enrolled** and the total beside the completion rate can differ: the first counts
+what happened in the period, whatever became of it, the second what is there now, whenever it began.
+The page says so in a line under the numbers, which a phone leaves out, and the file in its first
+column. Someone enrolled in two courses counts twice in both. The list of courses also has drafts,
+with the enrollments they keep, so its rows can add up to more than the completion rate counts.
 
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files

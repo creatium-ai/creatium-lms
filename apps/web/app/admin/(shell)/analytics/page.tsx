@@ -12,13 +12,11 @@ export const generateMetadata = adminTitle('analytics');
 
 export default adminPage('analytics', async ({ me }, props: PageProps | undefined) => {
   const params = (await props?.searchParams) ?? {};
-  const view = await loadAnalytics(
-    parseAnalyticsState(params),
-    me.permissions.includes('progress.read'),
-  );
+  const view = await loadAnalytics(parseAnalyticsState(params));
   return (
     <AnalyticsScreen
       view={view}
+      everyone={me.permissions.includes('progress.read')}
       refusedSearch={analyticsSearchRefused(params)}
       exportFailed={params.export === 'failed'}
     />

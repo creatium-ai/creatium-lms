@@ -18,7 +18,7 @@ const COURSES: AnalyticsState = { ...TEAMS, show: 'courses' };
 const listed = <T,>(state: AnalyticsState, rows: T[], next: string | null = null) =>
   ({ kind: 'rows', state, rows, next, recovered: false }) as const;
 
-function show(state: AnalyticsState, changes: Partial<AnalyticsView> = {}) {
+function show(state: AnalyticsState, changes: Partial<AnalyticsView> = {}, everyone = true) {
   const view: AnalyticsView = {
     state,
     figures: { kind: 'figures', summary: aSummary() },
@@ -27,7 +27,7 @@ function show(state: AnalyticsState, changes: Partial<AnalyticsView> = {}) {
     teamGone: false,
     ...changes,
   };
-  return renderInTheme(<AnalyticsScreen view={view} />);
+  return renderInTheme(<AnalyticsScreen view={view} everyone={everyone} />);
 }
 
 beforeEach(() => {
@@ -74,6 +74,15 @@ describe('the whole list of teams or courses', () => {
     );
   });
 
+  it('tells a manager of some teams when a course will show', () => {
+    const none = { courses: listed(COURSES, []) };
+    show(COURSES, none, false);
+    expect(screen.getByText(/once someone in your teams is enrolled/)).toBeTruthy();
+    cleanup();
+    show(COURSES, none);
+    expect(screen.getByText(/once someone adds them/)).toBeTruthy();
+  });
+
   it('leads back to the first page from past the end', () => {
     const state = { ...TEAMS, q: 'sal', after: 'end' };
     show(state, { teams: listed(state, []) });
@@ -109,9 +118,9 @@ it('keeps the focus on Next until the new rows are there', async () => {
     courses: null,
     teamGone: false,
   };
-  const { rerender } = renderInTheme(<AnalyticsScreen view={view} />);
+  const { rerender } = renderInTheme(<AnalyticsScreen view={view} everyone />);
   const next = screen.getByRole('button', { name: 'Next' });
   await userEvent.click(next);
-  rerender(<AnalyticsScreen view={view} />);
+  rerender(<AnalyticsScreen view={view} everyone />);
   expect(document.activeElement).toBe(next);
 });
