@@ -167,6 +167,10 @@
         },
         "REQUIRE_ADMIN_MFA": { "type": "string", "enum": ["", "true", "false"] },
         "COMPANY_ADDRESSES": { "enum": ["true", "false"] },
+        "MOVE_PAUSE_HOURS": {
+          "type": "string",
+          "pattern": "^([1-9]|[1-9][0-9]|1[0-5][0-9]|16[0-8])?$"
+        },
         "COMPANY_SIGN_UP": { "enum": ["true", "false"] },
         "COMPANY_SHARED_ACCOUNTS": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP_MORE": { "enum": ["", "admins", "anyone", "off"] },

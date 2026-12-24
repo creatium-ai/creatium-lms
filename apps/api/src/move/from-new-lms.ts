@@ -1,5 +1,8 @@
+import { type MoveKey } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { attemptCap } from '../invites/attempts.js';
+import { hashOf } from '../invites/link.js';
+import { movePauseHours } from './settings.js';
 
 const WINDOW_MS = 15 * 60_000;
 
@@ -10,6 +13,12 @@ export const fromNewLms = {
   cacheControl: 'no-store',
   errors: ['not_found', 'too_many_requests', 'company_closed'],
 } as const;
+
+/** The key a new LMS sent, as it is stored, with how long it works. */
+export const keyOf = ({ key }: { key: string }): MoveKey => ({
+  keyHash: hashOf(key),
+  pauseHours: movePauseHours(process.env),
+});
 
 export const noMove = () => new ApiError('not_found', 'This move has ended. Start it again.');
 

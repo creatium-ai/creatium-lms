@@ -8,7 +8,7 @@ import {
   type MovedFileName,
   type MovedFiles,
 } from './files.js';
-import { companyOfKey } from './key.js';
+import { companyOfKey, type MoveKey } from './key.js';
 import { readMovedPage, type MovedPage } from './read.js';
 
 // What the old LMS hands over. A key opens one company, and only that one: no request names it.
@@ -25,10 +25,10 @@ export interface MovedSize {
 
 async function whilePaused<Sent>(
   db: Database,
-  keyHash: string,
+  key: MoveKey,
   send: (organisationId: string) => Promise<Sent>,
 ): Promise<Sent | NotSent> {
-  const company = await companyOfKey(db, keyHash);
+  const company = await companyOfKey(db, key);
   if (!company) {
     return 'unknown';
   }
@@ -36,8 +36,8 @@ async function whilePaused<Sent>(
 }
 
 /** How much there is. The new LMS asks before the pause, to see that it has the room. */
-export async function sizeOfMove(db: Database, keyHash: string): Promise<MovedSize | undefined> {
-  const company = await companyOfKey(db, keyHash);
+export async function sizeOfMove(db: Database, key: MoveKey): Promise<MovedSize | undefined> {
+  const company = await companyOfKey(db, key);
   if (!company) {
     return undefined;
   }
@@ -47,22 +47,22 @@ export async function sizeOfMove(db: Database, keyHash: string): Promise<MovedSi
 
 export const sendMovedPage = (
   db: Database,
-  keyHash: string,
+  key: MoveKey,
   { table, after }: { table: string; after: readonly string[] | null },
 ): Promise<MovedPage | NotSent> =>
-  whilePaused(db, keyHash, (organisationId) => readMovedPage(db, organisationId, table, after));
+  whilePaused(db, key, (organisationId) => readMovedPage(db, organisationId, table, after));
 
 export const sendMovedFiles = (
   db: Database,
-  keyHash: string,
+  key: MoveKey,
   after: MovedFileName | null,
 ): Promise<MovedFiles | NotSent> =>
-  whilePaused(db, keyHash, (organisationId) => readMovedFiles(db, organisationId, after));
+  whilePaused(db, key, (organisationId) => readMovedFiles(db, organisationId, after));
 
 /** Where one file is. `undefined`: the company has none by that name. */
 export const sendMovedFile = (
   db: Database,
-  keyHash: string,
+  key: MoveKey,
   name: MovedFileName,
 ): Promise<MovedFile | undefined | NotSent> =>
-  whilePaused(db, keyHash, (organisationId) => findMovedFile(db, organisationId, name));
+  whilePaused(db, key, (organisationId) => findMovedFile(db, organisationId, name));
