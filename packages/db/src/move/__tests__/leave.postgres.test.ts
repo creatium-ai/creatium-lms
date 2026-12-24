@@ -61,7 +61,11 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     for (let i = 0; i < 20; i += 1) {
       const key = (await connect(await makeCode())) as string;
       const pause = () => pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
-      expect(await Promise.all([pause(), pause(), pause()])).toEqual(['paused', 'paused', 'paused']);
+      expect(await Promise.all([pause(), pause(), pause()])).toEqual([
+        'paused',
+        'paused',
+        'paused',
+      ]);
       await cancelMoveByKey(db, key, 'new-lms');
       expect(await closedAt()).toBeNull();
     }

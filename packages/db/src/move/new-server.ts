@@ -6,7 +6,14 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { byKey, byWorkingKey, companyOfKey, type MoveKey } from './key.js';
-import { endMove, goingOn, holdCompany, isPausedForMove, recordMove, type Move } from './move-out.js';
+import {
+  endMove,
+  goingOn,
+  holdCompany,
+  isPausedForMove,
+  recordMove,
+  type Move,
+} from './move-out.js';
 
 // What the new LMS may ask of the old one. It has no person here, only the code and then the key.
 
