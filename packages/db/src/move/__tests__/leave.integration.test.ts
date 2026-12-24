@@ -82,7 +82,7 @@ describe('the code', () => {
     expect(await connect(first)).toBeUndefined();
     const key = (await connect(second)) as string;
     await makeCode();
-    expect(await pauseForMove(t.db, key, REQUEST)).toBe('unknown');
+    expect(await pauseForMove(t.db, { keyHash: key, pauseHours: 12 }, REQUEST)).toBe('unknown');
     expect(await closedAt(oak)).toBeNull();
   });
 
@@ -96,20 +96,34 @@ describe('the code', () => {
   });
 });
 
+describe('what is on record', () => {
+  const canceled = async () =>
+    (await actions(oak)).filter((action) => action === 'move_canceled').length;
+
+  it('says that a move was canceled when a new code takes the place of a connected one', async () => {
+    await makeCode();
+    await makeCode();
+    expect(await canceled()).toBe(0);
+    await connected();
+    await makeCode();
+    expect(await canceled()).toBe(1);
+  });
+});
+
 describe('pausing and canceling', () => {
   it('closes only the company that moves, once, and opens it again', async () => {
     const key = await connected();
-    expect(await pauseForMove(t.db, key, REQUEST)).toBe('paused');
+    expect(await pauseForMove(t.db, { keyHash: key, pauseHours: 12 }, REQUEST)).toBe('paused');
     const since = await closedAt(oak);
     expect(since).toBeInstanceOf(Date);
-    expect(await pauseForMove(t.db, key, REQUEST)).toBe('paused');
+    expect(await pauseForMove(t.db, { keyHash: key, pauseHours: 12 }, REQUEST)).toBe('paused');
     expect(await closedAt(oak)).toEqual(since);
     expect(await closedAt(pine)).toBeNull();
 
     expect(await cancelMoveByKey(t.db, key, 'new-lms')).toBe('canceled');
     expect(await closedAt(oak)).toBeNull();
     expect(await cancelMoveByKey(t.db, key, 'new-lms')).toBe('unknown');
-    expect(await pauseForMove(t.db, key, REQUEST)).toBe('unknown');
+    expect(await pauseForMove(t.db, { keyHash: key, pauseHours: 12 }, REQUEST)).toBe('unknown');
     const told = ['move_code_made', 'move_connected', 'move_paused', 'move_canceled'];
     expect(await actions(oak)).toEqual(told);
   });
@@ -120,6 +134,6 @@ describe('pausing and canceling', () => {
     expect(await cancelMoveOut(t.db, admin, anyone)).toBe('canceled');
     expect(await cancelMoveOut(t.db, admin, anyone)).toBe('nothing');
     expect(await readMoveOut(t.db, oak)).toBeUndefined();
-    expect(await pauseForMove(t.db, key, REQUEST)).toBe('unknown');
+    expect(await pauseForMove(t.db, { keyHash: key, pauseHours: 12 }, REQUEST)).toBe('unknown');
   });
 });

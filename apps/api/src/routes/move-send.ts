@@ -23,7 +23,7 @@ import { type Request, type Response } from 'express';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { hashOf } from '../invites/link.js';
-import { fromNewLms, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
+import { fromNewLms, keyOf, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { sendMedia } from '../videos/send-media.js';
 import { storageUnavailable } from '../videos/storage-errors.js';
@@ -68,7 +68,7 @@ function registerRows(api: Api, db: () => Database, slowDown: SlowDown): void {
     response: MoveSize,
     handler: async ({ body, clientAddress }) => {
       slowDown(clientAddress);
-      const size = await sizeOfMove(db(), hashOf(body.key));
+      const size = await sizeOfMove(db(), keyOf(body));
       if (!size) {
         throw noMove();
       }
@@ -83,18 +83,18 @@ function registerRows(api: Api, db: () => Database, slowDown: SlowDown): void {
     errors,
     handler: async ({ body, clientAddress }) => {
       slowDown(clientAddress);
-      const { key, table, after } = body;
+      const { table, after } = body;
       if (!movedTableNames().includes(table)) {
         throw wrongPlace();
       }
-      return sentOr(await atPlace(() => sendMovedPage(db(), hashOf(key), { table, after })));
+      return sentOr(await atPlace(() => sendMovedPage(db(), keyOf(body), { table, after })));
     },
   });
 }
 
-async function fileOf(db: Database, { key, file }: MoveFileBody): Promise<MovedFile> {
-  const name = { path: '', ...file };
-  const found = sentOr(await sendMovedFile(db, hashOf(key), name));
+async function fileOf(db: Database, body: MoveFileBody): Promise<MovedFile> {
+  const name = { path: '', ...body.file };
+  const found = sentOr(await sendMovedFile(db, keyOf(body), name));
   if (!found) {
     throw new ApiError('not_found', 'The old LMS has no such file');
   }
@@ -110,7 +110,7 @@ function registerFiles(api: Api, db: () => Database, slowDown: SlowDown): void {
     errors,
     handler: async ({ body, clientAddress }) => {
       slowDown(clientAddress);
-      return sentOr(await sendMovedFiles(db(), hashOf(body.key), body.after));
+      return sentOr(await sendMovedFiles(db(), keyOf(body), body.after));
     },
   });
 }

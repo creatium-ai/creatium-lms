@@ -44,6 +44,23 @@ export async function isPausedForMove(tx: Transaction, organisationId: string): 
   return (await tx.$count(moves, paused)) > 0;
 }
 
+/** Holds the company before its move, like everywhere else, whether it is open or not. */
+export async function holdCompany(tx: Transaction, organisationId: string): Promise<void> {
+  await tx
+    .select({ id: organisations.id })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId))
+    .for('no key update');
+}
+
+/** For a move that no person of the company ended. */
+export const recordMoveGivenUp = (tx: Transaction, organisationId: string): Promise<void> =>
+  recordAudit(
+    tx,
+    { organisationId, id: null, requestId: null },
+    { action: 'organisation.move_canceled', targetId: organisationId, details: {} },
+  );
+
 /** Ends the move for the operator, who decides about the company themselves. */
 export async function giveUpMove(tx: Transaction, organisationId: string): Promise<void> {
   const ended = await tx
@@ -52,10 +69,6 @@ export async function giveUpMove(tx: Transaction, organisationId: string): Promi
     .where(and(eq(moves.organisationId, organisationId), goingOn))
     .returning({ id: moves.id });
   if (ended.length > 0) {
-    await recordAudit(
-      tx,
-      { organisationId, id: null, requestId: null },
-      { action: 'organisation.move_canceled', targetId: organisationId, details: {} },
-    );
+    await recordMoveGivenUp(tx, organisationId);
   }
 }

@@ -1094,6 +1094,13 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+### An LMS that moves to its own server
+
+This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
+changes in the middle. `MOVE_PAUSE_HOURS` on the API is the most hours that may take: a whole number
+from 1 to 168, and 12 when it is not set. After that the LMS opens again by itself and the move ends.
+With any other value the API does not start.
+
 ### Several LMSs with one account
 
 With sign-up on, one sign-in account can belong to several LMSs. This is off until you set
