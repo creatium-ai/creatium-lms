@@ -76,5 +76,6 @@ export const personFor = (from: Sender, item: ToSend): InvitedPerson => ({
   personId: item.personId,
   email: item.email,
   organisationId: from.organisationId,
+  ...(from.methods ? { methods: from.methods } : {}),
   secondStep: item.secondStep,
 });

@@ -32,7 +32,7 @@ function inviteProfile(email: string) {
 }
 
 export function emailInvite(call: AdminCall, settings: AccountSettings, person: InvitedPerson) {
-  if (!settings.inviteEmailCode || person.secondStep) {
+  if (!settings.inviteEmailCode || person.secondStep || person.methods?.emailCode === false) {
     return undefined;
   }
   return {
@@ -63,6 +63,7 @@ export async function emailReady(
 ): Promise<boolean> {
   return Boolean(
     settings.inviteEmailCode &&
+    person.methods?.emailCode !== false &&
     !person.secondStep &&
     account.verifiedLocalCandidate &&
     (await holdsRole(call, account.id, EMAIL_INVITE_ROLE)),

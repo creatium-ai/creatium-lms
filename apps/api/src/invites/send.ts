@@ -1,6 +1,7 @@
 import { INVITE_LIMITS, type MailOutcome } from '@open-lms/contracts';
 import { recordInviteMail, type Database } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
+import type { InvitePolicy } from '../auth/sign-in-policy.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
 import { ensureAccounts, ensureAccountWithin, personFor } from './account-step.js';
@@ -14,7 +15,7 @@ export interface InviteDeps {
 }
 
 /** Who the mails of one request are from. */
-export interface Sender {
+export interface Sender extends Pick<InvitePolicy, 'methods'> {
   organisationId: string;
   organisationName: string;
   inviterName?: string;
@@ -49,7 +50,12 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
       recipientEmail: email,
       inviteUrl: inviteUrl(setup.webOrigin, secret),
       expiresInDays: INVITE_LIMITS.expiryDays,
-      joining: { roles, secondStep, choosesPassword: setup.accounts.firstPassword !== undefined },
+      joining: {
+        roles,
+        secondStep,
+        choosesPassword:
+          setup.accounts.firstPassword !== undefined && from.methods?.password !== false,
+      },
     }),
   });
   await recordInviteMail(db, { inviteId, tokenHash: secret.hash }, result.outcome);

@@ -1,3 +1,4 @@
+import { effectiveAdminMfa } from '../auth/sign-in-policy.js';
 import {
   Person,
   PersonParams,
@@ -63,6 +64,7 @@ function registerRoles(api: Api, db: () => Database, setup: CodeSetup): void {
       const outcome = await giveRole(db(), actor, policy, params.id, params.role);
       const person = await shownPerson(db(), principal.organisationId, outcome);
       const signInCode = await signInCodeFor(setup, log, {
+        adminMfa: await effectiveAdminMfa(principal.organisationId),
         personId: person.id,
         email: person.email,
         role: params.role,

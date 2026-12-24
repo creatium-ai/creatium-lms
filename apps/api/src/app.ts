@@ -21,6 +21,7 @@ import { inviteSetup, type InviteSetup } from './invites/setup.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
+import { registerSignInSettings } from './routes/sign-in-settings.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
@@ -205,6 +206,7 @@ export function createApp(options: AppOptions = {}): Express {
   registerMeRoutes(api);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
+  registerSignInSettings(api);
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);

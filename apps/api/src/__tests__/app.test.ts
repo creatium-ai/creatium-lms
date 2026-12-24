@@ -279,6 +279,8 @@ describe('the routes', () => {
       'get /admin/setup': 'platform.manage',
       'put /admin/setup': 'platform.manage',
       'get /admin/mcp': 'platform.manage',
+      'get /admin/sign-in-settings': 'platform.manage',
+      'patch /admin/sign-in-settings': 'platform.manage',
       'get /admin/ai-provider': 'platform.manage',
       'put /admin/ai-provider/:provider': 'platform.manage',
       'delete /admin/ai-provider/:provider': 'platform.manage',

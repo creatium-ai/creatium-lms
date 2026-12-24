@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export * from './access.js';
 export * from './mcp-settings.js';
+export * from './sign-in-settings.js';
 export * from './api.js';
 export * from './courses/index.js';
 export * from './audit.js';

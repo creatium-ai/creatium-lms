@@ -70,7 +70,9 @@ async function waiting(
   if (!account) {
     return 'none';
   }
-  return (await hasWayIn(call, account)) || (await emailReady(call, settings, person, account))
+  return person.methods?.password === false ||
+    (await hasWayIn(call, account)) ||
+    (await emailReady(call, settings, person, account))
     ? 'ready'
     : account;
 }
@@ -83,7 +85,9 @@ async function setFirst(call: AdminCall, id: string, password: string): Promise<
 function firstPassword(giver: RoleGiver, settings: AccountSettings): FirstPassword {
   const { call, log } = giver;
   const find = (person: InvitedPerson) =>
-    logged(log, person, () => waiting(call, person, settings));
+    !person.methods?.password && person.methods?.emailCode === false
+      ? Promise.resolve('ready' as const)
+      : logged(log, person, () => waiting(call, person, settings));
   return {
     stateOf: async (person) => {
       const account = await find(person);
@@ -114,6 +118,9 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
   const giver: RoleGiver = { call, log, role: settings.adminRole };
   return {
     ensureFor: async (person) => {
+      if (person.methods?.password === false && !person.methods.emailCode) {
+        return;
+      }
       const found = await logged(log, person, () => ensure(giver, person, settings));
       if (person.secondStep) {
         await roleAtInvite(giver, person, found);
