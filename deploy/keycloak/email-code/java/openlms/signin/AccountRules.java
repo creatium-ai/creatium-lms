@@ -3,12 +3,12 @@ package openlms.signin;
 /**
  * Who may sign in with an emailed code or a sign-up pass, told from facts about their account.
  *
- * <p>An account without a password is let in only by the explicit mark. An invited person has no
- * password yet either, and neither does someone whom a school, a company or Google signs in: for
- * them the missing password must keep the code away.
+ * <p>An account without a password is let in only by the explicit mark, the
+ * one for invited people included. Someone whom a school, a company or Google signs in has no
+ * password either: for them the missing password must keep the code away.
  *
  * @param usable enabled, not locked, and kept here instead of in a directory
- * @param marked holds the "signs in by code" role itself, not through a group
+ * @param marked holds the "signs in by code" or "invited" role itself, not through a group
  * @param linked a school, a company or Google can sign this account in
  */
 record AccountRules(

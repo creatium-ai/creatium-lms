@@ -1658,7 +1658,9 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
   code only once that step is set up. The first time they sign in with their password. Otherwise anyone who reads
   the mailbox could set up that step and be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
 - **Accounts with a password here** get a code, and so do accounts the LMS made without one. The LMS marks
-  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. People
+  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. Someone who was invited
+  gets one too, also before they open their invite: until then their account has the role `lms-invited`. Not in
+  a company with [its own sign-in service](#give-each-sign-in-service-its-company), which alone says who may come in. People
   who sign in through a directory, a school, a company or Google get none either: closing the account there
   must be enough.
 - **To change their password or authenticator** people sign in again first. That code goes only to the
@@ -1670,10 +1672,11 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 Whoever can read a person's email can sign in as them, as with **Forgot password?**. Ask your admins to
 turn on [two-step sign-in](#two-step-sign-in-for-admins).
 
-**The role `lms-signs-in-by-code`** comes with a new install. On an older one the start script adds it, when
-[accounts made by an invite](#accounts-made-by-an-invite) are set up. It gives no rights in the LMS. Assign it to
-the account itself: through a group or another role it does not count. To stop someone's emailed codes, take
-it away and make sure they have a password.
+**The roles `lms-signs-in-by-code` and `lms-invited`** come with a new install. On an older one the start script
+adds them, when [accounts made by an invite](#accounts-made-by-an-invite) are set up. They give no rights in the
+LMS. Assign one to the account itself: through a group or another role it does not count. Keycloak puts the first
+in place of the second when an invited person's code is right. To stop someone's emailed codes, take
+both away and make sure they have a password.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
 Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and

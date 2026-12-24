@@ -6,8 +6,8 @@ public final class AccountRulesTest {
     for (int bits = 0; bits < 64; bits++) {
       check(new AccountRules(on(bits, 0), on(bits, 1), on(bits, 2), on(bits, 3), on(bits, 4), on(bits, 5)));
     }
-    AccountRules invited = new AccountRules(true, false, false, false, false, false);
-    assert !invited.mayUseCode() && !invited.mayUsePass() : "no password is not a mark";
+    AccountRules unmarked = new AccountRules(true, false, false, false, false, false);
+    assert !unmarked.mayUseCode() && !unmarked.mayUsePass() : "no password is not a mark";
     AccountRules signedUp = new AccountRules(true, false, true, false, false, false);
     assert signedUp.mayUseCode() && signedUp.mayUsePass();
     AccountRules linkedLater = new AccountRules(true, false, true, true, false, false);
