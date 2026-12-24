@@ -26,6 +26,7 @@ describe('with the front page on', () => {
   it.each([
     '/north-school',
     '/admin',
+    '/assets/unknown',
     '/sign-up',
     '/sign-in',
     '/learner',

@@ -30,6 +30,10 @@ function buttons(signUp: boolean) {
   };
 }
 
+/** "Let us run it" is true only where a company can sign up. */
+const withoutHosted = (html: string): string =>
+  html.replace(/<!--hosted-->[\s\S]*<!--\/hosted-->/, '');
+
 function values(brand: SiteBrand, signUp: boolean): Record<string, string> {
   const [light, lightText] = logo(brand.logoOnLight, brand.name);
   const [dark, darkText] = logo(brand.logoOnDark, brand.name);
@@ -99,7 +103,10 @@ export async function frontPage(): Promise<Response> {
   const brand = siteBrand();
   const [text, signUp] = await Promise.all([landing(), offersSignUp()]);
   const filled = values(brand, signUp);
-  const body = text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => filled[key] ?? '');
+  const body = (signUp ? text : withoutHosted(text)).replace(
+    /\{\{(\w+)\}\}/g,
+    (_, key: string) => filled[key] ?? '',
+  );
   const html = `<!doctype html>
 <html lang="en" data-base="${FILES}">
 <head>

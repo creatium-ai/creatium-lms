@@ -37,14 +37,16 @@ describe('the buttons', () => {
     const { html } = await show();
     expect(html.match(/href="\/sign-up"[^>]*>Sign up</g)).toHaveLength(4);
     expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(2);
+    expect(html).toContain('Let us run it');
   });
 
   it('offers only sign-in where it cannot', async () => {
     const { html } = await show(CLOSED);
     expect(html).not.toContain('Sign up');
     expect(html).not.toContain('/sign-up');
-    expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(4);
+    expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(3);
     expect(html).toContain('Install it yourself');
+    expect(html).not.toContain('Let us run it');
   });
 
   it('does not wait long for an API that does not answer', async () => {
@@ -63,6 +65,20 @@ describe('the buttons', () => {
     const { offersSignUp } = await import('../sign-up');
     expect([await offersSignUp(), await offersSignUp()]).toEqual([true, true]);
     expect(signUpStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps nobody waiting for a newer answer', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    signUpStatus.mockReset().mockResolvedValue(OPEN);
+    const { offersSignUp } = await import('../sign-up');
+    await offersSignUp();
+    await vi.advanceTimersByTimeAsync(60_000);
+    signUpStatus.mockReturnValue(new Promise(() => {}));
+    expect([await offersSignUp(), await offersSignUp()]).toEqual([true, true]);
+    expect(signUpStatus).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await offersSignUp()).toBe(false);
   });
 });
 
