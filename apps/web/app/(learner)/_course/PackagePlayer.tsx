@@ -4,6 +4,7 @@ import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
+import { LessonMark } from './LessonMark';
 import {
   CONTINUE_HERE,
   COVER_NOTE,
@@ -39,6 +40,7 @@ function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX
     <Stage>
       {note === null ? null : <CoverNoteText note={note} />}
       <CoverBox>
+        <LessonMark course={course} />
         <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={play.begin}>
           {note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state])}
         </Button>

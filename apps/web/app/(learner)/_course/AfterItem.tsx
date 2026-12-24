@@ -13,6 +13,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Step, StepsRow } from './AfterItem.styles';
 import { DoneBanner, Outcome } from './CourseView.styles';
+import { useIsPlain } from './look';
 import { doneIn, itemsOf, type Place } from './outline-model';
 
 interface AfterItemProps {
@@ -51,16 +52,23 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
 export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
   const { item, previous, next } = place;
   const { courseId } = outline;
+  const isPlain = useIsPlain();
+  const name = isPlain ? 'item' : 'lesson';
   if (previous === null && next === null) {
     return null;
   }
   return (
-    <StepsRow aria-label="Previous and next item" data-in-reach>
+    <StepsRow
+      aria-label="Previous and next item"
+      data-in-reach
+      data-done={item.state === 'completed'}
+    >
       {previous === null ? null : (
         <Step
           href={itemPath(courseId, previous.id)}
-          aria-label={`Previous item: ${previous.title}`}
+          aria-label={`Previous ${name}: ${previous.title}`}
           data-back
+          data-words={!isPlain || undefined}
         >
           <ChevronLeftIcon />
           <span>Previous</span>
@@ -69,11 +77,11 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
       {next === null ? null : (
         <Step
           href={itemPath(courseId, next.id)}
-          aria-label={`Next item: ${next.title}`}
-          data-main={item.state === 'completed'}
+          aria-label={`Next ${name}: ${next.title}`}
+          data-main={!isPlain || item.state === 'completed'}
         >
-          Next item
-          <ChevronRightIcon />
+          Next {name}
+          {isPlain ? <ChevronRightIcon /> : null}
         </Step>
       )}
     </StepsRow>

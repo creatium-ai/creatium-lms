@@ -1,6 +1,12 @@
 import { z } from 'zod';
-import { AttemptParams, Playback, PlaybackBody, VideoType } from '@open-lms/contracts';
-import { mediaFor, type Database } from '@open-lms/db';
+import {
+  AttemptParams,
+  CourseParams,
+  Playback,
+  PlaybackBody,
+  VideoType,
+} from '@open-lms/contracts';
+import { mediaFor, previewFor, type Database, type PreviewRequest } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { MEDIA_PATH, playbackFor } from '../videos/playback.js';
@@ -44,12 +50,53 @@ function registerRenewal(api: Api, { db, store }: VideoOptions): void {
   });
 }
 
-async function playable(db: Database, token: string): Promise<z.infer<typeof MediaAnswer>> {
+type MediaAnswer = z.infer<typeof MediaAnswer>;
+const PreviewAnswer = MediaAnswer.extend({ organisationId: z.string() });
+type PreviewAnswer = z.infer<typeof PreviewAnswer>;
+
+async function playable(db: Database, token: string): Promise<MediaAnswer> {
   const file = await mediaFor(db, token);
   if (!file) {
     throw new ApiError('playback_expired', 'This address no longer plays. Ask for a new one.');
   }
-  return file as z.infer<typeof MediaAnswer>;
+  return file as MediaAnswer;
+}
+
+async function preview(db: Database, asked: PreviewRequest): Promise<PreviewAnswer> {
+  const file = await previewFor(db, asked);
+  // One answer for every reason, so it tells nobody which courses there are.
+  if (!file) {
+    throw new ApiError('not_found', 'There is no video to show a picture of');
+  }
+  return { ...(file as MediaAnswer), organisationId: asked.organisationId };
+}
+
+function registerPreview(api: Api, { db, store }: VideoOptions): void {
+  /**
+   * The uploaded file of one of my courses, for the page to draw a still picture from before I
+   * start it. It is no launch: no attempt starts, and nothing counts as watched.
+   */
+  api.route({
+    method: 'get',
+    path: '/me/courses/:courseId/video-preview',
+    access: 'signed-in',
+    params: CourseParams,
+    response: PreviewAnswer,
+    statuses: [200, 206, 416],
+    sends: VideoType.options,
+    errors: ['not_found', 'storage_unavailable', 'too_many_requests'],
+    handler: ({ principal, params }) => {
+      store();
+      const { organisationId, id: userId } = principal;
+      return preview(db(), { organisationId, userId, ...params });
+    },
+    send: (file, req, res) => {
+      const { organisationId, userId } = file;
+      const { courseId } = CourseParams.parse(req.params);
+      const check = () => preview(db(), { organisationId, userId, courseId });
+      return sendMedia({ store: store(), file, check }, req, res);
+    },
+  });
 }
 
 function registerMedia(api: Api, { db, store }: VideoOptions): void {
@@ -79,4 +126,5 @@ function registerMedia(api: Api, { db, store }: VideoOptions): void {
 export function registerPlaybackRoutes(api: Api, options: VideoOptions): void {
   registerRenewal(api, options);
   registerMedia(api, options);
+  registerPreview(api, options);
 }

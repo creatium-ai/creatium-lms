@@ -61,7 +61,7 @@ test.describe('a course made of modules, at every size', () => {
     await expect.poll(fade).toBe(NO_FADE);
   });
 
-  test('on a phone on its side the list is beside the video, and turning keeps it playing', async ({
+  test('on a phone on its side the list is below the video, and turning keeps it playing', async ({
     page,
     signInAs,
   }) => {
@@ -69,7 +69,7 @@ test.describe('a course made of modules, at every size', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAs('modules-learner');
     await learner.open(path('onboarding', 2));
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.position()).toBeGreaterThan(0.5);
     const video = await learner.video.elementHandle();
     const boxes = async () => {
@@ -84,7 +84,7 @@ test.describe('a course made of modules, at every size', () => {
 
     await page.setViewportSize({ width: 844, height: 390 });
     const turned = await boxes();
-    expect(turned.list.x).toBeGreaterThanOrEqual(turned.player.x + turned.player.width);
+    expect(turned.list.y).toBeGreaterThanOrEqual(turned.player.y + turned.player.height);
     expect(await video?.evaluate((element) => element.isConnected)).toBe(true);
     await expectNoHorizontalOverflow(page);
   });

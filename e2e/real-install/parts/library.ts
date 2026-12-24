@@ -58,9 +58,9 @@ export async function finishFromLibrary(page: Page): Promise<void> {
   await learner.button('I have finished').click();
   await expect(learner.itemCompleted).toBeVisible(COUNTS_WITHIN);
   await learner.next.click();
-  await learner.button('Start the video').click();
+  await learner.button('Play video').click();
   await learner.main
-    .locator('video')
+    .locator('video[controls]')
     .evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined));
   // The last item: the page says it of the whole course.
   await expect(learner.outline).toContainText('2 of 2 done', COUNTS_WITHIN);

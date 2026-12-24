@@ -7,7 +7,8 @@ export const HOME_COPY = {
   results: 'How learning is going',
   seeAll: 'See all',
   coursesEmptyTitle: 'No courses yet',
-  coursesEmptyBody: 'Add a course from a link, a video or a package, and it shows here.',
+  coursesEmptyBody: (takesPackages: boolean): string =>
+    `Add a course from ${takesPackages ? 'a link, a video or a package' : 'a link or a video'}, and it shows here.`,
   resultsEmptyBody: 'Courses show here once someone adds them.',
   coursesFailedTitle: 'Courses could not be shown',
   coursesFailedBody: 'Open Courses to try again.',
