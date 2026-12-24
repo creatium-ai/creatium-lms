@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
 import { countText, LIST_COPY, NEW_COURSE, OWN_COPY } from '../_copy/courses';
+import { DELETE_COPY } from '../_copy/delete';
 import { LIBRARY_PATH } from '../_library/library-state';
 import { AREAS, type Area, type AreaName } from './areas';
 import { CourseGrid } from './CourseGrid';
@@ -92,22 +93,47 @@ interface CourseListProps {
   view: CoursesView;
   area: Area;
   refusedSearch: boolean;
+  deleted: boolean;
 }
 
-/** The address dropped a refused value or a stale page: shows the address that was used. */
-function useUsedAddress({ recovered, state }: CoursesView, refused: boolean, base: string): void {
+/**
+ * The address dropped a refused value or a stale page, or says what was just done: shows the
+ * address of the list itself.
+ */
+function useUsedAddress({ recovered, state }: CoursesView, wrong: boolean, base: string): void {
   useEffect(() => {
-    if (recovered || refused) {
+    if (recovered || wrong) {
       window.history.replaceState(null, '', listHref(state, base));
     }
-  }, [recovered, refused, state, base]);
+  }, [recovered, wrong, state, base]);
 }
 
-function CourseList({ view, area, refusedSearch }: CourseListProps): JSX.Element {
+interface ListNoticesProps {
+  recovered: boolean;
+  refusedSearch: boolean;
+  deleted: boolean;
+}
+
+/** What was just done, and why the list is not the one the address asked for. */
+function ListNotices({ recovered, refusedSearch, deleted }: ListNoticesProps): JSX.Element {
+  return (
+    <>
+      {deleted ? (
+        <Notice tone="info" role="status">
+          {DELETE_COPY.done}
+        </Notice>
+      ) : null}
+      {recovered ? <Notice tone="info">{LIST_COPY.recovered}</Notice> : null}
+      {refusedSearch ? <Notice tone="warning">{LIST_COPY.refusedSearch}</Notice> : null}
+    </>
+  );
+}
+
+function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
   const { base, hrefOf } = area;
   const { pending, go } = useListNavigation(view.state, base);
   const { courses, paged } = useFocusAfterPaging(view.state.after);
-  useUsedAddress(view, refusedSearch, base);
+  useUsedAddress(view, refusedSearch || deleted, base);
   const onPage = (after: string | null) => {
     paged.current = true;
     go((asked) => ({ ...asked, after }), 'push');
@@ -120,8 +146,7 @@ function CourseList({ view, area, refusedSearch }: CourseListProps): JSX.Element
         categories={view.categories}
         hasTypes={area.hasTypes}
       />
-      {view.recovered ? <Notice tone="info">{LIST_COPY.recovered}</Notice> : null}
-      {refusedSearch ? <Notice tone="warning">{LIST_COPY.refusedSearch}</Notice> : null}
+      <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />
       {view.sections ? (
         <CourseSections
           sections={view.sections}
@@ -155,6 +180,8 @@ export interface CoursesScreenProps {
   view: ListView;
   area?: AreaName;
   refusedSearch?: boolean;
+  /** The course the person came from was just deleted. */
+  deleted?: boolean;
 }
 
 /** The courses page: its heading and the way to add one, then the list or why there is none. */
@@ -162,6 +189,7 @@ export function CoursesScreen({
   view,
   area: name = 'library',
   refusedSearch = false,
+  deleted = false,
 }: CoursesScreenProps): JSX.Element {
   const area = AREAS[name];
   return (
@@ -177,7 +205,7 @@ export function CoursesScreen({
       {view.kind === 'problem' ? (
         <CoursesProblem problem={view.problem} base={area.base} />
       ) : (
-        <CourseList view={view} area={area} refusedSearch={refusedSearch} />
+        <CourseList {...{ view, area, refusedSearch, deleted }} />
       )}
     </PageStack>
   );

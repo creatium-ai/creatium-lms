@@ -266,6 +266,15 @@ function change(call: Call, course: Course): Answer {
   return ok(counted(call.token, Object.assign(course, next)));
 }
 
+/** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
+function deleteCourse({ state }: Call, { id }: Course): Answer {
+  if (state.enrolments.some((row) => row.courseId === id)) {
+    return failure('conflict');
+  }
+  state.courses = state.courses.filter((course) => course.id !== id);
+  return ok({ id });
+}
+
 function setPublished({ token }: Call, course: Course, published: boolean): Answer {
   return published && !canOpen(token, course)
     ? failure('conflict')
@@ -496,6 +505,12 @@ const ROUTES: readonly Route[] = [
     pattern: at(ONE),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => change(call, course)),
+  },
+  {
+    method: 'DELETE',
+    pattern: at(ONE),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => deleteCourse(call, course)),
   },
   {
     method: 'GET',

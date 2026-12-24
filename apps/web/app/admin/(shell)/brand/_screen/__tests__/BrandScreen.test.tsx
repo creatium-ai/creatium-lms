@@ -17,7 +17,7 @@ vi.mock('../actions', () => ({
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 
 const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
-const NONE: BrandView = { look: null, theme: null, ...PICTURELESS };
+const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const THEMES = [
   { id: 'paper', name: 'Paper', picture: '/standard.webp' },
   { id: 'studio', name: 'Room', picture: '/room.webp' },
