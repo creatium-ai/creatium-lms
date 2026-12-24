@@ -177,7 +177,7 @@ describe('a picture of the person’s own', () => {
 });
 
 describe('a file that is still being read', () => {
-  it('is forgotten when a photo is chosen meanwhile', async () => {
+  it('turns on the tile, and is forgotten when a photo is chosen meanwhile', async () => {
     let answer: (picture: typeof PICTURE) => void = () => undefined;
     vi.mocked(shrink).mockReturnValueOnce(
       new Promise((resolve) => {
@@ -186,12 +186,18 @@ describe('a file that is still being read', () => {
     );
     const { container } = showOpen();
     const state = () => container.querySelector('output')?.textContent;
+    const upload = screen.getByRole('button', { name: C.uploadLabel });
+    const turns = () => upload.querySelector('[data-spinner-ring]') !== null;
+    expect(turns()).toBe(false);
     fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
       target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
     });
     expect(state()).toBe('reading');
+    expect(upload.getAttribute('aria-busy')).toBe('true');
+    expect(turns()).toBe(true);
     fireEvent.click(radios()[1] as HTMLInputElement);
     expect(state()).toBe('idle');
+    expect(turns()).toBe(false);
     await act(async () => answer(PICTURE));
     expect(onUpload).not.toHaveBeenCalled();
     expect(onPhoto).toHaveBeenCalledOnce();

@@ -12,6 +12,8 @@ const WIDE = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 const LOW_WINDOWS = [
   { width: 1366, height: 650 },
+  { width: 1366, height: 600 },
+  { width: 1280, height: 680 },
   { width: 1280, height: 640 },
   { width: 1280, height: 600 },
 ];
