@@ -43,7 +43,7 @@ export function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
       void show(unit);
     }
   }, onClose);
-  const { name, check, field } = useName('', change.clear);
+  const { name, check, field } = useName('', change);
   const submit = (): void => {
     if (check()) {
       void change.run({ kind: 'create', name, unitKind: kind, parentId: parent?.id ?? null });

@@ -1,5 +1,5 @@
 export const START = {
-  title: 'Start free',
+  title: 'Sign up',
   lead: 'Your company’s LMS, ready in minutes',
   name: 'Company name',
   nameExample: 'Your company',

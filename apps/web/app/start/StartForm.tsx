@@ -4,6 +4,7 @@ import { InvitePasswordBody } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
 import type { EntryBrand } from '../admin/_entry/BrandName';
+import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { EntryPage } from '../admin/_entry/EntryPage';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
@@ -13,9 +14,6 @@ import { Email } from './start-styles';
 import { Code, Details, Password } from './steps';
 import { useBack } from './useBack';
 import { useSignUp, type SignUpForm } from './useSignUp';
-
-/** Sends each person to their own first page. Someone with an account may be no admin. */
-const ROOT = '/';
 
 export interface StartFormProps {
   brand: EntryBrand;
@@ -128,7 +126,8 @@ export function StartForm(props: StartFormProps): JSX.Element {
           signInPath={signInPath}
           email={form.email.trim()}
           signInPass={form.created.signInPass}
-          returnTo={form.created.existing ? ROOT : ADMIN_HOME}
+          // It sends each person to their own home: someone with an account may be no admin.
+          returnTo={form.created.existing ? SITE_SIGN_IN_PATH : ADMIN_HOME}
           label={PASSWORD.open}
         />
       ) : (
