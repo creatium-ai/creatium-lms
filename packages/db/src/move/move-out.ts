@@ -1,0 +1,61 @@
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { recordAudit, type Transaction } from '../audit.js';
+import { type PeopleActor } from '../people/types.js';
+import { companyMoves as moves, organisations } from '../schema.js';
+
+export type Move = typeof moves.$inferSelect;
+type MoveAction = 'move_code_made' | 'move_connected' | 'move_paused' | 'move_canceled';
+
+export const goingOn = isNull(moves.canceledAt);
+
+/** Everything a move does is on record under the admin who made its code. */
+export const recordMove = (
+  tx: Transaction,
+  actor: PeopleActor,
+  action: MoveAction,
+): Promise<void> =>
+  recordAudit(tx, actor, {
+    action: `organisation.${action}`,
+    targetId: actor.organisationId,
+    details: {},
+  });
+
+/** Ends the move, and opens the company again if it was this move that closed it. */
+export async function endMove(tx: Transaction, move: Move): Promise<void> {
+  await tx
+    .update(moves)
+    .set({ canceledAt: sql`clock_timestamp()` })
+    .where(eq(moves.id, move.id));
+  await tx
+    .update(organisations)
+    .set({ closedAt: null })
+    .where(
+      and(
+        eq(organisations.id, move.organisationId),
+        // In the database: a date here has no microseconds, so it would never be the same.
+        sql`${organisations.closedAt} = (select paused_at from company_moves where id = ${move.id})`,
+      ),
+    );
+}
+
+/** Whether a move that is still going on has closed the company. The caller holds the company. */
+export async function isPausedForMove(tx: Transaction, organisationId: string): Promise<boolean> {
+  const paused = and(eq(moves.organisationId, organisationId), goingOn, isNotNull(moves.pausedAt));
+  return (await tx.$count(moves, paused)) > 0;
+}
+
+/** Ends the move for the operator, who decides about the company themselves. */
+export async function giveUpMove(tx: Transaction, organisationId: string): Promise<void> {
+  const ended = await tx
+    .update(moves)
+    .set({ canceledAt: sql`clock_timestamp()` })
+    .where(and(eq(moves.organisationId, organisationId), goingOn))
+    .returning({ id: moves.id });
+  if (ended.length > 0) {
+    await recordAudit(
+      tx,
+      { organisationId, id: null, requestId: null },
+      { action: 'organisation.move_canceled', targetId: organisationId, details: {} },
+    );
+  }
+}

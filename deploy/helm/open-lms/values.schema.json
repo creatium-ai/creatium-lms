@@ -226,12 +226,11 @@
         ]
       },
       "then": {
-        "required": ["SMTP_HOST", "SMTP_PORT", "MAIL_FROM", "LMS_WEB_URL"],
+        "required": ["SMTP_HOST", "SMTP_PORT", "MAIL_FROM"],
         "properties": {
           "SMTP_HOST": { "minLength": 1 },
           "SMTP_PORT": { "minLength": 1 },
-          "MAIL_FROM": { "minLength": 1 },
-          "LMS_WEB_URL": { "minLength": 1 }
+          "MAIL_FROM": { "minLength": 1 }
         }
       }
     },

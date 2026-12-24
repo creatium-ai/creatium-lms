@@ -11,7 +11,7 @@ import { Fold } from '../_parts/Fold';
 import { ListEnd } from '../_parts/ListEnd';
 import { Quiet } from '../_tree/styles';
 import { PersonRow } from './PersonRow';
-import { ManagersCard, People } from './styles';
+import { LineCard, People } from './styles';
 
 interface ManagersSectionProps {
   unit: OrgUnit;
@@ -28,7 +28,7 @@ export function ManagersSection({ unit, first, linked }: ManagersSectionProps): 
   const { items, hasMore, problem } = holders;
   const list = useRef<HTMLUListElement>(null);
   return (
-    <ManagersCard aria-label={MANAGERS_COPY.title}>
+    <LineCard aria-label={MANAGERS_COPY.title}>
       <Fold
         title={MANAGERS_COPY.title}
         line={problem ? undefined : managersLine(items.map(personName), hasMore)}
@@ -52,6 +52,6 @@ export function ManagersSection({ unit, first, linked }: ManagersSectionProps): 
           <VisuallyHidden>{MANAGERS_COPY.changeWhat}</VisuallyHidden>
         </ActionLink>
       </Fold>
-    </ManagersCard>
+    </LineCard>
   );
 }
