@@ -1,12 +1,17 @@
 import type { Setup } from '@open-lms/contracts';
 
-const STEPS = ['brand', 'content', 'people'] as const;
-const NEW_LMS_STEPS = ['company', ...STEPS] as const;
-export type Step = (typeof NEW_LMS_STEPS)[number];
+const STEPS = ['company', 'brand', 'content', 'email', 'people'] as const;
+export type Step = (typeof STEPS)[number];
 export type Screen = Step | 'ready';
 
-/** Someone who makes one more LMS names it first. Who signed up has done that already. */
-export const stepsOf = (isNew: boolean): readonly Step[] => (isNew ? NEW_LMS_STEPS : STEPS);
+/**
+ * Someone who makes one more LMS names it first; who signed up has done that already. Email is
+ * asked for only where the one company of an install may set it up, so never for one more LMS.
+ */
+export const stepsFor = (isNew: boolean, ownMail = false): readonly Step[] => {
+  const asked: Partial<Record<Step, boolean>> = { company: isNew, email: ownMail && !isNew };
+  return STEPS.filter((step) => asked[step] ?? true);
+};
 
 /** How the company starts: with the sample, or by making its own course once setup is done. */
 export const STARTS = ['sample', 'create'] as const;
@@ -64,11 +69,11 @@ function addressOf(step: Screen, { start, course }: Kept): string {
   return `/admin/setup?${query}`;
 }
 
-export function screenFrom(address: Address, saved: Setup): Screen {
-  const screens: readonly Screen[] = [...stepsOf(newLmsIn(address) !== undefined), 'ready'];
+export function screenFrom(address: Address, saved: Setup, steps: readonly Step[]): Screen {
+  const screens: readonly Screen[] = [...steps, 'ready'];
   const asked = screens.find((screen) => screen === only(address, 'step'));
   const early = asked === 'ready' && saved.completedAt === null;
-  return asked === undefined || early ? STEPS[0] : asked;
+  return asked === undefined || early ? 'brand' : asked;
 }
 
 // As on New course, moving within setup must not read the page again.

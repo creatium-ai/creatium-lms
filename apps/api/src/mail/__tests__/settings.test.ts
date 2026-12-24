@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mailSettings } from '../settings.js';
+import { checkedSmtpSettings, mailSettings } from '../settings.js';
 
 const FULL = {
   SMTP_HOST: 'smtp.example.com',
@@ -11,6 +11,39 @@ const FULL = {
 };
 const without = (...names: (keyof typeof FULL)[]) =>
   Object.fromEntries(Object.entries(FULL).filter(([name]) => !names.includes(name as never)));
+
+describe('saved mail settings', () => {
+  const valid = { host: 'smtp.example.com', port: 587, secure: false, from: 'mail@example.com' };
+
+  it('accepts a relay or a login and keeps spaces in the password', () => {
+    expect(checkedSmtpSettings(valid)).toEqual(valid);
+    const password = ` ${crypto.randomUUID()} `;
+    expect(checkedSmtpSettings({ ...valid, user: ' mailer ', password })).toEqual({
+      ...valid,
+      user: 'mailer',
+      password,
+    });
+  });
+
+  it.each([
+    [{ host: 'smtp://private.invalid:25' }, 'host', /host|server/i],
+    [{ port: 0 }, 'port', /port/i],
+    [{ port: 65536 }, 'port', /port/i],
+    [{ port: 25.1 }, 'port', /port/i],
+    [{ from: 'private.invalid' }, 'fromAddress', /sender|address/i],
+    [
+      { from: 'Name <private@example.com>\r\nBcc: x@example.com' },
+      'fromAddress',
+      /sender|address/i,
+    ],
+    [{ password: 'private' }, 'password', /user.*password/i],
+    [{ user: 'private', password: '' }, 'password', /user.*password/i],
+  ] as const)('refuses %j without repeating a value', (changes, field, why) => {
+    const check = () => checkedSmtpSettings({ ...valid, ...changes });
+    expect(check).toThrow(expect.objectContaining({ field, message: expect.stringMatching(why) }));
+    expect(check).not.toThrow(/private|SMTP_|MAIL_FROM/i);
+  });
+});
 
 describe('mailSettings', () => {
   it('is not set up when no mail setting is given, which is a way to run', () => {

@@ -69,7 +69,7 @@ config:
   # Left out, the API gets the web app's address: webUrl above, or the first ingress.web host.
   # SCORM_MAX_DATA_MB: '10' # Most data one attempt at a SCORM course may keep, 1 to 100.
   # SCIM_BASE_URL: https://lms.example.com/scim/v2 # Where a directory syncs accounts. See docs/scim.md.
-  # SMTP_HOST: smtp.example.org # With SMTP_PORT, MAIL_FROM and LMS_WEB_URL, turns invite emails on.
+  # SMTP_HOST: smtp.example.org # With SMTP_PORT and MAIL_FROM, turns invite emails on.
   # SMTP_PORT: '587' # Quoted. 465 uses TLS from the first byte, other ports upgrade with STARTTLS.
   # SMTP_USER: lms-mailer # Optional login. Its password goes in the API Secret, never here.
   # SMTP_SECURE: 'false' # Optional. 'true' or 'false' overrides what the port says.

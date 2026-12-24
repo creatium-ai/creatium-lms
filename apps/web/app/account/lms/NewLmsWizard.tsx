@@ -9,7 +9,7 @@ import type { EntryBrand } from '../../admin/_entry/BrandName';
 import { AdminTheme } from '../../admin/_look/AdminTheme';
 import { CompanyStep } from '../../admin/setup/CompanyStep';
 import { Page } from '../../admin/setup/setup-styles';
-import { stepsOf } from '../../admin/setup/steps';
+import { stepsFor } from '../../admin/setup/steps';
 import { COPY, PROBLEMS, type Problem } from './copy';
 import { useNewLms, type NewLms } from './use-new-lms';
 
@@ -57,7 +57,7 @@ export function NewLmsWizard({ product, host, standard, ...who }: NewLmsWizardPr
           logo={null}
           look={STANDARD_LOOK}
           picture={standard}
-          steps={stepsOf(true)}
+          steps={stepsFor(true)}
           busyLabel={COPY.creating}
           problem={problem && !IN_A_FIELD.includes(problem) ? PROBLEMS[problem] : null}
           name={{

@@ -6,6 +6,7 @@ import { renderInTheme } from '../../../../test/render';
 import { loadMe, type MeResult } from '../../../_api/me';
 import { loadBrand } from '../../../_api/brand';
 import { fetchMailStatus } from '../../../_api/invites';
+import { loadMailSettings } from '../../../_api/mail';
 import { fetchSetup } from '../../../_api/setup';
 import Setup, { generateMetadata } from '../page';
 import { DONE, FRESH, PLAIN } from './kit';
@@ -18,6 +19,7 @@ vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../../_api/invites', () => ({ fetchMailStatus: vi.fn() }));
+vi.mock('../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../actions', () => ({
   saveSetup: vi.fn(),
   finishSetup: vi.fn(),
@@ -32,6 +34,7 @@ beforeEach(() => {
   vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
   vi.mocked(loadBrand).mockResolvedValue(PLAIN);
   vi.mocked(fetchMailStatus).mockResolvedValue({ ok: false, kind: 'forbidden' });
+  vi.mocked(loadMailSettings).mockResolvedValue({ ok: false, kind: 'forbidden' });
 });
 afterEach(cleanup);
 
@@ -118,4 +121,17 @@ it('focuses Ready when the server revalidates setup with a new version after sav
   navigation.search = '?step=ready';
   rerender(await Setup());
   expect(screen.getByRole('heading', { name: 'Your LMS is ready' })).toBe(document.activeElement);
+});
+
+it.each([
+  [{ source: 'none' }, 4],
+  [{ source: 'saved' }, 4],
+  [{ source: 'server' }, 3],
+  // What cannot be saved is not asked for.
+  [{ source: 'none', needsKey: true }, 3],
+] as const)('with email settings %o setup has %d steps', async (data, count) => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  vi.mocked(loadMailSettings).mockResolvedValue({ ok: true, data });
+  renderInTheme(await Setup());
+  expect(screen.getByRole('list', { name: 'Setup steps' }).children).toHaveLength(count);
 });

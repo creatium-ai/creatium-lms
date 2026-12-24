@@ -7,18 +7,8 @@ import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-gr
 import { LTI_DETAILS, LTI_TARGETS, type LtiAuditDetails } from './audit-lti.js';
 import { COURSE_DETAILS, COURSE_TARGETS, type CourseAudit } from './audit-courses.js';
 import { type ImportCounts, importCounts } from './audit-people.js';
-import {
-  mapping,
-  mappingUpdate,
-  oneOf,
-  role,
-  roleName,
-  type MappingDetails,
-  type MappingUpdate,
-  type RoleDetails,
-  type UnitRoleDetails,
-  unitRole,
-} from './audit-roles.js';
+import { mailDetails, type MailDetails } from './audit-mail-settings.js';
+import * as roles from './audit-roles.js';
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
 import { LIBRARY_DETAILS, LIBRARY_TARGETS, type LibraryAudit } from './audit-library.js';
@@ -40,12 +30,13 @@ export { type AuditActor, type ScimActor };
 export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
 
+const { mapping, mappingUpdate, oneOf, role, roleName, unitRole } = roles;
 const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
 
-// Names of fields and ids of things, never their values: an email or a token has no place to go.
-// The one exception is the name of a deleted course, learning path, unit or group.
+// Normally only field names and ids. Deletions can retain names, and mail changes record
+// the server and public sender address. Credentials never belong in audit details.
 export interface AuditDetails
   extends
     AiCoachAudit,
@@ -62,12 +53,14 @@ export interface AuditDetails
     UnitAuditDetails,
     VideoDetails {
   'context_policy.updated': ContextPolicyChange;
+  'mail_settings.saved': MailDetails;
+  'mail_settings.removed': MailDetails;
   'mcp.settings_updated': { changed: (typeof schema.MCP_FIELDS)[number][] };
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
-  'group_role_mapping.created': MappingDetails;
-  'group_role_mapping.updated': MappingUpdate;
-  'group_role_mapping.deleted': MappingDetails;
+  'group_role_mapping.created': roles.MappingDetails;
+  'group_role_mapping.updated': roles.MappingUpdate;
+  'group_role_mapping.deleted': roles.MappingDetails;
   'person.removed': Record<string, never>;
   'person.restored': Record<string, never>;
   'person.created': Record<string, never>;
@@ -75,11 +68,11 @@ export interface AuditDetails
   'person.updated': { changed: PersonField[] };
   'person.deactivated': Record<string, never>;
   'person.reactivated': { status: (typeof REACTIVATED_AS)[number] };
-  'role.given': RoleDetails;
-  'role.removed': RoleDetails;
+  'role.given': roles.RoleDetails;
+  'role.removed': roles.RoleDetails;
   // Readers take `role.given` as a role across the organisation.
-  'unit.role_given': UnitRoleDetails;
-  'unit.role_removed': UnitRoleDetails;
+  'unit.role_given': roles.UnitRoleDetails;
+  'unit.role_removed': roles.UnitRoleDetails;
 }
 export type AuditAction = keyof AuditDetails;
 
@@ -97,6 +90,8 @@ const none = (): Record<string, never> => ({});
 // Details are rebuilt from the fields named here, so nothing else a caller passes is stored.
 const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A] } = {
   'context_policy.updated': contextPolicyChange,
+  'mail_settings.saved': mailDetails,
+  'mail_settings.removed': mailDetails,
   'mcp.settings_updated': fieldsOf(schema.MCP_FIELDS),
   'scim_token.created': none,
   'scim_token.revoked': none,
@@ -133,6 +128,8 @@ const MAPPING = 'group_role_mapping';
 const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
+  'mail_settings.saved': 'organisation',
+  'mail_settings.removed': 'organisation',
   'mcp.settings_updated': 'organisation',
   'scim_token.created': 'scim_token',
   'scim_token.revoked': 'scim_token',
