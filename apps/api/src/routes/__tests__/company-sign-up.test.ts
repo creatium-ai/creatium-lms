@@ -25,6 +25,9 @@ import {
   SETTINGS,
   tokenAnswer,
 } from '../../sign-in-accounts/__tests__/fake-http.js';
+import { giveToEveryCompany } from '../../sample-courses/give.js';
+import { loadSampleCourses, type SampleCourses } from '../../sample-courses/settings.js';
+import { readyCourse } from '../../sample-courses/__tests__/ready-course.js';
 import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const START = '/company-sign-up';
@@ -72,11 +75,12 @@ beforeEach(() => {
   };
 });
 
-function server(send: Mailer = mailer) {
+function server(send: Mailer = mailer, sampleCourses?: SampleCourses) {
   return createApp({
     db: t.db,
     logger: createLogger({ service: 'test', destination: logs.stream }),
     invites: { mailer: send, accounts, webOrigin: 'https://learn.example.test' },
+    sampleCourses,
   });
 }
 
@@ -432,4 +436,52 @@ it('applies the configured company cap before any account is made', async () => 
   ]);
   expect(await companies()).toEqual([]);
   expect(chosen).toHaveLength(0);
+});
+
+const coursesOf = (organisationId: string) =>
+  t.db.select().from(schema.courses).where(eq(schema.courses.organisationId, organisationId));
+
+it('gives a new company the ready courses before the first sign-in', async () => {
+  const app = server(mailer, [readyCourse('Fire'), readyCourse('Water')]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(made.readyCourses).toHaveLength(2);
+  expect((await coursesOf(made.id)).map(({ title }) => title).sort()).toEqual(['Fire', 'Water']);
+  const others = await t.db.select().from(schema.courses);
+  expect(others.every(({ organisationId }) => organisationId === made.id)).toBe(true);
+});
+
+it.each([
+  ['the address it took', () => company.slug],
+  ['another company', () => crypto.randomUUID()],
+])('gives a new company no course that names %s', async (_what, named) => {
+  const others = { ...readyCourse('Water'), onlyFor: [named()] };
+  const app = server(mailer, [readyCourse('Fire'), others]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect((await coursesOf(made.id)).map(({ title }) => title)).toEqual(['Fire']);
+});
+
+it('completes the sign-up when the courses cannot be added, and they are added later', async () => {
+  const app = server(mailer, [readyCourse('Fire'), readyCourse('')]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(await coursesOf(made.id)).toEqual([]);
+  expect(logs.lines()).toContainEqual(
+    expect.objectContaining({
+      msg: expect.stringContaining('ready-made content'),
+      organisationId: made.id,
+    }),
+  );
+  await giveToEveryCompany(t.db, [readyCourse('Fire')], () => undefined);
+  expect(await coursesOf(made.id)).toMatchObject([{ title: 'Fire' }]);
+});
+
+it('adds nothing at sign-up when the file cannot be used', async () => {
+  const env = { LMS_SAMPLE_COURSE_FILE: 'no-such-file.json' };
+  const app = server(mailer, await loadSampleCourses(env, () => undefined));
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(made.readyCourses).toEqual([]);
+  expect(await coursesOf(made.id)).toEqual([]);
 });

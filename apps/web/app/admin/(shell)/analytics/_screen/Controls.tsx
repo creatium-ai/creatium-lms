@@ -1,7 +1,9 @@
 'use client';
 
 import { Button, RemoteSearchSelect, SegmentedTabs } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
+import { pageLms } from '../../../../_lms/page-lms';
+import { LMS_PARAM } from '../../../../_lms/page-param';
 import type { ListNavigation } from '../../../_list/navigation';
 import { EXPORT_PATH, periodOf, type AnalyticsState } from './address';
 import * as C from './copy';
@@ -51,9 +53,12 @@ export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JS
 
 // A form, so the browser itself saves the file and the page stays as it is.
 function ExportForm({ days, team }: Pick<AnalyticsState, 'days' | 'team'>): JSX.Element {
+  const [lms, setLms] = useState<string | null>(null);
+  useEffect(() => setLms(pageLms()), []);
   return (
     <form action={EXPORT_PATH} method="get">
       <input type="hidden" name="days" value={days} />
+      {lms === null ? null : <input type="hidden" name={LMS_PARAM} value={lms} />}
       {team === null ? null : <input type="hidden" name="team" value={team} />}
       <Button type="submit" variant="secondary">
         {C.EXPORT}

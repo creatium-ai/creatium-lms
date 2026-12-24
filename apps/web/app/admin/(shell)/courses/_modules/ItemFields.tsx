@@ -4,6 +4,8 @@ import { MAX_ITEM_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contrac
 import { RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { DoneFields, UrlField } from '../_form/CourseFields';
+import { LINK_COPY } from '../_form/link-shown';
+import { LinkFields } from '../_form/LinkFields';
 import { fieldId } from '../_form/useCourseForm';
 import type { DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
@@ -77,9 +79,10 @@ export function ItemFields(props: ItemFieldsProps): JSX.Element {
       <KindField {...props} />
       {what === 'package' ? null : (
         <>
-          <UrlField {...fields} />
+          <UrlField {...fields} linkHint={LINK_COPY.urlHint} takesEmbed />
+          {what === 'link' ? <LinkFields {...fields} /> : null}
           <NameFields {...props} />
-          <DoneFields {...fields} />
+          <DoneFields {...fields} isFramed={values.openIn === 'frame'} />
         </>
       )}
     </>

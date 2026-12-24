@@ -87,7 +87,7 @@ export function shellData(me: Me, options: ShellOptions): ShellData {
   // Two of the roles share a name.
   const roles = [...new Set(me.roles.map((role) => ROLE_LABELS[role]))];
   return {
-    person: { name: nameOf(me), email: me.email, roles },
+    person: { name: nameOf(me), email: me.email, roles, manyLms: me.manyLms },
     groups: toGroups(menuFor(me, menu)),
     signOutPath,
     initialLayout,

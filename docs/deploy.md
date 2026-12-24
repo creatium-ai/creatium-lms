@@ -798,11 +798,12 @@ when you leave it out. A change raises the version and keeps the first completio
 Repeating the current answers changes nothing. If the API returns
 `409`, read the latest answers before saving again.
 
-### Your own sample courses
+### Ready-made courses for every company
 
-"Try a sample course" in setup adds one small built-in course. To offer your own instead, write them
-in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With Compose, also
-mount the file into the API container. The Helm chart has no setting for it yet.
+"Try a sample course" in setup adds one small built-in course. To give every company one or more
+courses of your own instead, write them in a JSON file and give the API its path in
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
+has no setting for it yet.
 
 ```json
 {
@@ -830,14 +831,51 @@ mount the file into the API container. The Helm chart has no setting for it yet.
 }
 ```
 
-- `type` is `link`, `video` or `assessment`. Each one is added as a link for now: it opens in a new
-  tab, and is done when the learner says so. Only `https` addresses are taken.
-- `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
+- `type` is `link`, `video`, `assessment`, `coach`, `roleplay` or `simulation`, and is the
+  label people see. Each one is a link, and is done when the learner says so. Only `https` addresses
+  are taken.
+- An item opens in a new tab. With `"openIn": "frame"` it plays inside the course page. Not every site
+  allows that, so try it first.
+- A `coach`, `roleplay` or `simulation` with `"openIn": "frame"` also needs `"mayRecord": true` to use
+  the microphone, the camera and the screen. Give it only to a site you trust. No other type can have it.
+- `description`, `category` and `objectives` can be left out. A course has at most 8 objectives.
 - Give each course a title of its own, and at most 20 courses.
-- All courses are added at once, published, and each link is also put in the Library. Setup then
-  offers to open the first course. Choosing it again adds nothing twice.
-- A course that is there already is not changed when the file changes. A new title in the file makes
-  a new course.
+- `onlyFor` is a list of company ids, such as `["0b7c1d52-6f0e-4a35-9c1b-2d8e4f6a7b90"]`: the course is
+  only for those companies. Left out, it is for every company. Other companies are never told that the
+  course exists. See "Courses for some companies only" below.
+- One course is enough. All courses for a company are added at once, published, and each link is also
+  put in the Library. Admins see them in **Courses**. Nobody is enrolled.
+- "Try a sample course" in setup opens the course, or the first one when there are several.
+
+**Each company gets each course once.** A new company has its courses when its first admin signs in.
+Companies that already exist get theirs in the background after the API starts, so there is no command
+to run. Every 15 minutes the API looks for a company that was missed, for example after an error,
+which the log shows. Several API servers can do this at once. A closed company gets them
+after it opens again, and the organisation of the sample data gets none.
+
+After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
+
+After a change to the file, start the API again. A course added to the file goes to every company it is
+for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
+is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
+with another title it counts as a new course, and every company gets it again.
+
+**Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
+an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
+at all, and the log says where it is. To find the id of the company with the address `north-school`:
+
+```bash
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file "${COMPOSE_ENV_FILE:-.env}")
+"${compose[@]}" exec postgres psql -U lms -d lms -c \
+  "SELECT id, name, slug FROM organisations WHERE slug = 'north-school'"
+```
+
+Leave out the `WHERE` part to see every company. Check the name before you copy the id. A company has
+to exist before a course can name it. When the API starts, it logs a warning with each id that is no
+company's.
+
+A company that got one of these courses from setup in an earlier version counts as having had it. If an
+admin deleted it, it does not come back.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.
@@ -972,7 +1010,8 @@ Existing startup checks for malformed or incomplete mail settings still apply.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
-Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
+Anyone can use **Start free** at `/start`. **Sign up** on the admin sign-in page leads there
+too. The first email contains a six-digit code.
 Requesting a new code ends the old one. An address already in use gets a sign-in link
 instead. The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
@@ -1030,6 +1069,130 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
+
+### Several LMSs with one account
+
+With sign-up on, one sign-in account can belong to several LMSs. This is off until you set
+`COMPANY_SHARED_ACCOUNTS=true` on the API. [Turn it on](#turn-on-several-lmss-with-one-account) in the
+order below. A person who has more than one LMS, or may make one, then finds **My LMSs** in the
+account menu. Everyone else sees no change.
+
+**New LMS** asks for a name, an address, a logo and a main color. The person becomes its admin, and
+no code is sent, because their sign-in has proven the email.
+
+| Setting                           | Default  | Effect                                                                                                |
+| --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `COMPANY_SHARED_ACCOUNTS`         | `false`  | Whether one account can be in several LMSs at all. Any value other than `true` is off.                |
+| `COMPANY_SIGN_UP_MORE`            | `admins` | Who may make another LMS: `admins` of one they have, `anyone` with an account, or `off`.              |
+| `COMPANY_SIGN_UP_MAX_PER_ACCOUNT` | 10       | Open LMSs one account may make this way. Closing one frees its place.                                 |
+| `COMPANY_SIGN_UP_PROVIDERS`       | `google` | Outside sign-in services that may open every LMS of an account, by their Keycloak alias, with commas. |
+
+`COMPANY_SIGN_UP_MAX_COMPANIES` counts these LMSs too. An invalid value turns **New LMS** off with a
+warning in the log.
+
+**Being invited to a second LMS** works through the invite link. The person opens it and signs in
+with the invited email. Only the button on the page of the invite adds the LMS, never the link alone. Adding their email alone, by import or SCIM, does not let their account in,
+except through that company's own sign-in service, which opens that company only. With the setting
+off, a second invite says that it cannot be used with this account.
+
+**What stays separate**
+
+- Each request is answered for one LMS, after checking that the person belongs to it. A page left
+  open for another one cannot change anything, and asks to be reloaded.
+- Roles, groups and records belong to one LMS. An admin can deactivate a person in their own LMS only.
+- An admin cannot change a sign-in account that is used in another LMS. When such a person gets an
+  admin role and the install [requires a code of every admin](#require-it-of-every-admin), the role
+  waits until they [turn the code on themselves](#an-admin-with-several-lmss).
+- A company's own sign-in service or directory opens that company and no other, because whoever runs
+  it can sign in as any of its people. You say [which company it belongs to](#give-each-sign-in-service-its-company).
+  This holds for the account however the person signs in: once it is linked to a company's service,
+  or comes from its directory, a password or Google opens that company only. Someone who also needs
+  LMSs of their own uses another email address for them.
+- An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
+  sign-in service was used to connect it.
+
+When invite mail fails, the admin no longer gets the link to pass on by hand, only **Resend**.
+Links handed out before you turned the setting on keep working until they end. Cancel the ones you do not trust.
+
+Only you can [close a company](#list-close-or-reopen-a-company). There is no button for it in the LMS.
+
+#### Turn on several LMSs with one account
+
+Follow this order. Until the last step nobody can get a second LMS.
+
+1. **Deploy** this version, and wait until no older API is running. An older one mixes the roles of an
+   account that has two LMSs, so an admin of one would be an admin of the other.
+2. **Give each sign-in service its company,** as described below.
+3. **Get the realm ready,** also a new one. Set `OIDC_ISSUER` and `KEYCLOAK_ADMIN_TOKEN` (for an
+   administrator of the realm), then run `node scripts/sign-in-services.mjs`. It does two things:
+   - It takes `manage-account` and `manage-account-links` out of the realm's default role. Otherwise
+     whoever runs a company's service could remove the link from an account and use it as a person's
+     own. People can then no longer change their profile, linked services or devices at
+     `<Keycloak URL>/realms/lms/account/`. Take these two roles from anyone you gave them to by hand.
+   - It adds two claims for the web app and connected assistants. One names the outside service in the
+     token, the other says that the realm is ready. Run it again after you connect the first assistant.
+
+   People then sign in again, or wait until their access token is renewed. Without the second claim an
+   account that has several LMSs is refused, because nobody can tell who vouched for the sign-in.
+
+   The API also asks Keycloak which services and directory an account is tied to. It needs the
+   [account client](#accounts-for-other-people) for that, and refuses such accounts without it.
+
+4. **Check** that no service is left over:
+
+   ```bash
+   pnpm --filter @open-lms/db db:companies services $(node scripts/sign-in-services.mjs --list)
+   ```
+
+   Each `WARNING` names a service or directory whose people would be refused.
+
+5. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
+
+#### Give each sign-in service its company
+
+A service is known by its alias in Keycloak, under **Identity providers**. An LDAP or Active Directory
+connection is `directory:` and its id, as `--list` above prints it. The id is also in the address of its
+page under **User federation**.
+
+```bash
+pnpm --filter @open-lms/db db:companies sign-in north-school north-sso
+pnpm --filter @open-lms/db db:companies sign-in-remove north-sso
+```
+
+The first line lets `north-sso` open the company at `north-school` and no other. One company may have
+several services. Once `COMPANY_SHARED_ACCOUNTS` is on, a service without a company is refused, and
+the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, need no company and
+open every LMS of an account. Never list one there that a single company runs. When a service is in
+both places, its company wins.
+
+When you disconnect a company's service, **disable it in Keycloak and keep it**. Deleting it also deletes
+its links, and the API can then no longer tell which accounts the company could have set up for itself:
+a password or another linked account would open every LMS of that person.
+
+**Unlink users** on the page of a directory in Keycloak does the same, and nothing in the account shows
+any more that it came from there. From then on the LMS takes the account for the person's own, and it opens every
+LMS they are in. Do this in Keycloak for each person who is also in another LMS:
+
+1. Check that the email is theirs. Codes and links for a new password go there.
+2. Remove each linked account, authenticator and passkey they do not know.
+3. Sign them out under **Sessions**.
+
+The directory password stops working, and **Forgot password?** refuses an account without one. Give each
+person a temporary password under **Credentials**.
+
+#### Go back to an older version
+
+First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. Accounts
+that already have several keep them, and the older version would mix their roles. List them:
+
+```sql
+select external_id, array_agg(id) from users
+where external_id is not null group by external_id having count(*) > 1;
+```
+
+Keep one person for each account and unlink the others with
+`update users set external_id = null, linked_at = null where id = '...';`. Start the older version only
+when the list is empty.
 
 ## Uploaded videos
 
@@ -1636,7 +1799,16 @@ person's ID and the reason. Removing the LMS role never removes `lms-admin`, and
 from a directory sync or a sign-in group never assigns it. Until it is assigned, `GET /me` answers
 with `adminNeedsCode` (`local`, or `school` after a school sign-in). If no other role
 opens the admin area, it tells them their role needs a one-time code and to ask
-whoever runs sign-in. A code they set up themselves without `lms-admin` does not count here.
+whoever runs sign-in. A code they set up themselves counts only once the account has `lms-admin`.
+
+#### An admin with several LMSs
+
+Where [one account can be in several LMSs](#several-lmss-with-one-account), an LMS never assigns
+`lms-admin` to an account that is used in another one. The person does that without help: the admin
+pages offer **Set up a one-time code**, then **Turn on and sign in**, which assigns `lms-admin` to their
+own account. It needs [accounts made by an invite](#accounts-made-by-an-invite). It is for accounts that sign in with a
+password or an emailed code. For one that signs in through Google, a school or a company, assign the
+role by hand as above. While an account is an admin's in any of its LMSs, nobody can turn its code off.
 
 The same goes for an `admin` or `auditor` role given by a CSV file. With
 [accounts made by an invite](#accounts-made-by-an-invite) set up, the import assigns `lms-admin` to the

@@ -1,0 +1,1 @@
+ALTER TABLE "organisations" ADD COLUMN "ready_courses" text[] DEFAULT '{}' NOT NULL;

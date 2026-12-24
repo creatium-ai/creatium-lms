@@ -82,9 +82,7 @@ export function CoverPicker(props: CoverPickerProps): JSX.Element {
           {C.change}
         </S.Change>
       </S.Frame>
-      {isOpen ? (
-        <CoverPanel {...{ id, photos, chosen, own, disabled, onPhoto }} onFile={reading.read} />
-      ) : null}
+      {isOpen ? <CoverPanel {...{ id, photos, chosen, own, disabled, onPhoto, reading }} /> : null}
       <CoverAnswer answer={reading.answer} />
     </S.Picker>
   );

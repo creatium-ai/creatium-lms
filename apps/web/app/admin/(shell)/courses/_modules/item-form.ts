@@ -12,10 +12,24 @@ import {
   type FormValues,
 } from '../_form/course-form';
 import type { ShownContent } from '../../../../_api/course-shape';
+import {
+  EMPTY_LINK,
+  isFramedHttp,
+  LINK_COPY,
+  linkShownOf,
+  linkValuesOf,
+  ruleOf,
+  type LinkValues,
+} from '../_form/link-shown';
 import { changedTo, oneLine, type DraftItem } from './draft';
 import { ITEM_ERRORS } from './editor-copy';
 
 export type ItemCheck = { ok: true; item: DraftItem } | { ok: false; errors: FieldErrors };
+
+/** What the form holds about an item. */
+export type ItemValues = FormValues & LinkValues;
+
+export const EMPTY_ITEM: ItemValues = { ...EMPTY_FORM, ...EMPTY_LINK };
 
 /** An address as people know it: without its scheme. */
 export const addressName = (url: string): string =>
@@ -24,8 +38,10 @@ export const addressName = (url: string): string =>
     .replace(/^https?:\/\//i, '')
     .replace(/\/$/, '');
 
-export const itemValues = (item: DraftItem | null): FormValues =>
-  item ? valuesOf(item) : EMPTY_FORM;
+export const itemValues = (item: DraftItem | null): ItemValues => ({
+  ...(item ? valuesOf(item) : EMPTY_FORM),
+  ...(item?.content.kind === 'link' ? linkValuesOf(item.content) : EMPTY_LINK),
+});
 
 /** Whether the form can change what the item opens. A package or a file changes by an upload. */
 export const hasAddress = ({ content }: DraftItem): boolean =>
@@ -42,11 +58,12 @@ function titleOf({ title, url }: FormValues, isFixed: boolean): string {
 }
 
 /** What is wrong with it, said about an item instead of a course. */
-function errorsOf(checked: FormCheck, description: string): FieldErrors {
+function errorsOf(checked: FormCheck, values: ItemValues, description: string): FieldErrors {
   const found = checked.ok ? {} : checked.errors;
   return {
     ...found,
     ...(found.title ? { title: ITEM_ERRORS.title } : {}),
+    ...(values.kind === 'link' && isFramedHttp(values) ? { url: LINK_COPY.needsHttps } : {}),
     ...(description.length > MAX_ITEM_DESCRIPTION_LENGTH
       ? { description: ITEM_ERRORS.description }
       : {}),
@@ -54,23 +71,26 @@ function errorsOf(checked: FormCheck, description: string): FieldErrors {
 }
 
 /** What the form asks for: a page or a video. Nothing where that is not part of it. */
-function typedIn({ content }: CreateCourseBody): ShownContent | undefined {
+function typedIn({ content }: CreateCourseBody, values: ItemValues): ShownContent | undefined {
   if (content?.kind === 'video') {
     return { ...content, url: content.url ?? null, file: null };
   }
-  return content?.kind === 'link' ? content : undefined;
+  return content?.kind === 'link'
+    ? { ...content, ...linkShownOf(values), completionRule: ruleOf(values) }
+    : undefined;
 }
 
 /** An item as typed: a new one, or what an item becomes. */
-export function checkItem(values: FormValues, was: DraftItem | null, key: string): ItemCheck {
+export function checkItem(values: ItemValues, was: DraftItem | null, key: string): ItemCheck {
   const isFixed = was !== null && !hasAddress(was);
   const description = oneLine(values.description);
   const title = titleOf(values, isFixed);
-  const course = { ...values, title, description: '', objectives: '', category: '' };
+  const { activity: _activity, openIn: _openIn, mayRecord: _mayRecord, ...form } = values;
+  const course = { ...form, title, description: '', objectives: '', category: '' };
   const checked = checkForm(course, { contentFixed: isFixed });
-  const errors = errorsOf(checked, description);
-  const content = checked.ok ? (typedIn(checked.body) ?? was?.content) : null;
-  if (!content || errors.description) {
+  const errors = errorsOf(checked, values, description);
+  const content = checked.ok ? (typedIn(checked.body, values) ?? was?.content) : null;
+  if (!content || Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
   const typed = { title, description: description || null, content };

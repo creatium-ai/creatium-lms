@@ -439,7 +439,7 @@ describe('MCP logs', () => {
     [
       'a verified email nobody added',
       'stranger@example.test',
-      'no single person who has not signed in yet has the email in the token',
+      'nobody this sign-in may open an LMS as, and no single person waiting with the email',
     ],
     ['a token with no email', undefined, 'the token has no email'],
   ])(

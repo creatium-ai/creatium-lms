@@ -5,6 +5,7 @@ import { loadMe } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
+import { LmsTab } from '../../_lms/LmsTab';
 import { decideShell } from '../_guard/decide';
 import { openSetupFirst } from '../_guard/open-setup';
 import { readPreferences } from '../_guard/preferences';
@@ -41,6 +42,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   const { look, logo } = await loadBrand();
   return (
     <AdminTheme look={look}>
+      <LmsTab id={decision.me.organisationId} />
       <OrganizationIcon logo={logo} />
       <AdminShell data={data} logo={logo} brand={entryBrand()}>
         {twoStep === 'notice' ? (

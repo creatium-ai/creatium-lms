@@ -93,6 +93,17 @@ describe('an item from the library', () => {
   });
 });
 
+describe('a link that is a lesson on another site', () => {
+  it('keeps its label and where it opens', async () => {
+    const id = await newCourse();
+    const content = { ...LINK, activity: 'roleplay', openIn: 'frame' };
+    const saved = await save(id, 0, [{ title: 'One', items: [item('Call', { content })] }]);
+    expect(saved.status).toBe(200);
+    const { modules } = CourseModules.parse((await author.call('get', pathOf(id))).body);
+    expect(modules[0].items[0].content).toEqual(content);
+  });
+});
+
 describe('GET /courses/:courseId/modules', () => {
   it('shows what an LTI course plays, and refuses to divide it', async () => {
     const { id: ltiToolId } = await seedLtiTool(w.db, w.org);

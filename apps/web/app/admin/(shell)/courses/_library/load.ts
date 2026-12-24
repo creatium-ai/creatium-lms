@@ -1,5 +1,6 @@
 import 'server-only';
 import { fetchLibrary, type LibraryItem } from '../../../../_api/library';
+import type { LinkShown } from '../../../../_api/link-activity';
 import { loadPage, type PageLoad } from '../../../_list/load-page';
 import { libraryApiQuery, type LibraryState } from './library-state';
 
@@ -11,9 +12,16 @@ export interface LibraryCard {
   title: string;
   description: string | null;
   kind: ShownLibraryKind;
+  /** What a link is, when it is more than a page. */
+  activity?: LinkShown['activity'];
   thumbnailUrl: string | null;
   /** How many courses have it now. */
   usedInCourses: number;
+  /** The course an uploaded video is the whole of: the card opens it. */
+  courseId?: string;
+  /** The picture chosen for that course. */
+  coverPhoto?: string | null;
+  coverVersion?: string | null;
 }
 
 export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
@@ -21,13 +29,20 @@ export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
   total: number;
 };
 
+const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
+  courseId ? { courseId, coverPhoto, coverVersion } : {};
+
 export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   id: item.id,
   title: item.title,
   description: item.description?.trim() || null,
   kind: item.content.kind,
+  ...(item.content.kind === 'link' && item.content.activity
+    ? { activity: item.content.activity }
+    : {}),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
+  ...courseOf(item),
 });
 
 /** The items for the state in the address, or the reason there are none. */

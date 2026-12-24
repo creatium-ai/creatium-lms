@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { loadSampleCourses } from '../settings.js';
 
+const COMPANY = '0b7c1d52-6f0e-4a35-9c1b-2d8e4f6a7b90';
 const LESSON = { type: 'video', title: 'The alarm', url: 'https://example.org/alarm' };
 const COURSE = { title: 'Fire safety', modules: [{ title: 'Lessons', items: [LESSON] }] };
 let folder: string;
@@ -32,17 +33,29 @@ it('is off without a file, and says nothing', async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
-it('reads the courses in order, and keeps the type and the objectives', async () => {
+it('reads the courses in order, and keeps the type, the objectives and the companies', async () => {
   const courses = [
     { ...COURSE, objectives: ['Find the nearest exit'] },
-    { ...COURSE, title: 'B' },
+    { ...COURSE, title: 'B', onlyFor: [COMPANY.toUpperCase()] },
   ];
   const read = await load(JSON.stringify({ courses }));
   expect(read.said).toEqual([]);
   expect(read.courses).toMatchObject([
     { title: 'Fire safety', description: null, category: null, objectives: courses[0].objectives },
-    { title: 'B', objectives: [], modules: [{ items: [{ type: 'video', description: null }] }] },
+    {
+      title: 'B',
+      onlyFor: [COMPANY],
+      objectives: [],
+      modules: [{ items: [{ type: 'video', description: null }] }],
+    },
   ]);
+});
+
+it.each(['coach', 'roleplay', 'simulation'])('lets a %s in a frame record', async (type) => {
+  const item = { type, openIn: 'frame', mayRecord: true };
+  const { courses, said } = await load(withItem(item));
+  expect(said).toEqual([]);
+  expect(courses?.[0].modules[0].items[0]).toMatchObject(item);
 });
 
 it.each([
@@ -51,7 +64,26 @@ it.each([
   ['http', withItem({ url: 'http://example.org/a' }), /modules\.0\.items\.0\.url: Give an https/],
   ['no title', withItem({ title: '' }), /items\.0\.title/],
   ['another type', withItem({ type: 'quiz' }), /items\.0\.type/],
+  ['another place to open', withItem({ openIn: 'window' }), /items\.0\.openIn/],
+  ['a video that records', withItem({ openIn: 'frame', mayRecord: true }), /0\.mayRecord: Only/],
+  [
+    'a page that records',
+    withItem({ type: 'link', openIn: 'frame', mayRecord: true }),
+    /0\.mayRec/,
+  ],
+  ['a coach in a tab that records', withItem({ type: 'coach', mayRecord: true }), /0\.mayRecord/],
+  [
+    'too many objectives',
+    JSON.stringify({ courses: [{ ...COURSE, objectives: Array(9).fill('A') }] }),
+    /0\.objectives/,
+  ],
   ['another field', withItem({ secret: 'x' }), /not known/],
+  ['no company named', JSON.stringify({ courses: [{ ...COURSE, onlyFor: [] }] }), /0\.onlyFor/],
+  [
+    'an address of a company',
+    JSON.stringify({ courses: [{ ...COURSE, onlyFor: [COMPANY, 'oak-school'] }] }),
+    /onlyFor\.1: Give the id of a company, not its address/,
+  ],
   ['the same title twice', JSON.stringify({ courses: [COURSE, COURSE] }), /same title/],
 ])('refuses a file with %s, and says where', async (_what, text, words) => {
   const { courses, said } = await load(text);

@@ -3,8 +3,7 @@
 Open LMS is a self-hosted learning management system for courses, enrolments and learner progress.
 
 > Licensed under [AGPL-3.0](LICENSE). SDKs will be Apache-2.0, and a commercial licence is
-> available on request. The public name is still a placeholder. The repo stays private until
-> customer names, paid assets and keys have been removed.
+> available on request. The public name is still a placeholder.
 
 ## Installation options
 

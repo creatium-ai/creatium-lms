@@ -4,7 +4,7 @@ import { CheckIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
-import { durationText, ITEM_KIND_LABEL, percentOf } from '../_courses/course-row';
+import { durationText, itemLabel, percentOf } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import { Aside, Name, Row, Tick } from './OutlineRow.styles';
 import { Ring } from './Ring';
@@ -18,7 +18,7 @@ function asideOf(item: MyItem): string | null {
   if (item.state === 'completed') {
     return null;
   }
-  return item.state === 'in_progress' ? `${percentOf(shareOf(item))}%` : ITEM_KIND_LABEL[item.kind];
+  return item.state === 'in_progress' ? `${percentOf(shareOf(item))}%` : itemLabel(item);
 }
 
 /** All of it for a screen reader, which sees no circle and no color. */
@@ -28,9 +28,7 @@ function factsOf(item: MyItem): string {
     in_progress: `In progress, ${percentOf(shareOf(item))}%`,
     completed: 'Done',
   }[item.state];
-  return [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds), state]
-    .filter(Boolean)
-    .join(' · ');
+  return [itemLabel(item), durationText(item.durationSeconds), state].filter(Boolean).join(' · ');
 }
 
 interface OutlineRowProps {

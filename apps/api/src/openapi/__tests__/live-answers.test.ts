@@ -113,6 +113,7 @@ describe('a route with a path value, a query, a body and a permission answers as
       '401',
       '403',
       '404',
+      '409',
       '413',
       '503',
       'default',

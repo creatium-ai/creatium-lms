@@ -91,9 +91,17 @@ async function send(field: Locator): Promise<void> {
 
 /** Name and password on Keycloak's own page, which is open. */
 export async function fillSignIn(page: Page, who: Someone, password = OWN_PASSWORD): Promise<void> {
-  await page.locator('input[name=username]').fill(who.email);
-  await page.locator('input[name=password]').fill(password);
-  await send(page.locator('input[name=password]'));
+  const email = page.locator('input[name=username]');
+  const secret = page.locator('input[name=password]');
+  // The page puts the cursor in the first field by itself, in WebKit sometimes a moment after it
+  // is drawn. What is typed just then lands in the wrong field, so both are looked at first.
+  await expect(async () => {
+    await email.fill(who.email);
+    await secret.fill(password);
+    await expect(email).toHaveValue(who.email, { timeout: 1_000 });
+    await expect(secret).toHaveValue(password, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  await send(secret);
 }
 
 export async function signIn(page: Page, who: Someone, returnTo: string): Promise<void> {

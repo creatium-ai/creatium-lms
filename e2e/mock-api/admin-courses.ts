@@ -12,6 +12,7 @@ import type {
   Permission,
   PictureBody,
   Person,
+  PersonCourse,
   ReportCourse,
 } from '@open-lms/contracts';
 import {
@@ -41,6 +42,7 @@ import {
 } from './courses-data.ts';
 import { dueProblem, ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
+import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
 import { countUses, treeNow } from './org-tree.ts';
 import { FIXTURES } from './people-data.ts';
@@ -210,6 +212,11 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 /** The course as it is stored now, for the upload routes that change it. */
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
+
+// The courses that play an uploaded video are in the library too.
+readUploadsWith((token) =>
+  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+);
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
   state.enrolments.some((row) => row.courseId === id && row.attempt !== null);
@@ -388,8 +395,11 @@ const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
 const REPORT: Permission = 'progress.read';
 
-/** The courses one person was given, each with how far they are. */
-function coursesOf(call: Call, personId: string | undefined) {
+/**
+ * The courses one person was given, each with how far they are. Typed as the API answers it: with
+ * a field missing, the person's page can only say that the courses could not be loaded.
+ */
+function coursesOf(call: Call, personId: string | undefined): PersonCourse[] {
   return call.state.enrolments
     .filter((row) => row.userId === personId)
     .map((row) => shown(call, row))

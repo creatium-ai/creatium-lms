@@ -85,6 +85,36 @@ describe('GET /me/courses/:courseId/outline', () => {
     expect(await stored.attemptsOf(w.db, l.enrolmentId)).toEqual([]);
   });
 
+  it('says what a link is and that it opens here, and its address only once started', async () => {
+    const shown = { activity: 'video', openIn: 'frame' } as const;
+    const l = await learning([{ title: 'Watch', ...shown }, { title: 'Read' }]);
+
+    const res = await outline(l);
+    const [watch, read] = MyOutline.parse(res.body).modules[0].items;
+    expect(watch).toMatchObject({ kind: 'link', ...shown });
+    expect(read).not.toHaveProperty('activity');
+    expect(read).not.toHaveProperty('openIn');
+    expect(JSON.stringify(res.body)).not.toContain('https://');
+
+    const { content } = ItemLaunchResponse.parse((await launch(l, watch.id)).body);
+    expect(content).toMatchObject({ ...shown, url: expect.stringContaining('https://') });
+  });
+
+  it('starts nothing where its author has it open elsewhere by now', async () => {
+    const l = await learning([{ title: 'Read', completionRule: 'on_open' }]);
+    const [read] = MyOutline.parse((await outline(l)).body).modules[0].items;
+
+    const at = `/me/courses/${l.course.courseId}/items/${read.id}/launch`;
+    const open = (query: string) => l.learner.call('post', `${at}${query}`);
+    const refused = await open('?openIn=frame');
+    expect(codeOf(refused)).toEqual([409, 'conflict']);
+    const [still] = MyOutline.parse((await outline(l)).body).modules[0].items;
+    expect(still).toMatchObject({ state: 'not_started', attempt: null });
+
+    expect((await open('?openIn=window')).status).toBe(400);
+    expect((await open('?openIn=tab')).status).toBe(200);
+  });
+
   it("answers 404 for another organisation's course and 403 to someone not enrolled", async () => {
     const l = await learning([{}]);
     const outsider = await w.actor([], w.otherOrg);

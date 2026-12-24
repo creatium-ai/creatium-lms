@@ -5,12 +5,12 @@ import { signInAsked } from '../../../helpers/sign-in-asked';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { INVITE_TOKENS } from '../../../mock-api/invite-tokens';
-import { InvitePage } from '../../../pages/invite-page';
+import { InvitePage, joinPath } from '../../../pages/invite-page';
 import { PeoplePage } from '../../../pages/people-page';
 
 const HTTP_OK = 200;
-const ADMIN = { email: 'tomas.reyes@example.org', landing: '/admin' };
-const LEARNER = { email: 'noor.halim@example.org', landing: '/learner' };
+const ADMIN = { email: 'tomas.reyes@example.org' };
+const LEARNER = { email: 'noor.halim@example.org' };
 const ORGANISATION = 'Harbour Training';
 // Holds an invite in the mock API whose email was never sent (see mock-api/people-data.ts).
 const INVITEE = { name: 'Ivo Silva' };
@@ -42,9 +42,9 @@ test.describe('the page behind an invite link', () => {
       });
     });
 
-    await test.step('the one button asks to sign in, for the admin area, as this person', async () => {
+    await test.step('the one button asks to sign in, through the link again, as this person', async () => {
       const asked = await signInAsked(page, () => invite.continueButton.click());
-      expect(asked.searchParams.get('returnTo')).toBe(ADMIN.landing);
+      expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.admin));
       expect(asked.searchParams.get('email')).toBe(ADMIN.email);
     });
   });
@@ -53,7 +53,7 @@ test.describe('the page behind an invite link', () => {
     const invite = new InvitePage(page);
     await invite.openLink(INVITE_TOKENS.learner);
     const asked = await signInAsked(page, () => invite.continueButton.click());
-    expect(asked.searchParams.get('returnTo')).toBe(LEARNER.landing);
+    expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.learner));
     expect(asked.searchParams.get('email')).toBe(LEARNER.email);
   });
 
@@ -64,7 +64,7 @@ test.describe('the page behind an invite link', () => {
     await invite.openLink(INVITE_TOKENS.admin);
     await expect(invite.heading).toHaveText("You've been invited");
     const asked = await signInAsked(page, () => invite.continueButton.click());
-    expect(asked.searchParams.get('returnTo')).toBe(ADMIN.landing);
+    expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.admin));
     expect(asked.searchParams.get('email')).toBe(ADMIN.email);
     await context.close();
   });

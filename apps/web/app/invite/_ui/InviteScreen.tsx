@@ -3,7 +3,7 @@
 import type { JSX } from 'react';
 import type { OpenedInvite } from '../../_api/open-invite';
 import { stepOf } from '../_state/step';
-import { InvitedCard, JoinedCard, NotCheckedCard, NotValidCard } from './cards';
+import { InvitedCard, JoinedCard, NotCheckedCard, NotValidCard, RefusedCard } from './cards';
 import { CreatePassword } from './CreatePassword';
 import type { CreatePassword as Create } from './usePasswordForm';
 
@@ -11,6 +11,10 @@ export interface InviteScreenProps {
   opened: OpenedInvite;
   /** Where sign-in lives. Handed in: the module that knows it is for the server only. */
   signInPath: string;
+  /** Where sign-in comes back to when one account can be in several LMSs. */
+  joinPath?: string;
+  /** The person signed in, and the invite is not for their account. */
+  refused?: boolean;
   /** Creates the first password through this app's own server, for the link the page is behind. */
   createPassword: Create;
 }
@@ -19,10 +23,15 @@ export interface InviteScreenProps {
 export function InviteScreen({
   opened,
   signInPath,
+  joinPath,
+  refused,
   createPassword,
 }: InviteScreenProps): JSX.Element {
+  if (refused) {
+    return <RefusedCard />;
+  }
   if (opened.kind === 'open') {
-    const open = { invite: opened.invite, signInPath };
+    const open = { invite: opened.invite, signInPath, joinPath };
     return stepOf(opened) === 'password' ? (
       <CreatePassword {...open} createPassword={createPassword} />
     ) : (
@@ -30,7 +39,7 @@ export function InviteScreen({
     );
   }
   if (opened.kind === 'joined') {
-    return <JoinedCard signInPath={signInPath} />;
+    return <JoinedCard signInPath={signInPath} joinPath={joinPath} />;
   }
   return opened.kind === 'unavailable' ? <NotCheckedCard /> : <NotValidCard />;
 }

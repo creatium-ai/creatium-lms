@@ -1,3 +1,5 @@
+import { pageLmsHeaders } from '../../../../_lms/page-lms';
+
 export interface FileToPut {
   url: string;
   type: string;
@@ -43,6 +45,9 @@ export function putFile(
       resolve({ kind: (await stillReadable(bytes)) ? 'lost' : 'file_unreadable' });
     request.open('PUT', url);
     request.setRequestHeader('content-type', type);
+    for (const [name, value] of Object.entries(pageLmsHeaders())) {
+      request.setRequestHeader(name, value);
+    }
     request.upload.addEventListener('progress', (event) => onSent(event.loaded));
     request.addEventListener('load', () => {
       const { status, responseText } = request;

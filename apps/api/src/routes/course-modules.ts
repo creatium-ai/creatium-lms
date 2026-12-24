@@ -25,6 +25,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { linkShown } from './link-shown.js';
 
 const ACCESS = 'courses.manage';
 const PATH = '/courses/:courseId/modules';
@@ -86,6 +87,7 @@ const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLo
 
 const toItemContent = (content: ItemContentInput): ItemContentValues => ({
   ...toContentValues(content),
+  ...linkShown(content),
   kind: content.kind,
   contentUrl: content.url,
 });
