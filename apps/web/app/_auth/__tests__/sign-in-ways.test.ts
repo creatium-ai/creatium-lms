@@ -130,3 +130,12 @@ describe('asking for the sign-in page', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 });
+
+it('detects email code alone without a password fallback', () => {
+  expect(waysOn('<form id="lms-email-code"></form>')).toEqual({
+    kind: 'known',
+    password: false,
+    emailCode: true,
+    providers: [],
+  });
+});

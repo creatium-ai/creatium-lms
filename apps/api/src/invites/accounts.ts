@@ -1,7 +1,7 @@
 import { needsCode, type InviteAccount, type SignInCode } from '@open-lms/contracts';
-import { adminMfaRequired } from '../auth/settings.js';
+import type { InvitePolicy } from '../auth/sign-in-policy.js';
 
-export interface InvitedPerson {
+export interface InvitedPerson extends Pick<InvitePolicy, 'methods'> {
   personId: string;
   organisationId: string;
   email: string;
@@ -15,8 +15,8 @@ export interface InvitedPerson {
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */
-export const secondStepFor = (roles: readonly string[]): boolean =>
-  adminMfaRequired(process.env) && roles.some(needsCode);
+export const secondStepFor = (roles: readonly string[], adminMfa: boolean): boolean =>
+  adminMfa && roles.some(needsCode);
 
 /**
  * How choosing a first password went. `ready`: the account can be signed in to already, so

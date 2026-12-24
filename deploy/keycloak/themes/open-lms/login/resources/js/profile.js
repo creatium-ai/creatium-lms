@@ -9,7 +9,7 @@
     const style = document.createElement('link');
     style.rel = 'stylesheet';
     style.href = new URL('../learner/learner.css?v=4f84d095', source).href;
-    document.head.append(style);
+    document.body.append(style);
     if (logo) {
       const brand = document.createElement('script');
       brand.src = new URL('../learner/brand.js?v=f35a3317', source).href;
@@ -48,8 +48,29 @@
     }
   }
 
+  function rememberPortal(form, tab, storage) {
+    if (form.id === 'lms-code-form' || form.id === 'lms-email-code') {
+      const learner = !!document.querySelector('link[href*="/learner/learner.css"]');
+      const { logo, web } = document.querySelector('script[data-logo]')?.dataset ?? {};
+      storage.setItem(key, JSON.stringify({ tab, learner, logo, web }));
+      return true;
+    }
+    // Direct password sign-in starts on the authorization URL. Subsequent
+    // challenges carry only the Keycloak tab id, including failed attempts.
+    if (form.id !== 'kc-form-login') {
+      return false;
+    }
+    const state = new URL(window.location.href).searchParams.get('state');
+    if (state) {
+      storage.setItem(key, JSON.stringify({ tab, learner: state.startsWith('learner-') }));
+    }
+    return false;
+  }
+
   function apply() {
-    const form = document.querySelector('#lms-code-form, #kc-update-profile-form');
+    const form = document.querySelector(
+      '#lms-code-form, #lms-email-code, #kc-form-login, #kc-update-profile-form',
+    );
     if (!form) {
       return;
     }
@@ -59,10 +80,7 @@
     }
     try {
       const storage = window.sessionStorage;
-      if (form.id === 'lms-code-form') {
-        const learner = !!document.querySelector('link[href*="/learner/learner.css"]');
-        const { logo, web } = document.querySelector('script[data-logo]')?.dataset ?? {};
-        storage.setItem(key, JSON.stringify({ tab, learner, logo, web }));
+      if (rememberPortal(form, tab, storage)) {
         return;
       }
       const saved = JSON.parse(storage.getItem(key));
@@ -72,7 +90,9 @@
       if (saved.learner) {
         showLearner(saved);
       }
-      focusOnNames(form);
+      if (form.id === 'kc-update-profile-form') {
+        focusOnNames(form);
+      }
     } catch {
       // Blocked storage leaves Keycloak's native form fully usable.
     }

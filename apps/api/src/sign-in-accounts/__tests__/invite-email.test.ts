@@ -45,6 +45,39 @@ it.each([
   },
 );
 
+it('honours the current method restrictions on both invite creation and link opening', async () => {
+  const w = setup();
+  const local = { ...person, methods: { emailCode: false, password: true } };
+  w.next(ok([]), created, ok([user]), ...empty);
+  await w.accounts.ensureFor(local);
+  expect(w.asked.at(-1)?.url).toBe(ADMIN + '/users');
+  expect(await w.accounts.firstPassword.stateOf(local)).toBe('needs_password');
+  const external = { ...person, methods: { emailCode: false, password: false } };
+  const before = w.asked.length;
+  await w.accounts.ensureFor(external);
+  expect(await w.accounts.firstPassword.stateOf(external)).toBe('ready');
+  expect(await w.accounts.firstPassword.choose(external, 'unused')).toEqual({
+    ok: false,
+    refused: 'ready',
+  });
+  expect(w.asked).toHaveLength(before);
+});
+it.each([false, true])(
+  'refuses an unmarked pending invite with codes only (flag %s)',
+  async (on) => {
+    const w = setup(on);
+    const pending = { ...person, methods: { emailCode: true, password: false } };
+    for (let i = 0; i < 2; i++) {
+      w.next(ok([user]), ...empty, ...(on ? [ok([])] : []));
+    }
+    expect(await w.accounts.firstPassword.stateOf(pending)).toBe('none');
+    expect(await w.accounts.firstPassword.choose(pending, 'unused')).toEqual({
+      ok: false,
+      refused: 'none',
+    });
+    expect(w.asked.some((r) => r.method === 'PUT')).toBe(false);
+  },
+);
 it('only opts in on an explicit true', () => {
   const env = {
     SIGN_IN_ACCOUNTS_URL: SETTINGS.baseUrl,

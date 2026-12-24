@@ -10,6 +10,7 @@ export type CodeSetup = Pick<
 >;
 
 export interface RoleGiven {
+  adminMfa: boolean;
   personId: string;
   email: string;
   role: Role;
@@ -30,10 +31,10 @@ export const leftByHand = (log: Log, personId: string, reason: SignInCode['state
 export async function signInCodeFor(
   { accounts, accountTimeoutMs }: Pick<CodeSetup, 'accounts' | 'accountTimeoutMs'>,
   log: Log,
-  { personId, email, role, signInId }: RoleGiven,
+  { personId, email, role, signInId, adminMfa }: RoleGiven,
 ): Promise<SignInCode | undefined> {
   const { codeLater } = accounts;
-  if (!codeLater || !secondStepFor([role])) {
+  if (!codeLater || !secondStepFor([role], adminMfa)) {
     return undefined;
   }
   const turnOn = async (): Promise<SignInCode['state']> =>

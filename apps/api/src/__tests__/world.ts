@@ -2,7 +2,13 @@ import { type Express } from 'express';
 import request from 'supertest';
 import { type Role } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import {
+  openTestDb,
+  openRealPostgres,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
 import { captureLogs } from '@open-lms/logger/testing';
 import { createApp, type AppOptions } from '../app.js';
@@ -37,7 +43,7 @@ export interface World {
   /** Every line the app has logged so far. */
   logLines: () => Record<string, unknown>[];
   /** A person who has signed in, with the given organisation-wide roles. */
-  actor: (roles?: Role[], organisationId?: string) => Promise<Actor>;
+  actor: (roles?: Role[], organisationId?: string, amr?: string[]) => Promise<Actor>;
   close: () => Promise<void>;
 }
 
@@ -45,12 +51,19 @@ let subjects = 0;
 
 interface WorldOptions extends Omit<Partial<AppOptions>, 'mcp'> {
   mcp?: boolean;
+  postgres?: string;
 }
 
 /** The real app on the real tables, with real signed tokens: only the sign-in server is local. */
-export async function openWorld({ mcp = false, ...options }: WorldOptions = {}): Promise<World> {
+export async function openWorld({
+  mcp = false,
+  postgres,
+  ...options
+}: WorldOptions = {}): Promise<World> {
   const idp = await startIdentityProvider();
-  const t = await openTestDb();
+  const t = postgres
+    ? ((await openRealPostgres(postgres, 'api_world')) as unknown as OpenTestDb)
+    : await openTestDb();
   const org = await seedOrganisation(t.db);
   const otherOrg = await seedOrganisation(t.db);
   const capture = captureLogs();
@@ -64,14 +77,18 @@ export async function openWorld({ mcp = false, ...options }: WorldOptions = {}):
     ...options,
   });
 
-  const actor = async (roles: Role[] = [], organisationId = org): Promise<Actor> => {
+  const actor = async (
+    roles: Role[] = [],
+    organisationId = org,
+    amr?: string[],
+  ): Promise<Actor> => {
     subjects += 1;
     const subject = `subject-${subjects}`;
     const id = await seedPerson(t.db, organisationId, { externalId: subject, status: 'active' });
     for (const role of roles) {
       await t.db.insert(schema.roleAssignments).values({ organisationId, userId: id, role });
     }
-    const token = await idp.token({ sub: subject });
+    const token = await idp.token({ sub: subject, amr });
     const call: Actor['call'] = (method, path, body) => {
       const sent = request(server)[method](path).set('authorization', `Bearer ${token}`);
       return body === undefined ? sent : sent.send(body);

@@ -1370,6 +1370,9 @@ The same goes for an `admin` or `auditor` role given by a CSV file. With
 local accounts it finds once the people are saved. It takes seven seconds at most, and its answer
 says who is left to do by hand. Without it, assign the role yourself.
 
+See [Manage sign-in from Admin Settings](sign-in-settings.md) to let an IT administrator
+choose methods for a dedicated realm. An explicit server requirement takes precedence.
+
 ### Turn it off for admins
 
 **We recommend keeping it on.** Without it, once [Forgot password?](#forgotten-passwords) is on,

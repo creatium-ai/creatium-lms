@@ -31,13 +31,21 @@ final class EmailCodeForm extends UsernamePasswordForm {
   private static final String ADMIN_ROLE = "lms-admin";
   private static final int LONGEST_ADDRESS = 254;
 
-  EmailCodeForm(KeycloakSession session) {
+  private final boolean mailEnabled;
+
+  EmailCodeForm(KeycloakSession session, boolean mailEnabled) {
     super(session);
+    this.mailEnabled = mailEnabled;
   }
 
   @Override
   public void authenticate(AuthenticationFlowContext context) {
-    if (!byCode(context)) {
+    LoginOptions.Screen screen = currentScreen(context);
+    if (screen == LoginOptions.Screen.PROVIDERS) {
+      context.challenge(emailPage(context, null));
+      return;
+    }
+    if (screen == LoginOptions.Screen.PASSWORD) {
       super.authenticate(context);
       return;
     }
@@ -57,14 +65,19 @@ final class EmailCodeForm extends UsernamePasswordForm {
 
   @Override
   public void action(AuthenticationFlowContext context) {
-    if (!byCode(context)) {
+    LoginOptions.Screen screen = currentScreen(context);
+    if (screen == LoginOptions.Screen.PROVIDERS) {
+      context.challenge(emailPage(context, null));
+      return;
+    }
+    if (screen == LoginOptions.Screen.PASSWORD) {
       super.action(context);
       return;
     }
     MultivaluedMap<String, String> form = context.getHttpRequest().getDecodedFormParameters();
     AuthenticationSessionModel attempt = context.getAuthenticationSession();
     SentCode sent = SentCode.in(attempt);
-    if (form.containsKey("usePassword")) {
+    if (form.containsKey("usePassword") && passwordAllowed(context)) {
       attempt.setAuthNote(BY_PASSWORD, "true");
       super.authenticate(context);
     } else if (form.containsKey("changeEmail")) {
@@ -90,11 +103,21 @@ final class EmailCodeForm extends UsernamePasswordForm {
    * A person who is known already, and only proves it again, uses the password page. So do
    * Keycloak's own administrators: their realm has no second step.
    */
-  private static boolean byCode(AuthenticationFlowContext context) {
-    return !Config.getAdminRealm().equals(context.getRealm().getName())
-        && context.getUser() == null
-        && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null
-        && CodeMail.canSend(context.getRealm());
+  private LoginOptions.Screen currentScreen(AuthenticationFlowContext context) {
+    RealmModel realm = context.getRealm();
+    if (Config.getAdminRealm().equals(realm.getName()) || context.getUser() != null) {
+      return LoginOptions.Screen.PASSWORD;
+    }
+    return LoginOptions.resolve(
+            realm.getAttribute("lms.signIn.password"),
+            realm.getAttribute("lms.signIn.emailCode"),
+            mailEnabled && CodeMail.canSend(realm))
+        .screen(context.getAuthenticationSession().getAuthNote(BY_PASSWORD) != null);
+  }
+
+  private static boolean passwordAllowed(AuthenticationFlowContext context) {
+    return LoginOptions.resolve(context.getRealm().getAttribute("lms.signIn.password"), null, false)
+        .password();
   }
 
   private static boolean isAddress(String text) {
@@ -214,11 +237,13 @@ final class EmailCodeForm extends UsernamePasswordForm {
   /** An untrusted presentation hint. It grants no role, membership or access. */
   private static LoginFormsProvider portalForm(AuthenticationFlowContext context) {
     String state = context.getAuthenticationSession().getClientNote("state");
-    return context.form().setAttribute("learnerView", state != null && state.startsWith("learner-"));
+    return context.form().setAttribute("showPassword", passwordAllowed(context))
+        .setAttribute("learnerView", state != null && state.startsWith("learner-"));
   }
 
-  private static Response emailPage(AuthenticationFlowContext context, String problem) {
-    LoginFormsProvider form = portalForm(context);
+  private Response emailPage(AuthenticationFlowContext context, String problem) {
+    LoginFormsProvider form = portalForm(context)
+        .setAttribute("showCode", currentScreen(context) == LoginOptions.Screen.CODE);
     if (problem != null) {
       form.addError(new FormMessage("email", problem));
     }

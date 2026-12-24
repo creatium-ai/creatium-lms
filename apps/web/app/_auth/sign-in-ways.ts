@@ -77,11 +77,13 @@ export function waysOn(html: string): SignInWays {
     }
   }
   const password = PASSWORD_FIELD.test(html);
-  return password || providers.size > 0
+  const emailCode = EMAIL_CODE.test(html);
+  const known = [password, emailCode, providers.size > 0].some(Boolean);
+  return known
     ? {
         kind: 'known',
         password,
-        ...(EMAIL_CODE.test(html) ? { emailCode: true } : {}),
+        ...(emailCode ? { emailCode: true } : {}),
         providers: [...providers.values()],
       }
     : UNKNOWN;
