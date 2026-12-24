@@ -57,4 +57,20 @@ test('the theme an admin publishes is the one every learner screen has', async (
       await expect(page.getByText('After this course you can')).toBeHidden();
     }
   });
+
+  await test.step('a lesson of the Room fills the screen, plays at once, and closes', async () => {
+    const main = page.getByRole('main');
+    const video = main.locator('video');
+    await page.goto(`/courses/${MODULE_COURSES.onboarding}`);
+    await main.getByRole('link', { name: 'Start Why price objections happen' }).click();
+    await expect
+      .poll(() => video.evaluate((one: HTMLVideoElement) => one.currentTime))
+      .toBeGreaterThan(0);
+    await expect(video).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('navigation')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page);
+    await main.getByRole('link', { name: 'Close and go back to Sales onboarding' }).click();
+    await expect(main.getByRole('heading', { level: 1, name: 'Sales onboarding' })).toBeVisible();
+  });
 });

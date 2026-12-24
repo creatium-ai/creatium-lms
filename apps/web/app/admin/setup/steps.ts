@@ -1,9 +1,12 @@
 import type { Setup } from '@open-lms/contracts';
 
-export const STEPS = ['brand', 'content', 'people'] as const;
+const STEPS = ['brand', 'content', 'email', 'people'] as const;
 export type Step = (typeof STEPS)[number];
 export type Screen = Step | 'ready';
-const SCREENS: readonly Screen[] = [...STEPS, 'ready'];
+
+/** Email is asked for only where the company may set it up itself. */
+export const stepsFor = (email: boolean): readonly Step[] =>
+  STEPS.filter((step) => step !== 'email' || email);
 
 /** How the company starts: with the sample, or by making its own course once setup is done. */
 export const STARTS = ['sample', 'create'] as const;
@@ -45,10 +48,11 @@ function addressOf(step: Screen, { start, course }: Kept): string {
   return `/admin/setup?${query}`;
 }
 
-export function screenFrom(address: Address, saved: Setup): Screen {
-  const asked = SCREENS.find((screen) => screen === only(address, 'step'));
+export function screenFrom(address: Address, saved: Setup, steps: readonly Step[]): Screen {
+  const screens: readonly Screen[] = [...steps, 'ready'];
+  const asked = screens.find((screen) => screen === only(address, 'step'));
   const early = asked === 'ready' && saved.completedAt === null;
-  return asked === undefined || early ? STEPS[0] : asked;
+  return asked === undefined || early ? 'brand' : asked;
 }
 
 // As on New course, moving within setup must not read the page again.

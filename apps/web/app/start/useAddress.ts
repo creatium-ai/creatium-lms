@@ -5,8 +5,8 @@ import { slugFromName } from './slug';
 
 const PAUSE_MS = 300;
 
-export function useAddress(name: string, editing: boolean) {
-  const [typed, setTyped] = useState<string>();
+export function useAddress(name: string, editing: boolean, first?: string) {
+  const [typed, setTyped] = useState(first);
   const [checked, setChecked] = useState<{ base: string; free: string }>();
   const requested = typed ?? slugFromName(name);
   const base = RESERVED_COMPANY_SLUGS.has(requested) ? slugFromName(requested) : requested;

@@ -3,8 +3,8 @@
 import { InvitePasswordBody } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
+import { WANTED_LMS_PATH } from '../_lms/paths';
 import type { EntryBrand } from '../admin/_entry/BrandName';
-import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { EntryPage } from '../admin/_entry/EntryPage';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
@@ -126,8 +126,7 @@ export function StartForm(props: StartFormProps): JSX.Element {
           signInPath={signInPath}
           email={form.email.trim()}
           signInPass={form.created.signInPass}
-          // It sends each person to their own home: someone with an account may be no admin.
-          returnTo={form.created.existing ? SITE_SIGN_IN_PATH : ADMIN_HOME}
+          returnTo={form.created.existing ? WANTED_LMS_PATH : ADMIN_HOME}
           label={PASSWORD.open}
         />
       ) : (

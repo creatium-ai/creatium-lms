@@ -13,7 +13,7 @@ export const EmbedFrame = styled(Frame)(({ theme }) => {
   };
 });
 
-export const Under = styled('div')(({ theme }) => ({
+export const Row = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',

@@ -91,6 +91,14 @@ describe('shellData', () => {
     expect(settingsOf(me([role]))?.pages?.map((page) => page.key)).toEqual(expected);
   });
 
+  it('adds Email only where this install allows it', () => {
+    const { groups } = shellData(me(['admin']), { ...OPTIONS, mailAvailable: true });
+    const settings = groups
+      .flatMap((group) => [...group.entries])
+      .find((entry) => entry.key === 'settings');
+    expect(settings?.pages?.map((page) => page.key)).toContain('email');
+  });
+
   it('leads from the settings rail item to its tabs, or to the only page there is', () => {
     expect(settingsOf(me(['admin']))?.path).toBe('/admin/settings');
     expect(settingsOf(me(['auditor']))?.path).toBe('/admin/settings/audit-log');

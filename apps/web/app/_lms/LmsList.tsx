@@ -7,11 +7,11 @@ import * as S from './list-styles';
 import { MY_LMS_TITLE, OPEN_NOW, openLmsPath } from './paths';
 import { runsText, type LmsRow } from './row';
 
-function Lms({ lms }: { lms: LmsRow }): JSX.Element {
+function Lms({ lms, to }: { lms: LmsRow; to?: string }): JSX.Element {
   const { id, name, address, logo, role, open } = lms;
   return (
     // Not a Next.js link: it is never read ahead, and the whole page is left behind.
-    <S.Row href={openLmsPath({ id })} aria-current={open || undefined}>
+    <S.Row href={openLmsPath({ id, ...(to ? { to } : {}) })} aria-current={open || undefined}>
       <S.Tile aria-hidden="true">
         <LmsLogo name={name} logo={logo} />
       </S.Tile>
@@ -25,13 +25,19 @@ function Lms({ lms }: { lms: LmsRow }): JSX.Element {
   );
 }
 
+export interface LmsListProps {
+  items: readonly LmsRow[];
+  /** The home to open there, when the person signed in at one. */
+  to?: string;
+}
+
 /** A press opens the LMS. Roles are only shown: they are given by the admins of each LMS. */
-export function LmsList({ items }: { items: readonly LmsRow[] }): JSX.Element {
+export function LmsList({ items, to }: LmsListProps): JSX.Element {
   return (
     <S.List>
       {items.map((lms) => (
         <li key={lms.id}>
-          <Lms lms={lms} />
+          <Lms lms={lms} to={to} />
         </li>
       ))}
     </S.List>

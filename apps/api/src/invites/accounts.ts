@@ -110,10 +110,10 @@ export interface SignInAccounts {
   /** Read-only lookup before a person exists here, for public company sign-up. */
   canSignIn?(email: string): Promise<boolean>;
   /**
-   * A way in to an account that exists, right after a code from its mailbox was typed. Undefined
-   * when that must not be enough. Reads only.
+   * The account with this address, right after a code from its mailbox was typed. Undefined when
+   * someone else looks after it. No pass when the code must not be enough to sign in. Reads only.
    */
-  passFor?(email: string): Promise<{ signInId: string; signInPass: string } | undefined>;
+  passFor?(email: string): Promise<{ signInId: string; signInPass?: string } | undefined>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
   /** There only when an invited person can come in through their link, without another sign-in. */

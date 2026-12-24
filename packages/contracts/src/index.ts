@@ -13,6 +13,7 @@ export * from './my-lms.js';
 export * from './group-role-mappings.js';
 export * from './connectors.js';
 export * from './ai-provider.js';
+export * from './mail-settings.js';
 export * from './groups.js';
 export * from './lti.js';
 export * from './people.js';

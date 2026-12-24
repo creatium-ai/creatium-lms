@@ -22,8 +22,9 @@ interface PageProps {
 export default async function ChooseLmsPage({ searchParams }: PageProps): Promise<ReactNode> {
   const who = await loadMe();
   const mine = who.kind === 'ok' && who.me.manyLms ? await readMyLms() : null;
+  const home = wantedHome(await searchParams);
   if (!mine?.ok || mine.data.items.length < 2) {
-    redirect(wantedHome(await searchParams) ?? homeOf(who));
+    redirect(home ?? homeOf(who));
   }
   const { items, canCreate } = mine.data;
   return (
@@ -31,6 +32,7 @@ export default async function ChooseLmsPage({ searchParams }: PageProps): Promis
       brand={entryBrand()}
       items={rowsOf(items)}
       last={openLmsIn(await cookies())}
+      to={home}
       canCreate={canCreate}
     />
   );
