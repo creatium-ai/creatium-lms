@@ -74,9 +74,18 @@ export function groupCourses(
   };
 }
 
-/** When the course has to be done: the soonest date of the paths that hold it. */
+/** The course's own date. A finished course is never late. */
+function ownDue({ dueAt, state }: CourseRow): PathDue[] {
+  if (dueAt === null || state === 'completed') {
+    return [];
+  }
+  return [{ at: dueAt, overdue: Date.parse(dueAt) < Date.now() }];
+}
+
+/** When the course has to be done: its own date or that of a path that holds it, the soonest. */
 export const dueOfRow = (groups: readonly PathGroup[], row: CourseRow): PathDue | undefined =>
   groups
     .filter((group) => group.steps.some((step) => step.row?.key === row.key))
     .flatMap(({ isDone, due }) => (isDone || due === null ? [] : [due]))
+    .concat(ownDue(row))
     .sort((one, other) => one.at.localeCompare(other.at))[0];

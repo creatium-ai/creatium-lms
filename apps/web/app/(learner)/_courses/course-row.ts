@@ -15,6 +15,8 @@ export interface CourseRow {
   /** How far, 0 to 100, while in progress. */
   percent: number | null;
   completedAt: string | null;
+  /** The moment it has to be done by, or null. */
+  dueAt: string | null;
 }
 
 export const KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
@@ -86,6 +88,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     href: item.available ? coursePath(item.course.id) : null,
     kind: kindOf(item),
     duration: durationText(item.course.durationSeconds),
+    dueAt: item.dueAt,
     ...stateOf(item),
   };
 }
