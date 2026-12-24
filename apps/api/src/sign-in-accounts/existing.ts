@@ -21,8 +21,11 @@ export async function passForExisting(
 ): Promise<{ signInId: string; signInPass?: string } | undefined> {
   const { adminRole } = settings;
   const found = await findAccount(call, email);
-  const account = found && (await ownAccounts(call, adminRole).look(found.id));
-  if (!found || !account?.managedHere) {
+  if (!found || found.disabled) {
+    return undefined;
+  }
+  const account = await ownAccounts(call, adminRole).look(found.id);
+  if (!account?.managedHere) {
     return undefined;
   }
   const authenticatorMissing =

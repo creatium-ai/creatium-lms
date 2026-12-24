@@ -83,6 +83,7 @@ async function mailed(app: App, name = 'ash') {
   const { body } = await localRequest(app, 'post', START, company);
   await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
   const { id } = CompanySignUpResponse.parse(body);
+  expect(body).toEqual({ id });
   return { id, code: /\b\d{6}\b/.exec(mailer.sent[before].text)?.[0] };
 }
 
@@ -236,11 +237,35 @@ describe('the right code from an account that is in no LMS', () => {
   it.each([
     ['is linked to a company or Google', { links: [{ identityProvider: 'company' }] }],
     ['comes from a directory', { federationLink: 'ldap-1' }],
+    ['is disabled', { enabled: false }],
+    ['is disabled and signs in by code', { enabled: false, credentials: [], roles: [MARK] }],
   ])('makes nothing when the account %s', async (_why, facts) => {
     account(facts);
     const before = await companies();
-    expect((await typedTheCode()).answer.body).toEqual({ existing: true });
+    const app = server();
+    const { id, code } = await mailed(app);
+    const wrong = code === '100000' ? '200000' : '100000';
+    expect(await type(app, { id, code: wrong })).toMatchObject({
+      status: 400,
+      body: { error: { code: 'validation_failed', details: [{ path: 'body.code' }] } },
+    });
+    expect((await type(app, { id, code })).body).toEqual({ existing: true });
     expect(await companies()).toBe(before);
+    expect(writes()).toEqual([]);
+  });
+
+  it.each(['with', 'without'])('makes nothing for a kept account %s a company', async (which) => {
+    const { id } = account();
+    const organisationId = which === 'with' ? await seedOrganisation(t.db) : null;
+    await t.db
+      .insert(schema.vouchedAccounts)
+      .values({ subject: id, alias: 'school', organisationId });
+    const before = await companies();
+
+    const { answer } = await typedTheCode();
+    expect(await companies()).toBe(before);
+    expect(await peopleOf(id)).toEqual([]);
+    expect(answer.body).toEqual({ existing: true });
   });
 
   it('makes nothing for a person whose email was changed since they joined', async () => {
