@@ -96,6 +96,20 @@ describe('the code', () => {
   });
 });
 
+describe('what is on record', () => {
+  const canceled = async () =>
+    (await actions(oak)).filter((action) => action === 'move_canceled').length;
+
+  it('says that a move was canceled when a new code takes the place of a connected one', async () => {
+    await makeCode();
+    await makeCode();
+    expect(await canceled()).toBe(0);
+    await connected();
+    await makeCode();
+    expect(await canceled()).toBe(1);
+  });
+});
+
 describe('pausing and canceling', () => {
   it('closes only the company that moves, once, and opens it again', async () => {
     const key = await connected();

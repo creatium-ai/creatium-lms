@@ -57,6 +57,22 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
     expect(keys.filter((key) => key)).toHaveLength(1);
   });
 
+  it('pauses once, and tells every request so, when several ask at once', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      const key = (await connect(await makeCode())) as string;
+      const pause = () => pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
+      expect(await Promise.all([pause(), pause(), pause()])).toEqual(['paused', 'paused', 'paused']);
+      await cancelMoveByKey(db, key, 'new-lms');
+      expect(await closedAt()).toBeNull();
+    }
+    const { auditEvents } = schema;
+    const told = await db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.organisationId, admin.organisationId));
+    expect(told.filter(({ action }) => action === 'organisation.move_paused')).toHaveLength(20);
+  });
+
   it('never leaves the company closed when a pause and a cancel meet', async () => {
     for (let i = 0; i < 10; i += 1) {
       const key = (await connect(await makeCode())) as string;

@@ -8,7 +8,7 @@ import { loggedApp } from '../../__tests__/logged-app.js';
 import { startSignIn, type SignIn } from '../../__tests__/sign-in.js';
 import { endOverdueMoves } from '../../move/overdue.js';
 
-const { companyMoves, organisations, roleAssignments, users } = schema;
+const { organisations, roleAssignments, users } = schema;
 const PATH = '/admin/paused-move';
 
 let t: OpenTestDb;
@@ -40,8 +40,14 @@ const subjectOf = async (id: string) =>
 const send = (path: string, body: object) => request(world.app).post(path).send(body);
 
 type Method = 'get' | 'post' | 'delete';
-async function ask(line: string, sub = subject, headers: Record<string, string> = {}) {
-  const token = await signIn.idp.token({ sub, auth_time: Math.floor(Date.now() / 1000) });
+async function ask(
+  line: string,
+  sub = subject,
+  headers: Record<string, string> = {},
+  claims: object = {},
+) {
+  const at = { auth_time: Math.floor(Date.now() / 1000), sign_in_service_reported: true };
+  const token = await signIn.idp.token({ sub, ...at, ...claims });
   const [method, path] = line.split(' ') as [Method, string];
   return request(world.app)
     [method](path)
@@ -113,26 +119,35 @@ describe('an admin whose company is paused for a move', () => {
     expect((await ask(`delete ${PATH}`)).status).toBe(404);
   });
 
-  it('must say which LMS when the account has another one', async () => {
+  /** An account that is also in a company that is open. Its admin company is paused. */
+  async function alsoInPine() {
+    vi.stubEnv('COMPANY_SIGN_UP', 'true');
     vi.stubEnv('COMPANY_ADDRESSES', 'true');
     vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'true');
+    await pause();
     const pine = await seedOrganisation(t.db);
     await seedPerson(t.db, pine, { externalId: subject, status: 'active' });
-    await t.db.insert(companyMoves).values({
-      organisationId: oak,
-      startedBy: admin,
-      codeHash: `code of ${oak}`,
-      codeExpiresAt: new Date(),
-      keyHash: `key of ${oak}`,
-      connectedAt: new Date(),
-    });
-    await t.db.execute(sql`with closed as (
-      update organisations set closed_at = clock_timestamp() where id = ${oak} returning closed_at)
-      update company_moves set paused_at = (select closed_at from closed)
-      where organisation_id = ${oak}`);
-    const page = (id: string) => ({ [COMPANY_HEADERS.open]: oak, [COMPANY_HEADERS.page]: id });
-    expect((await ask(`delete ${PATH}`, subject, page(pine))).status).not.toBe(204);
-    expect((await ask(`get /me`, subject)).body.organisationId ?? pine).toBe(pine);
+    return pine;
+  }
+
+  it('must say which LMS it is about when the account has another one', async () => {
+    const pine = await alsoInPine();
+    expect((await ask('get /me')).status).toBe(200);
+    expect((await ask(`get ${PATH}`)).body.organisationId).toBe(oak);
+    expect((await ask(`delete ${PATH}`)).body.error.code).toBe('company_changed');
+    const page = (id: string) => ({ [COMPANY_HEADERS.page]: id });
+    const wrong = await ask(`delete ${PATH}`, subject, page(pine));
+    expect(wrong.body.error.code).toBe('company_changed');
+    expect((await ask(`delete ${PATH}`, subject, page(oak))).status).toBe(204);
+  });
+
+  it('cannot use the sign-in service of another company for it', async () => {
+    const pine = await alsoInPine();
+    await t.db.insert(schema.signInServices).values({ alias: 'pine-sso', organisationId: pine });
+    const through = { saml_idp: 'pine-sso' };
+    expect((await ask(`get ${PATH}`, subject, {}, through)).status).toBe(404);
+    const page = { [COMPANY_HEADERS.page]: oak };
+    expect((await ask(`delete ${PATH}`, subject, page, through)).status).toBe(404);
   });
 
   it('finds the company open again when the time is over', async () => {
