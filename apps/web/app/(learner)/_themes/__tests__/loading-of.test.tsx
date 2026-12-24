@@ -1,12 +1,13 @@
 import { cleanup } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { loadBrand } from '../../../_api/brand';
 import AnalyticsLoading from '../../analytics/loading';
 import SkillLoading from '../../skills/[skillId]/loading';
 import { THEMES } from '../index';
 import { loadingOf } from '../loading-of';
+import { FrameTheme } from '../same-theme';
 import type { LoadingScreen } from '../types';
 
 vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
@@ -14,8 +15,6 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
-
-const PLAIN = { look: null, logo: null, background: null, theme: null };
 
 /** Every bar shimmers from its own moment, which says nothing about its shape. */
 const DELAY = /animation-delay: [^;]+;/g;
@@ -29,28 +28,20 @@ function drawn(page: ReactElement): string {
   return html;
 }
 
-beforeEach(() => vi.mocked(loadBrand).mockResolvedValue(PLAIN));
-afterEach(() => {
-  cleanup();
-  vi.unstubAllEnvs();
-});
+afterEach(cleanup);
 
 describe.each(THEMES)('what a page shows while it loads, in $name', ({ id, Loading }) => {
   const shape = (screen: LoadingScreen) => drawn(<Loading screen={screen} hasCoach />);
 
-  it('is the shape it names, in the theme that was picked', async () => {
-    vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme: id });
-    expect(drawn(await loadingOf('courses')())).toBe(shape('courses'));
+  const inFrame = (page: ReactElement) => drawn(<FrameTheme value={id}>{page}</FrameTheme>);
+
+  it('is the shape it names, in the theme of the frame, with no answer to wait for', () => {
+    expect(inFrame(loadingOf('courses')())).toBe(shape('courses'));
+    expect(loadBrand).not.toHaveBeenCalled();
   });
 
-  it('is the theme of the install while none was picked', async () => {
-    vi.stubEnv('LEARNER_THEME', id);
-    expect(drawn(await loadingOf('home')())).toBe(shape('home'));
-  });
-
-  it('is the real page of analytics and of a skill', async () => {
-    vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme: id });
-    expect(drawn(await AnalyticsLoading())).toBe(shape('analytics'));
-    expect(drawn(await SkillLoading())).toBe(shape('upskill'));
+  it('is the real page of analytics and of a skill', () => {
+    expect(inFrame(AnalyticsLoading())).toBe(shape('analytics'));
+    expect(inFrame(SkillLoading())).toBe(shape('upskill'));
   });
 });

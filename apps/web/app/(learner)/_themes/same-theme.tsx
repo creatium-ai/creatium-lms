@@ -27,3 +27,13 @@ export function SameTheme({ id, children }: SameThemeProps): ReactNode {
   const frame = useContext(FrameTheme);
   return frame === null || frame === id ? children : <Refresh />;
 }
+
+/** Of one drawing for each theme, the one for the theme of the frame. */
+export function InFrameTheme({
+  drawings,
+}: {
+  drawings: Readonly<Record<LearnerThemeId, ReactNode>>;
+}): ReactNode {
+  const frame = useContext(FrameTheme);
+  return frame === null ? null : drawings[frame];
+}
