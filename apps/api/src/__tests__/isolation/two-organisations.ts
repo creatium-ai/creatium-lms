@@ -35,7 +35,7 @@ interface Outcome {
 }
 /** The same request with the caller's own thing, another organisation's, and one nobody has. */
 export interface Swapped {
-  name: keyof Things;
+  name: string;
   own: Outcome;
   their: Outcome;
   missing: Outcome;
@@ -221,20 +221,29 @@ export async function openTwoOrganisations(
     return seen!;
   }
 
-  /** Sends it again for each id it names, with that one id swapped. An id in an answer is `it`. */
+  /**
+   * Sends it again for each id it names, with that one id swapped, and then with all of them. An
+   * id in an answer is `it`.
+   */
   async function swapEach(one: Ask): Promise<Swapped[]> {
     const swapped: Swapped[] = [];
-    for (const name of namesIn(one, mine)) {
-      const naming = async (id: string) => {
-        const got = await ask(one, { ...mine, [name]: id });
-        const text = got.reply.text.replaceAll(id, 'it');
+    const names = namesIn(one, mine);
+    const sets = names.map((name) => [name]);
+    if (names.length > 1) {
+      sets.push(names);
+    }
+    for (const some of sets) {
+      const naming = async (idOf: (name: keyof Things) => string) => {
+        const ids = some.map((name) => [name, idOf(name)] as const);
+        const got = await ask(one, { ...mine, ...Object.fromEntries(ids) });
+        const text = ids.reduce((all, [, id]) => all.replaceAll(id, 'it'), got.reply.text);
         return { ...got, reply: { ...got.reply, text } };
       };
       swapped.push({
-        name,
-        own: await naming(mine[name]),
-        their: await naming(theirs[name]),
-        missing: await naming(randomUUID()),
+        name: some.join(' and '),
+        own: await naming((name) => mine[name]),
+        their: await naming((name) => theirs[name]),
+        missing: await naming(() => randomUUID()),
       });
     }
     return swapped;
