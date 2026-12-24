@@ -13,7 +13,6 @@ const person = (...roles: Role[]): Access => ({
 
 const LEARNER: Access = { roles: [], permissions: [] };
 const keys = (menu: AdminMenuGroup[]): string[] => entriesOf(menu).map((entry) => entry.key);
-const PLATFORM_ONLY = ['mcp', 'outside-tools', 'ai'];
 const ALL = [
   'overview',
   'people',
@@ -32,14 +31,8 @@ const ALL = [
 ];
 
 describe('the menu each role sees', () => {
-  it('shows an IT admin every section', () => {
-    expect(keys(menuFor(person('it_admin')))).toEqual(ALL);
-  });
-
-  it('shows an admin every section but the ones that set up the platform', () => {
-    expect(keys(menuFor(person('admin')))).toEqual(
-      ALL.filter((key) => !PLATFORM_ONLY.includes(key)),
-    );
+  it.each(['it_admin', 'admin'] as const)('shows a person who is %s every section', (role) => {
+    expect(keys(menuFor(person(role)))).toEqual(ALL);
   });
 
   it('shows an author home and courses', () => {
@@ -155,7 +148,7 @@ describe('entries added by other modules', () => {
   });
 
   it('stay hidden without it', () => {
-    expect(keys(menuFor(person('admin'), withModule))).not.toContain('branding');
+    expect(keys(menuFor(person('author'), withModule))).not.toContain('branding');
   });
 
   it('can be found by key', () => {

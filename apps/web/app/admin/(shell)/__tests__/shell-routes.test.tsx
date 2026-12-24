@@ -113,7 +113,7 @@ afterEach(cleanup);
 describe('which pages each role can open by typing the address', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], KEYS],
-    ['an admin', ['admin'], KEYS.filter((key) => key !== 'ai')],
+    ['an admin', ['admin'], KEYS],
     ['an author', ['author'], ['overview', 'courses']],
     ['a manager', ['manager'], ['overview', 'people', 'organisation', 'analytics']],
     ['a person with no role', [], []],

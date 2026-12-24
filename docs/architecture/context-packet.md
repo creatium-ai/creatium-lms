@@ -110,7 +110,7 @@ The page of a coach or roleplay course has a "What it may read" row. It leads to
 `/admin/courses/:id/may-read`, which sets that course's policy, one switch at a time.
 
 - The row and the page need `context.manage`, the permission the policy routes ask for, as well as
-  `courses.manage`, which opens the courses pages. IT admins and admins have both. A creator does
+  `courses.manage`, which opens the courses pages. Admins have both. A creator does
   not see the row, and is refused at the address.
 - It offers `role`, `team` and `skills`, which a launch sends today. A field from a connected tool
   is shown only when a policy already allows it, so it can be turned off. Launches fetch no

@@ -29,15 +29,14 @@ describe('the roles an invite can carry', () => {
     expect((await loadInviteSetup(viewer('people.read', 'people.manage'))).roles).toEqual([]);
   });
 
-  it('is every role for an admin who may do everything, narrowest first', async () => {
+  it('is every role that can be given for an admin who may do everything, narrowest first', async () => {
     const setup = await loadInviteSetup(viewer(...permissionsOf(ROLES)));
-    expect(setup.roles).toEqual(['manager', 'author', 'admin', 'it_admin', 'auditor']);
+    expect(setup.roles).toEqual(['manager', 'author', 'admin']);
   });
 
   it('leaves out a role that allows more than the admin may do', async () => {
-    const setup = await loadInviteSetup(viewer(...permissionsOf(['admin'])));
-    expect(setup.roles).toContain('admin');
-    expect(setup.roles).not.toContain('it_admin');
+    const setup = await loadInviteSetup(viewer('roles.manage', ...permissionsOf(['author'])));
+    expect(setup.roles).toEqual(['author']);
   });
 });
 

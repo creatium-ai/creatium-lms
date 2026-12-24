@@ -10,7 +10,7 @@ import {
 
 const UNIT = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a03';
 const state = (change: Partial<RolesState> = {}): RolesState => ({
-  role: 'it_admin',
+  role: 'admin',
   after: null,
   unit: null,
   ...change,
@@ -35,6 +35,10 @@ describe('the roles address', () => {
     ['a cursor longer than the API takes', { after: 'c'.repeat(2049) }],
   ])('drops %s', (_what, params) => {
     expect(parseRolesState(params)).toEqual(state());
+  });
+
+  it('reads an old link to the IT admins as the admins', () => {
+    expect(parseRolesState({ role: 'it_admin' }).role).toBe('admin');
   });
 
   it('takes the first of a value given twice', () => {
@@ -63,12 +67,20 @@ describe('the roles address', () => {
     expect(parseRolesState(params)).toEqual(state({ unit: UNIT }));
   });
 
+  it('asks for and counts every admin, whichever of the two roles they hold', () => {
+    const asked = [holdersQuery(state()), countQuery('admin')];
+    expect(asked.map((query) => new URLSearchParams(query).get('role'))).toEqual([
+      'any_admin',
+      'any_admin',
+    ]);
+  });
+
   it('asks the API for one page of the role, from the cursor', () => {
     const query = new URLSearchParams(holdersQuery(state({ role: 'author', after: 'abc' })));
     expect(Object.fromEntries(query)).toEqual({ role: 'author', cursor: 'abc', limit: '50' });
   });
 
   it('counts up to one hundred holders', () => {
-    expect(countQuery('admin')).toBe('role=admin&limit=100');
+    expect(countQuery('author')).toBe('role=author&limit=100');
   });
 });

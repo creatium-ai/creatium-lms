@@ -25,9 +25,12 @@ describe('what an invite says about joining', () => {
   it.each([
     [
       'it_admin',
-      "You're joining as an IT admin. You can manage people, teams, courses and platform settings.",
+      "You're joining as an admin. You can manage people, teams, courses and platform settings.",
     ],
-    ['admin', "You're joining as an admin. You can manage people, teams and courses."],
+    [
+      'admin',
+      "You're joining as an admin. You can manage people, teams, courses and platform settings.",
+    ],
     ['author', "You're joining as a creator. You can create and manage courses."],
     ['manager', "You're joining as a manager. You can see people and their progress."],
     ['auditor', "You're joining as an auditor. You can see people, progress and the audit log."],

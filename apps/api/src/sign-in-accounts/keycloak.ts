@@ -55,7 +55,7 @@ async function ensure({ call, log }: RoleGiver, person: InvitedPerson, settings:
   const found = await findAccount(call, person.email);
   const outcome = found
     ? 'exists'
-    : await createAccount(call, person.email, emailInvite(call, settings, person));
+    : await createAccount(call, person, emailInvite(call, settings, person));
   log({ level: 'info', msg: `invite account ${outcome}`, personId: person.personId });
   return found;
 }

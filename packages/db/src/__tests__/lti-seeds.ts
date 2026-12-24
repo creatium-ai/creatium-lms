@@ -17,6 +17,7 @@ export const ltiPolicy: PeoplePolicy = {
   mayAssign: () => true,
   canManageRoles: () => false,
   protectedRole: 'it_admin',
+  keptRoles: ['it_admin'],
 };
 
 export const TOOL_VALUES: LtiToolValues = {

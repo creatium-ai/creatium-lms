@@ -25,6 +25,8 @@ const omitted = {
 };
 const mail = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_SECURE', 'MAIL_FROM'];
 const optional = [...mail, 'CONTEXT_INSTALL_MODE'];
+// On Railway the first visitor creates the admin, so no address or password is set for one.
+const firstAdmin = ['BOOTSTRAP_ADMIN_EMAIL', 'FIRST_ADMIN_PASSWORD'];
 // What the API accepts as an install key: 32 bytes in base64.
 const INSTALL_KEY = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -39,12 +41,12 @@ test('both trials cover the Compose settings on each of the six services', () =>
     const expected = keys.filter((key) => !omitted[name]?.includes(key));
     assert.deepEqual(Object.keys(capEnv(name)).sort(), expected.sort(), name);
     // Empty variables would prompt for input on Railway. Add these after deployment.
-    const railKeys = expected.filter((key) => !optional.includes(key));
+    const railKeys = expected.filter((key) => ![...optional, ...firstAdmin].includes(key));
     // Railway uses PORT for probes. Keep new Postgres data below the volume root.
     railKeys.push('PORT');
     if (name === 'db') railKeys.push('PGDATA');
     // Railway gives the API a free domain, which packages can play from.
-    if (name === 'api') railKeys.push('SCORM_CONTENT_ORIGIN');
+    if (name === 'api') railKeys.push('SCORM_CONTENT_ORIGIN', 'FIRST_ADMIN_PAGE');
     assert.deepEqual(Object.keys(railway[railName(name)]).sort(), railKeys.sort(), name);
   }
 });
@@ -69,7 +71,7 @@ test('the one-time code setting reaches both the API and Keycloak, and is on by 
   assert.equal(railway.auth[key], `\${{api.${key}}}`);
 });
 
-test('Railway asks only for the API admin email and resolves every reference', () => {
+test('Railway asks for nothing and resolves every reference', () => {
   const asked = [];
   for (const [name, env] of Object.entries(railway)) {
     for (const [key, value] of Object.entries(env)) {
@@ -87,14 +89,13 @@ test('Railway asks only for the API admin email and resolves every reference', (
       }
     }
   }
-  assert.deepEqual(asked, ['api.BOOTSTRAP_ADMIN_EMAIL']);
+  assert.deepEqual(asked, []);
   const { Postgres, files, api, auth } = railway;
-  assert.equal(auth.BOOTSTRAP_ADMIN_EMAIL, '${{api.BOOTSTRAP_ADMIN_EMAIL}}');
+  assert.equal(api.FIRST_ADMIN_PAGE, 'true');
   for (const secret of [
     Postgres.POSTGRES_PASSWORD,
     files.S3_SECRET_ACCESS_KEY,
     auth.KC_BOOTSTRAP_ADMIN_PASSWORD,
-    auth.FIRST_ADMIN_PASSWORD,
     auth.SIGN_IN_ACCOUNTS_CLIENT_SECRET,
   ]) {
     assert.equal(secret, '${{secret(32)}}');

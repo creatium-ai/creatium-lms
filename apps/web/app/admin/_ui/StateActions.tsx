@@ -3,7 +3,7 @@
 import { ArrowRightIcon, Button, RefreshIcon, SrOnly, type ButtonProps } from '@open-lms/maker-ui';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent, type JSX } from 'react';
-import { LEARNER_HOME } from './brand';
+import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { ActionLink } from './parts';
 import type { StateAction } from './state-copy';
 

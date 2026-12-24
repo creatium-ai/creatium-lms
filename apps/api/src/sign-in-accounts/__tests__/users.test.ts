@@ -105,7 +105,7 @@ describe('createAccount', () => {
   it('makes an account that is on, verified, has no password and asks for a name', async () => {
     const w = world(ok(undefined, 201));
 
-    expect(await createAccount(w.call, EMAIL)).toBe('created');
+    expect(await createAccount(w.call, { email: EMAIL })).toBe('created');
     expect(w.asked()).toMatchObject([{ method: 'POST', url: `${ADMIN}/users` }]);
     expect(JSON.parse(w.asked()[0].body ?? '')).toEqual({
       username: EMAIL,
@@ -116,14 +116,24 @@ describe('createAccount', () => {
     });
   });
 
+  it('takes a name that is known, and does not ask for it again', async () => {
+    const w = world(ok(undefined, 201));
+
+    await createAccount(w.call, { email: EMAIL, name: { first: 'Ada', last: 'Alder' } });
+
+    const sent = JSON.parse(w.asked()[0].body ?? '');
+    expect(sent).toMatchObject({ email: EMAIL, firstName: 'Ada', lastName: 'Alder' });
+    expect(sent).not.toHaveProperty('requiredActions');
+  });
+
   it('reads a clash as an account that is there already', async () => {
     const clash = ok({ errorMessage: 'User exists with same email' }, 409);
 
-    expect(await createAccount(world(clash).call, EMAIL)).toBe('exists');
+    expect(await createAccount(world(clash).call, { email: EMAIL })).toBe('exists');
   });
 
   it.each([400, 403, 500])('is a fault when the server answers %i', async (status) => {
-    const fault = await faultOf(createAccount(world(ok(undefined, status)).call, EMAIL));
+    const fault = await faultOf(createAccount(world(ok(undefined, status)).call, { email: EMAIL }));
 
     expect(fault).toMatchObject({ reason: 'status', step: 'create', status });
   });

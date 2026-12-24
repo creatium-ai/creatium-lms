@@ -1,4 +1,10 @@
-import { PeopleQuery, type PeopleRoleFilter, type PersonStatus } from '@open-lms/contracts';
+import {
+  ANY_ADMIN,
+  PeopleQuery,
+  type PeopleRoleFilter,
+  type PersonStatus,
+} from '@open-lms/contracts';
+import { asShown, SHOWN_ADMIN } from '../../../../_api/one-admin';
 import { readParam, refusedSearch, type AddressParams } from '../../../_list/search-state';
 
 export const PEOPLE_PATH = '/admin/people';
@@ -21,12 +27,20 @@ export type { AddressParams } from '../../../_list/search-state';
 export const searchRefused = (params: AddressParams): boolean =>
   refusedSearch(PeopleQuery.shape.q, params);
 
+type RoleAsked = PeopleRoleFilter | null;
+/** The filter as the page names it: one admin role, however an address asks for admins. */
+const shownFilter = (role: RoleAsked): RoleAsked =>
+  role === null || role === ANY_ADMIN ? role && SHOWN_ADMIN : asShown(role);
+/** What the API is asked for in its place: whoever holds either of the two. */
+export const askedFilter = <T extends RoleAsked>(role: T): T | typeof ANY_ADMIN =>
+  role === SHOWN_ADMIN ? ANY_ADMIN : role;
+
 export function parseListState(params: AddressParams): ListState {
   const { q, status, role, cursor } = PeopleQuery.shape;
   return {
     q: readParam(q, params.q),
     status: readParam(status, params.status),
-    role: readParam(role, params.role),
+    role: shownFilter(readParam(role, params.role)),
     after: readParam(cursor, params.after),
   };
 }
@@ -50,7 +64,7 @@ export function listHref(state: ListState): string {
 /** The query the API is asked with: the same state, one page. */
 export function toApiQuery(state: ListState): string {
   return new URLSearchParams([
-    ...entries(state, 'cursor'),
+    ...entries({ ...state, role: askedFilter(state.role) }, 'cursor'),
     ['limit', String(PAGE_SIZE)],
   ]).toString();
 }

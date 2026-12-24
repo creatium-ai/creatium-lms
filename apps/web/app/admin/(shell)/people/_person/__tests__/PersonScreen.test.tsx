@@ -2,7 +2,7 @@ import type { Person, Role } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held, PERSON_ID } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import { changePersonAction } from '../../_actions/actions';
@@ -21,6 +21,7 @@ const viewerWith = (...roles: Role[]): Viewer => {
   return { id: me.id, permissions: me.permissions };
 };
 const ADMIN = viewerWith('admin');
+const LESSER: Viewer = lesserAdmin();
 const MANAGER = viewerWith('manager');
 const action = vi.mocked(changePersonAction);
 const answer = (result: ChangeResult) => action.mockResolvedValue(result);
@@ -118,7 +119,7 @@ describe('a person who may only read', () => {
 
 describe('a person who may do more than the viewer', () => {
   it('cannot be changed, and the page says why before any click', () => {
-    show(aPerson({ roles: [held('it_admin')] }), ADMIN);
+    show(aPerson({ roles: [held('admin')] }), LESSER);
     expect(screen.getByText(REASON_COPY.above_you)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Edit|Deactivate/ })).toBeNull();
     expect(screen.queryByRole('switch')).toBeNull();
@@ -349,9 +350,7 @@ describe('deactivating and reactivating', () => {
 describe('roles', () => {
   it('describes every role in one line', () => {
     show();
-    expect(
-      section('Roles').getByText('Can do everything except change platform settings.'),
-    ).toBeTruthy();
+    expect(section('Roles').getByText('Can do everything in the admin area.')).toBeTruthy();
   });
 
   it('asks before giving a role, naming the person, the role and what it allows', async () => {
@@ -431,8 +430,8 @@ describe('roles', () => {
   });
 
   it('does not offer a role above the viewer, and says why', () => {
-    show();
-    expect((roleSwitch('IT admin') as HTMLButtonElement).disabled).toBe(true);
+    show(aPerson(), LESSER);
+    expect((roleSwitch('Admin') as HTMLButtonElement).disabled).toBe(true);
     expect(section('Roles').getByText(REASON_COPY.role_above_you)).toBeTruthy();
   });
 
@@ -467,13 +466,13 @@ describe('a refusal on a role, once the page shows the person afresh', () => {
   });
 
   it('stays when the person turned out to be above the viewer', async () => {
-    const promoted = aPerson({ roles: [held('author'), held('it_admin')] });
+    const promoted = aPerson({ roles: [held('author'), held('admin')] });
     answer(refused('above_you', promoted));
     const { rerender } = show(aPerson({ roles: [held('author')] }));
     await click(roleSwitch('Creator'));
     await screen.findAllByRole('alert');
     rerender(
-      <PersonScreen view={{ kind: 'person', person: promoted }} viewer={ADMIN} added={false} />,
+      <PersonScreen view={{ kind: 'person', person: promoted }} viewer={LESSER} added={false} />,
     );
     expect(rolesAlert().textContent).toBe(REASON_COPY.above_you);
   });
@@ -483,7 +482,7 @@ describe('every refusal has its own words, next to the action', () => {
   it.each<[string, Reason]>([
     ['deactivating yourself', 'yourself'],
     ['someone who may do more than you', 'above_you'],
-    ['the last active IT admin', 'last_it_admin'],
+    ['the last active admin', 'last_it_admin'],
     ['a permission taken away meanwhile', 'permission_lost'],
     ['a refusal nothing explains', 'not_allowed'],
     ['a change that no longer fits', 'conflict'],
@@ -499,7 +498,7 @@ describe('every refusal has its own words, next to the action', () => {
   it.each<[string, Reason]>([
     ['your own last role that manages roles', 'own_admin_role'],
     ['a role above your own', 'role_above_you'],
-    ['the last active IT admin', 'last_it_admin'],
+    ['the last active admin', 'last_it_admin'],
   ])('%s, on removing a role', async (_name, reason) => {
     answer(refused(reason, aPerson({ roles: [held('admin')] })));
     show(aPerson({ roles: [held('admin')] }));
@@ -586,7 +585,7 @@ describe('a view that went stale', () => {
     'Someone else changed this person while you had the page open. You now see them as they are.';
 
   it('says so when a refusal comes back with a person that changed meanwhile', async () => {
-    answer(refused('above_you', aPerson({ roles: [held('it_admin')] })));
+    answer(refused('above_you', aPerson({ roles: [held('admin')] })));
     show();
     await deactivate();
     expect(await screen.findByText(STALE)).toBeTruthy();
@@ -608,11 +607,11 @@ describe('a view that went stale', () => {
   });
 
   it('shows the fresh person once the page is given them', async () => {
-    answer(refused('above_you', aPerson({ roles: [held('it_admin')] })));
+    answer(refused('above_you', aPerson({ roles: [held('admin')] })));
     const { rerender } = show();
     await deactivate();
-    const view: PersonView = { kind: 'person', person: aPerson({ roles: [held('it_admin')] }) };
-    rerender(<PersonScreen view={view} viewer={ADMIN} added={false} />);
+    const view: PersonView = { kind: 'person', person: aPerson({ roles: [held('admin')] }) };
+    rerender(<PersonScreen view={view} viewer={LESSER} added={false} />);
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(screen.queryByRole('button', { name: 'Deactivate' })).toBeNull();
   });

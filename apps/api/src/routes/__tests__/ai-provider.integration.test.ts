@@ -191,7 +191,7 @@ it('does not open an Azure key whose address was changed in the database', async
 describe('who may use it', () => {
   it('is only someone with platform.manage', async () => {
     await save();
-    const ordinary = await signIn.caller(org, 'admin');
+    const ordinary = await signIn.caller(org, 'manager');
     for (const [by, status] of [
       [ordinary, 403],
       [{ userId: '', token: 'none' }, 401],

@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  ADMIN_ROLES,
   PeoplePage,
   Person,
   PersonRoleGiven,
@@ -10,16 +11,25 @@ import {
 } from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import { SHOWN_ADMIN, withOneAdmin } from './one-admin';
+
+// Read here and nowhere else, so no page has to know that there are two admin roles.
+const PersonShown = Person.transform(withOneAdmin);
+const RoleGivenShown = PersonRoleGiven.transform(withOneAdmin);
+const PageShown = PeoplePage.transform((page) => ({
+  ...page,
+  items: page.items.map(withOneAdmin),
+}));
 
 const PEOPLE = '/people';
 const one = (id: string): string => `${PEOPLE}/${encodeURIComponent(id)}`;
 
 /** One page of people. `query` is the API's own query string (see the list state). */
 export const fetchPeople = (query: string, session?: ApiSession): Promise<ApiResult<PeoplePage>> =>
-  callAdminApi({ path: `${PEOPLE}?${query}`, shape: PeoplePage }, session);
+  callAdminApi({ path: `${PEOPLE}?${query}`, shape: PageShown }, session);
 
 export const fetchPerson = (id: string, session?: ApiSession): Promise<ApiResult<Person>> =>
-  callAdminApi({ path: one(id), shape: Person }, session);
+  callAdminApi({ path: one(id), shape: PersonShown }, session);
 
 /** The units a person holds a role over. The API answers only people who manage roles. */
 export const fetchPersonUnitRoles = (
@@ -35,14 +45,14 @@ export const createPerson = (
   body: NewPersonBody,
   session?: ApiSession,
 ): Promise<ApiResult<Person>> =>
-  callAdminApi({ method: 'POST', path: PEOPLE, body, shape: Person }, session);
+  callAdminApi({ method: 'POST', path: PEOPLE, body, shape: PersonShown }, session);
 
 export const updatePerson = (
   id: string,
   changes: PersonChangesBody,
   session?: ApiSession,
 ): Promise<ApiResult<Person>> =>
-  callAdminApi({ method: 'PATCH', path: one(id), body: changes, shape: Person }, session);
+  callAdminApi({ method: 'PATCH', path: one(id), body: changes, shape: PersonShown }, session);
 
 export const setPersonActive = (
   id: string,
@@ -50,18 +60,38 @@ export const setPersonActive = (
   session?: ApiSession,
 ): Promise<ApiResult<Person>> =>
   callAdminApi(
-    { method: 'POST', path: `${one(id)}/${active ? 'reactivate' : 'deactivate'}`, shape: Person },
+    {
+      method: 'POST',
+      path: `${one(id)}/${active ? 'reactivate' : 'deactivate'}`,
+      shape: PersonShown,
+    },
     session,
   );
 
+const changeRole = (
+  method: 'PUT' | 'DELETE',
+  id: string,
+  role: Role,
+  session?: ApiSession,
+): Promise<ApiResult<PersonRoleGiven>> =>
+  callAdminApi({ method, path: `${one(id)}/roles/${role}`, shape: RoleGivenShown }, session);
+
+// Taking away a role the person doesn't hold changes nothing, so both are asked for.
+async function removeAdmin(id: string, session?: ApiSession): Promise<ApiResult<PersonRoleGiven>> {
+  const [first, second] = ADMIN_ROLES;
+  const answer = await changeRole('DELETE', id, first, session);
+  return answer.ok ? changeRole('DELETE', id, second, session) : answer;
+}
+
 /** Gives (`held: true`) or removes an organisation-wide role. */
-export const setPersonRole = (
+export function setPersonRole(
   id: string,
   role: Role,
   held: boolean,
   session?: ApiSession,
-): Promise<ApiResult<PersonRoleGiven>> =>
-  callAdminApi(
-    { method: held ? 'PUT' : 'DELETE', path: `${one(id)}/roles/${role}`, shape: PersonRoleGiven },
-    session,
-  );
+): Promise<ApiResult<PersonRoleGiven>> {
+  if (!held && role === SHOWN_ADMIN) {
+    return removeAdmin(id, session);
+  }
+  return changeRole(held ? 'PUT' : 'DELETE', id, role, session);
+}

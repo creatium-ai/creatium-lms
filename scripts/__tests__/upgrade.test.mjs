@@ -301,7 +301,7 @@ test('backs up before pulling, waits for API migrations then web, and saves both
 
 test('a release comes from our own registry unless a prefix says otherwise', (t) => {
   for (const [LMS_IMAGE_PREFIX, api] of [
-    [undefined, 'ghcr.io/profjim-inc/open-lms-api'],
+    [undefined, 'ghcr.io/creatium-ai/open-lms-api'],
     ['registry.example.org/lms-', 'registry.example.org/lms-api'],
     ['registry.example.org/lms', 'registry.example.org/lms/api'],
   ]) {

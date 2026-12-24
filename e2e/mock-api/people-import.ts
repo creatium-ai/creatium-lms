@@ -116,7 +116,7 @@ function roleProblem(name: string): ImportReason | undefined {
   if (role === undefined) {
     return 'unknown_role';
   }
-  return role === 'it_admin' ? 'role_not_allowed' : undefined;
+  return role === 'it_admin' || role === 'auditor' ? 'role_not_allowed' : undefined;
 }
 
 function emailProblem({ cells, extra }: FileLine, seen: Set<string>): ImportReason | undefined {

@@ -18,9 +18,9 @@ use MIT.
 
 ## Services outside the install
 
-None is called until an IT admin sets it up. Each is the customer's own account, under that
+None is called until an admin sets it up. Each is the customer's own account, under that
 provider's terms.
 
-| Service                                   | Called when                                                                                     |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| OpenAI, Anthropic, Google or Azure OpenAI | An IT admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md)) |
+| Service                                   | Called when                                                                                  |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md)) |

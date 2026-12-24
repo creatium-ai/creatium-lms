@@ -40,7 +40,7 @@ export class AccountMenuPage {
     return this.panel.getByText(words, { exact: true });
   }
 
-  async open(path = '/'): Promise<void> {
+  async open(path = '/learner'): Promise<void> {
     await this.page.goto(path);
     await this.button.click();
   }

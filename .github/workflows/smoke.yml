@@ -11,6 +11,11 @@ on:
       - 'scripts/register-mcp-client.mjs'
       - 'pnpm-lock.yaml'
       - 'render.yaml'
+      - '.do/deploy.template.yaml'
+      - 'app.json'
+      - 'Dockerfile.heroku'
+      - 'heroku.yml'
+      - 'fly.toml'
       - '.github/workflows/smoke.yml'
   workflow_call:
 permissions:
@@ -411,3 +416,115 @@ jobs:
         run: |
           docker logs api || true
           docker logs auth || true
+
+  one-container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - name: Build the trial image
+        run: docker build -t lms -f deploy/one-container/Dockerfile .
+      - name: Check startup and sign-in as an arbitrary user
+        shell: bash
+        env:
+          PUBLIC_URL: https://learn.example.org
+          BOOTSTRAP_ADMIN_EMAIL: first@example.test
+        run: |
+          export POSTGRES_PASSWORD DATABASE_URL APP_SECRET FIRST_ADMIN_PASSWORD
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          DATABASE_URL="postgres://lms:$POSTGRES_PASSWORD@db:5432/lms?sslmode=disable"
+          APP_SECRET=$(openssl rand -hex 32)
+          FIRST_ADMIN_PASSWORD=$(openssl rand -hex 16)
+          docker network create trial
+          trap 'docker rm -fv lms db; docker network rm trial' EXIT
+          docker run -d --network trial --name db -e POSTGRES_USER=lms -e POSTGRES_PASSWORD postgres:17
+          timeout 60 docker exec db sh -c 'until pg_isready -q -h 127.0.0.1 -U lms; do sleep 1; done'
+          docker run -d --network trial --name lms --user 12345:12345 --memory 2g \
+            -p 127.0.0.1:8080:8080 -e PORT=8080 -e PUBLIC_URL -e DATABASE_URL \
+            -e APP_SECRET -e BOOTSTRAP_ADMIN_EMAIL -e FIRST_ADMIN_PASSWORD lms
+          base=http://127.0.0.1:8080
+          test "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null -w '%{http_code}' "$base/health")" = 200
+
+          # Health can answer before Keycloak imports the realm and makes the account.
+          admin_exists() {
+            docker exec db psql -U lms -Atc "
+              SELECT 1 FROM keycloak.user_entity u JOIN keycloak.realm r ON r.id = u.realm_id
+              WHERE r.name = 'lms' AND u.email = '$BOOTSTRAP_ADMIN_EMAIL' AND u.enabled AND u.email_verified" |
+              grep -qx 1
+          }
+          for _ in {1..150}; do
+            test "$(docker inspect -f '{{.State.Running}}' lms)" = true
+            if admin_exists 2>/dev/null; then break; fi
+            sleep 2
+          done
+          admin_exists
+
+          # Follow the web app's PKCE redirect through the local proxy. Keep state off the command line.
+          redirect=$(curl -fsS --retry 10 --retry-delay 1 -o /dev/null -w '%{redirect_url}' "$base/auth/sign-in")
+          auth=/auth/realms/lms/protocol/openid-connect/auth
+          [[ "$redirect" == "$PUBLIC_URL$auth?"* ]]
+          page=$(printf %s "${redirect#*\?}" | curl -fsG "$base$auth" -d @-)
+          [[ "$page" == *'name="password"'* && "$page" == *"$PUBLIC_URL/auth/realms/lms/login-actions/authenticate"* ]]
+          for path in /auth/admin /auth/admin/master/console/ /auth/realms/master \
+            /auth/realms/master/.well-known/openid-configuration /auth/.well-known/oauth-authorization-server/realms/master; do
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$base$path")" = 404
+          done
+          # The web app starts last, so a host can wait for this before it sends people here.
+          test "$(curl -fsS --retry 30 --retry-all-errors --retry-delay 1 "$base/up")" = ok
+          # Web may serve its own page for an unknown path. The API would return JSON.
+          ready=$(curl -sS -o /dev/null -w '%{http_code} %{content_type}' "$base/ready")
+          [[ "$ready" == '404 '* || "$ready" == '200 text/html'* ]]
+          docker exec lms node --input-type=module -e '
+            const response = await fetch("http://127.0.0.1:4000/ready");
+            if (!(await response.json()).ready) process.exit(1);
+          '
+          docker stop -t 15 lms
+          test "$(docker inspect -f '{{.State.ExitCode}}' lms)" = 0
+      - name: Check a database that allows only the public schema, as on DigitalOcean
+        shell: bash
+        env:
+          PUBLIC_URL: https://learn.example.org
+          BOOTSTRAP_ADMIN_EMAIL: first@example.test
+        run: |
+          export POSTGRES_PASSWORD APP_PASSWORD DATABASE_URL
+          POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          APP_PASSWORD=$(openssl rand -hex 24)
+          DATABASE_URL="postgres://app:$APP_PASSWORD@db:5432/lms?sslmode=disable"
+          docker network create trial
+          trap 'docker logs --tail 60 lms; docker rm -fv lms db; docker network rm trial' EXIT
+          docker run -d --network trial --name db -e POSTGRES_USER=owner -e POSTGRES_DB=lms -e POSTGRES_PASSWORD postgres:17
+          timeout 60 docker exec db sh -c 'until pg_isready -q -h 127.0.0.1 -U owner; do sleep 1; done'
+          sql() { docker exec -i db psql -v ON_ERROR_STOP=1 -U owner -d lms -At; }
+          # DigitalOcean allows pg_trgm, which a user with only these rights cannot add here.
+          sql <<<"CREATE EXTENSION pg_trgm; CREATE ROLE app LOGIN PASSWORD '$APP_PASSWORD'; GRANT CREATE, USAGE ON SCHEMA public TO app"
+          docker run -d --network trial --name lms --user 12345:12345 --memory 2g \
+            -p 127.0.0.1:8080:8080 -e PORT=8080 -e PUBLIC_URL -e DATABASE_URL \
+            -e DB_ONE_SCHEMA=true -e BOOTSTRAP_ADMIN_EMAIL lms
+
+          sign_in_works() {
+            for _ in {1..150}; do
+              test "$(docker inspect -f '{{.State.Running}}' lms)" = true || return 1
+              curl -fsS -o /dev/null http://127.0.0.1:8080/auth/realms/lms 2>/dev/null &&
+                [[ $(curl -fsS -o /dev/null -w '%{redirect_url}' http://127.0.0.1:8080/auth/sign-in 2>/dev/null) == "$PUBLIC_URL/auth/realms/lms/"* ]] &&
+                return
+              sleep 2
+            done
+            return 1
+          }
+          first_admins() {
+            sql <<<"SELECT count(*) FROM user_entity WHERE email = '$BOOTSTRAP_ADMIN_EMAIL' AND enabled AND email_verified"
+          }
+          sign_in_works
+          for _ in {1..60}; do
+            if [ "$(first_admins)" = 1 ]; then break; fi
+            sleep 2
+          done
+          test "$(first_admins)" = 1
+          applied=$(sql <<<'SELECT count(*) FROM __drizzle_migrations')
+          test "$applied" -gt 0
+          # A second start finds the same tables and account.
+          docker restart -t 15 lms
+          sign_in_works
+          test "$(sql <<<'SELECT count(*) FROM __drizzle_migrations')" = "$applied"
+          test "$(first_admins)" = 1

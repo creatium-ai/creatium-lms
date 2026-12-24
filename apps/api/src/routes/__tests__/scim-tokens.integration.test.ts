@@ -24,7 +24,7 @@ beforeAll(async () => {
   signIn = await startSignIn(t.db);
   org = await seedOrganisation(t.db);
   admin = await signIn.caller(org, 'it_admin');
-  ordinary = await signIn.caller(org, 'admin');
+  ordinary = await signIn.caller(org, 'manager');
   other = await signIn.caller(await seedOrganisation(t.db), 'it_admin');
   server = loggedApp({ db: t.db, authenticate: signIn.authenticate });
 });

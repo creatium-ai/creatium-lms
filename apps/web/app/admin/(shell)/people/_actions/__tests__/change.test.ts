@@ -2,7 +2,7 @@
 import type { Role } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { signedInAs } from '../../../../../../test/me';
+import { lesserAdmin, signedInAs } from '../../../../../../test/me';
 import { aPerson, held, PERSON_ID } from '../../../../../../test/people';
 import type { ApiResult } from '../../../../../_api/admin-call';
 import { loadMe } from '../../../../../_api/me';
@@ -205,19 +205,21 @@ describe('changing a person: each refusal, with its reason and the fresh person'
   });
 
   it('changing someone who may do more than you', async () => {
-    const itAdmin = aPerson({ roles: [held('it_admin')] });
+    const admin = aPerson({ roles: [held('admin')] });
     vi.mocked(setPersonActive).mockResolvedValue(FORBIDDEN);
-    fresh(['admin'], itAdmin);
+    fresh([], admin);
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: lesserAdmin() });
     expect(await changePerson(PERSON_ID, DEACTIVATE)).toEqual({
       kind: 'refused',
       reason: 'above_you',
-      person: itAdmin,
+      person: admin,
     });
   });
 
   it('a role above your own', async () => {
     vi.mocked(setPersonRole).mockResolvedValue(FORBIDDEN);
-    expect(await changePerson(PERSON_ID, give('it_admin'))).toMatchObject({
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: lesserAdmin() });
+    expect(await changePerson(PERSON_ID, give('admin'))).toMatchObject({
       reason: 'role_above_you',
     });
   });
@@ -228,9 +230,9 @@ describe('changing a person: each refusal, with its reason and the fresh person'
     expect(await changePerson(PERSON_ID, DEACTIVATE)).toMatchObject({ reason: 'permission_lost' });
   });
 
-  it('the last active IT admin', async () => {
+  it('the last active admin', async () => {
     vi.mocked(setPersonRole).mockResolvedValue(CONFLICT);
-    expect(await changePerson(PERSON_ID, remove('it_admin'))).toMatchObject({
+    expect(await changePerson(PERSON_ID, remove('admin'))).toMatchObject({
       kind: 'refused',
       reason: 'last_it_admin',
     });

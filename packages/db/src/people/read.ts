@@ -125,7 +125,7 @@ export async function signInIdOf(
 // What a person types is looked for as it is: % and _ are not wildcards.
 const literal = (term: string): string => term.replace(/[\\%_]/g, String.raw`\$&`);
 
-function holdsRole(db: Database, organisationId: string, role: string): SQL {
+function holdsRole(db: Database, organisationId: string, role: string | readonly string[]): SQL {
   return exists(
     db
       .select({ id: roleAssignments.id })
@@ -134,7 +134,7 @@ function holdsRole(db: Database, organisationId: string, role: string): SQL {
         and(
           eq(roleAssignments.organisationId, organisationId),
           eq(roleAssignments.userId, users.id),
-          eq(roleAssignments.role, role),
+          inArray(roleAssignments.role, [role].flat()),
           isNull(roleAssignments.orgUnitId),
         ),
       ),

@@ -1,8 +1,9 @@
 // @vitest-environment node
 import type { Person } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
+import type { Me } from '../../../../../_api/me';
 import { fetchPeople } from '../../../../../_api/people';
 import type { ListState } from '../list-state';
 import { loadList } from '../load';
@@ -73,8 +74,8 @@ describe('one page of people', () => {
     const NOW = new Date('2026-12-21T12:00:00.000Z');
     const waiting = (invite: Person['invite'], roles: Person['roles'] = []) =>
       page([aPerson({ status: 'invited', hasSignedIn: false, invite, roles })]);
-    const rowOf = async () => {
-      const view = await loadList(FIRST, ADMIN);
+    const rowOf = async (viewer: Me = ADMIN) => {
+      const view = await loadList(FIRST, viewer);
       return view.kind === 'people' ? view.people[0] : undefined;
     };
 
@@ -97,8 +98,8 @@ describe('one page of people', () => {
         sendCount: 1,
         mail: 'sent' as const,
       };
-      answers(waiting(invite, [held('it_admin')]));
-      expect(await rowOf()).toMatchObject({
+      answers(waiting(invite, [held('admin')]));
+      expect(await rowOf(lesserAdmin())).toMatchObject({
         invitable: false,
         invite: { text: 'Invited 3 days ago' },
       });

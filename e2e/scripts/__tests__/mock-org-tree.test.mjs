@@ -130,7 +130,7 @@ const WHO_MAY_CHANGE = [
   ['admin', 'admin', 200],
   ['admin', 'manager', 200],
   ['admin', 'learner', 200],
-  ['admin', 'it-admin', 403],
+  ['admin', 'it-admin', 200],
   ['manager', 'learner', 403],
   ['author', 'learner', 403],
   ['learner', 'learner', 403],
@@ -148,7 +148,7 @@ for (const [caller, target, status] of WHO_MAY_CHANGE) {
 
 test('a deactivated person is not made a manager, and one who is not listed is not found', () => {
   const scene = organisation('admin');
-  assert.equal(change(scene, 'PUT', FIXTURES.deactivated), 403);
+  assert.equal(change(scene, 'PUT', FIXTURES.deactivated), 409);
   assert.equal(change(scene, 'PUT', '22222222-2222-4222-8222-000000000011'), 409);
   assert.equal(change(scene, 'PUT', '33333333-3333-4333-8333-000000000001'), 404);
 });
@@ -160,23 +160,6 @@ test('a person deactivated since the start is not made a manager', () => {
   assert.equal(change(scene, 'PUT', FIXTURES.plain), 409);
   const managesWeb = ({ unitId, person }) => unitId === UNITS.web && person.id === FIXTURES.plain;
   assert.equal(scene.tree.holders.some(managesWeb), false);
-});
-
-test('a person made an IT admin since the start is above an admin, and not above an IT admin', () => {
-  const promoted = (caller) => {
-    const scene = organisation(caller);
-    personIn(scene, FIXTURES.plain).roles = [{ role: 'it_admin', sources: ['manual'] }];
-    return scene;
-  };
-  assert.equal(change(promoted('admin'), 'PUT', FIXTURES.plain), 403);
-  assert.equal(change(promoted('admin'), 'DELETE', FIXTURES.plain), 403);
-  assert.equal(change(promoted('it-admin'), 'PUT', FIXTURES.plain), 200);
-});
-
-test('an IT admin who lost the role since the start can be changed by an admin', () => {
-  const scene = organisation('admin');
-  personIn(scene, PEOPLE['it-admin'].id).roles = [];
-  assert.equal(change(scene, 'PUT', PEOPLE['it-admin'].id), 200);
 });
 
 test('a person removed since the start is not found', () => {

@@ -1,5 +1,6 @@
 import {
   needsCode,
+  NO_LONGER_GIVEN,
   PERMISSIONS,
   ROLE_PERMISSIONS,
   ROLES,
@@ -7,6 +8,7 @@ import {
   type Person,
   type Role,
 } from '@open-lms/contracts';
+import { asShown } from '../../../../_api/one-admin';
 import { ROLE_LABELS } from '../../../_menu/access';
 
 // One phrase per permission. A permission added to the contract fails type-check here.
@@ -25,12 +27,17 @@ export const ALLOWS: Readonly<Record<Permission, string>> = {
 // Up to this many missing permissions, "everything except" reads shorter than the full list.
 const FEW = 2;
 
-const READS_ONLY: Role = 'auditor';
 /** From the role that adds least to the one that adds most. The auditor stands last, as designed. */
 export const ROLES_IN_ORDER: readonly Role[] = [
-  ...ROLES.filter((role) => role !== READS_ONLY).reverse(),
-  READS_ONLY,
+  ...ROLES.filter((role) => role === asShown(role) && role !== NO_LONGER_GIVEN).reverse(),
+  NO_LONGER_GIVEN,
 ];
+/** Whether pages offer the role: nobody is newly made an auditor here, who is one stays one. */
+export const isGiven = (role: Role): boolean =>
+  ROLES_IN_ORDER.includes(role) && role !== NO_LONGER_GIVEN;
+/** The roles to choose from, strongest first: those that can be given, and any other in use. */
+export const rolesShown = (inUse: (role: Role) => boolean): Role[] =>
+  ROLES.filter((role) => ROLES_IN_ORDER.includes(role) && (isGiven(role) || inUse(role)));
 
 /** What a person with no stored role is: everyone can learn without one. */
 export const LEARNER = 'Learner';
@@ -48,13 +55,20 @@ const SIGN_IN_GROUP = 'idp-group:';
 
 function sentence(parts: readonly string[]): string {
   const last = parts.at(-1) ?? '';
-  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${last}` : last;
+  const before = parts.slice(0, -1);
+  // A part with its own "and" needs a comma to show where it ends.
+  const joint = before.some((part) => part.includes(' and ')) ? ', and ' : ' and ';
+  return before.length > 0 ? `${before.join(', ')}${joint}${last}` : last;
 }
 
-const phrases = (permissions: readonly Permission[]): string[] =>
-  PERMISSIONS.filter((permission) => permissions.includes(permission)).map(
-    (permission) => ALLOWS[permission],
-  );
+/** One phrase per permission, except that people and progress read as one. */
+function phrases(permissions: readonly Permission[]): string[] {
+  const both = permissions.includes('people.read') && permissions.includes('progress.read');
+  const said = both ? { ...ALLOWS, 'people.read': 'see people and their progress' } : ALLOWS;
+  return PERMISSIONS.filter(
+    (permission) => permissions.includes(permission) && !(both && permission === 'progress.read'),
+  ).map((permission) => said[permission]);
+}
 
 /** One plain line for a set of permissions, worked out from the contract's own list. */
 export function describeAllowed(held: readonly Permission[]): string {

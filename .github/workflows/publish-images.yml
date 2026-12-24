@@ -50,10 +50,10 @@ jobs:
             docker push "$tag"
           }
 
-          publish ghcr.io/profjim-inc/open-lms-api -f deploy/docker/api.Dockerfile
-          publish ghcr.io/profjim-inc/open-lms-web -f deploy/docker/next.Dockerfile --build-arg APP=web
-          publish ghcr.io/profjim-inc/open-lms-keycloak -f deploy/docker/keycloak.Dockerfile
-          publish ghcr.io/profjim-inc/open-lms-files -f deploy/docker/seaweedfs.Dockerfile
+          publish ghcr.io/creatium-ai/open-lms-api -f deploy/docker/api.Dockerfile
+          publish ghcr.io/creatium-ai/open-lms-web -f deploy/docker/next.Dockerfile --build-arg APP=web
+          publish ghcr.io/creatium-ai/open-lms-keycloak -f deploy/docker/keycloak.Dockerfile
+          publish ghcr.io/creatium-ai/open-lms-files -f deploy/docker/seaweedfs.Dockerfile
 
           if [[ "$GITHUB_REF" == refs/heads/main ]]; then
             # Rerunning an old workflow keeps its original ref and SHA.

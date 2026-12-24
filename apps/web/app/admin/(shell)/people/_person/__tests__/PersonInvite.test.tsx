@@ -2,7 +2,7 @@ import type { Person, Role } from '@open-lms/contracts';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
 import { cancelInviteAction, resendInviteAction } from '../../_actions/invite-actions';
@@ -29,6 +29,7 @@ const viewerWith = (...roles: Role[]): Viewer => {
   return { id: me.id, permissions: me.permissions };
 };
 const ADMIN = viewerWith('admin');
+const LESSER: Viewer = lesserAdmin();
 const MANAGER = viewerWith('manager');
 const invitedPerson = (changes: Partial<Person> = {}): Person =>
   aPerson({
@@ -89,7 +90,7 @@ describe('the invite of a person who has not signed in', () => {
   });
 
   it('offers no buttons for a person who may do more than the viewer, as on their row', () => {
-    show(invitedPerson({ roles: [held('it_admin')] }));
+    show(invitedPerson({ roles: [held('admin')] }), LESSER);
     expect(section().getByText(C.SENT_LABEL)).toBeTruthy();
     expect(section().queryByRole('button')).toBeNull();
   });
@@ -101,7 +102,7 @@ describe('the invite of a person who has not signed in', () => {
       'says no email went out (%s), and not to send it again',
       (mail) => {
         const invite = { sentAt: at(-3), expiresAt: at(4), sendCount: 1, mail };
-        show(invitedPerson({ invite, roles: [held('it_admin')] }));
+        show(invitedPerson({ invite, roles: [held('admin')] }), LESSER);
         expect(section().getByText(C.MAIL_LINE[mail])).toBeTruthy();
         expect(section().getByText(C.MAIL_ABOUT[mail])).toBeTruthy();
         expect(section().queryByText(SEND_AGAIN)).toBeNull();

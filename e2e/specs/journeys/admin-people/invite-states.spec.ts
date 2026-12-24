@@ -7,7 +7,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { INVITE_TOKENS } from '../../../mock-api/invite-tokens';
 import { InvitePage } from '../../../pages/invite-page';
 
-const PERSON = { email: 'mira.costa@example.org', landing: '/' };
+const PERSON = { email: 'mira.costa@example.org', landing: '/learner' };
 const ACCOUNTS = [
   ['has its password', INVITE_TOKENS.ready],
   ['is not made by this install', INVITE_TOKENS.none],
