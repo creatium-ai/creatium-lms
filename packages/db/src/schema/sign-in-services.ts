@@ -13,6 +13,8 @@ export const signInServices = pgTable(
     organisationId: uuid('organisation_id')
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
+    /** When all of its accounts were last put in `vouched_accounts`, seen here or not. */
+    accountsKeptAt: timestamp('accounts_kept_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('sign_in_services_organisation').on(t.organisationId)],
