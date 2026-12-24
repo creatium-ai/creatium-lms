@@ -18,8 +18,11 @@ const read = {
 const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
   next(unreadablePath(err) ? addressNotFound() : err);
 
-/** The name, colours and optional logo visible on the company's sign-in page. */
+/** The name, colours and optional logo visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
 export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
+  if (process.env.COMPANY_ADDRESSES !== 'true') {
+    return;
+  }
   // No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
   const lookup = async (raw: string) => {
     const slug = CompanySlug.safeParse(raw);

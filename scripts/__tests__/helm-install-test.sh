@@ -180,7 +180,9 @@ check_pods info
 expect_http 200 "$api/health"
 expect_http 200 "$api/ready"
 expect_http 200 "$web/health"
-expect_http 200 "$web/"
+# The bare address sends a signed-out visitor on to the admin sign-in.
+expect_http 307 "$web/"
+expect_http 200 "$web/admin"
 expect_http 401 "$api/me"
 access=$(printf '%s' "$password" | curl_in_cluster -f \
   http://keycloak:8080/realms/lms/protocol/openid-connect/token \
