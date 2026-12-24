@@ -10,19 +10,19 @@ import type { Problem } from './copy';
 /** This page leaves the history, so the browser's own Back cannot end up here and make another. */
 const setUp = (id: string): void => leaveForGood(openLmsPath({ id }, { setup: true }));
 
-const send = (name: string, slug: string, tried?: string): Promise<Created> =>
+const send = (name: string, slug: string, tried: readonly string[]): Promise<Created> =>
   createLmsAction({ name, slug }, tried).catch((): Created => ({ ok: false, why: 'unknown' }));
 
-/** The address, and the one of a press that got no clear answer: an LMS may be there already. */
+/** The address, and those of every press that got no clear answer: an LMS may be there already. */
 function useTriedAddress(name: string, editing: boolean) {
   const { slug, edit, alternative } = useAddress(name, editing);
-  const [tried, setTried] = useState<string>();
+  const [tried, setTried] = useState<readonly string[]>([]);
   const keep = (): void => {
     // Checked again, it would be taken by the LMS that was just made.
-    setTried(slug);
+    setTried((before) => [...new Set([...before, slug])]);
     edit(slug);
   };
-  return { slug, edit, alternative: slug === tried ? undefined : alternative, tried, keep };
+  return { slug, edit, alternative: tried.includes(slug) ? undefined : alternative, tried, keep };
 }
 
 /** What is typed for a new LMS, and what came of making it. */

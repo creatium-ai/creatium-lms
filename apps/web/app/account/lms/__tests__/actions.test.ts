@@ -40,19 +40,27 @@ it('finds the LMS that was made although the answer was lost', async () => {
 it('looks for the earlier one before it makes another, also under a new address', async () => {
   mineAre('pine-school');
   const next = { name: 'Pine School', slug: 'pine-school-2' };
-  expect(await createLmsAction(next, 'pine-school')).toEqual({ ok: true, id: PINE });
+  expect(await createLmsAction(next, ['pine-school'])).toEqual({ ok: true, id: PINE });
+  expect(postNewLms).not.toHaveBeenCalled();
+});
+
+it('looks at every earlier address, not only the last one', async () => {
+  mineAre('pine-school');
+  const next = { name: 'Pine School', slug: 'pine-three' };
+  const tried = ['pine-school', 'pine-two'];
+  expect(await createLmsAction(next, tried)).toEqual({ ok: true, id: PINE });
   expect(postNewLms).not.toHaveBeenCalled();
 });
 
 it('makes it when the earlier press made none', async () => {
   vi.mocked(postNewLms).mockResolvedValue({ ok: true, data: { id: PINE } });
-  expect(await createLmsAction(BODY, 'pine-school')).toEqual({ ok: true, id: PINE });
+  expect(await createLmsAction(BODY, ['pine-school'])).toEqual({ ok: true, id: PINE });
   expect(postNewLms).toHaveBeenCalledExactlyOnceWith(BODY);
 });
 
 it('makes nothing while it cannot tell whether the earlier one is there', async () => {
   vi.mocked(readMyLms).mockResolvedValue(LOST);
-  expect(await createLmsAction(BODY, 'pine-school')).toEqual({ ok: false, why: 'unknown' });
+  expect(await createLmsAction(BODY, ['pine-school'])).toEqual({ ok: false, why: 'unknown' });
   expect(postNewLms).not.toHaveBeenCalled();
 });
 

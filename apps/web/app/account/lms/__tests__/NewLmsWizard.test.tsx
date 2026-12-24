@@ -56,10 +56,7 @@ it('makes the LMS once, then opens its setup in place of this page', async () =>
   await waitFor(() => expect(leaveForGood).toHaveBeenCalled());
   // Busy until the other page is there: nothing is left to press.
   expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
-  expect(create).toHaveBeenCalledExactlyOnceWith(
-    { name: 'Pine School', slug: 'pine-school' },
-    undefined,
-  );
+  expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'Pine School', slug: 'pine-school' }, []);
   // A whole new page, out of the reach of the browser's own Back.
   expect(leaveForGood).toHaveBeenCalledExactlyOnceWith(`/account/lms/open?id=${PINE}&setup=new`);
 });
@@ -119,8 +116,28 @@ it('keeps the address after an unclear answer, and says which one to look for fi
   await send();
   const wanted = { name: 'Pine School', slug: 'pine-school' };
   expect(create.mock.calls).toEqual([
-    [wanted, undefined],
-    [wanted, 'pine-school'],
+    [wanted, []],
+    [wanted, ['pine-school']],
   ]);
   expect(leaveForGood).toHaveBeenCalledExactlyOnceWith(`/account/lms/open?id=${PINE}&setup=new`);
+});
+
+it('remembers every address that got no clear answer, also when the address is changed', async () => {
+  create.mockResolvedValue({ ok: false, why: 'unknown' });
+  show();
+  await userEvent.type(field(/Company name/), 'Pine School');
+  const tryAt = async (address: string) => {
+    await userEvent.clear(field(/Address/));
+    await userEvent.type(field(/Address/), address);
+    await send();
+    expect(await screen.findByText(/No clear answer came back/)).toBeTruthy();
+  };
+  await tryAt('pine-one');
+  await tryAt('pine-two');
+  await tryAt('pine-three');
+  expect(create.mock.calls.map(([, tried]) => tried)).toEqual([
+    [],
+    ['pine-one'],
+    ['pine-one', 'pine-two'],
+  ]);
 });
