@@ -17,6 +17,14 @@ export {
   type MovedFileName,
   type MovedFiles,
 } from './files.js';
-export { readMovedPage, type MovedPage, type MovedRow } from './read.js';
+export { NoSuchPlace, readMovedPage, type MovedPage, type MovedRow } from './read.js';
+export {
+  sendMovedFile,
+  sendMovedFiles,
+  sendMovedPage,
+  sizeOfMove,
+  type MovedSize,
+  type NotSent,
+} from './send.js';
 export { movedTableNames } from './tables.js';
 export { tablesToTie, tieMovedPage, writeMovedPage } from './write.js';

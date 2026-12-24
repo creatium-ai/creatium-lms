@@ -196,7 +196,7 @@ export function createApp(options: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
-  registerMoveOutRoutes(api, databaseOf(options));
+  registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerConnectors(api, options);
   registerVideoRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);

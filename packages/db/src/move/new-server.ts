@@ -1,16 +1,14 @@
-import { and, eq, gt, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdOpenCompany } from '../company-access.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { byKey, companyOfKey } from './key.js';
 import { endMove, goingOn, recordMove, type Move } from './move-out.js';
 
 // What the new LMS may ask of the old one. It has no person here, only the code and then the key.
-
-/** Only once the code was used: before that there is no key. */
-const byKey = (keyHash: string) => and(eq(moves.keyHash, keyHash), goingOn);
 
 const makerOf = (move: Move, requestId: string): PeopleActor => ({
   id: move.startedBy,
@@ -76,23 +74,13 @@ export function connectMove(
   });
 }
 
-const isPaused = async (db: Database, keyHash: string): Promise<boolean> => {
-  const paused = and(
-    byKey(keyHash),
-    isNotNull(moves.pausedAt),
-    sql`exists (select 1 from ${organisations} o
-      where o.id = ${moves.organisationId} and o.closed_at = ${moves.pausedAt})`,
-  );
-  return (await db.$count(moves, paused)) > 0;
-};
-
 /** Closes the company for the copy. Asking again changes nothing, so a lost answer does no harm. */
 export async function pauseForMove(
   db: Database,
   keyHash: string,
   from: FromNewLms,
 ): Promise<'paused' | 'unknown'> {
-  if (await isPaused(db, keyHash)) {
+  if ((await companyOfKey(db, keyHash))?.paused) {
     return 'paused';
   }
   return db.transaction(async (tx) => {

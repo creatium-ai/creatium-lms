@@ -237,6 +237,15 @@ describe('the courses list', () => {
     expect(screen.getByText(/That search is too long/)).toBeTruthy();
   });
 
+  it.each(['library', 'own'] as const)('says once that a course was deleted (%s)', (area) => {
+    const replace = vi.spyOn(window.history, 'replaceState');
+    renderInTheme(<CoursesScreen area={area} view={view()} deleted />);
+    expect(screen.getByRole('status').textContent).toBe('The course was deleted.');
+    const base = area === 'own' ? '/admin/courses/library/own' : '/admin/courses';
+    expect(replace).toHaveBeenCalledWith(null, '', base);
+    replace.mockRestore();
+  });
+
   it('shows why there is no list, with a reference for a failure', () => {
     show({ kind: 'problem', state: FIRST, problem: { kind: 'error', requestId: 'req-1' } });
     expect(screen.getByText('Courses could not be shown')).toBeTruthy();
