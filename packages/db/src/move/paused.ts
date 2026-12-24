@@ -40,6 +40,10 @@ function chosen(all: Rows, asleep: Rows, which: WhichOrganisation): Rows[number]
     return all.every((row) => row.id === asleep[0]?.id) ? asleep[0] : undefined;
   }
   if ('in' in which) {
+    // `alone`: only for an account that has no other company.
+    if (which.alone && !all.every((row) => row.id === all[0].id)) {
+      return undefined;
+    }
     return asleep.find((row) => row.organisationId === which.in);
   }
   return asleep.find((row) => row.organisationId === which.opened) ?? asleep[0];
