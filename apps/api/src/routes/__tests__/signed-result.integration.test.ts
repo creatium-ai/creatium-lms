@@ -1,6 +1,6 @@
 import {
   ContextLaunchResponse,
-  CourseLaunchResponse,
+  LaunchResponse,
   ErrorBody,
   LaunchResultResponse,
 } from '@open-lms/contracts';
@@ -50,7 +50,7 @@ async function openLink(content: object, far = assess) {
   const res = await request(appWith(far).app)
     .post(`/me/courses/${mine.courseId}/launch`)
     .set('authorization', `Bearer ${w.learner.token}`);
-  const { content: opened } = CourseLaunchResponse.parse(res.body);
+  const { content: opened } = LaunchResponse.parse(res.body);
   return { ...mine, url: opened.kind === 'link' ? opened.url : '' };
 }
 

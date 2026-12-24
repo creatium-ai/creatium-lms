@@ -158,14 +158,14 @@ describe('a course that reports no score', () => {
 describe('the score a coach, roleplay or assessment signed', () => {
   it('is final and has no pass mark', async () => {
     const { userId } = await w.actor(['learner']);
-    const courseId = await seedCourse(w.t.db, w.org, LINK_CONTENT);
-    await w.t.db.insert(schema.enrolments).values({ organisationId: w.org, userId, courseId });
-    const at = await launchCourse(w.t.db, { organisationId: w.org, userId, courseId });
+    const courseId = await seedCourse(w.db, w.org, LINK_CONTENT);
+    await w.db.insert(schema.enrolments).values({ organisationId: w.org, userId, courseId });
+    const at = await launchCourse(w.db, { organisationId: w.org, userId, courseId });
     if (at.status !== 'launched') {
       throw new Error(at.status);
     }
     const launch = { attemptId: at.attempt.id, launchId: at.launchId };
-    await recordSignedResult(w.t.db, { ...launch, score: 0.75, isFrom: () => true });
+    await recordSignedResult(w.db, { ...launch, score: 0.75, isFrom: () => true });
     expect(await scoresOf(courseId, userId)).toEqual([{ ...NONE, scaled: 0.75, final: true }]);
   });
 });

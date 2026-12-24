@@ -17,7 +17,7 @@ const PACKET_FIELD = 'lms_packet';
 
 /** The id the far end knows the item by: the end of the path, as in `/assessment/<id>`. */
 export function linkTargetOf(url: URL): string | undefined {
-  return url.pathname.split('/').findLast(Boolean);
+  return url.pathname.split('/').filter(Boolean).at(-1);
 }
 
 /** The learner and their work stay out of it: an assessment is told only which launch it is. */

@@ -15,9 +15,6 @@ import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
-import { type LaunchKey } from './modules/context/launch-keys.js';
-import { type ResultSenders } from './modules/context/result-senders.js';
-import { type Scoring } from './modules/context/scored-link.js';
 import { inviteSetup, type InviteSetup } from './invites/setup.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
@@ -29,14 +26,13 @@ import { registerBrandRoutes } from './routes/brand.js';
 import { registerCompanySignUpRoutes } from './routes/company-sign-up.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
-import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
 import { registerInviteRoutes } from './routes/invites.js';
-import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
+import { registerLaunchRoutes, scoringOf, type LaunchOptions } from './routes/launches.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMeRoutes } from './routes/me.js';
@@ -50,7 +46,6 @@ import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerPlaybackRoutes } from './routes/playback.js';
-import { registerSignedResultRoute } from './routes/signed-result.js';
 import { registerStatusRoutes } from './routes/status.js';
 import { registerVideoUploadRoutes } from './routes/video-uploads.js';
 import { type SampleCourses } from './sample-courses/settings.js';
@@ -60,7 +55,7 @@ import { type MediaStore } from './storage/media-store.js';
 import { videoLimits } from './videos/settings.js';
 import { storageUnavailable } from './videos/storage-errors.js';
 
-export interface AppOptions {
+export interface AppOptions extends LaunchOptions {
   db?: Database;
   readiness?: ReadinessChecks;
   authenticate?: Authenticate;
@@ -73,12 +68,6 @@ export interface AppOptions {
   mcpBroken?: boolean;
   /** Browser origins /mcp answers (MCP_ALLOWED_ORIGINS). Unset refuses every Origin. */
   mcpOrigins?: readonly string[];
-  /** Signs coach and roleplay launches; its public half is served at /.well-known/jwks.json. */
-  launchKey?: LaunchKey;
-  /** Whose servers may sign results (LAUNCH_RESULT_SENDERS). With none, no such score is taken. */
-  resultSenders?: ResultSenders;
-  /** `CONTEXT_INSTALL_MODE`. Only `connected` lets a coach or roleplay be launched at all. */
-  contextInstallMode?: string;
   /** A launch key is set but cannot be used: /ready shows `launchSigning: false`, and stays ready. */
   launchSigningBroken?: boolean;
   /** Reads company systems for the admin. Off unless CONNECTORS_ENABLED is true. */
@@ -162,27 +151,6 @@ function registerDataRoutes(
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
 }
 
-// Without the key no launch is signed, so no result could be for one.
-const scoringOf = ({ launchKey: key, resultSenders: senders }: AppOptions): Scoring | undefined =>
-  key && senders?.size ? { key, senders } : undefined;
-
-/** The launch routes exist only on an install that holds a launch key. */
-function registerLaunchRoutes(api: Api, options: AppOptions): void {
-  const { launchKey } = options;
-  if (!launchKey) {
-    return;
-  }
-  registerLaunchKeyRoutes(api, launchKey);
-  registerContextLaunchRoutes(api, databaseOf(options), {
-    key: launchKey,
-    installMode: options.contextInstallMode,
-  });
-  const scoring = scoringOf(options);
-  if (scoring) {
-    registerSignedResultRoute(api, databaseOf(options), scoring);
-  }
-}
-
 /** The connector routes exist only while connectors are on. */
 function registerConnectors(api: Api, options: AppOptions): void {
   const { connectors } = options;
@@ -226,7 +194,7 @@ export function createApp(options: AppOptions = {}): Express {
   const log = logger ? logTo(logger) : silentLog;
   const api = createApi(app, authenticate, log);
   registerStatusRoutes(api, options.readiness, notWorking(options));
-  registerLaunchRoutes(api, options);
+  registerLaunchRoutes(api, databaseOf(options), options);
   registerMeRoutes(api);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);

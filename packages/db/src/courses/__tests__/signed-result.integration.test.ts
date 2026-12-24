@@ -13,6 +13,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import * as schema from '../../schema.js';
 import { setPublished } from '../authoring.js';
 import { removeEnrolment } from '../enrolments.js';
+import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
 import { launchCourse } from '../launch.js';
 import { listKeptResults } from '../scores.js';
@@ -33,7 +34,10 @@ const UNKNOWN = '00000000-0000-4000-8000-000000000000';
 const NOT_FOUND = { status: 'not_found' };
 
 async function launch({ userId, courseId }: SeededEnrolment, itemId?: string) {
-  const launched = await launchCourse(t.db, { organisationId: org, userId, courseId, itemId });
+  const request = { organisationId: org, userId, courseId };
+  const launched = await (itemId
+    ? launchItem(t.db, { ...request, itemId })
+    : launchCourse(t.db, request));
   if (launched.status !== 'launched') {
     throw new Error(launched.status);
   }
@@ -91,9 +95,8 @@ describe('a signed result', () => {
       { ...LINK_CONTENT, title: 'Two' },
     ]);
     const [one] = e.items;
-    const who = { id: e.enrolmentId, userId: e.userId, courseId: e.courseId } as SeededEnrolment;
-    expect(await sign(await launch(who, one), 0.5)).toMatchObject({ status: 'recorded' });
-    const kept = await listKeptResults(t.db, org, [e.enrolmentId]);
+    expect(await sign(await launch(e, one), 0.5)).toMatchObject({ status: 'recorded' });
+    const kept = await listKeptResults(t.db, org, [e.id]);
     expect(kept).toMatchObject([{ item: { id: one }, signedScore: 0.5 }]);
   });
 });
@@ -162,7 +165,7 @@ describe('a signed result that is refused', () => {
     expect(await sign(at, 1)).toEqual({ status: 'not_published' });
     await t.db
       .update(schema.users)
-      .set({ status: 'deactivated' })
+      .set({ status: 'deactivated', deactivatedAt: new Date() })
       .where(eq(schema.users.id, e.userId));
     expect(await sign(at, 1)).toEqual({ status: 'deactivated' });
   });
