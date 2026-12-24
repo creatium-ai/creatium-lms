@@ -47,15 +47,7 @@ function statusOf(move: MoveOut | undefined): MoveOutStatus {
   return { state, expiresAt: move.codeExpiresAt.toISOString() };
 }
 
-/** For the admin of the company that moves. */
-function registerAdmin(api: Api, db: () => Database): void {
-  api.route({
-    method: 'get',
-    path: PATH,
-    access: ACCESS,
-    response: MoveOutStatus,
-    handler: async ({ principal }) => statusOf(await readMoveOut(db(), principal.organisationId)),
-  });
+function registerCode(api: Api, db: () => Database): void {
   api.route({
     method: 'post',
     path: `${PATH}/code`,
@@ -80,6 +72,18 @@ function registerAdmin(api: Api, db: () => Database): void {
       return { code, expiresAt: made.expiresAt.toISOString() };
     },
   });
+}
+
+/** For the admin of the company that moves. */
+function registerAdmin(api: Api, db: () => Database): void {
+  registerCode(api, db);
+  api.route({
+    method: 'get',
+    path: PATH,
+    access: ACCESS,
+    response: MoveOutStatus,
+    handler: async ({ principal }) => statusOf(await readMoveOut(db(), principal.organisationId)),
+  });
   api.route({
     method: 'delete',
     path: PATH,
@@ -103,30 +107,9 @@ const fromNewLms = {
   errors: ['not_found', 'too_many_requests', 'company_closed'],
 } as const;
 
-/** For the new LMS. It has no account here: the code, and then the key, say what it may do. */
-function registerNewLms(api: Api, db: () => Database): void {
-  const tries = attemptCap(LIMIT);
-  const slowDown = (address: string): void => {
-    if (!tries.take(address)) {
-      throw new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');
-    }
-  };
-  api.route({
-    ...fromNewLms,
-    path: '/move/connect',
-    body: ConnectMoveBody,
-    response: ConnectMoveResponse,
-    handler: async ({ body, clientAddress, requestId }) => {
-      slowDown(clientAddress);
-      const { value: key, hash: keyHash } = newLinkSecret();
-      const secrets = { codeHash: hashOf(body.code), keyHash };
-      const connected = await connectMove(db(), secrets, { requestId, policy });
-      if (!connected) {
-        throw wrongCode();
-      }
-      return { key, company: connected.company };
-    },
-  });
+type SlowDown = (address: string) => void;
+
+function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): void {
   const byKey = (
     path: string,
     act: (keyHash: string, requestId: string) => Promise<string>,
@@ -147,6 +130,33 @@ function registerNewLms(api: Api, db: () => Database): void {
     });
   byKey('/move/pause', (hash, requestId) => pauseForMove(db(), hash, { requestId, policy }));
   byKey('/move/cancel', (hash, requestId) => cancelMoveByKey(db(), hash, requestId));
+}
+
+/** For the new LMS. It has no account here: the code, and then the key, say what it may do. */
+function registerNewLms(api: Api, db: () => Database): void {
+  const tries = attemptCap(LIMIT);
+  const slowDown: SlowDown = (address) => {
+    if (!tries.take(address)) {
+      throw new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');
+    }
+  };
+  api.route({
+    ...fromNewLms,
+    path: '/move/connect',
+    body: ConnectMoveBody,
+    response: ConnectMoveResponse,
+    handler: async ({ body, clientAddress, requestId }) => {
+      slowDown(clientAddress);
+      const { value: key, hash: keyHash } = newLinkSecret();
+      const secrets = { codeHash: hashOf(body.code), keyHash };
+      const connected = await connectMove(db(), secrets, { requestId, policy });
+      if (!connected) {
+        throw wrongCode();
+      }
+      return { key, company: connected.company };
+    },
+  });
+  registerKeyRoutes(api, db, slowDown);
 }
 
 /**
