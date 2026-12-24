@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { aHolder, aMember, aUnit } from '../../../../../../test/org-units';
+import { aChild, aHolder, aMember, aUnit } from '../../../../../../test/org-units';
 import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../../_api/org-units';
 import { loadTop, loadUnitView } from '../load';
 
@@ -15,12 +15,14 @@ const UNIT = aUnit();
 const page = <T>(items: T[]) => ({ ok: true as const, data: { items, nextCursor: null } });
 const MEMBERS = page([aMember()]);
 const MANAGERS = page([aHolder()]);
+const INSIDE = page([aChild(UNIT)]);
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(fetchUnit).mockResolvedValue({ ok: true, data: UNIT });
   vi.mocked(fetchMembers).mockResolvedValue(MEMBERS);
   vi.mocked(fetchManagers).mockResolvedValue(MANAGERS);
+  vi.mocked(fetchUnits).mockResolvedValue(INSIDE);
 });
 
 describe('loading the unit an address names', () => {
@@ -29,9 +31,10 @@ describe('loading the unit an address names', () => {
     expect(fetchUnit).not.toHaveBeenCalled();
   });
 
-  it('loads the unit with its people and managers', async () => {
-    const expected = { kind: 'unit', unit: UNIT, members: MEMBERS, managers: MANAGERS };
-    expect(await loadUnitView(UNIT.id, true)).toEqual(expected);
+  it('loads the unit with its people, its managers and the teams inside', async () => {
+    const expected = { members: MEMBERS, managers: MANAGERS, inside: INSIDE };
+    expect(await loadUnitView(UNIT.id, true)).toEqual({ kind: 'unit', unit: UNIT, ...expected });
+    expect(fetchUnits).toHaveBeenCalledWith({ parentId: UNIT.id });
   });
 
   it('does not ask who manages it for a person who may not see that', async () => {
