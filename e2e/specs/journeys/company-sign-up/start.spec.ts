@@ -118,7 +118,7 @@ test('someone with an account gets the same screens, and their code signs them i
   expect(sent.method()).toBe('POST');
   expect(Object.fromEntries(new URLSearchParams(sent.postData() ?? ''))).toEqual({
     email,
-    returnTo: '/sign-in',
+    returnTo: '/sign-up/open',
   });
   await expect(page).toHaveURL(/\/protocol\/openid-connect\/auth(\?|$)/);
 });

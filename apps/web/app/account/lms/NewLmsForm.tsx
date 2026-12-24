@@ -3,6 +3,7 @@
 import { CompanySignUpBody, CompanySlug } from '@open-lms/contracts';
 import { Button, Notice, TextField } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
+import type { RefusedLms } from '../../_lms/wanted-lms';
 import { ColorDots } from '../../admin/_brand/ColorDots';
 import { ChooseButton, useDrop } from '../../admin/(shell)/brand/_screen/PictureButtons';
 import { TouchButton } from '../../admin/_ui/TouchButton';
@@ -109,9 +110,15 @@ function MainColor({ form }: { form: NewLms }): JSX.Element {
   );
 }
 
+export interface NewLmsFormProps {
+  host: string;
+  /** What could not be made a moment ago, to go on from. */
+  refused?: RefusedLms;
+}
+
 /** One small form. The sign-in has proven the email, so there is no code to type. */
-export function NewLmsForm({ host }: { host: string }): JSX.Element {
-  const form = useNewLms();
+export function NewLmsForm({ host, refused }: NewLmsFormProps): JSX.Element {
+  const form = useNewLms(refused);
   const { problem, busy } = form;
   return (
     <form

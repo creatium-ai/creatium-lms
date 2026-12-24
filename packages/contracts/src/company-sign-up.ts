@@ -38,8 +38,8 @@ export type CheckCompanySignUpBody = z.infer<typeof CheckCompanySignUpBody>;
 const SignUpProof = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 /**
- * Said only for a right code. `existing`: the email has an account, so nothing is made and they
- * sign in. A missing or unusable pass can still fall back to ordinary sign-in.
+ * Said only for a right code. `existing`: the email has an account, so they sign in. When it was in
+ * no LMS, the company they typed is made by then. A missing or unusable pass can still fall back to ordinary sign-in.
  */
 export const CheckCompanySignUpResponse = z.union([
   z.object({ proof: SignUpProof }),

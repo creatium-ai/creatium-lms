@@ -13,7 +13,7 @@ import {
   saveCompanySignUp,
   type Database,
 } from '@open-lms/db';
-import { ApiError } from '../errors.js';
+import { type ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
 import { type IssueSignInPass, type SignInAccounts } from '../invites/accounts.js';
@@ -23,12 +23,14 @@ import { connectorName } from '../mcp/settings.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
 import { existingSignIn } from './existing.js';
+import { firstLms } from './first-lms.js';
 import { type SampleCourses } from '../sample-courses/settings.js';
 import { giveToNewCompany } from '../sample-courses/give.js';
 import { codeHash, matchesCode, newCode, newProof } from './code.js';
 import { nameFrom } from './name.js';
 import { MINUTE_MS, signUpLimits, type SignUpLimits } from './limits.js';
 import { passwordRule, type PasswordRule } from './password-rule.js';
+import { companiesFull, taken } from './refusals.js';
 
 export interface SignUp {
   webOrigin: string;
@@ -69,11 +71,6 @@ export function signUpSetup(
     return undefined;
   }
 }
-
-export const taken = (slug: string) =>
-  new ApiError('conflict', 'That company address is taken.', [
-    { path: 'body.slug', message: slug },
-  ]);
 
 // Account lookups and SMTP can take very different lengths of time. Neither is on the path
 // to the public response. Everyone gets a code. Only the mail itself says what it will do.
@@ -126,7 +123,8 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
 
 /**
  * A right code is swapped for the proof at once, so it works only once and cannot be tried again.
- * Someone with an account is signed in instead. Only a right code tells the two apart.
+ * Someone with an account is signed in instead. If that account is in no LMS yet, the company they
+ * typed is made first. Only a right code tells them apart.
  */
 export async function check(
   db: Database,
@@ -144,13 +142,18 @@ export async function check(
   if (!person) {
     throw invalidCode();
   }
-  return (await existingSignIn(setup, person, log)) ?? { proof };
+  const existing = await existingSignIn(setup, person, log);
+  if (!existing) {
+    return { proof };
+  }
+  const { signInId, answer } = existing;
+  const made =
+    signInId && !person.known ? await firstLms(db, setup, { signInId, person, log }) : 'has_one';
+  if (made === 'taken' || made === 'full') {
+    throw made === 'full' ? companiesFull() : taken(await nextCompanySlug(db, person.slug));
+  }
+  return answer;
 }
-
-export const companiesFull = () =>
-  new ApiError('conflict', 'This site cannot accept more companies.', [
-    { path: 'companies', message: 'full' },
-  ]);
 
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
 const secretOf = ({ code, proof }: ConfirmCompanySignUpBody): string => proof ?? code ?? '';
