@@ -1,0 +1,63 @@
+// Two courses with learners whose content reported a score, for the tests that ask for them.
+import type { ReportedScore } from '@open-lms/contracts';
+import { confirmed, COURSES, enrolled, notOpened, watched } from './courses-data.ts';
+import type { Enrolled, Named } from './courses-data.ts';
+
+const idOf = (prefix: string, index: number): string =>
+  `${prefix}-4444-4444-8444-${String(index).padStart(12, '0')}`;
+
+const score = (over: Partial<ReportedScore>): ReportedScore => ({
+  item: null,
+  scaled: null,
+  raw: null,
+  verdict: null,
+  final: true,
+  ...over,
+});
+const lesson = (index: number, title: string) => ({ id: idOf('77777777', index), title });
+
+const PASSED = [score({ scaled: 0.85, verdict: 'passed' })];
+const FAILED = [score({ scaled: 0.4, verdict: 'failed' })];
+const POINTS = [score({ raw: 17, final: false })];
+/** A pass, a fail below zero, and extra credit that may still change. */
+const THREE = [
+  score({ item: lesson(1, 'Safety quiz'), scaled: 0.85, verdict: 'passed' }),
+  score({ item: lesson(2, 'Ladder check'), scaled: -0.25, verdict: 'failed' }),
+  score({ item: lesson(3, 'Final essay'), scaled: 1.05, final: false }),
+];
+
+const HALFWAY = 0.5;
+const halfway = (row: Enrolled): Enrolled => watched(row, HALFWAY);
+
+/** A package that four people have: a pass, a fail, points alone, and nobody's score. */
+const ONE_LESSON = [
+  [confirmed, PASSED],
+  [halfway, FAILED],
+  [halfway, POINTS],
+  [notOpened, []],
+] as const;
+/** A course of modules: three scores, one, and none. */
+const MODULES = [
+  [halfway, THREE],
+  [halfway, THREE.slice(0, 1)],
+  [notOpened, []],
+] as const;
+
+type Standing = readonly [(row: Enrolled) => Enrolled, readonly ReportedScore[]];
+
+const classOf = (
+  courseId: string,
+  prefix: string,
+  people: readonly Named[],
+  standings: readonly Standing[],
+): Enrolled[] =>
+  standings.flatMap(([reached, scores], index) => {
+    const person = people[index];
+    const row = person && enrolled(courseId, person, idOf(prefix, index));
+    return row ? [{ ...reached(row), scores: [...scores] }] : [];
+  });
+
+export const scoredClasses = (people: readonly Named[]): Enrolled[] => [
+  ...classOf(COURSES.packaged, '44444451', people, ONE_LESSON),
+  ...classOf(COURSES.manyModules, '44444452', people, MODULES),
+];
