@@ -18,6 +18,20 @@ test('the lms-admin role exists', () => {
   assert.ok(realm.roles.realm.some((r) => r.name === 'lms-admin'));
 });
 
+test('the realm has the mark for accounts without a password, and nobody gets it by default', () => {
+  const MARK = 'lms-signs-in-by-code';
+  assert.ok(realm.roles.realm.some((r) => r.name === MARK));
+  assert.ok(!JSON.stringify([realm.defaultRole, realm.defaultRoles, realm.groups]).includes(MARK));
+  // The API, the sign-in page and the start script must mean the same role.
+  for (const path of [
+    'apps/api/src/sign-in-accounts/by-code-role.ts',
+    'deploy/keycloak/email-code/java/openlms/signin/CodeAccount.java',
+    'deploy/keycloak/create-invite-client.sh',
+  ]) {
+    assert.ok(readFileSync(path, 'utf8').includes(MARK), path);
+  }
+});
+
 test('the sign-in image on Render runs the client updater', () => {
   const auth = readFileSync('render.yaml', 'utf8')
     .split(/^  - type: /m)

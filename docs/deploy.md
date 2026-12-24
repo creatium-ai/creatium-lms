@@ -868,7 +868,8 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 [account creation](#accounts-made-by-an-invite) on the sign-in server and API.
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
-`/start`. Existing startup checks for malformed or incomplete mail settings still apply.
+`/start`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
+Existing startup checks for malformed or incomplete mail settings still apply.
 
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
@@ -876,7 +877,14 @@ your admin.
 
 Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
 Requesting a new code ends the old one. An address already in use gets a sign-in link
-instead. After confirmation the person signs in as the admin of their new organisation
+instead. The page checks the code at once. A right code is used up by that check, and a long random
+proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
+an emailed code, and can create a password later under **Settings → Your account**. With one they can
+use either. The page asks for a password after all when nobody could sign in by code: without our
+Keycloak image, `LMS_EMAIL_CODE` or mail settings on Keycloak. The API reads that from the header
+`X-LMS-Code-Sign-In` on Keycloak's sign-in page, so preserve it between the API and Keycloak.
+
+After confirmation the person signs in as the admin of their new organisation
 and goes straight to `/admin`. Their name comes from the email
 address until they change it. If the sign-in server is unavailable or refuses the
 password, they can retry with the same unexpired code. The browser keeps the password
@@ -885,11 +893,11 @@ in memory until confirmation. Keep request and response bodies out of proxy logs
 With the [Keycloak add-on](#sign-in-with-an-emailed-code), the new admin can go straight in
 without typing the password again or receiving a second email. On Compose, select the image
 with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks for the password.
-The add-on works with `LMS_EMAIL_CODE` unset. Any required authenticator setup or one-time
-code still follows. This never applies to the master realm.
+The pass works with `LMS_EMAIL_CODE` unset. Nobody is asked to set up an authenticator, unless the install
+[requires it of every admin](#require-it-of-every-admin). This never applies to the master realm.
 
 The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
-and set its first password. The pass holds the user ID, a 60-second expiry and a random ID,
+and set its first password or its mark for emailed codes. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.
@@ -922,7 +930,7 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_WINDOW_MINUTES`  | 15      | Window for the following counters, per API process.                                                                                                       |
 | `COMPANY_SIGN_UP_MAILS_PER_EMAIL` | 5       | Mail requests for the same email, including resends.                                                                                                      |
 | `COMPANY_SIGN_UP_MAILS_PER_IP`    | 20      | Mail requests from one client address.                                                                                                                    |
-| `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Confirmations from one client address.                                                                                                                    |
+| `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
@@ -1289,17 +1297,28 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
   person needs a new one. A wrong code counts as a wrong password for Keycloak's brute-force
   protection.
 - **At most five codes** go to one person in half an hour.
-- **Admins get a code only once their second step is set up,** and then still enter it. The first time
-  they sign in with their password. Otherwise anyone who reads the mailbox could set up that step and
-  be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
-- **Only accounts with a password here** get a code. People who sign in through a directory, a school,
-  a company or Google do not: closing the account there must be enough.
+- **At most 100 wrong codes** are taken from one network address in half an hour, for all people together.
+- **An authenticator app is still asked for** after the emailed code, by anyone who has set one up.
+- **On an install that [requires two-step sign-in](#require-it-of-every-admin),** an admin with a password gets a
+  code only once that step is set up. The first time they sign in with their password. Otherwise anyone who reads
+  the mailbox could set up that step and be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
+- **Accounts with a password here** get a code, and so do accounts the LMS made without one. The LMS marks
+  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. People
+  who sign in through a directory, a school, a company or Google get none either: closing the account there
+  must be enough.
+- **To change their password or authenticator** people sign in again first. That code goes only to the
+  address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
-Whoever can read a person's email can sign in as them, as with **Forgot password?**. Keep two-step
-sign-in on for admins.
+Whoever can read a person's email can sign in as them, as with **Forgot password?**. Ask your admins to
+turn on [two-step sign-in](#two-step-sign-in-for-admins).
+
+**The role `lms-signs-in-by-code`** comes with a new install. On an older one the start script adds it, when
+[accounts made by an invite](#accounts-made-by-an-invite) are set up. It gives no rights in the LMS. Assign it to
+the account itself: through a group or another role it does not count. To stop someone's emailed codes, take
+it away and make sure they have a password.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
 Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and

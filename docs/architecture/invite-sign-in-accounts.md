@@ -131,6 +131,9 @@ address stops the start, naming the setting and not its value. Compose passes th
   and making it share. Two API instances asked at once make one account: the sign-in server
   refuses the second, which is read as "exists". A link that ran out, was cancelled, replaced or
   accepted never reaches the sign-in server, and an install with the feature off makes no call.
+- **The mark for emailed codes counts as a way in.** An account that a company sign-up made without a
+  password holds the realm role `lms-signs-in-by-code`. The invite link answers `ready` for it and sets
+  nothing, so it cannot give that account a password its owner never chose.
 - **A password is never replaced.** The route sets one only on an account with no credential of
   any kind, no directory link and no outside sign-in linked to it. After the first password the
   answer is `conflict`, so a leaked or replayed link cannot reset it. The link also dies at the

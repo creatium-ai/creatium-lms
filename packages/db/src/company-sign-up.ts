@@ -10,9 +10,12 @@ type NewCode = Pick<Pending, 'id' | 'email' | 'name' | 'slug' | 'codeHash'> & {
   lifetimeMs: number;
 };
 
-interface Confirmation {
+interface Attempt {
   id: string;
   maxTries: number;
+}
+
+interface Confirmation extends Attempt {
   maxCompanies?: number;
   role: string;
   /** What to call the person until they choose a name themselves. */
@@ -121,7 +124,7 @@ export async function saveCompanySignUp(
 
 // Postgres rechecks the conditions after a competing update commits. This also holds the row
 // for the rest of confirmation, so a second correct guess cannot provision a second account.
-async function takeTry(tx: Transaction, { id, maxTries }: Confirmation) {
+async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
   const [held] = await tx
     .update(signUps)
     .set({ tries: sql`${signUps.tries} + 1` })
@@ -135,6 +138,29 @@ async function takeTry(tx: Transaction, { id, maxTries }: Confirmation) {
     )
     .returning();
   return held;
+}
+
+/**
+ * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
+ * the same step. A wrong one costs a try, as at confirmation. False when it was not right.
+ */
+export function checkCompanySignUp(
+  db: Database,
+  { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
+  verify: (codeHash: string) => boolean,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const pending = await takeTry(tx, attempt);
+    if (!pending || !verify(pending.codeHash) || (await companyEmailKnown(tx, pending.email))) {
+      return false;
+    }
+    const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
+    await tx
+      .update(signUps)
+      .set({ codeHash, tries: 0, expiresAt })
+      .where(eq(signUps.id, pending.id));
+    return true;
+  });
 }
 
 async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {

@@ -164,7 +164,7 @@ it.each(['mail', 'addresses', 'accounts', 'lookup', 'limits'])(
 
 it('exposes only public, documented routes and never takes a password in step one', async () => {
   const app = server();
-  expect(routes(app).map((r) => r.access)).toEqual(Array(4).fill('public'));
+  expect(routes(app).map((r) => r.access)).toEqual(Array(5).fill('public'));
   expect(buildApiDocument(routes(app)).problems).toEqual([]);
   expect(await call(app, START)).toEqual({
     status: 200,
@@ -289,6 +289,7 @@ it('creates one company on simultaneous confirmations and signs the new IT admin
       personId: expect.any(String),
       organisationId: expect.any(String),
       secondStep: true,
+      mailboxProven: true,
       name: expect.any(Object),
     },
   ]);

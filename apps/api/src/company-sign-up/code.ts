@@ -1,9 +1,12 @@
-import { randomInt, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, randomInt, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
 
 export const newCode = (): string => randomInt(1_000_000).toString().padStart(6, '0');
+
+/** Takes the place of a code that was right. Too long to guess, so the page can wait for a password. */
+export const newProof = (): string => randomBytes(32).toString('base64url');
 
 /** Each request gets its own random UUID, also used as the salt for its short code. */
 export async function codeHash(id: string, code: string): Promise<string> {

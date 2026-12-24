@@ -12,6 +12,11 @@ export interface InvitedPerson {
   secondStep: boolean;
   /** Given when the account is made. Without it the sign-in server asks at the first sign-in. */
   name?: { firstName: string; lastName: string };
+  /**
+   * They typed a code from this mailbox a moment ago, and nobody in the LMS has the address. Never
+   * set for an invite: its link can be passed on.
+   */
+  mailboxProven?: true;
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */
@@ -36,6 +41,13 @@ export interface FirstPassword {
   stateOf(person: InvitedPerson): Promise<InviteAccount>;
   /** Sets a password only on an account that has none, and never replaces one. */
   choose(person: InvitedPerson, password: string): Promise<PasswordChosen>;
+}
+
+/** For someone who signs in with an emailed code and chose no password. */
+export interface ByCode {
+  /** Whether that works on this install right now. Throws when the sign-in server is silent. */
+  offered(webOrigin: string): Promise<boolean>;
+  open(person: InvitedPerson): Promise<PasswordChosen>;
 }
 
 /** Whose account it is. `signInId` is the one their sign-in carries, null before the first. */
@@ -64,6 +76,8 @@ export interface SignInAccounts {
   canSignIn?(email: string): Promise<boolean>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
+  /** There only when accounts can be made that need no password. */
+  readonly byCode?: ByCode;
   /** There only when the sign-in server can be told to ask someone for a one-time code. */
   readonly codeLater?: CodeLater;
 }
