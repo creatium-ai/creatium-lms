@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { tabTitle } from '../(learner)/_home/brand';
 import { CompanyMessage } from '../[company]/message';
@@ -6,6 +7,7 @@ import { SIGN_IN_PATH } from '../_auth/session';
 import { signInSettings } from '../_auth/settings';
 import { entryBrand } from '../admin/_entry/state-screen';
 import { START } from '../start/copy';
+import { proofIn } from '../start/proof';
 import { StartForm } from '../start/StartForm';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +36,7 @@ export default async function StartPage() {
       origin={settings.webUrl}
       signInPath={SIGN_IN_PATH}
       passwordRequired={status.data.passwordRequired}
+      checkedId={proofIn(await cookies())?.id}
     />
   );
 }

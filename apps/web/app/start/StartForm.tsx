@@ -9,7 +9,7 @@ import { EntryPage } from '../admin/_entry/EntryPage';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
 import { CODE, PASSWORD, START } from './copy';
-import { ERROR } from './problems';
+import { ERROR, waitFor } from './problems';
 import { Email } from './start-styles';
 import { Code, Details, Password } from './steps';
 import { useBack } from './useBack';
@@ -21,6 +21,8 @@ export interface StartFormProps {
   signInPath: string;
   /** Nobody could sign in with an emailed code here, so the password cannot be skipped. */
   passwordRequired: boolean;
+  /** The request whose code was already right, when the page is read again. */
+  checkedId?: string;
 }
 
 /** Each new screen is read from its heading; a problem takes the person to its field. */
@@ -103,7 +105,7 @@ function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.E
       {step === 'password' ? <Password form={form} required={passwordRequired} /> : null}
       {general ? (
         <Notice tone="warning" role="alert">
-          {ERROR[problem]}
+          {problem === 'wait' ? waitFor(form.waitMinutes) : ERROR[problem]}
         </Notice>
       ) : null}
     </form>
@@ -113,7 +115,7 @@ function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.E
 /** Three short screens: the company, the code from the email, and a password if wanted. */
 export function StartForm(props: StartFormProps): JSX.Element {
   const { brand, signInPath, passwordRequired } = props;
-  const form = useSignUp();
+  const form = useSignUp(props.checkedId);
   const { heading, card } = useFocus(form, form.created ? 'created' : form.step);
   const later = form.step === 'details' ? 'first' : 'later';
   useBack(form.created ? 'done' : later, form.busy !== undefined, form.changeEmail);

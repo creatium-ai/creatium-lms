@@ -4,7 +4,8 @@ import { NOT_ACCEPTED, PASSWORD_PROBLEMS } from '../invite/_ui/copy';
 
 export const ERROR = {
   name: 'Enter your company’s name.',
-  slug: `Use ${CompanySlug.minLength} to ${CompanySlug.maxLength} small letters, numbers or single hyphens.`,
+  slug: `Use ${CompanySlug.minLength} to ${CompanySlug.maxLength} lowercase letters, numbers and single hyphens.`,
+  reserved: 'This address can’t be used. Choose another one.',
   taken: 'This address is taken. Choose another one.',
   email: 'Enter your work email. It has an @ in it.',
   code: 'This code is not right. Check the email and type it again, or send a new code.',
@@ -12,10 +13,16 @@ export const ERROR = {
   short: PASSWORD_PROBLEMS.short,
   password: NOT_ACCEPTED,
   full: 'No more companies can sign up here right now.',
-  wait: 'Too many tries. Wait a minute, then try again.',
+  wait: 'Too many tries. Wait a few minutes, then try again.',
   unavailable: 'It did not work this time. Please try again.',
 };
 export type Problem = keyof typeof ERROR;
+
+/** The server says how long. Without that it is only a few minutes. */
+export const waitFor = (minutes?: number): string =>
+  minutes === undefined
+    ? ERROR.wait
+    : `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, then try again.`;
 
 export function problemOf({ code, paths }: ApiFailure): Problem {
   if (code === 'too_many_requests') {

@@ -11,8 +11,11 @@ import {
   ConfirmCompanySignUpResponse,
 } from '@open-lms/contracts';
 import { cookies } from 'next/headers';
+import { z } from 'zod';
 import { askSignUp } from '../_api/company-sign-up';
 import { keepWanted } from '../_lms/wanted-lms';
+import { problemOf } from './problems';
+import { forgetProof, keepProof, proofIn } from './proof';
 
 const invalid = (path: PropertyKey | undefined) => ({
   ok: false as const,
@@ -55,12 +58,33 @@ export async function checkCode(value: unknown, company: unknown) {
   if (answer.ok && 'existing' in answer.data && wanted.success) {
     keepWanted(await cookies(), wanted.data);
   }
+  if (answer.ok && 'proof' in answer.data) {
+    keepProof(await cookies(), { id: body.data.id, proof: answer.data.proof });
+  }
   return answer;
 }
 
+const Confirming = z.looseObject({ id: z.string(), proof: z.string().optional() });
+
+/** After a reload the page has no proof any more, so the one kept for the same request is used. */
+async function withKeptProof(value: unknown): Promise<unknown> {
+  const asked = Confirming.safeParse(value).data;
+  if (!asked || asked.proof !== undefined) {
+    return value;
+  }
+  const kept = proofIn(await cookies());
+  return kept?.id === asked.id ? { ...asked, proof: kept.proof } : value;
+}
+
 export async function confirmCompany(value: unknown) {
-  const body = ConfirmCompanySignUpBody.safeParse(value);
-  return body.success
-    ? askSignUp('/confirm', ConfirmCompanySignUpResponse, body.data)
-    : invalid(body.error.issues[0]?.path[0]);
+  const body = ConfirmCompanySignUpBody.safeParse(await withKeptProof(value));
+  if (!body.success) {
+    return invalid(body.error.issues[0]?.path[0]);
+  }
+  const answer = await askSignUp('/confirm', ConfirmCompanySignUpResponse, body.data);
+  if (answer.ok || problemOf(answer.failure) === 'code') {
+    // Used up, or too old to be used again.
+    forgetProof(await cookies());
+  }
+  return answer;
 }

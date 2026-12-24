@@ -81,6 +81,9 @@ export function errorHandler(log: Log): ErrorRequestHandler {
     if (known.status === 401 && !res.get('WWW-Authenticate')) {
       res.set('WWW-Authenticate', res.locals.mcpChallenge ?? 'Bearer');
     }
+    if (known.retryAfterMs !== undefined) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil(known.retryAfterMs / 1000))));
+    }
     const body: ErrorBody = {
       error: {
         code: known.code,

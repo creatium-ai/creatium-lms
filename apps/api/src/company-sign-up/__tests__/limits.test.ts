@@ -31,6 +31,22 @@ it('keeps lookups, confirmations and mail independent for each client', () => {
   expect(() => limit.mail('a', 'a@example.test', vi.fn())).not.toThrow();
 });
 
+it('says how long the mail limit lasts, from its own setting', () => {
+  const limit = signUpLimits({
+    COMPANY_SIGN_UP_MAILS_PER_EMAIL: '1',
+    COMPANY_SIGN_UP_WINDOW_MINUTES: '40',
+  });
+  const send = () => limit.mail('a', 'a@example.test', vi.fn());
+  vi.useFakeTimers();
+  try {
+    send();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(send).toThrow(expect.objectContaining({ retryAfterMs: 30 * 60_000 }));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('trusts one client IP from the private web server, never from a public peer or a list', () => {
   expect(clientAddress('::ffff:172.20.0.4', '192.0.2.30')).toBe('192.0.2.30');
   expect(clientAddress('10.2.3.4', '192.0.2.30, 192.0.2.40')).toBe('10.2.3.4');

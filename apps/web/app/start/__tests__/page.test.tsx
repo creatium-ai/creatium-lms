@@ -14,7 +14,14 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
-const kept = vi.hoisted(() => ({ set: vi.fn() }));
+const kept = vi.hoisted(() => {
+  const values = new Map<string, string>();
+  return {
+    values,
+    get: (name: string) => (values.has(name) ? { value: values.get(name) } : undefined),
+    set: vi.fn((name: string, value: string) => void values.set(name, value)),
+  };
+});
 vi.mock('next/headers', () => ({
   cookies: async () => kept,
   headers: async () => new Headers({ 'x-forwarded-for': '192.0.2.1, 203.0.113.8' }),
@@ -62,7 +69,10 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   send.mockReset();
-  kept.set.mockReset();
+  kept.set.mockClear();
+  kept.values.clear();
+  sessionStorage.clear();
+  history.replaceState(null, '');
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -337,6 +347,149 @@ describe('a company starting on its own', () => {
     back.mockRestore();
   });
 
+  /** What a reload does: the page is made again, with only what the browser kept. */
+  async function reload() {
+    cleanup();
+    renderInTheme(await StartPage());
+  }
+
+  it('stays on the code after a reload, and still takes it', async () => {
+    await toCode();
+    type('Code', '0123');
+    await reload();
+    await waitFor(() => expect(title().textContent).toBe('Check your email'));
+    expect(screen.getByRole('button', { name: `Use another email, ${EMAIL}` })).toBeTruthy();
+    expect(field('Code').value).toBe('');
+    type('Code', '012345');
+    await screen.findByLabelText('New password');
+    expect(bodies().at(-1)).toEqual({ id: ID, code: '012345' });
+  });
+
+  it('sends a new code for the same company after a reload', async () => {
+    await toCode();
+    await reload();
+    await click((await screen.findByText('Send a new code')).textContent ?? '');
+    await screen.findByText('A new code is on its way.');
+    expect(bodies().at(-1)).toEqual({ name: 'River Mill', email: EMAIL, slug: 'river-mill-2' });
+  });
+
+  it('stays on the password after a reload, with a proof no script can read', async () => {
+    const signIn = watchSignIn();
+    try {
+      await toPassword();
+      type('New password', TYPED);
+      await reload();
+      expect((await screen.findByLabelText<HTMLInputElement>('New password')).value).toBe('');
+      const [, , options] = kept.set.mock.lastCall as unknown as [string, string, object];
+      expect(options).toMatchObject({ httpOnly: true, path: '/sign-up', maxAge: 900 });
+      const readable = JSON.stringify({ ...sessionStorage, ...localStorage }) + document.cookie;
+      expect(readable).toContain(ID);
+      for (const secret of [PROOF, TYPED, '012345']) {
+        expect(readable + document.body.innerHTML).not.toContain(secret);
+      }
+      await click('Skip for now');
+      await waitFor(() => expect(signIn.asked).toHaveLength(1));
+      expect(bodies().at(-1)).toEqual({ id: ID, proof: PROOF });
+      // Nothing is left for the next visit.
+      expect(sessionStorage).toHaveLength(0);
+      await reload();
+      expect(title().textContent).toBe('Sign up');
+    } finally {
+      signIn.stop();
+    }
+  });
+
+  it('keeps the same for an email with an account and one without', async () => {
+    await toCode();
+    const before = { ...sessionStorage };
+    expect(Object.values(before).map((value) => JSON.parse(String(value)))).toEqual([
+      { id: ID, name: 'River Mill', email: EMAIL, slug: 'river-mill-2' },
+    ]);
+    expect(kept.set).not.toHaveBeenCalled();
+    const signIn = watchSignIn();
+    try {
+      send.mockResolvedValueOnce(Response.json({ existing: true }));
+      type('Code', '012345');
+      await waitFor(() => expect(signIn.asked).toHaveLength(1));
+      expect(sessionStorage).toHaveLength(0);
+      expect(kept.values.has('lms_sign_up_proof')).toBe(false);
+    } finally {
+      signIn.stop();
+    }
+  });
+
+  it('asks for the code again when the proof is gone after a reload', async () => {
+    await toPassword();
+    await reload();
+    await screen.findByLabelText('New password');
+    send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.proof'));
+    await click('Skip for now');
+    await alert(/took too long/);
+    await reload();
+    await waitFor(() => expect(title().textContent).toBe('Check your email'));
+  });
+
+  it('starts again after a reload once another email was asked for', async () => {
+    await toCode();
+    await click(`Use another email, ${EMAIL}`);
+    await reload();
+    expect(title().textContent).toBe('Sign up');
+    expect(field('Work email').value).toBe('');
+  });
+
+  it('adds no second Back step after a reload', async () => {
+    await toCode();
+    const steps = vi.spyOn(history, 'pushState');
+    await reload();
+    await waitFor(() => expect(title().textContent).toBe('Check your email'));
+    expect(steps).not.toHaveBeenCalled();
+    fireEvent.popState(window);
+    expect(title().textContent).toBe('Sign up');
+    steps.mockRestore();
+  });
+
+  it.each(['admin', 'api', 'sign-in'])('says %s cannot be used, and offers one', async (slug) => {
+    await details();
+    await click('Change the address');
+    type('Company address', slug);
+    await screen.findByText(`This address can’t be used. ${slug}-2 is free.`);
+    await click('Continue');
+    await alert(/^This address can’t be used\. Choose another one\.$/);
+    expect(field('Company address')).toBe(document.activeElement);
+    expect(posts()).toHaveLength(0);
+    await click(`Use ${slug}-2`);
+    await click('Continue');
+    await screen.findByLabelText('Code');
+    expect(bodies()).toEqual([{ name: 'River Mill', email: EMAIL, slug: `${slug}-2` }]);
+  });
+
+  it('says which letters an address may have', async () => {
+    await details();
+    await click('Change the address');
+    type('Company address', 'River Mill');
+    await click('Continue');
+    await alert(/^Use 3 to 40 lowercase letters, numbers and single hyphens\.$/);
+  });
+
+  it.each([
+    [840, 'Wait 14 minutes'],
+    [61, 'Wait 2 minutes'],
+    [20, 'Wait 1 minute,'],
+    [undefined, 'Wait a few minutes'],
+  ])('says only how long to wait when no new code is sent (%s s)', async (seconds, words) => {
+    await toCode();
+    await click('Send a new code');
+    await screen.findByText('A new code is on its way.');
+    const refusal = fail(429, 'too_many_requests');
+    if (seconds) {
+      refusal.headers.set('retry-after', String(seconds));
+    }
+    send.mockResolvedValueOnce(refusal);
+    await click('Send a new code');
+    await alert(new RegExp(words));
+    expect(screen.queryByText('A new code is on its way.')).toBeNull();
+  });
+
   it('goes back once the new email is sent when Back is pressed meanwhile', async () => {
     await details();
     await click('Continue');
@@ -359,7 +512,7 @@ describe('a company starting on its own', () => {
     await details();
     send.mockResolvedValueOnce(fail(429, 'too_many_requests'));
     await click('Continue');
-    await alert(/wait a minute/i);
+    await alert(/wait a few minutes/i);
     send.mockRejectedValueOnce(new Error('private'));
     await click('Continue');
     await alert(/did not work this time/i);
