@@ -1108,8 +1108,10 @@ With sign-up on, one sign-in account can belong to several LMSs. This is off unt
 order below. A person who has more than one LMS, or may make one, then finds **My LMSs** in the
 account menu. Everyone else sees no change.
 
-**New LMS** asks for a name, an address, a logo and a main color. The person becomes its admin, and
-no code is sent, because their sign-in has proven the email.
+**New LMS** opens the usual setup with one step before it: the name and the address. The LMS is made
+after that step, and the rest of setup goes on inside it. Someone who leaves half way finds setup
+unfinished there, as a new company does. The person becomes its admin, and no code is sent, because
+their sign-in has proven the email.
 
 | Setting                           | Default  | Effect                                                                                                |
 | --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
