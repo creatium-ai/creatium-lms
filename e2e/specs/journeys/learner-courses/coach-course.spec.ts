@@ -6,7 +6,7 @@ import { COURSE_IDS } from '../../../mock-api/courses';
 import { LearnerPage } from '../../../pages/learner-page';
 
 test.describe('a coach course', () => {
-  test('says it cannot be opened here yet, with nothing to start', async ({
+  test('opens in the page, and its result completes the course', async ({
     page,
     request,
     signInAs,
@@ -14,21 +14,29 @@ test.describe('a coach course', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.feedback);
-    await expect(learner.heading('Giving feedback')).toBeVisible();
+    const coach = page.frameLocator('iframe[title="Giving feedback"]');
 
-    await test.step('a notice of its own, not the one for a course that is gone', async () => {
-      await expect(learner.message('This course cannot be opened here yet')).toBeVisible();
-      await expect(learner.main).toContainText('You are still enrolled');
-      await expect(learner.main).not.toContainText('no longer available');
-    });
-    await test.step('nothing to press, and nothing started', async () => {
-      await expect(learner.main.getByRole('button')).toHaveCount(0);
-      expect((await stored(request, token, COURSE_IDS.feedback)).calls.launch).toBe(0);
+    await test.step('nothing starts until the learner says so', async () => {
+      await expect(learner.button('Start coaching')).toBeVisible();
       expect((await stored(request, token, COURSE_IDS.feedback)).attempt).toBeNull();
-    });
-    await test.step('reads well and fits the screen', async () => {
       await expectNoA11yViolations(page);
+    });
+    await test.step('the coach is handed the learner’s context', async () => {
+      await learner.button('Start coaching').click();
+      await expect(coach.getByText('Ready with your context')).toBeVisible();
       await expectNoHorizontalOverflow(page);
+    });
+    await test.step('the end completes the course, and the score follows', async () => {
+      await coach.getByRole('button', { name: 'End the session' }).click();
+      await expect(learner.main.getByText('Course completed')).toBeVisible();
+      await expect(learner.main.getByText('Practice score: 80%')).toBeVisible();
+      await expect(coach.getByText('The session is over')).toBeVisible();
+      expect((await stored(request, token, COURSE_IDS.feedback)).completedAt).not.toBeNull();
+    });
+    await test.step('it is still completed after a reload, and can be opened again', async () => {
+      await page.reload();
+      await expect(learner.main.getByText('Course completed')).toBeVisible();
+      await expect(learner.button('Talk again')).toBeVisible();
     });
   });
 
