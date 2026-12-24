@@ -160,7 +160,8 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
   // Someone who came here on their own must not be brought back by Home.
   useEffect(() => rememberVisit(organisationId), [organisationId]);
   return (
-    <AdminTheme look={null}>
+    // The steps wear the color too, from the moment it is picked.
+    <AdminTheme look={wizard.brand.look}>
       <S.Page onClickCapture={guard}>
         {wizard.screen === 'email' && wizard.mail ? (
           <EmailStep
