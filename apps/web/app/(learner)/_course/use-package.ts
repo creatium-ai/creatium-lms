@@ -45,7 +45,13 @@ interface Marks {
 
 const COVER: State = { opening: null, run: 0, starting: false, problem: null, note: null };
 const TAKEN_OFFLINE = { code: 'course_not_published', requestId: null };
-const GONE = new Set([TAKEN_OFFLINE.code, 'not_enrolled', 'not_found', 'deactivated']);
+const GONE = new Set([
+  TAKEN_OFFLINE.code,
+  'not_enrolled',
+  'not_found',
+  'deactivated',
+  'company_closed',
+]);
 const LAST_SAVE_WITHIN_MS = 1000;
 
 function problemOf(failure: ClientFailure): LaunchProblem | null {

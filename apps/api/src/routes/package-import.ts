@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { type ZodType } from 'zod';
 import { type CourseModules } from '@open-lms/contracts';
-import { type AuditActor, type Database, type PlaceRefusal } from '@open-lms/db';
+import {
+  checkCompanyStorage,
+  type AuditActor,
+  type Database,
+  type PlaceRefusal,
+} from '@open-lms/db';
 import { ApiError, reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type RawBody } from '../http/raw-body.js';
@@ -104,10 +109,13 @@ async function addPackage<L extends Launchable, R extends PackageRow, S>(
   const id = randomUUID();
   const prefix = packagePrefix(upload.kind, actor.organisationId, courseId, id);
   const onLeftover = leftover(upload.kind, into, id);
+  const roomFor = (bytes: number) => checkCompanyStorage(db, actor.organisationId, bytes);
+  await roomFor(body.length ?? 1);
   const received = await receiveUpload(body, DEFAULT_LIMITS.maxUploadBytes);
   const imported = await importPackage({
     zipPath: received.path,
     manifest: upload.manifest,
+    beforeStore: roomFor,
     store,
     prefix,
     onLeftover,

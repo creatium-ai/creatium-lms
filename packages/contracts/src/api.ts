@@ -7,6 +7,9 @@ export const ERROR_CODES = [
   'not_registered',
   'email_not_verified',
   'deactivated',
+  'company_closed',
+  'company_people_limit',
+  'company_storage_limit',
   'not_found',
   'validation_failed',
   'bad_json',
@@ -39,6 +42,17 @@ export const ERROR_CODES = [
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
 
+export function companyLimitMessage(
+  kind: 'people' | 'storage',
+  limit: number,
+  refused?: number,
+): string {
+  const size =
+    kind === 'people' ? `${limit} ${limit === 1 ? 'person' : 'people'}` : `${limit} MB of storage`;
+  const count = refused ? ` ${refused} ${refused === 1 ? 'person' : 'people'} did not fit.` : '';
+  return `This LMS has a limit of ${size}.${count} Ask the person who runs this LMS.`;
+}
+
 export const ErrorDetail = z.object({ path: z.string(), message: z.string() });
 export type ErrorDetail = z.infer<typeof ErrorDetail>;
 
@@ -48,6 +62,8 @@ export const ErrorBody = z.object({
     code: ErrorCode,
     message: z.string(),
     details: z.array(ErrorDetail).optional(),
+    limit: z.int().positive().optional(),
+    refused: z.int().positive().optional(),
     requestId: z.string(),
   }),
 });

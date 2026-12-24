@@ -15,6 +15,8 @@ import {
   type SourceRecord,
 } from './types.js';
 
+type ReadControl = Pick<ReadOptions, 'signal' | 'attempts' | 'beforeRequest'>;
+
 const CALL_MS = 60_000;
 const ATTEMPTS = 3;
 const SERVER_ERROR = 500;
@@ -37,7 +39,7 @@ export interface CatalogSource {
   /** The narrowest scopes that work. The package's own ones are never used: they can write. */
   oauth: Omit<OAuthSettings, 'authorizeUrl' | 'tokenUrl'>;
   /** For a provider where one sign-in opens several accounts: how to read each of them. */
-  accounts?(access: Access, options: Pick<ReadOptions, 'signal' | 'attempts'>): Promise<Access[]>;
+  accounts?(access: Access, options: ReadControl): Promise<Access[]>;
   records(read: Read, access: Access): AsyncIterable<Omit<SourceRecord, 'allowedPrincipals'>>;
 }
 
@@ -98,8 +100,7 @@ const abortOf = (signal: AbortSignal) =>
 function readerOf(
   source: CatalogSource,
   { token, instanceUrl }: Access,
-  signal: AbortSignal,
-  attempts = ATTEMPTS,
+  { signal, attempts = ATTEMPTS, beforeRequest }: ReadControl,
 ): Read {
   const context = {
     key: token,
@@ -120,6 +121,7 @@ function readerOf(
     // Nobody may be waiting for it when it is told to stop.
     stopped.catch(() => {});
     for (let attempt = 1; ; attempt += 1) {
+      await beforeRequest?.();
       try {
         return await Promise.race([endpoint(context, input), stopped]);
       } catch (err) {
@@ -150,19 +152,23 @@ async function tryOne(source: CatalogSource, access: Access, read: Read): Promis
   }
 }
 
-/** A provider people sign in to themselves, read through its package in the catalog. */
-export function catalogProvider(source: CatalogSource): PersonalProvider {
+function settingsOf(source: CatalogSource): OAuthSettings {
   const { oauthConfig } = source.package;
   if (!oauthConfig) {
     throw new Error(`${source.id} has no sign-in`);
   }
-  const settings: OAuthSettings = {
+  return {
     ...source.oauth,
     authorizeUrl: oauthConfig.authUrl,
     tokenUrl: oauthConfig.tokenUrl,
     extra: { ...oauthConfig.authParams, ...source.oauth.extra },
   };
-  const accountsOf = (access: Access, options: Pick<ReadOptions, 'signal' | 'attempts'>) =>
+}
+
+/** A provider people sign in to themselves, read through its package in the catalog. */
+export function catalogProvider(source: CatalogSource): PersonalProvider {
+  const settings = settingsOf(source);
+  const accountsOf = (access: Access, options: ReadControl) =>
     source.accounts?.(access, options) ?? Promise.resolve([access]);
   return {
     id: source.id,
@@ -175,14 +181,16 @@ export function catalogProvider(source: CatalogSource): PersonalProvider {
         // Someone is waiting for this one, so it is asked once.
         const accounts = await accountsOf(access, { signal, attempts: 1 });
         const tried = fromOpenOnes(accounts, async function* (account) {
-          yield await tryOne(source, account, readerOf(source, account, signal, 1));
+          yield await tryOne(source, account, readerOf(source, account, { signal, attempts: 1 }));
         });
         await tried.next();
       },
-      records: async function* (signal): AsyncIterable<SourceRecord> {
+      records: async function* (signal, beforeRequest): AsyncIterable<SourceRecord> {
+        await beforeRequest?.();
         const access = await accessWith(settings, app, token, { signal, renewed });
-        const found = fromOpenOnes(await accountsOf(access, { signal }), (account) =>
-          source.records(readerOf(source, account, signal), account),
+        const control = { signal, beforeRequest };
+        const found = fromOpenOnes(await accountsOf(access, control), (account) =>
+          source.records(readerOf(source, account, control), account),
         );
         for await (const record of found) {
           yield { ...record, allowedPrincipals: [] };

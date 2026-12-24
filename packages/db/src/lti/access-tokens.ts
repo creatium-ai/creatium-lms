@@ -30,6 +30,7 @@ async function stillHasKey(tx: Transaction, { toolId, key }: TokenGrant): Promis
   const held = await rowsIn(
     tx,
     sql`select 1 from lti_tools where id = ${toolId} and removed_at is null
+          and exists (select 1 from organisations o where o.id = lti_tools.organisation_id and o.closed_at is null)
           and jwks_url is not distinct from ${key.jwksUrl}::text
           and public_jwk is not distinct from ${publicJwk}::jsonb
         for share`,
@@ -47,8 +48,11 @@ export function grantLtiAccessToken(db: Database, grant: TokenGrant): Promise<To
       return { status: 'key_changed' };
     }
     await tx.execute(sql`delete from lti_assertions
-      where expires_at < now() - make_interval(secs => ${ASSERTION_KEEP_SECONDS})`);
-    await tx.execute(sql`delete from lti_access_tokens where expires_at < now()`);
+      where expires_at < now() - make_interval(secs => ${ASSERTION_KEEP_SECONDS})
+        and exists (select 1 from lti_tools t join organisations o on o.id = t.organisation_id
+                    where t.id = lti_assertions.tool_id and o.closed_at is null)`);
+    await tx.execute(sql`delete from lti_access_tokens where expires_at < now()
+      and exists (select 1 from organisations o where o.id = lti_access_tokens.organisation_id and o.closed_at is null)`);
     const recorded = await rowsIn<{ jti: string }>(
       tx,
       sql`insert into lti_assertions (tool_id, jti, expires_at)
@@ -89,6 +93,7 @@ export async function findLtiAccess(
           a.scopes as "scopes"
         from lti_access_tokens a
         join lti_tools t on t.id = a.tool_id and t.removed_at is null
+        join organisations o on o.id = a.organisation_id and o.closed_at is null
         where a.token_hash = ${tokenHash} and a.expires_at > now()`,
   );
   return row;

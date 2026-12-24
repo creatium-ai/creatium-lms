@@ -10,7 +10,7 @@ import {
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import type { ApiFailure, ApiResult } from '../../../../_api/admin-call';
+import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
 import { loadMe } from '../../../../_api/me';
 import {
   createPerson,
@@ -24,6 +24,7 @@ import { FIELDS, type Field } from './fields';
 import { whyConflict, whyForbidden, type PersonAction, type Reason } from '../_person/rules';
 
 export type ChangeResult =
+  | CompanyLimit
   /** `signInCode` after giving a role that needs a one-time code, when the API could see to it. */
   | { kind: 'done'; person: Person; signInCode?: SignInCode }
   /** The API said no. `person` is them as they are now, or null when that could not be read. */
@@ -36,6 +37,7 @@ export type ChangeResult =
   | { kind: 'failed'; requestId: string | null };
 
 export type AddResult =
+  | CompanyLimit
   | { kind: 'added'; id: string }
   | { kind: 'invalid'; fields: Field[] }
   | { kind: 'email_taken' }
@@ -53,6 +55,7 @@ const NO_SESSION: ReadonlySet<string> = new Set([
   'not_registered',
   'email_not_verified',
   'deactivated',
+  'company_closed',
 ]);
 
 // A server action can be called with anything, so what arrives is read like any other input.
@@ -169,6 +172,9 @@ async function outcomeOf(
   if (answer.kind === 'not_found') {
     return { kind: 'gone' };
   }
+  if (answer.kind === 'conflict' && answer.companyLimit) {
+    return answer.companyLimit;
+  }
   if (answer.kind === 'forbidden' || answer.kind === 'conflict') {
     return refusal(id, action, answer.kind);
   }
@@ -198,7 +204,7 @@ export async function changePerson(id: unknown, action: unknown): Promise<Change
 function addFailure(failure: ApiFailure): AddResult {
   switch (failure.kind) {
     case 'conflict':
-      return { kind: 'email_taken' };
+      return failure.companyLimit ?? { kind: 'email_taken' };
     case 'forbidden':
       return { kind: 'refused' };
     case 'not_found':

@@ -1,3 +1,5 @@
+import { companyLimitMessage } from '@open-lms/contracts';
+import { CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import type { PackageProblem } from './look';
 
 const AGAIN = 'Export it again from the tool that made it.';
@@ -63,6 +65,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
     'Your session has ended. Sign in again in another tab, then choose the file again here.',
   auth_unavailable:
     'Your sign-in could not be checked just now, so nothing was added. Try again in a minute.',
+  company_closed: CLOSED_MESSAGE,
   forbidden: 'You can no longer change this course. Your roles may have changed.',
   content_unavailable:
     'Packages are not set up on this LMS. Ask the person who runs it to set them up.',
@@ -82,6 +85,7 @@ const BUSY = 'Someone else is changing this course right now. Try again in a mom
 
 export interface Refusal {
   code: string;
+  limit?: number;
   problems: readonly string[];
   /** The course opens something of another type now. */
   changesType: boolean;
@@ -116,7 +120,10 @@ const IN_PLACE: Readonly<Record<Into, Readonly<Record<string, string>>>> = {
 const known = (texts: Readonly<Record<string, string>>, code: string): string | undefined =>
   Object.hasOwn(texts, code) ? texts[code] : undefined;
 
-function answerText({ code, changesType, allSent, into }: Refusal): string {
+function answerText({ code, limit, changesType, allSent, into }: Refusal): string {
+  if (code === 'company_storage_limit' && limit) {
+    return companyLimitMessage('storage', limit);
+  }
   if (code === 'conflict') {
     return changesType ? CONFLICT[into] : BUSY;
   }

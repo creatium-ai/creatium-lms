@@ -188,6 +188,28 @@ it('answers identically for an existing person in any company, but mails only a 
   expect(chosen).toHaveLength(0);
 });
 
+it('keeps the same public answer but sends no sign-up mail to a closed company', async () => {
+  const app = server();
+  const [closed, open] = await t.db
+    .insert(schema.organisations)
+    .values([{ name: 'Cedar School', closedAt: new Date() }, { name: 'Birch School' }])
+    .returning();
+  const closedEmail = 'team@cedar.example.test';
+  const openEmail = 'team@birch.example.test';
+  await seedPerson(t.db, closed.id, { email: closedEmail });
+  await seedPerson(t.db, open.id, { email: openEmail });
+  // The public response comes before delivery. Wait for the later request's mail to arrive.
+  for (const email of [closedEmail.toUpperCase(), openEmail]) {
+    const answer = await call(app, START, { ...company, email });
+    expect(answer.status).toBe(200);
+    expect(CompanySignUpResponse.parse(answer.body)).toEqual(answer.body);
+  }
+  await vi.waitFor(() => expect(mailer.sent.map((mail) => mail.to)).toContain(openEmail));
+  expect(mailer.sent.map((mail) => mail.to)).toEqual([openEmail]);
+  expect(mailer.sent[0].text).toContain('/auth/sign-in');
+  expect(chosen).toHaveLength(0);
+});
+
 it('never waits for the mail server, whether or not the email is known', async () => {
   const { promise, resolve } = Promise.withResolvers<{ outcome: 'sent' }>();
   const app = server({ configured: true, send: () => promise });

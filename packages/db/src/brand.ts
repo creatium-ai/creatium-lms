@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
 import { brandLogos, brandLooks, learnerBackgrounds, organisations } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -48,7 +49,7 @@ export async function findOrganisationBySlug(
     .from(organisations)
     .leftJoin(brandLooks, eq(brandLooks.organisationId, organisations.id))
     .leftJoin(brandLogos, eq(brandLogos.organisationId, organisations.id))
-    .where(eq(organisations.slug, slug));
+    .where(and(eq(organisations.slug, slug), isNull(organisations.closedAt)));
   return row;
 }
 
@@ -97,6 +98,7 @@ export async function saveBrandPicture(
   const { table, changed } = PICTURES[kind];
   const row = { ...picture, version: randomUUID() };
   await db.transaction(async (tx) => {
+    await holdCompanyStorage(tx, organisationId, picture.bytes.length, kind);
     await tx
       .insert(table)
       .values({ organisationId, ...row })

@@ -1,3 +1,4 @@
+export { peopleCapacity } from './capacity.js';
 export { createPerson, updatePerson, type NewPerson, type PersonChanges } from './edit.js';
 export { changeOwnName, findOwnName, type OwnName } from './own-name.js';
 export { findPerson, listPeople, signInIdOf } from './read.js';

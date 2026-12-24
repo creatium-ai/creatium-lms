@@ -114,7 +114,10 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       if (result.ok) {
         return answer(200, result.data);
       }
-      const { code, requestId, paths } = result.failure;
+      const { code, requestId, paths, limit, refused } = result.failure;
+      if (limit !== undefined) {
+        return answer(statusOf(result.failure), { error: { code, requestId, limit, refused } });
+      }
       return refuse(statusOf(result.failure), code, requestId, options.paths ? paths : undefined);
     } catch (error) {
       logCrash(error);
@@ -123,8 +126,8 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
   };
 }
 
-// The address changes with the picture, so the browser may keep it; no shared cache may.
-const KEEP_A_DAY = 'private, max-age=86400';
+// Even a versioned link has to check again in case the organisation closed.
+const PICTURE_CACHE = 'private, no-store';
 
 /** Declares a learner route that answers a picture's own bytes. */
 export function learnerPicture(read: () => Promise<ApiResult<BrandPicture>>) {
@@ -139,7 +142,7 @@ export function learnerPicture(read: () => Promise<ApiResult<BrandPicture>>) {
       }
       const { contentType, data } = result.data;
       return new Response(Buffer.from(data, 'base64'), {
-        headers: { ...ANSWER_HEADERS, 'cache-control': KEEP_A_DAY, 'content-type': contentType },
+        headers: { ...ANSWER_HEADERS, 'cache-control': PICTURE_CACHE, 'content-type': contentType },
       });
     } catch (error) {
       logCrash(error);

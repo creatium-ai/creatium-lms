@@ -34,7 +34,7 @@ export function registerPeopleImportRoutes(api: Api, db: () => Database, setup: 
     query: ImportQuery,
     rawBody: IMPORT_MEDIA_TYPE,
     response: ImportResponse,
-    errors: ['payload_too_large', 'conflict'],
+    errors: ['payload_too_large', 'conflict', 'company_people_limit'],
     handler: ({ principal, requestId, query, raw, log }) => {
       const asked = { principal, actor: actorOf(principal, requestId), ...query };
       return importFile({ db: db(), setup, log }, asked, raw);

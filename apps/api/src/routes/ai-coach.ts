@@ -1,4 +1,4 @@
-import { AiCoach, AiCoachBody, AiCoachPicture, PictureBody } from '@open-lms/contracts';
+import { AiCoach, AiCoachBody, AiCoachPicture } from '@open-lms/contracts';
 import {
   findAiCoach,
   findAiCoachPicture,
@@ -9,7 +9,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { pictureOf } from './picture.js';
+import { pictureOf, pictureUpload } from './picture.js';
 
 const MANAGE = 'org.manage';
 const PATH = '/admin/ai-coach';
@@ -65,7 +65,7 @@ export function registerAiCoachRoutes(api: Api, db: () => Database): void {
     method: 'put',
     path: PICTURE_PATH,
     access: MANAGE,
-    body: PictureBody,
+    ...pictureUpload(db, 'coach'),
     response: AiCoach,
     handler: async ({ principal, requestId, body, log }) => {
       const picture = pictureOf(body);

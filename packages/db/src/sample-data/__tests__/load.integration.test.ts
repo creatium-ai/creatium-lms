@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openTestDb,
   seedOrganisation,
@@ -820,4 +820,20 @@ describe('many people', () => {
       `5,000 people: ${JSON.stringify(result.loaded && result.counts)}; loaded in ${Math.round(loaded - started)} ms, removed in ${Math.round(finished - loaded)} ms`,
     );
   }, 120_000);
+});
+
+it('rolls back the sample organisation if its active people would exceed the install limit', async () => {
+  const other = await seedOrganisation(t.db);
+  const id = await seedPerson(t.db, other);
+  vi.stubEnv('COMPANY_MAX_PEOPLE', '1');
+  try {
+    await expect(loadSampleData(t.db, FIFTY)).rejects.toMatchObject({ kind: 'people', limit: 1 });
+    expect(await rowsOfSample('users')).toBe(0);
+    expect(
+      await t.db.$count(schema.organisations, eq(schema.organisations.id, SAMPLE_ORGANISATION_ID)),
+    ).toBe(0);
+    expect(await t.db.$count(schema.users, eq(schema.users.id, id))).toBe(1);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

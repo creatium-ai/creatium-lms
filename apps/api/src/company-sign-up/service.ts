@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type CompanySignUpBody, type ConfirmCompanySignUpBody } from '@open-lms/contracts';
 import {
+  closedCompanyEmail,
   companyEmailKnown,
   confirmCompanySignUp,
   nextCompanySlug,
@@ -68,6 +69,9 @@ async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, cod
     minutes: limits.minutes,
     webOrigin,
   });
+  if (await closedCompanyEmail(db, body.email)) {
+    return;
+  }
   const answer = await mailer.send(message);
   if (answer.outcome !== 'sent') {
     throw new Error('Mail not sent');

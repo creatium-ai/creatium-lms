@@ -7,6 +7,7 @@ import {
   type MailOutcome,
 } from '@open-lms/contracts';
 import { z } from 'zod';
+import type { CompanyLimit } from '../../../../_api/admin-call';
 import * as api from '../../../../_api/invites';
 import { fetchPerson } from '../../../../_api/people';
 import { INVITE_FIELDS, type InviteField } from './invite-fields';
@@ -22,7 +23,7 @@ export interface SentInvites {
   /** There only when the install made a sign-in account for each new person. */
   makesAccounts?: true;
 }
-export type SendResult = SentInvites | Invalid | Refused;
+export type SendResult = SentInvites | Invalid | Refused | CompanyLimit;
 export type ResendResult =
   /** `link` is there only when no mail went out. It is in this answer and nowhere else. */
   | { kind: 'resent'; mail: MailOutcome; link: string | null; nextResendAt: string }
@@ -80,6 +81,9 @@ export async function invitePeople(input: unknown): Promise<SendResult> {
   }
   const answer = await api.sendInvites(body);
   if (!answer.ok) {
+    if (answer.kind === 'conflict' && answer.companyLimit) {
+      return answer.companyLimit;
+    }
     return answer.kind === 'invalid' ? invalidOf(answer.paths) : reasonOf(answer, SENDING);
   }
   const { results, makesAccounts } = answer.data;

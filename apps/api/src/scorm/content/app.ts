@@ -1,9 +1,10 @@
 import express, { type Express, type Request, type RequestHandler } from 'express';
-import { type Database, findScormFile } from '@open-lms/db';
+import { type Database, findScormAttemptId, findScormFile } from '@open-lms/db';
 import { mountCmi5 } from '../../cmi5/content/routes.js';
 import { errorHandler, notFound } from '../../http/error-handler.js';
 import { assignRequestId, type Log } from '../../http/request-context.js';
 import { type ObjectStore } from '../../storage/object-store.js';
+import { addressOf } from './address.js';
 import { atMostAtOnce } from './at-once.js';
 import { serveFile } from './files.js';
 import { commonHeaders, pagePolicy } from './headers.js';
@@ -11,7 +12,6 @@ import { logRequests } from './log-requests.js';
 import { type PlayerScript } from './player-script.js';
 import { commitSession, openSession } from './session.js';
 import { type ContentSettings } from './settings.js';
-import { hashOfSent } from './token.js';
 
 export interface ContentAppOptions {
   db: Database;
@@ -63,9 +63,10 @@ export function createContentApp(options: ContentAppOptions): Express {
   app.get(player.path, servePlayer(player));
   const html = page(player, settings);
   const sessions = { db, settings, log, atOnce: atMostAtOnce(REQUESTS_AT_ONCE) };
-  app.get('/s/:token/', (req, res, next) => {
+  app.get('/s/:token/', async (req, res, next) => {
+    const address = addressOf(settings, req);
     // Without the slash every relative address on the page would miss the token.
-    if (hashOfSent(req.params.token) === undefined || !req.path.endsWith('/')) {
+    if (!req.path.endsWith('/') || !address || !(await findScormAttemptId(db, address))) {
       next();
       return;
     }

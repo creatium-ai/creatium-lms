@@ -18,6 +18,9 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   not_registered: 'nobody has added this person.',
   email_not_verified: 'the email of this sign-in is not verified yet.',
   deactivated: 'the account is deactivated.',
+  company_closed: 'the operator closed this organisation.',
+  company_people_limit: 'the organisation cannot add that many people.',
+  company_storage_limit: 'the files would exceed the organisation’s storage limit.',
   auth_unavailable: 'the sign-in cannot be checked right now.',
   not_found: 'what the request names is not there.',
   conflict: 'the change clashes with what is stored.',
@@ -60,7 +63,13 @@ function fromTheHelper(
   if (access.kind !== 'signed-in') {
     codes.push('forbidden');
   }
-  codes.push('not_registered', 'email_not_verified', 'deactivated', 'auth_unavailable');
+  codes.push(
+    'not_registered',
+    'email_not_verified',
+    'deactivated',
+    'company_closed',
+    'auth_unavailable',
+  );
   return codes;
 }
 

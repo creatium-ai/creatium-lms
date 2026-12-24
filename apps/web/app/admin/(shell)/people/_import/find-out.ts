@@ -1,10 +1,10 @@
-import { sendCheck, type Refused } from './send';
+import { refusal, sendCheck, type Refused } from './send';
 
 const FIRST_MS = 5_000;
 const EVERY_MS = 10_000;
 const UNTIL_MS = 3 * 60_000;
 // Asking again cannot change these.
-const FINAL = new Set(['unauthenticated', 'forbidden']);
+const FINAL = new Set(['unauthenticated', 'forbidden', 'company_closed', 'company_people_limit']);
 
 export type Found = { kind: 'saved' } | { kind: 'not_saved' } | { kind: 'unknown'; why: Refused };
 
@@ -21,25 +21,33 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
 const isOver = (found: Found): boolean =>
   found.kind === 'saved' || (found.kind === 'unknown' && FINAL.has(found.why.code));
 
-async function look(bytes: Blob, signal: AbortSignal): Promise<Found> {
+async function look(bytes: Blob, signal: AbortSignal, expected: number): Promise<Found> {
   const end = await sendCheck(bytes, signal);
   if (!end.ok) {
     return { kind: 'unknown', why: end };
   }
-  return { kind: end.answer.counts.new === 0 ? 'saved' : 'not_saved' };
+  const { counts, peopleLimit, overLimit } = end.answer;
+  // A full company can have no new rows even when only part of the file was saved.
+  if (overLimit && counts.existing < expected) {
+    return {
+      kind: 'unknown',
+      why: { ...refusal('company_people_limit'), limit: peopleLimit, refused: overLimit },
+    };
+  }
+  return { kind: counts.new === 0 ? 'saved' : 'not_saved' };
 }
 
 /**
- * After an import whose answer never came: whether it was saved. The API adds everyone of a file
- * in one go, so the import is through once a check of the same file finds nobody new.
+ * After a lost answer, check whether the file's expected people are now here.
+ * A limit can move people from new to refused while the file is being imported.
  */
-export async function findOut(bytes: Blob, signal: AbortSignal): Promise<Found> {
+export async function findOut(bytes: Blob, signal: AbortSignal, expected: number): Promise<Found> {
   const until = Date.now() + UNTIL_MS;
   await pause(FIRST_MS, signal);
-  let found = await look(bytes, signal);
+  let found = await look(bytes, signal, expected);
   while (!signal.aborted && !isOver(found) && Date.now() < until) {
     await pause(EVERY_MS, signal);
-    found = await look(bytes, signal);
+    found = await look(bytes, signal, expected);
   }
   return found;
 }

@@ -79,6 +79,8 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'lti_tool.changed': 'Changed an outside tool',
   'lti_tool.removed': 'Removed an outside tool',
   'lti_key.rotated': 'Replaced the signing key for outside tools',
+  'organisation.closed': 'Closed the organisation',
+  'organisation.reopened': 'Reopened the organisation',
   'organisation.setup_completed': 'Completed organisation setup',
 };
 

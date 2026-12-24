@@ -10,6 +10,22 @@ export interface StateCopy {
   actions: readonly StateAction[];
 }
 
+export const COMPANY_STATES = {
+  company_closed: {
+    icon: 'alert',
+    title: 'This LMS is closed.',
+    body: 'Ask the person who runs it.',
+    actions: [],
+  },
+  company_people_limit: {
+    icon: 'alert',
+    title: 'This LMS has reached its people limit',
+    body: 'Ask the person who runs this LMS.',
+    actions: ['sign_out'],
+  },
+} as const;
+export const CLOSED_MESSAGE = `${COMPANY_STATES.company_closed.title} ${COMPANY_STATES.company_closed.body}`;
+
 export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   signed_out: {
     icon: 'person',
@@ -29,6 +45,7 @@ export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
     body: 'Your sign-in worked, but your email address is not confirmed yet. Confirm it with the email from the sign-in page, then try again.',
     actions: ['retry', 'sign_out'],
   },
+  ...COMPANY_STATES,
   deactivated: {
     icon: 'alert',
     title: 'Your account is turned off',
