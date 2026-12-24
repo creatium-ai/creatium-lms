@@ -38,6 +38,7 @@ export const LIBRARY_COPY = {
   title: 'Library',
   intro: 'Web pages and videos here can go in any course. Coaches and roleplays cannot yet.',
   add: 'Add to library',
+  own: 'Assigned on their own',
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',
@@ -58,6 +59,15 @@ export const LIBRARY_COPY = {
   refusedSearch:
     'That search could not be run, so everything is shown. A search can be up to 100 characters.',
   loading: 'Loading the library.',
+} as const;
+
+/** What can be added. The last two are courses by themselves until a course can hold them. */
+export const ADD_COPY = {
+  item: 'Web page, video, coach or roleplay',
+  tool: 'Assessment or outside tool',
+  package: 'Uploaded package',
+  video: 'Uploaded video',
+  alone: 'Assigned on its own for now, not in a course.',
 } as const;
 
 export const showAllText = (total: number): string => `Show all ${total}`;

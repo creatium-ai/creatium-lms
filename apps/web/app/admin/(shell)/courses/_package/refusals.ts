@@ -77,7 +77,7 @@ const UNKNOWN = 'Something went wrong on our side. Try again in a moment.';
 const KIND_FIXED =
   'A course keeps its type once people have started it, and people may have started this one. Make a new course for the package. If nobody has started it, try again in a moment.';
 const ITEM_KIND_FIXED =
-  'An item keeps its type once people have opened it, and people may have opened this one. Add the package to the module as a new item. If nobody has opened it, try again in a moment.';
+  'A lesson keeps its type once people have opened it, and people may have opened this one. Add the package to the module as a new lesson. If nobody has opened it, try again in a moment.';
 const BUSY = 'Someone else is changing this course right now. Try again in a moment.';
 
 export interface Refusal {
@@ -105,11 +105,11 @@ const IN_PLACE: Readonly<Record<Into, Readonly<Record<string, string>>>> = {
   module: {
     not_found: 'This module is no longer there. Someone may have removed it, or the course.',
     module_full:
-      'This module is full: it holds up to 100 items. Add the package to another module.',
-    course_full: 'This course is full: it holds up to 200 items.',
+      'This module is full: it holds up to 100 lessons. Add the package to another module.',
+    course_full: 'This course is full: it holds up to 200 lessons.',
   },
   item: {
-    not_found: 'This item is no longer there. Someone may have removed it, or the course.',
+    not_found: 'This lesson is no longer there. Someone may have removed it, or the course.',
   },
 };
 

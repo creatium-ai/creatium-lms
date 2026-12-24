@@ -37,11 +37,6 @@ export class LearnerPage {
     return this.main.getByRole('region', { name: 'Active course' });
   }
 
-  /** One learning path: its name, its due date and its courses in order. */
-  path(title: string | RegExp): Locator {
-    return this.main.getByRole('region', { name: title, exact: true });
-  }
-
   /** Completed courses are listed apart from the ones still to do. */
   showFinished(): Promise<void> {
     return this.button('Finished').click();

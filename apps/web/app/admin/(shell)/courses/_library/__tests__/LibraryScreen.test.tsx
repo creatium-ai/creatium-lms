@@ -48,7 +48,12 @@ const show = (view: LibraryView, refusedSearch = false) =>
   renderInTheme(<LibraryScreen view={view} refusedSearch={refusedSearch} />);
 const button = (name: string) => screen.getByRole('button', { name });
 const dialog = () => within(screen.getByRole('dialog', { name: 'Add an item' }));
-const openForm = () => userEvent.click(button('Add to library'));
+const openMenu = () => userEvent.click(button('Add to library'));
+const choose = (name: RegExp) => userEvent.click(screen.getByRole('menuitem', { name }));
+const openForm = async () => {
+  await openMenu();
+  await choose(/^Web page, video/);
+};
 const type = (name: RegExp, value: string) =>
   userEvent.type(dialog().getByRole('textbox', { name }), value);
 const send = () => userEvent.click(dialog().getByRole('button', { name: 'Add to library' }));
@@ -134,6 +139,29 @@ describe('the library', () => {
     cleanup();
     show(rows(), true);
     expect(screen.getByText(/everything is shown/)).toBeTruthy();
+  });
+});
+
+describe('what is assigned on its own', () => {
+  it('is a quiet way from the library, only when there is any', () => {
+    show(rows());
+    expect(screen.queryByRole('link', { name: 'Assigned on their own' })).toBeNull();
+    cleanup();
+    renderInTheme(<LibraryScreen view={rows({ rows: [], total: 0 })} hasOwn />);
+    const link = screen.getByRole('link', { name: 'Assigned on their own' });
+    expect(link.getAttribute('href')).toBe(`${HOME}/own`);
+  });
+
+  it.each([
+    ['tool', /^Assessment or outside tool/],
+    ['package', /^Uploaded package/],
+    ['video', /^Uploaded video/],
+  ])('has a page of its own to add a %s, and says so first', async (page, name) => {
+    show(rows());
+    await openMenu();
+    expect(screen.getByRole('menuitem', { name }).textContent).toContain('on its own for now');
+    await choose(name);
+    expect(navigation.push).toHaveBeenCalledWith(`${HOME}/${page}`);
   });
 });
 

@@ -44,6 +44,12 @@ export class LibraryPage {
     return this.page.getByRole('dialog', { name: 'Add an item' });
   }
 
+  /** Opens the form for an item from what the library can hold. */
+  async startItem(): Promise<void> {
+    await this.button('Add to library').click();
+    await this.page.getByRole('menuitem', { name: /^Web page, video/ }).click();
+  }
+
   dialogButton(name: string): Locator {
     return this.dialog.getByRole('button', { name, exact: true });
   }

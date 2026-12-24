@@ -11,7 +11,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/t
 import * as schema from '../../schema.js';
 import { createCourse, findCourse, setPublished, updateCourse } from '../authoring.js';
 import { listCourseCategories } from '../categories.js';
-import { listCourses } from '../course-list.js';
+import { listCourses, type CourseListKey } from '../course-list.js';
 import { deleteCourse } from '../delete.js';
 import { removeEnrolment } from '../enrolments.js';
 
@@ -155,6 +155,27 @@ describe('listing courses', () => {
 
   it('filters by published', async () => {
     expect(titlesOf((await list({ published: false })).items)).toEqual(['Apple']);
+  });
+
+  it('tells the courses that open one thing from the rest, on every page', async () => {
+    const mixed = await seedOrganisation(t.db);
+    await seedCourse(t.db, mixed, { title: 'A page' });
+    await seedCourse(t.db, mixed, { title: 'B film', ...VIDEO_CONTENT });
+    const nothing = { kind: null, contentUrl: null, completionRule: null };
+    await seedCourse(t.db, mixed, { title: 'C modules', ...nothing, hasModules: true });
+    await seedCourse(t.db, mixed, { title: 'D empty', ...nothing, published: false });
+    const pageOf = (single: boolean, after?: CourseListKey) =>
+      listCourses(t.db, { organisationId: mixed, limit: 1, single, after });
+
+    const first = await pageOf(false);
+    const second = await pageOf(false, first.next ?? undefined);
+    expect(titlesOf([...first.items, ...second.items])).toEqual(['C modules', 'D empty']);
+    expect(second.next).toBeNull();
+    expect(titlesOf((await pageOf(true)).items)).toEqual(['A page']);
+
+    const counts = async (single?: boolean) =>
+      (await listCourseCategories(t.db, mixed, 4, single)).map(({ count }) => count);
+    expect([await counts(true), await counts(false), await counts()]).toEqual([[2], [2], [4]]);
   });
 
   it('filters by kind', async () => {

@@ -14,9 +14,3 @@ export async function loadToolChoices(): Promise<ToolChoicesView> {
     ? { kind: 'list', tools: answer.data.items }
     : { kind: 'problem', problem: problemOf(answer) };
 }
-
-/** Whether to offer a tool at all. Not knowing is no reason to hold up a new course. */
-export async function hasTools(): Promise<boolean> {
-  const view = await loadToolChoices();
-  return view.kind === 'list' && view.tools.length > 0;
-}

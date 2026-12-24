@@ -42,7 +42,7 @@ test('an admin adds a coach to the library and finds it again', async ({
   });
 
   await test.step('an item that is not finished says what is missing', async () => {
-    await library.button('Add to library').click();
+    await library.startItem();
     await library.dialogButton('Coach').click();
     await expectSound(page);
     await library.dialogButton('Add to library').click();
@@ -119,7 +119,7 @@ test('the library and its popup fit every size', async ({ page, signInAs, isMobi
       await library.open();
       await expect(library.button('Add to library')).toBeInViewport();
       await expectSound(page);
-      await library.button('Add to library').click();
+      await library.startItem();
       await library.dialogButton('Video').click();
       await expect(library.dialogButton('Add to library')).toBeInViewport();
       await expectSound(page);

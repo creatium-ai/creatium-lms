@@ -1,0 +1,73 @@
+'use client';
+
+import { Breadcrumbs, Button, PageHeader } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { ActionLink, ShellLink } from '../../../_ui/parts';
+import { addCourseAction } from '../_actions/actions';
+import { failureText } from '../_copy/reasons';
+import { EMPTY_FORM } from '../_form/course-form';
+import { DetailFields } from '../_form/CourseFields';
+import { Problem } from '../_form/CourseForm';
+import * as S from '../_form/styles';
+import { SUBMIT_ID, useCourseForm } from '../_form/useCourseForm';
+import { LeaveUnsaved } from '../_leave/LeaveQuestion';
+import { LIBRARY_PATH } from '../_library/library-state';
+import { packagePath } from '../_package/paths';
+import { videoPath } from '../_upload/paths';
+import { NEW_FILE_COPY, type FileKind } from './copy';
+
+const UPLOAD_AT = { package: packagePath, video: videoPath };
+
+interface NewFileScreenProps {
+  kind: FileKind;
+  categories?: readonly string[];
+}
+
+const Top = ({ title, lead }: { title: string; lead: string }): JSX.Element => (
+  <PageHeader
+    title={title}
+    description={lead}
+    breadcrumbs={
+      <Breadcrumbs
+        items={[{ label: NEW_FILE_COPY.library, href: LIBRARY_PATH }, { label: title }]}
+        linkComponent={ShellLink}
+      />
+    }
+  />
+);
+
+/** Names what an uploaded file becomes, then goes on to the page that uploads it. */
+export function NewFileScreen({ kind, categories }: NewFileScreenProps): JSX.Element {
+  const C = { ...NEW_FILE_COPY, ...NEW_FILE_COPY[kind] };
+  const { values, errors, set, busy, problem, ...form } = useCourseForm({
+    initial: EMPTY_FORM,
+    rules: { contentFixed: true },
+    next: UPLOAD_AT[kind],
+    save: addCourseAction,
+  });
+  return (
+    <S.Page>
+      <Top title={C.title} lead={C.lead} />
+      <S.FormCard>
+        <S.Form
+          noValidate
+          aria-label={C.title}
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.submit();
+          }}
+        >
+          <DetailFields {...{ values, errors, set, categories }} disabled={busy} />
+          <Problem text={problem ? failureText(problem, C.refused) : null} />
+          <S.Buttons>
+            <ActionLink href={LIBRARY_PATH}>{C.cancel}</ActionLink>
+            <Button id={SUBMIT_ID} type="submit" size="lg" loading={busy}>
+              {C.next}
+            </Button>
+          </S.Buttons>
+        </S.Form>
+        {form.isUnsaved ? <LeaveUnsaved isSaving={busy} leave={form.leave} /> : null}
+      </S.FormCard>
+    </S.Page>
+  );
+}

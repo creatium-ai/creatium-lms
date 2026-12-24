@@ -4,6 +4,7 @@ import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { atEverySize } from '../../../helpers/every-size';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 import { CoursesPage } from '../../../pages/courses-page';
+import { LIBRARY_PATH } from '../../../pages/library-page';
 
 const TOOL = 'Practice coach';
 const COURSE = 'Hard conversations';
@@ -17,8 +18,8 @@ test.describe('a course from an outside tool', () => {
     const shell = new AdminShellPage(page);
     await shell.openShell('/admin/settings/outside-tools');
     await page.getByRole('button', { name: `Actions for ${TOOL}` }).click();
-    await page.getByRole('menuitem', { name: 'Make a course' }).click();
-    await expect(shell.heading('New course from an outside tool')).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Add to library' }).click();
+    await expect(shell.heading('Assessment or outside tool')).toBeVisible();
     await expect(toolField(page)).toContainText(TOOL);
     await expectNoA11yViolations(page);
     await nameField(page).fill(COURSE);
@@ -30,20 +31,23 @@ test.describe('a course from an outside tool', () => {
     await expect(courses.heading('Your course is live')).toBeVisible();
   });
 
-  test('takes the name along from a new course', async ({ page, signInAs }) => {
+  test('is started from the library, which says how it is assigned', async ({ page, signInAs }) => {
     await signInAs('admin');
-    await new AdminShellPage(page).openShell('/admin/courses/new');
-    await nameField(page).fill(COURSE);
-    await page.getByRole('button', { name: 'Next: add content' }).click();
-    await page.getByRole('link', { name: 'Use an outside tool' }).click();
-    await expect(nameField(page)).toHaveValue(COURSE);
+    const shell = new AdminShellPage(page);
+    await shell.openShell(LIBRARY_PATH);
+    await page.getByRole('button', { name: 'Add to library' }).click();
+    const entry = page.getByRole('menuitem', { name: /^Assessment or outside tool/ });
+    await expect(entry).toContainText('Assigned on its own for now');
+    await expectNoA11yViolations(page);
+    await entry.click();
+    await expect(toolField(page)).toBeVisible();
     await page.getByRole('link', { name: 'Cancel' }).click();
-    await expect(page.getByRole('link', { name: 'Use an outside tool' })).toBeVisible();
+    await expect(shell.heading('Library')).toBeVisible();
   });
 
   test('fits every screen', async ({ page, signInAs }) => {
     await signInAs('admin');
-    await new AdminShellPage(page).openShell('/admin/courses/new/tool');
+    await new AdminShellPage(page).openShell('/admin/courses/library/tool');
     await atEverySize(page, async () => {
       await expect(toolField(page)).toBeVisible();
     });

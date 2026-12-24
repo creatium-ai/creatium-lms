@@ -31,7 +31,7 @@ describe('the page that says a course is live', () => {
     renderInTheme(
       <LiveScreen course={toCard(aCourse())} counts={{ modules: 1, items: 6 }} canEnrol />,
     );
-    expect(screen.getByText('1 module, 6 items')).toBeTruthy();
+    expect(screen.getByText('1 module, 6 lessons')).toBeTruthy();
     const link = `${window.location.origin}/courses/${aCourse().id}`;
     expect(screen.getByText(link.replace(/^https?:\/\//, ''))).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));

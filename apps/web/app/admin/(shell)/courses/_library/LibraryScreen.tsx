@@ -1,10 +1,11 @@
 'use client';
 
-import { Button, Notice, PageHeader } from '@open-lms/maker-ui';
+import { Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { PageStack } from '../../../_ui/parts';
 import { AddItemDialog } from './AddItemDialog';
+import { AddMenu } from './AddMenu';
 import { addedText, LIBRARY_COPY as C } from './copy';
 import { LIBRARY_PATH, libraryHref } from './library-state';
 import { LibraryList } from './LibraryList';
@@ -13,10 +14,13 @@ import type { LibraryView } from './load';
 export interface LibraryScreenProps {
   view: LibraryView;
   refusedSearch?: boolean;
+  /** There are courses that open one thing of their own, to show the way to. */
+  hasOwn?: boolean;
 }
 
-/** The Library half of the Courses section: its heading and the way to add to it, then the items. */
-export function LibraryScreen({ view, refusedSearch = false }: LibraryScreenProps): JSX.Element {
+/** The library: its heading and the way to add to it, then the items. */
+export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
+  const { view, refusedSearch = false, hasOwn = false } = props;
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
@@ -34,17 +38,13 @@ export function LibraryScreen({ view, refusedSearch = false }: LibraryScreenProp
   };
   return (
     <PageStack>
-      <PageHeader
-        title={C.title}
-        description={C.intro}
-        actions={<Button onClick={open}>{C.add}</Button>}
-      />
+      <PageHeader title={C.title} description={C.intro} actions={<AddMenu onItem={open} />} />
       {added === null ? null : (
         <Notice tone="info" role="status">
           {addedText(added)}
         </Notice>
       )}
-      <LibraryList view={view} refusedSearch={refusedSearch} />
+      <LibraryList view={view} refusedSearch={refusedSearch} hasOwn={hasOwn} />
       {adding ? <AddItemDialog onAdded={onAdded} onClose={() => setAdding(false)} /> : null}
     </PageStack>
   );
