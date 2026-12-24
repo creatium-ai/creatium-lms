@@ -18,7 +18,7 @@ export default adminPage('brand', async ({ entry }) => {
       current={viewOf(brand.data)}
       themes={THEMES.map(({ id, name, picture }) => ({ id, name, picture }))}
       fallback={installTheme().id}
-      logo={brandOf().picture ?? DEFAULT_ICON}
+      logo={brandOf('dark', brand.data.name).picture ?? DEFAULT_ICON}
       ownAddress={companyAddresses()}
     />
   ) : (

@@ -15,6 +15,7 @@ vi.mock('../_guard/account', () => ({ loadAccount: vi.fn() }));
 vi.mock('../../_api/brand', () => ({
   loadBrand: vi.fn(() =>
     Promise.resolve({
+      name: null,
       look: null,
       logo: null,
       background: null,
@@ -44,6 +45,7 @@ it.each([
   ['of the organisation', '/learner-api/me/background?v=1'],
 ])('asks for the picture %s before it knows who is here', async (_whose, background) => {
   vi.mocked(loadBrand).mockResolvedValue({
+    name: null,
     look: null,
     logo: null,
     background,

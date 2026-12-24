@@ -52,9 +52,11 @@ const PictureVersion = z.object({ version: z.uuid() });
 
 /** How the organisation looks. `version` is new each time a picture changes. */
 export const Brand = z.object({
+  /** Null: nobody has named it yet. */
+  name: z.string().nullable().default(null),
   /** Null: never chosen, so the standard look. */
   look: BrandLook.nullable(),
-  /** Null: the name of the install is written out. */
+  /** Null: the name is written out. */
   logo: PictureVersion.nullable(),
   /** Null: the learner theme's own picture. */
   background: PictureVersion.nullable(),
