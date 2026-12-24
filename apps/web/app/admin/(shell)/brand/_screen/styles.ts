@@ -50,6 +50,8 @@ export const Buttons = styled('div')(({ theme }) => ({
 
 export const Thumb = styled('i')(({ theme }) => ({
   display: 'grid',
+  // A picture's own size must not make the row taller than the box: it would sit too low.
+  gridTemplateRows: '100%',
   placeItems: 'center',
   width: 104,
   height: 62,
