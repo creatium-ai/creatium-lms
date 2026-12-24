@@ -58,11 +58,12 @@ afterEach(() => {
 });
 
 describe('a company sign-in address', () => {
-  it('shows the name, versioned logo and colours on the usual learner sign-in form', async () => {
+  it('shows the versioned logo, which says the name, and colours on the usual learner sign-in form', async () => {
     await act(async () => {
       renderInTheme(await page());
     });
-    expect(screen.getByText(COMPANY.name)).toBeTruthy();
+    // The logo stands for the name: read out once, and not written beside it.
+    expect(screen.queryByText(COMPANY.name)).toBeNull();
     const logo = screen.getByRole('img', { name: COMPANY.name });
     expect(logo.getAttribute('src')).toBe(`/learner-api/companies/north-1/logo?v=${VERSION}`);
     expect(getComputedStyle(screen.getByRole('heading')).color).toBe('rgb(122, 31, 43)');

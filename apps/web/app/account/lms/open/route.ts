@@ -23,6 +23,10 @@ export async function GET(request: NextRequest): Promise<Response> {
   const lms =
     mine.ok && mine.data.items.find((one) => (id === null ? one.slug === address : one.id === id));
   return lms
-    ? enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)))
+    ? enter(
+        await whoIn({ open: lms.id }),
+        wantedHome(Object.fromEntries(asked)),
+        asked.get('course'),
+      )
     : sendTo(MY_LMS_PATH);
 }
