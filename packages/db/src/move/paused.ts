@@ -36,8 +36,13 @@ async function pausedAmong(db: Database, organisationIds: string[]): Promise<Set
 type Rows = Awaited<ReturnType<typeof signInRows>>;
 
 function chosen(all: Rows, asleep: Rows, which: WhichOrganisation): Rows[number] | undefined {
+  const isOne = all.every((row) => row.id === asleep[0]?.id);
   if (which === 'first' || which === 'only') {
-    return all.every((row) => row.id === asleep[0]?.id) ? asleep[0] : undefined;
+    return isOne ? asleep[0] : undefined;
+  }
+  // `alone` asks for this company, and only when the account has no other.
+  if ('alone' in which && which.alone && !isOne) {
+    return undefined;
   }
   if ('in' in which) {
     return asleep.find((row) => row.organisationId === which.in);
