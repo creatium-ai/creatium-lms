@@ -3,7 +3,7 @@
 FROM quay.io/keycloak/keycloak:26.8.4 AS keycloak
 
 # One-time passes after company sign-up and optional sign-in by email (docs/deploy.md).
-FROM eclipse-temurin:21-jdk AS email-code
+FROM eclipse-temurin:25-jdk AS email-code
 COPY --from=keycloak /opt/keycloak/lib /keycloak/lib
 COPY deploy/keycloak/email-code /email-code
 RUN bash /email-code/build.sh /keycloak /lms-email-code.jar
