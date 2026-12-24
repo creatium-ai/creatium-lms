@@ -1,5 +1,5 @@
 /* global document, window, URL */
-// Only the two admin email challenge forms opt in. Keep the server's still as a fallback.
+// Only admin entry forms opt in. Keep the server's still as a fallback.
 (() => {
   const source = document.currentScript?.src;
   if (!source) {
@@ -20,7 +20,9 @@
 
   function start() {
     if (
-      !document.querySelector('#lms-code-form, #lms-email-code') ||
+      !document.querySelector(
+        '#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login',
+      ) ||
       document.querySelector('link[href*="/learner/"], .adminReel')
     ) {
       return;

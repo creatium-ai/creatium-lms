@@ -27,6 +27,9 @@ docker run -d --name "$net-mail" --network "$net" --network-alias mail \
   -p 127.0.0.1:8025:8025 axllent/mailpit:v1.35.1 >/dev/null
 docker run -d --name "$net-keycloak" --network "$net" -p 127.0.0.1:8080:8080 \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" \
+  -e LMS_SIGN_IN_CLIENT_ID=policy-test -e LMS_SIGN_IN_REALM=lms \
+  -e LMS_SIGN_IN_GOOGLE_ALIAS=google -e LMS_SIGN_IN_SSO_ALIAS=company \
   -e LMS_EMAIL_CODE=true -e LMS_INVITE_EMAIL_CODE=true "$image" start-dev --import-realm >/dev/null
 timeout 240 bash -c 'until curl -sf -o /dev/null http://localhost:8080/realms/lms; do sleep 2; done'
 python3 -u scripts/__tests__/email-code-test.py
+python3 -u scripts/__tests__/sign-in-settings.py

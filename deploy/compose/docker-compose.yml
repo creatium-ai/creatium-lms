@@ -98,6 +98,11 @@ services:
       # The heading and the line of the sign-in pages (docs/learner-themes.md). Empty: the usual ones.
       LMS_SIGN_IN_TITLE: ${LMS_SIGN_IN_TITLE:-}
       LMS_SIGN_IN_TEXT: ${LMS_SIGN_IN_TEXT:-}
+      # Optional policy service. No service-account secret is needed in Keycloak.
+      LMS_SIGN_IN_CLIENT_ID: ${LMS_SIGN_IN_CLIENT_ID:-}
+      LMS_SIGN_IN_REALM: ${LMS_SIGN_IN_REALM:-}
+      LMS_SIGN_IN_GOOGLE_ALIAS: ${LMS_SIGN_IN_GOOGLE_ALIAS:-}
+      LMS_SIGN_IN_SSO_ALIAS: ${LMS_SIGN_IN_SSO_ALIAS:-}
       # Applied after the realm is ready (docs/deploy.md). Units are seconds.
       LMS_SSO_IDLE_SECONDS: ${LMS_SSO_IDLE_SECONDS-1800}
       LMS_SSO_MAX_SECONDS: ${LMS_SSO_MAX_SECONDS-36000}
@@ -158,7 +163,11 @@ services:
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
       OIDC_JWKS_URL: http://keycloak:8080/realms/lms/protocol/openid-connect/certs
       OIDC_AUDIENCE: lms-web
-      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-true}
+      # Empty keeps production MFA on by default. Explicit true also locks the switch.
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-}
+      LMS_SIGN_IN_ORG_ID: ${LMS_SIGN_IN_ORG_ID:-}
+      LMS_SIGN_IN_CLIENT_ID: ${LMS_SIGN_IN_CLIENT_ID:-}
+      LMS_SIGN_IN_CLIENT_SECRET: ${LMS_SIGN_IN_CLIENT_SECRET:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       SCIM_BASE_URL: ${SCIM_BASE_URL:-}
       # Invite emails over SMTP. Empty leaves email off, and admins copy each link (docs/deploy.md).

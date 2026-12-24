@@ -19,9 +19,11 @@
     <button type="submit" name="resend" id="lms-resend" data-wait="${msg('emailCodeWait')}">${msg("emailCodeResend")}</button>
     <button type="submit" name="changeEmail" id="lms-change-email"><span aria-hidden="true">‹</span> ${msg("emailCodeChange")}</button>
   </form>
+  <#if showPassword>
   <form id="lms-code-password" action="${url.loginAction}" method="post">
     <@buttons.button name="usePassword" id="lms-use-password" label="emailCodeUsePassword" type="link" fullWidth=false />
   </form>
   <p id="lms-code-nothing">${msg("emailCodeNothing")}</p>
+  </#if>
 </#if>
 </@layout.registrationLayout>

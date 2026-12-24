@@ -161,18 +161,23 @@ form#lms-code-more {
   margin-bottom: 16px;
 }
 @media (max-width: 859.95px) {
-  body:not(:has(link[href*='/learner/'])) .pf-v5-c-login:has(#lms-code-form, #lms-email-code) {
+  body:not(:has(link[href*='/learner/']))
+    .pf-v5-c-login:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login) {
     align-items: flex-start;
     padding-top: clamp(172px, 26dvh, 240px);
   }
-  body:has(#lms-code-form, #lms-email-code):not(:has(link[href*='/learner/']))
+  body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+      :has(link[href*='/learner/'])
+    )
     .pf-v5-c-login__main {
     padding: clamp(18px, 5vw, 24px);
     border: 1px solid var(--lms-line);
     background: rgb(250 247 242 / 90%);
     box-shadow: 0 10px 38px #392c1313;
   }
-  body:has(#lms-code-form, #lms-email-code):not(:has(link[href*='/learner/']))
+  body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+      :has(link[href*='/learner/'])
+    )
     .pf-v5-c-login__container {
     max-width: 400px;
   }
@@ -181,8 +186,10 @@ form#lms-code-more {
   display: none;
 }
 
-/* Keep these Maker overrides off the learner and first-admin setup screens. */
-body:has(#lms-code-form, #lms-email-code):not(:has(link[href*='/learner/'])) {
+/* Keep these Maker overrides off the learner and credential update screens. */
+body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+    :has(link[href*='/learner/'])
+  ) {
   .pf-v5-c-login__main {
     background: rgb(255 253 249 / 97%);
   }
@@ -222,10 +229,13 @@ body:has(#lms-code-form, #lms-email-code):not(:has(link[href*='/learner/'])) {
 .login-pf body:has(> .adminReel)::before {
   display: none;
 }
-.login-pf body:has(#lms-code-form, #lms-email-code):not(:has(link[href*='/learner/']))::before {
+.login-pf
+  body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+    :has(link[href*='/learner/'])
+  )::before {
   background: url('../img/admin-entry.webp') 70% center / cover no-repeat;
 }
-body:has(#lms-code-form, #lms-email-code) #kc-header-wrapper p {
+body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login) #kc-header-wrapper p {
   display: none;
 }
 @media (max-width: 859.95px) {
@@ -239,11 +249,104 @@ body:has(#lms-code-form, #lms-email-code) #kc-header-wrapper p {
       radial-gradient(ellipse 340px 120px at 48px 20px, #fcf6ec, #fcf6eceb 50%, transparent),
       linear-gradient(transparent 34%, #fcf6ecbf 72%, #fcf6ec);
   }
-  .login-pf body:has(#lms-code-form, #lms-email-code):not(:has(link[href*='/learner/']))::before {
+  .login-pf
+    body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+      :has(link[href*='/learner/'])
+    )::before {
     background:
       radial-gradient(ellipse 55% 36% at 10% 6%, #fcf6ec 25%, transparent),
       linear-gradient(transparent 38%, #fcf6ec 95%),
       url('../img/admin-entry.webp') 65% center / cover no-repeat;
     height: 255px;
   }
+}
+
+/* Override the spacing and alignment utilities on Keycloak's native provider links. */
+#lms-code-password {
+  justify-content: center;
+}
+#lms-code-password button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+body:has(#lms-broker-only) div:has(+ #kc-social-providers) {
+  display: none;
+}
+#kc-social-providers ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0 !important;
+}
+#kc-social-providers li {
+  margin: 0;
+  padding: 0 !important;
+}
+#kc-social-providers a span {
+  margin: 0 !important;
+}
+#kc-social-providers a {
+  display: flex;
+  justify-content: center !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--lms-line-input);
+  border-radius: 10px;
+  color: var(--lms-ink);
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 450;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+#kc-social-providers a::after {
+  border: none;
+}
+#kc-social-providers a:hover,
+#kc-social-providers a:focus-visible {
+  border-color: var(--lms-provider-accent, var(--lms-teal));
+  color: var(--lms-provider-accent, var(--lms-teal));
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+#kc-social-providers a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+#kc-social-providers .lms-company img {
+  display: none;
+}
+#kc-social-providers .lms-company::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: url('../img/company.svg') center / contain no-repeat;
+}
+body:has(link[href*='/learner/']) #kc-social-providers {
+  --lms-provider-accent: var(--lms-ink);
+}
+#kc-social-providers img {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+body:has(link[href*='/learner/']) #kc-social-providers img {
+  padding: 2px;
+  background: var(--lms-ink);
+  border-radius: 4px;
+}
+body:has(link[href*='/learner/']) :is(#kc-form-login a, #kc-social-providers a:focus-visible) {
+  color: var(--lms-ink);
+  outline-color: var(--lms-ink);
+}
+
+.kc-login-divider:has(+ #kc-social-providers) span {
+  color: var(--lms-ink-soft) !important;
 }
