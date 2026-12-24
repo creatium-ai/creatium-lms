@@ -76,7 +76,7 @@ test('the chart schema takes the mail settings, refuses the password and half a 
   }
   const asked = config.if.anyOf.map((rule) => rule.required).flat();
   assert.deepEqual(asked.toSorted(), open.toSorted());
-  assert.deepEqual(config.then.required.toSorted(), [...needed, WEB].toSorted());
+  assert.deepEqual(config.then.required.toSorted(), needed.toSorted());
 });
 
 test('the docs name every mail setting and are linked from where settings are given', () => {
@@ -199,12 +199,12 @@ test(
   },
 );
 
-function templateWith(sets) {
+function templateWith(sets, ...more) {
   const flags = Object.entries(sets).flatMap(([name, value]) => [
     '--set-string',
     `${name}=${value}`,
   ]);
-  return spawnSync('helm', ['template', 'open-lms', CHART, ...flags], {
+  return spawnSync('helm', ['template', 'open-lms', CHART, ...flags, ...more], {
     encoding: 'utf8',
     timeout: 15000,
   });
@@ -219,6 +219,24 @@ test('the chart tells the API the public address the web app has', { skip }, () 
       /^\s*LMS_WEB_URL: "?https:\/\/lms\.example\.org"?$/m,
     );
   }
+});
+
+test('mail needs no second web address when the chart knows one', { skip }, () => {
+  const mail = Object.fromEntries(needed.map((name) => [`config.${name}`, EXAMPLE[name]]));
+  const hosts = JSON.stringify([{ host: 'lms.example.org', paths: ['/'] }]);
+  const ingress = ['--set', 'ingress.enabled=true', '--set-json', `ingress.web.hosts=${hosts}`];
+  for (const [known, address, ...more] of [
+    [{ webUrl: 'https://lms.example.org' }, 'https://lms.example.org'],
+    [{ webUrl: 'https://lms.example.org', 'config.LMS_WEB_URL': '' }, 'https://lms.example.org'],
+    [{}, 'http://lms.example.org', ...ingress],
+  ]) {
+    const result = templateWith({ ...known, ...mail }, ...more);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(configMapOf(result.stdout, 'api').includes(`LMS_WEB_URL: ${address}\n`));
+  }
+  const without = templateWith(mail);
+  assert.notEqual(without.status, 0);
+  assert.match(without.stderr, /set webUrl, a host in ingress\.web\.hosts, or config\.LMS_WEB_URL/);
 });
 
 test('an address given to the API itself wins over the web app’s', { skip }, () => {
