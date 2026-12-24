@@ -18,3 +18,14 @@ export const Sheet = styled('article')(({ theme }) => ({
 }));
 
 export const Finish = styled('div')({ display: 'grid', justifyItems: 'center' });
+
+/** Where a theme shows the lesson in a frame, nothing else on the screen says what it is called. */
+export const FrameTitle = styled('p')(({ theme }) => ({
+  marginBlock: '0 20px',
+  fontSize: 30,
+  fontWeight: 500,
+  lineHeight: 1.25,
+  color: theme.maker.text.primary,
+  overflowWrap: 'anywhere',
+  [theme.breakpoints.down('sm')]: { fontSize: 26 },
+}));

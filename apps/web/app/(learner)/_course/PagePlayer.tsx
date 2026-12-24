@@ -2,10 +2,13 @@
 
 import { Button, Notice, Spinner } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { PageBody } from '../../_page/PageBody';
 import { Actions, Panel } from './CourseView.styles';
 import { useFinish } from './LinkPlayer';
-import { Finish, Sheet } from './PagePlayer.styles';
+import { Under, useLessonFrame } from './look';
+import { Finish, FrameTitle, Sheet } from './PagePlayer.styles';
 import type { PlayerProps } from './players';
 import { usePage } from './use-page';
 import { Stage } from './Video.styles';
@@ -16,6 +19,7 @@ const FINISHED = 'I have finished';
 export function PagePlayer({ live }: PlayerProps): JSX.Element {
   const { doc, failed, again } = usePage(live);
   const finish = useFinish(live);
+  const isFramed = useLessonFrame() !== null;
   if (doc === null) {
     return (
       <Panel>
@@ -32,17 +36,23 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
       </Panel>
     );
   }
-  const pictureAt = (id: string): string => `/learner-api/me/courses/${live.at}/pictures/${id}`;
+  // A picture sends no header of ours, so its address names the LMS.
+  const pictureAt = (id: string): string =>
+    forLms(`/learner-api/me/courses/${live.at}/pictures/${id}`, pageLms());
   return (
     <Stage>
       <Sheet>
+        {/* The frame says it to a screen reader already. */}
+        {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         <PageBody doc={doc} pictureAt={pictureAt} />
       </Sheet>
       {live.course.state === 'in_progress' ? (
         <Finish>
-          <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-            {FINISHED}
-          </Button>
+          <Under>
+            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+              {FINISHED}
+            </Button>
+          </Under>
         </Finish>
       ) : null}
       {finish.status === 'failed' ? (

@@ -7,6 +7,7 @@ import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
 import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
 import { ItemView } from '../ItemView';
+import { LessonsIn, type LessonFrameProps } from '../look';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -27,7 +28,11 @@ const page = {
 } as const;
 const answer = () => ({ ...itemAnswer({ content, attempt: attemptProgress() }), page }) as never;
 
-const show = () => {
+const Frame = ({ title, children }: LessonFrameProps) => (
+  <section aria-label={title}>{children}</section>
+);
+
+const show = (isFramed = false) => {
   const source = changed(outline(), (item) =>
     item.id === ITEMS.pricing
       ? ({ ...item, kind: 'page', completion: { rule: 'on_confirm' } } as MyItem)
@@ -35,7 +40,8 @@ const show = () => {
   );
   const paths = { signInPath: null, signOutPath: null };
   return act(async () => {
-    renderInTheme(<ItemView outline={source} itemId={ITEMS.pricing} paths={paths} />);
+    const item = <ItemView outline={source} itemId={ITEMS.pricing} paths={paths} />;
+    renderInTheme(isFramed ? <LessonsIn frame={Frame}>{item}</LessonsIn> : item);
   });
 };
 
@@ -57,6 +63,15 @@ it('opens by itself, once, under its title', async () => {
   const title = screen.getByRole('heading', { level: 1 });
   expect(title.compareDocumentPosition(words)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(launchItem).toHaveBeenCalledOnce();
+  expect(screen.getByRole('button', { name: 'I have finished' })).toBeTruthy();
+});
+
+it('shows what it is called in the frame of a theme, too', async () => {
+  vi.mocked(launchItem).mockResolvedValue({ ok: true, data: answer() });
+  await show(true);
+  await screen.findByText('Read these words');
+  const frame = screen.getByRole('region');
+  expect(frame.textContent).toContain(frame.getAttribute('aria-label'));
   expect(screen.getByRole('button', { name: 'I have finished' })).toBeTruthy();
 });
 

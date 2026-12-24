@@ -8,6 +8,8 @@ import {
   type PictureBody,
 } from '@open-lms/contracts';
 import type { ZodType } from 'zod';
+import { pageLms } from '../../../../_lms/page-lms';
+import { forLms } from '../../../../_lms/page-param';
 
 const PAGES = '/admin-api/lesson-pages';
 const PICTURES = '/admin-api/lesson-pictures';
@@ -66,4 +68,6 @@ export type PageCalls = typeof PAGE_CALLS;
 
 export const sendPicture = (picture: PictureBody) => call('POST', PICTURES, LessonPicture, picture);
 
-export const pictureAt = (pictureId: string): string => `${PICTURES}/${pictureId}`;
+/** A picture sends no header of ours, so its address names the LMS. */
+export const pictureAt = (pictureId: string): string =>
+  forLms(`${PICTURES}/${pictureId}`, pageLms());
