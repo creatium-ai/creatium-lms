@@ -2,7 +2,7 @@ import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
 import { openOrganisation } from './company-access.js';
 import { insertRole } from './people/roles.js';
-import { companySignUps as signUps, organisations, organisationSetups, users } from './schema.js';
+import { companySignUps as signUps, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 type Pending = typeof signUps.$inferSelect;
@@ -151,7 +151,6 @@ async function createCompany(
     .values({ organisationId, email, displayName: displayName(email) })
     .returning({ id: users.id });
   await insertRole(tx, { organisationId, id: null, requestId: null }, { userId: person.id, role });
-  await tx.insert(organisationSetups).values({ organisationId });
   await tx
     .update(signUps)
     .set({ organisationId, personId: person.id })

@@ -414,7 +414,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
       await controlPeople(request, token, { op: 'fail', mode: 'forbidden' });
       await people.role('Creator').click();
       await expect(people.main.getByText('You can no longer see people')).toBeVisible();
-      await expect(page).toHaveTitle('People · Open LMS admin');
+      await expect(page).toHaveTitle('People · Your LMS admin');
       await expectSound(people, page);
     });
   });

@@ -1,0 +1,168 @@
+import type { MySignIn } from '@open-lms/contracts';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { signedInAs } from '../../../../../../test/me';
+import { resetNavigation } from '../../../../../../test/next-navigation';
+import { renderInTheme } from '../../../../../../test/render';
+import type { ApiFailure } from '../../../../../_api/call';
+import { loadMe } from '../../../../../_api/me';
+import { deleteMyTwoStep, putMyPassword, readMySignIn } from '../../../../../_api/my-sign-in';
+import { addressesOf } from '../addresses';
+import AccountPage from '../page';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_api/my-sign-in', () => ({
+  readMySignIn: vi.fn(),
+  putMyPassword: vi.fn(),
+  deleteMyTwoStep: vi.fn(),
+}));
+
+const TYPED = ['Cloud', 'Grove', '47'].join(' ');
+const PATH = '/admin/settings/account';
+const START: MySignIn = {
+  password: { set: false, canChange: true },
+  twoStep: { on: false, canTurnOn: true, canTurnOff: false },
+  fresh: true,
+};
+const ON: MySignIn = {
+  ...START,
+  password: { set: true, canChange: true },
+  twoStep: { on: true, canTurnOn: false, canTurnOff: true },
+};
+const refused = (code: ApiFailure['code']) => ({
+  ok: false as const,
+  failure: { code, status: 400, requestId: null },
+});
+const open = async (signIn: MySignIn, query: Record<string, string> = {}) => {
+  vi.mocked(readMySignIn).mockResolvedValue({ ok: true, data: signIn });
+  renderInTheme(await AccountPage({ searchParams: Promise.resolve(query) }));
+};
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const field = () => screen.getByLabelText<HTMLInputElement>('New password');
+
+beforeEach(() => {
+  resetNavigation(PATH);
+  vi.resetAllMocks();
+  vi.mocked(loadMe).mockResolvedValue(signedInAs('manager'));
+});
+afterEach(cleanup);
+
+it('makes a first password from one field, for anyone who may open the admin area', async () => {
+  vi.mocked(putMyPassword).mockResolvedValue({
+    ok: true,
+    data: { ...START, password: { set: true, canChange: true } },
+  });
+  await open(START);
+  expect(screen.getByText('Not set')).toBeTruthy();
+  await click('Create password');
+  await userEvent.type(field(), 'short');
+  await click('Save password');
+  expect(field()).toBe(document.activeElement);
+  expect(putMyPassword).not.toHaveBeenCalled();
+  await userEvent.clear(field());
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(putMyPassword).toHaveBeenCalledExactlyOnceWith({ password: TYPED });
+  expect(screen.getByText('Your password is saved.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+});
+
+it.each([
+  ['validation_failed', /not accepted/],
+  ['conflict', /cannot be changed here/],
+  ['too_many_requests', /Wait a minute/],
+  ['internal', /could not be saved/],
+] as const)('keeps the form open and says what to do after %s', async (code, words) => {
+  vi.mocked(putMyPassword).mockResolvedValue(refused(code));
+  await open(ON);
+  await click('Change password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByRole('alert')
+        .map((one) => one.textContent)
+        .join(''),
+    ).toMatch(words),
+  );
+  expect(field().value).toBe(TYPED);
+});
+
+it('asks to sign in again when the last sign-in is too long ago', async () => {
+  await open({ ...START, fresh: false });
+  await click('Create password');
+  expect(screen.getByRole('dialog', { name: 'Sign in again first' })).toBeTruthy();
+  expect(screen.queryByLabelText('New password')).toBeNull();
+  cleanup();
+  vi.mocked(putMyPassword).mockResolvedValue(refused('sign_in_again'));
+  await open(START);
+  await click('Create password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  expect(await screen.findByRole('dialog', { name: 'Sign in again first' })).toBeTruthy();
+});
+
+it('opens the form after signing in again, and only then', async () => {
+  await open(START, { password: '1' });
+  expect(field()).toBeTruthy();
+  cleanup();
+  await open({ ...START, fresh: false }, { password: '1' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('turns two-step sign-in off after one question', async () => {
+  vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: START });
+  await open(ON);
+  expect(screen.getByText('On')).toBeTruthy();
+  await click('Turn off');
+  expect(deleteMyTwoStep).not.toHaveBeenCalled();
+  const asked = within(screen.getByRole('alertdialog'));
+  await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
+  await waitFor(() => expect(screen.getByText('Two-step sign-in is off.')).toBeTruthy());
+  expect(screen.getByRole('button', { name: 'Turn on' })).toBeTruthy();
+});
+
+it('offers nothing that someone else decides', async () => {
+  await open({
+    password: { set: true, canChange: false },
+    twoStep: { on: true, canTurnOn: false, canTurnOff: false },
+    fresh: true,
+  });
+  for (const name of ['Change password', 'Turn on', 'Turn off']) {
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  }
+});
+
+it('does not say "off" of what it cannot know', async () => {
+  await open({
+    password: { set: null, canChange: false },
+    twoStep: { on: null, canTurnOn: false, canTurnOff: false },
+    fresh: true,
+  });
+  expect(screen.getAllByText('Managed where you sign in')).toHaveLength(2);
+  expect(screen.queryByText('Not set')).toBeNull();
+  expect(screen.queryByText('Off')).toBeNull();
+});
+
+it('offers a retry when it could not be read', async () => {
+  vi.mocked(readMySignIn).mockResolvedValue(refused('internal'));
+  renderInTheme(await AccountPage({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByText('Two-step sign-in')).toBeNull();
+});
+
+it('comes back to this page from every way to sign in', () => {
+  const to = addressesOf('/auth/sign-in', PATH);
+  const read = (address: string) => Object.fromEntries(new URL(address, 'http://x').searchParams);
+  expect(read(to.again)).toEqual({ again: '1', returnTo: PATH });
+  expect(read(to.passwordAgain)).toEqual({ again: '1', returnTo: `${PATH}?password=1` });
+  expect(read(to.turnOn)).toEqual({ setup: 'two-step', returnTo: PATH });
+});

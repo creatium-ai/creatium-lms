@@ -57,11 +57,15 @@ test('the whole tree is usable with a keyboard alone', async ({ page, signInAs }
   });
 
   await test.step('a dialog gives focus back to the button that opened it', async () => {
-    await org.button('Rename').focus();
+    await org.more.focus();
+    await press('Enter');
+    await expect(org.entry('Add a team inside')).toBeFocused();
+    await press('ArrowDown');
+    await expect(org.entry('Rename')).toBeFocused();
     await press('Enter');
     await expect(org.nameField).toBeFocused();
     await press('Escape');
     await expect(org.dialog()).toHaveCount(0);
-    await expect(org.button('Rename')).toBeFocused();
+    await expect(org.more).toBeFocused();
   });
 });

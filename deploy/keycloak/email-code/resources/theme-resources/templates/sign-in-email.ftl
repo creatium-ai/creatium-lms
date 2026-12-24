@@ -6,8 +6,13 @@
 <#if section = "header">
   ${msg("loginAccountTitle")}
 <#elseif section = "form">
+  <#assign box><@field.input name="email" label=msg("emailCodeAsk") autocomplete="email" autofocus=true /></#assign>
+  <#-- Keycloak's field takes no placeholder of its own, so it is added to what the field drew. -->
+  <#if box?is_markup_output>
+    <#assign box = box?markup_string?replace("<input ", "<input placeholder='you@company.com' ", "f")?no_esc>
+  </#if>
   <form id="lms-email-code" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" novalidate="novalidate">
-    <@field.input name="email" label=msg("emailCodeAsk") autocomplete="email" autofocus=true />
+    ${box}
     <@buttons.actionGroup>
       <@buttons.button name="sendCode" id="lms-send-code" label="emailCodeSend" />
     </@buttons.actionGroup>

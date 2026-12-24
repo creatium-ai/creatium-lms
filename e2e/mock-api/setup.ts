@@ -4,7 +4,13 @@ import type { CompleteSetup, Setup } from '@open-lms/contracts';
 import { failure } from './answers.ts';
 import { permissionsNow, readJson, send, tokenOf } from './people.ts';
 
-const unfinished: Setup = { name: 'Example School', choices: null, completedAt: null, version: 0 };
+const unfinished: Setup = {
+  name: 'Example School',
+  choices: null,
+  completedAt: null,
+  version: 0,
+  slug: null,
+};
 // An organisation from before setup existed: finished, with no saved choices.
 const finished: Setup = { ...unfinished, completedAt: '2026-12-01T09:00:00.000Z' };
 const setups = new Map<string, Setup>();
@@ -22,18 +28,18 @@ export async function answerSetup(req: IncomingMessage, res: ServerResponse): Pr
   if (req.method !== 'PUT') {
     return send(res, failure('not_found'));
   }
-  const { name, choices, version } = (await readJson(req)) as CompleteSetup;
+  const { name, choices, finish, version } = (await readJson(req)) as CompleteSetup;
   const current = setupFor(token);
   if (version !== current.version) {
     return send(res, failure('conflict'));
   }
-  if (name !== current.name || !isDeepStrictEqual(choices, current.choices)) {
-    setups.set(token, {
-      name,
-      choices,
-      version: version + 1,
-      completedAt: current.completedAt ?? new Date().toISOString(),
-    });
+  const next: Setup = { ...current, name, choices: choices ?? current.choices };
+  if (current.completedAt === null && finish === undefined) {
+    next.completedAt = new Date().toISOString();
+  }
+  // Until setup is finished there is no version to count.
+  if (!isDeepStrictEqual(next, current)) {
+    setups.set(token, { ...next, version: next.completedAt === null ? 0 : version + 1 });
   }
   send(res, { status: 200, body: setupFor(token) });
 }

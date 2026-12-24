@@ -29,6 +29,7 @@ export function useName(start: string): NameInput {
     <TextField
       ref={input}
       label="Name"
+      placeholder="For example, Sales"
       value={name}
       maxLength={ORG_UNIT_NAME_MAX}
       error={error}

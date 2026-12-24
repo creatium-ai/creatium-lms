@@ -9,7 +9,7 @@ export const mcpEnabled = (env: Env): boolean => env.MCP_ENABLED === 'true';
 // Assistants name the connector after this. Without it they make a name out of the address.
 // "LMS" sets it apart from the organisation's other connectors.
 export function connectorName(env: Env): string {
-  const name = env.LMS_NAME?.trim() || 'Open LMS';
+  const name = env.LMS_NAME?.trim() || 'Your LMS';
   return /\bLMS$/i.test(name) ? name : `${name} LMS`;
 }
 

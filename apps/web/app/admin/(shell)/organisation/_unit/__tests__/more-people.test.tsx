@@ -22,7 +22,7 @@ const people = (count: number) =>
     }),
   );
 const rows = () =>
-  within(screen.getByRole('list', { name: 'People in this unit' })).getAllByRole('listitem');
+  within(screen.getByRole('list', { name: 'People in this team' })).getAllByRole('listitem');
 
 beforeEach(() => resetNavigation('/admin/organisation'));
 afterEach(() => {

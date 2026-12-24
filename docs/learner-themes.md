@@ -107,7 +107,7 @@ Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart take
 
 ## Change the brand
 
-An admin changes how the company looks on **Admin > Brand**, then presses **Publish**. People
+An admin changes how the company looks on **Admin > Brand**, then presses **Publish**. The first time, the setup steps ask for the logo and the color too. People
 see it from the next page they open. Every change is in the audit log.
 
 | Choice        | In the admin                        | On the learner screens              |

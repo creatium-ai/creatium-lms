@@ -12,8 +12,8 @@ function consequence(key: Setting, current: McpSettings) {
   if (key === 'enabled') {
     const restored = providers.filter((id) => current[id]).map((id) => LABELS[id]);
     return on
-      ? (restored.join(' and ') || 'No tools') + ' will regain access.'
-      : 'Both tools will lose access. Your choices for each tool will be kept.';
+      ? (restored.join(' and ') || 'Neither') + ' will regain access.'
+      : 'Both will lose access. Your choice for each will be kept.';
   }
   return on
     ? 'Learners can share their own profile, courses and progress with ' +
@@ -38,7 +38,7 @@ export function Controls({ settings }: { settings: McpSettings }) {
         <ConfirmDialog
           open
           loading={busy}
-          title={verb + ' ' + LABELS[asked] + '?'}
+          title={verb + ' ' + (asked === 'enabled' ? 'assistants' : LABELS[asked]) + '?'}
           message={consequence(asked, current)}
           confirmLabel={verb}
           onClose={() => setAsked(null)}

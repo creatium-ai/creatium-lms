@@ -1,0 +1,17 @@
+import type { JSX } from 'react';
+
+/** The standard logo, for whoever has none of their own. It takes the color of the words beside it. */
+export const BookMark = ({ size }: { size: number }): JSX.Element => (
+  <svg
+    aria-hidden="true"
+    focusable="false"
+    viewBox="0 0 24 24"
+    width={size}
+    height={size}
+    fill="currentColor"
+    style={{ flex: 'none' }}
+  >
+    <path d="M11.2 6.4C9.2 5 6.6 4.4 3.6 4.5C3 4.5 2.5 5 2.5 5.6V16.8C2.5 17.4 3 17.9 3.6 17.9C6.6 17.8 9.2 18.4 11.2 19.8Z" />
+    <path d="M12.8 6.4C14.8 5 17.4 4.4 20.4 4.5C21 4.5 21.5 5 21.5 5.6V16.8C21.5 17.4 21 17.9 20.4 17.9C17.4 17.8 14.8 18.4 12.8 19.8Z" />
+  </svg>
+);

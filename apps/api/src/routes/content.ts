@@ -15,6 +15,7 @@ import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
 import { registerProgressReportRoutes } from './progress-report.js';
 import { registerProgressSummaryRoutes } from './progress-summary.js';
+import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
 
 /** Courses, enrolments, learning, progress and learning paths. */
@@ -22,8 +23,9 @@ export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  scorm?: ScormContent,
+  { scorm, ...sample }: { scorm?: ScormContent } & SampleOptions,
 ): void {
+  registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti);
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);

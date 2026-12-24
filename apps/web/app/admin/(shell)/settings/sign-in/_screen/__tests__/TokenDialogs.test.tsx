@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
@@ -19,7 +19,13 @@ const SECRET = 'scim_secret-value';
 const card = (items: ScimToken[]) => (
   <SyncCard view={{ address: null, tokens: { kind: 'list', items } }} />
 );
-const show = (items: ScimToken[] = []) => renderInTheme(card(items));
+/** Opens the row, as a person does before anything in it can be used. */
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: /^Account sync/ }));
+const show = (items: ScimToken[] = []) => {
+  const page = renderInTheme(card(items));
+  unfold();
+  return page;
+};
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const dialog = () => within(screen.getByRole('dialog'));
 const refused = (reason: ChangeReason) => ({ kind: 'refused', reason, requestId: null }) as const;

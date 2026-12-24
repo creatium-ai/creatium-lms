@@ -13,39 +13,13 @@ export const Cards = styled('div')({
   minWidth: 0,
 });
 
-/** Two cards side by side where both fit, each as tall as the other. */
-export const Pair = styled('div')({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))',
-  gap: 20,
-  minWidth: 0,
-});
-
-/** A card of a pair. Its rows ask how wide the card is, not the page. */
-export const Half = styled('div')({
-  container: 'page / inline-size',
-  display: 'grid',
-  minWidth: 0,
-  '& > section': { display: 'flex', flexDirection: 'column' },
-  '& > section > :last-child': { flex: '1 1 auto', display: 'grid' },
-});
-
 export const Stack = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
   minWidth: 0,
 }));
 
-/** The same in a card as tall as the one beside it: the button that ends it is at the bottom. */
-export const Tall = styled(Stack)({
-  display: 'flex',
-  flexDirection: 'column',
-  '& > button:last-child': { marginTop: 'auto' },
-});
-
 const ONE_COLUMN = 'minmax(0, 1fr)';
-// Half a page: too narrow for three columns, wide enough for the buttons beside the text.
-const HALF_CONTENT = '@container page (min-width: 440px) and (max-width: 559.95px)';
 
 /**
  * Rows that share their columns, so what is in one row lines up with the next whatever each
@@ -60,12 +34,6 @@ export const Rows = styled('ul')(({ theme }) => ({
   listStyle: 'none',
   minWidth: 0,
   [PHONE_CONTENT]: { gridTemplateColumns: ONE_COLUMN },
-  [HALF_CONTENT]: {
-    gridTemplateColumns: `${ONE_COLUMN} auto`,
-    '& > li': { rowGap: 0 },
-    '& > li > span': { gridColumn: 1 },
-    '& > li > span + span + div': { gridColumn: 2, gridRow: '1 / span 2' },
-  },
   '&[aria-busy="true"]': { opacity: 0.55 },
 }));
 
@@ -73,7 +41,6 @@ export const Rows = styled('ul')(({ theme }) => ({
 export const WideRows = styled(Rows)({
   gridTemplateColumns: `${ONE_COLUMN} auto`,
   [PHONE_CONTENT]: { gridTemplateColumns: ONE_COLUMN },
-  [HALF_CONTENT]: { gridTemplateColumns: `${ONE_COLUMN} auto` },
 });
 
 /** Rows that end in something small, which stays beside the text on a phone too. */
@@ -102,7 +69,6 @@ export const RowActions = styled('div')(({ theme }) => ({
   justifyContent: 'flex-end',
   gap: theme.maker.space.xs,
   [PHONE_CONTENT]: { justifyContent: 'flex-start' },
-  [HALF_CONTENT]: { justifyContent: 'flex-end' },
 }));
 
 export const Name = styled('span')(({ theme }) => ({
@@ -162,6 +128,19 @@ export const Facts = styled('div')(({ theme }) => ({
   minWidth: 0,
   color: theme.maker.text.secondary,
 }));
+
+/** What a row says about its name, in the room that is left. */
+export const Note = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  gridColumn: '2 / -1',
+  minWidth: 0,
+  color: theme.maker.text.secondary,
+  overflowWrap: WRAP,
+  [PHONE_CONTENT]: { gridColumn: 1 },
+}));
+
+/** The way to add to a list, under it. */
+export const Under = styled('div')({ justifySelf: 'start' });
 
 /** A few plain paragraphs, kept to a width that reads well. */
 export const Prose = styled('div')(({ theme }) => ({

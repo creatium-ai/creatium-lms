@@ -2,6 +2,8 @@
 
 import { MakerIcon, type MakerIconName } from '@open-lms/maker-ui';
 import type { JSX, ReactNode, Ref } from 'react';
+import { BookMark } from '../../_brand/BookMark';
+import { PRODUCT_NAME } from '../../admin/_ui/brand';
 import { StateMain, StateProduct, StateRoot, StateTile } from '../../admin/_ui/StateCard.styles';
 import { CardAction, Lead, SplitRoot, Title, Top } from './styles';
 
@@ -29,7 +31,10 @@ export function InviteCard(props: InviteCardProps): JSX.Element {
           <StateTile aria-hidden="true">
             <MakerIcon name={icon} size={24} />
           </StateTile>
-          <StateProduct>{from}</StateProduct>
+          <StateProduct>
+            {from === PRODUCT_NAME ? <BookMark size={18} /> : null}
+            {from}
+          </StateProduct>
         </Top>
         <Title ref={titleRef} tabIndex={-1}>
           {title}

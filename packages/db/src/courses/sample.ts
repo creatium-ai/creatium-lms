@@ -1,0 +1,72 @@
+import { createHash } from 'node:crypto';
+import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
+import { createOnce } from '../create-once.js';
+import { courses } from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { findCourse } from './authoring.js';
+import { type CourseRow } from './content-values.js';
+
+const TITLE = 'Welcome to your LMS';
+const DESCRIPTION = 'A sample course. It shows what your team will see.';
+
+/** The same id each time for the same words, so asking twice cannot make two. */
+export function sameId(...words: readonly string[]): string {
+  const bytes = createHash('sha256').update(words.join(':')).digest();
+  // Marked as a version 8 UUID, the version for ids made in a way of one's own.
+  bytes[6] = (bytes[6] & 0x0f) | 0x80;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex', 0, 16);
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
+export const sampleCourseId = (organisationId: string): string =>
+  sameId('sample-course', organisationId);
+
+type NewCourse = typeof courses.$inferInsert;
+
+/** Adds one published course under a fixed id. Undefined when it is there already. */
+export async function addPublished(
+  tx: Transaction,
+  actor: AuditActor,
+  values: Omit<NewCourse, 'organisationId' | 'published'> & { id: string },
+): Promise<CourseRow | undefined> {
+  const { organisationId } = actor;
+  const [course] = await tx
+    .insert(courses)
+    .values({ ...values, organisationId, published: true })
+    .onConflictDoNothing({ target: courses.id })
+    .returning();
+  if (course) {
+    const about = { targetId: course.id, details: {} };
+    await recordAudit(tx, actor, { action: 'course.created', ...about });
+    await recordAudit(tx, actor, { action: 'course.published', ...about });
+  }
+  return course;
+}
+
+/**
+ * Adds one published course that links to a page the web app ships, or answers the one that is
+ * there. Nobody is enrolled: a course with enrolments cannot be deleted, and this one must be.
+ */
+export async function addSampleCourse(
+  db: Database,
+  actor: AuditActor,
+  contentUrl: string,
+): Promise<CourseRow> {
+  const id = sampleCourseId(actor.organisationId);
+  const once = async (): Promise<CourseRow | undefined> => {
+    const made = await db.transaction((tx) =>
+      addPublished(tx, actor, {
+        id,
+        title: TITLE,
+        description: DESCRIPTION,
+        kind: 'link',
+        contentUrl,
+        completionRule: 'on_confirm',
+      }),
+    );
+    return made ?? findCourse(db, actor.organisationId, id);
+  };
+  // No foreign key here can be missing, so there is no other answer than the course.
+  return createOnce<CourseRow, never>(once, {}) as Promise<CourseRow>;
+}
