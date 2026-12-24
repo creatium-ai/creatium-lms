@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reactivatePerson } from '../../people/status.js';
 import { personInvites, users } from '../../schema.js';
-import { linkFirstSignIn, linkPersonToSubject } from '../../sign-in.js';
+import { linkFirstSignIn, linkPersonToSubject } from '../../first-sign-in.js';
 import { cancelInvite, replaceInviteLink } from '../change.js';
 import { findOpenInvite, invitesOf } from '../read.js';
 import {

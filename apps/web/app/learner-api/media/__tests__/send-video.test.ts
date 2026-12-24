@@ -5,6 +5,8 @@ import { sendPreview, sendVideo } from '../send-video';
 
 const SITE = 'https://lms.example.org';
 const TOKEN = 'invented-address';
+const LMS = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const THEM = { signIn: 'their-token', lms: LMS };
 const VIDEO = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes' };
 
 function ask(
@@ -220,17 +222,18 @@ describe('the video a still picture is drawn from', () => {
 
   it('is asked for as the person signed in, with their token and nothing else of theirs', async () => {
     const { source, sent } = api(new Response('bytes', { status: 206, headers: VIDEO }));
-    const got = await sendPreview(ask(range), COURSE, 'their-token', source);
+    const got = await sendPreview(ask(range), COURSE, THEM, source);
     expect(got.status).toBe(206);
     expect(sent().url).toBe(`http://api.test/me/courses/${COURSE}/video-preview`);
     expect(sent().headers.get('authorization')).toBe('Bearer their-token');
+    expect(sent().headers.get('x-lms-company')).toBe(LMS);
     expect(sent().headers.has('cookie')).toBe(false);
   });
 
   it('is refused here without a sign-in, or for anything but an id', async () => {
     const { source, send } = api(new Response());
-    expect((await sendPreview(ask(range), COURSE, null, source)).status).toBe(401);
-    expect((await sendPreview(ask(range), '../me', 'their-token', source)).status).toBe(404);
+    expect((await sendPreview(ask(range), COURSE, { signIn: null }, source)).status).toBe(401);
+    expect((await sendPreview(ask(range), '../me', THEM, source)).status).toBe(404);
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -238,5 +241,6 @@ describe('the video a still picture is drawn from', () => {
     const { source, sent } = api(new Response('bytes', { headers: VIDEO }));
     await sendVideo(ask(range), TOKEN, source);
     expect(sent().headers.has('authorization')).toBe(false);
+    expect(sent().headers.has('x-lms-company')).toBe(false);
   });
 });

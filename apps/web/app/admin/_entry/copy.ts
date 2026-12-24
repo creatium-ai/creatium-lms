@@ -27,4 +27,6 @@ export const ENTRY_COPY = {
 };
 
 export const SIGN_UP_PATH = '/admin/sign-up';
+/** Where a company signs up by itself, on an LMS that allows it. */
+export const START_PATH = '/start';
 export const SETUP_PATH = '/admin/setup';

@@ -1,9 +1,7 @@
 'use client';
 
 import {
-  ArrowRightIcon,
   Menu,
-  PlayIcon,
   ShellAccount,
   ShellAccountButton,
   touchTarget,
@@ -13,10 +11,16 @@ import {
 import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import { useRef, type JSX } from 'react';
+import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
+import type { AdminIconName } from '../_menu/menu';
+import { AdminIcon } from './AdminIcon';
 import type { ShellPerson } from './shell-model';
 
 const AVATAR = 36;
+/** From the picture, in the middle of the rail, to just past the rail's edge. */
+const PAST_RAIL = 34;
 const AccountButton = styled(ShellAccountButton)(touchTarget(AVATAR));
 
 export interface AccountMenuProps {
@@ -26,36 +30,38 @@ export interface AccountMenuProps {
 }
 
 interface Handlers {
+  openAccount: () => void;
   openLearning: () => void;
+  openMyLms: () => void;
   signOut: (() => void) | null;
 }
 
-function accountItems(person: ShellPerson, { openLearning, signOut }: Handlers): MenuEntry[] {
-  const items: MenuEntry[] = [];
-  if (person.roles.length > 0) {
-    items.push(
-      { kind: 'label', id: 'roles', label: `Roles: ${person.roles.join(', ')}` },
-      { kind: 'divider', id: 'after-roles' },
-    );
+const icon = (name: AdminIconName): JSX.Element => <AdminIcon name={name} size={18} />;
+
+function accountItems(person: ShellPerson, go: Handlers): MenuEntry[] {
+  const items: MenuEntry[] = [
+    { id: 'account', label: 'Your account', icon: icon('lock'), onSelect: go.openAccount },
+    { id: 'learning', label: 'My learning', icon: icon('play'), onSelect: go.openLearning },
+  ];
+  if (person.manyLms) {
+    items.push({ id: 'lms', label: MY_LMS_TITLE, icon: icon('bookOpen'), onSelect: go.openMyLms });
   }
-  items.push({ id: 'learning', label: 'My learning', icon: <PlayIcon />, onSelect: openLearning });
-  if (signOut) {
-    items.push(
-      { kind: 'divider', id: 'before-sign-out' },
-      { id: 'sign-out', label: 'Sign out', icon: <ArrowRightIcon />, onSelect: signOut },
-    );
+  if (go.signOut) {
+    items.push({ id: 'sign-out', label: 'Sign out', icon: icon('signOut'), onSelect: go.signOut });
   }
   return items;
 }
 
-/** The signed-in person in the top bar: their name and roles, the way to learning, sign out. */
+/** The signed-in person in the top bar: their name and roles, their account, the way to learning, sign out. */
 export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Element {
   const router = useRouter();
   const signOutForm = useRef<HTMLFormElement>(null);
   // At the rail's foot the menu opens beside the rail; in the phone bar it drops down.
-  const placement = useShellLayout() === 'phone' ? 'bottom-end' : 'right-end';
+  const isPhone = useShellLayout() === 'phone';
   const items = accountItems(person, {
+    openAccount: () => router.push(ACCOUNT_PATH),
     openLearning: () => router.push(LEARNER_HOME),
+    openMyLms: () => router.push(MY_LMS_PATH),
     signOut: signOutPath === null ? null : () => signOutForm.current?.requestSubmit(),
   });
   return (
@@ -63,8 +69,9 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
       <Menu
         label="Account"
         items={items}
-        placement={placement}
-        header={{ title: person.name, caption: person.email }}
+        placement={isPhone ? 'bottom-end' : 'right-end'}
+        distance={isPhone ? undefined : PAST_RAIL}
+        header={{ title: person.name, caption: person.roles.join(', ') || person.email }}
         renderTrigger={(props): JSX.Element => (
           <AccountButton type="button" {...props}>
             <ShellAccount name={person.name} role={person.roles.join(', ') || undefined} compact />

@@ -38,6 +38,7 @@ export const CREATE = {
   title: 'Create a token',
   lead: 'One for each directory that syncs accounts, so each can be revoked on its own.',
   label: 'Name',
+  placeholder: 'Company directory',
   hint: 'Optional. What the token is for, such as the name of your directory.',
   invalid: 'Keep the name to 200 characters, with no hidden ones.',
   submit: 'Create token',

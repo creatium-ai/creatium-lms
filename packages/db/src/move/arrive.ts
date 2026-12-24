@@ -7,6 +7,7 @@ import { type Database } from '../sign-in.js';
 import { countMovedRows, countRows, type MovedCounts } from './count.js';
 import { LEFT_TABLES } from './left-tables.js';
 import { type MovedRow } from './read.js';
+import { onlyReadyMade, READY_MADE_TABLES } from './ready-made.js';
 import { MOVED_TABLES } from './tables.js';
 import { type MovedTable } from './types.js';
 import { writeArrivingCompany } from './write.js';
@@ -26,9 +27,11 @@ const OF_A_NEW_LMS: readonly PgTable[] = [
 const ofCompany = (table: PgTable): boolean =>
   getTableConfig(table).columns.some(({ name }) => name === 'organisation_id');
 
-/** The tables that are empty in an LMS nobody has put anything in. */
+/** The tables that are empty in an LMS nobody has put anything in, apart from ready-made courses. */
 const TO_BE_EMPTY: readonly MovedTable[] = [
-  ...MOVED_TABLES.filter(({ table }) => !OF_A_NEW_LMS.includes(table)),
+  ...MOVED_TABLES.filter(
+    ({ table }) => !OF_A_NEW_LMS.includes(table) && !READY_MADE_TABLES.includes(table),
+  ),
   ...LEFT_TABLES.filter(({ is, table }) => is === 'stays' && ofCompany(table)).map(({ table }) => ({
     table,
     moves: [],
@@ -60,7 +63,8 @@ async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefi
   const { organisationId } = admin;
   const people = await tx.$count(users, eq(users.organisationId, organisationId));
   const rows = Object.values(await countRows(tx, TO_BE_EMPTY, organisationId));
-  return people === 1 && rows.every((count) => count === 0) ? admin : undefined;
+  const empty = people === 1 && rows.every((count) => count === 0);
+  return empty && (await onlyReadyMade(tx, organisationId)) ? admin : undefined;
 }
 
 /** The admin of a new LMS, and which companies there are beside their own empty one. */
@@ -78,21 +82,23 @@ async function newLms(tx: Transaction, adminId: string) {
   return { admin, others: others.map(({ id }) => id) };
 }
 
+export type MoveInStarted = 'started' | 'not_empty' | 'address_taken';
+
 /**
  * Makes room for a company in an LMS that has only its first admin. The company arrives beside
- * the admin's own empty one, and stays closed until `finishMoveIn`.
+ * the admin's own empty one, and stays closed until `finishMoveIn`. `address_taken`: a company
+ * here, the admin's own or the sample one, already uses the address of the one that moves.
  */
 export function startMoveIn(
   db: Database,
   { adminId, company }: { adminId: string; company: MovedRow },
-): Promise<'started' | 'not_empty'> {
+): Promise<MoveInStarted> {
   return db.transaction(async (tx) => {
     const lms = await newLms(tx, adminId);
     if (!lms || lms.others.length > 0) {
       return 'not_empty';
     }
-    await writeArrivingCompany(tx, company);
-    return 'started';
+    return (await writeArrivingCompany(tx, company)) ? 'started' : 'address_taken';
   });
 }
 
@@ -127,10 +133,21 @@ export interface MoveInEnd {
 /**
  * `not_empty`: something was put in the admin's own company meanwhile, and finishing would delete
  * it. `not_the_admin`: the admin was no admin of the arriving company, so nobody could manage it.
+ * `not_arriving`: the company is not here, as after a cancel, or it is open already.
  */
 export type MoveInFinished =
-  | { status: 'finished' | 'not_empty' | 'not_the_admin' }
+  | { status: 'finished' | 'not_empty' | 'not_the_admin' | 'not_arriving' }
   | { status: 'incomplete'; tables: string[] };
+
+/** Holds the company, so no page is written to it between the counting and the opening. */
+async function isArriving(tx: Transaction, organisationId: string): Promise<boolean> {
+  const held = await tx
+    .select({ id: organisations.id })
+    .from(organisations)
+    .where(and(eq(organisations.id, organisationId), isNotNull(organisations.closedAt)))
+    .for('update');
+  return held.length === 1;
+}
 
 async function open(tx: Transaction, admin: Admin, organisationId: string, personId: string) {
   // First: a sign-in account belongs to one person at a time.
@@ -152,7 +169,11 @@ async function open(tx: Transaction, admin: Admin, organisationId: string, perso
 export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
   const { adminId, organisationId, role, counts } = end;
   return db.transaction(async (tx) => {
+    // First the admin, whom a cancel at the same moment holds as well: one of the two then waits.
     const lms = await newLms(tx, adminId);
+    if (!(await isArriving(tx, organisationId))) {
+      return { status: 'not_arriving' };
+    }
     if (lms?.others.join() !== organisationId) {
       return { status: 'not_empty' };
     }

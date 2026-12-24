@@ -2,7 +2,8 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openTestDb, seedOrganisation, seedPerson, seedUnit, type OpenTestDb } from './test-db.js';
 import * as schema from '../schema.js';
-import { findPersonBySubject, linkPersonToSubject, markSignedIn } from '../sign-in.js';
+import { linkPersonToSubject } from '../first-sign-in.js';
+import { findPersonBySubject, markSignedIn } from '../sign-in.js';
 
 const subject = (): string => `sub-${crypto.randomUUID()}`;
 const personById = async (t: OpenTestDb, id: string) => {

@@ -95,7 +95,7 @@ The install administrator registers each client once. Every learner grants acces
    Without a token, `POST /mcp` should return 401 with a discovery challenge. Fetch the
    metadata URL and verify that `resource` matches the public MCP URL and
    `authorization_servers` includes the issuer. Stop on a mismatch.
-6. An admin opens **Settings → MCP** in the LMS. **Assistants**, **ChatGPT** and
+6. An admin opens **Settings → Connections → MCP** in the LMS. **Assistants**, **ChatGPT** and
    **Claude** start on. Switch off what the organisation does not allow.
 
 ## Tools

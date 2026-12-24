@@ -1,12 +1,12 @@
 'use client';
 
 import type { MySignIn } from '@open-lms/contracts';
-import { PageHeader } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import type { ListProblem } from '../../../_list/problem';
 import { ProblemCard } from '../../../_list/ProblemCard';
-import { PageStack } from '../../../_ui/parts';
-import { SettingsTabs } from '../../../_ui/settings';
+import { AdminIcon } from '../../../_ui/AdminIcon';
+import { SettingsPageTop, SettingsStack } from '../../../_ui/settings';
+import { Rows, RowTile } from '../../../_ui/settings-styles';
 import type { ShellEntry } from '../../../_ui/shell-model';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { Outcome } from '../../brand/_screen/Outcome';
@@ -16,32 +16,32 @@ import { PasswordDialog } from './PasswordDialog';
 import * as S from './styles';
 import { TurnOffDialog } from './TurnOffDialog';
 
-const Header = ({ entry }: { entry: ShellEntry }): JSX.Element => (
-  <PageHeader
-    title={entry.label}
-    description={entry.summary}
-    tabs={<SettingsTabs current={entry.key} />}
-  />
-);
-
 /** How the person signs in could not be read, so there is nothing to show or change. */
 export function AccountProblem(props: { entry: ShellEntry; problem: ListProblem }): JSX.Element {
   const { entry, problem } = props;
   return (
-    <PageStack>
-      <Header entry={entry} />
+    <SettingsStack>
+      <SettingsPageTop entry={entry} />
       <ProblemCard rows="account" clearHref={entry.path} problem={problem} />
-    </PageStack>
+    </SettingsStack>
   );
 }
 
-function Setting(props: { name: string; state: string; children: ReactNode }): JSX.Element {
+function Setting(props: {
+  icon: 'key' | 'lock';
+  name: string;
+  state: string;
+  children: ReactNode;
+}): JSX.Element {
   return (
     <S.Setting>
-      <div>
+      <RowTile>
+        <AdminIcon name={props.icon} size={22} />
+      </RowTile>
+      <S.Words>
         <S.Name>{props.name}</S.Name>
         <S.State>{props.state}</S.State>
-      </div>
+      </S.Words>
       {props.children}
     </S.Setting>
   );
@@ -52,20 +52,24 @@ const stateOf = (has: boolean | null, yes: string, no: string): string =>
 
 type Opened = 'password' | 'off' | null;
 
-/** The two cards. Only what this person may change has a button. */
+/** The two rows. Only what this person may change has a button. */
 function Settings(props: SettingsProps): JSX.Element {
   const { signIn, turnOnHref, onAsk } = props;
   const { password, twoStep } = signIn;
   return (
-    <>
-      <Setting name={C.password} state={stateOf(password.set, C.set, C.notSet)}>
+    <Rows component="ul">
+      <Setting icon="key" name={C.password} state={stateOf(password.set, C.set, C.notSet)}>
         {password.canChange ? (
-          <TouchButton variant="secondary" onClick={() => onAsk('password')}>
-            {password.set ? C.change : C.create}
+          <TouchButton
+            variant="secondary"
+            aria-label={password.set ? C.change : C.create}
+            onClick={() => onAsk('password')}
+          >
+            {password.set ? C.changeShort : C.createShort}
           </TouchButton>
         ) : null}
       </Setting>
-      <Setting name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
+      <Setting icon="lock" name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
         {twoStep.on && twoStep.canTurnOff ? (
           <TouchButton variant="secondary" onClick={() => onAsk('off')}>
             {C.turnOff}
@@ -77,7 +81,7 @@ function Settings(props: SettingsProps): JSX.Element {
           </TouchButton>
         ) : null}
       </Setting>
-    </>
+    </Rows>
   );
 }
 
@@ -114,21 +118,24 @@ export interface AccountScreenProps {
   addresses: AccountAddresses;
   /** The person asked for the form before they had to sign in again. */
   openPassword: boolean;
+  /** What stands below the cards. */
+  children?: ReactNode;
 }
 
-/** Two cards: the password, and the second step. */
+/** One card: the password, and the second step. */
 export function AccountScreen(props: AccountScreenProps): JSX.Element {
   const { entry, initial, addresses, openPassword } = props;
   const { signIn, open, said, close, ask, saved } = useAccount(initial, openPassword);
   const { password, fresh } = signIn;
   const dialog = { fresh, onClose: close };
   return (
-    <PageStack>
-      <Header entry={entry} />
+    <SettingsStack>
+      <SettingsPageTop entry={entry} />
       <S.Cards>
         <Outcome message={said === null ? null : { tone: 'done', text: said }} />
         <Settings signIn={signIn} turnOnHref={addresses.turnOn} onAsk={ask} />
       </S.Cards>
+      {props.children}
       {open === 'password' ? (
         <PasswordDialog
           {...dialog}
@@ -140,6 +147,6 @@ export function AccountScreen(props: AccountScreenProps): JSX.Element {
       {open === 'off' ? (
         <TurnOffDialog {...dialog} againHref={addresses.again} onSaved={saved(C.isOff)} />
       ) : null}
-    </PageStack>
+    </SettingsStack>
   );
 }

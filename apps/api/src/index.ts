@@ -4,6 +4,7 @@ import { companyLimits, createDb, ping } from '@open-lms/db';
 import { createApp } from './app.js';
 import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
+import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
 import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
 import { reasonOf } from './errors.js';
@@ -58,6 +59,7 @@ const invites = ((): StartedInvites => {
   }
 })();
 const { mailer } = invites;
+const tiedTo = askTiedTo(invites.accounts.own);
 
 const db = createDb(process.env.DATABASE_URL, (reason) =>
   logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
@@ -70,7 +72,7 @@ await ensureFirstAdmin(db, process.env, logTo(logger));
 
 const mcp = startAssistantAccess(
   process.env,
-  (claims) => loadAssistantPrincipal(db, claims),
+  (claims) => loadAssistantPrincipal(db, claims, tiedTo),
   (line) => logger.error(line),
 );
 logTo(logger)(mcpSwitchLine(!!mcp.access));
@@ -101,7 +103,7 @@ const app = createApp({
   },
   authenticate: startSignIn(
     process.env,
-    (claims) => loadPrincipal(db, claims, logTo(logger)),
+    (claims, asked) => loadPrincipal(db, claims, logTo(logger), asked, tiedTo),
     logTo(logger),
   ),
   logger,

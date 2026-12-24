@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { FIELD_ERRORS } from '../../_form/form-copy';
+import { FIELD_ERRORS, FORM_COPY as F } from '../../_form/form-copy';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { applyChange } from '../changes';
@@ -149,6 +149,33 @@ describe('the items of a module', () => {
       openIn: 'frame',
     });
     expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
+  });
+
+  it('are done when the learner says so while they show inside the course page', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.queryByRole('radio', { name: F.onOpen })).toBeNull();
+    const confirm = screen.getByRole('radio', { name: F.onConfirm });
+    expect(confirm.getAttribute('aria-checked')).toBe('true');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({
+      openIn: 'frame',
+      completionRule: 'on_confirm',
+    });
+  });
+
+  it('are done once opened again when they go back to a new tab', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('switch'));
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({ completionRule: 'on_open' });
   });
 
   it('take a second embed code as what the first was asked for', async () => {

@@ -9,22 +9,12 @@ import {
   ConfirmCompanySignUpResponse,
 } from '@open-lms/contracts';
 import { nextCompanySlug, type Database } from '@open-lms/db';
-import { check, confirm, sendCode, signUpSetup, type SignUp } from '../company-sign-up/service.js';
-import { type Log } from '../http/request-context.js';
+import { check, confirm, sendCode, type SignUp } from '../company-sign-up/service.js';
 import { type Api } from '../http/route.js';
-import { type InviteSetup } from '../invites/setup.js';
-import { type SampleCourses } from '../sample-courses/settings.js';
 
 const path = '/company-sign-up';
 const read = { method: 'get', access: 'public', cacheControl: 'no-store' } as const;
 const post = { ...read, method: 'post', errors: ['conflict', 'too_many_requests'] } as const;
-
-interface Options {
-  invites: InviteSetup;
-  /** What each new company starts with. */
-  sampleCourses?: SampleCourses;
-  log: Log;
-}
 
 function registerWrites(api: Api, db: () => Database, setup: SignUp) {
   api.route({
@@ -61,9 +51,8 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
 export function registerCompanySignUpRoutes(
   api: Api,
   db: () => Database,
-  { invites, sampleCourses, log }: Options,
+  setup: SignUp | undefined,
 ) {
-  const setup = signUpSetup(invites, log, sampleCourses);
   if (!setup) {
     return;
   }

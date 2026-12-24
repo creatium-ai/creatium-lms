@@ -1,5 +1,5 @@
 import { CompanySignInPass } from '@open-lms/contracts';
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { PROBLEM_PATH, postTo, sendTo, sendToProblem } from '../../_auth/answers';
 import {
   ATTEMPT_COOKIE,
@@ -11,6 +11,7 @@ import {
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { authorizationUrl, type SignInHints } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
+import { agreeToInvite } from '../../_lms/invite-consent';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
 const MAX_HINT = 254;
@@ -30,7 +31,7 @@ function begin(
   settings: SignInSettings,
   asked: string | null,
   hints: SignInHints & { email?: string; signInPass?: string },
-): Response {
+): NextResponse {
   const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
   const retry = retryFor(asked, entries);
   const attempt = newAttempt(retry?.returnTo ?? asked);
@@ -98,5 +99,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   };
   const email = field('email').slice(0, MAX_HINT);
   const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
-  return begin(request, settings, field('returnTo'), { email, signInPass });
+  const returnTo = field('returnTo');
+  const response = begin(request, settings, returnTo, { email, signInPass });
+  agreeToInvite(response.cookies, returnTo);
+  return response;
 }

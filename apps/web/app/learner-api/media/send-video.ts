@@ -1,4 +1,4 @@
-import { ERROR_CODES, VideoType } from '@open-lms/contracts';
+import { COMPANY_HEADERS, ERROR_CODES, VideoType } from '@open-lms/contracts';
 import { toSafeReference } from '../../_api/reference';
 import { apiBaseUrl } from '../../_auth/api-address';
 
@@ -49,27 +49,30 @@ function chosen(from: Headers, names: readonly string[]): Record<string, string>
   );
 }
 
-/** Where the video is on the API, and the sign-in for an address that is not enough alone. */
+/** Where the video is on the API, and who asks when the address is not enough alone. */
 interface Place {
   path: string;
   signIn?: string;
+  /** The LMS opened last, for an account that belongs to more than one. */
+  lms?: string;
 }
 
 /** Stops waiting for the API after a while, but lets a video that has begun take its time. */
 async function ask(
   request: VideoRequest,
-  address: string,
-  signIn: string | undefined,
+  baseUrl: string,
+  { path, signIn, lms }: Place,
   send: typeof fetch,
 ): Promise<Response> {
   const slow = new AbortController();
   const timer = setTimeout(() => slow.abort(), ANSWER_WITHIN_MS);
   try {
-    return await send(address, {
+    return await send(`${baseUrl}${path}`, {
       method: request.method,
       headers: {
         ...chosen(request.headers, ASKED),
         ...(signIn && { authorization: `Bearer ${signIn}` }),
+        ...(lms && { [COMPANY_HEADERS.open]: lms }),
         'accept-encoding': 'identity',
       },
       cache: 'no-store',
@@ -118,7 +121,7 @@ async function passOn(answer: Response): Promise<Response> {
 
 async function sendFrom(
   request: VideoRequest,
-  { path, signIn }: Place,
+  place: Place,
   source: VideoSource = { baseUrl: apiBaseUrl() },
 ): Promise<Response> {
   if (source.baseUrl === null) {
@@ -127,7 +130,7 @@ async function sendFrom(
   }
   let answer: Response;
   try {
-    answer = await ask(request, `${source.baseUrl}${path}`, signIn, source.fetch ?? fetch);
+    answer = await ask(request, source.baseUrl, place, source.fetch ?? fetch);
   } catch {
     return refuse(GATEWAY_TIMEOUT, 'unreachable');
   }
@@ -149,7 +152,7 @@ export async function sendVideo(
 export async function sendPreview(
   request: VideoRequest,
   courseId: string,
-  signIn: string | null,
+  { signIn, lms }: { signIn: string | null; lms?: string },
   source?: VideoSource,
 ): Promise<Response> {
   if (!COURSE_ID.test(courseId)) {
@@ -157,5 +160,5 @@ export async function sendPreview(
   }
   return signIn === null
     ? refuse(UNAUTHENTICATED, 'unauthenticated')
-    : sendFrom(request, { path: `/me/courses/${courseId}/video-preview`, signIn }, source);
+    : sendFrom(request, { path: `/me/courses/${courseId}/video-preview`, signIn, lms }, source);
 }

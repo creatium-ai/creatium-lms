@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
 import { accessTokenOf } from '../../_auth/access-cookie';
+import { openLmsIn } from '../../_lms/open-cookie';
 import { sendPreview, sendVideo, type VideoRequest, type VideoSource } from './send-video';
 
 const READS = new Set(['GET', 'HEAD']);
@@ -71,6 +72,6 @@ export function answerPreview(
     const value = req.cookies[name];
     return value === undefined ? undefined : { value };
   };
-  const signIn = accessTokenOf({ get });
-  return answerWith(req, res, (asked) => sendPreview(asked, courseId, signIn, source));
+  const who = { signIn: accessTokenOf({ get }), lms: openLmsIn({ get }) };
+  return answerWith(req, res, (asked) => sendPreview(asked, courseId, who, source));
 }

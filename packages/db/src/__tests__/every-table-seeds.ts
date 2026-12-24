@@ -209,6 +209,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.brandLooks)
     .values({ organisationId: org, mainColor: '#7A1F2B', accentColor: '#C2410C' });
+  await db.insert(schema.signInServices).values({ alias: `sso-${org}`, organisationId: org });
   await db.insert(schema.companySignUps).values({
     id: randomUUID(),
     organisationId: org,

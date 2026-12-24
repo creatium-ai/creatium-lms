@@ -29,6 +29,7 @@ describe('what a linked lesson is, and where it opens', () => {
     ['a place it does not know', { ...link, openIn: 'window' }],
     ['a frame for an http page', { ...shown, url: 'http://lessons.example.org/1' }],
     ['a frame for a video file', { ...link, kind: 'video', openIn: 'frame' }],
+    ['a frame that is done once opened', { ...shown, completionRule: 'on_open' }],
     ['a label for a video file', { ...link, kind: 'video', activity: 'video' }],
   ])('refuses %s', (_name, content) => {
     expect(ItemContentInput.safeParse(content).success).toBe(false);
@@ -46,6 +47,11 @@ describe('what a linked lesson is, and where it opens', () => {
   it('lets no page without a label record', () => {
     const content = { ...link, openIn: 'frame', mayRecord: true };
     expect(ItemContentInput.safeParse(content).success).toBe(false);
+  });
+
+  it('is done once opened only in a new tab', () => {
+    const content = { ...shown, openIn: 'tab', completionRule: 'on_open' };
+    expect(ItemContentInput.parse(content)).toEqual(content);
   });
 
   it('is not for a whole course', () => {

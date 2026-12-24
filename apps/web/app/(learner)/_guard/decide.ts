@@ -7,6 +7,7 @@ export type LearnerStateKind =
   | 'email_not_verified'
   | 'deactivated'
   | 'company_closed'
+  | 'company_changed'
   | 'company_people_limit'
   | 'auth_unavailable'
   | 'unreachable'
@@ -39,6 +40,7 @@ function refusal(result: Exclude<MeResult, { kind: 'ok' }>): LearnerState {
     case 'not_configured':
       return state('not_configured', result.reference);
     case 'forbidden':
+    case 'invite_not_accepted':
       return state('error');
     default:
       return state(result.kind);
@@ -58,6 +60,7 @@ const ACCOUNT_STATES: Partial<Record<FailureCode, LearnerStateKind>> = {
   email_not_verified: 'email_not_verified',
   deactivated: 'deactivated',
   company_closed: 'company_closed',
+  company_changed: 'company_changed',
   auth_unavailable: 'auth_unavailable',
   unreachable: 'unreachable',
 };

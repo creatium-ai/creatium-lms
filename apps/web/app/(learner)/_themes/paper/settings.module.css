@@ -1,3 +1,10 @@
+/* The person and their LMSs. */
+.own {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
 /* The person on the left, their apps on the right. On a phone one below the other. */
 .columns {
   display: grid;

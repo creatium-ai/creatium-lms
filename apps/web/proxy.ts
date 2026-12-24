@@ -1,10 +1,12 @@
 import type { NextRequest } from 'next/server';
 import { renewSession } from './app/_auth/renew';
+import { markPageLms } from './app/_lms/page-param';
 import { markAdminHome } from './app/admin/_guard/admin-home-request';
 
 /** Keeps a signed-in person signed in while they use the app (see app/_auth/renew.ts). */
 export function proxy(request: NextRequest) {
   markAdminHome(request);
+  markPageLms(request);
   return renewSession(request);
 }
 

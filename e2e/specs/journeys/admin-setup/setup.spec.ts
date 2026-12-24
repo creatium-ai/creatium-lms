@@ -66,6 +66,8 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await page.getByRole('link', { name: 'Open my LMS' }).click();
   await expect(page.getByRole('heading', { name: HOME_HEADING })).toBeVisible();
   await expect(open).toHaveCount(0);
+  await page.goto('/admin/courses');
+  await expect(page.getByRole('main')).toContainText('A short welcome');
   await page.goto('/admin/settings/general');
   await expect(page.getByLabel('Company name')).toHaveValue('North School');
 });

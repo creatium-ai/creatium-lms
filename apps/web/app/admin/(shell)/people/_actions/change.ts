@@ -56,6 +56,7 @@ const NO_SESSION: ReadonlySet<string> = new Set([
   'email_not_verified',
   'deactivated',
   'company_closed',
+  'company_changed',
 ]);
 
 // A server action can be called with anything, so what arrives is read like any other input.
