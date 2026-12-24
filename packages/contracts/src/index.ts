@@ -18,6 +18,7 @@ export * from './lti.js';
 export * from './people.js';
 export * from './people-import.js';
 export * from './invites.js';
+export * from './move.js';
 export * from './my-sign-in.js';
 export * from './first-admin.js';
 export * from './library.js';
