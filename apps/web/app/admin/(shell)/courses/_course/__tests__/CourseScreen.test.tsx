@@ -47,6 +47,12 @@ const TO_PUBLISH = PUBLISH_COPY.toPublish;
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
 const openTab = (name: RegExp) => fireEvent.click(tab(name));
+const reveal = vi.fn();
+const unpublish = () => {
+  fireEvent.click(button('Unpublish') as HTMLElement);
+  const question = within(screen.getByRole('alertdialog'));
+  fireEvent.click(question.getByRole('button', { name: 'Unpublish' }));
+};
 const openPanel = () => screen.getByRole('tabpanel').getAttribute('aria-labelledby');
 
 beforeEach(() => {
@@ -54,6 +60,7 @@ beforeEach(() => {
   vi.mocked(removeLearnerAction).mockReset();
   router.push.mockReset();
   router.refresh.mockReset();
+  Element.prototype.scrollIntoView = reveal.mockReset();
 });
 afterEach(cleanup);
 
@@ -299,6 +306,35 @@ describe('publishing', () => {
     const details = within(screen.getByRole('group', { name: 'Course details' }));
     await waitFor(() => expect(details.getByText(/^Unpublished\. /)).toBeTruthy());
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
+  });
+
+  it.each([
+    ['that it did', { kind: 'done', state: 'ready' }, 'status'],
+    ['why it did not', { kind: 'unreachable' }, 'alert'],
+  ] as const)('brings into view %s', async (_what, result, role) => {
+    vi.mocked(publishCourseAction).mockResolvedValue(result);
+    show();
+    openTab(/^Details/);
+    expect(reveal).not.toHaveBeenCalled();
+    unpublish();
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    expect(reveal).toHaveBeenCalledWith({ block: 'nearest' });
+    const details = within(screen.getByRole('group', { name: 'Course details' }));
+    const said = details.getByRole(role);
+    expect(said.textContent).not.toBe('');
+    expect(reveal.mock.contexts).toEqual([said]);
+  });
+
+  it('leaves the page where it is when someone comes back to an old answer', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
+    show();
+    openTab(/^Details/);
+    unpublish();
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    openTab(/^People/);
+    openTab(/^Details/);
+    expect(screen.getByText(/^Unpublished\. /)).toBeTruthy();
+    expect(reveal).toHaveBeenCalledTimes(1);
   });
 });
 
