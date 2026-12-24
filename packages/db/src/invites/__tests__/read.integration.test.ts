@@ -4,7 +4,7 @@ import { giveRoleRow } from '../../__tests__/people.js';
 import { seedOrganisation, seedPerson, seedUnit } from '../../__tests__/test-db.js';
 import { organisations, personInvites, users } from '../../schema.js';
 import { cancelInvite, recordInviteMail } from '../change.js';
-import { findAcceptedInvite, findOpenInvite, invitesOf, organisationNameOf } from '../read.js';
+import { findAcceptedInvite, findOpenInvite, invitesOf, organisationOf } from '../read.js';
 import {
   aHash,
   inviteOne,
@@ -200,9 +200,12 @@ describe('invitesOf', () => {
   });
 });
 
-describe('organisationNameOf', () => {
+describe('organisationOf', () => {
   it('reads the name, and nothing for an id that is no organisation’s', async () => {
-    expect(await organisationNameOf(w.db, s.org)).toBe('Harbour School');
-    expect(await organisationNameOf(w.db, crypto.randomUUID())).toBeUndefined();
+    expect(await organisationOf(w.db, s.org)).toEqual({
+      name: 'Harbour School',
+      slug: null,
+    });
+    expect(await organisationOf(w.db, crypto.randomUUID())).toBeUndefined();
   });
 });

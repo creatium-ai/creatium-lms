@@ -1,12 +1,17 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '../../auth/sign-in/route';
 import { ATTEMPT_COOKIE, unpackAttempts } from '../attempt';
 import { keptSignInWays } from '../kept-sign-in-ways';
+import { endSession } from '../oidc';
 import type { SignInWays } from '../sign-in-ways';
 
 vi.mock('../kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
+vi.mock('../oidc', async (original) => ({
+  ...(await original<object>()),
+  endSession: vi.fn(),
+}));
 
 const WEB = 'https://lms.example.test';
 const KEYCLOAK = 'https://id.example.test/realms/lms/protocol/openid-connect/auth';
@@ -16,6 +21,7 @@ beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('LMS_WEB_URL', WEB);
   vi.stubEnv('OIDC_ISSUER', 'https://id.example.test/realms/lms');
+  vi.mocked(endSession).mockReset().mockResolvedValue(true);
   vi.mocked(keptSignInWays).mockReset().mockResolvedValue({
     kind: 'known',
     password: true,
@@ -25,11 +31,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-const send = (fields: Record<string, string>, site = 'same-origin') =>
+const send = (fields: Record<string, string>, site = 'same-origin', cookie = '') =>
   POST(
     new NextRequest(`${WEB}/auth/sign-in`, {
       method: 'POST',
-      headers: { 'sec-fetch-site': site },
+      headers: { 'sec-fetch-site': site, cookie },
       body: new URLSearchParams(fields),
     }),
   );
@@ -74,6 +80,36 @@ it('posts a sign-up pass to Keycloak without reusing an existing sign-in', async
   expect(attempt?.returnTo).toBe('/admin');
   expect(page).toContain(`name="state" value="${attempt?.state}"`);
   expect(page).toContain('name="code_challenge_method" value="S256"');
+});
+
+// Keycloak refuses a pass while anybody else is signed in with the browser.
+describe('a pass sent from a browser that somebody is signed in with', () => {
+  const SESSION = 'lms_access_token=one; lms_refresh_token=two';
+  const cleared = (response: Response) =>
+    response.headers.getSetCookie().some((line) => line.startsWith('lms_refresh_token=;'));
+
+  it('ends that sign-in first, here and in Keycloak', async () => {
+    const response = await send(
+      { email: 'ada@example.test', signInPass: PASS },
+      'same-origin',
+      SESSION,
+    );
+    expect(vi.mocked(endSession).mock.calls.map(([, token]) => token)).toEqual(['two']);
+    expect(cleared(response)).toBe(true);
+    expect(await response.text()).toContain('name="lms_sign_in_pass"');
+  });
+
+  it('leaves it alone without a pass, and where Keycloak could not end it', async () => {
+    const plain = await send({ email: 'ada@example.test' }, 'same-origin', SESSION);
+    expect(endSession).not.toHaveBeenCalled();
+    vi.mocked(endSession).mockResolvedValue(false);
+    const kept = await send(
+      { email: 'ada@example.test', signInPass: PASS },
+      'same-origin',
+      SESSION,
+    );
+    expect([cleared(plain), cleared(kept)]).toEqual([false, false]);
+  });
 });
 
 it('never accepts a pass from a query string or sends it without an email', async () => {

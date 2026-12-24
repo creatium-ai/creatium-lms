@@ -9,8 +9,9 @@ import {
   type Entry,
 } from '../../_auth/attempt';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
-import { authorizationUrl, type SignInHints } from '../../_auth/oidc';
+import { authorizationUrl, endSession, type SignInHints } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
+import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
 import { agreeToInvite } from '../../_lms/invite-consent';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
@@ -83,7 +84,16 @@ async function supportedPass(value: FormDataEntryValue | null | undefined) {
   return ways.kind === 'known' && ways.signInPass ? pass.data : undefined;
 }
 
-/** The email and optional sign-up pass go on in the body, so no address ever has them. */
+/**
+ * A pass signs in the person who joined a moment ago. Keycloak refuses it while anybody else is
+ * signed in with this browser, as an admin who opens an invite on their own computer is.
+ */
+async function endOther(request: NextRequest, settings: SignInSettings): Promise<boolean> {
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+  return refreshToken !== undefined && (await endSession(settings, refreshToken));
+}
+
+/** The email and optional pass go on in the body, so no address ever has them. */
 export async function POST(request: NextRequest): Promise<Response> {
   if (!isSameOrigin(request)) {
     return new Response(null, { status: FORBIDDEN });
@@ -100,7 +110,11 @@ export async function POST(request: NextRequest): Promise<Response> {
   const email = field('email').slice(0, MAX_HINT);
   const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
   const returnTo = field('returnTo');
+  const ended = signInPass ? await endOther(request, settings) : false;
   const response = begin(request, settings, returnTo, { email, signInPass });
+  if (ended) {
+    clearTokens(response.cookies);
+  }
   agreeToInvite(response.cookies, returnTo);
   return response;
 }

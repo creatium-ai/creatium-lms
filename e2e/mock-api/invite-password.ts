@@ -1,10 +1,10 @@
-// The route that takes a first password, as the real API answers it (see `InvitePasswordBody`
+// The route that lets an invited person in, as the real API answers it (see `InviteJoinBody`
 // and `INVITE_PASSWORD_ERRORS` in packages/contracts/src/invites.ts). The password is read and
 // dropped: nothing here keeps or repeats it.
 import type { IncomingMessage } from 'node:http';
 import {
   INVITE_PASSWORD_PATHS,
-  InvitePasswordBody,
+  InviteJoinBody,
   type InviteAccount,
   type InvitePasswordResponse,
 } from '@open-lms/contracts';
@@ -19,7 +19,9 @@ export const isInvitePasswordPath = (pathname: string): boolean => PASSWORD.test
 /** Stands in for the sign-in server's own rules, which come on top of the length. */
 export const MOCK_PASSWORD_RULE = 'Use at least one number.';
 const FOLLOWS_RULE = /\d/;
-const TAKEN: InvitePasswordResponse = { account: 'ready' };
+// In the shape of a real pass, and good for nothing: the journeys end where sign-in is asked for.
+const PASS = ['bW9jaw', '1900000000', 'A'.repeat(22), 'B'.repeat(43)].join('.');
+const TAKEN: InvitePasswordResponse = { account: 'ready', signInPass: PASS };
 const refusedPassword = (message: string): Answer =>
   failure('validation_failed', [{ path: INVITE_PASSWORD_PATHS.password, message }]);
 
@@ -67,18 +69,21 @@ function setPassword(token: string, meanwhile: Meanwhile | undefined): Answer {
 }
 
 /** A password that could be read, for a link that opened: the checks in the order the API makes. */
-function take(token: string, link: Open, password: string): Answer {
+function take(token: string, link: Open, password: string | undefined): Answer {
   const refused = linkRefuses(link);
   if (refused) {
     return refused;
   }
-  return FOLLOWS_RULE.test(password)
+  if (password === undefined && !link.invite.passwordOptional) {
+    return refusedPassword('Choose a password to continue.');
+  }
+  return password === undefined || FOLLOWS_RULE.test(password)
     ? setPassword(token, link.meanwhile)
     : refusedPassword(MOCK_PASSWORD_RULE);
 }
 
 export function answerInvitePassword(pathname: string, body: unknown): Answer {
-  const read = InvitePasswordBody.safeParse(body);
+  const read = InviteJoinBody.safeParse(body);
   if (!read.success) {
     return refusedPassword('Invalid input');
   }
