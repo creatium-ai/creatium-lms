@@ -45,6 +45,13 @@ function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): J
   ) : null;
 }
 
+const ItemTitle = ({ title, place }: { title: string; place: Place }): JSX.Element => (
+  <Title>
+    <h1>{title}</h1>
+    <p>{factsOf(place)}</p>
+  </Title>
+);
+
 interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
   live: Live<MyOutline>;
   place: Place;
@@ -59,21 +66,22 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
   const played = useItem(live, item);
   const Player = PLAYERS[item.kind];
   const text = about ?? item.description;
+  // What is played has its title under it. What is read begins with it.
+  const isRead = item.kind === 'page';
+  const title = <ItemTitle title={single ? outline.title : item.title} place={place} />;
   return (
     <Column>
       {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
       <AddedLater outline={outline} place={place} />
       {openFailed ? <OpenFailed /> : null}
+      {isRead ? title : null}
       {outline.available ? (
         <Player live={played} paths={paths} />
       ) : (
         <Notice tone="neutral">This course is no longer available.</Notice>
       )}
       <TitleRow>
-        <Title>
-          <h1>{single ? outline.title : item.title}</h1>
-          <p>{factsOf(place)}</p>
-        </Title>
+        {isRead ? <span /> : title}
         <Steps outline={outline} place={place} />
       </TitleRow>
       <AfterItem outline={outline} place={place} />

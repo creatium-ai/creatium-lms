@@ -7,6 +7,7 @@ export const WRITE_COPY = {
   placeholder: 'Write your lesson, or paste it here',
   untitled: 'New page',
   tools: 'Text tools',
+  more: 'More tools',
   done: 'Done',
   loading: 'Opening the page',
   notOpened: 'The page could not be opened.',

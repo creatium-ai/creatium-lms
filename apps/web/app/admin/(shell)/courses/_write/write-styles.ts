@@ -6,12 +6,12 @@ import { GROUND_SIZE } from '../../../_look/ground';
 import makerGround from '../../../_ui/maker-ground.webp';
 
 const SHEET = 820;
-const TARGET = 36;
-const TOUCH = 44;
-const WIDE = '@media (min-width: 1100px)';
-const COARSE = '@media (pointer: coarse)';
+export const TARGET = 36;
+export const TOUCH = 44;
+export const WIDE = '@media (min-width: 1100px)';
+export const COARSE = '@media (pointer: coarse)';
 
-const ring = (theme: Theme): CSSObject => ({
+export const ring = (theme: Theme): CSSObject => ({
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 1 },
 });
 const ground = (theme: Theme): string =>
@@ -65,73 +65,12 @@ export const Out = styled('div')({
   [WIDE]: { paddingTop: 4 },
 });
 
-const glass = (theme: Theme): CSSObject => {
+export const glass = (theme: Theme): CSSObject => {
   const { edge } = theme.maker.additive.card;
   return { border: `1px solid ${edge}`, background: theme.maker.surface.card, borderRadius: 12 };
 };
 
 export const Desk = styled('div')({ gridArea: 'tools', display: 'grid', gap: 8, minWidth: 0 });
-
-export const Toolbar = styled('div')(({ theme }) => ({
-  ...glass(theme),
-  display: 'flex',
-  alignItems: 'center',
-  gap: 6,
-  minWidth: 0,
-  padding: 5,
-  overflowX: 'auto',
-  scrollbarWidth: 'none',
-  '&::-webkit-scrollbar': { display: 'none' },
-  // As wide as its tools, over the middle of the page.
-  [WIDE]: { justifySelf: 'center' },
-}));
-
-export const Tools = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flex: 'none',
-  gap: 2,
-  '& + &': {
-    paddingInlineStart: 8,
-    marginInlineStart: 2,
-    borderInlineStart: `1px solid ${theme.maker.border.default}`,
-  },
-}));
-
-export const Tool = styled('button')(({ theme }) => ({
-  display: 'grid',
-  placeItems: 'center',
-  width: TARGET,
-  height: TARGET,
-  padding: 0,
-  border: 0,
-  borderRadius: 8,
-  background: 'transparent',
-  color: theme.maker.text.primary,
-  cursor: 'pointer',
-  '&:hover:enabled:not([aria-pressed="true"])': { background: theme.maker.surface.overlay },
-  '&[aria-pressed="true"]': {
-    background: theme.maker.scale.gold['100'],
-    color: theme.maker.scale.teal['700'],
-  },
-  '&:disabled': { color: theme.maker.text.disabled, cursor: 'default' },
-  ...ring(theme),
-  [COARSE]: { width: TOUCH, height: TOUCH },
-}));
-
-export const Style = styled('select')(({ theme }) => ({
-  ...theme.typography.label,
-  flex: 'none',
-  height: TARGET,
-  paddingInline: 8,
-  border: 0,
-  borderRadius: 8,
-  background: 'transparent',
-  color: theme.maker.text.primary,
-  cursor: 'pointer',
-  '&:hover': { background: theme.maker.surface.overlay },
-  ...ring(theme),
-  [COARSE]: { height: TOUCH, fontSize: 16 },
-}));
 
 export const Panel = styled('form')(({ theme }) => ({
   ...glass(theme),
