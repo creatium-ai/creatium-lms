@@ -102,7 +102,8 @@ export class SafetyLearner {
     await expect(this.learner.heading(title)).toBeVisible();
   }
 
-  private goTo(module: string, title: string): Promise<void> {
+  private async goTo(module: string, title: string): Promise<void> {
+    await this.learner.showItems();
     return this.open(this.learner.inOutline(title), module, title);
   }
 

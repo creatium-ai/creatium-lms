@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { PackagePage } from './package-page';
 
 /** Page object for a course made of modules: its overview, and one item with the list beside it. */
@@ -39,6 +39,13 @@ export class LearnerModulesPage extends PackagePage {
 
   get itemCompleted(): Locator {
     return this.main.getByRole('status').filter({ hasText: 'Item completed' });
+  }
+
+  /** Opens a module on the page of the course, where each starts closed. */
+  async openModule(title: string): Promise<void> {
+    const module = this.main.getByRole('button', { name: new RegExp(`^${title}`) });
+    await module.click();
+    await expect(module).toHaveAttribute('aria-expanded', 'true');
   }
 
   /** The picture with the facts, above the modules of a course. */

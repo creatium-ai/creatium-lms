@@ -5,9 +5,7 @@ import ui from '../ui.module.css';
 import { Times } from '../../_shared/pieces';
 import { Line, Shape } from '../parts';
 
-/** How many modules, and how many lessons the open one shows. */
 const MODULES = 3;
-const LESSONS = 3;
 
 function HeroShape(): JSX.Element {
   return (
@@ -32,22 +30,7 @@ function HeroShape(): JSX.Element {
   );
 }
 
-function LessonShape(): JSX.Element {
-  return (
-    <li className={list.lesson}>
-      <Shape className={list.kind} />
-      <span className={list.name}>
-        <b>
-          <Line width="45%" />
-        </b>
-        <small>
-          <Line width="25%" />
-        </small>
-      </span>
-    </li>
-  );
-}
-
+/** Closed, as every module of the page starts. */
 function ModuleShape(): JSX.Element {
   return (
     <div data-head>
@@ -68,14 +51,6 @@ export function CourseLoading(): JSX.Element {
         <h2>
           <Line width="100px" />
         </h2>
-        <div className={list.module}>
-          <ModuleShape />
-          <ul>
-            <Times count={LESSONS}>
-              <LessonShape />
-            </Times>
-          </ul>
-        </div>
         <Times count={MODULES}>
           <div className={list.module}>
             <ModuleShape />

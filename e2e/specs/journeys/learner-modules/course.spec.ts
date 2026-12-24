@@ -130,6 +130,8 @@ test.describe('a course made of modules', () => {
     await expectTouchTarget(learner.inOutline('Welcome'), 'an item');
     await expectTouchTarget(learner.link('Sales onboarding'), 'the way back');
     await learner.openCourse(ONBOARDING);
+    await expect(learner.link('Open Our pricing page')).toHaveCount(0);
+    await learner.openModule('The basics');
     await expectTouchTarget(
       learner.lineOf(page.getByRole('link', { name: 'Open Our pricing page' })),
       'Open',

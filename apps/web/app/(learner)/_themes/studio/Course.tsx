@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type JSX } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import {
   nextItemOf,
@@ -67,18 +67,24 @@ interface ModuleProps {
   /** The number of its first item, counted over the whole course. */
   first: number;
   nextId: string | undefined;
-  picked: boolean;
+  /** False while another module is picked. */
+  isShown: boolean;
+  startsOpen: boolean;
 }
 
-/** On a phone a module opens and closes. On a wide screen it is always open. */
-function Module({ module, first, nextId, picked }: ModuleProps): JSX.Element {
-  const [open, setOpen] = useState(module.items.some((item) => item.id === nextId));
+function Module({ module, first, nextId, isShown, startsOpen }: ModuleProps): JSX.Element {
+  const list = useId();
+  const [open, setOpen] = useState(startsOpen);
   const done = module.items.filter((item) => item.done).length;
   return (
-    <section className={styles.module} data-open={open} data-picked={picked}>
+    <section className={styles.module} data-open={open} data-picked={isShown}>
       <h2>
-        <span className={styles.name}>{module.title}</span>
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={list}
+          onClick={() => setOpen(!open)}
+        >
           <span className={ui.text}>
             <b>{module.title}</b>
             <span>
@@ -92,7 +98,7 @@ function Module({ module, first, nextId, picked }: ModuleProps): JSX.Element {
           </svg>
         </button>
       </h2>
-      <ul className={ui.rows}>
+      <ul id={list} className={ui.rows} hidden={!open}>
         {module.items.map((item, index) => (
           <Item
             key={item.id}
@@ -135,6 +141,7 @@ function Filter({ modules, picked, onPick }: FilterProps): JSX.Element | null {
   );
 }
 
+/** Every module starts closed, but for the only one there is and one picked above the list. */
 export function Course({ course }: { course: CourseData }): JSX.Element {
   const [picked, setPicked] = useState<string | null>(null);
   const nextId = nextItemOf(course)?.id;
@@ -150,11 +157,13 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
       <div className={styles.modules}>
         {course.modules.map((module, index) => (
           <Module
-            key={module.id}
+            // Picking a module draws it anew, open. Going back to all closes it again.
+            key={`${module.id} ${picked === module.id}`}
             module={module}
             first={firstOf(index)}
             nextId={nextId}
-            picked={picked === null || picked === module.id}
+            isShown={picked === null || picked === module.id}
+            startsOpen={picked === module.id || course.modules.length === 1}
           />
         ))}
       </div>

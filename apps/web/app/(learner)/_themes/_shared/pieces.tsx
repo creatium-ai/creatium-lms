@@ -64,17 +64,11 @@ export function Times({ count, children }: { count: number; children: ReactNode 
   );
 }
 
-interface ItemRowProps {
-  className?: string;
-  /** The page's own class for the button. */
-  action?: string;
-}
-
 /** An item of a list: its number, two lines of text and a button. */
-export function ItemRow({ className = '', action = '' }: ItemRowProps): JSX.Element {
+export function ItemRow(): JSX.Element {
   const { ui } = useLook();
   return (
-    <li className={`${ui.row} ${className}`}>
+    <li className={ui.row}>
       <Shape className={ui.number} />
       <span className={ui.text}>
         <b>
@@ -84,7 +78,7 @@ export function ItemRow({ className = '', action = '' }: ItemRowProps): JSX.Elem
           <Line width="35%" />
         </span>
       </span>
-      <Shape className={`${ui.button} ${ui.start} ${action}`}>Start</Shape>
+      <Shape className={`${ui.button} ${ui.start}`}>Start</Shape>
     </li>
   );
 }

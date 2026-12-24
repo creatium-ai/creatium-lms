@@ -2,10 +2,9 @@ import type { JSX } from 'react';
 import styles from '../course.module.css';
 import ui from '../ui.module.css';
 import { Times } from '../../_shared/pieces';
-import { ItemRow, Line, Shape } from '../parts';
+import { Line, Shape } from '../parts';
 
-/** The items of each module. On a phone only the first one is open, as on a course just begun. */
-const MODULES = [3, 2, 1] as const;
+const MODULES = 3;
 const FACTS = 2;
 
 function AboutShape(): JSX.Element {
@@ -42,29 +41,20 @@ function AboutShape(): JSX.Element {
   );
 }
 
-function ModuleShape({ items, isOpen }: { items: number; isOpen: boolean }): JSX.Element {
+/** Closed, as every module of the page starts. */
+function ModuleShape(): JSX.Element {
   return (
-    <div className={styles.module} data-open={isOpen}>
-      <h2>
-        <span className={styles.name}>
-          <Line width="110px" />
-        </span>
-        <span className={styles.toggle}>
-          <span className={ui.text}>
-            <b>
-              <Line width="110px" />
-            </b>
-            <span>
-              <Line width="70px" />
-            </span>
+    <div className={styles.module}>
+      <div className={styles.toggle}>
+        <span className={ui.text}>
+          <b>
+            <Line width="110px" />
+          </b>
+          <span>
+            <Line width="70px" />
           </span>
         </span>
-      </h2>
-      <ul className={ui.rows}>
-        <Times count={items}>
-          <ItemRow className={styles.item} action={styles.act} />
-        </Times>
-      </ul>
+      </div>
     </div>
   );
 }
@@ -79,16 +69,16 @@ export function CourseLoading(): JSX.Element {
         </h1>
         <div className={`${ui.pills} ${styles.filter}`}>
           <Shape className={ui.pill}>All</Shape>
-          <Times count={MODULES.length}>
+          <Times count={MODULES}>
             <Shape className={ui.pill}>The module</Shape>
           </Times>
         </div>
       </div>
       <AboutShape />
       <div className={styles.modules}>
-        {MODULES.map((items, index) => (
-          <ModuleShape key={items} items={items} isOpen={index === 0} />
-        ))}
+        <Times count={MODULES}>
+          <ModuleShape />
+        </Times>
       </div>
     </div>
   );

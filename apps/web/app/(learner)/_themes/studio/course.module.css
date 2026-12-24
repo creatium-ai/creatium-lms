@@ -9,8 +9,7 @@
 .filter,
 .side [data-cover],
 .percent,
-.facts,
-.name {
+.facts {
   display: none;
 }
 
@@ -107,9 +106,18 @@
   rotate: 180deg;
 }
 
+/* The modules and their lessons are one list. */
+.module,
+.module .item {
+  border-top: 1px solid var(--line);
+}
+
+.module ul[hidden] {
+  display: none;
+}
+
 /* Start and Open here have the corners of every other button. */
-.item > a,
-.item > .act {
+.item > a {
   border-radius: var(--corner-small);
 }
 
@@ -129,16 +137,6 @@
 
   .item > :first-child {
     display: none;
-  }
-
-  .module[data-open='false'] ul {
-    display: none;
-  }
-
-  /* The modules and their lessons are one list: the lessons stand in from the edge. */
-  .module,
-  .module .item {
-    border-top: 1px solid var(--line);
   }
 
   .module ul {
@@ -264,34 +262,16 @@
   }
 
   .modules {
-    display: block;
     grid-area: 2 / 1;
-  }
-
-  .module {
-    margin-top: 24px;
+    align-content: start;
+    margin-top: 16px;
   }
 
   .module[data-picked='false'] {
     display: none;
   }
 
-  .module button,
-  .module .toggle {
-    display: none;
-  }
-
-  .name {
-    display: block;
-    margin: 0;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    color: var(--ink-soft);
-  }
-
-  .item > a,
-  .item > .act {
+  .item > a {
     min-width: 96px;
   }
 

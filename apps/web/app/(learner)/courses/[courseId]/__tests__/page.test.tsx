@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, fireEvent } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID, linkCourse, myCourse } from '../../../../../test/learning';
 import { signedInAs } from '../../../../../test/me';
@@ -158,6 +158,7 @@ describe('a course made of modules', () => {
     holds(outline());
     await open();
     expect(heading()).toBe('Sales onboarding');
+    fireEvent.click(screen.getByRole('button', { name: /^The basics/ }));
     expect(screen.getByRole('link', { name: 'Start Price objections' }).getAttribute('href')).toBe(
       `/courses/${COURSE_ID}/items/${ITEMS.objections}`,
     );

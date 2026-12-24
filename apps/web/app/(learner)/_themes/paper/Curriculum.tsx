@@ -74,13 +74,13 @@ interface ModuleProps {
   module: CourseModule;
   number: number;
   nextId: string | undefined;
-  /** The only module there is starts open, also once all of it is done. */
+  /** The only module there is starts open. */
   alone: boolean;
 }
 
 function Module({ module, number, nextId, alone }: ModuleProps): JSX.Element {
   const list = useId();
-  const [open, setOpen] = useState(alone || module.items.some((item) => item.id === nextId));
+  const [open, setOpen] = useState(alone);
   const isDone = module.items.every((item) => item.done);
   return (
     <section className={styles.module}>
@@ -114,7 +114,7 @@ function Module({ module, number, nextId, alone }: ModuleProps): JSX.Element {
   );
 }
 
-/** Every module with its lessons. The one to carry on with starts open. */
+/** Every module, closed until it is pressed. The button above goes on with the next lesson. */
 export function Curriculum({ course: { modules } }: { course: Course }): JSX.Element {
   const title = useId();
   const nextId = nextItemOf({ modules })?.id;
