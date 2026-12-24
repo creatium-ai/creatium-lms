@@ -1015,9 +1015,11 @@ leads to the first. The old address `/start` still works. The first email contai
 Requesting a new code ends the old one.
 
 Someone who already has an account gets a code too, and no second account is made. After they sign in,
-the company they typed opens if they are in it. Otherwise it is made for them, when they may have
-another LMS: see [several LMSs with one account](#several-lmss-with-one-account). If they may not,
-the page says so, and the LMS they have stays one press away. For everyone to make a company here, set
+the company at the address they typed opens if they are in it. Otherwise it is made for them, when they
+may have another LMS: see [several LMSs with one account](#several-lmss-with-one-account). If they may
+not, the page says so, and the LMS they have stays one press away. Where each account has one LMS
+only, which is the default, they go to the LMS they have. An account that is in no LMS yet gets the
+company they typed as its first, unless a school, a company, Google or a directory signs it in. For everyone to make a company here, set
 `COMPANY_SHARED_ACCOUNTS=true` and `COMPANY_SIGN_UP_MORE=anyone`. The page looks the same for everyone
 until the right code is typed. A closed company's people get no email.
 

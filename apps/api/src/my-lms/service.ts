@@ -91,6 +91,7 @@ export async function listMyLms(
   return {
     items: shown.map((lms) => ({ ...lms, open: lms.id === organisationId })),
     canCreate: await mayMake(db, making, principal, mine),
+    ...(accountsShareLms(process.env) ? {} : { oneEach: true as const }),
   };
 }
 

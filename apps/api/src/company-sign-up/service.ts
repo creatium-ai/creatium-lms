@@ -23,6 +23,7 @@ import { connectorName } from '../mcp/settings.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
 import { existingSignIn } from './existing.js';
+import { firstLms } from './first-lms.js';
 import { type SampleCourses } from '../sample-courses/settings.js';
 import { giveToNewCompany } from '../sample-courses/give.js';
 import { codeHash, matchesCode, newCode, newProof } from './code.js';
@@ -126,7 +127,8 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
 
 /**
  * A right code is swapped for the proof at once, so it works only once and cannot be tried again.
- * Someone with an account is signed in instead. Only a right code tells the two apart.
+ * Someone with an account is signed in instead. If that account is in no LMS yet, the company they
+ * typed is made first. Only a right code tells them apart.
  */
 export async function check(
   db: Database,
@@ -144,7 +146,17 @@ export async function check(
   if (!person) {
     throw invalidCode();
   }
-  return (await existingSignIn(setup, person, log)) ?? { proof };
+  const existing = await existingSignIn(setup, person, log);
+  if (!existing) {
+    return { proof };
+  }
+  const { signInId, answer } = existing;
+  const made =
+    signInId && !person.known ? await firstLms(db, setup, { signInId, person, log }) : 'has_one';
+  if (made === 'taken' || made === 'full') {
+    throw made === 'full' ? companiesFull() : taken(await nextCompanySlug(db, person.slug));
+  }
+  return answer;
 }
 
 export const companiesFull = () =>

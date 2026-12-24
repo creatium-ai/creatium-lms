@@ -1,4 +1,4 @@
-import { COMPANY_HEADERS } from '@open-lms/contracts';
+import { COMPANY_HEADERS, type MyLmsList } from '@open-lms/contracts';
 import type { NextRequest, NextResponse } from 'next/server';
 import type { ApiFailure } from '../../_api/call';
 import type { Me } from '../../_api/me';
@@ -32,27 +32,35 @@ function afterFailure({ name, slug }: WantedLms, failure: ApiFailure): NextRespo
   return response;
 }
 
-/** Opens the company by that name if it is theirs, and makes it if not. */
-async function openOrMake(wanted: WantedLms, { organisationId: id }: Me): Promise<NextResponse> {
+/** By the address only: two companies can have the same name. */
+const at = (slug: string, { items }: MyLmsList): string | undefined =>
+  items.find((lms) => lms.slug === slug)?.id;
+
+/** Opens the company at that address if it is theirs, and makes it if not. */
+async function openOrMake(wanted: WantedLms, me: Me): Promise<NextResponse> {
+  const { organisationId: id } = me;
   // The API takes a change from someone with several LMSs only when it names the one it is from.
   const context = await askingAs({ [COMPANY_HEADERS.open]: id, [COMPANY_HEADERS.page]: id });
   const mine = await readMyLms(context);
   if (!mine.ok) {
     return sendTo(MY_LMS_PATH);
   }
-  const { items, canCreate } = mine.data;
-  const theirs = items.find(
-    ({ name, slug }) => slug === wanted.slug || plain(name) === plain(wanted.name),
-  );
+  const theirs = at(wanted.slug, mine.data);
   if (theirs) {
-    return open(theirs.id);
+    return open(theirs);
   }
-  if (!canCreate) {
-    // That page says so, and whom to ask.
-    return sendTo(NEW_LMS_PATH);
+  if (!mine.data.canCreate) {
+    // Where nobody has a second LMS they just go home. Elsewhere that page says whom to ask.
+    return mine.data.oneEach ? enter({ kind: 'ok', me }) : sendTo(NEW_LMS_PATH);
   }
   const made = await postNewLms({ name: wanted.name, slug: wanted.slug }, context);
-  return made.ok ? open(made.data.id) : afterFailure(wanted, made.failure);
+  if (made.ok) {
+    return open(made.data.id);
+  }
+  // A reload or a second tab can have made it a moment ago.
+  const now = made.failure.code === 'conflict' ? await readMyLms(context) : undefined;
+  const justMade = now?.ok ? at(wanted.slug, now.data) : undefined;
+  return justMade ? open(justMade) : afterFailure(wanted, made.failure);
 }
 
 /**

@@ -57,15 +57,39 @@ it('makes the company, opens it, and does so once', async () => {
   expect(cookiesOf(response)).toMatch(/lms_wanted=;.*Path=\/sign-up;.*Max-Age=0/i);
 });
 
-it.each([
-  { name: ' birch bay ', slug: 'birch-bay-2' },
-  { name: 'Renamed since', slug: 'birch-bay' },
-])('opens the one they have already, and makes no second: %j', async (theirs) => {
-  mine([
-    { id: PINE, name: 'Pine School', slug: 'pine' },
-    { id: BIRCH, ...theirs },
-  ]);
+const THEIRS = [
+  { id: PINE, name: 'Pine School', slug: 'pine' },
+  { id: BIRCH, name: 'Renamed since', slug: 'birch-bay' },
+];
+
+it('opens the one they have at that address already, and makes no second', async () => {
+  mine(THEIRS);
   expect(cookiesOf(await visit())).toContain(`lms_company=${BIRCH}`);
+  expect(api.postNewLms).not.toHaveBeenCalled();
+});
+
+it('does not take another company with the same name for theirs', async () => {
+  mine([{ id: PINE, name: 'Birch Bay', slug: 'birch-bay-2' }]);
+  expect(cookiesOf(await visit())).toContain(`lms_company=${BIRCH}`);
+  expect(api.postNewLms).toHaveBeenCalledOnce();
+});
+
+it('opens what a reload or a second tab made a moment ago', async () => {
+  refused('conflict', ['body.slug']);
+  api.readMyLms.mockResolvedValueOnce({ ok: true, data: { items: [THEIRS[0]], canCreate: true } });
+  mine(THEIRS);
+  const response = await visit();
+  expect(target(response)).toBe('/admin');
+  expect(cookiesOf(response)).toContain(`lms_company=${BIRCH}`);
+  expect(cookiesOf(response)).not.toContain('lms_refused');
+});
+
+it('takes them home where every account has one LMS', async () => {
+  const data = { items: [THEIRS[0]], canCreate: false, oneEach: true };
+  api.readMyLms.mockResolvedValue({ ok: true, data });
+  const response = await visit();
+  expect(target(response)).toBe('/learner');
+  expect(cookiesOf(response)).toContain(`lms_company=${PINE}`);
   expect(api.postNewLms).not.toHaveBeenCalled();
 });
 
