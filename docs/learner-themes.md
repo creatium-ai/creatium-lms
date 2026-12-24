@@ -106,16 +106,17 @@ Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart take
 
 ## Change the brand
 
-An admin changes how the organisation looks on **Admin > Brand**, then presses **Publish**. People
+An admin changes how the company looks on **Admin > Brand**, then presses **Publish**. People
 see it from the next page they open. Every change is in the audit log.
 
-| Choice             | In the admin                           | On the learner screens              |
-| ------------------ | -------------------------------------- | ----------------------------------- |
-| Learner theme      | Not shown                              | All of them                         |
-| Main color         | The menu, headings and buttons         | Paper: buttons. Room: the glass     |
-| Accent color       | Small labels, and the tint of the page | Paper: progress. Room: the buttons  |
-| Logo               | In the menu                            | In the menu, in place of `LMS_LOGO` |
-| Background picture | Not shown                              | Behind every screen                 |
+| Choice        | In the admin                        | On the learner screens              |
+| ------------- | ----------------------------------- | ----------------------------------- |
+| Learner theme | Not shown                           | All of them                         |
+| Color         | The menu, headings and buttons      | Paper: buttons. Room: the glass     |
+| Logo          | In the menu                         | In the menu, in place of `LMS_LOGO` |
+| Learner home  | Not shown                           | The picture behind every screen     |
+| Admin home    | Behind the greeting on Home         | Not shown                           |
+| Sign-in page  | On sign-in at the company’s address | On sign-in at the company’s address |
 
 A color that is too pale for its place is darkened there, so any two colors make pages that read well.
 In the Room theme the learner screens stay dark glass, because they are drawn for it.
@@ -124,9 +125,13 @@ A logo or picture can be an SVG, PNG, JPG or WebP. The browser makes it smaller 
 which also drops what a photo carries unseen, such as where it was taken. An SVG is drawn in the
 browser and only the drawing is sent, so no script in it is ever kept. Each picture is kept in the
 database, at most 600 KB, so it is part of the backup. Signed-in people of that organisation can load
-it, nobody else. Each theme lays a veil of its own over the background, because it may be any color.
+it. The logo and the sign-in picture can also be loaded without signing in, at the company's own
+address, because its sign-in page shows them. Each theme lays a veil of its own over the background,
+because it may be any color, even white.
 
-The sign-in page keeps the standard look: nobody is signed in yet, so the organisation is not known.
+The sign-in page of the install itself keeps the standard look: nobody is signed in yet, so the
+company is not known. The page at a company's own address wears its logo, color and picture.
+An admin who may change the brand can also change the picture on admin Home right there.
 
 A theme gives the address of its own picture as `picture`, and draws the organisation's when its frame
 gets a `background`. The colors come as `look`, and a theme turns them into its own CSS variables: Paper

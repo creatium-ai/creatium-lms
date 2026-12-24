@@ -14,7 +14,14 @@ vi.mock('../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 vi.mock('../_guard/account', () => ({ loadAccount: vi.fn() }));
 vi.mock('../../_api/brand', () => ({
   loadBrand: vi.fn(() =>
-    Promise.resolve({ look: null, logo: null, background: null, theme: null }),
+    Promise.resolve({
+      look: null,
+      logo: null,
+      background: null,
+      signIn: null,
+      adminHome: null,
+      theme: null,
+    }),
   ),
 }));
 vi.mock('../../admin/_ui/maker-ground.webp', () => ({
@@ -40,6 +47,8 @@ it.each([
     look: null,
     logo: null,
     background,
+    signIn: null,
+    adminHome: null,
     theme: 'studio',
   });
   vi.mocked(loadLearner).mockReturnValue(new Promise(() => undefined));

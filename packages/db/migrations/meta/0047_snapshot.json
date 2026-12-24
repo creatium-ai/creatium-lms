@@ -1,6 +1,6 @@
 {
-  "id": "d57613b1-88be-4c35-99f3-b173f2ee5be8",
-  "prevId": "a41c9967-2fde-41df-822d-2b06195b8586",
+  "id": "3c39b182-ef6d-4dc4-a8c6-0bf06aa5cb58",
+  "prevId": "d8f6ddb2-e5d5-4b27-a1d6-6e1d7e3b93e0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8052,6 +8052,74 @@
       },
       "isRLSEnabled": false
     },
+    "public.admin_home_pictures": {
+      "name": "admin_home_pictures",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "admin_home_pictures_organisation_id_organisations_id_fk": {
+          "name": "admin_home_pictures_organisation_id_organisations_id_fk",
+          "tableFrom": "admin_home_pictures",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "admin_home_pictures_content_type_known": {
+          "name": "admin_home_pictures_content_type_known",
+          "value": "\"admin_home_pictures\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
+        },
+        "admin_home_pictures_size": {
+          "name": "admin_home_pictures_size",
+          "value": "octet_length(\"admin_home_pictures\".\"bytes\") between 1 and 614400"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.brand_logos": {
       "name": "brand_logos",
       "schema": "",
@@ -8241,6 +8309,74 @@
         "learner_backgrounds_size": {
           "name": "learner_backgrounds_size",
           "value": "octet_length(\"learner_backgrounds\".\"bytes\") between 1 and 614400"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_pictures": {
+      "name": "sign_in_pictures",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "sign_in_pictures_organisation_id_organisations_id_fk": {
+          "name": "sign_in_pictures_organisation_id_organisations_id_fk",
+          "tableFrom": "sign_in_pictures",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sign_in_pictures_content_type_known": {
+          "name": "sign_in_pictures_content_type_known",
+          "value": "\"sign_in_pictures\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
+        },
+        "sign_in_pictures_size": {
+          "name": "sign_in_pictures_size",
+          "value": "octet_length(\"sign_in_pictures\".\"bytes\") between 1 and 614400"
         }
       },
       "isRLSEnabled": false

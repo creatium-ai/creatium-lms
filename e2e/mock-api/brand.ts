@@ -1,6 +1,7 @@
-// The organisation's theme, logo and background picture. Each test keeps its own.
+// The organisation's theme, logo and pictures. Each test keeps its own.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { BRAND_PICTURES, BRAND_PICTURE_KINDS, type BrandPictureKind } from '@open-lms/contracts';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
 
 interface Picture {
@@ -9,16 +10,22 @@ interface Picture {
   data: string;
 }
 
-interface Kept {
-  look: object | null;
-  logo: Picture | null;
-  background: Picture | null;
-  theme: string | null;
-}
+type Kept = { look: object | null; theme: string | null } & Record<
+  BrandPictureKind,
+  Picture | null
+>;
 type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
-const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|background|theme))?$/;
+const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|background|sign-in|admin-home|theme))?$/;
+const PLAIN: Kept = {
+  look: null,
+  theme: null,
+  logo: null,
+  background: null,
+  signIn: null,
+  adminHome: null,
+};
 
 export const isBrandPath = (path: string): boolean => PATH.test(path);
 
@@ -41,14 +48,21 @@ async function bodyOf(req: IncomingMessage): Promise<object> {
 /** What comes after the `~` is one test's own organization, for everyone who signs in with it. */
 const keyOf = (token: string): string => token.replace(/^[^~]*~/, '~');
 
-const brandOf = (token: string): Kept =>
-  kept.get(keyOf(token)) ?? { look: null, logo: null, background: null, theme: null };
+const brandOf = (token: string): Kept => kept.get(keyOf(token)) ?? PLAIN;
 
 function sendBrand(res: ServerResponse, token: string): void {
-  const { look, logo, background, theme } = brandOf(token);
-  const version = (picture: Picture | null) => picture && { version: picture.version };
-  send(res, 200, { look, logo: version(logo), background: version(background), theme });
+  const brand = brandOf(token);
+  const pictures = BRAND_PICTURE_KINDS.map((kind) => {
+    const picture = brand[kind];
+    return [kind, picture && { version: picture.version }];
+  });
+  send(res, 200, { look: brand.look, theme: brand.theme, ...Object.fromEntries(pictures) });
 }
+
+/** The end of an address says which part it is about. */
+const partOf = (end: string): Part =>
+  BRAND_PICTURE_KINDS.find((kind) => BRAND_PICTURES[kind] === end) ??
+  (end === 'theme' ? 'theme' : 'look');
 
 async function change(
   req: IncomingMessage,
@@ -57,7 +71,7 @@ async function change(
   part: Part,
 ): Promise<void> {
   const body = req.method === 'PUT' ? await bodyOf(req) : null;
-  const isPicture = part === 'logo' || part === 'background';
+  const isPicture = part !== 'look' && part !== 'theme';
   const value = body && isPicture ? { version: randomUUID(), ...body } : body;
   const change = part === 'theme' ? body : { [part]: value };
   kept.set(keyOf(token), { ...brandOf(token), ...change });
@@ -91,8 +105,9 @@ export async function answerBrand(
     sendBrand(res, token);
   } else if (who === 'admin') {
     const allowed = person.permissions.includes('org.manage');
-    await (allowed ? change(req, res, token, part as Part) : refuse(res, 403, 'forbidden'));
+    await (allowed ? change(req, res, token, partOf(part)) : refuse(res, 403, 'forbidden'));
   } else {
-    sendPicture(res, brandOf(token)[part as 'logo' | 'background']);
+    const kind = BRAND_PICTURE_KINDS.find((one) => BRAND_PICTURES[one] === part);
+    sendPicture(res, kind ? brandOf(token)[kind] : null);
   }
 }

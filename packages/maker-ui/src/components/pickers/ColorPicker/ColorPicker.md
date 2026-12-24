@@ -29,27 +29,27 @@ const commitRecent = (event: FocusEvent<HTMLDivElement>) => {
 
 ## Props
 
-| Prop              | Type                              | Default  | Notes                                                              |
-| ----------------- | --------------------------------- | -------- | ------------------------------------------------------------------ |
-| `label`           | `ReactNode`                       | required | names the picker group                                             |
-| `value`           | `string`                          | none     | controlled hex                                                     |
-| `defaultValue`    | `string`                          | `''`     |                                                                    |
-| `onChange`        | `(hex: string) => void`           | none     | `#RRGGBB`; on each slider move, swatch pick or valid typed hex     |
-| `onConfirm`       | `(hex: string) => void`           | none     | Enter on a valid hex; close a popover here                         |
-| `palette`         | `(string \| { value, label? })[]` | required | swatch names default to the hex; the first seeds an empty picker   |
-| `recent`          | `string[]`                        | none     | the app keeps the list (`pushRecent` on commit); hidden when empty |
-| `contrastAgainst` | `string`                          | none     | shows "Contrast 4.54:1" and an AA pass / fail lozenge              |
-| `contrastMinimum` | `number`                          | `4.5`    | 3 for large text and UI parts                                      |
-| `labels`          | `Partial<ColorPickerLabels>`      | English  |                                                                    |
-| `hint`            | `ReactNode`                       | none     |                                                                    |
-| `disabled`        | `boolean`                         | `false`  |                                                                    |
+| Prop              | Type                              | Default  | Notes                                                                                |
+| ----------------- | --------------------------------- | -------- | ------------------------------------------------------------------------------------ |
+| `label`           | `ReactNode`                       | required | names the picker group                                                               |
+| `value`           | `string`                          | none     | controlled hex                                                                       |
+| `defaultValue`    | `string`                          | `''`     |                                                                                      |
+| `onChange`        | `(hex: string) => void`           | none     | `#RRGGBB`; on each slider move, swatch pick or valid typed hex                       |
+| `onConfirm`       | `(hex: string) => void`           | none     | Enter on a valid hex; close a popover here                                           |
+| `palette`         | `(string \| { value, label? })[]` | required | swatch names default to the hex; the first seeds an empty picker; none hides the row |
+| `recent`          | `string[]`                        | none     | the app keeps the list (`pushRecent` on commit); hidden when empty                   |
+| `contrastAgainst` | `string`                          | none     | shows "Contrast 4.54:1" and an AA pass / fail lozenge                                |
+| `contrastMinimum` | `number`                          | `4.5`    | 3 for large text and UI parts                                                        |
+| `labels`          | `Partial<ColorPickerLabels>`      | English  |                                                                                      |
+| `hint`            | `ReactNode`                       | none     |                                                                                      |
+| `disabled`        | `boolean`                         | `false`  |                                                                                      |
 
 ## Behaviour
 
 - Top to bottom: shade area (saturation across, value up), hue rail, preview and hex, swatches, contrast.
 - The sliders keep their own HSV, so the hue survives a drag through greys and black; a typed hex or a swatch moves both thumbs.
 - With no value, the sliders start from the first palette colour and the hex field stays empty.
-- Hex accepts 3 or 6 digits, with or without `#`, any case; it shows and emits `#RRGGBB`.
+- Hex accepts 3 or 6 digits, with or without `#`, any case, spaces ignored; it shows and emits `#RRGGBB`.
 - A valid hex commits as it is typed; the preview follows. An invalid hex is flagged on Enter or blur (`aria-invalid`, described by the error) and cleared by the next edit. Enter is ignored while an IME is composing.
 - The ratio is floored to two places, so a near miss (4.48) never reads as 4.5.
 

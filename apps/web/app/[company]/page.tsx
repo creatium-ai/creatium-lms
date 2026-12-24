@@ -52,7 +52,9 @@ export default async function CompanyPage({ params }: PageProps) {
   if (who.kind !== 'signed_out') {
     redirect(who.kind === 'ok' && offersAdminArea(who.me) ? ADMIN_HOME : LEARNER_HOME);
   }
-  const { name, logo, look } = result.data;
-  const picture = logo && `/learner-api/companies/${company}/logo?v=${logo.version}`;
-  return signInPage(true, { name, picture, look, showName: true });
+  const { name, logo, look, signIn } = result.data;
+  const base = `/learner-api/companies/${company}`;
+  const picture = logo && `${base}/logo?v=${logo.version}`;
+  const photo = signIn && `${base}/sign-in?v=${signIn.version}`;
+  return signInPage(true, { name, picture, look, photo, showName: true });
 }

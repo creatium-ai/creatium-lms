@@ -1,3 +1,4 @@
+import { loadBrand } from '../../_api/brand';
 import { adminPage, adminTitle } from '../_guard/admin-page';
 import { needsSetup, openSetupFirst } from '../_guard/open-setup';
 import { recentActivityFor } from '../_guard/recent-activity';
@@ -26,6 +27,15 @@ export default adminPage('overview', async ({ me, name }) => {
   const activity = recentActivityFor(me);
   // Like recent activity, an optional notice must never hold up the rest of Home.
   const setup = me.permissions.includes('platform.manage') ? { needed: needsSetup() } : null;
-  const courses = await coursesFor(me.permissions);
-  return <HomeInShell name={name} courses={courses} activity={activity} setup={setup} />;
+  const [courses, { adminHome }] = await Promise.all([coursesFor(me.permissions), loadBrand()]);
+  return (
+    <HomeInShell
+      name={name}
+      courses={courses}
+      activity={activity}
+      setup={setup}
+      photo={adminHome}
+      canChangePhoto={me.permissions.includes('org.manage')}
+    />
+  );
 });

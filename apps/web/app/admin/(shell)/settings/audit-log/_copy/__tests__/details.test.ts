@@ -83,6 +83,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.logo_removed': ['organisation', {}],
   'brand.background_changed': ['organisation', {}],
   'brand.background_removed': ['organisation', {}],
+  'brand.sign_in_picture_changed': ['organisation', {}],
+  'brand.sign_in_picture_removed': ['organisation', {}],
+  'brand.admin_home_picture_changed': ['organisation', {}],
+  'brand.admin_home_picture_removed': ['organisation', {}],
   'brand.theme_changed': ['organisation', {}],
   'course.created': ['course', {}],
   'course.updated': [

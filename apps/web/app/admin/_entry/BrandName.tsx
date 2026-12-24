@@ -9,6 +9,8 @@ export interface EntryBrand {
   look?: BrandLook | null;
   /** A company address shows the name even when the logo has no words. */
   showName?: boolean;
+  /** Its own picture for this page. */
+  photo?: string | null;
 }
 
 export const BrandName = ({ name, picture }: EntryBrand): JSX.Element =>

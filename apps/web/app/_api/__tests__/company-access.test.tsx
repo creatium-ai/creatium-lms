@@ -22,7 +22,13 @@ vi.mock(
 vi.mock('../../(learner)/_guard/account', () => ({ loadAccount: async () => null }));
 vi.mock('../../(learner)/_home/coach', () => ({ loadCoach: async () => null }));
 vi.mock('../brand', () => ({
-  loadBrand: async () => ({ look: null, logo: null, background: null }),
+  loadBrand: async () => ({
+    look: null,
+    logo: null,
+    background: null,
+    signIn: null,
+    adminHome: null,
+  }),
 }));
 
 const signedIn = (company: string) => {

@@ -5,9 +5,8 @@ import { bothSizes } from './pictures';
 
 const PATH = '/admin/brand';
 export const MAIN_COLOR = '#7A1F2B';
-export const ACCENT_COLOR = '#C2410C';
-const STANDARD_MAIN = '#10515A';
-const STANDARD_ACCENT = '#D9A73E';
+/** The one that always goes with the chosen color. */
+export const ACCENT_COLOR = '#D9A73E';
 const OWN_LOGO = /\/learner-api\/me\/logo\?v=/;
 const OWN_PICTURE = /\/learner-api\/me\/background\?v=/;
 
@@ -59,48 +58,49 @@ async function publish(page: Page): Promise<void> {
   await expect(page.getByText('Published. People see it')).toBeVisible();
 }
 
-async function setColor(page: Page, label: string, value: string): Promise<void> {
-  await page.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+async function setColor(page: Page, value: string): Promise<void> {
+  await page.getByRole('button', { name: /^Your own color/ }).click();
   await page.getByRole('dialog').getByRole('textbox').first().fill(value);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: `${label}, ${value}` })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: `Your own color, ${value}` })).toBeVisible();
 }
+
+const fileOf = (page: Page, picture: string): Locator =>
+  page.locator(`input[type=file][aria-label$=" ${picture}"]`);
+
+/** Only there while a picture is the company's own. */
+const reset = (page: Page, picture: string): Locator =>
+  page.getByRole('button', { name: new RegExp(`^Reset: .*${picture}$`) });
 
 export async function changeEverything(page: Page): Promise<void> {
   await openBrand(page);
-  await setColor(page, 'Main color', MAIN_COLOR);
-  await setColor(page, 'Accent color', ACCENT_COLOR);
+  await setColor(page, MAIN_COLOR);
   const logo = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
-  await page.getByLabel('Choose a logo', { exact: true }).first().setInputFiles(logo);
-  await expect(page.getByRole('img', { name: 'Your logo' })).toBeVisible();
+  await fileOf(page, 'Your logo').setInputFiles(logo);
+  await expect(reset(page, 'your logo')).toBeVisible();
   const picture = { name: 'room.png', mimeType: 'image/png', buffer: await room(page) };
-  await page.getByLabel('Choose a picture', { exact: true }).first().setInputFiles(picture);
-  await expect(button(page, 'Use the standard picture')).toBeVisible();
+  await fileOf(page, 'Learner home').setInputFiles(picture);
+  await expect(reset(page, 'Learner home')).toBeVisible();
   await publish(page);
 }
 
 /** After a reload, so from the database and not from what the page still held. */
 export async function expectChangeKept(page: Page): Promise<void> {
   await openBrand(page);
-  await expect(page.getByRole('button', { name: `Main color, ${MAIN_COLOR}` })).toBeVisible();
-  await expect(page.getByRole('button', { name: `Accent color, ${ACCENT_COLOR}` })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Your own color, ${MAIN_COLOR}` })).toBeVisible();
   await bothSizes(page, 'brand-published');
 }
 
 export async function goBackToStandard(page: Page): Promise<void> {
   await openBrand(page);
-  await button(page, 'Use the standard colors').click();
-  await button(page, 'Remove').click();
-  await button(page, 'Use the standard picture').click();
+  await page.getByRole('radio', { name: 'Teal' }).check();
+  await reset(page, 'your logo').click();
+  await reset(page, 'Learner home').click();
   await publish(page);
   await openBrand(page);
-  await expect(page.getByRole('button', { name: `Main color, ${STANDARD_MAIN}` })).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: `Accent color, ${STANDARD_ACCENT}` }),
-  ).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Your logo' })).toHaveCount(0);
-  await expect(button(page, 'Use the standard picture')).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Teal' })).toBeChecked();
+  await expect(reset(page, 'your logo')).toHaveCount(0);
+  await expect(reset(page, 'Learner home')).toHaveCount(0);
   await bothSizes(page, 'brand-standard-again');
 }
 

@@ -1,5 +1,8 @@
+import { brandOf } from '../../../(learner)/_home/brand';
 import { installTheme, THEMES } from '../../../(learner)/_themes';
 import { readBrandToEdit, viewOf } from '../../../_api/brand';
+import { companyAddresses } from '../../../_api/company';
+import { DEFAULT_ICON } from '../../../_brand/default-icon';
 import { adminPage, adminTitle } from '../../_guard/admin-page';
 import { problemOf } from '../../_list/problem';
 import { BrandProblem } from './_screen/BrandProblem';
@@ -15,6 +18,8 @@ export default adminPage('brand', async ({ entry }) => {
       current={viewOf(brand.data)}
       themes={THEMES.map(({ id, name, picture }) => ({ id, name, picture }))}
       fallback={installTheme().id}
+      logo={brandOf().picture ?? DEFAULT_ICON}
+      ownAddress={companyAddresses()}
     />
   ) : (
     <BrandProblem path={entry.path} problem={problemOf(brand)} />

@@ -1,8 +1,11 @@
 import 'server-only';
 import {
   Brand,
+  BRAND_PICTURE_KINDS,
+  BRAND_PICTURES,
   BrandPicture,
   type BrandLook,
+  type BrandPictureKind,
   type LearnerThemeChoice,
   type LearnerThemeId,
   type PictureBody,
@@ -11,28 +14,33 @@ import { cache } from 'react';
 import { callAdminApi, type ApiResult as AdminResult, type ApiSession } from './admin-call';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
 
-export type PictureKind = 'logo' | 'background';
+export type PictureKind = BrandPictureKind;
 
 /** How the organisation looks, with addresses a browser can load its pictures from. */
-export interface BrandView {
+export type BrandView = {
   look: BrandLook | null;
-  logo: string | null;
-  background: string | null;
   /** The learner theme that was picked; null while none was. */
   theme: LearnerThemeId | null;
-}
+} & Record<PictureKind, string | null>;
 
-const PLAIN: BrandView = { look: null, logo: null, background: null, theme: null };
+const PLAIN: BrandView = {
+  look: null,
+  theme: null,
+  logo: null,
+  background: null,
+  signIn: null,
+  adminHome: null,
+};
 
 // A new version is a new address, so no browser keeps showing the old picture.
 const addressOf = (kind: PictureKind, picture: { version: string } | null): string | null =>
-  picture && `/learner-api/me/${kind}?v=${encodeURIComponent(picture.version)}`;
+  picture && `/learner-api/me/${BRAND_PICTURES[kind]}?v=${encodeURIComponent(picture.version)}`;
 
-export const viewOf = ({ look, logo, background, theme }: Brand): BrandView => ({
-  look,
-  logo: addressOf('logo', logo),
-  background: addressOf('background', background),
-  theme,
+export const viewOf = (brand: Brand): BrandView => ({
+  ...PLAIN,
+  look: brand.look,
+  theme: brand.theme,
+  ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
 });
 
 export const readBrand = (context?: ApiCallContext): Promise<ApiResult<Brand>> =>
@@ -42,7 +50,10 @@ export const readPicture = (
   kind: PictureKind,
   context?: ApiCallContext,
 ): Promise<ApiResult<BrandPicture>> =>
-  callApi({ method: 'GET', path: `/me/brand/${kind}`, shape: BrandPicture }, context);
+  callApi(
+    { method: 'GET', path: `/me/brand/${BRAND_PICTURES[kind]}`, shape: BrandPicture },
+    context,
+  );
 
 /**
  * The organisation's own look. Colors and pictures are never worth a failed page, so an API that
@@ -71,10 +82,16 @@ export const savePicture = (
   body: PictureBody,
   session?: ApiSession,
 ): Promise<AdminResult<Brand>> =>
-  callAdminApi({ method: 'PUT', path: `/admin/brand/${kind}`, body, shape: Brand }, session);
+  callAdminApi(
+    { method: 'PUT', path: `/admin/brand/${BRAND_PICTURES[kind]}`, body, shape: Brand },
+    session,
+  );
 
 export const removePicture = (
   kind: PictureKind,
   session?: ApiSession,
 ): Promise<AdminResult<Brand>> =>
-  callAdminApi({ method: 'DELETE', path: `/admin/brand/${kind}`, shape: Brand }, session);
+  callAdminApi(
+    { method: 'DELETE', path: `/admin/brand/${BRAND_PICTURES[kind]}`, shape: Brand },
+    session,
+  );

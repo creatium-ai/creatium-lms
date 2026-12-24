@@ -9,7 +9,20 @@ export type PictureType = z.infer<typeof PictureType>;
 export const PICTURE_MAX_BYTES = 600 * 1024;
 const BASE64_MAX = Math.ceil(PICTURE_MAX_BYTES / 3) * 4;
 
-/** Sets the logo, or the picture behind the learner screens. `data` is the file in base64. */
+/** Every picture an organisation can change, and the last part of its address in the API. */
+export const BRAND_PICTURES = {
+  logo: 'logo',
+  /** Behind the learner screens. */
+  background: 'background',
+  /** On the company's own sign-in page. */
+  signIn: 'sign-in',
+  /** On the banner of the admin home page. */
+  adminHome: 'admin-home',
+} as const;
+export type BrandPictureKind = keyof typeof BRAND_PICTURES;
+export const BRAND_PICTURE_KINDS = Object.keys(BRAND_PICTURES) as BrandPictureKind[];
+
+/** Sets one of the organisation's pictures. `data` is the file in base64. */
 export const PictureBody = z.strictObject({
   contentType: PictureType,
   data: z.base64().min(1).max(BASE64_MAX),
@@ -45,6 +58,9 @@ export const Brand = z.object({
   logo: PictureVersion.nullable(),
   /** Null: the learner theme's own picture. */
   background: PictureVersion.nullable(),
+  /** Null: the standard photo, as for the next one. */
+  signIn: PictureVersion.nullable(),
+  adminHome: PictureVersion.nullable(),
   /** Null: never chosen, or one that is not known here, such as a theme that was taken out. */
   theme: LearnerThemeId.nullable().catch(null),
 });

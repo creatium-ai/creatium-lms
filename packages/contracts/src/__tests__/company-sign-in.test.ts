@@ -72,17 +72,18 @@ describe('what the company sign-in page can show', () => {
   const version = '999b6a2c-7df1-47de-9df0-71b58d48ad11';
   const look = { mainColor: '#10515a', accentColor: '#C2410C' };
 
-  it('allows the standard colors and no logo', () => {
-    const plain = { name, look: null, logo: null };
+  it('allows the standard colors, no logo and no picture', () => {
+    const plain = { name, look: null, logo: null, signIn: null };
     expect(CompanySignIn.parse(plain)).toEqual(plain);
   });
 
-  it('keeps only the name, colors and logo version', () => {
-    const source = { name, look, logo: { version, data: 'UklGRg==' }, background: { version } };
-    expect(CompanySignIn.parse({ ...source, organisationId: 'private' })).toEqual({
+  it('keeps only the name, colors and picture versions', () => {
+    const source = { name, look, logo: { version, data: 'UklGRg==' }, signIn: { version } };
+    expect(CompanySignIn.parse({ ...source, background: { version }, id: 'private' })).toEqual({
       name,
       look: { mainColor: '#10515A', accentColor: '#C2410C' },
       logo: { version },
+      signIn: { version },
     });
   });
 
@@ -90,9 +91,12 @@ describe('what the company sign-in page can show', () => {
     { name: null },
     { look: undefined },
     { logo: undefined },
+    { signIn: undefined },
     { look: { ...look, accentColor: 'red' } },
     { logo: { version: 'old' } },
   ])('rejects invalid sign-in details %j', (changes) => {
-    expect(CompanySignIn.safeParse({ name, look, logo: null, ...changes }).success).toBe(false);
+    expect(
+      CompanySignIn.safeParse({ name, look, logo: null, signIn: null, ...changes }).success,
+    ).toBe(false);
   });
 });

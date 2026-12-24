@@ -325,9 +325,16 @@
       "breakpoints": true
     },
     {
+      "idx": 46,
+      "version": "7",
+      "when": 1798100404592,
+      "tag": "0046_company_pictures",
+      "breakpoints": true
+    },
+    {
       "idx": 47,
       "version": "7",
-      "when": 1798102942515,
+      "when": 1798104301383,
       "tag": "0047_learner_theme",
       "breakpoints": true
     }

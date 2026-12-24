@@ -122,6 +122,8 @@ export interface HomeProps {
   analyticsPath: string | null;
   audit: AuditActivity | null;
   now: Date | null;
+  photo?: string | null;
+  canChangePhoto?: boolean;
 }
 
 /** The person's courses or, for who manages none, their results; nothing for who may see neither. */
@@ -153,6 +155,8 @@ export function Home(props: HomeProps): JSX.Element {
         title={greeting}
         lead={leadFor(coursesPath !== null, analyticsPath !== null)}
         action={coursesPath ? <NewCourse coursesPath={coursesPath} /> : null}
+        photo={props.photo}
+        canChange={props.canChangePhoto}
       />
       {props.setup ? (
         <Suspense fallback={null}>
@@ -171,6 +175,8 @@ export function HomeInShell(props: {
   setup?: HomeProps['setup'];
   courses: HomeProps['courses'];
   activity: Promise<ActivityResult> | null;
+  photo?: HomeProps['photo'];
+  canChangePhoto?: boolean;
 }): JSX.Element {
   const { name, courses, activity } = props;
   const entries = useShellMenu();
@@ -187,6 +193,8 @@ export function HomeInShell(props: {
       analyticsPath={pathOf(ANALYTICS_KEY)}
       audit={activity && auditPath ? { path: auditPath, result: activity } : null}
       now={useNow()}
+      photo={props.photo}
+      canChangePhoto={props.canChangePhoto}
     />
   );
 }

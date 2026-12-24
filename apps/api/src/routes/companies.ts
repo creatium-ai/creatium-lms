@@ -1,6 +1,6 @@
 import { type ErrorRequestHandler, type Express } from 'express';
 import { z } from 'zod';
-import { BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
+import { BRAND_PICTURES, BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
 import { findBrandPicture, findOrganisationBySlug, type Database } from '@open-lms/db';
 import { addressNotFound, unreadablePath } from '../http/error-handler.js';
 import { type Api } from '../http/route.js';
@@ -14,11 +14,14 @@ const read = {
   errors: ['not_found'],
 } as const;
 
+/** Both are on the sign-in page, so a visitor sees them. No other picture is. */
+const PUBLIC_PICTURES = ['logo', 'signIn'] as const;
+
 // Express rejects invalid percent encoding before the route handler can see the slug.
 const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
   next(unreadablePath(err) ? addressNotFound() : err);
 
-/** The name, colours and optional logo visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
+/** The name, colours and optional pictures visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
 export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
   if (process.env.COMPANY_ADDRESSES !== 'true') {
     return;
@@ -37,23 +40,25 @@ export function registerCompanyRoutes(api: Api, db: () => Database, app: Express
     path: '/companies/:slug',
     response: CompanySignIn,
     handler: async ({ params }) => {
-      const { name, look, logo } = await lookup(params.slug);
-      return { name, look, logo };
+      const { name, look, logo, signIn } = await lookup(params.slug);
+      return { name, look, logo, signIn };
     },
   });
-  api.route({
-    ...read,
-    path: '/companies/:slug/logo',
-    response: BrandPicture,
-    handler: async ({ params }) => {
-      const { id } = await lookup(params.slug);
-      const picture = await findBrandPicture(db(), id, 'logo');
-      if (!picture) {
-        throw addressNotFound();
-      }
-      const { version, contentType, bytes } = picture;
-      return { version, contentType, data: bytes.toString('base64') };
-    },
-  });
+  for (const kind of PUBLIC_PICTURES) {
+    api.route({
+      ...read,
+      path: `/companies/:slug/${BRAND_PICTURES[kind]}`,
+      response: BrandPicture,
+      handler: async ({ params }) => {
+        const { id } = await lookup(params.slug);
+        const picture = await findBrandPicture(db(), id, kind);
+        if (!picture) {
+          throw addressNotFound();
+        }
+        const { version, contentType, bytes } = picture;
+        return { version, contentType, data: bytes.toString('base64') };
+      },
+    });
+  }
   app.use('/companies', badAddress);
 }

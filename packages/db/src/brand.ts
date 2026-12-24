@@ -2,16 +2,33 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
-import { brandLogos, brandLooks, learnerBackgrounds, organisations } from './schema.js';
+import {
+  adminHomePictures,
+  brandLogos,
+  brandLooks,
+  learnerBackgrounds,
+  organisations,
+  signInPictures,
+} from './schema.js';
 import { type Database } from './sign-in.js';
 
-/** The organisation's pictures: its logo, and what is behind the learner screens. */
+/** The organisation's pictures. */
 const PICTURES = {
   logo: { table: brandLogos, changed: 'brand.logo_changed', removed: 'brand.logo_removed' },
   background: {
     table: learnerBackgrounds,
     changed: 'brand.background_changed',
     removed: 'brand.background_removed',
+  },
+  signIn: {
+    table: signInPictures,
+    changed: 'brand.sign_in_picture_changed',
+    removed: 'brand.sign_in_picture_removed',
+  },
+  adminHome: {
+    table: adminHomePictures,
+    changed: 'brand.admin_home_picture_changed',
+    removed: 'brand.admin_home_picture_removed',
   },
 } as const;
 export type BrandPictureKind = keyof typeof PICTURES;
@@ -25,19 +42,18 @@ export type BrandLookRow = Pick<typeof brandLooks.$inferSelect, 'mainColor' | 'a
 
 export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'];
 
-export interface BrandRow {
-  look: BrandLookRow | null;
-  logo: { version: string } | null;
-  background: { version: string } | null;
-  theme: LearnerThemeRow;
-}
+/** Null: the organisation has none of its own. */
+export type BrandRow = { look: BrandLookRow | null; theme: LearnerThemeRow } & Record<
+  BrandPictureKind,
+  { version: string } | null
+>;
 
-export interface OrganisationBySlug extends Pick<BrandRow, 'look' | 'logo'> {
+export interface OrganisationBySlug extends Pick<BrandRow, 'look' | 'logo' | 'signIn'> {
   id: string;
   name: string;
 }
 
-/** The sign-in details and the internal id needed to read the logo. */
+/** The sign-in details and the internal id needed to read its pictures. */
 export async function findOrganisationBySlug(
   db: Database,
   slug: string,
@@ -48,42 +64,42 @@ export async function findOrganisationBySlug(
       name: organisations.name,
       look: { mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor },
       logo: { version: brandLogos.version },
+      signIn: { version: signInPictures.version },
     })
     .from(organisations)
     .leftJoin(brandLooks, eq(brandLooks.organisationId, organisations.id))
     .leftJoin(brandLogos, eq(brandLogos.organisationId, organisations.id))
+    .leftJoin(signInPictures, eq(signInPictures.organisationId, organisations.id))
     .where(and(eq(organisations.slug, slug), isNull(organisations.closedAt)));
   return row;
 }
 
 /** How the organisation looks, without the bytes of its pictures. */
 export async function findBrand(db: Database, organisationId: string): Promise<BrandRow> {
-  const versionOf = (table: typeof brandLogos | typeof learnerBackgrounds) =>
-    db
+  const versionOf = async (kind: BrandPictureKind) => {
+    const { table } = PICTURES[kind];
+    const [row] = await db
       .select({ version: table.version })
       .from(table)
       .where(eq(table.organisationId, organisationId));
-  const [[look], [logo], [background], [organisation]] = await Promise.all([
+    return row ?? null;
+  };
+  const [[look], [organisation], logo, background, signIn, adminHome] = await Promise.all([
     db
-      .select({
-        mainColor: brandLooks.mainColor,
-        accentColor: brandLooks.accentColor,
-      })
+      .select({ mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor })
       .from(brandLooks)
       .where(eq(brandLooks.organisationId, organisationId)),
-    versionOf(brandLogos),
-    versionOf(learnerBackgrounds),
     db
       .select({ theme: organisations.learnerTheme })
       .from(organisations)
       .where(eq(organisations.id, organisationId)),
+    versionOf('logo'),
+    versionOf('background'),
+    versionOf('signIn'),
+    versionOf('adminHome'),
   ]);
-  return {
-    look: look ?? null,
-    logo: logo ?? null,
-    background: background ?? null,
-    theme: organisation?.theme ?? null,
-  };
+  const theme = organisation?.theme ?? null;
+  return { look: look ?? null, theme, logo, background, signIn, adminHome };
 }
 
 export async function findBrandPicture(
