@@ -106,8 +106,10 @@ describe('the score of a cmi5 course', () => {
 
     const again = await start(w, at);
     const score = { scaled: 0.9, raw: 9, min: 0, max: 10 };
+    // Each statement takes the time it is made at, and a pass before `initialized` is refused.
+    const initialized = again.says('initialized');
     const passed = again.says('passed', { ...PASSED, score });
-    expect((await again.post(again.says('initialized'), passed)).status).toBe(200);
+    expect((await again.post(initialized, passed)).status).toBe(200);
     expect(await now()).toEqual([{ ...NONE, scaled: 0.9, raw: 9, verdict: 'passed', final: true }]);
   });
 });
