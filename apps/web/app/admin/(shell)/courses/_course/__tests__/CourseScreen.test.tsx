@@ -119,7 +119,14 @@ describe('uploading from a course', () => {
       .map((link) => [link.textContent, link.getAttribute('href')]);
 
   it.each([
-    ['an empty course', aCourse({ content: null, published: false }), []],
+    [
+      'an empty course',
+      aCourse({ content: null, published: false }),
+      [
+        ['Upload a video', `/admin/courses/${COURSE_ID}/video`],
+        ['Upload a package', `/admin/courses/${COURSE_ID}/package`],
+      ],
+    ],
     ['a link', aCourse(), []],
     [
       'a video from its address',

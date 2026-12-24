@@ -80,12 +80,26 @@ function replacedIn({ id, content }: Course): Way[] {
     : [];
 }
 
-/** What to do next with what the course opens. One with nothing in it yet gets modules. */
+/**
+ * A library item starts as an empty course that waits for its file. Whoever leaves before the file
+ * is in finds the way back here; the video page then carries on with what was sent.
+ */
+function uploadsInto({ id, moduleCounts }: Course): Way[] {
+  return moduleCounts === undefined
+    ? [
+        { label: UPLOAD_COPY.upload, href: videoPath(id) },
+        { label: PACKAGE_COPY.upload, href: packagePath(id) },
+      ]
+    : [];
+}
+
+/** What to do next with what the course opens. One with nothing in it yet gets modules or a file. */
 function waysOf({ course, state }: CourseHeaderProps): Way[] {
   const length = state === 'needs_length' ? [ADD_LENGTH] : [];
   if (course.content === null) {
     const labels = state === 'no_content' ? [ADD_CONTENT] : length;
-    return labels.map((label) => ({ label, href: contentPath(course.id) }));
+    const add = labels.map((label) => ({ label, href: contentPath(course.id) }));
+    return [...add, ...uploadsInto(course)];
   }
   const edit = length.map((label) => ({ label, href: editPath(course.id) }));
   return [...replacedIn(course), ...edit];
