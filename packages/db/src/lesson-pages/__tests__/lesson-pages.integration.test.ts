@@ -50,7 +50,9 @@ async function course(pageId: string, published: boolean) {
 describe('saving a page', () => {
   it('keeps each save as the next revision', async () => {
     const added = await addPage(test.db, org, words('One'));
-    if (added.status !== 'saved') throw new Error(added.status);
+    if (added.status !== 'saved') {
+      throw new Error(added.status);
+    }
     const saved = await savePage(test.db, org, added.page, words('Two'));
     expect(saved).toEqual({ status: 'saved', page: { id: added.page.id, revision: 2 } });
     expect((await findPage(test.db, org, added.page.id))?.doc).toEqual(pageDoc('Two'));
