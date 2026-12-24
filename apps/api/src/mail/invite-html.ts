@@ -130,14 +130,9 @@ export function inviteHtml(words: InviteWords, colours: InviteColours, links: In
   );
 }
 
-/** The same layout for a note, with or without a button. */
-export function noticeHtml(
-  words: MailWords,
-  colours: InviteColours,
-  action?: { label: string; url: string },
-): string {
-  return layout(words, colours, action ? [button(action.label, colours, action.url)] : []);
-}
+/** The same layout for a note, without a button. */
+export const noticeHtml = (words: MailWords, colours: InviteColours): string =>
+  layout(words, colours, []);
 
 /** One column, 600px at most, laid out with tables and inline styles so it reads with images off. */
 function layout(

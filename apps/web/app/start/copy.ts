@@ -18,13 +18,13 @@ export const START = {
 
 export const CODE = {
   title: 'Check your email',
-  /** The same for everyone: someone with an account gets a way to sign in, and no code. */
-  sent: 'We sent a code or sign-in link to',
+  /** The same for everyone, with an account or without. */
+  sent: 'We sent a code to',
   label: 'Code',
   example: '000000',
   checking: 'Checking your code',
-  again: 'Send a new email',
-  sentAgain: 'A new email is on its way.',
+  again: 'Send a new code',
+  sentAgain: 'A new code is on its way.',
   /** Said for the address itself, which is the button. */
   otherEmail: (email: string) => `Use another email, ${email}`,
 } as const;
@@ -36,4 +36,5 @@ export const PASSWORD = {
   skip: 'Skip for now',
   done: 'Your LMS is being opened',
   open: 'Continue',
+  existing: 'You already have an account, so we’re signing you in.',
 } as const;

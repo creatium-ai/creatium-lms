@@ -14,6 +14,9 @@ import { Code, Details, Password } from './steps';
 import { useBack } from './useBack';
 import { useSignUp, type SignUpForm } from './useSignUp';
 
+/** Sends each person to their own first page. Someone with an account may be no admin. */
+const ROOT = '/';
+
 export interface StartFormProps {
   brand: EntryBrand;
   origin: string;
@@ -42,7 +45,7 @@ function useFocus(form: SignUpForm, screen: string) {
 
 function wordsOf(form: SignUpForm, required: boolean): { title: string; lead: ReactNode } {
   if (form.created) {
-    return { title: PASSWORD.done, lead: '' };
+    return { title: PASSWORD.done, lead: form.created.existing ? PASSWORD.existing : '' };
   }
   if (form.step === 'code') {
     const email = form.email.trim();
@@ -125,7 +128,7 @@ export function StartForm(props: StartFormProps): JSX.Element {
           signInPath={signInPath}
           email={form.email.trim()}
           signInPass={form.created.signInPass}
-          returnTo={ADMIN_HOME}
+          returnTo={form.created.existing ? ROOT : ADMIN_HOME}
           label={PASSWORD.open}
         />
       ) : (

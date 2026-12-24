@@ -1012,9 +1012,13 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can use **Start free** at `/start`. **Sign up** on the admin sign-in page leads there
-too. The first email contains a six-digit code.
-Requesting a new code ends the old one. An address already in use gets a sign-in link
-instead. The page checks the code at once. A right code is used up by that check, and a long random
+too. The first email contains a six-digit code. Requesting a new code ends the old one.
+
+Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
+second account or company is made. The page looks the same for everyone until the right code is
+typed. A closed company's people get no email.
+
+The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
 an emailed code, and can create a password later under **Your account**, in the menu under their picture. With one they can
 use either. The page asks for a password after all when nobody could sign in by code: without our
@@ -1033,11 +1037,23 @@ with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks fo
 The pass works with `LMS_EMAIL_CODE` unset. Nobody is asked to set up an authenticator, unless the install
 [requires it of every admin](#require-it-of-every-admin). This never applies to the master realm.
 
-The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
-and set its first password or its mark for emailed codes. The pass holds the user ID, a 60-second expiry and a random ID,
+The API issues a **one-time sign-in pass** in two cases: it has just created the Keycloak account
+and set its first password or its mark for emailed codes, or someone with an account has just
+typed the right code. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.
+
+Someone with an account goes to that page without a pass when a code from their mailbox must not
+be enough:
+
+- [emailed codes](#sign-in-with-an-emailed-code) are off
+- a school, a company, Google or a directory signs them in
+- they still have to choose their first password
+- they are an admin with a password who still has to set up an authenticator
+- ten wrong codes were typed for their email in the last 24 hours, in all their sign-ups together
+
+Whoever has an authenticator is still asked for its code.
 
 The web server checks for `X-LMS-Sign-In-Pass: 1` on Keycloak's sign-in page before forwarding
 a pass. Preserve this response header on the route from the web server to Keycloak. It tells

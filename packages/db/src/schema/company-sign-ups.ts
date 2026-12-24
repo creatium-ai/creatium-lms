@@ -11,6 +11,24 @@ import {
 } from 'drizzle-orm/pg-core';
 import { users } from './people.js';
 
+/**
+ * Wrong sign-up codes of the last day, for all of an email's codes together. A right one signs an
+ * existing person in, so guessing must not start afresh with every new code. Only a digest of the
+ * email is kept, as these rows outlive the sign-up and may be about a stranger.
+ */
+export const companySignUpWrongCodes = pgTable(
+  'company_sign_up_wrong_codes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    emailHash: text('email_hash').notNull(),
+    typedAt: timestamp('typed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('company_sign_up_wrong_codes_email').on(t.emailHash, t.typedAt),
+    index('company_sign_up_wrong_codes_age').on(t.typedAt),
+  ],
+);
+
 export const companySignUps = pgTable(
   'company_sign_ups',
   {

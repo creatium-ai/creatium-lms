@@ -1,5 +1,5 @@
 {
-  "id": "cad9de78-fa28-477d-88d1-2de1c04958fe",
+  "id": "94f643a4-51b4-4c5f-87a2-a973dcde5f2d",
   "prevId": "656434c6-1712-4690-89e1-5fa794dbc523",
   "version": "7",
   "dialect": "postgresql",
@@ -222,185 +222,6 @@
           "tableTo": "organisations",
           "columnsFrom": [
             "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.mail_settings": {
-      "name": "mail_settings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "default": 1
-        },
-        "host": {
-          "name": "host",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "port": {
-          "name": "port",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "secure": {
-          "name": "secure",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "username": {
-          "name": "username",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_password": {
-          "name": "sealed_password",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "from_name": {
-          "name": "from_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_address": {
-          "name": "from_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "mail_settings_updated_by_users_id_fk": {
-          "name": "mail_settings_updated_by_users_id_fk",
-          "tableFrom": "mail_settings",
-          "tableTo": "users",
-          "columnsFrom": [
-            "updated_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "mail_settings_singleton": {
-          "name": "mail_settings_singleton",
-          "value": "\"mail_settings\".\"id\" = 1"
-        },
-        "mail_settings_port": {
-          "name": "mail_settings_port",
-          "value": "\"mail_settings\".\"port\" between 1 and 65535"
-        },
-        "mail_settings_login": {
-          "name": "mail_settings_login",
-          "value": "(\"mail_settings\".\"username\" = '') = (\"mail_settings\".\"sealed_password\" is null)\n        and (\"mail_settings\".\"sealed_password\" is null) = (\"mail_settings\".\"sealed_with\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.mail_test_attempts": {
-      "name": "mail_test_attempts",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempted_at": {
-          "name": "attempted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "clock_timestamp()"
-        }
-      },
-      "indexes": {
-        "mail_test_attempts_user": {
-          "name": "mail_test_attempts_user",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mail_test_attempts_expiry": {
-          "name": "mail_test_attempts_expiry",
-          "columns": [
-            {
-              "expression": "attempted_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mail_test_attempts_user_id_users_id_fk": {
-          "name": "mail_test_attempts_user_id_users_id_fk",
-          "tableFrom": "mail_test_attempts",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
           ],
           "columnsTo": [
             "id"
@@ -907,6 +728,76 @@
           "value": "\"person_invites\".\"last_mail_outcome\" in ('sent', 'not_configured', 'failed')"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.company_sign_up_wrong_codes": {
+      "name": "company_sign_up_wrong_codes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email_hash": {
+          "name": "email_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "typed_at": {
+          "name": "typed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_sign_up_wrong_codes_email": {
+          "name": "company_sign_up_wrong_codes_email",
+          "columns": [
+            {
+              "expression": "email_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "typed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_sign_up_wrong_codes_age": {
+          "name": "company_sign_up_wrong_codes_age",
+          "columns": [
+            {
+              "expression": "typed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.company_sign_ups": {

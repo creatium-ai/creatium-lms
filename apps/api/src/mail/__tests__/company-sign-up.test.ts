@@ -7,6 +7,7 @@ const request = {
   slug: 'windmill-finch',
   webOrigin: 'https://learn.example.org',
   minutes: 15,
+  known: false,
 };
 
 describe('company sign-up mail', () => {
@@ -24,14 +25,16 @@ describe('company sign-up mail', () => {
     expect(mail.html).not.toContain('href=');
   });
 
-  it('points a known person straight to sign-in without a code or the requested company', () => {
-    const mail = companySignUpMessage(request);
-    expect(mail.html).toContain('href="https://learn.example.org/auth/sign-in"');
-    expect(mail.text).toContain('https://learn.example.org/auth/sign-in');
+  it('gives a known person a code to sign in with, no link, and not the requested company', () => {
+    const mail = companySignUpMessage({ ...request, code: '012345', known: true });
+    expect(mail.subject).toBe('Your sign-in code');
     for (const part of [mail.html, mail.text]) {
+      expect(part).toContain('012345');
+      expect(part).toContain('15 minutes');
       expect(part).toMatch(/already have an account/i);
-      expect(part).not.toMatch(/Windmill|\bcode\b|\b\d{6}\b/i);
+      expect(part).not.toMatch(/Windmill|sign-up|learn\.example\.org/i);
     }
+    expect(mail.html).not.toContain('href=');
   });
 
   it('keeps untrusted text on one line in the body and out of the headers', () => {
