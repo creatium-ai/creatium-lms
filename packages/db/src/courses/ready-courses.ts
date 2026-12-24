@@ -4,15 +4,17 @@ import { createOnce } from '../create-once.js';
 import { courseItems, courseModules, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
-import { type CourseRow } from './content-values.js';
+import { type CourseRow, linkColumns, type LinkOpeningName } from './content-values.js';
 import { addPublished, sameId } from './sample.js';
 
-/** One link to open. `type` is what the operator calls it, such as `video` or `assessment`. */
+/** One link to open. `type` is what someone does there; `link` is a web page. */
 export interface ReadyItem {
-  type: string;
+  type: 'link' | 'video' | 'assessment';
   title: string;
   description: string | null;
   url: string;
+  /** Left out, it opens in a new tab. Not every site can be shown inside the course page. */
+  openIn?: LinkOpeningName;
 }
 
 /** A course the operator wrote down, with every lesson as a link. */
@@ -26,13 +28,14 @@ export interface ReadyCourse {
   onlyFor?: string[];
 }
 
-/**
- * How an item is kept. Every type is a link for now, done when the learner says so: a video needs
- * its length, and an assessment on another site has no type of its own. Look at `type` here once
- * there is one.
- */
-const contentOf = ({ url }: ReadyItem) =>
-  ({ kind: 'link', contentUrl: url, completionRule: 'on_confirm' }) as const;
+/** Every type is kept as a link, done when the learner says so, and labelled with what it is. */
+const contentOf = ({ type, url, openIn }: ReadyItem) =>
+  ({
+    kind: 'link',
+    contentUrl: url,
+    completionRule: 'on_confirm',
+    ...linkColumns({ activity: type === 'link' ? null : type, openIn }),
+  }) as const;
 
 export const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
   sameId('ready-course', organisationId, title);
@@ -101,10 +104,9 @@ async function addModules(
 }
 
 async function addOne(tx: Transaction, actor: AuditActor, ready: ReadyCourse): Promise<void> {
-  // `objectives` are saved here once a course has a place for them.
-  const { title, description, category, modules } = ready;
+  const { title, description, category, objectives, modules } = ready;
   const id = readyCourseId(actor.organisationId, ready);
-  const values = { id, title, description, category, hasModules: true };
+  const values = { id, title, description, category, objectives, hasModules: true };
   const course = await addPublished(tx, actor, values);
   if (course) {
     const items = modules.flatMap((module) => module.items);

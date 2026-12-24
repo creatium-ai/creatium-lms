@@ -6,11 +6,11 @@ import { type AuditActor } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { deleteCourse } from '../delete.js';
 import { publishModules } from '../modules/publish.js';
-import { addReadyCourses, type ReadyCourse } from '../ready-courses.js';
+import { addReadyCourses, type ReadyCourse, type ReadyItem } from '../ready-courses.js';
 
 const { courseItems, courses, libraryItems } = schema;
 const CHECK = 'https://example.org/check';
-const item = (type: string, title: string, url: string) => ({
+const item = (type: ReadyItem['type'], title: string, url: string) => ({
   type,
   title,
   description: null,
@@ -23,7 +23,10 @@ const FIRST: ReadyCourse = {
   objectives: ['Find the nearest exit'],
   modules: [
     { title: 'Before', items: [item('assessment', 'First quiz', CHECK)] },
-    { title: 'Lessons', items: [item('video', 'The alarm', 'https://example.org/alarm')] },
+    {
+      title: 'Lessons',
+      items: [{ ...item('video', 'The alarm', 'https://example.org/alarm'), openIn: 'frame' }],
+    },
     { title: 'After', items: [item('assessment', 'Last quiz', CHECK)] },
   ],
 };
@@ -45,16 +48,23 @@ it('makes every course once from two clicks, and answers the first', async () =>
   const [one, other] = await Promise.all([add(), add()]);
   expect(other).toEqual(one);
   expect(one).toMatchObject({ title: 'Fire safety', category: 'Safety', published: true });
+  expect(one.objectives).toEqual(['Find the nearest exit']);
   expect(await all(courses)).toHaveLength(2);
 
+  const { title, kind, activity, openIn, libraryItemId: from } = courseItems;
   const items = await t.db
-    .select({ title: courseItems.title, kind: courseItems.kind, from: courseItems.libraryItemId })
+    .select({ title, kind, activity, openIn, from })
     .from(courseItems)
     .innerJoin(schema.courseModules, eq(schema.courseModules.id, courseItems.moduleId))
     .where(eq(courseItems.courseId, one.id))
     .orderBy(asc(schema.courseModules.position));
   expect(items.map(({ title }) => title)).toEqual(['First quiz', 'The alarm', 'Last quiz']);
   expect(items.every(({ kind }) => kind === 'link')).toBe(true);
+  expect(items.map((one) => [one.activity, one.openIn])).toEqual([
+    ['assessment', 'tab'],
+    ['video', 'frame'],
+    ['assessment', 'tab'],
+  ]);
   // The same address is one thing in the library, however often it is used.
   expect(items[0].from).toBe(items[2].from);
   expect(await all(libraryItems)).toHaveLength(2);

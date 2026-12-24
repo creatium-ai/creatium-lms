@@ -358,6 +358,13 @@
       "when": 1798117255039,
       "tag": "0050_embedded_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798118163398,
+      "tag": "0051_ready_courses",
+      "breakpoints": true
     }
   ]
 }

@@ -820,9 +820,11 @@ has no setting for it yet.
 }
 ```
 
-- `type` is `link`, `video` or `assessment`. Each one is added as a link for now: it opens in a new
-  tab, and is done when the learner says so. Only `https` addresses are taken.
-- `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
+- `type` is `link`, `video` or `assessment`, and is the label people see. Each one is a link, and is
+  done when the learner says so. Only `https` addresses are taken.
+- An item opens in a new tab. With `"openIn": "frame"` it plays inside the course page. Not every site
+  allows that, so try it first.
+- `description`, `category` and `objectives` can be left out. A course has at most 8 objectives.
 - Give each course a title of its own, and at most 20 courses.
 - `onlyFor` is a list of company addresses, such as `["north-school"]`: the course is only for those
   companies. Left out, it is for every company. Other companies are never told that the course exists.

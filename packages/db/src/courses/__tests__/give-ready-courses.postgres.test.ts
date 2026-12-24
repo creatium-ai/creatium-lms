@@ -3,10 +3,15 @@ import { expect, it } from 'vitest';
 import { openRealPostgres } from '../../__tests__/real-postgres.js';
 import { courses, organisations } from '../../schema.js';
 import { giveReadyCourses } from '../give-ready-courses.js';
-import { type ReadyCourse } from '../ready-courses.js';
+import { type ReadyCourse, type ReadyItem } from '../ready-courses.js';
 
 const url = process.env.TEST_POSTGRES_URL;
-const item = { type: 'link', title: 'Exits', description: null, url: 'https://example.org/exits' };
+const item: ReadyItem = {
+  type: 'link',
+  title: 'Exits',
+  description: null,
+  url: 'https://example.org/exits',
+};
 const READY: [ReadyCourse] = [
   {
     title: 'Fire',

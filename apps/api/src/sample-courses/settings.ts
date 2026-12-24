@@ -4,6 +4,7 @@ import {
   ContentUrl,
   CreateCourseBody,
   ItemDescription,
+  LinkOpening,
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
@@ -15,18 +16,17 @@ import { type Log } from '../http/request-context.js';
 
 const FILE_VAR = 'LMS_SAMPLE_COURSE_FILE';
 const MAX_COURSES = 20;
-const MAX_OBJECTIVES = 20;
 const MAX_COMPANIES = 100;
 
 const Item = z.strictObject({
-  /** All are kept as links today. The word stays in the file for when each has a type of its own. */
   type: z.enum(['link', 'video', 'assessment']),
   title: Title,
   description: ItemDescription.default(null),
   url: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address'),
+  openIn: LinkOpening.optional(),
 });
 
-const { description, category } = CreateCourseBody.shape;
+const { description, category, objectives } = CreateCourseBody.shape;
 
 const SampleCourse = z
   .strictObject({
@@ -35,7 +35,7 @@ const SampleCourse = z
     category: category.transform((text) => text || null),
     /** An empty list is refused: it would be easy to take for "every company". */
     onlyFor: z.array(CompanySlug).min(1).max(MAX_COMPANIES).optional(),
-    objectives: z.array(Title).max(MAX_OBJECTIVES).default([]),
+    objectives: objectives.transform((lines) => lines ?? []),
     modules: z
       .array(z.strictObject({ title: Title, items: z.array(Item).min(1).max(MAX_MODULE_ITEMS) }))
       .min(1)

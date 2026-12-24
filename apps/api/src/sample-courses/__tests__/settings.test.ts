@@ -56,6 +56,12 @@ it.each([
   ['http', withItem({ url: 'http://example.org/a' }), /modules\.0\.items\.0\.url: Give an https/],
   ['no title', withItem({ title: '' }), /items\.0\.title/],
   ['another type', withItem({ type: 'quiz' }), /items\.0\.type/],
+  ['another place to open', withItem({ openIn: 'window' }), /items\.0\.openIn/],
+  [
+    'too many objectives',
+    JSON.stringify({ courses: [{ ...COURSE, objectives: Array(9).fill('A') }] }),
+    /0\.objectives/,
+  ],
   ['another field', withItem({ secret: 'x' }), /not known/],
   ['no company named', JSON.stringify({ courses: [{ ...COURSE, onlyFor: [] }] }), /0\.onlyFor/],
   ['no address', JSON.stringify({ courses: [{ ...COURSE, onlyFor: ['Oak!'] }] }), /onlyFor\.0/],
