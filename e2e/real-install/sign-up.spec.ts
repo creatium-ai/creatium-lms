@@ -103,7 +103,8 @@ test('one email opens the new company’s setup, after the authenticator this in
     const admin = await join(browser, link, 'Tomas Reyes');
     await expect(admin.locator('input[name=totp]').or(admin.locator(SIGN_IN))).toBeVisible();
     await expect(admin.locator(SIGN_IN)).toHaveCount(0);
-    await setUpCode(admin);
+    // As for the founder above: the first code sets the authenticator up, the next one signs in.
+    await enterCode(admin, await setUpCode(admin));
     await expect(admin).toHaveURL(/\/admin/);
     await admin.context().close();
   });
