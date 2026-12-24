@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { answerCoach, launchCoach, recordResult } from './coach.ts';
+import { answerResults } from './coach-results.ts';
 import { disconnect, finishSignIn, listConnections, startSignIn } from './connections.ts';
 import {
   confirmCompletion,
@@ -347,6 +348,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     return true;
   }
   return (
+    answerResults(req, res, url) ||
     answerCoach(res, url) ||
     answerUploaded(req, res, url) ||
     answerPackage(req, res, url) ||

@@ -9,10 +9,10 @@ export type Saving = 'none' | 'saving' | 'saved' | 'failed' | 'elsewhere';
 
 export interface PracticeResult {
   saving: Saving;
-  /** From 0 to 1, as the server stored it. */
+  /** From 0 to 1, as the far end's own server signed it. */
   score: number | null;
-  /** The session is over; its score may be given now or later. */
-  finish(score?: number): void;
+  /** The session is over; `scored` once its score has been worked out too. */
+  finish(scored: boolean): void;
   /** Sends again what did not save. */
   retry(): void;
 }
@@ -41,17 +41,15 @@ function useOneAtATime(save: () => Promise<void>): () => Promise<void> {
   }, [save]);
 }
 
-/** Saves what one launch reports. Safe to repeat: the server keeps the first score it gets. */
+/** Saves the end of one launch, and asks once more when there is a score. Safe to repeat. */
 export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayable): PracticeResult {
   const [saving, setSaving] = useState<Saving>('none');
   const [score, setScore] = useState<number | null>(null);
-  const known = useRef<number | undefined>(undefined);
   const sent = useRef<Set<string>>(new Set());
   const { took, fail } = live;
   const save = useCallback(async () => {
-    const given = known.current;
     setSaving('saving');
-    const result = await sendLaunchResult(launchId, given === undefined ? {} : { score: given });
+    const result = await sendLaunchResult(launchId, {});
     if (result.ok) {
       took(result.data.attempt);
       setScore((now) => result.data.score ?? now);
@@ -67,10 +65,9 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
   }, [launchId, took, fail]);
   const send = useOneAtATime(save);
   const finish = useCallback(
-    (given?: number) => {
-      known.current ??= given;
+    (scored: boolean) => {
       // The same news often comes twice, under two names.
-      const news = known.current === undefined ? 'over' : 'scored';
+      const news = scored ? 'scored' : 'over';
       if (sent.current.has(news) || sent.current.has('scored')) {
         return;
       }

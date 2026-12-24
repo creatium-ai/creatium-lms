@@ -178,7 +178,7 @@ export async function launchContext(
   return callApi({ method: 'POST', path, shape: ContextLaunchResponse }, context);
 }
 
-/** Records that the session of one launch is over, with its score when there is one. */
+/** Records that the session of one launch is over. The answer holds its score once that is in. */
 export async function recordResult(
   launchId: string,
   result: unknown,

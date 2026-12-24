@@ -28,18 +28,15 @@ function ruleLine(course: Playable): string {
     : (RULE_LINE[course.course.completion?.rule ?? ''] ?? '');
 }
 
-/** True once the server shows what the open changed: an attempt, or the completion on open. */
-function settled(course: Playable): boolean {
-  const onOpen = course.course.completion?.rule === 'on_open';
-  return onOpen ? course.state === 'completed' : course.state !== 'not_started';
-}
-
-/** After a press on "Open the page": one tab per press, then watch for the server's word. */
+/**
+ * After a press on "Open the page": one tab per press, then watch for the server's word. The page
+ * may complete the course itself, so the learner's return is watched until it is completed.
+ */
 function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: FormEvent) => void } {
   const [opened, setOpened] = useState(false);
   const locked = useRef(false);
   const { refresh } = live;
-  const watching = opened && !settled(live.course);
+  const watching = opened && live.course.state !== 'completed';
   useEffect(() => {
     if (!watching) {
       return undefined;

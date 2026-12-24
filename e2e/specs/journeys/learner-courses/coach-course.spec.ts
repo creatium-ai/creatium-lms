@@ -40,6 +40,21 @@ test.describe('a coach course', () => {
     });
   });
 
+  test('keeps no score a learner sends', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('learner');
+    await learner.openCourse(COURSE_IDS.feedback);
+    const launched = page.waitForResponse((answer) => answer.url().endsWith('/context-launch'));
+    await learner.button('Start coaching').click();
+    const { launchId } = (await (await launched).json()) as { launchId: string };
+    const sent = await page.request.post(`/learner-api/me/launches/${launchId}/result`, {
+      headers: { origin: new URL(page.url()).origin },
+      data: { score: 1 },
+    });
+    expect(sent.status()).toBe(200);
+    expect(await sent.json()).toMatchObject({ score: null });
+  });
+
   test('is refused by the launch a page or a video uses, and nothing starts', async ({
     page,
     request,

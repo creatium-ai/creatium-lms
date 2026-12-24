@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { currentAttempt } from './my-course.js';
@@ -29,9 +29,24 @@ export interface KeptResult {
     typeof ltiResults.$inferSelect,
     'scoreGiven' | 'scoreMaximum' | 'activityProgress' | 'gradingProgress'
   > | null;
+  /** From 0 to 1, as the server of a coach, roleplay or assessment signed it. */
+  signedScore: number | null;
 }
 
 const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(playedKind, kind);
+
+const SIGNED = sql`${attempts.state}->'signedResult'`;
+
+// Only of what the course opens now, as for every other kind.
+const signedScore = sql<number | null>`case
+  when ${playedKind} in ('link', 'coach', 'roleplay')
+    and ${SIGNED}->>'contentUrl' is not distinct from
+      case when ${attempts.itemId} is null then ${courses.contentUrl}
+        else ${courseItems.contentUrl} end
+    and ${SIGNED}->>'launchTargetId' is not distinct from
+      case when ${attempts.itemId} is null then ${courses.launchTargetId}
+        else ${courseItems.launchTargetId} end
+  then (${SIGNED}->>'score')::float8 end`;
 
 const RESULT = {
   enrolmentId: enrolments.id,
@@ -49,12 +64,14 @@ const RESULT = {
     activityProgress: ltiResults.activityProgress,
     gradingProgress: ltiResults.gradingProgress,
   },
+  signedScore,
 };
 
 const reported = or(
   isNotNull(scormAttempts.attemptId),
   isNotNull(cmi5Registrations.id),
   isNotNull(ltiResults.lineItemId),
+  isNotNull(signedScore),
 );
 
 /** The course's own attempt, and one for each of its items that was started. */

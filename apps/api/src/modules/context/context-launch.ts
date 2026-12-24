@@ -5,6 +5,7 @@ import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
 import { signLaunchPacket } from './launch-signing.js';
 import { CONTEXT_KINDS, launchTargetOf, type LaunchTarget } from './launch-target.js';
+import { resultUrlOf } from './result-url.js';
 
 /** What a context launch takes from the install's settings. */
 export interface ContextLaunchSettings {
@@ -52,10 +53,6 @@ const idsOf = (request: ContextLaunchRequest, { launchId, attemptId }: Started) 
   organisationId: request.organisationId,
 });
 
-// Where the course page reports the session's result: under the launch that started it.
-const resultUrlOf = (key: LaunchKey, launchId: string): string =>
-  `${key.issuer}/me/launches/${launchId}/result`;
-
 async function signedContext(
   db: Database,
   settings: ContextLaunchSettings,
@@ -72,7 +69,7 @@ async function signedContext(
       item: { id: courseId, kind: target.kind },
       // The packet's `attemptId`, and so its `jti`, is the launch's id: a verifier takes each once.
       attemptId: launchId,
-      resultUrl: resultUrlOf(settings.key, launchId),
+      resultUrl: resultUrlOf(settings.key, started),
       now,
       installMode: settings.installMode,
       log,

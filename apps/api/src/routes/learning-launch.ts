@@ -13,6 +13,7 @@ import { cmi5Launch } from '../cmi5/launch.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { startLti } from '../lti/open-launch.js';
+import { scoredLink, type Scoring } from '../modules/context/scored-link.js';
 import { type ScormContent, scormLaunch } from '../scorm/launch.js';
 import { noSuchCourse } from './course-shapes.js';
 import { launchAnswer } from './launch-answer.js';
@@ -21,10 +22,31 @@ import { REFUSED } from './learning-refusals.js';
 // A coach or roleplay opens through its own launch, which hands it the learner's context.
 const PLAYED_KINDS: readonly CourseKindName[] = [...OPENED_ITEM_KINDS, 'lti'];
 
-interface Servers {
-  db: () => Database;
+/** What the kinds of content need to be opened, beside the database. */
+export interface Players {
   lti: () => LtiContext;
   scorm?: ScormContent;
+  /** Set when scores come back from the install's own sites. */
+  scoring?: Scoring;
+}
+
+interface Servers extends Players {
+  db: () => Database;
+}
+
+type Launched = Extract<LaunchResult, { status: 'launched' }>;
+
+async function answerOf(servers: Servers, request: LaunchRequest, launched: Launched) {
+  const answer = await launchAnswer(servers.db(), request, launched);
+  if (!answer) {
+    throw REFUSED.changed();
+  }
+  const { content } = answer;
+  if (content.kind !== 'link') {
+    return answer;
+  }
+  const url = await scoredLink(content.url, launched, servers.scoring);
+  return { ...answer, content: { ...content, url } };
 }
 
 /** Runs a launch with what its kind of content needs, and says what to open. */
@@ -46,10 +68,7 @@ async function launched(
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();
   }
-  const answer = await launchAnswer(servers.db(), request, result);
-  if (!answer) {
-    throw REFUSED.changed();
-  }
+  const answer = await answerOf(servers, request, result);
   const learner = { organisationId: request.organisationId, id: request.userId };
   const start =
     result.course.kind === 'lti' ? await startLti(servers.lti(), learner, result) : undefined;
@@ -61,13 +80,8 @@ async function launched(
   };
 }
 
-export function registerLaunch(
-  api: Api,
-  db: () => Database,
-  lti: () => LtiContext,
-  scorm?: ScormContent,
-): void {
-  const servers = { db, lti, scorm };
+export function registerLaunch(api: Api, db: () => Database, players: Players): void {
+  const servers = { db, ...players };
 
   /** Starts my attempt at a course or carries on with it, and says what to open. */
   api.route({

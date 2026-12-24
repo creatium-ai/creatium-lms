@@ -19,11 +19,9 @@ import {
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { type Api } from '../http/route.js';
-import { type LtiContext } from '../lti/context.js';
-import { type ScormContent } from '../scorm/launch.js';
 import { EnrolmentListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
-import { registerLaunch } from './learning-launch.js';
+import { registerLaunch, type Players } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
 import { registerMyOutline } from './my-outline.js';
 import { registerMySummary } from './my-summary.js';
@@ -148,16 +146,11 @@ function registerAttempt(api: Api, db: () => Database): void {
   });
 }
 
-export function registerLearningRoutes(
-  api: Api,
-  db: () => Database,
-  lti: () => LtiContext,
-  scorm?: ScormContent,
-): void {
+export function registerLearningRoutes(api: Api, db: () => Database, players: Players): void {
   registerMyCourses(api, db);
   registerMyProgress(api, db);
   registerMySummary(api, db);
   registerMyOutline(api, db);
-  registerLaunch(api, db, lti, scorm);
+  registerLaunch(api, db, players);
   registerAttempt(api, db);
 }

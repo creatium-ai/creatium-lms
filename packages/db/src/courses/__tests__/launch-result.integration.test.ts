@@ -38,8 +38,8 @@ async function launch({ userId, courseId }: SeededEnrolment): Promise<string> {
   return launched.launchId;
 }
 
-const record = (userId: string, launchId: string, score?: number, organisationId = org) =>
-  recordLaunchResult(t.db, { organisationId, userId, launchId, score });
+const record = (userId: string, launchId: string, organisationId = org) =>
+  recordLaunchResult(t.db, { organisationId, userId, launchId });
 const rowsFor = (launchId: string) =>
   t.db.select().from(schema.launchResults).where(eq(schema.launchResults.launchId, launchId));
 
@@ -48,9 +48,9 @@ describe('the result of a coach or roleplay session', () => {
     const e = await enrolled(content);
     const launchId = await launch(e);
 
-    const result = await record(e.userId, launchId, 0.82);
+    const result = await record(e.userId, launchId);
 
-    expect(result).toMatchObject({ status: 'recorded', score: 0.82, courseId: e.courseId });
+    expect(result).toMatchObject({ status: 'recorded', score: null, courseId: e.courseId });
     expect(result).toMatchObject({ attempt: { progress: 1, completedAt: expect.any(Date) } });
     const mine = await findMyCourse(t.db, {
       organisationId: org,
@@ -60,29 +60,11 @@ describe('the result of a coach or roleplay session', () => {
     expect(mine).toMatchObject({ status: 'found', course: { completedAt: expect.any(Date) } });
   });
 
-  it('takes the score that follows the end of the session', async () => {
-    const e = await enrolled();
-    const launchId = await launch(e);
-
-    expect(await record(e.userId, launchId)).toMatchObject({ score: null });
-    expect(await record(e.userId, launchId, 0.5)).toMatchObject({ score: 0.5 });
-    expect(await rowsFor(launchId)).toMatchObject([{ score: 0.5 }]);
-  });
-
-  it('keeps the first score, whatever is sent after it', async () => {
-    const e = await enrolled();
-    const launchId = await launch(e);
-    await record(e.userId, launchId, 0);
-
-    expect(await record(e.userId, launchId, 1)).toMatchObject({ score: 0 });
-    expect(await record(e.userId, launchId)).toMatchObject({ score: 0 });
-  });
-
   it('keeps every session, and the day the course was first completed', async () => {
     const e = await enrolled();
-    const first = await record(e.userId, await launch(e), 0.4);
+    const first = await record(e.userId, await launch(e));
     const again = await launch(e);
-    const second = await record(e.userId, again, 0.9);
+    const second = await record(e.userId, again);
 
     const [attempt, ...others] = await stored.attemptsOf(t.db, e.id);
     const kept = await t.db
@@ -90,7 +72,7 @@ describe('the result of a coach or roleplay session', () => {
       .from(schema.launchResults)
       .where(eq(schema.launchResults.attemptId, attempt.id));
     expect(others).toEqual([]);
-    expect(kept.map((row) => row.score).sort()).toEqual([0.4, 0.9]);
+    expect(kept).toHaveLength(2);
     const completedAt = 'attempt' in first ? first.attempt.completedAt : undefined;
     expect(second).toMatchObject({ attempt: { completedAt } });
   });
@@ -103,7 +85,7 @@ describe('a result that is refused', () => {
     const e = await enrolled();
     const earlier = await launch(e);
     await launch(e);
-    expect(await record(e.userId, earlier, 1)).toEqual({ status: 'not_found' });
+    expect(await record(e.userId, earlier)).toEqual({ status: 'not_found' });
     await nothingStored(earlier);
   });
 
@@ -111,15 +93,15 @@ describe('a result that is refused', () => {
     const launchId = await launch(await enrolled());
     const other = await enrolled();
     const elsewhere = await seedOrganisation(t.db);
-    expect(await record(other.userId, launchId, 1)).toEqual({ status: 'not_found' });
-    expect(await record(other.userId, launchId, 1, elsewhere)).toEqual({ status: 'not_found' });
+    expect(await record(other.userId, launchId)).toEqual({ status: 'not_found' });
+    expect(await record(other.userId, launchId, elsewhere)).toEqual({ status: 'not_found' });
     await nothingStored(launchId);
   });
 
   it('is of a link, which its learner completes', async () => {
     const e = await enrolled(LINK_CONTENT);
     const launchId = await launch(e);
-    expect(await record(e.userId, launchId, 1)).toEqual({ status: 'not_found' });
+    expect(await record(e.userId, launchId)).toEqual({ status: 'not_found' });
     await nothingStored(launchId);
   });
 
@@ -127,7 +109,7 @@ describe('a result that is refused', () => {
     const e = await enrolled();
     const launchId = await launch(e);
     await removeEnrolment(t.db, { organisationId: org, courseId: e.courseId, userId: e.userId });
-    expect(await record(e.userId, launchId, 1)).toEqual({ status: 'not_enrolled' });
+    expect(await record(e.userId, launchId)).toEqual({ status: 'not_enrolled' });
     await nothingStored(launchId);
   });
 
@@ -135,7 +117,7 @@ describe('a result that is refused', () => {
     const e = await enrolled();
     const launchId = await launch(e);
     await setPublished(t.db, unnamed(org), e.courseId, false);
-    expect(await record(e.userId, launchId, 1)).toEqual({ status: 'not_published' });
+    expect(await record(e.userId, launchId)).toEqual({ status: 'not_published' });
     await nothingStored(launchId);
   });
 });

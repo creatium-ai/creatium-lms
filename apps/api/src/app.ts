@@ -16,6 +16,8 @@ import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
+import { type ResultSenders } from './modules/context/result-senders.js';
+import { type Scoring } from './modules/context/scored-link.js';
 import { inviteSetup, type InviteSetup } from './invites/setup.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
@@ -48,6 +50,7 @@ import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerPlaybackRoutes } from './routes/playback.js';
+import { registerSignedResultRoute } from './routes/signed-result.js';
 import { registerStatusRoutes } from './routes/status.js';
 import { registerVideoUploadRoutes } from './routes/video-uploads.js';
 import { type SampleCourses } from './sample-courses/settings.js';
@@ -72,6 +75,8 @@ export interface AppOptions {
   mcpOrigins?: readonly string[];
   /** Signs coach and roleplay launches; its public half is served at /.well-known/jwks.json. */
   launchKey?: LaunchKey;
+  /** Whose servers may sign results (LAUNCH_RESULT_SENDERS). With none, no such score is taken. */
+  resultSenders?: ResultSenders;
   /** `CONTEXT_INSTALL_MODE`. Only `connected` lets a coach or roleplay be launched at all. */
   contextInstallMode?: string;
   /** A launch key is set but cannot be used: /ready shows `launchSigning: false`, and stays ready. */
@@ -145,11 +150,21 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, { scorm, sampleCourses, webOrigin: invites.webOrigin });
+  registerContentRoutes(api, db, {
+    lti,
+    scorm,
+    scoring: scoringOf(options),
+    sampleCourses,
+    webOrigin: invites.webOrigin,
+  });
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
 }
+
+// Without the key no launch is signed, so no result could be for one.
+const scoringOf = ({ launchKey: key, resultSenders: senders }: AppOptions): Scoring | undefined =>
+  key && senders?.size ? { key, senders } : undefined;
 
 /** The launch routes exist only on an install that holds a launch key. */
 function registerLaunchRoutes(api: Api, options: AppOptions): void {
@@ -162,6 +177,10 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
     key: launchKey,
     installMode: options.contextInstallMode,
   });
+  const scoring = scoringOf(options);
+  if (scoring) {
+    registerSignedResultRoute(api, databaseOf(options), scoring);
+  }
 }
 
 /** The connector routes exist only while connectors are on. */

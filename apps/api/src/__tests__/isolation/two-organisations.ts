@@ -12,6 +12,7 @@ import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
+import { farEnd } from '../result-sender.js';
 import { ltiOptions } from '../lti-tool.js';
 import { signedInAs } from '../test-app.js';
 import { openUpload, seedThings, setApart, type Db, type Server, type Things } from './things.js';
@@ -78,6 +79,7 @@ async function serverFor(db: Db, caller: Principal, media: Media): Promise<Serve
     authenticate,
     launchKey: (await testLaunchKey()).key,
     contextInstallMode: 'connected',
+    resultSenders: (await farEnd('https://coach.example.test')).senders,
     connectors: {
       box: connectorBox(INSTALL_KEY),
       personal: {

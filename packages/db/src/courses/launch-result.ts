@@ -7,8 +7,6 @@ export interface LaunchResultReport {
   organisationId: string;
   userId: string;
   launchId: string;
-  /** From 0 to 1; left out when the session gave none. */
-  score?: number;
 }
 
 /**
@@ -54,13 +52,14 @@ async function attemptAt(
   return found;
 }
 
-// The end of a session and its score arrive apart, in either order; the first score stays.
+// The learner's browser says only that the session is over. Its score comes signed, before this or
+// after (`recordSignedResult`), and is answered here once it is in.
 async function store(db: Database, report: LaunchResultReport, attemptId: string) {
   const [row] = await rowsOf<{ score: number | null; recordedAt: string }>(
     db,
     sql`insert into launch_results as r (launch_id, organisation_id, attempt_id, score)
-        values (${report.launchId}, ${report.organisationId}, ${attemptId}, ${report.score ?? null})
-        on conflict (launch_id) do update set score = coalesce(r.score, excluded.score)
+        values (${report.launchId}, ${report.organisationId}, ${attemptId}, null)
+        on conflict (launch_id) do update set score = r.score
         returning r.score::float8 as "score", ${timeText(sql`r.recorded_at`)} as "recordedAt"`,
   );
   return { score: row.score, recordedAt: new Date(row.recordedAt) };
