@@ -28,6 +28,7 @@ vi.mock('../../_api/brand', () => ({
     background: null,
     signIn: null,
     adminHome: null,
+    theme: null,
   }),
 }));
 
