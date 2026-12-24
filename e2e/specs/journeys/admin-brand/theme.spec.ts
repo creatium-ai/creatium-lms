@@ -89,8 +89,8 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
 
   await test.step('are chosen', async () => {
     const file = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
-    await page.locator('input[type=file][aria-label="Upload Your logo"]').setInputFiles(file);
-    await expect(page.getByRole('button', { name: 'Reset: remove your logo' })).toBeVisible();
+    await page.locator('input[type=file][aria-label="Change Your logo"]').setInputFiles(file);
+    await expect(page.getByRole('button', { name: 'Reset: use the original logo' })).toBeVisible();
     await setColor(page, '#7A1F2B');
     await expectNoA11yViolations(page);
   });
@@ -113,7 +113,7 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
 
   await test.step('removing the logo restores the default for both views', async () => {
     await new AdminShellPage(page).openShell('/admin/brand');
-    await page.getByRole('button', { name: 'Reset: remove your logo' }).click();
+    await page.getByRole('button', { name: 'Reset: use the original logo' }).click();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
     await expect(icon).toHaveAttribute('href', defaultIcon);

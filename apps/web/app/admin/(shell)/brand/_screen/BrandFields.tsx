@@ -21,6 +21,8 @@ export interface BrandFieldsProps {
   brand: BrandDraft;
   /** The learner theme's own picture. */
   standard: string | null;
+  /** The logo people see until the organisation has its own. */
+  logo: string;
   /** Companies have addresses of their own here, so a sign-in page can have its own picture. */
   ownAddress?: boolean;
 }
@@ -29,6 +31,7 @@ export interface BrandFieldsProps {
 export function BrandFields({
   brand,
   standard,
+  logo,
   ownAddress = false,
 }: BrandFieldsProps): JSX.Element {
   const originals = { signIn: SIGN_IN_PHOTO, background: standard, adminHome: ADMIN_HOME_PHOTO };
@@ -36,7 +39,7 @@ export function BrandFields({
   return (
     <S.Groups>
       <SectionCard title={COPY.logo}>
-        <PictureRow brand={brand} kind="logo" name={COPY.yourLogo} original={null} />
+        <PictureRow brand={brand} kind="logo" name={COPY.yourLogo} original={logo} />
       </SectionCard>
       <SectionCard title={COPY.color}>
         <VisuallyHidden id={COLOR_ID}>{COPY.color}</VisuallyHidden>

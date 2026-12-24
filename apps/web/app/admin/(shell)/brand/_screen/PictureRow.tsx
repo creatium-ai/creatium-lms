@@ -12,7 +12,7 @@ export interface PictureRowProps {
   brand: BrandDraft;
   kind: PictureKind;
   name: string;
-  /** What is there while the organisation has none of its own; only a logo has nothing. */
+  /** What is there while the organisation has none of its own. */
   original: string | null;
 }
 
@@ -32,11 +32,11 @@ export function PictureRow(props: PictureRowProps): JSX.Element {
   return (
     <S.PictureRow {...drop}>
       <S.Thumb data-kind={kind} data-empty={source === null || undefined}>
-        {source === null ? COPY.noLogo : <img src={source} alt="" />}
+        {source === null ? null : <img src={source} alt="" />}
       </S.Thumb>
       <span>{name}</span>
       <S.Buttons ref={buttons}>
-        <ChooseButton label={source === null ? COPY.upload : COPY.change} of={name} onFile={take} />
+        <ChooseButton label={COPY.change} of={name} onFile={take} />
         {own === null ? null : (
           <Button variant="tertiary" size="sm" aria-label={resetNameOf(kind)} onClick={reset}>
             {COPY.reset}

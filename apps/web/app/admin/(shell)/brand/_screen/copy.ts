@@ -10,8 +10,6 @@ export const COPY = {
   unpublished: 'You have changes that are not published yet.',
   logo: 'Logo',
   yourLogo: 'Your logo',
-  noLogo: 'No logo yet',
-  upload: 'Upload',
   color: 'Color',
   pictures: 'Pictures',
   change: 'Change',
@@ -29,7 +27,7 @@ export const PICTURE_NAMES = {
 /** Said in full to a screen reader; the word on the button comes first, for voice control. */
 export const resetNameOf = (kind: PictureKind): string =>
   kind === 'logo'
-    ? 'Reset: remove your logo'
+    ? 'Reset: use the original logo'
     : `Reset: use the original picture for ${PICTURE_NAMES[kind]}`;
 
 const FAILURES: Readonly<Record<ChangeFailure, string>> = {

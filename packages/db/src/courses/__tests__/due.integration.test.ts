@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
@@ -163,6 +164,14 @@ describe('a due date when people come and go', () => {
     expect(await dueOf()).toBeNull();
     await redate(rule, fortnight);
     await expectFreshStart();
+  });
+
+  it('keeps every start when the change names another course', async () => {
+    const rule = await ruleFor({ dueDays: 14 });
+    const { since } = await coverageOf(rule);
+    const elsewhere = { courseId: randomUUID(), ruleId: rule, due: { kind: 'none' } } as const;
+    expect(await changeRuleDue(t.db, actor, elsewhere)).toEqual({ status: 'not_found' });
+    expect(await dueOf()).toEqual(hoursFrom(since, 14 * DAY));
   });
 
   it('keeps the start when the same date is saved again', async () => {

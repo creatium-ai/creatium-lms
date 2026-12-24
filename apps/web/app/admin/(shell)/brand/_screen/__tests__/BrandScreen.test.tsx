@@ -20,7 +20,12 @@ const { signIn, background, adminHome } = PICTURE_NAMES;
 
 const show = (current: Partial<BrandView> = {}) =>
   renderInTheme(
-    <BrandScreen current={{ ...NONE, ...current }} standard="/standard.webp" ownAddress />,
+    <BrandScreen
+      current={{ ...NONE, ...current }}
+      standard="/standard.webp"
+      logo="/original.svg"
+      ownAddress
+    />,
   );
 const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
@@ -30,7 +35,7 @@ const sourceOf = (name: string) =>
   screen.getByText(name).parentElement?.querySelector('img')?.getAttribute('src');
 const choose = (name: string) =>
   userEvent.upload(
-    screen.getByLabelText(new RegExp(`^(Change|Upload) ${name}$`), { selector: 'input' }),
+    screen.getByLabelText(new RegExp(`^Change ${name}$`), { selector: 'input' }),
     FILE,
   );
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
@@ -50,14 +55,13 @@ describe('the Brand page', () => {
       'Color',
       'Pictures',
     ]);
-    expect(button(`Upload ${COPY.yourLogo}`)?.textContent).toBe('Upload');
-    expect(screen.getByText(COPY.noLogo)).toBeTruthy();
+    expect(button(`Change ${COPY.yourLogo}`)?.textContent).toBe('Change');
     for (const name of [signIn, background, adminHome]) {
       expect(button(`Change ${name}`)?.textContent).toBe('Change');
       expect(screen.queryByText(COPY.reset)).toBeNull();
     }
     expect(radio('Teal').checked).toBe(true);
-    expect(sourceOf(COPY.yourLogo)).toBeUndefined();
+    expect(sourceOf(COPY.yourLogo)).toBe('/original.svg');
     expect(sourceOf(background)).toBe('/standard.webp');
     expect(sourceOf(signIn)).toBe('/entry/team.webp');
     expect(publish()?.disabled).toBe(true);
@@ -133,7 +137,7 @@ describe('the Brand page', () => {
   });
 
   it('has no sign-in picture where companies have no address of their own', () => {
-    renderInTheme(<BrandScreen current={NONE} standard="/standard.webp" />);
+    renderInTheme(<BrandScreen current={NONE} standard="/standard.webp" logo="/original.svg" />);
     expect(button(`Change ${signIn}`)).toBeNull();
     expect(button(`Change ${background}`)).toBeTruthy();
   });

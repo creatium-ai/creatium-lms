@@ -14,11 +14,18 @@ export interface BrandScreenProps {
   current: BrandView;
   /** The learner theme's own background picture. */
   standard: string | null;
+  /** The logo people see until the organisation has its own. */
+  logo: string;
   ownAddress?: boolean;
 }
 
 /** The colors, the logo and the picture behind the learner screens. */
-export function BrandScreen({ current, standard, ownAddress }: BrandScreenProps): JSX.Element {
+export function BrandScreen({
+  current,
+  standard,
+  logo,
+  ownAddress,
+}: BrandScreenProps): JSX.Element {
   const brand = useBrand(current);
   const publish = (
     <Button
@@ -40,7 +47,7 @@ export function BrandScreen({ current, standard, ownAddress }: BrandScreenProps)
       {/* A phone shows no description, so Publish stays where it is; this is still read out. */}
       <VisuallyHidden role="status">{brand.changed ? COPY.unpublished : ''}</VisuallyHidden>
       <Outcome message={brand.message} />
-      <BrandFields brand={brand} standard={standard} ownAddress={ownAddress} />
+      <BrandFields brand={brand} standard={standard} logo={logo} ownAddress={ownAddress} />
     </S.Column>
   );
 }
