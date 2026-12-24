@@ -21,6 +21,7 @@ async function run(...args: string[]) {
     readFile: () => undefined,
     connect: () => ({ db: t.db, close: async () => undefined }),
     confirm: async () => undefined,
+    readInput: async () => '',
     out: (line) => said.push(line),
   });
   return { code, said: said.join('\n') };

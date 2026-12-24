@@ -52,6 +52,8 @@ export interface MenuProps {
   header?: { title: ReactNode; caption?: ReactNode };
   /** Defaults to bottom-end (row actions sit at the right edge); right-end opens beside a side rail. */
   placement?: 'bottom-end' | 'bottom-start' | 'right-end';
+  /** Pixels between the trigger and the menu. Defaults to 4; more clears the edge of a rail. */
+  distance?: number;
   onOpenChange?: (open: boolean) => void;
   /** Disables the trigger, for example while a change from this menu is still saving. */
   disabled?: boolean;

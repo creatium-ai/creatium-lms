@@ -13,8 +13,8 @@ const ENTRIES = [
   entry('overview', '/admin'),
   entry('people', '/admin/people'),
   {
-    ...entry('settings', '/admin/settings/connectors'),
-    tabs: [
+    ...entry('settings', '/admin/settings'),
+    pages: [
       entry('connectors', '/admin/settings/connectors'),
       entry('audit', '/admin/settings/audit-log'),
     ],
@@ -42,6 +42,7 @@ describe('activeKeyFor', () => {
   });
 
   it.each([
+    '/admin/settings',
     '/admin/settings/connectors',
     '/admin/settings/audit-log',
     '/admin/settings/audit-log/7',

@@ -30,9 +30,9 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
     errors: ['too_many_requests'],
     body: CheckCompanySignUpBody,
     response: CheckCompanySignUpResponse,
-    handler: ({ clientAddress, body }) => {
+    handler: ({ clientAddress, body, log }) => {
       setup.limits.confirm(clientAddress);
-      return check(db(), setup, body);
+      return check(db(), setup, { body, log });
     },
   });
   api.route({
@@ -56,7 +56,7 @@ export function registerCompanySignUpRoutes(
   if (!setup) {
     return;
   }
-  // The web app checks this before showing /start. No account or company details are sent.
+  // The web app checks this before showing /sign-up. No account or company details are sent.
   api.route({
     ...read,
     path,

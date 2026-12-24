@@ -24,13 +24,13 @@ const ALL = [
   'brand',
   'account',
   'general',
-  'connectors',
-  'mcp',
-  'outside-tools',
+  'audit',
   'sign-in',
   'ai',
   'ai-coach',
-  'audit',
+  'connectors',
+  'mcp',
+  'outside-tools',
 ];
 
 describe('the menu each role sees', () => {
@@ -212,20 +212,20 @@ describe('where the Settings address leads', () => {
     permissions,
   });
 
-  // Who types the address, and the first Settings page they may open (null: none).
+  // Who types the address, and where it leads. Null: nothing there is theirs to open.
   it.each<[string, Access, string | null]>([
-    ['an IT admin', person('it_admin'), '/admin/settings/account'],
-    ['an auditor', person('auditor'), '/admin/settings/account'],
-    ['a manager', person('manager'), '/admin/settings/account'],
-    ['a creator', person('author'), '/admin/settings/account'],
+    ['an IT admin', person('it_admin'), '/admin/settings'],
+    ['an auditor', person('auditor'), '/admin/settings/audit-log'],
+    ['a manager', person('manager'), null],
+    ['a creator', person('author'), null],
     ['a learner', LEARNER, null],
-    ['someone who may only read the audit log', only('audit.read'), '/admin/settings/account'],
+    ['someone who may only read the audit log', only('audit.read'), '/admin/settings/audit-log'],
   ])('%s', (_who, access, path) => {
     expect(sectionPathFor(access, 'settings')).toBe(path);
   });
 
-  it('is their own account for someone with a role over one unit only', () => {
+  it('has nothing for someone with a role over one unit only', () => {
     const overUnit: Access = { ...LEARNER, unitRoles: [{ permissions: ['people.read'] }] };
-    expect(sectionPathFor(overUnit, 'settings')).toBe('/admin/settings/account');
+    expect(sectionPathFor(overUnit, 'settings')).toBeNull();
   });
 });

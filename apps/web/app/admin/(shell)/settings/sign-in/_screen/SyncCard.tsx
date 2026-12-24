@@ -1,6 +1,6 @@
 'use client';
 
-import { EmptyState, KeyIcon } from '@open-lms/maker-ui';
+import { EmptyState, KeyIcon, RefreshIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { ScimToken } from '@open-lms/contracts';
 import { Fold, Lead } from '../../../../_ui/Fold';
@@ -48,6 +48,7 @@ export function SyncCard({ view }: { view: SyncView }): JSX.Element {
   return (
     <Fold
       title={C.TITLE}
+      icon={<RefreshIcon size={22} />}
       state={unread ? NOT_LOADED : C.stateText(tokens.items)}
       alert={unread || changes.said !== null}
     >
