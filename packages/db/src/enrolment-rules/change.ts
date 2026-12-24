@@ -100,14 +100,11 @@ function saveOnce(
     if (missing) {
       return { status: missing };
     }
-    // Asking again answers the same, also once its due date has passed.
-    const already = await answerExisting(tx, rule);
-    if (already) {
-      return already;
-    }
     if (rule.due && (await duePassed(tx, rule.due))) {
-      return { status: 'due_passed' };
+      // Asking again answers the same, also once its due date has passed.
+      return (await answerExisting(tx, rule)) ?? { status: 'due_passed' };
     }
+    // Insert first: it waits for a delete of the same rule that is under way.
     const made = await insertRule(tx, actor, rule);
     return made ? { status: 'created', rule: made } : answerExisting(tx, rule);
   });
