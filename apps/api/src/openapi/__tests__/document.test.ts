@@ -591,7 +591,7 @@ describe('the failures', () => {
     expect(statuses).toEqual(['200', '400', '401', '403', '404', '409', '413', '503', 'default']);
     expect(codes('400')).toEqual(['validation_failed', 'bad_json']);
     expect(codes('404')).toEqual(['not_found']);
-    expect(codes('409')).toEqual(['conflict']);
+    expect(codes('409')).toEqual(['company_changed', 'conflict']);
   });
 
   it('of a route with a query add bad input but not nothing found', () => {

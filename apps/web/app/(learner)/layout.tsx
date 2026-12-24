@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { preload } from 'react-dom';
 import { loadBrand } from '../_api/brand';
+import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { LmsTab } from '../_lms/LmsTab';
@@ -9,13 +10,14 @@ import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
 import { offersAdminArea } from '../admin/_guard/two-step';
 import { loadAccount } from './_guard/account';
-import { decideLearner } from './_guard/decide';
+import { decideLearner, type LearnerState } from './_guard/decide';
 import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
+import type { LearnerPerson } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 
 /** Asks for the picture behind the page before the style sheet does. */
@@ -32,6 +34,22 @@ async function brandWithPicture() {
   return { ...brand, theme };
 }
 
+const personOf = (me: Me): LearnerPerson => ({
+  name: nameOf(me),
+  hasAdminAccess: offersAdminArea(me),
+  manyLms: me.manyLms,
+});
+
+/** Why the page cannot be shown to someone who is known, as a page of its own. Null: in the frame. */
+async function pageInstead(state: LearnerState): Promise<ReactNode> {
+  if (state.kind === 'signed_out') {
+    return signInPage(true);
+  }
+  return state.kind === 'company_closed' ? (
+    <StateScreen state={state} signInPath={null} signOutPath={null} />
+  ) : null;
+}
+
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
   const [who, account, { look, logo, background, theme }, coach] = await Promise.all([
@@ -45,16 +63,12 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
     const { state } = decision;
-    if (state.kind === 'signed_out') {
-      return signInPage(true);
-    }
-    if (state.kind === 'company_closed') {
-      return <StateScreen state={state} signInPath={null} signOutPath={null} />;
-    }
     return (
-      <Shell person={null} look={null} background={null} {...frame}>
-        <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
-      </Shell>
+      (await pageInstead(state)) ?? (
+        <Shell person={null} look={null} background={null} {...frame}>
+          <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
+        </Shell>
+      )
     );
   }
   const { me } = decision;
@@ -64,7 +78,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       <LmsTab id={me.organisationId} />
       <Shell
         {...frame}
-        person={{ name: nameOf(me), hasAdminAccess: offersAdminArea(me), manyLms: me.manyLms }}
+        person={personOf(me)}
         brand={{ ...frame.brand, picture: logo ?? frame.brand.picture }}
         look={look}
         background={background}

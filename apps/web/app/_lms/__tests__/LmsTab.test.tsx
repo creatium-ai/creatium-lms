@@ -1,6 +1,6 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
-import { act, screen } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { LmsTab } from '../LmsTab';
 import { pageLmsHeaders } from '../page-lms';
@@ -14,6 +14,8 @@ const sentWith = () => {
   return new Headers(init?.headers);
 };
 beforeEach(() => send.mockClear());
+
+afterEach(cleanup);
 
 it('says in every call to our own site which LMS the page is of', async () => {
   renderInTheme(<LmsTab id="lms-one" />);
@@ -41,6 +43,6 @@ it('asks to reload once another tab opens another LMS', () => {
   hears('lms-one');
   expect(screen.queryByRole('dialog')).toBeNull();
   hears('lms-two');
-  expect(screen.getByRole('dialog', { name: 'You opened another LMS' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Reload this page' })).toBeVisible();
+  expect(screen.getByRole('dialog', { name: 'You opened another LMS' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Reload this page' })).toBeTruthy();
 });

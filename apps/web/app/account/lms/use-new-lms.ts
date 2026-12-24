@@ -25,13 +25,10 @@ const START: Fields = {
 /** Leaves this page for the new LMS, whole: nothing of the one before may stay in the tab. */
 const open = (id: string): void => window.location.assign(openLmsPath({ id }));
 
-/** What is typed for a new LMS, and what came of making it. */
-export function useNewLms() {
+/** What is typed, and what is wrong with it. */
+function useFields() {
   const [fields, setFields] = useState(START);
   const [problem, setProblem] = useState<Problem>();
-  const [busy, setBusy] = useState(false);
-  const sending = useRef(false);
-  const address = useAddress(fields.name, !busy);
   const update = (changes: Partial<Fields>): void => {
     setProblem(undefined);
     setFields((now) => ({ ...now, ...changes }));
@@ -44,15 +41,23 @@ export function useNewLms() {
       setProblem('logo');
     }
   };
-  const send = (): Promise<Created> => {
-    const { name, color, logo } = fields;
-    return createLmsAction({
-      name,
-      slug: address.slug,
-      ...(color === START.color ? {} : { look: lookOf(color) }),
-      ...(logo ? { logo } : {}),
-    }).catch((): Created => ({ ok: false, why: 'unknown' }));
-  };
+  return { fields, problem, setProblem, update, pick };
+}
+
+const send = ({ name, color, logo }: Fields, slug: string): Promise<Created> =>
+  createLmsAction({
+    name,
+    slug,
+    ...(color === START.color ? {} : { look: lookOf(color) }),
+    ...(logo ? { logo } : {}),
+  }).catch((): Created => ({ ok: false, why: 'unknown' }));
+
+/** What is typed for a new LMS, and what came of making it. */
+export function useNewLms() {
+  const { fields, problem, setProblem, update, pick } = useFields();
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const address = useAddress(fields.name, !busy);
   const create = async (): Promise<void> => {
     if (sending.current) {
       return;
@@ -60,7 +65,7 @@ export function useNewLms() {
     sending.current = true;
     setBusy(true);
     setProblem(undefined);
-    const result = await send();
+    const result = await send(fields, address.slug);
     if (result.ok) {
       // Stays busy until the new LMS is on the screen.
       open(result.id);

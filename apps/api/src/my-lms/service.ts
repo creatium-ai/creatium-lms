@@ -99,6 +99,8 @@ export async function listMyLms(
   };
 }
 
+const notAllowed = () => new ApiError('forbidden', 'You cannot make another LMS here.');
+
 const tooManyMade = (most: number) =>
   new ApiError('conflict', `You can make up to ${most} LMSs here.`, [
     { path: 'companies', message: 'account_limit' },
@@ -109,6 +111,38 @@ export interface Request {
   requestId: string;
   body: z.output<typeof NewLmsBody>;
   log: Log;
+}
+
+/** Throws unless the caller may make one more. The limit is told apart, so they know whom to ask. */
+async function checkMayMake(
+  db: Database,
+  making: Making | undefined,
+  principal: Principal,
+): Promise<Making> {
+  const proven = provenBy(principal, making);
+  if (!making || !proven) {
+    throw notAllowed();
+  }
+  const { maxPerAccount } = making.more;
+  if ((await lmsMadeBy(db, proven.subject)) >= maxPerAccount) {
+    throw tooManyMade(maxPerAccount);
+  }
+  if (!(await mayMake(db, making, principal, await lmsOfAccount(db, proven.subject)))) {
+    throw notAllowed();
+  }
+  return making;
+}
+
+/** Why the database made none. */
+async function refusalOf(
+  db: Database,
+  result: Exclude<MadeLms, object>,
+  { slug, most }: { slug: string; most: number },
+): Promise<ApiError> {
+  if (result === 'taken') {
+    return taken(await nextCompanySlug(db, slug));
+  }
+  return result === 'full' ? companiesFull() : tooManyMade(most);
 }
 
 async function made(db: Database, making: Making, { body, ...me }: Request): Promise<MadeLms> {
@@ -131,33 +165,17 @@ async function made(db: Database, making: Making, { body, ...me }: Request): Pro
 /** Makes an LMS the caller is the admin of. Their sign-in proved the email, so no code is sent. */
 export async function makeLms(
   db: Database,
-  making: Making | undefined,
+  given: Making | undefined,
   request: Request,
 ): Promise<NewLmsResponse> {
   const { principal, body, log } = request;
-  const subject = signInOf(principal)?.subject;
-  const mine = making && subject !== undefined ? await lmsOfAccount(db, subject) : [];
-  if (!making || !provenBy(principal, making)) {
-    throw new ApiError('forbidden', 'You cannot make another LMS here.');
-  }
-  if ((await lmsMadeBy(db, subject ?? '')) >= making.more.maxPerAccount) {
-    throw tooManyMade(making.more.maxPerAccount);
-  }
-  if (!(await mayMake(db, making, principal, mine))) {
-    throw new ApiError('forbidden', 'You cannot make another LMS here.');
-  }
+  const making = await checkMayMake(db, given, principal);
   const result = await made(db, making, request);
-  if (result === 'taken') {
-    throw taken(await nextCompanySlug(db, body.slug));
+  if (typeof result === 'string') {
+    throw await refusalOf(db, result, { slug: body.slug, most: making.more.maxPerAccount });
   }
-  if (result === 'full') {
-    throw companiesFull();
-  }
-  if (result === 'too_many') {
-    throw tooManyMade(making.more.maxPerAccount);
-  }
-  const { actor } = result;
-  log({ level: 'info', msg: 'LMS made by an account', organisationId: actor.organisationId });
-  await making.onMade?.(db, actor.organisationId, log);
-  return { id: actor.organisationId };
+  const { organisationId } = result.actor;
+  log({ level: 'info', msg: 'LMS made by an account', organisationId });
+  await making.onMade?.(db, organisationId, log);
+  return { id: organisationId };
 }

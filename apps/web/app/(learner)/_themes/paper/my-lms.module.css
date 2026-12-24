@@ -71,7 +71,7 @@
 .open {
   padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 40px;
+  border-radius: var(--corner-small);
 }
 
 @media (width >= 700px) {

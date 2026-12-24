@@ -10,7 +10,7 @@ import { rememberLms } from './open-lms';
 
 /** Asks who the person is in one LMS, whichever this browser has open. */
 export async function whoIn(by: { open: string } | { invite: string }): Promise<MeResult> {
-  const company =
+  const company: Record<string, string> =
     'open' in by ? { [COMPANY_HEADERS.open]: by.open } : { [COMPANY_HEADERS.invite]: by.invite };
   return fetchMe({
     token: await getAccessToken(),

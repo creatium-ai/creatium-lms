@@ -36,7 +36,7 @@ export const Tile = styled('i')(({ theme }) => ({
   width: 52,
   height: 52,
   overflow: 'hidden',
-  borderRadius: 14,
+  borderRadius: theme.maker.corner.controlMd,
   fontStyle: 'normal',
   background: theme.maker.scale.gold['100'],
   color: theme.maker.scale.gold['800'],

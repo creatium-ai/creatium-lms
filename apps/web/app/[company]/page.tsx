@@ -4,7 +4,7 @@ import { tabTitle } from '../(learner)/_home/brand';
 import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
-import { loadMe, type Me } from '../_api/me';
+import { loadMe, type Me, type MeResult } from '../_api/me';
 import { readMyLms } from '../_api/my-lms';
 import { openLmsPath } from '../_lms/paths';
 import { ENTRY_COPY } from '../admin/_entry/copy';
@@ -40,6 +40,17 @@ async function isAnotherOfMine({ manyLms }: Me, address: string): Promise<boolea
   return !!mine?.ok && mine.data.items.some(({ slug, open }) => slug === address && !open);
 }
 
+/** Where someone who is not signed out goes from a company's address. */
+async function wayOn(who: MeResult, company: string): Promise<string> {
+  if (who.kind !== 'ok') {
+    return LEARNER_HOME;
+  }
+  if (await isAnotherOfMine(who.me, company)) {
+    return openLmsPath({ address: company });
+  }
+  return offersAdminArea(who.me) ? ADMIN_HOME : LEARNER_HOME;
+}
+
 /**
  * A company address changes sign-in, and opens the LMS for an account that belongs to it. Anyone
  * else who is signed in goes to their own home.
@@ -61,10 +72,7 @@ export default async function CompanyPage({ params }: PageProps) {
     notFound();
   }
   if (who.kind !== 'signed_out') {
-    if (who.kind === 'ok' && (await isAnotherOfMine(who.me, company))) {
-      redirect(openLmsPath({ address: company }));
-    }
-    redirect(who.kind === 'ok' && offersAdminArea(who.me) ? ADMIN_HOME : LEARNER_HOME);
+    redirect(await wayOn(who, company));
   }
   const { name, logo, look, signIn } = result.data;
   const base = `/learner-api/companies/${company}`;

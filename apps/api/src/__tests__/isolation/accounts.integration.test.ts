@@ -193,7 +193,13 @@ describe('a sign-in that is not for every company', () => {
     const { claims, first, inFirst } = await twoCompanies();
     await t.db
       .insert(schema.mcpSettings)
-      .values({ organisationId: first, enabled: true, claude: true, chatgpt: true })
+      .values({
+        version: 1,
+        organisationId: first,
+        enabled: true,
+        claude: true,
+        chatgpt: true,
+      })
       .onConflictDoNothing();
     const token = {
       subject: claims.sub,

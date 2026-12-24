@@ -1,7 +1,7 @@
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { FetchMeInput, MeResult } from '../../_api/me';
+import type { MeRequest, MeResult } from '../../_api/me';
 import { GET as open } from '../../account/lms/open/route';
 import { GET as join } from '../../invite/[token]/join/route';
 
@@ -27,7 +27,7 @@ const personIn = (organisationId: string, permissions: string[] = []): MeResult 
     unitRoles: [],
   } as never,
 });
-const askedWith = () => (api.fetchMe.mock.lastCall as [FetchMeInput])[0].company;
+const askedWith = () => (api.fetchMe.mock.lastCall as [MeRequest])[0].company;
 const cookieOf = (response: Response) => response.headers.get('set-cookie') ?? '';
 
 beforeEach(() => {

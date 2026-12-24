@@ -35,7 +35,7 @@ export async function forwardPart(
   if (!params.success || length === null || request.body === null) {
     return failed('validation_failed', 400);
   }
-  const { token, renewalPending, baseUrl } = context ?? (await contextOfStream());
+  const { token, renewalPending, baseUrl, company } = context ?? (await contextOfStream());
   if (token === null) {
     return withoutToken(renewalPending);
   }
@@ -46,6 +46,7 @@ export async function forwardPart(
   const { uploadId, partNumber } = params.data;
   const url = `${baseUrl}/video-uploads/${uploadId}/parts/${partNumber}`;
   const headers = {
+    ...company,
     authorization: `Bearer ${token}`,
     accept: 'application/json',
     'content-type': 'application/octet-stream',

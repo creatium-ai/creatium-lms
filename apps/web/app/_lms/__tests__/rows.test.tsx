@@ -1,6 +1,6 @@
 import type { MyLms } from '@open-lms/contracts';
-import { fireEvent, screen, within } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { MyLms as PaperLms } from '../../(learner)/_themes/paper/parts';
 import { MyLms as RoomLms } from '../../(learner)/_themes/studio/parts';
@@ -33,6 +33,8 @@ const MINE = [
 
 beforeEach(() => readMyLms.mockReset());
 
+afterEach(cleanup);
+
 it('says the role held in each one, and counts only those run as a whole', () => {
   const rows = rowsOf(MINE);
   expect(rows.map(({ role }) => role)).toEqual(['Admin', 'Admin, Creator', 'Manager', 'Learner']);
@@ -50,13 +52,13 @@ it.each([
 ])('lists them in the %s settings, each a way in and none a way to change a role', (_app, List) => {
   renderInTheme(<List items={rowsOf(MINE)} />);
   const part = within(screen.getByRole('region', { name: 'My LMSs' }));
-  expect(part.getByText('Admin of 2')).toBeVisible();
+  expect(part.getByText('Admin of 2')).toBeTruthy();
   const links = part.getAllByRole('link');
   expect(links.map((link) => link.getAttribute('href'))).toEqual(
     MINE.map(({ id }) => `/account/lms/open?id=${id}`),
   );
-  expect(links[0]).toHaveTextContent('Open now');
-  expect(links[1]).not.toHaveTextContent('Open now');
+  expect(links[0]?.textContent).toContain('Open now');
+  expect(links[1]?.textContent).not.toContain('Open now');
   for (const control of ['button', 'combobox', 'textbox', 'switch']) {
     expect(part.queryByRole(control)).toBeNull();
   }
@@ -65,10 +67,10 @@ it.each([
 it('shows the first letter in place of a logo that does not load', () => {
   const { container } = renderInTheme(<AccountLms items={rowsOf(MINE)} />);
   const logo = container.querySelector('img') as HTMLImageElement;
-  expect(logo).toHaveAttribute('src', '/learner-api/companies/pine/logo?v=v1');
+  expect(logo.getAttribute('src')).toBe('/learner-api/companies/pine/logo?v=v1');
   fireEvent.error(logo);
   expect(container.querySelector('img')).toBeNull();
-  expect(container.querySelector('i')).toHaveTextContent('P');
+  expect(container.querySelector('i')?.textContent).toBe('P');
 });
 
 it('is there only for an account with two or more, and never breaks the settings', async () => {

@@ -57,61 +57,55 @@ function Named({ form, host }: { form: NewLms; host: string }): JSX.Element {
   );
 }
 
-function Look({ form }: { form: NewLms }): JSX.Element {
-  const id = useId();
+function Logo({ form }: { form: NewLms }): JSX.Element {
   const drop = useDrop(form.pick);
   const picture = pictureOf(form);
+  const choose = picture === null ? COPY.choose : COPY.change;
+  const small = { size: 'sm', disabled: form.busy } as const;
   return (
-    <>
-      <S.Group>
-        <span>{COPY.logo}</span>
-        <S.Logo {...drop}>
-          <S.Thumb
-            data-empty={picture === null || undefined}
-            data-over={drop['data-over']}
-            style={picture === null ? undefined : { background: form.color }}
-          >
-            {picture === null ? COPY.logo : <img src={picture} alt="" />}
-          </S.Thumb>
-          <ChooseButton
-            label={picture === null ? COPY.choose : COPY.change}
-            of={COPY.logo.toLowerCase()}
-            render={(choose, reading) => (
-              <TouchButton
-                variant="secondary"
-                size="sm"
-                loading={reading}
-                disabled={form.busy}
-                onClick={choose}
-              >
-                {picture === null ? COPY.choose : COPY.change}
-              </TouchButton>
-            )}
-            onFile={form.pick}
-          />
-          {picture === null ? null : (
-            <TouchButton
-              variant="tertiary"
-              size="sm"
-              disabled={form.busy}
-              onClick={() => form.update({ logo: null })}
-            >
-              {COPY.remove}
+    <S.Group>
+      <span>{COPY.logo}</span>
+      <S.Logo {...drop}>
+        <S.Thumb
+          data-empty={picture === null || undefined}
+          data-over={drop['data-over']}
+          style={picture === null ? undefined : { background: form.color }}
+        >
+          {picture === null ? COPY.logo : <img src={picture} alt="" />}
+        </S.Thumb>
+        <ChooseButton
+          label={choose}
+          of={COPY.logo.toLowerCase()}
+          render={(open, reading) => (
+            <TouchButton {...small} variant="secondary" loading={reading} onClick={open}>
+              {choose}
             </TouchButton>
           )}
-        </S.Logo>
-      </S.Group>
-      <S.Group>
-        <span id={id}>{COPY.color}</span>
-        <ColorDots
-          labelledBy={id}
-          value={form.color}
-          logo={picture}
-          disabled={form.busy}
-          onChange={(color) => form.update({ color })}
+          onFile={form.pick}
         />
-      </S.Group>
-    </>
+        {picture === null ? null : (
+          <TouchButton {...small} variant="tertiary" onClick={() => form.update({ logo: null })}>
+            {COPY.remove}
+          </TouchButton>
+        )}
+      </S.Logo>
+    </S.Group>
+  );
+}
+
+function MainColor({ form }: { form: NewLms }): JSX.Element {
+  const id = useId();
+  return (
+    <S.Group>
+      <span id={id}>{COPY.color}</span>
+      <ColorDots
+        labelledBy={id}
+        value={form.color}
+        logo={pictureOf(form)}
+        disabled={form.busy}
+        onChange={(color) => form.update({ color })}
+      />
+    </S.Group>
   );
 }
 
@@ -129,7 +123,8 @@ export function NewLmsForm({ host }: { host: string }): JSX.Element {
     >
       <S.Card>
         <Named form={form} host={host} />
-        <Look form={form} />
+        <Logo form={form} />
+        <MainColor form={form} />
         {problem && !IN_A_FIELD.includes(problem) ? (
           <div role="alert">
             <Notice tone="warning">{PROBLEMS[problem]}</Notice>

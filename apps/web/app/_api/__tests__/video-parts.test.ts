@@ -7,6 +7,10 @@ import { streamToken } from '../../_auth/stream-token';
 import { forwardPart } from '../video-parts';
 
 vi.mock('../../_auth/stream-token', () => ({ streamToken: vi.fn() }));
+vi.mock('../../_lms/open-lms', () => ({ companyHeaders: async () => LMS }));
+
+/** Which LMS the page was made for. Without it the API refuses an account that has several. */
+const LMS = vi.hoisted(() => ({ 'x-lms-of-the-page': 'pine' }));
 
 const PART = { uploadId: '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11', partNumber: '2' };
 const CHUNK = 64 * 1024;
@@ -154,13 +158,13 @@ describe('a part that is refused here, without calling the API', () => {
 });
 
 describe('the token of a part, which the sign-in proxy does not renew', () => {
-  it('sends the one it was given, renewed or not', async () => {
+  it('sends the one it was given, renewed or not, and which LMS is meant', async () => {
     const part = partOf(CHUNK);
     const { seen, context } = await api(part.given);
     vi.stubEnv('API_BASE_URL', context.baseUrl);
     vi.mocked(streamToken).mockResolvedValue({ kind: 'token', token: 'new.token' });
     expect(await forwardPart(part.request, PART)).toMatchObject({ ok: true });
-    expect(seen.headers.authorization).toBe('Bearer new.token');
+    expect(seen.headers).toMatchObject({ authorization: 'Bearer new.token', ...LMS });
   });
 
   it.each([

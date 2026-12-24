@@ -16,6 +16,14 @@ export function forgetLms(jar: CookieWriter): void {
   jar.set(OPEN_LMS_COOKIE, '', cookieOptions('/', 0));
 }
 
+/** A page that names no real LMS is still a page that named one: refused, not ignored. */
+function sentAs(header: string, id: string): string | undefined {
+  if (ID.test(id)) {
+    return id;
+  }
+  return header === COMPANY_HEADERS.page ? 'none' : undefined;
+}
+
 /**
  * What to tell the API about companies: the LMS opened last, and the one the asking page was made
  * for. The page says so itself (`LmsTab`), and the API refuses when they are not the same.
@@ -28,11 +36,8 @@ export async function companyHeaders(): Promise<Record<string, string>> {
   };
   return Object.fromEntries(
     Object.entries(said).flatMap(([name, id]) => {
-      if (!id) {
-        return [];
-      }
-      // A page that names no real LMS is still a page that named one: refused, not ignored.
-      return ID.test(id) ? [[name, id]] : name === COMPANY_HEADERS.page ? [[name, 'none']] : [];
+      const sent = id ? sentAs(name, id) : undefined;
+      return sent === undefined ? [] : [[name, sent]];
     }),
   );
 }

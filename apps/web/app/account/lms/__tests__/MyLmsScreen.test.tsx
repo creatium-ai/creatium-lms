@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, expect, it } from 'vitest';
 import type { LmsRow } from '../../../_lms/row';
 import { MyLmsScreen } from '../MyLmsScreen';
 
@@ -25,15 +25,19 @@ const ITEMS: LmsRow[] = [
   },
 ];
 
+afterEach(cleanup);
+
 it('names each LMS with its address and role, and opens it with a plain link', () => {
   render(<MyLmsScreen look={null} brand={BRAND} back="/admin" items={ITEMS} canCreate />);
   const [pine, cedar] = screen.getAllByRole('listitem');
-  expect(pine).toHaveTextContent('Pine School');
-  expect(pine).toHaveTextContent('learn.example.org/pine');
-  expect(pine).toHaveTextContent('Open now');
-  expect(within(cedar).getByRole('link')).toHaveAttribute('href', '/account/lms/open?id=b');
-  expect(cedar).toHaveTextContent('Learner');
-  expect(screen.getByRole('link', { name: 'New LMS' })).toHaveAttribute('href', '/account/lms/new');
+  expect(pine?.textContent).toContain('Pine School');
+  expect(pine?.textContent).toContain('learn.example.org/pine');
+  expect(pine?.textContent).toContain('Open now');
+  expect(cedar?.querySelector('a')?.getAttribute('href')).toBe('/account/lms/open?id=b');
+  expect(cedar?.textContent).toContain('Learner');
+  expect(screen.getByRole('link', { name: 'New LMS' }).getAttribute('href')).toBe(
+    '/account/lms/new',
+  );
 });
 
 it('offers no new one to someone who may not make it', () => {
