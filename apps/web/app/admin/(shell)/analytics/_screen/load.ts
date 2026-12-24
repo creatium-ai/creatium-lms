@@ -7,7 +7,6 @@ import { loadPage, type PageLoad } from '../../../_list/load-page';
 import { problemOf, type ListProblem } from '../../../_list/problem';
 import {
   coursesApiQuery,
-  OVERVIEW,
   PAGE_SIZE,
   PREVIEW_SIZE,
   summaryApiQuery,
@@ -32,7 +31,10 @@ export interface AnalyticsView {
   figures: FiguresView;
   /** The teams at the top of what this person sees, or in the one chosen: a few, or one page. */
   teams: TeamsView;
-  /** A few, or one page. Null while all teams are shown, and for a manager of some teams: the API lists courses only across the organisation. */
+  /**
+   * A few, or one page. Null while all teams are shown. For a manager of some teams the API lists
+   * only the courses their people have.
+   */
   courses: CoursesView | null;
   /** The address named a team this person cannot see, or that is gone, so everyone is shown. */
   teamGone: boolean;
@@ -61,26 +63,18 @@ function loadCourses(asked: AnalyticsState): Promise<CoursesView> {
   return loadPage(state, (page) => fetchReportCourses(coursesApiQuery(page, limit)));
 }
 
-/** Someone who may not read every course has the overview in place of the list of courses. */
-const allowed = (asked: AnalyticsState, readsEveryCourse: boolean): AnalyticsState =>
-  asked.show === 'courses' && !readsEveryCourse ? { ...asked, ...OVERVIEW } : asked;
-
 const figuresOf = (answer: Awaited<ReturnType<typeof fetchLearningSummary>>): FiguresView =>
   answer.ok ? { kind: 'figures', summary: answer.data } : problem(answer);
 
-/** Everything the page counts, and the courses for someone who may read them. */
-export async function loadAnalytics(
-  asked: AnalyticsState,
-  readsEveryCourse: boolean,
-): Promise<AnalyticsView> {
-  const state = allowed(asked, readsEveryCourse);
+/** Everything the page counts. The API gives a manager of some teams only what is theirs. */
+export async function loadAnalytics(state: AnalyticsState): Promise<AnalyticsView> {
   const [answer, teams, courses] = await Promise.all([
     fetchLearningSummary(summaryApiQuery(state)),
     loadTeams(state),
-    readsEveryCourse && state.show !== 'teams' ? loadCourses(state) : null,
+    state.show === 'teams' ? null : loadCourses(state),
   ]);
   if (!answer.ok && answer.kind === 'not_found' && state.team !== null) {
-    const everyone = await loadAnalytics({ ...state, team: null, after: null }, readsEveryCourse);
+    const everyone = await loadAnalytics({ ...state, team: null, after: null });
     return { ...everyone, teamGone: true };
   }
   const listed = state.show === 'teams' ? teams : courses;

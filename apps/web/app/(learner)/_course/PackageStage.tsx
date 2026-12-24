@@ -100,7 +100,7 @@ export function PackageStage({ opening, course, live }: OpenPackageProps): JSX.E
   const state = useFrameState(frame, opening, course);
   const note = noteOf(state, useOnline());
   const say = useWords();
-  useWatch({ opening, at: live.at, course, close });
+  useWatch({ opening, live, course, close });
   useFrameInViewOnTurn(frame);
   useEffect(() => {
     frame.current?.focus();

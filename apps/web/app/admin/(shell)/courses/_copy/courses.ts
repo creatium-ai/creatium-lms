@@ -14,6 +14,8 @@ export const REPORT_TITLE = 'Progress report';
 /** Names a course in a question when the API did not give its title. */
 export const THIS_COURSE = 'this course';
 export const PROGRESS_INTRO_ONE = 'How far each person is in this course.';
+export const PROGRESS_INTRO_TEAMS =
+  'How far each person in the teams you manage is in this course.';
 
 const KIND_LABEL: Readonly<Partial<Record<ShownKind, string>>> = {
   link: 'Web page',

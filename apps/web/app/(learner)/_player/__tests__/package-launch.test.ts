@@ -17,14 +17,16 @@ describe('what a launched package opens', () => {
       url: `${CONTENT_ORIGIN}/s/launch/`,
       form: null,
       reports: true,
+      readEveryMs: 30_000,
       ownWindow: false,
       lastsMs: ALMOST_TWELVE_HOURS,
     });
   });
 
-  it('puts cmi5 content of the package in a frame, which says nothing', () => {
+  it('puts cmi5 content of the package in a frame, which says nothing, so it is read often', () => {
     expect(openingOf(cmi5Answer())).toMatchObject({
       reports: false,
+      readEveryMs: 5000,
       ownWindow: false,
       lastsMs: ALMOST_TWELVE_HOURS,
     });
@@ -42,6 +44,7 @@ describe('what a launched package opens', () => {
       url: 'https://api.example.org/lti/start',
       form: { launch: LAUNCH_ID, key: 'start-key' },
       reports: false,
+      readEveryMs: 30_000,
       ownWindow: true,
     });
   });
