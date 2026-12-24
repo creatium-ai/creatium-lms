@@ -10,7 +10,7 @@ export class LearnerModulesPage extends PackagePage {
 
   /** Opens the list where it starts closed under its heading: on a phone. */
   async showItems(): Promise<void> {
-    await this.outline.getByRole('heading').waitFor();
+    await this.outline.getByRole('heading', { name: 'Course progress' }).waitFor();
     const all = this.outline.getByRole('button', { name: 'All items' });
     if ((await all.isVisible()) && (await all.getAttribute('aria-expanded')) === 'false') {
       await all.click();

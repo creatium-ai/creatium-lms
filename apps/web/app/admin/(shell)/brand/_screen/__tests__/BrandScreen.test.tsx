@@ -58,9 +58,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Brand page', () => {
-  it('has three groups, one Change button for each picture, and nothing to publish', () => {
+  it('has the theme and three groups, one Change button for each picture, and nothing to publish', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
+      COPY.theme,
       'Logo',
       'Color',
       'Pictures',
@@ -235,7 +236,7 @@ describe('the learner theme', () => {
     show();
     await userEvent.click(radio('Room'));
     expect(sourceOf(background)).toBe('/room.webp');
-    expect(screen.getByText(COPY.unpublished)).toBeTruthy();
+    expect(screen.getAllByText(COPY.unpublished).length).toBeGreaterThan(0);
     expect(changeThemeAction).not.toHaveBeenCalled();
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());

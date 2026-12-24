@@ -105,7 +105,9 @@ test.describe('changing pages', () => {
     await test.step('Home keeps its shape, for the coach stands beside the card', async () => {
       expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);
     });
-    expect(await shapesOnTheWayTo(page, 'Settings')).toBe(SHAPES_OF_A_CARD);
+    await test.step('Settings keeps its shape, for it always has the profile', async () => {
+      expect(await shapesOnTheWayTo(page, 'Settings')).toBeGreaterThan(SHAPES_OF_A_CARD);
+    });
   });
 
   test('a page with courses loads in its full shape', async ({ page, request, signInAs }) => {
