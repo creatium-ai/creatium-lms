@@ -20,21 +20,22 @@ import { z } from 'zod';
 import { isFresh, signInOf } from '../auth/signed-in-at.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
-import { attemptCap } from '../invites/attempts.js';
 import { hashOf, newLinkSecret } from '../invites/link.js';
 import { actorOf } from '../people/answer.js';
+import { fromNewLms, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
 import { peoplePolicy } from '../people/policy.js';
+import { type MediaStore } from '../storage/media-store.js';
+import { registerMoveSendRoutes } from './move-send.js';
 
 const PATH = '/admin/move';
 const ACCESS = 'platform.manage';
 const policy = peoplePolicy(ACCESS);
-const LIMIT = { most: 60, windowMs: 15 * 60_000 };
+const MOST_TRIES = 60;
 
 const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
 /** One sentence for every reason, so nobody learns which codes there are. */
 const wrongCode = () =>
   new ApiError('not_found', 'This code does not work. Make a new one in your old LMS.');
-const noMove = () => new ApiError('not_found', 'This move has ended. Start it again.');
 
 function statusOf(move: MoveOut | undefined): MoveOutStatus {
   if (!move) {
@@ -100,15 +101,6 @@ function registerAdmin(api: Api, db: () => Database): void {
   });
 }
 
-const fromNewLms = {
-  method: 'post',
-  access: 'public',
-  cacheControl: 'no-store',
-  errors: ['not_found', 'too_many_requests', 'company_closed'],
-} as const;
-
-type SlowDown = (address: string) => void;
-
 function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): void {
   const byKey = (
     path: string,
@@ -134,12 +126,7 @@ function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): vo
 
 /** For the new LMS. It has no account here: the code, and then the key, say what it may do. */
 function registerNewLms(api: Api, db: () => Database): void {
-  const tries = attemptCap(LIMIT);
-  const slowDown: SlowDown = (address) => {
-    if (!tries.take(address)) {
-      throw new ApiError('too_many_requests', 'Too many tries. Wait a few minutes.');
-    }
-  };
+  const slowDown = limitTries(MOST_TRIES);
   api.route({
     ...fromNewLms,
     path: '/move/connect',
@@ -163,10 +150,11 @@ function registerNewLms(api: Api, db: () => Database): void {
  * Moving a company to a server of its own. Only our shared LMS turns it on, with MOVE_OUT=true.
  * Everywhere else the routes do not exist.
  */
-export function registerMoveOutRoutes(api: Api, db: () => Database): void {
+export function registerMoveOutRoutes(api: Api, db: () => Database, media?: MediaStore): void {
   if (process.env.MOVE_OUT !== 'true') {
     return;
   }
   registerAdmin(api, db);
   registerNewLms(api, db);
+  registerMoveSendRoutes(api, db, media);
 }
