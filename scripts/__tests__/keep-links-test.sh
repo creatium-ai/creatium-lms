@@ -25,8 +25,9 @@ as_admin() {
 person_token() {
   token_of "$realm" "grant_type=password&client_id=links-probe&username=links@example.test&password=$password"
 }
+# Without the Accept header Keycloak answers with the page people see, whatever the method.
 unlink() {
-  curl -sS -o /dev/null -w '%{http_code}' -X DELETE \
+  curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H 'Accept: application/json' \
     -K - "$realm/account/linked-accounts/north-sso" <<<"header = \"Authorization: Bearer $(person_token)\""
 }
 
@@ -39,7 +40,8 @@ links() { as_admin GET "/users/$user/federated-identity" | jq length; }
 
 echo '== As installed, a person can remove the link'
 link
-[[ $(unlink) == 204 && $(links) == 0 ]] || fail 'the probe cannot remove a link, so it proves nothing below'
+code=$(unlink)
+[[ $code == 204 && $(links) == 0 ]] || fail "the probe cannot remove a link ($code), so it proves nothing below"
 
 echo '== Once the realm is ready for shared accounts, nobody can'
 link
