@@ -82,7 +82,10 @@ describe.each(OFFERED)('with packages %s', (status, isOffered) => {
 
   it(`the library ${isOffered ? 'offers' : 'leaves out'} a package`, () => {
     const back = { current: null };
-    showing(status, <AddChooser onKind={vi.fn()} onClose={vi.fn()} returnFocus={back} />);
+    showing(
+      status,
+      <AddChooser onKind={vi.fn()} onWrite={vi.fn()} onClose={vi.fn()} returnFocus={back} />,
+    );
     expect(screen.getByRole('button', { name: 'Upload a video' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Upload a package' }) !== null).toBe(isOffered);
   });
