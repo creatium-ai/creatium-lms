@@ -6,7 +6,6 @@ import coachTalk from './coach-talk.module.css';
 import courses from './courses.module.css';
 import emptyCard from './empty-card.module.css';
 import loading from './loading/loading.module.css';
-import mcp from './mcp-connections.module.css';
 import person from './person.module.css';
 import settings from './settings.module.css';
 import shell from './shell.module.css';
@@ -22,12 +21,10 @@ export const LOOK: Look = {
   emptyCard,
   courses,
   analytics,
-  mcp,
   settings,
   loading,
   accountLink: { href: '/analytics', label: 'Analytics', Icon: ChartIcon },
   progressTitle: 'Analytics',
   hasBars: false,
   connectors: { list: `${ui.rows} ${settings.pairs}`, row: ui.row, none: ui.empty },
-  assistants: { card: mcp.panel, lead: ui.lead },
 };

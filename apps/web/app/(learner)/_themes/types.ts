@@ -1,7 +1,6 @@
 import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
-import type { EnabledConnection } from '../../_api/mcp-connection';
 import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
@@ -79,8 +78,6 @@ export interface SettingsProps {
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
-  /** Set when the person may open the LMS from an AI assistant. */
-  connection?: EnabledConnection;
 }
 
 /**

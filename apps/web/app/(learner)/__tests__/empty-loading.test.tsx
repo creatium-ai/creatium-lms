@@ -7,7 +7,6 @@ import { signedInAs } from '../../../test/me';
 import { renderInTheme } from '../../../test/render';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyCourse, readMyProfile } from '../../_api/learning';
-import { readMcpConnection, type EnabledConnection } from '../../_api/mcp-connection';
 import { loadMe } from '../../_api/me';
 import { listMyPaths, readMyPath } from '../../_api/my-paths';
 import HomePage from '../learner/page';
@@ -25,7 +24,6 @@ vi.mock('next/headers', async () => (await import('../../../test/next-headers'))
 vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
-vi.mock('../../_api/mcp-connection', () => ({ readMcpConnection: vi.fn() }));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -41,18 +39,9 @@ const NO_SKILLS = {
   updatedAt: '2026-12-21T16:48:31.392Z',
 };
 const DOWN = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
-type McpConnection = EnabledConnection | { enabled: false; url: null; providers: [] };
-const OFF: McpConnection = { enabled: false, url: null, providers: [] };
-const ON: McpConnection = {
-  enabled: true,
-  url: 'https://learn.example.org/mcp',
-  providers: ['chatgpt'],
-};
 
 const hasCourses = (...items: ReturnType<typeof myCourse>[]) =>
   vi.mocked(listMyCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
-const hasMcp = (data: McpConnection) =>
-  vi.mocked(readMcpConnection).mockResolvedValue({ ok: true, data });
 const hasConnectors = (...items: ReturnType<typeof connection>[]) =>
   vi.mocked(listMyConnections).mockResolvedValue({ ok: true, data: { items } });
 
@@ -102,8 +91,7 @@ async function visitAll(theme: LearnerTheme): Promise<void> {
   // With no skills, Home shows the courses.
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: NO_SKILLS });
   hasCourses(myCourse());
-  hasMcp(ON);
-  hasConnectors();
+  hasConnectors(connection());
   vi.mocked(listMyPaths).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
   await visit('home');
   await visit('courses');
@@ -145,14 +133,14 @@ describe.each(THEMES)('what a page looks like while it loads, in $name', (theme)
 
   // Paper has a card with the person on it there; in the Room only a line of text is left.
   it('settings with nothing to set is as small as the page, and says nothing about courses', async () => {
-    hasMcp(OFF);
+    hasConnectors();
     await visit('settings');
     const settings = theme.id === 'studio' ? 'card' : 'full';
     expect([shapeOf('settings'), shapeOf('courses')]).toEqual([settings, 'full']);
   });
 
-  it('settings with only a connector keeps its shape', async () => {
-    hasMcp(OFF);
+  it('settings gets its shape back with a first connector', async () => {
+    hasConnectors();
     await visit('settings');
     hasConnectors(connection());
     await visit('settings');
@@ -182,7 +170,7 @@ describe.each(THEMES)('what a page looks like while it loads, in $name', (theme)
 
   it('a page that could not load says nothing about what is there', async () => {
     vi.mocked(listMyCourses).mockResolvedValue(DOWN);
-    vi.mocked(readMcpConnection).mockResolvedValue(DOWN);
+    vi.mocked(listMyConnections).mockResolvedValue(DOWN);
     await visit('home');
     await visit('courses');
     await visit('settings');

@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { change } from '../../../helpers/learning';
-import { turnMcpOff } from '../../../helpers/mock-api';
 import { LearnerPage } from '../../../pages/learner-page';
 
 /** The veil of the room that lifts off a page once its loading shapes are gone. */
@@ -83,7 +82,6 @@ test.describe('changing pages', () => {
   }) => {
     const learner = new LearnerPage(page);
     const token = await signInAs('new-learner');
-    await turnMcpOff(request, token);
     await change(request, token, { action: 'no-connectors' });
     await change(request, token, SLOW);
     await learner.open('/learner');

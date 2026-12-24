@@ -11,7 +11,6 @@ import type { ApiFailure } from '../../_api/call';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
-import { readMcpConnection } from '../../_api/mcp-connection';
 import { listMyPaths } from '../../_api/my-paths';
 import AnalyticsPage from '../analytics/page';
 import CoachPage from '../coach/page';
@@ -34,7 +33,6 @@ vi.mock('../../_api/ai-coach', async (load) => ({
 }));
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/connections', () => ({ listMyConnections: vi.fn() }));
-vi.mock('../../_api/mcp-connection', () => ({ readMcpConnection: vi.fn() }));
 vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
@@ -69,12 +67,6 @@ const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 beforeEach(() => {
   resetNavigation('/learner');
   resetRequest();
-  vi.mocked(readMcpConnection)
-    .mockReset()
-    .mockResolvedValue({
-      ok: true,
-      data: { enabled: false, url: null, providers: [] },
-    });
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
   // On, with nothing set: the coach of the install.
   vi.mocked(readAiCoach)
@@ -102,9 +94,6 @@ describe('with sample data', () => {
   });
 
   it('needs no API', async () => {
-    await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
-    expect(readMcpConnection).not.toHaveBeenCalled();
-    cleanup();
     await open('/learner', await HomePage({}));
     await open('/courses', await CoursesPage({}));
     await open('/courses/sales-onboarding', await course('sales-onboarding'));
@@ -198,17 +187,6 @@ describe('in production, even with the sample setting on', () => {
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.getByText('Someone Example, open menu')).toBeTruthy();
     expect(screen.queryByText(/Your logo|Your company/)).toBeNull();
-  });
-
-  it('shows only the allowed connection, without sample connectors', async () => {
-    const url = 'https://learn.example.org/mcp';
-    vi.mocked(readMcpConnection).mockResolvedValue({
-      ok: true,
-      data: { enabled: true, url, providers: ['claude'] },
-    });
-    await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
-    expect(screen.getByText(url)).toBeTruthy();
-    expect(screen.queryByText(/ChatGPT|Connect your work|not turned on any/)).toBeNull();
   });
 
   it('shows the course with the coach from the settings below it', async () => {

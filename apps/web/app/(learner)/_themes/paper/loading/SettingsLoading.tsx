@@ -58,9 +58,7 @@ export function SettingsLoading(): JSX.Element {
       </h1>
       <div className={styles.columns}>
         <ProfileShape />
-        <div className={styles.apps}>
-          <AppsShape />
-        </div>
+        <AppsShape />
       </div>
     </div>
   );

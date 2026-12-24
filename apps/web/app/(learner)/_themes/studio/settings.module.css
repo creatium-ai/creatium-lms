@@ -1,16 +1,3 @@
-.settings {
-  gap: 16px;
-  width: min(100%, 800px);
-  padding: clamp(16px, 3vw, 32px);
-}
-
-/* The assistants, under the list of connectors. */
-.below {
-  max-width: 800px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-}
-
 /* Takes no room while empty, but stays there, so a screen reader hears the first message. */
 .note:empty {
   position: absolute;

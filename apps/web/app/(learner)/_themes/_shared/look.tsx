@@ -15,7 +15,6 @@ export interface Look {
   emptyCard: Css;
   courses: Css;
   analytics: Css;
-  mcp: Css;
   settings: Css;
   loading: Css;
   /** The first row of the account menu: the page that the main menu leaves out. */
@@ -24,9 +23,8 @@ export interface Look {
   progressTitle: string;
   /** Bars for each month and course; without them a line for the months. */
   hasBars: boolean;
-  /** The class names of the list of connectors, and of the card for AI assistants. */
+  /** The class names of the list of connectors. */
   connectors: Readonly<Record<'list' | 'row' | 'none', string | undefined>>;
-  assistants: Readonly<Partial<Record<'card' | 'lead', string | undefined>>>;
 }
 
 const LookContext = createContext<Look | null>(null);

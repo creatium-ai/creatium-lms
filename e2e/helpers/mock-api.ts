@@ -13,13 +13,3 @@ export async function meCalls(request: APIRequestContext, token: string): Promis
   expect(response.ok(), 'mock API answered').toBe(true);
   return ((await response.json()) as { me: number }).me;
 }
-
-/** Turns MCP off for everyone in the organisation of this person, as an admin would. */
-export async function turnMcpOff(request: APIRequestContext, token: string): Promise<void> {
-  const [, run = ''] = token.split('~');
-  const response = await request.patch(`${MOCK_API_URL}/admin/mcp`, {
-    headers: { authorization: `Bearer it-admin~${run}` },
-    data: { version: 0, enabled: false },
-  });
-  expect(response.ok(), 'mock API took the change').toBe(true);
-}
