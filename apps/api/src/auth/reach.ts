@@ -1,13 +1,15 @@
 import {
   organisationOfService,
+  rememberVouched,
   trustedServices,
   type Database,
   type FirstSignIn,
+  type Vouched,
   type WhichOrganisation,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { accountsShareLms } from '../my-lms/settings.js';
-import { type TiedTo } from './tied-to.js';
+import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
 
 /**
@@ -36,20 +38,43 @@ async function reachOfService(db: Database, alias: string): Promise<Reach | unde
   return trustedServices(process.env).includes(alias) ? 'every' : undefined;
 }
 
+const vouched = (alias: string, reach: Reach | undefined): Vouched => ({
+  alias,
+  organisationId: typeof reach === 'object' ? reach.in : null,
+});
+
+/** The services tied to the account now, without those trusted for all, and any time before. */
+async function everTied(db: Database, subject: string, services: string[]): Promise<Vouched[]> {
+  const now: Vouched[] = [];
+  for (const alias of services) {
+    const reach = await reachOfService(db, alias);
+    if (reach !== 'every') {
+      now.push(vouched(alias, reach));
+    }
+  }
+  const kept = await rememberVouched(db, subject, now);
+  // Kept before the service got its company, or after it was taken off. The company is known.
+  const known = new Set(kept.flatMap((one) => (one.organisationId ? one.alias : [])));
+  return [...now, ...kept.filter((one) => one.organisationId || !known.has(one.alias))];
+}
+
+/** The company of a service that had none when it was kept may be known by now. */
+const reachOfVouched = (db: Database, { alias, organisationId }: Vouched) =>
+  organisationId ? Promise.resolve({ in: organisationId }) : reachOfService(db, alias);
+
 /**
  * For a sign-in that no company vouched for. It still opens one company alone when that company
  * could have set the account up for it, with a password or an account of theirs somewhere else.
+ * An account that was kept opens nothing while nobody can tell who signs it in now. When what was
+ * kept cannot be read or written this throws, so the sign-in opens nothing either.
  */
 async function reachOfAccount(db: Database, claims: TokenClaims, tiedTo: TiedTo): Promise<Reach> {
   const services = await tiedTo(claims);
-  if (!services) {
-    return 'only';
-  }
   const companies = new Set<string>();
-  for (const alias of services) {
-    const reach = await reachOfService(db, alias);
+  for (const one of await everTied(db, claims.subject, services ?? [])) {
+    const reach = await reachOfVouched(db, one);
     if (reach === undefined) {
-      throw noCompany(alias);
+      throw noCompany(one.alias);
     }
     if (typeof reach === 'object') {
       companies.add(reach.in);
@@ -62,24 +87,49 @@ async function reachOfAccount(db: Database, claims: TokenClaims, tiedTo: TiedTo)
     );
   }
   const [company] = companies;
-  return company === undefined ? 'every' : { in: company };
+  if (company === undefined) {
+    return services ? 'every' : 'only';
+  }
+  if (!services) {
+    // Another company may be the one that signed it in now.
+    throw refused(
+      'We could not check who signs you in here. Sign in again, or ask whoever runs this LMS.',
+      `nobody can tell who signed in subject ${claims.subject}, which is kept for a company`,
+    );
+  }
+  return { in: company };
+}
+
+/** For a sign-in through an outside service. Undefined when that one is trusted for all. */
+async function reachThrough(
+  db: Database,
+  subject: string,
+  provider: string,
+): Promise<Reach | undefined> {
+  const reach = await reachOfService(db, provider);
+  if (reach === 'every') {
+    return undefined;
+  }
+  // Also while accounts are not shared: it has to be known on the day they are.
+  await rememberVouched(db, subject, [vouched(provider, reach)]);
+  if (reach === undefined && accountsShareLms(process.env)) {
+    throw noCompany(provider);
+  }
+  return reach ?? 'only';
 }
 
 export async function reachOf(db: Database, claims: TokenClaims, tiedTo: TiedTo): Promise<Reach> {
   const { provider, serviceReported } = claims;
-  const shared = accountsShareLms(process.env);
-  if (provider !== undefined) {
-    const reach = await reachOfService(db, provider);
-    if (reach === undefined && shared) {
-      throw noCompany(provider);
-    }
-    if (reach !== 'every') {
-      return reach ?? 'only';
-    }
-  } else if (!serviceReported) {
-    return 'only';
+  const through =
+    provider === undefined ? undefined : await reachThrough(db, claims.subject, provider);
+  if (through) {
+    return through;
   }
-  return shared ? reachOfAccount(db, claims, tiedTo) : 'every';
+  const reported = provider !== undefined || serviceReported;
+  if (!accountsShareLms(process.env)) {
+    return reported ? 'every' : 'only';
+  }
+  return reachOfAccount(db, claims, reported ? tiedTo : cannotTell);
 }
 
 /** An assistant has no page to say which LMS is open: it is for the first one, for good. */

@@ -345,6 +345,123 @@ describe('an account that a company can sign in', () => {
   });
 });
 
+describe('an account that a company could sign in before', () => {
+  const NONE = { roles: [], permissions: [] };
+  const open = async (claims: JWTPayload, opened: string) =>
+    (await call(claims, 'GET /me', { opened })).body;
+
+  it('opens that company alone after its service or directory is gone', async () => {
+    for (const directory of [false, true]) {
+      const { claims, first, second } = await twoCompanies();
+      const alias = directory ? `directory:${++serial}` : (await serviceOf(second)).saml_idp;
+      await t.db
+        .insert(schema.signInServices)
+        .values({ alias, organisationId: second })
+        .onConflictDoNothing();
+      tied.set(claims.sub, [alias]);
+      await open(claims, first);
+      // Deleted in Keycloak, and taken off the company here.
+      tied.set(claims.sub, []);
+      await t.db.delete(schema.signInServices).where(eq(schema.signInServices.alias, alias));
+      for (const by of [claims, { ...claims, saml_idp: 'google' }]) {
+        expect(await open(by, first)).toMatchObject({ organisationId: second, ...NONE });
+      }
+      expect((await call(claims, 'POST /me/lms', { page: second }, lms())).code).toBe('forbidden');
+    }
+  });
+
+  it('is known from before accounts were shared', async () => {
+    vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'false');
+    const { claims, first, second } = await twoCompanies();
+    expect(await open({ ...claims, ...(await serviceOf(second)) }, first)).toMatchObject(NONE);
+    vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'true');
+    expect(await open(claims, first)).toMatchObject({ organisationId: second, ...NONE });
+  });
+
+  it('opens nothing when that service never had a company, or when there were several', async () => {
+    const { claims, first, second } = await twoCompanies();
+    tied.set(claims.sub, ['lost-sso']);
+    await call(claims, 'GET /me', { opened: first });
+    tied.set(claims.sub, []);
+    expect((await call(claims, 'GET /me', { opened: first })).code).toBe('not_registered');
+
+    const other = await twoCompanies();
+    for (const org of [other.first, other.second]) {
+      await call({ ...other.claims, ...(await serviceOf(org)) }, 'GET /me');
+    }
+    const got = await call(other.claims, 'GET /me', { opened: other.first });
+    expect(got.code).toBe('not_registered');
+    expect(second).toBeDefined();
+  });
+
+  it('opens that company alone when its service got it only after the first sign-in', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const alias = `late-${++serial}`;
+    const mapped = eq(schema.signInServices.alias, alias);
+    const seen = async () => (await call(claims, 'GET /me', { opened: first })).body;
+    tied.set(claims.sub, [alias]);
+    expect((await seen()).error.code).toBe('not_registered');
+    await t.db.insert(schema.signInServices).values({ alias, organisationId: second });
+    expect(await seen()).toMatchObject({ organisationId: second, ...NONE });
+
+    // Still linked to a service that is nobody's now: whoever runs it is not known.
+    await t.db.delete(schema.signInServices).where(mapped);
+    expect((await seen()).error.code).toBe('not_registered');
+    tied.set(claims.sub, []);
+    expect(await seen()).toMatchObject({ organisationId: second, ...NONE });
+    expect((await call(claims, 'GET /people', { opened: first })).code).toBe('forbidden');
+  });
+
+  it('counts for an assistant, and opens nothing while nobody can tell who signed in', async () => {
+    const { claims, first, second } = await twoCompanies();
+    await allowAssistants(first);
+    await allowAssistants(second);
+    await call({ ...claims, ...(await serviceOf(second)) }, 'GET /me');
+    const reported = { subject: claims.sub, emailVerified: true, serviceReported: true as const };
+    const assistant = { ...reported, assistantClient: 'claude' as const };
+    const found = await loadAssistantPrincipal(t.db, assistant, TIED_TO_NOBODY);
+    expect(found.organisationId).toBe(second);
+
+    const silent = { subject: claims.sub, emailVerified: true };
+    const asked = { writes: false };
+    for (const unknown of [
+      loadAssistantPrincipal(t.db, assistant),
+      loadPrincipal(t.db, reported, undefined, asked),
+      loadPrincipal(t.db, silent, undefined, asked, TIED_TO_NOBODY),
+    ]) {
+      await expect(unknown).rejects.toMatchObject({ code: 'not_registered' });
+    }
+  });
+
+  it.each(['select', 'insert'] as const)('opens nothing when %s fails', async (step) => {
+    const { claims, first, second } = await twoCompanies();
+    const { saml_idp: alias } = await serviceOf(second);
+    const works = t.db[step].bind(t.db) as (...given: unknown[]) => unknown;
+    const broken = vi.spyOn(t.db, step).mockImplementation(((...given: unknown[]) => {
+      const built = works(...given);
+      if (step === 'insert' && given[0] === schema.vouchedAccounts) {
+        throw new Error('cannot write');
+      }
+      const { from } = built as { from?: (table: unknown) => unknown };
+      return from
+        ? {
+            from: (table: unknown) => {
+              if (step === 'select' && table === schema.vouchedAccounts) {
+                throw new Error('cannot read');
+              }
+              return from.call(built, table);
+            },
+          }
+        : built;
+    }) as never);
+    tied.set(claims.sub, [alias]);
+    const { status, body } = await call(claims, 'GET /me', { opened: first });
+    broken.mockRestore();
+    expect(status).toBe(500);
+    expect(body).not.toHaveProperty('organisationId');
+  });
+});
+
 describe('one email that two companies added before its first sign-in', () => {
   /** One by SCIM and one by hand, each with its own sign-in service. */
   async function waitingInTwo() {
