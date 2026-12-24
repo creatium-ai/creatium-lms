@@ -7,7 +7,9 @@ import { FromLibrary } from '../FromLibrary';
 
 const actions = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../actions', () => actions);
-vi.mock('../../../_cover/defaults', () => ({ DEFAULT_PICTURES: ['/one.webp'] }));
+vi.mock('../../../_cover/defaults', () => ({
+  DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'Photo' }],
+}));
 
 const pick = (id: string, title: string): LibraryPick => ({
   id,

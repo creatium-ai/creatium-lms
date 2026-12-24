@@ -30,28 +30,7 @@ export const Details = styled('div')(({ theme }) => ({
   [SHORT_SCREEN]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }));
 
-export const Cover = styled(Card)(({ theme }) => ({
-  display: 'grid',
-  gap: theme.maker.space.md,
-  padding: 12,
-  '& > img': {
-    display: 'block',
-    width: '100%',
-    aspectRatio: '1 / 1',
-    objectFit: 'cover',
-    objectPosition: '60% 50%',
-    borderRadius: 16,
-  },
-  '& > div': { padding: '0 8px 10px' },
-  [theme.breakpoints.down('md')]: { display: 'none' },
-  [SHORT_SCREEN]: { display: 'none' },
-}));
-
-export const CoverTitle = styled('p')(({ theme }) => ({
-  ...theme.typography.subtitle1,
-  margin: 0,
-  color: theme.maker.scale.teal['700'],
-}));
+export const Cover = styled(Card)(({ theme }) => ({ padding: theme.maker.space.lg }));
 
 export const Title = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,

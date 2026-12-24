@@ -30,6 +30,8 @@ const newCourse = () => screen.queryByRole('button', { name: 'New course' });
 beforeEach(() => resetNavigation());
 afterEach(cleanup);
 
+const NO_COVER = { coverPhoto: null, coverVersion: null };
+
 describe('the greeting', () => {
   it('greets the person by first name, under the date', () => {
     open();
@@ -103,7 +105,7 @@ describe('what Home offers', () => {
     const counts = { learners: 412, completed: 264 };
     open({
       coursesPath: null,
-      courses: [{ ...course, changed: null, thumbnailUrl: null, counts }],
+      courses: [{ ...course, changed: null, thumbnailUrl: null, ...NO_COVER, counts }],
     });
     expect([newCourse(), region('Your courses')]).toEqual([null, null]);
     expect(screen.getByText('See how your people are doing.')).toBeTruthy();
@@ -159,7 +161,9 @@ describe('until courses have data', () => {
   it('shows the first courses, each leading to its own page', () => {
     const course = { id: 'c1', title: 'Price talk', kind: 'link', state: 'published' } as const;
     const counts = { learners: 412, completed: 264 };
-    open({ courses: [{ ...course, changed: '2 Nov 2026', thumbnailUrl: null, counts }] });
+    open({
+      courses: [{ ...course, changed: '2 Nov 2026', thumbnailUrl: null, ...NO_COVER, counts }],
+    });
     // Its type and state, as on the Courses page, then how far its people are.
     const link = screen.getByRole('link', {
       name: /^Price talk Web page Published 412\slearners • 64%\sdone$/,

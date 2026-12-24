@@ -104,7 +104,8 @@ test('a company without email can set it up on the way, or skip it', async ({
   signInAs,
   request,
 }) => {
-  const token = await signInAs('new-admin');
+  // The mock knows the mail settings only of an admin among its listed people.
+  const token = await signInAs('it-admin');
   await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
   await page.goto('/admin/setup?step=content');
   await press(page, 'Skip', 'Send email from your company');

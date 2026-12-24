@@ -7,11 +7,9 @@ import { UNITS } from '../../../mock-api/org-tree-data';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 import { OrgTreePage } from '../../../pages/org-tree-page';
 
-const CHANGES = ['Add division', 'Add under it', 'Rename', 'Move', 'Delete'];
-
 test.skip(noMockApi, 'signing in needs the mock API');
 
-test('a manager over one unit sees that part of the tree and cannot change it', async ({
+test('a manager over one team sees that part of the tree and cannot change it', async ({
   page,
   signInAs,
   isMobile,
@@ -26,18 +24,15 @@ test('a manager over one unit sees that part of the tree and cannot change it', 
     expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics', 'Settings']);
   }
 
-  await org.search.fill('enterprise');
-  await expect(org.main.getByText('Nothing found')).toBeVisible();
-  await org.search.fill('');
+  await expect(org.search).toHaveCount(0);
 
   await org.row('Engineering').click();
   await expect(org.people).toHaveCount(3);
-  await expect(org.card('Managers')).toHaveCount(0);
-  for (const name of CHANGES) {
-    await expect(org.button(name)).toHaveCount(0);
-  }
+  await expect(org.managersLine).toHaveCount(0);
+  await expect(org.button('Add team')).toHaveCount(0);
+  await expect(org.more).toHaveCount(0);
   await expect(org.addPeople).toHaveCount(0);
-  await expect(org.removeFromUnit()).toHaveCount(0);
+  await expect(org.personMenu()).toHaveCount(0);
   await expectNoA11yViolations(page);
 
   await test.step('a person of their unit opens from its card, read only', async () => {
@@ -49,7 +44,7 @@ test('a manager over one unit sees that part of the tree and cannot change it', 
   });
 
   await org.open(UNITS.sales);
-  await expect(org.main.getByText('This unit was not found')).toBeVisible();
+  await expect(org.main.getByText('This team was not found')).toBeVisible();
 });
 
 test('a manager across the organisation reads the whole tree and changes nothing', async ({
@@ -60,12 +55,11 @@ test('a manager across the organisation reads the whole tree and changes nothing
   await signInAs('manager');
   await org.open(UNITS.engineering);
   await expect(org.people).toHaveCount(3);
-  for (const name of CHANGES) {
-    await expect(org.button(name)).toHaveCount(0);
-  }
+  await expect(org.button('Add team')).toHaveCount(0);
+  await expect(org.more).toHaveCount(0);
   await expect(org.addPeople).toHaveCount(0);
-  await expect(org.removeFromUnit()).toHaveCount(0);
-  await expect(org.toRoles).toHaveCount(0);
+  await expect(org.personMenu()).toHaveCount(0);
+  await expect(org.managersLine).toHaveCount(0);
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
 });
@@ -75,9 +69,9 @@ test('an organisation with no units says how to start', async ({ page, request, 
   const token = await signInAs('it-admin');
   await controlOrgTree(request, token, { op: 'clear' });
   await org.open();
-  await expect(org.main.getByText('No divisions or teams yet')).toBeVisible();
+  await expect(org.main.getByText('No teams yet')).toBeVisible();
   await expect(org.search).toHaveCount(0);
-  await expect(org.button('Add division')).toBeVisible();
+  await expect(org.button('Add team')).toBeVisible();
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
 });

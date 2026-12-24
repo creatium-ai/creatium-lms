@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { ContentUrl, CourseContent, CourseContentInput, CourseKind } from './content.js';
+import { CourseCover, CoverPhoto } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_DESCRIPTION_LENGTH = 5000;
 export const MAX_SEARCH_LENGTH = 100;
 export const MAX_CATEGORY_LENGTH = 60;
+export const MAX_OBJECTIVES = 8;
+export const MAX_OBJECTIVE_LENGTH = 160;
 
 const LINE_BREAKS = new Set([0x09, 0x0a, 0x0d]);
 
@@ -33,6 +36,11 @@ export const Description = z
   .nullable();
 // What the course is filed under: a subject, or a department. Empty is the same as none.
 const Category = z.string().trim().max(MAX_CATEGORY_LENGTH).refine(oneLine, NO_CONTROL);
+/** What people learn in the course, a short line each, in the author's order. Empty lines are dropped. */
+const Objectives = z
+  .array(z.string().trim().max(MAX_OBJECTIVE_LENGTH).refine(oneLine, NO_CONTROL))
+  .transform((lines) => lines.filter((line) => line !== ''))
+  .refine((lines) => lines.length <= MAX_OBJECTIVES, `At most ${MAX_OBJECTIVES} objectives`);
 const Timestamp = z.iso.datetime();
 /** A picture on another site, held to the rule of a content address. Null means none. */
 const ThumbnailUrl = ContentUrl.nullable();
@@ -40,14 +48,23 @@ const ThumbnailUrl = ContentUrl.nullable();
 export const CourseParams = z.object({ courseId: z.guid() });
 export type CourseParams = z.infer<typeof CourseParams>;
 
+const oneCover = (body: { thumbnailUrl?: string | null; coverPhoto?: string | null }): boolean =>
+  !(body.thumbnailUrl && body.coverPhoto);
+const ONE_COVER = 'A course has one picture: a photo or an address';
+
 /** A course can be created with a title alone; it cannot be published until it has content. */
-export const CreateCourseBody = z.strictObject({
-  title: Title,
-  description: Description.optional(),
-  category: Category.nullable().optional(),
-  content: CourseContentInput.optional(),
-  thumbnailUrl: ThumbnailUrl.optional(),
-});
+export const CreateCourseBody = z
+  .strictObject({
+    title: Title,
+    description: Description.optional(),
+    objectives: Objectives.optional(),
+    category: Category.nullable().optional(),
+    content: CourseContentInput.optional(),
+    thumbnailUrl: ThumbnailUrl.optional(),
+    /** One of the photos that come with the LMS. */
+    coverPhoto: CoverPhoto.nullable().optional(),
+  })
+  .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
 
 /** Only the fields sent change. `content` is replaced as a whole. */
@@ -55,10 +72,15 @@ export const UpdateCourseBody = z
   .strictObject({
     title: Title.optional(),
     description: Description.optional(),
+    /** Replaced as a whole. An empty list takes them away. */
+    objectives: Objectives.optional(),
     category: Category.nullable().optional(),
     content: CourseContentInput.optional(),
+    /** Setting this or `coverPhoto` takes the place of any other picture, an uploaded one too. */
     thumbnailUrl: ThumbnailUrl.optional(),
+    coverPhoto: CoverPhoto.nullable().optional(),
   })
+  .refine(oneCover, ONE_COVER)
   .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
 export type UpdateCourseBody = z.infer<typeof UpdateCourseBody>;
 
@@ -70,10 +92,13 @@ export const Course = z.object({
   id: z.guid(),
   title: z.string(),
   description: z.string().nullable(),
+  /** What people learn in it, a short line each. Empty when the author gave none. */
+  objectives: z.array(z.string()),
   category: z.string().nullable(),
   published: z.boolean(),
   content: CourseContent.nullable(),
   thumbnailUrl: z.string().nullable(),
+  ...CourseCover.shape,
   /** Left out unless the course is made of modules. Its `content` is then null. */
   moduleCounts: ModuleCounts.optional(),
   createdAt: Timestamp,

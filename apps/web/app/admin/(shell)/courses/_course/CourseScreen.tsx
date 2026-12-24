@@ -66,8 +66,6 @@ export interface CourseScreenProps {
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
   learners: LearnersView | null;
-  /** What people can do after the course. */
-  objectives?: readonly string[];
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
@@ -143,7 +141,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseTabs
         first={firstTab(props)}
         learners={props.learnerCount ?? counts?.learners}
-        course={<CoursePanel {...shared} objectives={props.objectives} />}
+        course={<CoursePanel {...shared} objectives={course.objectives} />}
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
       />

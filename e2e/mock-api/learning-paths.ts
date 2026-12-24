@@ -12,7 +12,7 @@ import type {
   PathSummary,
   Permission,
 } from '@open-lms/contracts';
-import { courseNow, pageOf } from './admin-courses.ts';
+import { coverOf, courseNow, pageOf } from './admin-courses.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { covered, named } from './enrolment-rules.ts';
 import { emailToShow, type Named } from './courses-data.ts';
@@ -77,7 +77,9 @@ const ok = (body: unknown, status = 200): Answer => ({ status, body });
 const coursesOf = ({ token }: Call, { courseIds }: StoredPath): PathCourse[] =>
   courseIds.flatMap((id) => {
     const course = courseNow(token, id);
-    return course ? [{ id, title: course.title, published: course.published }] : [];
+    return course
+      ? [{ id, title: course.title, published: course.published, ...coverOf(course) }]
+      : [];
   });
 
 function summaryOf(call: Call, path: StoredPath): PathSummary {

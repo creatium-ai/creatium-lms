@@ -33,12 +33,28 @@ export async function valuesOf(
   return toContentValues(content);
 }
 
+const pictureChange = ({
+  thumbnailUrl,
+  coverPhoto,
+}: Pick<UpdateCourseBody, 'thumbnailUrl' | 'coverPhoto'>) => ({
+  ...(thumbnailUrl === undefined ? {} : { thumbnailUrl }),
+  ...(coverPhoto === undefined ? {} : { coverPhoto }),
+});
+
 /** The fields that were sent, less the content. An empty text takes the field away. */
-export const changesOf = ({ category, description, title, thumbnailUrl }: UpdateCourseBody) => ({
+export const changesOf = ({
+  category,
+  coverPhoto,
+  description,
+  objectives,
+  title,
+  thumbnailUrl,
+}: UpdateCourseBody) => ({
   ...(title === undefined ? {} : { title }),
   ...(description === undefined ? {} : { description: description || null }),
+  ...(objectives === undefined ? {} : { objectives }),
   ...(category === undefined ? {} : { category: category || null }),
-  ...(thumbnailUrl === undefined ? {} : { thumbnailUrl }),
+  ...pictureChange({ thumbnailUrl, coverPhoto }),
 });
 
 // Whether it has one now, not the address: where an author keeps pictures is not for the logs.
