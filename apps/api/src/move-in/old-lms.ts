@@ -106,8 +106,8 @@ async function asking<T>(ask: () => Promise<T>): Promise<T> {
 
 export interface OldFile {
   body: IncomingMessage;
-  /** How many bytes are still to come, as the old LMS says. */
-  length: number;
+  /** How many bytes are still to come, if the old LMS or a proxy in front of it says so. */
+  length?: number;
 }
 
 export interface OldLms {
@@ -157,7 +157,8 @@ export function oldLms(origin: string, rules: AddressRules, signal?: AbortSignal
           body.destroy();
           throw new OldLmsTrouble('not_an_lms');
         }
-        return { body, length: Number(body.headers['content-length'] ?? 0) };
+        const length = body.headers['content-length'];
+        return { body, ...(length !== undefined && { length: Number(length) }) };
       }),
     finish: (key) => done('finish', key),
     cancel: (key) => done('cancel', key),

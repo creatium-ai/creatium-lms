@@ -1,0 +1,131 @@
+import { Readable } from 'node:stream';
+import { readMovedFiles, type Database, type MovedFile, type MovedFileName } from '@open-lms/db';
+import { type MediaStore } from '../storage/media-store.js';
+import { inParts } from './in-parts.js';
+import { OldLmsTrouble, type OldFile, type OldLms } from './old-lms.js';
+import { patiently, type Patience } from './patiently.js';
+
+const MIB = 1024 * 1024;
+/** Storage takes at most this many parts of one file. */
+const MOST_PARTS = 10_000;
+
+export interface FilesCopy {
+  db: Database;
+  old: OldLms;
+  key: string;
+  organisationId: string;
+  store: MediaStore;
+  patience: Patience;
+  /** Called after each page of files. A restart goes on from there. */
+  reached: (after: MovedFileName | null) => Promise<void>;
+  partBytes?: number;
+}
+
+/**
+ * The list comes from the rows that were copied, but those came from another server too. So a file
+ * only ever goes to a place of the company that arrives.
+ */
+function requireOwnPlace({ key }: MovedFile, organisationId: string): void {
+  const [kind, owner, ...rest] = key.split('/');
+  const plain = rest.length > 0 && !rest.some((part) => part === '..' || part === '.');
+  if (!['videos', 'scorm', 'cmi5'].includes(kind) || owner !== organisationId || !plain) {
+    throw new Error('A file outside the place of its company was refused');
+  }
+}
+
+/** Whatever breaks off while bytes are flowing is worth another try. */
+async function flowing<T>(copy: () => Promise<T>): Promise<T> {
+  try {
+    return await copy();
+  } catch (cause) {
+    throw cause instanceof OldLmsTrouble ? cause : new OldLmsTrouble('later', { cause });
+  }
+}
+
+async function open(copy: FilesCopy, { of, id, path, size }: MovedFile, from = 0) {
+  const name = path ? { of, id, path } : { of, id };
+  const file = await copy.old.file(copy.key, name, from);
+  if (file.length !== undefined && file.length !== size - from) {
+    file.body.destroy();
+    throw new OldLmsTrouble('not_an_lms');
+  }
+  return file;
+}
+
+async function copySmall(copy: FilesCopy, file: MovedFile): Promise<void> {
+  const { body } = await open(copy, file);
+  const { key, size: length, contentType } = file;
+  await copy.store.put(key, body, { length, contentType }).finally(() => body.destroy());
+}
+
+interface Upload {
+  id: string;
+  partBytes: number;
+  /** How many parts storage has. */
+  done: number;
+}
+
+async function sendParts(copy: FilesCopy, file: MovedFile, upload: Upload, { body }: OldFile) {
+  const parts = inParts(body, upload.partBytes);
+  try {
+    while (upload.done * upload.partBytes < file.size) {
+      const length = Math.min(upload.partBytes, file.size - upload.done * upload.partBytes);
+      const part = { body: Readable.from(parts.next(), { objectMode: false }), length };
+      await copy.store.putPart(file.key, upload.id, upload.done + 1, part);
+      upload.done += 1;
+    }
+  } finally {
+    body.destroy();
+  }
+}
+
+async function join({ store }: FilesCopy, { key, size }: MovedFile, { id }: Upload) {
+  const parts = (await store.parts(key, id)) ?? [];
+  const bytes = parts.reduce((sum, { byteSize }) => sum + byteSize, 0);
+  if (bytes !== size || !(await store.complete(key, id, parts))) {
+    throw new Error('Storage does not have every part of a file');
+  }
+}
+
+/** In parts, so that a file that breaks off goes on from its last whole part. */
+async function copyLarge(copy: FilesCopy, file: MovedFile, partBytes: number): Promise<void> {
+  const { store, patience } = copy;
+  const id = await patiently(() => flowing(() => store.start(file.key)), patience);
+  const upload: Upload = { id, partBytes, done: 0 };
+  const rest = async () =>
+    sendParts(copy, file, upload, await open(copy, file, upload.done * partBytes));
+  try {
+    await patiently(() => flowing(rest), patience);
+    await join(copy, file, upload);
+  } catch (err) {
+    // What is left behind is only space, and the reason to stop is worth more.
+    await store.abort(file.key, id).catch(() => undefined);
+    throw err;
+  }
+}
+
+/** A file only gets its place in storage when it is whole, so one that is there is copied. */
+async function copyFile(copy: FilesCopy, file: MovedFile): Promise<void> {
+  const { store, patience, partBytes = 16 * MIB, organisationId } = copy;
+  requireOwnPlace(file, organisationId);
+  if ((await patiently(() => flowing(() => store.sizeOf(file.key)), patience)) === file.size) {
+    return;
+  }
+  const part = Math.max(partBytes, Math.ceil(file.size / MOST_PARTS));
+  await (file.size > part
+    ? copyLarge(copy, file, part)
+    : patiently(() => flowing(() => copySmall(copy, file)), patience));
+}
+
+/** Copies the files that the copied rows name, one after the other, from after `from` on. */
+export async function copyFiles(copy: FilesCopy, from: MovedFileName | null): Promise<void> {
+  let after = from;
+  do {
+    const page = await readMovedFiles(copy.db, copy.organisationId, after);
+    for (const file of page.files) {
+      await copyFile(copy, file);
+    }
+    after = page.next;
+    await copy.reached(after);
+  } while (after);
+}
