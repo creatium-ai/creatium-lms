@@ -1012,8 +1012,9 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
-leads to the first. The old address `/start` still works. The first email contains a six-digit code.
-Requesting a new code ends the old one.
+leads to the first. The old address `/start` still works. Each six-digit code works only with the
+request that sent it. Asking for another code leaves earlier requests valid. Creating a company
+ends all other pending requests for that email.
 
 Someone who already has an account gets a code too, and no second account is made. After they sign in,
 the company at the address they typed opens if they are in it. Otherwise it is made for them, when they
