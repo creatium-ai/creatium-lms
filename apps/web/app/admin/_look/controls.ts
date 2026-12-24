@@ -1,7 +1,8 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import type { MakerSkin } from '@open-lms/maker-ui';
 
-const PILL = 999;
+// Maker's own corners: small ones, larger with the control.
+const CORNER = { sm: 8, md: 10, lg: 12 } as const;
 const LIVE = '&:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])';
 const HEIGHT = { sm: 34, md: 40, lg: 44 } as const;
 const SIDES = { sm: 14, md: 20, lg: 24 } as const;
@@ -54,7 +55,7 @@ const button: MakerSkin['button'] = (theme, { variant, size }) => {
   return {
     ...paint,
     height: HEIGHT[key],
-    borderRadius: PILL,
+    borderRadius: CORNER[key],
     ...(variant === 'tertiary' ? {} : { paddingInline: SIDES[key] }),
     [OFF]: {
       backgroundColor: variant === 'tertiary' ? 'transparent' : surface.disabled,
@@ -71,7 +72,7 @@ const tabs: MakerSkin['tabs'] = ({ maker, breakpoints }) => ({
   margin: 0,
   padding: 4,
   maxWidth: '100%',
-  borderRadius: PILL,
+  borderRadius: CORNER.lg,
   background: `color-mix(in srgb, ${maker.scale.teal['700']} 7%, transparent)`,
   // Few enough to share a phone's width do; more than that scroll.
   [breakpoints.down('sm')]: {
@@ -80,7 +81,7 @@ const tabs: MakerSkin['tabs'] = ({ maker, breakpoints }) => ({
   },
   '&[data-variant="segmented"]': {
     width: 'auto',
-    borderRadius: 20,
+    borderRadius: CORNER.lg,
     background: `color-mix(in srgb, ${maker.scale.teal['700']} 7%, transparent)`,
   },
 });
@@ -96,6 +97,7 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
     ...typography.bodySm,
     fontWeight: 500,
     height: 34,
+    borderRadius: CORNER.sm,
     padding: '0 16px',
     background: 'transparent',
     boxShadow: 'none',
@@ -107,13 +109,13 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
     // The check beside the chosen one: the plate already says it.
     '&[aria-selected="true"] > svg': { display: 'none' },
     '&[aria-disabled="true"]': { background: 'transparent' },
-    '[data-variant="segmented"] > &': { borderRadius: 16, height: 'auto', minHeight: 34 },
+    '[data-variant="segmented"] > &': { height: 'auto', minHeight: 34 },
     '[data-variant="segmented"] > &[aria-selected="true"]': chosen,
   };
 };
 
 const IN_TOOLBAR = '[role="search"] &&';
-const PILLED = { borderRadius: PILL };
+const SQUARISH = { borderRadius: CORNER.md };
 
 export const controlSkin: MakerSkin = {
   button,
@@ -124,10 +126,10 @@ export const controlSkin: MakerSkin = {
     minHeight: 36,
     padding: '0 15px',
     border: `1px solid ${maker.border.default}`,
-    borderRadius: PILL,
+    borderRadius: CORNER.md,
     background: maker.surface.card,
     '&[aria-pressed="true"]': { borderColor: 'transparent', fontWeight: 600 },
   }),
-  field: () => ({ paddingInline: 16, [IN_TOOLBAR]: PILLED }),
-  select: () => ({ paddingInline: '16px 12px', [IN_TOOLBAR]: PILLED }),
+  field: () => ({ paddingInline: 16, [IN_TOOLBAR]: SQUARISH }),
+  select: () => ({ paddingInline: '16px 12px', [IN_TOOLBAR]: SQUARISH }),
 };

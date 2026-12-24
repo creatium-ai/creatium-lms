@@ -74,7 +74,7 @@
 /* As the button in every list of the skill screen: white and round. */
 .start {
   min-width: 68px;
-  border-radius: 40px;
+  border-radius: 10px;
 }
 
 .start[data-solid] {
@@ -100,7 +100,7 @@
   white-space: nowrap;
   background: var(--pill, none);
   border: 1px solid var(--edge);
-  border-radius: 40px;
+  border-radius: 10px;
 }
 
 .pill:hover {

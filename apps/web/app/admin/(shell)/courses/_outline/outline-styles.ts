@@ -46,11 +46,11 @@ export const line = (theme: Theme): string => `1px solid ${theme.maker.border.de
 export const Module = styled(Card)(({ theme }) => ({
   minWidth: 0,
   padding: `16px ${SIDE}px 8px`,
-  borderRadius: 20,
+  borderRadius: 12,
   [theme.breakpoints.down('sm')]: { padding: '14px 16px 6px' },
 }));
 
-export const Empty = styled(Card)({ padding: SIDE, borderRadius: 20 });
+export const Empty = styled(Card)({ padding: SIDE, borderRadius: 12 });
 
 export const ModuleName = styled('h3')({ margin: 0 });
 

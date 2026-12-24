@@ -105,7 +105,7 @@
   align-items: center;
   min-height: 62px;
   padding: 8px 14px 8px 8px;
-  border-radius: 18px;
+  border-radius: 12px;
 }
 
 .lesson:has(a):hover {
@@ -124,7 +124,7 @@
   height: 44px;
   color: var(--teal);
   background: var(--gold-tint);
-  border-radius: 14px;
+  border-radius: 10px;
 }
 
 .kind svg {
@@ -178,7 +178,7 @@
     background: var(--glass);
     backdrop-filter: blur(22px) saturate(1.35);
     border: 1px solid var(--glass-edge);
-    border-radius: 32px;
+    border-radius: 16px;
   }
 
   .sheet h2 {

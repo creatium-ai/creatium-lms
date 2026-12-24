@@ -68,7 +68,7 @@ export const ModuleCard = styled(Card)(({ theme }) => ({
   display: 'grid',
   minWidth: 0,
   padding: '10px 16px 14px',
-  borderRadius: 20,
+  borderRadius: 12,
   overflow: 'visible',
   [M]: { padding: '14px 22px 10px' },
 }));
@@ -91,7 +91,7 @@ export const Head = styled('div')({
 export const Thumb = styled(SmallThumb)({
   width: 72,
   borderRadius: 12,
-  [M]: { width: 112, borderRadius: 14 },
+  [M]: { width: 112, borderRadius: 10 },
 });
 
 /**

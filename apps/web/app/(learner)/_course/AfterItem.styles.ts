@@ -38,7 +38,7 @@ export const Step = styled(ShellLink)(({ theme }) => ({
   color: TEAL,
   background: 'var(--step, #fffdf7)',
   border: GLASS_EDGE,
-  borderRadius: 99,
+  borderRadius: 10,
   '& svg': { flex: 'none' },
   '&:hover': { background: 'var(--step-hover, #fff)' },
   '&[data-main="true"]': {

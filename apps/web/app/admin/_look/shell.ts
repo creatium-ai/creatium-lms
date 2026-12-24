@@ -66,7 +66,7 @@ export const shellSkin: MakerSkin = {
     },
   }),
   rail: ({ maker }) => ({
-    borderRadius: 28,
+    borderRadius: 16,
     background: `linear-gradient(180deg, ${maker.additive.shell.rail.barTop}, ${maker.rail.bg} 45%, ${maker.additive.shell.rail.barBottom})`,
   }),
   // Where someone is shows once: a gold tile and a stronger word, and nothing behind them.
@@ -77,12 +77,12 @@ export const shellSkin: MakerSkin = {
     },
   }),
   navTile: ({ maker }) => ({
-    borderRadius: 12,
+    borderRadius: 10,
     width: 34,
     height: 34,
     [CURRENT]: { background: maker.rail.tileSelected, boxShadow: 'none', color: maker.rail.bg },
   }),
-  drawer: () => ({ borderRadius: '0 28px 28px 0' }),
+  drawer: () => ({ borderRadius: '0 16px 16px 0' }),
   topbar: ({ maker }) => ({
     '&[data-layout="phone"]': {
       background: `linear-gradient(${maker.surface.page} 72%, color-mix(in srgb, ${maker.surface.page} 0%, transparent))`,

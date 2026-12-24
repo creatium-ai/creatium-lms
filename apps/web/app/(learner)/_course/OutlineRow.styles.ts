@@ -17,7 +17,7 @@ const line = {
   width: '100%',
   minHeight: 48,
   padding: '8px 12px',
-  borderRadius: 16,
+  borderRadius: 12,
 };
 
 /** The name of a module, which opens and closes its list, and how many of its items are done. */

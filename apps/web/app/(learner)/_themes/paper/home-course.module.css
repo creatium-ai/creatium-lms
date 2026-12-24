@@ -80,12 +80,12 @@
 @media (width >= 700px) {
   .course {
     min-height: 236px;
-    border-radius: 28px;
+    border-radius: 16px;
   }
 
   .course > img,
   .picture {
-    border-radius: 0 27px 27px 0;
+    border-radius: 0 16px 16px 0;
   }
 
   .about {
@@ -146,7 +146,7 @@
     height: auto;
     min-height: 130px;
     object-position: 66% 34%;
-    border-radius: 27px 27px 0 0;
+    border-radius: 16px 16px 0 0;
     mask: linear-gradient(#000 70%, transparent);
   }
 

@@ -34,7 +34,7 @@
   white-space: nowrap;
   background: none;
   border: 0;
-  border-radius: 99px;
+  border-radius: 12px;
 }
 
 .ask:hover,
@@ -94,7 +94,7 @@
   color: var(--teal);
   background: none;
   border: 0;
-  border-radius: 99px;
+  border-radius: 8px;
 }
 
 .head a:hover,

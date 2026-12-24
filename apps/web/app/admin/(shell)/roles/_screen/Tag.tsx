@@ -13,7 +13,7 @@ export const Tag = styled('span')<{ 'data-tone'?: 'teal' }>(({ theme }) => ({
   minHeight: HEIGHT,
   padding: `0 ${PADDING}px`,
   border: `1px solid ${theme.maker.border.default}`,
-  borderRadius: theme.maker.corner.pill,
+  borderRadius: 8,
   background: theme.maker.surface.card,
   color: theme.maker.text.secondary,
   fontWeight: theme.typography.fontWeightMedium,

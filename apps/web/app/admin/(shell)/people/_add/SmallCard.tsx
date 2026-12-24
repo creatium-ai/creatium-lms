@@ -24,7 +24,7 @@ const Middle = styled(Card)(({ theme }) => ({
   minWidth: 0,
   margin: '0 auto',
   padding: '34px 36px 32px',
-  borderRadius: 28,
+  borderRadius: 16,
   [PHONE]: { padding: 0, border: 0, borderRadius: 0, background: 'none' },
 }));
 

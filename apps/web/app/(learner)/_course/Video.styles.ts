@@ -23,8 +23,8 @@ const fitsScreen = (gap: number) => ({
 
 /** The round corners of whatever the lesson is shown in. */
 export const frameCorner = (theme: Theme) => ({
-  borderRadius: 24,
-  [theme.breakpoints.up('md')]: { borderRadius: 32 },
+  borderRadius: 16,
+  [theme.breakpoints.up('md')]: { borderRadius: 16 },
 });
 
 /** The glass frame of a lesson that is not playing: its words and buttons stand in the middle. */

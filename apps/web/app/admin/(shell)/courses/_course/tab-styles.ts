@@ -51,7 +51,7 @@ export const Panel = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('md')]: { paddingTop: 22 },
   [theme.breakpoints.down('sm')]: {
     paddingTop: 16,
-    '& .MuiCard-root': { padding: '16px 18px', borderRadius: 20 },
+    '& .MuiCard-root': { padding: '16px 18px', borderRadius: 12 },
     '& .MuiCard-root h2': { fontSize: 16, lineHeight: 1.3 },
   },
 }));

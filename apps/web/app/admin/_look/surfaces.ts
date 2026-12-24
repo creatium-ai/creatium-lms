@@ -26,8 +26,8 @@ export const surfaceSkin: MakerSkin = {
   lozenge: ({ typography }) => ({
     ...typography.caption,
     height: 26,
-    padding: '0 12px',
-    borderRadius: 999,
+    padding: '0 10px',
+    borderRadius: 8,
     fontWeight: 500,
     lineHeight: 1,
     letterSpacing: 0,
@@ -38,7 +38,7 @@ export const surfaceSkin: MakerSkin = {
   notice: () => ({
     alignItems: 'center',
     padding: '16px 20px',
-    borderRadius: 20,
+    borderRadius: 12,
     '&::before': { display: 'none' },
   }),
   empty: () => ({ padding: '64px 20px' }),
@@ -46,7 +46,7 @@ export const surfaceSkin: MakerSkin = {
     width: 48,
     height: 48,
     marginBottom: 10,
-    borderRadius: 999,
+    borderRadius: 12,
     background: maker.scale.gold['100'],
     color: maker.scale.gold['800'],
   }),
@@ -58,7 +58,7 @@ export const surfaceSkin: MakerSkin = {
   dialog: ({ maker, breakpoints }) => ({
     padding: 32,
     gap: 24,
-    borderRadius: 28,
+    borderRadius: 16,
     '&[data-dividers]': { padding: 0, gap: 0 },
     [breakpoints.down('sm')]: {
       padding: `22px 20px max(20px, env(safe-area-inset-bottom))`,
@@ -72,7 +72,7 @@ export const surfaceSkin: MakerSkin = {
       '[data-phone] > &': {
         paddingTop: 34,
         '&[data-dividers]': { paddingTop: 0 },
-        borderRadius: '26px 26px 0 0',
+        borderRadius: '16px 16px 0 0',
         '&::before': {
           content: '""',
           position: 'absolute',
@@ -101,7 +101,7 @@ export const surfaceSkin: MakerSkin = {
       background: maker.surface.card,
     },
     [breakpoints.down('sm')]: {
-      '&& > *': { minHeight: 46, borderRadius: 999 },
+      '&& > *': { minHeight: 46, borderRadius: 12 },
       '[data-phone="full"] && > *': { flex: '1 1 0' },
     },
   }),

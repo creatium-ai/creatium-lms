@@ -40,7 +40,7 @@ export const Cover = styled(Card)(({ theme }) => ({
     aspectRatio: '1 / 1',
     objectFit: 'cover',
     objectPosition: '60% 50%',
-    borderRadius: 16,
+    borderRadius: 12,
   },
   '& > div': { padding: '0 8px 10px' },
   [theme.breakpoints.down('md')]: { display: 'none' },

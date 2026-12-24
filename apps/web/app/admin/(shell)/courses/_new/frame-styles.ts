@@ -173,7 +173,7 @@ export const Exit = styled('button')(({ theme }) => ({
   height: EXIT,
   padding: 0,
   border: `1px solid ${theme.maker.border.default}`,
-  borderRadius: 999,
+  borderRadius: 10,
   background: theme.maker.surface.card,
   color: theme.maker.scale.teal['700'],
   cursor: 'pointer',

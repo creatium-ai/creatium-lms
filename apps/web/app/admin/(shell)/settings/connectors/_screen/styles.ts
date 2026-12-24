@@ -35,7 +35,7 @@ export const Tile = styled('span')(({ theme }) => ({
   width: 52,
   height: 52,
   backgroundColor: theme.palette.common.white,
-  borderRadius: 16,
+  borderRadius: 12,
 }));
 
 export const Text = styled('div')({

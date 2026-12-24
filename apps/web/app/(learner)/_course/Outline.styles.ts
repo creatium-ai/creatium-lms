@@ -37,7 +37,7 @@ export const Column = styled('div')(({ theme }) => ({
   gridTemplateColumns: ONE_COLUMN,
   gap: theme.maker.space.md,
   minWidth: 0,
-  '& button': { borderRadius: 99 },
+  '& button': { borderRadius: 8 },
 }));
 
 /** On a phone the list stands on the page itself; from a tablet up it is a sheet of glass. */
@@ -51,7 +51,7 @@ export const Panel = styled('nav')(({ theme }) => ({
     background: 'var(--glass)',
     backdropFilter: 'blur(22px) saturate(1.35)',
     border: GLASS_EDGE,
-    borderRadius: 32,
+    borderRadius: 16,
   },
   // Beside the player it stays in view and scrolls by itself: a course can hold 200 items.
   [SIDE_BY_SIDE]: {
@@ -111,7 +111,7 @@ export const More = styled('button')(({ theme }) => ({
     cursor: 'pointer',
     background: 'none',
     border: 0,
-    borderRadius: 16,
+    borderRadius: 12,
     '&[aria-expanded="true"] svg': { rotate: '180deg' },
     '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: -2 },
   },

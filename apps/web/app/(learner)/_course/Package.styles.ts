@@ -18,7 +18,7 @@ export const Frame = styled('iframe')(({ theme }) => ({
   scrollMarginBlock: theme.maker.space.md,
   border: GLASS_EDGE,
   // Less round than a video: content may have its own buttons in the corners.
-  borderRadius: 20,
+  borderRadius: 12,
   // Content is made for a white page and seldom says so.
   background: theme.maker.scale.paper.white,
   colorScheme: 'light',
@@ -40,7 +40,7 @@ export const OverFrame = styled('div')(({ theme }) => ({
     margin: 0,
     paddingBlock: theme.maker.space.sm,
     paddingInline: theme.maker.space.md,
-    borderRadius: 99,
+    borderRadius: 8,
     background: theme.maker.surface.inset,
     color: theme.maker.text.primary,
   },
@@ -60,7 +60,7 @@ export const OpenLink = styled('a')(({ theme }) => ({
   alignItems: 'center',
   minHeight: 44,
   paddingInline: theme.maker.space.lg,
-  borderRadius: 99,
+  borderRadius: 10,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',
