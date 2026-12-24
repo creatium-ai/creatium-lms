@@ -148,7 +148,7 @@ describe('with sample data', () => {
     expect(screen.getByRole('button', { name: 'Closing deals', pressed: true })).toBeTruthy();
     const params = Promise.resolve({ courseId: 'sales-onboarding' });
     expect(await generateMetadata({ params, searchParams: NO_QUERY })).toEqual({
-      title: 'Sales onboarding · Open LMS',
+      title: 'Sales onboarding · Your LMS',
     });
   });
 
@@ -315,7 +315,7 @@ describe("the person's own skills and progress", () => {
     expect(screen.getByText('Level 2 of 5 · Target 4')).toBeTruthy();
     expect(screen.getByText('No courses here yet.')).toBeTruthy();
     const params = Promise.resolve({ skillId: SKILL_ID });
-    expect(await upskillTitle({ params })).toEqual({ title: 'Negotiation · Open LMS' });
+    expect(await upskillTitle({ params })).toEqual({ title: 'Negotiation · Your LMS' });
   });
 
   it('says so for a skill that is not in the profile', async () => {
@@ -346,7 +346,7 @@ describe("the person's own skills and progress", () => {
     await open(`/skills/${SKILL_ID}`, await upskill(SKILL_ID));
     expect(screen.getByText('We could not reach the server')).toBeTruthy();
     const params = Promise.resolve({ skillId: SKILL_ID });
-    expect(await upskillTitle({ params })).toEqual({ title: 'Skill · Open LMS' });
+    expect(await upskillTitle({ params })).toEqual({ title: 'Skill · Your LMS' });
   });
 });
 

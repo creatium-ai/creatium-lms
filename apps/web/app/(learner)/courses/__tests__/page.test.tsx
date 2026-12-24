@@ -101,6 +101,6 @@ describe('the My courses page', () => {
   });
 
   it('is named in the browser tab', async () => {
-    expect(await generateMetadata({})).toEqual({ title: 'My courses · Open LMS' });
+    expect(await generateMetadata({})).toEqual({ title: 'My courses · Your LMS' });
   });
 });

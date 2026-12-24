@@ -16,7 +16,7 @@ const COACH: Coach = {
   image: 'https://images.example.org/ada.png',
   href: 'https://coach.example.org/i/1',
 };
-const brand = { logo: 'Open LMS', picture: null, owner: 'Open LMS' };
+const brand = { logo: 'Your LMS', picture: null, owner: 'Your LMS' };
 
 function open(path: string, coach: Coach | null): void {
   navigation.pathname = path;

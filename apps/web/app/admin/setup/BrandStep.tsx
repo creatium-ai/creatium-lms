@@ -1,0 +1,148 @@
+'use client';
+
+import { TextField } from '@open-lms/maker-ui';
+import { useId, type JSX } from 'react';
+import { ChooseButton, useDrop } from '../(shell)/brand/_screen/PictureButtons';
+import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
+import { BookMark } from '../../_brand/BookMark';
+import { ChangePicture } from '../_brand/ChangePicture';
+import { ColorDots } from '../_brand/ColorDots';
+import * as B from './brand-styles';
+import { BRAND as C } from './copy';
+import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
+import * as S from './setup-styles';
+import { StepFrame, type StepBase } from './StepFrame';
+import type { NameDraft } from './useName';
+
+function Logo({ brand }: { brand: BrandDraft }): JSX.Element {
+  const own = brand.pictures.logo;
+  const take = (file: File) => brand.pick('logo', file);
+  const drop = useDrop(take);
+  const label = own ? C.changeLogo : C.upload;
+  return (
+    <div>
+      <S.Label>{C.logo}</S.Label>
+      <ChooseButton
+        label={label}
+        onFile={take}
+        render={(choose, reading) => (
+          <B.LogoBox
+            type="button"
+            aria-label={label}
+            disabled={brand.busy || reading}
+            onClick={choose}
+            {...drop}
+          >
+            {own ? (
+              <img src={own} alt="" />
+            ) : (
+              <span>
+                <BookMark size={28} />
+                {C.upload}
+              </span>
+            )}
+          </B.LogoBox>
+        )}
+      />
+    </div>
+  );
+}
+
+function Color({ brand }: { brand: BrandDraft }): JSX.Element {
+  const id = useId();
+  return (
+    <div>
+      <S.Label id={id}>{C.color}</S.Label>
+      <B.Colors>
+        <ColorDots
+          labelledBy={id}
+          value={brand.look.mainColor}
+          logo={brand.pictures.logo}
+          disabled={brand.busy}
+          onChange={brand.setColor}
+        />
+      </B.Colors>
+    </div>
+  );
+}
+
+function Name({ name, busy }: { name: NameDraft; busy: boolean }): JSX.Element {
+  return (
+    <TextField
+      ref={name.field}
+      size="lg"
+      label={C.name}
+      placeholder={C.nameExample}
+      name="organization"
+      autoComplete="organization"
+      value={name.typed}
+      readOnly={busy}
+      error={name.bad ? <span role="alert">{C.badName}</span> : undefined}
+      onChange={(event) => name.type(event.target.value)}
+    />
+  );
+}
+
+export interface BrandStepProps extends StepBase {
+  brand: BrandDraft;
+  /** Only an install that was never told the company's name asks for it here. */
+  name: NameDraft | null;
+  preview: Pick<LmsPreviewProps, 'company' | 'person' | 'firstName'>;
+  standard: string | null;
+}
+
+type PreviewProps = Pick<BrandStepProps, 'brand' | 'preview' | 'standard'> & { busy: boolean };
+
+/** The LMS as it is now, with one button to change its picture right there. */
+function Preview({ brand, preview, standard, busy }: PreviewProps): JSX.Element {
+  return (
+    <LmsPreview
+      {...preview}
+      logo={brand.pictures.logo}
+      look={brand.look}
+      picture={brand.pictures.background ?? standard}
+      corner={
+        <ChangePicture
+          label={C.changePicture}
+          of={C.ofPicture}
+          busy={busy}
+          onFile={(file) => brand.pick('background', file)}
+        />
+      }
+    />
+  );
+}
+
+/** The logo and the color, with the company's own LMS next to them as they change. */
+export function BrandStep(props: BrandStepProps): JSX.Element {
+  const { brand, name, preview, standard, onNext, ...frame } = props;
+  const busy = brand.busy || (name?.busy ?? false);
+  const save = async () => {
+    if ((name === null || (await name.save())) && (await brand.publish())) {
+      onNext();
+    }
+  };
+  const problem = name?.problem ?? (brand.message?.tone === 'failed' ? brand.message.text : null);
+  return (
+    <StepFrame
+      {...frame}
+      step="brand"
+      title={C.title}
+      lead={C.lead}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void save()}
+      side={
+        <S.Side>
+          <Preview {...{ brand, preview, standard, busy }} />
+        </S.Side>
+      }
+    >
+      <S.Gap>
+        {name ? <Name name={name} busy={busy} /> : null}
+        <Logo brand={brand} />
+        <Color brand={brand} />
+      </S.Gap>
+    </StepFrame>
+  );
+}

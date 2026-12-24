@@ -1,17 +1,19 @@
 import { CompanySlug } from '@open-lms/contracts';
 import type { ApiFailure } from '../_api/call';
-import { NOT_ACCEPTED } from '../invite/_ui/copy';
+import { NOT_ACCEPTED, PASSWORD_PROBLEMS } from '../invite/_ui/copy';
 
 export const ERROR = {
-  name: 'Enter a company name on one line.',
-  slug: `Use ${CompanySlug.minLength}–${CompanySlug.maxLength} characters with lowercase letters, numbers and single hyphens. Choose an address the site does not use.`,
+  name: 'Enter your company’s name.',
+  slug: `Use ${CompanySlug.minLength} to ${CompanySlug.maxLength} small letters, numbers or single hyphens.`,
   taken: 'This address is taken. Choose another one.',
-  email: 'Enter your work email.',
-  code: 'This code is incorrect or has expired. Try again or send a new code.',
+  email: 'Enter your work email. It has an @ in it.',
+  code: 'This code is not right. Check the email and type it again, or send a new code.',
+  old: 'That took too long. Press “Send a new code” and use the new one.',
+  short: PASSWORD_PROBLEMS.short,
   password: NOT_ACCEPTED,
-  full: 'This site cannot accept any more companies.',
-  wait: 'Too many requests. Wait a moment and try again.',
-  unavailable: 'We couldn’t complete that request. Please try again.',
+  full: 'No more companies can sign up here right now.',
+  wait: 'Too many tries. Wait a minute, then try again.',
+  unavailable: 'It did not work this time. Please try again.',
 };
 export type Problem = keyof typeof ERROR;
 

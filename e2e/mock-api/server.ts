@@ -7,8 +7,8 @@ import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath } from './brand.ts';
-import { answerCompany, isCompanyPath } from './company.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
+import { answerCompany, isCompanyPath } from './company.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
@@ -16,6 +16,7 @@ import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp } from './mcp.ts';
+import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
 import { answerOrgTree, isOrgTreePath } from './org-tree.ts';
@@ -46,6 +47,9 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
   ['/me/mcp-connection', answerMcp],
+  ['/me/password', answerMySignIn],
+  ['/me/sign-in', answerMySignIn],
+  ['/me/two-step', answerMySignIn],
   ['/admin/overview', answerOverview],
   ['/admin/setup', answerSetup],
   ['/progress/summary', answerSummary],

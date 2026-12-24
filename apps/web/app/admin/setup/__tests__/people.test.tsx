@@ -1,0 +1,154 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { invitePeopleAction } from '../../(shell)/people/_actions/invite-actions';
+import { finishSetup } from '../actions';
+import { button, DONE, followHistory, heading, openWizard, press } from './kit';
+
+vi.mock('../../_ui/double-tap', () => ({ DOUBLE_TAP_MS: 0 }));
+vi.mock('next/navigation', async () => (await import('./kit')).navigationMock);
+vi.mock('../actions', () => ({
+  saveSetup: vi.fn(),
+  finishSetup: vi.fn(),
+  addSampleAction: vi.fn(),
+}));
+vi.mock('../../(shell)/people/_actions/invite-actions', () => ({ invitePeopleAction: vi.fn() }));
+vi.mock('../../(shell)/brand/_screen/actions', () => ({}));
+
+const field = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Emails' });
+const list = () => screen.getByRole('list', { name: 'Emails' });
+const inList = () => [...list().children].map((one) => one.textContent);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  followHistory();
+  vi.mocked(finishSetup).mockResolvedValue({ kind: 'saved', setup: DONE });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+it('makes a chip of each address typed or pasted, once', async () => {
+  openWizard('people');
+  const user = userEvent.setup();
+  await user.type(field(), 'jo@example.org{Enter}kim@example.org,');
+  expect(inList()).toEqual(['jo@example.org', 'kim@example.org']);
+  await user.click(field());
+  await user.paste('jo@example.org; lee@example.org\nnot-one');
+  expect(inList()).toEqual(['jo@example.org', 'kim@example.org', 'lee@example.org', 'not-one']);
+  expect(screen.getByRole('status').textContent).toContain('not-one is not an email address');
+  await user.click(button('Remove kim@example.org'));
+  expect(document.activeElement).toBe(field());
+  await user.keyboard('{Backspace}');
+  expect(inList()).toEqual(['jo@example.org', 'lee@example.org']);
+});
+
+it('says how to add several, until the first one is there', async () => {
+  openWizard('people');
+  expect(field().placeholder).toBe('noah@company.com, priya@company.com');
+  const hint = screen.getByText('Separate emails with commas.');
+  expect(field().getAttribute('aria-describedby')).toBe(hint.id);
+  await userEvent.type(field(), 'jo@example.org,');
+  expect(field().placeholder).toBe('');
+});
+
+it.each([',', ' ', ';', '{Enter}'])('ends an address at %j', async (end) => {
+  openWizard('people');
+  await userEvent.type(field(), `jo@example.org${end}kim`);
+  expect(inList()).toEqual(['jo@example.org']);
+  expect(field().value).toBe('kim');
+});
+
+it.each([',', ' ', ';'])('ends an address at %j from a keyboard that names no key', (end) => {
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: `jo@example.org${end}` } });
+  expect(inList()).toEqual(['jo@example.org']);
+  expect(field().value).toBe('');
+});
+
+it('takes a pasted column of a spreadsheet, and the last address when the box is left', async () => {
+  openWizard('people');
+  const user = userEvent.setup();
+  await user.click(field());
+  await user.paste('jo@example.org\r\nkim@example.org\r\nlee@example.org\r\n');
+  expect(inList()).toEqual(['jo@example.org', 'kim@example.org', 'lee@example.org']);
+  await user.type(field(), 'ana@example.org');
+  await user.tab();
+  expect(inList()).toHaveLength(4);
+});
+
+it('names a wrong address under the box, once, until it is gone', async () => {
+  openWizard('people');
+  const said = 'nobody is not an email address. Remove it or type it again.';
+  await userEvent.type(field(), 'nobody,');
+  const line = document.getElementById(field().getAttribute('aria-describedby') ?? '');
+  expect(line?.textContent).toBe(said);
+  press('Send invites');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(said));
+  expect(line?.textContent).toBe('Separate emails with commas.');
+  await userEvent.click(button('Remove nobody'));
+  expect(screen.getByRole('alert').textContent).toBe('');
+});
+
+it('sends what is typed too, then finishes setup', async () => {
+  vi.mocked(invitePeopleAction).mockResolvedValue({
+    kind: 'sent',
+    makesAccounts: true,
+    results: [{ email: 'jo@example.org', outcome: 'invited', mail: 'sent' }],
+  });
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  await waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
+  expect(invitePeopleAction).toHaveBeenCalledExactlyOnceWith({
+    emails: ['jo@example.org'],
+    role: null,
+    unitId: null,
+  });
+});
+
+it.each([
+  ['', /email/i],
+  ['nobody', /nobody is not an email address/],
+])('sends nothing for %j and says why', async (typed, words) => {
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: typed } });
+  press('Send invites');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(words));
+  expect(invitePeopleAction).not.toHaveBeenCalled();
+  expect(finishSetup).not.toHaveBeenCalled();
+});
+
+it('keeps the addresses when they could not be sent', async () => {
+  vi.mocked(invitePeopleAction).mockRejectedValueOnce(new Error('private'));
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+  expect(screen.getByRole('alert').textContent).not.toContain('private');
+  expect(inList()).toEqual(['jo@example.org']);
+});
+
+it('shows the links to pass on before going further, and invites nobody twice', async () => {
+  const link = 'https://learn.example.org/invite/1';
+  vi.mocked(invitePeopleAction).mockResolvedValue({
+    kind: 'sent',
+    makesAccounts: true,
+    results: [{ email: 'jo@example.org', outcome: 'invited', mail: 'not_configured', link }],
+  });
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  await waitFor(() => expect(button('Continue')).toBeTruthy());
+  expect(heading().textContent).toBe('Invite your team');
+  expect(finishSetup).not.toHaveBeenCalled();
+  press('Continue');
+  await waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
+  expect(invitePeopleAction).toHaveBeenCalledOnce();
+});
+
+it('tells the admin that links are to be copied where no mail goes out', () => {
+  openWizard('people', { mailReady: false });
+  expect(screen.getByText('You get a link to copy for each person.')).toBeTruthy();
+});

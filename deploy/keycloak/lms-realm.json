@@ -1,6 +1,6 @@
 {
   "realm": "lms",
-  "displayName": "Open LMS",
+  "displayName": "Your LMS",
   "loginTheme": "open-lms",
   "emailTheme": "open-lms",
   "enabled": true,

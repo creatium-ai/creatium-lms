@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { watchSignIn } from '../../invite/_ui/__tests__/create-password-kit';
-import { sendCode } from '../actions';
+import { checkCode, sendCode } from '../actions';
 import Missing from '../not-found';
 import StartPage, { generateMetadata } from '../page';
 import { slugFromName } from '../slug';
@@ -19,6 +19,7 @@ vi.mock('next/headers', () => ({
 
 const API = 'https://api.example.org/company-sign-up';
 const ID = '9d2e15bd-bb7b-45af-a10a-e53458983a3d';
+const PROOF = ['p', 'A'.repeat(42)].join('');
 const SECOND = '568ad34b-36ec-46d2-a357-22e2da62009b';
 const EMAIL = 'ria@example.org';
 const TYPED = ['Cloud', 'Grove', '47'].join(' ');
@@ -30,7 +31,10 @@ const click = (name: string) => userEvent.click(screen.getByRole('button', { nam
 const fail = (status: number, code: string, path?: string) =>
   Response.json({ error: { code, details: path ? [{ path }] : [] } }, { status });
 
+let passwordRequired = false;
+
 beforeEach(() => {
+  passwordRequired = false;
   vi.stubEnv('COMPANY_ADDRESSES', 'true');
   vi.stubEnv('COMPANY_SIGN_UP', 'true');
   vi.stubEnv('LMS_WEB_URL', 'https://learn.example.org');
@@ -39,10 +43,13 @@ beforeEach(() => {
   send.mockImplementation(async (url, options) => {
     if (url === API) {
       return Response.json(
-        options?.method === 'POST' ? { id: ID } : { enabled: true, passwordRequired: true },
+        options?.method === 'POST' ? { id: ID } : { enabled: true, passwordRequired },
       );
     }
-    if (url === API + '/confirm') {
+    if (url === `${API}/check`) {
+      return Response.json({ proof: PROOF });
+    }
+    if (url === `${API}/confirm`) {
       return Response.json({ ok: true });
     }
     const slug = new URL(String(url)).searchParams.get('slug');
@@ -56,22 +63,31 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+const title = () => screen.getByRole('heading', { level: 1 });
+const alert = async (words: RegExp) =>
+  waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(words));
+
 async function details() {
   renderInTheme(await StartPage());
   type('Company name', 'River Mill');
   type('Work email', EMAIL);
-  type('Password', TYPED);
-  await waitFor(() => expect(field('Company address').value).toBe('river-mill-2'));
+  await screen.findByText('learn.example.org/river-mill-2');
 }
 
-async function verify() {
+async function toCode() {
   await details();
-  await click('Send code');
-  await screen.findByLabelText('6-digit code');
-  type('6-digit code', '012345');
+  await click('Continue');
+  await screen.findByLabelText('Code');
+}
+
+async function toPassword() {
+  await toCode();
+  type('Code', '012345');
+  await screen.findByLabelText('New password');
 }
 
 const posts = () => send.mock.calls.filter(([, options]) => options?.method === 'POST');
+const paths = () => posts().map(([url]) => String(url).slice(API.length));
 const bodies = () => posts().map(([, options]) => JSON.parse(String(options?.body)));
 
 describe('a company starting on its own', () => {
@@ -99,127 +115,55 @@ describe('a company starting on its own', () => {
     send.mockRejectedValueOnce(new Error('unavailable'));
     renderInTheme(await StartPage());
     expect(screen.getByRole('main').textContent).toContain('Try again');
-    expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(screen.queryByLabelText('Company name')).toBeNull();
   });
 
-  it('never forwards an extra password or code in the first action', async () => {
+  it('never forwards an extra password or code in the first two actions', async () => {
     const request = { name: 'Grove', slug: 'grove', email: EMAIL };
     expect((await sendCode({ ...request, password: TYPED })).ok).toBe(false);
     expect((await sendCode({ ...request, code: '123456' })).ok).toBe(false);
+    expect((await checkCode({ id: ID, code: '123456', password: TYPED })).ok).toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['companies', /cannot accept any more companies/i],
-    ['another', /try again/i],
-    [undefined, /try again/i],
-  ] as const)(
-    'identifies a company cap only when the conflict names it (%s)',
-    async (path, expected) => {
-      await verify();
-      send.mockResolvedValueOnce(fail(409, 'conflict', path));
-      await click('Create company');
-      expect(screen.getByRole('alert').textContent).toMatch(expected);
-      expect(field('6-digit code').value).toBe('012345');
-    },
-  );
-
-  it('announces an alternative to an edited, reserved address without moving focus', async () => {
-    renderInTheme(await StartPage());
-    const user = userEvent.setup();
-    await user.type(field('Company name'), 'River Grove');
-    expect(document.activeElement).toBe(field('Company name'));
-    const address = field('Company address');
-    await user.clear(address);
-    await user.type(address, 'start');
-    const alternative = await screen.findByRole('button', { name: 'Use start-2' });
-    expect(document.activeElement).toBe(address);
-    expect(address.value).toBe('start');
-    expect(screen.getByRole('status').textContent).toContain('start-2');
-    expect(send.mock.calls.at(-1)?.[0]).toBe(API + '/address?slug=start-2');
-    await user.click(alternative);
-    expect(document.activeElement).toBe(address);
-    expect(address.value).toBe('start-2');
-    expect(screen.getByRole('status').textContent).toBe('');
-  });
-
-  it('returns to the same details when the address is taken during confirmation', async () => {
-    await verify();
-    send.mockResolvedValueOnce(fail(409, 'conflict', 'body.slug'));
-    send.mockResolvedValueOnce(Response.json({ slug: 'river-mill-3' }));
-    await click('Create company');
-    expect(field('Company address').getAttribute('aria-invalid')).toBe('true');
-    const alternative = await screen.findByRole('button', { name: 'Use river-mill-3' });
-    expect(screen.getAllByText(/This address is taken/)).toHaveLength(1);
-    await userEvent.click(alternative);
-    expect(field('Company address').value).toBe('river-mill-3');
-    expect(field('Company address').getAttribute('aria-invalid')).toBeNull();
-    expect(field('Password').value).toBe(TYPED);
-    await click('Send code');
-    expect(bodies().at(-1)).toEqual({ name: 'River Mill', email: EMAIL, slug: 'river-mill-3' });
-  });
-
-  it('makes an editable, available address and keeps a deliberate edit across name changes', async () => {
+  it('asks for two things, and reads each new screen from its heading', async () => {
     await details();
-    expect(screen.getByText('https://learn.example.org/river-mill-2')).toBeTruthy();
-    type('Company address', 'north-shore');
-    type('Company name', 'River Mill East');
-    expect(field('Company address').value).toBe('north-shore');
-    await click('Send code');
-    expect(bodies()).toEqual([{ name: 'River Mill East', email: EMAIL, slug: 'north-shore' }]);
+    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(title().textContent).toBe('Start free');
+    expect(title()).not.toBe(document.activeElement);
+    await click('Continue');
+    await waitFor(() => expect(title().textContent).toBe('Check your email'));
+    expect(title()).toBe(document.activeElement);
+    expect(screen.getByText(EMAIL)).toBeTruthy();
+    expect(field('Code').autocomplete).toBe('one-time-code');
+    expect(bodies()).toEqual([{ name: 'River Mill', email: EMAIL, slug: 'river-mill-2' }]);
   });
 
-  it('posts the pass from confirmation with the email and admin destination', async () => {
+  it('sends a pasted code by itself, and takes a password as an extra', async () => {
     const signIn = watchSignIn();
     try {
-      await verify();
+      await toCode();
+      type('Code', ' 012 345 ');
+      await screen.findByLabelText('New password');
+      expect(title()).toBe(document.activeElement);
+      expect(bodies().at(-1)).toEqual({ id: ID, code: '012345' });
+      expect(screen.getByText('Optional. An email code works too.')).toBeTruthy();
+      expect(screen.queryByText(/authenticator|two-step/i)).toBeNull();
+      type('New password', TYPED);
       const signInPass = ['YWRh', '1900000000', 'A'.repeat(22), 'B'.repeat(42) + 'A'].join('.');
       send.mockResolvedValueOnce(Response.json({ ok: true, signInPass }));
-      await click('Create company');
-      await waitFor(() =>
-        expect(signIn.asked).toEqual([
-          {
-            action: '/auth/sign-in',
-            method: 'post',
-            fields: { returnTo: '/admin', email: EMAIL, signInPass },
-          },
-        ]),
-      );
-      expect(window.localStorage.length).toBe(0);
-      expect(window.sessionStorage.length).toBe(0);
-      expect(document.cookie).not.toContain(signInPass);
-    } finally {
-      signIn.stop();
-    }
-  });
-
-  it('resends without the password and posts only the email and destination without a pass', async () => {
-    const signIn = watchSignIn();
-    try {
-      await verify();
-      expect(screen.queryByLabelText('Password')).toBeNull();
-      expect(JSON.stringify(send.mock.calls)).not.toContain(TYPED);
-      send.mockResolvedValueOnce(Response.json({ id: SECOND }));
-      await click('Send a new code');
-      expect(field('6-digit code').value).toBe('');
-      expect(bodies()).toEqual(
-        Array(2).fill({ name: 'River Mill', email: EMAIL, slug: 'river-mill-2' }),
-      );
-      type('6-digit code', '000731');
-      await click('Create company');
-      await waitFor(() =>
-        expect(signIn.asked).toEqual([
-          {
-            action: '/auth/sign-in',
-            method: 'post',
-            fields: { returnTo: '/admin', email: EMAIL },
-          },
-        ]),
-      );
-      expect(bodies().at(-1)).toEqual({ id: SECOND, code: '000731', password: TYPED });
-      expect(document.body.innerHTML).not.toContain(TYPED);
-      expect(window.localStorage.length).toBe(0);
-      expect(window.sessionStorage.length).toBe(0);
+      await click('Save password');
+      await waitFor(() => expect(signIn.asked).toHaveLength(1));
+      expect(signIn.asked[0]).toEqual({
+        action: '/auth/sign-in',
+        method: 'post',
+        fields: { returnTo: '/admin', email: EMAIL, signInPass },
+      });
+      expect(bodies().at(-1)).toEqual({ id: ID, proof: PROOF, password: TYPED });
+      const kept = document.body.innerHTML + document.cookie + location.href;
+      expect(kept).not.toContain(TYPED);
+      expect(kept).not.toContain(PROOF);
+      expect(localStorage.length + sessionStorage.length).toBe(0);
       for (const [, options] of posts()) {
         const headers = new Headers(options?.headers);
         expect(headers.get('x-forwarded-for')).toBe('203.0.113.8');
@@ -231,61 +175,129 @@ describe('a company starting on its own', () => {
     }
   });
 
-  it('lets the person change their email and request a code for the corrected address', async () => {
-    await verify();
-    await click('Change email');
-    expect(document.activeElement).toBe(field('Work email'));
-    type('Work email', 'jo@example.org');
-    await click('Send code');
-    expect(field('6-digit code').value).toBe('');
-    expect(bodies().at(-1)).toEqual({
-      name: 'River Mill',
-      email: 'jo@example.org',
-      slug: 'river-mill-2',
-    });
-  });
-
-  it('keeps the code step open after a wrong or expired code and a service outage', async () => {
-    await verify();
-    send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.code'));
-    await click('Create company');
-    expect(field('6-digit code').getAttribute('aria-invalid')).toBe('true');
-    type('6-digit code', '712301');
-    send.mockResolvedValueOnce(fail(503, 'auth_unavailable'));
-    await click('Create company');
-    expect(screen.getByRole('alert').textContent).toMatch(/try again/i);
-    expect(field('6-digit code').value).toBe('712301');
-    expect(bodies().at(-1)).toEqual({ id: ID, code: '712301', password: TYPED });
-  });
-
-  it('keeps a place to try again without a new code until the password is accepted', async () => {
+  it('makes the company with no password when it is skipped', async () => {
     const signIn = watchSignIn();
     try {
-      await verify();
-      send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.password'));
-      await click('Create company');
-      type('Password', TYPED + '!');
-      await click('Create company');
+      await toPassword();
+      type('New password', TYPED);
+      await click('Skip for now');
       await waitFor(() => expect(signIn.asked).toHaveLength(1));
-      expect(bodies().at(-1)).toEqual({ id: ID, code: '012345', password: TYPED + '!' });
-      expect(posts().map(([url]) => url)).toEqual([API, API + '/confirm', API + '/confirm']);
+      expect(signIn.asked[0]?.fields).toEqual({ returnTo: '/admin', email: EMAIL });
+      expect(bodies().at(-1)).toEqual({ id: ID, proof: PROOF });
     } finally {
       signIn.stop();
     }
   });
 
-  it('offers a replacement password without requesting another code', async () => {
-    await verify();
-    send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.password'));
-    await click('Create company');
-    expect(document.activeElement).toBe(field('Password'));
-    expect(field('6-digit code').value).toBe('012345');
-    type('Password', TYPED + '!');
+  it('cannot be skipped where nobody could sign in with a code', async () => {
+    passwordRequired = true;
+    await toPassword();
+    expect(screen.queryByRole('button', { name: 'Skip for now' })).toBeNull();
+    expect(screen.queryByText(/optional/i)).toBeNull();
+  });
+
+  it('says what to do with a short password without sending it', async () => {
+    await toPassword();
+    type('New password', 'short');
+    await click('Save password');
+    await alert(/./);
+    expect(field('New password')).toBe(document.activeElement);
+    expect(paths()).toEqual(['', '/check']);
+  });
+
+  it('keeps the wrong code in view, and clears it once a new one is sent', async () => {
+    await toCode();
+    send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.code'));
+    type('Code', '999999');
+    await alert(/not right/);
+    expect(field('Code')).toBe(document.activeElement);
+    expect(field('Code').getAttribute('aria-invalid')).toBe('true');
+    send.mockResolvedValueOnce(Response.json({ id: SECOND }));
+    await click('Send a new code');
+    await waitFor(() => expect(screen.getByText('A new code is on its way.')).toBeTruthy());
+    expect(field('Code').value).toBe('');
+    type('Code', '000731');
+    await screen.findByLabelText('New password');
+    expect(bodies().at(-1)).toEqual({ id: SECOND, code: '000731' });
+  });
+
+  it('asks for a new code when the last step took too long', async () => {
+    await toPassword();
+    send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.proof'));
+    await click('Skip for now');
+    await alert(/took too long/);
+    expect(title().textContent).toBe('Check your email');
+  });
+
+  it('shows an example in every empty field, beside its label', async () => {
+    renderInTheme(await StartPage());
+    expect(field('Company name').placeholder).toBe('Your company');
+    expect(field('Work email').placeholder).toBe('you@company.com');
+    cleanup();
+    await toPassword();
+    expect(field('New password').placeholder).toBe('Create a password');
+  });
+
+  it.each([
+    ['the address in the text', () => click(`Use another email, ${EMAIL}`)],
+    ["the browser's Back", async () => void fireEvent.popState(window)],
+  ])('goes back for another email with %s and sends the code there', async (_name, goBack) => {
+    await toCode();
+    await goBack();
+    expect(title()).toBe(document.activeElement);
+    type('Work email', 'jo@example.org');
+    await click('Continue');
+    await screen.findByLabelText('Code');
+    expect(bodies().at(-1)).toMatchObject({ email: 'jo@example.org', slug: 'river-mill-2' });
+  });
+
+  it.each([
+    ['companies', /No more companies/],
+    ['another', /try again/i],
+    [undefined, /try again/i],
+  ] as const)('names a company cap only when the conflict does (%s)', async (path, expected) => {
+    await toPassword();
+    type('New password', TYPED);
+    send.mockResolvedValueOnce(fail(409, 'conflict', path));
+    await click('Save password');
+    await alert(expected);
+    expect(field('New password').value).toBe(TYPED);
+  });
+
+  it('opens the address field when asked, and offers a free one', async () => {
+    await details();
+    await click('Change the address');
+    const address = field('Company address');
+    expect(address).toBe(document.activeElement);
+    fireEvent.change(address, { target: { value: 'start' } });
+    await click((await screen.findByRole('button', { name: 'Use start-2' })).textContent ?? '');
+    expect(address.value).toBe('start-2');
+    expect(address).toBe(document.activeElement);
+    type('Company name', 'River Mill East');
+    await click('Continue');
+    expect(bodies()).toEqual([{ name: 'River Mill East', email: EMAIL, slug: 'start-2' }]);
+  });
+
+  it('returns to the details when the address was taken meanwhile', async () => {
+    await toPassword();
+    send.mockResolvedValueOnce(fail(409, 'conflict', 'body.slug'));
+    send.mockResolvedValueOnce(Response.json({ slug: 'river-mill-3' }));
+    await click('Skip for now');
+    await alert(/taken/);
+    expect(field('Company address').getAttribute('aria-invalid')).toBe('true');
+    await userEvent.click(await screen.findByRole('button', { name: 'Use river-mill-3' }));
+    expect(field('Company address').getAttribute('aria-invalid')).toBeNull();
+    expect(field('Company name').value).toBe('River Mill');
+  });
+
+  it('says when to wait and when to try again', async () => {
+    await details();
     send.mockResolvedValueOnce(fail(429, 'too_many_requests'));
-    await click('Create company');
-    expect(screen.getByRole('alert').textContent).toMatch(/wait/i);
-    expect(bodies().at(-1)).toEqual({ id: ID, code: '012345', password: TYPED + '!' });
-    expect(posts().map(([url]) => url)).toEqual([API, API + '/confirm', API + '/confirm']);
+    await click('Continue');
+    await alert(/wait a minute/i);
+    send.mockRejectedValueOnce(new Error('private'));
+    await click('Continue');
+    await alert(/did not work this time/i);
   });
 });
 

@@ -291,6 +291,20 @@ function create({ state, body }: Call): Answer {
   return ok(course, CREATED);
 }
 
+const SAMPLE_TITLE = 'A short welcome';
+
+/** One sample course, however often it is asked for. */
+function addSample(call: Call): Answer {
+  const known = call.state.courses.find(({ title }) => title === SAMPLE_TITLE);
+  if (known) {
+    return ok(counted(call.token, known));
+  }
+  const url = 'http://localhost/entry/sample.html';
+  const content = { kind: 'link', url, completionRule: 'on_open' } as const;
+  const made = create({ ...call, body: { title: SAMPLE_TITLE, content } });
+  return ok({ ...Object.assign(made.body as Course, { published: true }) });
+}
+
 const SECTION = 4;
 
 /** Every category by name with its first courses; those without one last. */
@@ -362,6 +376,7 @@ const ROUTES: readonly Route[] = [
       ),
   },
   { method: 'POST', pattern: at('/courses'), access: MANAGE, run: create },
+  { method: 'POST', pattern: at('/courses/sample'), access: MANAGE, run: addSample },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'GET',

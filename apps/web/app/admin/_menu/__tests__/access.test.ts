@@ -22,6 +22,8 @@ const ALL = [
   'analytics',
   'roles',
   'brand',
+  'account',
+  'general',
   'connectors',
   'mcp',
   'outside-tools',
@@ -36,16 +38,17 @@ describe('the menu each role sees', () => {
     expect(keys(menuFor(person(role)))).toEqual(ALL);
   });
 
-  it('shows an author home, courses and the library', () => {
-    expect(keys(menuFor(person('author')))).toEqual(['overview', 'courses', 'library']);
+  it('shows an author home, courses, the library and their own account', () => {
+    expect(keys(menuFor(person('author')))).toEqual(['overview', 'courses', 'library', 'account']);
   });
 
-  it('shows a manager home, people, the organisation tree and analytics', () => {
+  it('shows a manager home, people, the organisation tree, analytics and their own account', () => {
     expect(keys(menuFor(person('manager')))).toEqual([
       'overview',
       'people',
       'organisation',
       'analytics',
+      'account',
     ]);
   });
 
@@ -55,6 +58,7 @@ describe('the menu each role sees', () => {
       'people',
       'organisation',
       'analytics',
+      'account',
       'audit',
     ]);
   });
@@ -67,6 +71,7 @@ describe('the menu each role sees', () => {
       'people',
       'organisation',
       'analytics',
+      'account',
     ]);
   });
 
@@ -81,7 +86,7 @@ describe('the menu each role sees', () => {
 
   it('goes by permissions, not by role names', () => {
     const renamed: Access = { roles: ['it_admin'], permissions: ['audit.read'] };
-    expect(keys(menuFor(renamed))).toEqual(['overview', 'audit']);
+    expect(keys(menuFor(renamed))).toEqual(['overview', 'account', 'audit']);
   });
 });
 
@@ -169,8 +174,14 @@ describe('a manager over one unit only', () => {
     expect(hasAdminAccess(unitManager)).toBe(true);
   });
 
-  it('sees the overview, their people, the organisation tree and analytics, and nothing else', () => {
-    expect(keys(menuFor(unitManager))).toEqual(['overview', 'people', 'organisation', 'analytics']);
+  it('sees the overview, their people, the organisation tree and analytics, and their own account', () => {
+    expect(keys(menuFor(unitManager))).toEqual([
+      'overview',
+      'people',
+      'organisation',
+      'analytics',
+      'account',
+    ]);
   });
 
   it('can open the people list, which the API limits to their teams', () => {
@@ -203,21 +214,18 @@ describe('where the Settings address leads', () => {
 
   // Who types the address, and the first Settings page they may open (null: none).
   it.each<[string, Access, string | null]>([
-    ['an IT admin', person('it_admin'), '/admin/settings/connectors'],
-    ['an admin', person('admin'), '/admin/settings/connectors'],
-    ['an auditor', person('auditor'), '/admin/settings/audit-log'],
-    ['a manager', person('manager'), null],
-    ['a creator', person('author'), null],
+    ['an IT admin', person('it_admin'), '/admin/settings/account'],
+    ['an auditor', person('auditor'), '/admin/settings/account'],
+    ['a manager', person('manager'), '/admin/settings/account'],
+    ['a creator', person('author'), '/admin/settings/account'],
     ['a learner', LEARNER, null],
-    ['someone who may only set up the platform', only('platform.manage'), '/admin/settings/mcp'],
-    ['someone who may only manage roles', only('roles.manage'), '/admin/settings/sign-in'],
-    ['someone who may only read the audit log', only('audit.read'), '/admin/settings/audit-log'],
+    ['someone who may only read the audit log', only('audit.read'), '/admin/settings/account'],
   ])('%s', (_who, access, path) => {
     expect(sectionPathFor(access, 'settings')).toBe(path);
   });
 
-  it('counts a role held over one unit for nothing', () => {
+  it('is their own account for someone with a role over one unit only', () => {
     const overUnit: Access = { ...LEARNER, unitRoles: [{ permissions: ['people.read'] }] };
-    expect(sectionPathFor(overUnit, 'settings')).toBeNull();
+    expect(sectionPathFor(overUnit, 'settings')).toBe('/admin/settings/account');
   });
 });

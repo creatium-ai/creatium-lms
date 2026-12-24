@@ -28,7 +28,7 @@ const TYPED = {
   'Work email': 'ada@example.test',
   Password: 'correct horse battery',
 };
-const BRAND = { name: 'Open LMS', picture: null };
+const BRAND = { name: 'Your LMS', picture: null };
 const submitted = vi.fn();
 
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label, { exact: false });

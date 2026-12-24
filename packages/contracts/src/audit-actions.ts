@@ -83,6 +83,7 @@ export const AUDIT_ACTIONS = [
   'mcp.settings_updated',
   'context_policy.updated',
   'organisation.setup_completed',
+  'organisation.renamed',
   'organisation.closed',
   'organisation.reopened',
   'ai_provider.saved',

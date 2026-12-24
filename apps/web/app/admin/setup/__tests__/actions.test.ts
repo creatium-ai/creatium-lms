@@ -4,12 +4,14 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { personWith, signedInAs } from '../../../../test/me';
 import type { ApiFailure } from '../../../_api/admin-call';
 import { loadMe } from '../../../_api/me';
-import { putSetup } from '../../../_api/setup';
-import { saveSetup } from '../actions';
+import { addSample } from '../../../_api/courses';
+import { fetchSetup, putSetup } from '../../../_api/setup';
+import { addSampleAction, finishSetup, saveSetup } from '../actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_api/setup', () => ({ putSetup: vi.fn() }));
+vi.mock('../../../_api/courses', () => ({ addSample: vi.fn() }));
+vi.mock('../../../_api/setup', () => ({ fetchSetup: vi.fn(), putSetup: vi.fn() }));
 
 const { organisationId } = personWith();
 const input = {
@@ -50,7 +52,12 @@ it.each(['  ', 'a'.repeat(81), 'school\t', '\ud800'])(
 );
 
 it('sends the trimmed name and original version, then refreshes setup and home', async () => {
-  const setup = { ...input, version: 8, completedAt: '2026-12-22T10:00:00Z' };
+  const setup = {
+    ...input,
+    version: 8,
+    completedAt: '2026-12-22T10:00:00Z',
+    slug: null,
+  };
   vi.mocked(putSetup).mockResolvedValue({ ok: true, data: setup });
   expect(await saveSetup(organisationId, { ...input, name: ' North School ' })).toEqual({
     kind: 'saved',
@@ -76,11 +83,54 @@ it.each<[ApiFailure, string]>([
   expect(revalidatePath).not.toHaveBeenCalled();
 });
 
-it.each([
-  { ...input, completedAt: null },
-  { ...input, completedAt: '2026-12-22T10:00:00Z', choices: null },
-])('keeps the draft if a successful PUT does not confirm completion (%j)', async (data) => {
+it('says it failed if a successful PUT does not confirm completion', async () => {
+  const data = { ...input, completedAt: null, slug: null };
   vi.mocked(putSetup).mockResolvedValue({ ok: true, data });
   expect(await saveSetup(organisationId, input)).toEqual({ kind: 'failed' });
   expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+it('renames without finishing, and refreshes the settings page', async () => {
+  const setup = { name: 'West School', choices: null, version: 0 };
+  const data = { ...setup, completedAt: null, slug: null };
+  vi.mocked(putSetup).mockResolvedValue({ ok: true, data });
+  const body = { name: 'West School', version: 0, finish: false };
+  expect(await saveSetup(organisationId, body)).toEqual({ kind: 'saved', setup: data });
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/settings/general');
+});
+
+const OPEN = {
+  name: 'North School',
+  choices: null,
+  version: 2,
+  completedAt: null,
+  slug: null,
+};
+const FINISHED = { ...OPEN, version: 3, completedAt: '2026-12-22T10:00:00Z' };
+
+it('finishes with the newest name, and asks nothing when someone else saved just then', async () => {
+  vi.mocked(fetchSetup)
+    .mockResolvedValueOnce({ ok: true, data: OPEN })
+    .mockResolvedValueOnce({ ok: true, data: { ...OPEN, name: 'West', version: 3 } });
+  vi.mocked(putSetup)
+    .mockResolvedValueOnce({ ok: false, kind: 'conflict' })
+    .mockResolvedValueOnce({ ok: true, data: FINISHED });
+  expect(await finishSetup(organisationId)).toEqual({ kind: 'saved', setup: FINISHED });
+  expect(putSetup).toHaveBeenLastCalledWith({ name: 'West', version: 3 });
+});
+
+it('leaves a finished setup alone, and refuses another company', async () => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FINISHED });
+  expect(await finishSetup(organisationId)).toEqual({ kind: 'saved', setup: FINISHED });
+  expect(await finishSetup('different')).toEqual({ kind: 'refused' });
+  expect(putSetup).not.toHaveBeenCalled();
+});
+
+it('shows the sample course in the list once it is there', async () => {
+  vi.mocked(addSample).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
+  expect(await addSampleAction()).toBeNull();
+  expect(revalidatePath).not.toHaveBeenCalled();
+  vi.mocked(addSample).mockResolvedValueOnce({ ok: true, data: { id: 'course-1' } as never });
+  expect(await addSampleAction()).toBe('course-1');
+  expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
 });

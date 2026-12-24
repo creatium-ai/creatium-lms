@@ -147,6 +147,8 @@ services:
       S3_ANONYMOUS: 'true'
       # Largest uploaded video in bytes. Empty means 20 GiB.
       VIDEO_MAX_BYTES: ${VIDEO_MAX_BYTES:-}
+      # Your own sample courses. The file also has to be mounted here (docs/deploy.md).
+      LMS_SAMPLE_COURSE_FILE: ${LMS_SAMPLE_COURSE_FILE:-}
       # Course packages play from a host name of their own: here the same port by another name.
       # With a real LMS_WEB_URL this must be set too, or SCORM courses stay off (docs/deploy.md).
       SCORM_CONTENT_ORIGIN: ${SCORM_CONTENT_ORIGIN:-http://127.0.0.1:4000}

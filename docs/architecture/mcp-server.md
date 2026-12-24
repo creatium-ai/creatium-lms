@@ -262,7 +262,7 @@ not host a sign-in page, accept passwords or issue tokens.
 3. Route the MCP endpoint and its discovery URL to the API. Set `MCP_ENABLED=true`.
    A request without credentials receives a 401 Bearer challenge pointing at
    `/.well-known/oauth-protected-resource/mcp`. The metadata gives the install's name
-   (`LMS_NAME` with "LMS" after it, else "Open LMS", which an assistant can show for the connector), resource, issuer and scope. The assistant discovers the issuer, sends the learner to sign in
+   (`LMS_NAME` with "LMS" after it, else "Your LMS", which an assistant can show for the connector), resource, issuer and scope. The assistant discovers the issuer, sends the learner to sign in
    and asks for consent. The client exchanges the authorization code using its verifier.
    Assistants look for the sign-in server's details at
    `/.well-known/oauth-authorization-server/realms/lms` on the sign-in host first. Keycloak has

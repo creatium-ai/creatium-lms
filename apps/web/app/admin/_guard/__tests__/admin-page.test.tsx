@@ -174,7 +174,7 @@ describe('declaring a page', () => {
 });
 
 describe('the browser-tab title', () => {
-  const SUFFIX = ' · Open LMS admin';
+  const SUFFIX = ' · Your LMS admin';
   const title = async (key: string | null) => {
     const full = (await adminTitle(key)()).title;
     expect(full.endsWith(SUFFIX)).toBe(true);

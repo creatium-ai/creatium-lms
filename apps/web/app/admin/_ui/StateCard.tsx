@@ -3,6 +3,7 @@
 import { companyLimitMessage } from '@open-lms/contracts';
 import { CopyButton, InlineCode } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { BookMark } from '../../_brand/BookMark';
 import type { AdminState } from '../_guard/decide';
 import type { AdminIconName } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
@@ -51,7 +52,10 @@ export function MessageCard(props: MessageCardProps): JSX.Element {
       <StateTile aria-hidden="true">
         <AdminIcon name={icon} size={24} />
       </StateTile>
-      <StateProduct>{PRODUCT_NAME} admin</StateProduct>
+      <StateProduct>
+        <BookMark size={18} />
+        {PRODUCT_NAME} admin
+      </StateProduct>
       <StateTitle>{title}</StateTitle>
       <StateBody>{body}</StateBody>
       {reference ? <ReferenceRow value={reference} /> : null}

@@ -726,28 +726,72 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 
 ### Organisation setup
 
-Open `/admin/setup` in the web app to name your organisation and save your choices for
-sign-in, people and content. You can return to the page to change them.
+Open `/admin/setup` in the web app to choose your logo and color, add a first course and
+invite people. Each step can be skipped. Change the company name later in Settings.
 
 An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
 Existing organisations on upgrade and the sample organisation have a completion date
 but no saved choices.
 
-Send `name`, `choices` and the version you read to `PUT /admin/setup`. A first save might look like this.
+Send `name` and the version you read to `PUT /admin/setup` to finish setup:
 
 ```json
 {
   "name": "North School",
-  "choices": { "signIn": "password", "people": "csv", "content": "empty" },
   "version": 0
 }
 ```
 
-This saves the answers and the organisation name. Connecting a sign-in provider, syncing
-people and importing content are separate steps. A change raises the version and keeps the
-first completion date. Repeating the current answers changes nothing. If the API returns
+Add `"finish": false` to change only the name and leave unfinished setup open. `choices` is
+optional: `signIn`, `people` and `content` answers from an earlier version stay as they are
+when you leave it out. A change raises the version and keeps the first completion date.
+Repeating the current answers changes nothing. If the API returns
 `409`, read the latest answers before saving again.
+
+### Your own sample courses
+
+"Try a sample course" in setup adds one small built-in course. To offer your own instead, write them
+in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With Compose, also
+mount the file into the API container. The Helm chart has no setting for it yet.
+
+```json
+{
+  "courses": [
+    {
+      "title": "Fire safety",
+      "description": "What to do when the alarm goes.",
+      "category": "Safety",
+      "objectives": ["Find the nearest exit"],
+      "modules": [
+        {
+          "title": "Lessons",
+          "items": [
+            {
+              "type": "video",
+              "title": "The alarm",
+              "description": "What it sounds like",
+              "url": "https://example.org/fire/alarm"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `type` is `link`, `video` or `assessment`. Each one is added as a link for now: it opens in a new
+  tab, and is done when the learner says so. Only `https` addresses are taken.
+- `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
+- Give each course a title of its own, and at most 20 courses.
+- All courses are added at once, published, and each link is also put in the Library. Setup then
+  offers to open the first course. Choosing it again adds nothing twice.
+- A course that is there already is not changed when the file changes. A new title in the file makes
+  a new course.
+
+The API reads the file when it starts. If the file cannot be used, the API still starts, the log
+says what to fix, and setup offers the built-in sample.
 
 ## Web sign-in
 

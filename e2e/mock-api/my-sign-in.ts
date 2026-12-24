@@ -1,0 +1,38 @@
+// How the signed-in person signs in, for Settings. Each token keeps its own.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { MyPasswordBody, type MySignIn } from '@open-lms/contracts';
+import { failure } from './answers.ts';
+import { readJson, send, tokenOf } from './people.ts';
+
+const kept = new Map<string, MySignIn>();
+
+/** The first admin has no password yet; "admin" has two-step sign-in on. */
+function signInOf(token: string): MySignIn {
+  const on = token.startsWith('admin');
+  return (
+    kept.get(token) ?? {
+      password: { set: !token.startsWith('new-admin'), canChange: true },
+      twoStep: { on, canTurnOn: !on, canTurnOff: on },
+      fresh: true,
+    }
+  );
+}
+
+export async function answerMySignIn(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): Promise<void> {
+  const token = tokenOf(req);
+  const now = signInOf(token);
+  if (req.method === 'PUT' && url.pathname === '/me/password') {
+    const body = MyPasswordBody.safeParse(await readJson(req).catch(() => null));
+    if (!body.success) {
+      return send(res, failure('validation_failed', [{ path: 'body.password', message: 'mock' }]));
+    }
+    kept.set(token, { ...now, password: { ...now.password, set: true } });
+  } else if (req.method === 'DELETE' && url.pathname === '/me/two-step') {
+    kept.set(token, { ...now, twoStep: { on: false, canTurnOn: true, canTurnOff: false } });
+  }
+  send(res, { status: 200, body: signInOf(token) });
+}

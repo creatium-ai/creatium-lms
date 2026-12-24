@@ -15,6 +15,7 @@ const OVER_UNITS = overUnits('progress.read');
 
 // Adding a route, or changing who may call one, means changing this list on purpose.
 const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
+  ['post', '/courses/sample', 'courses.manage'],
   ['post', '/courses', 'courses.manage'],
   ['get', '/courses', 'courses.manage'],
   ['get', '/courses/:courseId', 'courses.manage'],

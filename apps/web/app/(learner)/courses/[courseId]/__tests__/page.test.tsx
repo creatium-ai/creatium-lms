@@ -190,11 +190,11 @@ describe('a course made of modules', () => {
 
 describe('the browser tab of a course page', () => {
   it('names the course', async () => {
-    expect(await generateMetadata(props())).toEqual({ title: 'Fire safety at work · Open LMS' });
+    expect(await generateMetadata(props())).toEqual({ title: 'Fire safety at work · Your LMS' });
   });
 
   it('does not name a course the person cannot see', async () => {
     fail({ code: 'not_enrolled', status: 403 });
-    expect(await generateMetadata(props())).toEqual({ title: 'Course · Open LMS' });
+    expect(await generateMetadata(props())).toEqual({ title: 'Course · Your LMS' });
   });
 });
