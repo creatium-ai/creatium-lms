@@ -2,9 +2,8 @@
 
 import { TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode, RefObject } from 'react';
-import { STANDARD_LOOK } from '../../_brand/palette';
 import { COMPANY as C } from './copy';
-import { LmsPreview } from './LmsPreview';
+import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
 import * as S from './setup-styles';
 import { StepFrame, type StepFrameProps } from './StepFrame';
 
@@ -20,14 +19,27 @@ interface FieldState {
 
 type Around = 'steps' | 'product' | 'heading' | 'busy' | 'busyLabel' | 'problem' | 'onBack';
 
-export interface CompanyStepProps extends Pick<StepFrameProps, Around | 'onSkip' | 'onSubmit'> {
+type Shown = Pick<LmsPreviewProps, 'person' | 'firstName' | 'logo' | 'look' | 'picture'>;
+
+export interface CompanyStepProps
+  extends Pick<StepFrameProps, Around | 'onSkip' | 'onSubmit'>, Shown {
   name: FieldState;
   address: FieldState;
-  person: string;
-  firstName: string | null;
-  /** The learner theme's own picture. */
-  standard: string | null;
 }
+
+const NAME = {
+  label: C.name,
+  placeholder: C.example,
+  name: 'organization',
+  autoComplete: 'off',
+} as const;
+const ADDRESS = {
+  label: C.address,
+  placeholder: C.addressExample,
+  autoCapitalize: 'none',
+  autoCorrect: 'off',
+  spellCheck: false,
+} as const;
 
 /** What both fields have in common. */
 const drawn = ({ value, maxLength, wrong, hint, field, onChange }: FieldState, busy: boolean) => ({
@@ -41,20 +53,9 @@ const drawn = ({ value, maxLength, wrong, hint, field, onChange }: FieldState, b
   onChange: (event: { target: { value: string } }) => onChange?.(event.target.value),
 });
 
-type PreviewProps = Pick<CompanyStepProps, 'person' | 'firstName' | 'standard'> & {
-  company: string;
-};
-
-/** The LMS as it will be, before any color or logo was chosen. */
-const Preview = ({ standard, ...who }: PreviewProps): JSX.Element => (
-  <S.Side>
-    <LmsPreview {...who} logo={null} look={STANDARD_LOOK} picture={standard} />
-  </S.Side>
-);
-
 /** The first step of one more LMS: its name, and the address its people will use. */
 export function CompanyStep(props: CompanyStepProps): JSX.Element {
-  const { name, address, person, firstName, standard, ...frame } = props;
+  const { name, address, person, firstName, logo, look, picture, ...frame } = props;
   const { busy } = frame;
   return (
     <StepFrame
@@ -63,25 +64,17 @@ export function CompanyStep(props: CompanyStepProps): JSX.Element {
       title={C.title}
       lead={C.lead}
       side={
-        <Preview {...{ person, firstName, standard }} company={name.value.trim() || C.example} />
+        <S.Side>
+          <LmsPreview
+            {...{ person, firstName, logo, look, picture }}
+            company={name.value.trim() || C.example}
+          />
+        </S.Side>
       }
     >
       <S.Gap>
-        <TextField
-          {...drawn(name, busy)}
-          label={C.name}
-          placeholder={C.example}
-          name="organization"
-          autoComplete="off"
-        />
-        <TextField
-          {...drawn(address, busy)}
-          label={C.address}
-          placeholder={C.addressExample}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-        />
+        <TextField {...drawn(name, busy)} {...NAME} />
+        <TextField {...drawn(address, busy)} {...ADDRESS} />
       </S.Gap>
     </StepFrame>
   );

@@ -1,3 +1,4 @@
+import { redirect } from 'next/navigation';
 import { installTheme } from '../../(learner)/_themes';
 import { currentTheme } from '../../(learner)/_themes/current';
 import type { ApiFailure } from '../../_api/admin-call';
@@ -7,6 +8,7 @@ import { fetchMailStatus } from '../../_api/invites';
 import { loadMe } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
 import { LmsTab } from '../../_lms/LmsTab';
+import { openLmsPath } from '../../_lms/paths';
 import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { decideShell } from '../_guard/decide';
@@ -17,6 +19,7 @@ import { StateMain } from '../_ui/StateCard.styles';
 import { SetupWizard } from './SetupWizard';
 import { COPY } from './copy';
 import { photoOfTheme } from './picture';
+import { newLmsIn } from './steps';
 
 function noAccess() {
   return (
@@ -47,6 +50,13 @@ function readProblem(problem: ApiFailure) {
   }
 }
 
+type Params = Record<string, string | string[] | undefined>;
+
+const valuesIn =
+  (params: Params = {}) =>
+  (name: string): string[] =>
+    [params[name] ?? []].flat();
+
 /** Where the company's people go: its own address, or the install's. */
 function addressOf(slug: string | null): string | null {
   const web = signInSettings()?.webUrl ?? null;
@@ -63,8 +73,24 @@ export async function generateMetadata() {
   return { title: `${label} · ${ADMIN_TITLE}` };
 }
 
-export default async function Setup() {
-  const decision = decideShell(await loadMe());
+interface PageProps {
+  searchParams?: Promise<Params>;
+}
+
+/** Setup of a new LMS never shows another one, also when that was opened in a second tab. */
+async function openItsOwn(asked: PageProps['searchParams'], open: string): Promise<void> {
+  const made = newLmsIn({ getAll: valuesIn(await asked) });
+  if (made !== undefined && made !== open) {
+    redirect(openLmsPath({ id: made }, { setup: true }));
+  }
+}
+
+export default async function Setup({ searchParams }: PageProps = {}) {
+  const who = await loadMe();
+  if (who.kind === 'ok') {
+    await openItsOwn(searchParams, who.me.organisationId);
+  }
+  const decision = decideShell(who);
   if (decision.kind === 'state') {
     return stateScreen(decision.state);
   }

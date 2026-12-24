@@ -50,6 +50,30 @@ it.each<[MeResult, string]>([
   expect(fetchSetup).not.toHaveBeenCalled();
 });
 
+const OTHER = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const setupOf = (id: string) =>
+  Setup({ searchParams: Promise.resolve({ step: 'brand', new: id }) });
+
+it.each<MeResult>([signedInAs('it_admin'), signedInAs()])(
+  'opens the new LMS it was for again when another one is open meanwhile',
+  async (me) => {
+    vi.mocked(loadMe).mockResolvedValue(me);
+    await expect(setupOf(OTHER)).rejects.toThrow();
+    expect(navigation.redirect).toHaveBeenCalledExactlyOnceWith(
+      `/account/lms/open?id=${OTHER}&setup=new`,
+    );
+    expect(fetchSetup).not.toHaveBeenCalled();
+  },
+);
+
+it('stays when the LMS it is for is the one that is open', async () => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  const me = signedInAs('it_admin');
+  vi.mocked(loadMe).mockResolvedValue(me);
+  renderInTheme(await setupOf(me.kind === 'ok' ? me.me.organisationId : ''));
+  expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
+});
+
 it('is the sign-in page for a signed-out person, and comes back to setup', async () => {
   vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
   const { container } = renderInTheme(await Setup());

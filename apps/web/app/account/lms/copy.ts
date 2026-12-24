@@ -17,7 +17,7 @@ export const PROBLEMS = {
   forbidden: 'You cannot make another LMS here. Ask the person who runs this site.',
   signed_out: 'You are signed out. Sign in again in another tab, then try once more.',
   company_changed: 'You opened another LMS in this browser. Reload this page.',
-  unknown: 'No clear answer came back. Look at My LMSs before you try again.',
+  unknown: 'No clear answer came back. Try again in a minute.',
   failed: 'It could not be created. Try again in a minute.',
 } as const;
 export type Problem = keyof typeof PROBLEMS;

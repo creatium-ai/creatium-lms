@@ -17,7 +17,7 @@ import { Ready } from './Ready';
 import { SavedCompany } from './SavedCompany';
 import * as S from './setup-styles';
 import type { StepBase } from './StepFrame';
-import { goTo, isNewLms, keptFrom, screenFrom, stepsOf, type Kept, type Screen } from './steps';
+import { goTo, keptFrom, newLmsIn, screenFrom, stepsOf, type Kept, type Screen } from './steps';
 import { useFinish } from './useFinish';
 import { useName } from './useName';
 
@@ -61,7 +61,7 @@ function useWizard(props: SetupWizardProps) {
   const { saved, accept } = useSetup(initial);
   const params = useSearchParams();
   const screen = screenFrom(params, saved);
-  const isNew = isNewLms(params);
+  const isNew = newLmsIn(params) !== undefined;
   // The address only has to survive a reload: it changes a moment after a click.
   const [kept, setKept] = useState(() => keptFrom(params));
   const heading = useHeadingFocus(screen);
@@ -151,7 +151,7 @@ function CurrentStep(props: StepProps): JSX.Element {
       return (
         <SavedCompany
           {...stepsAround(props, 'company', 'brand')}
-          {...{ saved, name, person, firstName, standard, address }}
+          {...{ saved, name, brand, person, firstName, standard, address }}
         />
       );
     default:

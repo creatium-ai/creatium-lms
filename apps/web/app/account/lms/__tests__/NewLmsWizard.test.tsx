@@ -2,25 +2,22 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
+import { leaveFor, leaveForGood } from '../../../_lms/leave';
 import type { Created } from '../actions';
 import { NewLmsWizard } from '../NewLmsWizard';
 
 const PINE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
-const create = vi.hoisted(() => vi.fn<(body: unknown) => Promise<Created>>());
+const create = vi.hoisted(() => vi.fn<(body: unknown, tried?: unknown) => Promise<Created>>());
 const suggest = vi.hoisted(() => vi.fn<(slug: string) => Promise<string | null>>());
 vi.mock('../actions', () => ({ createLmsAction: create }));
 vi.mock('../../../start/actions', () => ({ suggestAddress: suggest }));
-const location = { assign: vi.fn(), replace: vi.fn(), search: '' };
+vi.mock('../../../_lms/leave', () => ({ leaveFor: vi.fn(), leaveForGood: vi.fn() }));
 
 beforeEach(() => {
   vi.resetAllMocks();
   suggest.mockResolvedValue(null);
-  vi.stubGlobal('location', location);
 });
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
 const show = () =>
   renderInTheme(
@@ -56,13 +53,14 @@ it('makes the LMS once, then opens its setup in place of this page', async () =>
   expect(field(/Address/).value).toBe('pine-school');
   expect(screen.getByText('learn.example.org/pine-school')).toBeTruthy();
   await send();
-  await waitFor(() => expect(location.replace).toHaveBeenCalled());
+  await waitFor(() => expect(leaveForGood).toHaveBeenCalled());
   await send().catch(() => undefined);
-  expect(create).toHaveBeenCalledExactlyOnceWith({ name: 'Pine School', slug: 'pine-school' });
-  // A whole new page, out of the reach of the browser's own Back.
-  expect(location.replace).toHaveBeenCalledExactlyOnceWith(
-    `/account/lms/open?id=${PINE}&setup=new`,
+  expect(create).toHaveBeenCalledExactlyOnceWith(
+    { name: 'Pine School', slug: 'pine-school' },
+    undefined,
   );
+  // A whole new page, out of the reach of the browser's own Back.
+  expect(leaveForGood).toHaveBeenCalledExactlyOnceWith(`/account/lms/open?id=${PINE}&setup=new`);
 });
 
 it('says beside the address that it is taken, and keeps what was typed', async () => {
@@ -74,7 +72,7 @@ it('says beside the address that it is taken, and keeps what was typed', async (
   expect(screen.getByText('This address is taken. Choose another one.')).toBeTruthy();
   expect(screen.queryByText('learn.example.org/pine-school')).toBeNull();
   expect(field(/Company name/).value).toBe('Pine School');
-  expect(location.replace).not.toHaveBeenCalled();
+  expect(leaveForGood).not.toHaveBeenCalled();
 });
 
 it('says one line about a taken address, with a free one to try', async () => {
@@ -100,6 +98,28 @@ it('says on the step why no more can be made', async () => {
 it('goes back to My LMSs without making anything', async () => {
   show();
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(location.assign).toHaveBeenCalledExactlyOnceWith('/account/lms');
+  expect(leaveFor).toHaveBeenCalledExactlyOnceWith('/account/lms');
   expect(create).not.toHaveBeenCalled();
+});
+
+it('keeps the address after an unclear answer, and says which one to look for first', async () => {
+  create.mockResolvedValueOnce({ ok: false, why: 'unknown' });
+  show();
+  await userEvent.type(field(/Company name/), 'Pine School');
+  // From here on the address is in use: by the LMS that was made without an answer.
+  suggest.mockResolvedValue('pine-school-2');
+  await send();
+  expect(await screen.findByText(/No clear answer came back/)).toBeTruthy();
+  await waitFor(() => expect(suggest).toHaveBeenCalledWith('pine-school'));
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(field(/Address/).value).toBe('pine-school');
+  expect(screen.queryByText(/address is taken/)).toBeNull();
+  create.mockResolvedValueOnce({ ok: true, id: PINE });
+  await send();
+  const wanted = { name: 'Pine School', slug: 'pine-school' };
+  expect(create.mock.calls).toEqual([
+    [wanted, undefined],
+    [wanted, 'pine-school'],
+  ]);
+  expect(leaveForGood).toHaveBeenCalledExactlyOnceWith(`/account/lms/open?id=${PINE}&setup=new`);
 });

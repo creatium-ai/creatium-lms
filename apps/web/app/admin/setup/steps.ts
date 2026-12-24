@@ -19,8 +19,8 @@ export interface Kept {
 }
 export const NOTHING_KEPT: Kept = { start: 'sample', course: null };
 
-/** Where setup goes on once "New LMS" has made one. */
-export const NEW_LMS_SETUP = '/admin/setup?step=brand&new=1';
+/** Where setup goes on once "New LMS" has made one. The address names it: see `newLmsIn`. */
+export const newLmsSetup = (id: string): string => `/admin/setup?step=brand&new=${id}`;
 
 interface Address {
   getAll: (name: string) => string[];
@@ -32,8 +32,14 @@ const only = (address: Address, name: string): string | undefined => {
   return values.length === 1 ? values[0] : undefined;
 };
 
-/** Whether setup goes on from "New LMS". The address says so, as long as setup is open. */
-export const isNewLms = (address: Address): boolean => only(address, 'new') === '1';
+/**
+ * The LMS that setup goes on with after "New LMS". It stays in the address, so a page read again
+ * can tell when another LMS was opened meanwhile.
+ */
+export function newLmsIn(address: Address): string | undefined {
+  const id = only(address, 'new');
+  return id !== undefined && ID.test(id) ? id : undefined;
+}
 
 /** It is kept in the address, so a reload finds it again. */
 export function keptFrom(address: Address): Kept {
@@ -51,14 +57,15 @@ function addressOf(step: Screen, { start, course }: Kept): string {
   } else if (course) {
     query.set('course', course);
   }
-  if (isNewLms(new URLSearchParams(window.location.search))) {
-    query.set('new', '1');
+  const made = newLmsIn(new URLSearchParams(window.location.search));
+  if (made) {
+    query.set('new', made);
   }
   return `/admin/setup?${query}`;
 }
 
 export function screenFrom(address: Address, saved: Setup): Screen {
-  const screens: readonly Screen[] = [...stepsOf(isNewLms(address)), 'ready'];
+  const screens: readonly Screen[] = [...stepsOf(newLmsIn(address) !== undefined), 'ready'];
   const asked = screens.find((screen) => screen === only(address, 'step'));
   const early = asked === 'ready' && saved.completedAt === null;
   return asked === undefined || early ? STEPS[0] : asked;

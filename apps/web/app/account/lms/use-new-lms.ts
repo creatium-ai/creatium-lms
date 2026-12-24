@@ -1,25 +1,25 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { leaveForGood } from '../../_lms/leave';
 import { openLmsPath } from '../../_lms/paths';
 import { useAddress } from '../../start/useAddress';
 import { createLmsAction, type Created } from './actions';
 import type { Problem } from './copy';
 
-/**
- * Leaves for the setup of the new LMS, whole: nothing of the one before may stay in the tab. This
- * page leaves the history too, so the browser's own Back cannot end up here and make another one.
- */
-const setUp = (id: string): void => window.location.replace(openLmsPath({ id }, { setup: true }));
+/** This page leaves the history, so the browser's own Back cannot end up here and make another. */
+const setUp = (id: string): void => leaveForGood(openLmsPath({ id }, { setup: true }));
 
-const send = (name: string, slug: string): Promise<Created> =>
-  createLmsAction({ name, slug }).catch((): Created => ({ ok: false, why: 'unknown' }));
+const send = (name: string, slug: string, tried?: string): Promise<Created> =>
+  createLmsAction({ name, slug }, tried).catch((): Created => ({ ok: false, why: 'unknown' }));
 
 /** What is typed for a new LMS, and what came of making it. */
 export function useNewLms() {
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<Problem>();
   const [busy, setBusy] = useState(false);
+  /** The address of a press that got no clear answer: an LMS may be there already. */
+  const [tried, setTried] = useState<string>();
   const sending = useRef(false);
   const address = useAddress(name, !busy);
   const create = async (): Promise<void> => {
@@ -29,7 +29,7 @@ export function useNewLms() {
     sending.current = true;
     setBusy(true);
     setProblem(undefined);
-    const result = await send(name, address.slug);
+    const result = await send(name, address.slug, tried);
     if (result.ok) {
       // Stays busy until the new LMS is on the screen.
       setUp(result.id);
@@ -38,6 +38,11 @@ export function useNewLms() {
     sending.current = false;
     setBusy(false);
     setProblem(result.why);
+    if (result.why === 'unknown') {
+      // Kept as it is: checked again, it would be taken by the LMS that was just made.
+      setTried(address.slug);
+      address.edit(address.slug);
+    }
   };
   const change = (into: (value: string) => void) => (value: string) => {
     setProblem(undefined);
@@ -46,7 +51,11 @@ export function useNewLms() {
   return {
     name,
     rename: change(setName),
-    address: { ...address, edit: change(address.edit) },
+    address: {
+      ...address,
+      alternative: address.slug === tried ? undefined : address.alternative,
+      edit: change(address.edit),
+    },
     problem,
     busy,
     create,

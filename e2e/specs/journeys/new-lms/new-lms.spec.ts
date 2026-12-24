@@ -84,6 +84,24 @@ test("the browser's own Back leads to the list, not to a second LMS", async ({
   await expect(page).toHaveURL(LIST);
 });
 
+test('a second tab with another LMS never turns up in the setup of the new one', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('it-admin');
+  await page.goto('/account/lms/new');
+  await name(page, 'Elm Bakery', 'elm-bakery');
+  await press(page, 'Continue', 'Make it yours');
+  const second = await page.context().newPage();
+  await second.goto(LIST);
+  await second.getByRole('link', { name: /Example School/ }).click();
+  await expect(second.getByRole('heading', { name: HOME_HEADING })).toBeVisible();
+  await page.reload();
+  await expect(heading(page)).toHaveText('Make it yours');
+  await press(page, 'Back', 'Name your company');
+  await expect(page.getByLabel('Address')).toHaveValue('elm-bakery');
+});
+
 test('a taken address is said beside it, and nothing is made', async ({ page, signInAs }) => {
   await signInAs('it-admin');
   await page.goto('/account/lms/new');

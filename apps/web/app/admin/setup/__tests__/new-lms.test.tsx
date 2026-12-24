@@ -48,13 +48,13 @@ afterEach(() => {
 });
 
 it('counts the company as done, on every later step and after a reload', async () => {
-  openWizard('brand&new=1');
+  openWizard(`brand&new=${COMPANY}`);
   expect(heading().textContent).toBe(BRAND);
   expect(steps()).toEqual(['Company', 'Brand', 'Content', 'People']);
   press('Skip');
   await shows(CONTENT);
   fireEvent.click(radio('Create a course'));
-  expect(new URLSearchParams(location.search).get('new')).toBe('1');
+  expect(new URLSearchParams(location.search).get('new')).toBe(COMPANY);
   press('Continue');
   await shows('Invite your team');
   expect(steps()).toHaveLength(4);
@@ -63,7 +63,7 @@ it('counts the company as done, on every later step and after a reload', async (
 it('goes back to the name of the LMS that was made, and never makes another', async () => {
   const saved = { ...FRESH, name: 'Oak Hill', version: 1 };
   vi.mocked(saveSetup).mockResolvedValue({ kind: 'saved', setup: saved });
-  openWizard('brand&new=1');
+  openWizard(`brand&new=${COMPANY}`);
   press('Back');
   await shows(FIRST);
   expect(field('Company name').value).toBe('North School');
@@ -84,7 +84,7 @@ it('goes back to the name of the LMS that was made, and never makes another', as
 });
 
 it('forgets a name that was only tried when the step is skipped', async () => {
-  openWizard('company&new=1');
+  openWizard(`company&new=${COMPANY}`);
   fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
   press('Skip');
   await shows(BRAND);
@@ -95,7 +95,7 @@ it('forgets a name that was only tried when the step is skipped', async () => {
 
 it('names the new LMS in what it saves, so nothing can land in the one before', async () => {
   vi.mocked(addSampleAction).mockResolvedValue({ kind: 'added', course: COMPANY });
-  openWizard('content&new=1');
+  openWizard(`content&new=${COMPANY}`);
   press('Continue');
   await shows('Invite your team');
   press('Skip');
@@ -104,9 +104,21 @@ it('names the new LMS in what it saves, so nothing can land in the one before', 
   expect(finishSetup).toHaveBeenCalledExactlyOnceWith(COMPANY);
 });
 
-it.each(['', 'company', 'brand&new=2'])('has no company step for who signed up: "%s"', (step) => {
+it.each(['', 'company', 'company&new=1'])('has no company step for who signed up: "%s"', (step) => {
   openWizard(step);
   expect(heading().textContent).toBe(BRAND);
   expect(steps()).toEqual(['Brand', 'Content', 'People']);
   expect(button('Back')).toBeTruthy();
+});
+
+it('shows the color that was chosen when it goes back to the company', async () => {
+  openWizard(`brand&new=${COMPANY}`);
+  fireEvent.click(radio('Ink'));
+  const colorOf = () =>
+    document.querySelector<HTMLElement>('[style*="--brand"]')?.style.getPropertyValue('--brand');
+  const chosen = colorOf();
+  press('Back');
+  await shows(FIRST);
+  expect(chosen).toBeTruthy();
+  expect(colorOf()).toBe(chosen);
 });

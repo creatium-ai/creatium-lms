@@ -2,6 +2,8 @@
 
 import { CompanySignUpBody, CompanySlug } from '@open-lms/contracts';
 import { useRef, type JSX } from 'react';
+import { STANDARD_LOOK } from '../../_brand/palette';
+import { leaveFor } from '../../_lms/leave';
 import { MY_LMS_PATH } from '../../_lms/paths';
 import type { EntryBrand } from '../../admin/_entry/BrandName';
 import { AdminTheme } from '../../admin/_look/AdminTheme';
@@ -42,7 +44,7 @@ export interface NewLmsWizardProps {
  * The first step of setup, before there is an LMS. Making it opens the usual setup inside the new
  * LMS, so no later step can save anything in the one the person came from.
  */
-export function NewLmsWizard({ product, host, ...preview }: NewLmsWizardProps): JSX.Element {
+export function NewLmsWizard({ product, host, standard, ...who }: NewLmsWizardProps): JSX.Element {
   const heading = useRef<HTMLHeadingElement>(null);
   const form = useNewLms();
   const { problem, busy } = form;
@@ -51,7 +53,10 @@ export function NewLmsWizard({ product, host, ...preview }: NewLmsWizardProps): 
       <Page>
         <CompanyStep
           {...{ product, heading, busy }}
-          {...preview}
+          {...who}
+          logo={null}
+          look={STANDARD_LOOK}
+          picture={standard}
           steps={stepsOf(true)}
           busyLabel={COPY.creating}
           problem={problem && !IN_A_FIELD.includes(problem) ? PROBLEMS[problem] : null}
@@ -67,7 +72,7 @@ export function NewLmsWizard({ product, host, ...preview }: NewLmsWizardProps): 
             ...aboutAddress(form, host),
             onChange: form.address.edit,
           }}
-          onBack={() => window.location.assign(MY_LMS_PATH)}
+          onBack={() => leaveFor(MY_LMS_PATH)}
           onSubmit={() => void form.create()}
         />
       </Page>

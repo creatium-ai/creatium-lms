@@ -30,12 +30,17 @@ export async function whoIn({
 }
 
 /** Opens the LMS the API answered for, in the admin area when the person has one there. */
-export function enter(who: MeResult, adminPath: string = ADMIN_HOME): NextResponse {
+export function enter(
+  who: MeResult,
+  adminPath: (organisationId: string) => string = () => ADMIN_HOME,
+): NextResponse {
   if (who.kind !== 'ok') {
     // The learner home says what is wrong, or asks to sign in.
     return sendTo(LEARNER_HOME);
   }
-  const response = sendTo(offersAdminArea(who.me) ? adminPath : LEARNER_HOME);
+  const response = sendTo(
+    offersAdminArea(who.me) ? adminPath(who.me.organisationId) : LEARNER_HOME,
+  );
   rememberLms(response.cookies, who.me.organisationId);
   return response;
 }
