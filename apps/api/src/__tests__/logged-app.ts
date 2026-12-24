@@ -23,6 +23,7 @@ export const DOMAIN_MESSAGES: readonly string[] = [
   'launch issued',
   'launch refused',
   'launch context failed',
+  'launch result recorded',
 ];
 
 export const DEAL = {

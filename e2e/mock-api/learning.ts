@@ -31,7 +31,10 @@ const GRACE_SECONDS = 1;
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_SECONDS = 86_400;
 
-const refuse = (status: number, code: string): Answer => ({ ok: false, failure: { status, code } });
+export const refuse = (status: number, code: string): Answer => ({
+  ok: false,
+  failure: { status, code },
+});
 export const NOT_FOUND = refuse(404, 'not_found');
 const NOT_ENROLLED = refuse(403, 'not_enrolled');
 const NOT_PUBLISHED = refuse(409, 'course_not_published');
@@ -43,7 +46,7 @@ const NOT_SET_UP = refuse(503, 'content_unavailable');
 
 export const ok = <T>(body: T): Answer => ({ ok: true, body });
 
-function shown(attempt: MockAttempt): AttemptProgress {
+export function shown(attempt: MockAttempt): AttemptProgress {
   return {
     attemptId: attempt.attemptId,
     progress: attempt.progress,
@@ -219,9 +222,9 @@ export function courseRefusal(found: MockEnrolment | undefined, courseId = ''): 
   return found.course.published ? null : NOT_PUBLISHED;
 }
 
-// A link is all done once completed; a video keeps the share of it that was really played.
-function complete(enrolment: MockEnrolment, attempt: MockAttempt, now: string): void {
-  if (enrolment.course.content?.kind === 'link') {
+// Once completed a course is all done; only a video keeps the share that was really played.
+export function complete(enrolment: MockEnrolment, attempt: MockAttempt, now: string): void {
+  if (enrolment.course.content?.kind !== 'video') {
     attempt.progress = 1;
   }
   attempt.completedAt ??= now;
@@ -243,7 +246,8 @@ function newAttempt(now: string): MockAttempt {
   };
 }
 
-function startLaunch(found: MockEnrolment, launchId: string): MockAttempt {
+/** A new launch of the caller's attempt, which is made if there is none. */
+export function startLaunch(found: MockEnrolment, launchId: string): MockAttempt {
   const now = new Date().toISOString();
   const attempt = found.attempt ?? newAttempt(now);
   found.attempt = attempt;
@@ -260,19 +264,43 @@ function startLaunch(found: MockEnrolment, launchId: string): MockAttempt {
 const isPlayedHere = (content: CourseContent): boolean =>
   content.kind === 'link' || content.kind === 'video' || isPackage(content);
 
-/** Starts the attempt or carries on with it, and says what to open. */
-export function launchFound(session: Session, found: MockEnrolment): Answer {
+type Opened = { refused: Answer } | { found: MockEnrolment; content: CourseContent };
+
+/** What was found, if it is one of the kinds this launch opens. Nothing is written yet. */
+function openFound(
+  session: Session,
+  found: MockEnrolment,
+  opens: (content: CourseContent) => boolean,
+): Opened {
   if (session.failLaunches > 0) {
     session.failLaunches -= 1;
-    return BROKEN;
+    return { refused: BROKEN };
   }
   const { content } = found.course;
   if (content === null) {
-    return NOT_PUBLISHED;
+    return { refused: NOT_PUBLISHED };
   }
-  if (!isPlayedHere(content)) {
-    return CONFLICT;
+  return opens(content) ? { found, content } : { refused: CONFLICT };
+}
+
+/** The same of one of the caller's courses. */
+export function openCourse(
+  session: Session,
+  courseId: string,
+  opens: (content: CourseContent) => boolean,
+): Opened {
+  const found = byCourse(session, courseId);
+  const refused = courseRefusal(found, courseId);
+  return refused || !found ? { refused: refused ?? NOT_FOUND } : openFound(session, found, opens);
+}
+
+/** Starts the attempt or carries on with it, and says what to open. */
+export function launchFound(session: Session, found: MockEnrolment): Answer {
+  const opened = openFound(session, found, isPlayedHere);
+  if ('refused' in opened) {
+    return opened.refused;
   }
+  const { content } = opened;
   if (session.packagesOff && isPackage(content)) {
     return NOT_SET_UP;
   }

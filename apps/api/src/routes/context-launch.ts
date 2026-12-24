@@ -8,6 +8,7 @@ import {
   type ContextLaunchSettings,
 } from '../modules/context/context-launch.js';
 import { noSuchCourse } from './course-shapes.js';
+import { registerLaunchResultRoute } from './launch-result.js';
 import { REFUSED as COURSE_REFUSED } from './learning-refusals.js';
 
 const REFUSED: Record<ContextLaunchRefusal, () => ApiError> = {
@@ -57,4 +58,5 @@ export function registerContextLaunchRoutes(
       return { launchId, launchUrl, signedPacket };
     },
   });
+  registerLaunchResultRoute(api, db);
 }
