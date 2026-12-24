@@ -233,7 +233,7 @@ describe('the account menu', () => {
   it('shows the person and their roles', async () => {
     renderShell(IT_ADMIN);
     await openAccountMenu(/Asha Rao/);
-    expect(screen.getByText('IT admin, Creator')).toBeTruthy();
+    expect(screen.getByText('IT admin, Creator', { selector: 'small' })).toBeTruthy();
   });
 
   it('leads to their own account', async () => {

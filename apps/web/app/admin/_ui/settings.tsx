@@ -81,12 +81,14 @@ export function SettingsRows({ tab, states }: { tab: SettingsTabKey; states: Row
               <S.RowTile>
                 <AdminIcon name={icon} size={22} />
               </S.RowTile>
-              <S.RowName>{rowLabel ?? label}</S.RowName>
-              {state ? (
-                <Suspense fallback={<S.RowWait />}>
-                  <Value state={state} />
-                </Suspense>
-              ) : null}
+              <S.RowWords>
+                <S.RowName>{rowLabel ?? label}</S.RowName>
+                {state ? (
+                  <Suspense fallback={<S.RowWait />}>
+                    <Value state={state} />
+                  </Suspense>
+                ) : null}
+              </S.RowWords>
               <S.RowArrow>
                 <ChevronRightIcon size={20} />
               </S.RowArrow>

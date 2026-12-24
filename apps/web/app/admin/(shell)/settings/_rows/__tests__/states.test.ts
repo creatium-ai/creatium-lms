@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
@@ -15,7 +15,7 @@ vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 
-const READERS = {
+const READERS: Record<string, unknown> = {
   general: fetchSetup,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
@@ -23,17 +23,16 @@ const READERS = {
   mcp: fetchMcpSettings,
   'outside-tools': fetchLtiTools,
 };
-type Key = keyof typeof READERS;
-const KEYS = Object.keys(READERS) as Key[];
-const answers = (key: Key, answer: unknown) =>
-  vi.mocked(READERS[key]).mockResolvedValue(answer as never);
-const stateOf = (key: Key) => rowStatesOf([key])[key];
+const KEYS = Object.keys(READERS);
+const readerOf = (key: string) => READERS[key] as Mock;
+const answers = (key: string, answer: unknown) => readerOf(key).mockResolvedValue(answer);
+const stateOf = (key: string) => rowStatesOf([key])[key];
 const app = (clientId: string | null) => ({ clientId });
 
 beforeEach(() => vi.resetAllMocks());
 
 describe('how a settings page stands', () => {
-  it.each<[Key, unknown, string]>([
+  it.each<[string, unknown, string]>([
     ['general', { name: 'North School' }, 'North School'],
     ['ai', { status: 'ready', inUse: 'openai' }, 'OpenAI'],
     ['ai', { status: 'ready', inUse: null }, 'Not set up'],
@@ -53,7 +52,7 @@ describe('how a settings page stands', () => {
     expect(await stateOf(key)).toBe(expected);
   });
 
-  it.each<[Key, string]>([
+  it.each<[string, string]>([
     ['connectors', 'not_found'],
     ['outside-tools', 'off'],
   ])('%s is "Off" where this install has none', async (key, kind) => {
@@ -64,7 +63,7 @@ describe('how a settings page stands', () => {
   it.each(KEYS)('%s says nothing when it could not be read', async (key) => {
     answers(key, { ok: false, kind: 'unreadable' });
     expect(await stateOf(key)).toBeNull();
-    vi.mocked(READERS[key]).mockRejectedValue(new Error('down'));
+    readerOf(key).mockRejectedValue(new Error('down'));
     expect(await stateOf(key)).toBeNull();
   });
 

@@ -49,7 +49,7 @@ export const Panel = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
   minWidth: 0,
-  padding: `${theme.maker.space.xs}px var(--row-side) ${theme.maker.space.lg}px`,
+  padding: `${theme.maker.space.sm}px var(--row-side) ${theme.maker.space.lg}px`,
   '&[hidden]': { display: 'none' },
 }));
 

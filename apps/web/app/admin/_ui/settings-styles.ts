@@ -17,7 +17,8 @@ export const SettingsStack = styled(PageStack)(({ theme }) => ({
   gap: 28,
   [theme.breakpoints.down('sm')]: { gap: 20 },
   '&[data-wide]': { maxWidth: 'none' },
-  '& button[data-variant]': { borderRadius: CORNER.button },
+  // `&&`: over the pill a phone gives the buttons beside a heading.
+  '&& button[data-variant]': { borderRadius: CORNER.button },
   '& [role="tablist"]': { borderRadius: CORNER.track },
   '& [role="tablist"] > [role="tab"]': {
     ...phoneTall(theme),
@@ -112,11 +113,11 @@ export const rowLine = (theme: Theme): CSSObject => ({
   },
 });
 
-export const Rows = styled(Card)(({ theme }) => ({
+export const Rows = styled(Card)<{ component: 'ul' }>(({ theme }) => ({
   margin: 0,
   listStyle: 'none',
   ...rowCard(theme),
-})) as typeof Card;
+}));
 
 export const RowLink = styled(ShellLink)(({ theme }) => ({
   ...rowLine(theme),
@@ -135,6 +136,16 @@ export const RowTile = styled('span')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
   [theme.breakpoints.down('sm')]: { width: 42, height: 42, borderRadius: 12 },
 }));
+
+/** The name and its value: on one line, or one under the other on the narrowest phones. */
+export const RowWords = styled('span')({
+  display: 'flex',
+  flex: '1 1 0',
+  alignItems: 'baseline',
+  gap: '2px 16px',
+  minWidth: 0,
+  [NARROWEST]: { display: 'grid' },
+});
 
 export const RowName = styled('span')(({ theme }) => ({
   ...theme.typography.sectionHeader,

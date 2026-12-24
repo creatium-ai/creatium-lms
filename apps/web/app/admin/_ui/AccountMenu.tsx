@@ -17,6 +17,8 @@ import { AdminIcon } from './AdminIcon';
 import type { ShellPerson } from './shell-model';
 
 const AVATAR = 36;
+/** From the picture, in the middle of the rail, to just past the rail's edge. */
+const PAST_RAIL = 34;
 const AccountButton = styled(ShellAccountButton)(touchTarget(AVATAR));
 
 export interface AccountMenuProps {
@@ -49,7 +51,7 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
   const router = useRouter();
   const signOutForm = useRef<HTMLFormElement>(null);
   // At the rail's foot the menu opens beside the rail; in the phone bar it drops down.
-  const placement = useShellLayout() === 'phone' ? 'bottom-end' : 'right-end';
+  const isPhone = useShellLayout() === 'phone';
   const items = accountItems({
     openAccount: () => router.push(ACCOUNT_PATH),
     openLearning: () => router.push(LEARNER_HOME),
@@ -60,7 +62,8 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
       <Menu
         label="Account"
         items={items}
-        placement={placement}
+        placement={isPhone ? 'bottom-end' : 'right-end'}
+        distance={isPhone ? undefined : PAST_RAIL}
         header={{ title: person.name, caption: person.roles.join(', ') || person.email }}
         renderTrigger={(props): JSX.Element => (
           <AccountButton type="button" {...props}>

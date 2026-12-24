@@ -143,7 +143,7 @@ test.describe('the admin shell on a desktop', () => {
     await shell.openShell();
     await shell.accountButton('Asha Rao').click();
     const menu = page.getByRole('menu');
-    await expect(page.getByText('Admin, Creator', { exact: true })).toBeVisible();
+    await expect(page.locator('small').getByText('Admin, Creator', { exact: true })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
     await expectNoA11yViolations(page);
     await menu.getByRole('menuitem', { name: 'My learning' }).click();
