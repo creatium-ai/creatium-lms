@@ -1,0 +1,66 @@
+import type { MailSettings, MailSettingsBody } from '@open-lms/contracts';
+import type { MailField } from './change';
+
+export const OTHER = { value: 'other', label: 'Another provider', host: '', port: 587, hint: '' };
+export const PROVIDERS = [
+  {
+    value: 'google',
+    label: 'Google Workspace or Gmail',
+    host: 'smtp.gmail.com',
+    port: 465,
+    hint: 'In your Google Account, turn on 2-Step Verification and search for App passwords.',
+  },
+  {
+    value: 'microsoft',
+    label: 'Microsoft 365',
+    host: 'smtp.office365.com',
+    port: 587,
+    hint: 'Microsoft blocks this by default. Ask your Microsoft 365 admin to allow Authenticated SMTP for this mailbox, or choose Another provider.',
+  },
+  OTHER,
+] as const;
+
+export type Values = Record<MailField, string>;
+type Stored = MailSettings['settings'];
+
+export function providerOf(saved: Stored) {
+  if (!saved) {
+    return PROVIDERS[0];
+  }
+  return (
+    PROVIDERS.find(
+      ({ host, port }) =>
+        host === saved.host && port === saved.port && (port === 465) === saved.secure,
+    ) ?? OTHER
+  );
+}
+
+/** A new account sends as the company, unless someone types another name. */
+export function valuesOf(saved: Stored, provider = providerOf(saved), company = ''): Values {
+  const { host, port, username } =
+    saved && provider === providerOf(saved) ? saved : { ...provider, username: '' };
+  return {
+    host,
+    port: String(port),
+    username,
+    password: '',
+    fromName: saved?.fromName ?? company,
+    fromAddress: saved?.fromAddress ?? '',
+  };
+}
+
+export function canReuse(saved: Stored, values: Values): boolean {
+  return Boolean(
+    saved?.hasPassword &&
+    saved.host === values.host.trim() &&
+    saved.username === values.username.trim(),
+  );
+}
+
+export function bodyOf(saved: Stored, values: Values): MailSettingsBody {
+  const { password, host, username, fromName, fromAddress } = values;
+  const port = Number(values.port);
+  const sameServer = saved?.host === host.trim() && saved.port === port;
+  const secure = sameServer ? saved.secure : port === 465;
+  return { host, port, secure, username, ...(password && { password }), fromName, fromAddress };
+}

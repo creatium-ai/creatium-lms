@@ -142,6 +142,11 @@
   }
 }
 
+/* A lesson covers the whole screen: nothing under it is there to press. */
+.shell:has([data-lesson]) :is(.header, .footer) {
+  visibility: hidden;
+}
+
 /* No box of its own on a phone, so the menu inside can sit at the bottom of the screen. */
 .bar {
   display: contents;

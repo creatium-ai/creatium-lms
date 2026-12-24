@@ -103,6 +103,9 @@ LMS_NAME: {{ .root.Values.learner.name | quote }}
 {{- if and $web (not (get $config "LMS_WEB_URL")) }}
 {{- $_ := set $config "LMS_WEB_URL" $web }}
 {{- end }}
+{{- if and (get $config "SMTP_HOST") (not (get $config "LMS_WEB_URL")) }}
+{{- fail "Mail settings under config need the web address: set webUrl, a host in ingress.web.hosts, or config.LMS_WEB_URL" }}
+{{- end }}
 {{ toYaml $config }}
 {{- else }}
 PORT: "3000"

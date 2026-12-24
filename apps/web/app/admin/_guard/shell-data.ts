@@ -18,6 +18,8 @@ import {
 export interface ShellOptions {
   signOutPath: string | null;
   initialLayout: ShellLayout;
+  /** Only when the API allows email settings on this install. */
+  mailAvailable?: boolean;
   menu?: readonly AdminMenuGroup[];
 }
 
@@ -98,7 +100,7 @@ export function shellData(me: Me, options: ShellOptions): ShellData {
   const roles = [...new Set(me.roles.map((role) => ROLE_LABELS[role]))];
   return {
     person: { name: nameOf(me), email: me.email, roles, manyLms: me.manyLms },
-    groups: toGroups(menuFor(me, menu)),
+    groups: toGroups(menuFor(me, menu, options.mailAvailable)),
     signOutPath,
     initialLayout,
   };

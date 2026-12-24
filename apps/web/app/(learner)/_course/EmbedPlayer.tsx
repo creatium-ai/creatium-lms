@@ -6,10 +6,11 @@ import { useEffect, useRef, type JSX } from 'react';
 import { Stage } from '../_practice/Practice.styles';
 import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeStage';
 import { Actions, Lines, Panel } from './CourseView.styles';
-import { EmbedFrame, Under } from './EmbedPlayer.styles';
+import { EmbedFrame, Row } from './EmbedPlayer.styles';
 import { frameAddress, tabAddress } from './embed-address';
 import { LessonMark } from './LessonMark';
 import { LinkPlayer, useFinish } from './LinkPlayer';
+import { Under } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
@@ -87,18 +88,20 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
   return (
     <>
       <Under>
-        {canFinish ? (
-          <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-            I have finished
-          </Button>
-        ) : null}
-        {/* For a site that refuses to be framed: nothing tells this page that one did. */}
-        <span>
-          Nothing showing?{' '}
-          <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
-            Open it in a new tab.
-          </NewTabLink>
-        </span>
+        <Row>
+          {canFinish ? (
+            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+              I have finished
+            </Button>
+          ) : null}
+          {/* For a site that refuses to be framed: nothing tells this page that one did. */}
+          <span>
+            Nothing showing?{' '}
+            <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
+              Open it in a new tab.
+            </NewTabLink>
+          </span>
+        </Row>
       </Under>
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>

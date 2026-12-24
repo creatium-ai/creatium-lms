@@ -4,6 +4,7 @@ import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
+import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
 import { fetchSetup } from '../../../../_api/setup';
 import type { RowStates } from '../../../_ui/settings';
@@ -18,6 +19,22 @@ type Read = () => Promise<string | null>;
 async function company(): Promise<string | null> {
   const setup = await fetchSetup();
   return setup.ok ? setup.data.name : null;
+}
+
+/** The sender address, or what keeps email from going out. */
+async function email(): Promise<string | null> {
+  const mail = await loadMailSettings();
+  if (!mail.ok) {
+    return null;
+  }
+  const { source, settings } = mail.data;
+  if (source === 'server') {
+    return 'Set on the server';
+  }
+  if (!settings) {
+    return NOT_SET_UP;
+  }
+  return settings.passwordLost ? 'Needs its password again' : settings.fromAddress;
 }
 
 async function aiProvider(): Promise<string | null> {
@@ -61,6 +78,7 @@ async function outsideTools(): Promise<string | null> {
 /** By the page's key in the menu. A page without a line here is a row without a value. */
 const READS: Readonly<Partial<Record<string, Read>>> = {
   general: company,
+  email,
   ai: aiProvider,
   'ai-coach': aiCoach,
   connectors,

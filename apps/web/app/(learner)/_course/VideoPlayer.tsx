@@ -3,11 +3,11 @@
 import type { LaunchResponse } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useCallback, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type JSX } from 'react';
 import { isTransient, type ClientResult } from '../_client/learner-api';
 import { launchAlone } from '../_player/launch-alone';
 import type { Stopped } from '../_player/reporter';
-import { useIsPlain } from './look';
+import { useLessonFrame } from './look';
 import { PlainVideoCover } from './PlainVideoCover';
 import type { PlayerProps } from './players';
 import type { LivePlayable } from './use-course';
@@ -46,7 +46,7 @@ function afterLaunch(now: StartState, result: ClientResult<LaunchResponse>): Sta
   };
 }
 
-/** The launch happens on the learner's press, never while the page is drawn. */
+/** The launch happens on the learner's press, never because a page was drawn. */
 function useVideoStart(live: LivePlayable) {
   const router = useRouter();
   const [state, setState] = useState(COVER);
@@ -86,9 +86,25 @@ function useVideoStart(live: LivePlayable) {
 
 type Start = ReturnType<typeof useVideoStart>;
 
+/**
+ * In a frame, the press that opened the lesson is the press that plays it. A page that was
+ * loaded anew had no press yet: it waits for one, and so launches nothing by itself.
+ */
+function useStartsAsItOpens({ begin }: Start): void {
+  const isFramed = useLessonFrame() !== null;
+  const open = useEffectEvent(() => {
+    // Not every browser has it.
+    const press = (navigator as Partial<Navigator>).userActivation;
+    if (isFramed && press?.hasBeenActive) {
+      void begin();
+    }
+  });
+  useEffect(() => open(), []);
+}
+
 function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Element {
   const { status, note } = start.state;
-  const Picture = useIsPlain() ? PlainVideoCover : VideoCover;
+  const Picture = useLessonFrame() === null ? VideoCover : PlainVideoCover;
   return (
     <Stage>
       <Picture
@@ -123,6 +139,7 @@ function CoverNoteText({ note }: { note: CoverNote | null }): JSX.Element | null
 /** A video course: a cover until the learner starts it, then the browser's own player. */
 export function VideoPlayer({ live, paths }: PlayerProps): JSX.Element {
   const start = useVideoStart(live);
+  useStartsAsItOpens(start);
   const { launch: launched, run } = start.state;
   if (launched === null) {
     return <Cover live={live} start={start} />;

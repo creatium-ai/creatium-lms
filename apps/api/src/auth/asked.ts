@@ -36,7 +36,7 @@ export function askedBy(req: Request): Asked {
     // A link's token keeps its case.
     invite: req.get(COMPANY_HEADERS.invite),
     writes: !READS.has(req.method),
-    paused: isForPausedCompany(req),
+    ...(isForPausedCompany(req) && { paused: true }),
   };
 }
 

@@ -13,6 +13,8 @@ export interface ChooseLmsProps {
   items: readonly LmsRow[];
   /** The one opened last in this browser, if nobody has signed out since. */
   last?: string;
+  /** The home they signed in at. */
+  to?: string;
   canCreate: boolean;
 }
 
@@ -23,10 +25,10 @@ const inOrder = (items: readonly LmsRow[], last?: string): LmsRow[] =>
     .map((lms) => ({ ...lms, address: null, open: false }));
 
 /** One press opens an LMS. The rest of sign-in is behind the person, so it is the same card. */
-export function ChooseLms({ brand, items, last, canCreate }: ChooseLmsProps): JSX.Element {
+export function ChooseLms({ brand, items, last, to, canCreate }: ChooseLmsProps): JSX.Element {
   return (
     <EntryPage brand={brand} label={CHOOSE_LMS_TITLE} title={CHOOSE_LMS_TITLE} lead="">
-      <LmsList items={inOrder(items, last)} />
+      <LmsList items={inOrder(items, last)} to={to} />
       {canCreate ? (
         <Foot>
           <FootLink href={NEW_LMS_PATH}>{NEW_LMS_TITLE}</FootLink>

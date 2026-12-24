@@ -4,6 +4,7 @@ import type { PictureBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { STANDARD_LOOK } from '../../_brand/palette';
 import { openLmsPath } from '../../_lms/paths';
+import type { RefusedLms } from '../../_lms/wanted-lms';
 import { lookOf } from '../../admin/_brand/pick-color';
 import { shrinkFor } from '../../admin/(shell)/brand/_screen/shrink';
 import { useAddress } from '../../start/useAddress';
@@ -26,9 +27,9 @@ const START: Fields = {
 const open = (id: string): void => window.location.assign(openLmsPath({ id }));
 
 /** What is typed, and what is wrong with it. */
-function useFields() {
-  const [fields, setFields] = useState(START);
-  const [problem, setProblem] = useState<Problem>();
+function useFields(refused?: RefusedLms) {
+  const [fields, setFields] = useState({ ...START, name: refused?.name ?? '' });
+  const [problem, setProblem] = useState<Problem | undefined>(refused?.why);
   const update = (changes: Partial<Fields>): void => {
     setProblem(undefined);
     setFields((now) => ({ ...now, ...changes }));
@@ -53,11 +54,12 @@ const send = ({ name, color, logo }: Fields, slug: string): Promise<Created> =>
   }).catch((): Created => ({ ok: false, why: 'unknown' }));
 
 /** What is typed for a new LMS, and what came of making it. */
-export function useNewLms() {
-  const { fields, problem, setProblem, update, pick } = useFields();
+/** `refused`: what they typed on the sign-up page, and why it was not made. */
+export function useNewLms(refused?: RefusedLms) {
+  const { fields, problem, setProblem, update, pick } = useFields(refused);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const address = useAddress(fields.name, !busy);
+  const address = useAddress(fields.name, !busy, refused?.slug);
   const create = async (): Promise<void> => {
     if (sending.current) {
       return;

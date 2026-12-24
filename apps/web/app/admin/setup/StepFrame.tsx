@@ -9,12 +9,14 @@ import { BAR } from '../_ui/useDoubleTapGuard';
 import { COPY as C, STEP_NAMES } from './copy';
 import * as S from './setup-styles';
 import * as T from './step-styles';
-import { STEPS, type Step } from './steps';
+import type { Step } from './steps';
 
 /** What every step gets from the page around it. */
 export interface StepBase {
   product: EntryBrand;
   heading: RefObject<HTMLHeadingElement | null>;
+  /** The steps of this setup, in order. */
+  steps: readonly Step[];
   onBack: () => void;
   onSkip: () => void;
   onNext: () => void;
@@ -33,11 +35,11 @@ export interface StepFrameProps extends Omit<StepBase, 'onNext'> {
   onSubmit: () => void;
 }
 
-function Steps({ step }: { step: Step }): JSX.Element {
-  const current = STEPS.indexOf(step);
+function Steps({ steps, step }: Pick<StepFrameProps, 'steps' | 'step'>): JSX.Element {
+  const current = steps.indexOf(step);
   return (
     <T.Steps aria-label={C.steps}>
-      {STEPS.map((one, index) => (
+      {steps.map((one, index) => (
         <li key={one} aria-current={index === current ? 'step' : undefined}>
           <i>
             {index < current ? (
@@ -56,13 +58,13 @@ function Steps({ step }: { step: Step }): JSX.Element {
   );
 }
 
-function Header({ product, step, busy, onSkip }: HeaderProps): JSX.Element {
+function Header({ product, steps, step, busy, onSkip }: HeaderProps): JSX.Element {
   return (
     <S.Top>
       <T.Product>
         <BrandName {...product} markSize={25} />
       </T.Product>
-      <Steps step={step} />
+      <Steps steps={steps} step={step} />
       <TouchButton variant="secondary" size="sm" disabled={busy} onClick={onSkip}>
         {C.skip}
       </TouchButton>
@@ -70,7 +72,7 @@ function Header({ product, step, busy, onSkip }: HeaderProps): JSX.Element {
   );
 }
 
-type HeaderProps = Pick<StepFrameProps, 'product' | 'step' | 'busy' | 'onSkip'>;
+type HeaderProps = Pick<StepFrameProps, 'product' | 'steps' | 'step' | 'busy' | 'onSkip'>;
 
 function Ways({ busy, busyLabel, next, onBack }: StepFrameProps): JSX.Element {
   return (
