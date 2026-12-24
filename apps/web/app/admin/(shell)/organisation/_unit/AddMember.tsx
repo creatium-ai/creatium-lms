@@ -15,27 +15,56 @@ interface AddMemberProps {
   changes: MemberChanges;
 }
 
-/** Finds one person and places them in the team. It stays open while trying again may work. */
-function AddDialog({
-  unit,
-  changes,
-  onClose,
-}: AddMemberProps & { onClose: () => void }): JSX.Element {
+type AddDialogProps = AddMemberProps & { onClose: () => void };
+
+/** Who is picked, and placing them. The dialog stays open while trying again may work. */
+function useAdding({ changes, onClose }: AddDialogProps) {
   const [picked, setPicked] = useState<Person | null>(null);
   const [failed, setFailed] = useState(false);
-  const deactivated = picked?.status === 'deactivated';
   const pick = (person: Person | null): void => {
     setPicked(person);
     setFailed(false);
   };
-  const add = async (person: Person): Promise<void> => {
-    const outcome = await changes.run({ id: person.id, name: nameOfPerson(person) }, 'add');
+  const add = async (): Promise<void> => {
+    if (!picked) {
+      return;
+    }
+    const outcome = await changes.run({ id: picked.id, name: nameOfPerson(picked) }, 'add');
     if (outcome === 'try_again') {
       setFailed(true);
     } else if (outcome !== null) {
       onClose();
     }
   };
+  return { picked, pick, add, error: failed ? (changes.answer?.text ?? null) : null };
+}
+
+interface AddActionsProps {
+  busy: boolean;
+  ready: boolean;
+  onAdd: () => void;
+  onClose: () => void;
+}
+
+function AddActions({ busy, ready, onAdd, onClose }: AddActionsProps): JSX.Element {
+  return (
+    <>
+      <Button variant="tertiary" disabled={busy} onClick={onClose}>
+        {MEMBER_COPY.cancel}
+      </Button>
+      <Button loading={busy} disabled={!ready} onClick={onAdd}>
+        {MEMBER_COPY.addSubmit}
+      </Button>
+    </>
+  );
+}
+
+/** Finds one person and places them in the team. */
+function AddDialog(props: AddDialogProps): JSX.Element {
+  const { unit, changes, onClose } = props;
+  const { picked, pick, add, error } = useAdding(props);
+  const deactivated = picked?.status === 'deactivated';
+  const ready = picked !== null && !deactivated;
   return (
     <Dialog
       open
@@ -45,18 +74,7 @@ function AddDialog({
       description={MEMBER_COPY.addHint}
       onClose={onClose}
       actions={
-        <>
-          <Button variant="tertiary" disabled={changes.busy} onClick={onClose}>
-            {MEMBER_COPY.cancel}
-          </Button>
-          <Button
-            loading={changes.busy}
-            disabled={picked === null || deactivated}
-            onClick={() => (picked ? void add(picked) : undefined)}
-          >
-            {MEMBER_COPY.addSubmit}
-          </Button>
-        </>
+        <AddActions busy={changes.busy} ready={ready} onAdd={() => void add()} onClose={onClose} />
       }
     >
       <Stack>
@@ -66,7 +84,7 @@ function AddDialog({
           onPick={pick}
           error={deactivated ? MEMBER_COPY.deactivated : null}
         />
-        <ChangeError error={failed ? (changes.answer?.text ?? null) : null} />
+        <ChangeError error={error} />
       </Stack>
     </Dialog>
   );

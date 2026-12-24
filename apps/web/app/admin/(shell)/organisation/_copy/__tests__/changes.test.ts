@@ -50,7 +50,7 @@ describe('the words for a change that was not made', () => {
   it('is honest about something it does not know, and blames nobody', () => {
     const text = refusalCopy({ reason: 'in_use', inUse: { ...NOTHING, other: true } });
     expect(text).toBe(
-      'Something this page cannot name still uses this team, so it cannot be deleted yet.',
+      'Something this page cannot name still uses this unit, so it cannot be deleted yet.',
     );
     expect(text).not.toMatch(/someone else/i);
     expect(inUseCopy({ rules: true, other: true })).toBe(
