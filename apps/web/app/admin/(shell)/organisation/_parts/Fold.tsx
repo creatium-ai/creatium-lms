@@ -46,12 +46,14 @@ interface FoldProps {
   title: string;
   /** What is inside in a few words, at the end of the line. */
   line?: string;
+  /** Open from the start, where what is inside is short. */
+  startsOpen?: boolean;
   children: ReactNode;
 }
 
 /** What is seldom needed, behind an arrow: its name, and all of it once that is pressed. */
-export function Fold({ title, line = '', children }: FoldProps): JSX.Element {
-  const [open, setOpen] = useState(false);
+export function Fold({ title, line = '', startsOpen = false, children }: FoldProps): JSX.Element {
+  const [open, setOpen] = useState(startsOpen);
   const panel = useId();
   return (
     <div>
