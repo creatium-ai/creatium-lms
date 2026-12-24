@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { schema } from '@open-lms/db';
-import { type OpenTestDb } from '@open-lms/db/testing';
+import { COACH_CONTENT, type OpenTestDb } from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
 
 type Row = Record<string, unknown> & { id: string };
@@ -27,6 +28,8 @@ export interface Things {
   assignment: string;
   libraryItem: string;
   attempt: string;
+  /** The caller's, of a coach. */
+  launch: string;
   video: string;
   ltiTool: string;
   lineItem: string;
@@ -37,7 +40,7 @@ export type Db = OpenTestDb['db'];
 export type Server = Express;
 
 /** Finds them among the rows of `seedEveryTable`. `lead` is its admin, `person` someone else. */
-async function thingsOf(db: Db, org: string): Promise<Things> {
+async function thingsOf(db: Db, org: string): Promise<Omit<Things, 'launch'>> {
   const first = async (table: unknown, is: (row: Row) => boolean = () => true) => {
     const rows = (await db.select().from(table as typeof schema.users)) as unknown as Row[];
     const row = rows.find((one) => one.organisationId === org && is(one));
@@ -82,7 +85,7 @@ async function thingsOf(db: Db, org: string): Promise<Things> {
 }
 
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
-async function join(db: Db, organisationId: string, things: Things): Promise<void> {
+async function join(db: Db, organisationId: string, things: Omit<Things, 'launch'>): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
   const held = { organisationId, userId: person };
   await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
@@ -106,6 +109,28 @@ async function join(db: Db, organisationId: string, things: Things): Promise<voi
     .where(eq(schema.courses.id, dividedCourse));
 }
 
+/** A person in the middle of a session with a coach. */
+async function launchCoach(db: Db, organisationId: string, userId: string): Promise<string> {
+  const [course] = await db
+    .insert(schema.courses)
+    .values({
+      organisationId,
+      title: 'Real coach',
+      published: true,
+      ...COACH_CONTENT,
+    })
+    .returning();
+  const [enrolment] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId, courseId: course.id })
+    .returning();
+  const launchId = randomUUID();
+  await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId: enrolment.id, state: { launchId } });
+  return launchId;
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -113,7 +138,7 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .values({ organisationId, name: 'Directory', source: 'scim', sourceId: 'directory' });
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
-  return things;
+  return { ...things, launch: await launchCoach(db, organisationId, things.lead) };
 }
 
 /** Storage has to know the upload too, or it is given up. */
