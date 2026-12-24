@@ -165,6 +165,18 @@ describe('the picture of a course', () => {
     expect(sent).toEqual([undefined, 'team-table']);
   });
 
+  it('keeps the photo that was shown only while the course has no picture', async () => {
+    vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    const renamed = { values: VALUES, rules: { contentFixed: true }, shownPhoto: 'team-table' };
+    await changeCourse(COURSE_ID, renamed);
+    // Somebody uploaded a picture after the page was opened.
+    const data = { ...aCourse(), coverPhoto: null, coverVersion: 'v1' };
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+    await changeCourse(COURSE_ID, renamed);
+    const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.coverPhoto);
+    expect(sent).toEqual(['team-table', undefined]);
+  });
+
   it('cannot be a photo there is not', async () => {
     expect(await addCourse({ ...VALUES, coverPhoto: 'no-such' })).toMatchObject({ kind: 'failed' });
     expect(createCourse).not.toHaveBeenCalled();

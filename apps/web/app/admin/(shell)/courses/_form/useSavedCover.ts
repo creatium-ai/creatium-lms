@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { changeCourseAction, sendPictureAction } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
 import { addressOf } from '../_cover/own-picture';
-import { loadedPictureOf, withPhoto, type Pictured } from '../_cover/picture';
+import { defaultPhotoOf, loadedPictureOf, type Pictured } from '../_cover/picture';
 import { rulesToSave, type FormRules, type FormValues } from './course-form';
 
 /** A saved course, with the picture it has now. */
@@ -13,10 +13,10 @@ export type SavedCourse = Pictured & { id: string };
 
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
 
-/** Keeps the picture of a course nobody chose one for as it was, when its name changes. */
-function keepPicture(course: SavedCourse, values: FormValues): FormValues {
+/** The photo a course nobody chose one for shows now. It would change with the course's name. */
+function shownPhoto(course: SavedCourse, values: FormValues): string | undefined {
   const hasOne = Boolean(course.coverPhoto) || loadedPictureOf(course) !== null;
-  return hasOne || values.title === course.title ? values : withPhoto(values, course.title);
+  return hasOne || values.title === course.title ? undefined : defaultPhotoOf(course.title)?.name;
 }
 
 /** The picture of a saved course while it is changed, and saving it with the rest. */
@@ -29,8 +29,9 @@ export function useSavedCover(course: SavedCourse, rules: FormRules, initial: Fo
 
   const save = async (values: FormValues): Promise<SaveResult> => {
     const result = await changeCourseAction(course.id, {
-      values: keepPicture(course, values),
+      values,
       rules: rulesToSave(rules, initial, values),
+      shownPhoto: shownPhoto(course, values),
     });
     if (result.kind !== 'saved' || upload === null || values.coverPhoto !== '') {
       return result;
