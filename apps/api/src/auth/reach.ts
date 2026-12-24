@@ -62,8 +62,8 @@ const reachOfVouched = (db: Database, { alias, organisationId }: Vouched) =>
 /**
  * For a sign-in that no company vouched for. It still opens one company alone when that company
  * could have set the account up for it, with a password or an account of theirs somewhere else.
- * What was kept counts also when nobody can tell how things are now. When it cannot be read or
- * written this throws, so the sign-in opens nothing.
+ * An account that was kept opens nothing while nobody can tell who signs it in now. When what was
+ * kept cannot be read or written this throws, so the sign-in opens nothing either.
  */
 async function reachOfAccount(db: Database, claims: TokenClaims, tiedTo: TiedTo): Promise<Reach> {
   const services = await tiedTo(claims);
@@ -84,10 +84,17 @@ async function reachOfAccount(db: Database, claims: TokenClaims, tiedTo: TiedTo)
     );
   }
   const [company] = companies;
-  if (company !== undefined) {
-    return { in: company };
+  if (company === undefined) {
+    return services ? 'every' : 'only';
   }
-  return services ? 'every' : 'only';
+  if (!services) {
+    // Another company may be the one that signed it in now.
+    throw refused(
+      'We could not check who signs you in here. Sign in again, or ask whoever runs this LMS.',
+      `nobody can tell who signed in subject ${claims.subject}, which is kept for a company`,
+    );
+  }
+  return { in: company };
 }
 
 /** For a sign-in through an outside service. Undefined when that one is trusted for all. */

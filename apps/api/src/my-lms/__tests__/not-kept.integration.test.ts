@@ -13,6 +13,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 async function said(shared: string) {
   vi.stubEnv('COMPANY_SIGN_UP', 'true');
+  vi.stubEnv('COMPANY_ADDRESSES', 'true');
   vi.stubEnv('COMPANY_SHARED_ACCOUNTS', shared);
   const lines: LogEntry[] = [];
   await warnOfAccountsNotKept(t.db, (entry) => lines.push(entry));

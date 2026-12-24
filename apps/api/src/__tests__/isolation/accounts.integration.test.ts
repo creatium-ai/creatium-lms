@@ -394,18 +394,24 @@ describe('an account that a company could sign in before', () => {
     expect(second).toBeDefined();
   });
 
-  it('counts for an assistant, and when the sign-in server cannot tell', async () => {
+  it('counts for an assistant, and opens nothing while nobody can tell who signed in', async () => {
     const { claims, first, second } = await twoCompanies();
     await allowAssistants(first);
     await allowAssistants(second);
     await call({ ...claims, ...(await serviceOf(second)) }, 'GET /me');
-    const token = { subject: claims.sub, emailVerified: false, assistantClient: 'claude' as const };
-    for (const told of [{ serviceReported: true as const }, {}]) {
-      const found = await loadAssistantPrincipal(t.db, { ...token, ...told }, TIED_TO_NOBODY);
-      expect(found.organisationId).toBe(second);
-      const person = { subject: claims.sub, emailVerified: true, ...told };
-      const unknown = await loadPrincipal(t.db, person, undefined, { writes: false });
-      expect(unknown.organisationId).toBe(second);
+    const reported = { subject: claims.sub, emailVerified: true, serviceReported: true as const };
+    const assistant = { ...reported, assistantClient: 'claude' as const };
+    const found = await loadAssistantPrincipal(t.db, assistant, TIED_TO_NOBODY);
+    expect(found.organisationId).toBe(second);
+
+    const silent = { subject: claims.sub, emailVerified: true };
+    const asked = { writes: false };
+    for (const unknown of [
+      loadAssistantPrincipal(t.db, assistant),
+      loadPrincipal(t.db, reported, undefined, asked),
+      loadPrincipal(t.db, silent, undefined, asked, TIED_TO_NOBODY),
+    ]) {
+      await expect(unknown).rejects.toMatchObject({ code: 'not_registered' });
     }
   });
 
