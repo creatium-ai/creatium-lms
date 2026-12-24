@@ -17,7 +17,8 @@ import * as S from './parts/setup';
 
 const VIDEO = 'Product tour, new';
 const BY_CREATOR = 'Greeting a guest';
-const FULL_MENU = ['Home', 'People', 'Teams', 'Courses', 'Analytics', 'Roles', 'Brand', 'Settings'];
+const CREATOR_MENU = ['Home', 'Courses', 'Library'];
+const FULL_MENU = [...CREATOR_MENU, 'People', 'Teams', 'Analytics', 'Roles', 'Brand', 'Settings'];
 
 // One story on one install: each part starts where the last one ended.
 test.describe.configure({ mode: 'serial' });
@@ -64,7 +65,7 @@ test('the admin publishes a page as a course and enrols a learner', async () => 
   await bothSizes(admin, 'no-courses-yet');
   await C.fillPageCourse(admin, C.READING);
   await bothSizes(admin, 'preview');
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(courses.heading('Your course is live')).toBeVisible();
   await picture(admin, 'course-is-live');
   await R.addPerson(admin, P.LEARNER);
@@ -183,10 +184,10 @@ test('a creator makes and publishes a course, and cannot enrol anyone', async ()
   const courses = new CoursesPage(creator);
   await P.signIn(creator, P.CREATOR, '/admin');
   await expect(shell.heading(HOME_HEADING)).toBeVisible();
-  await expect.poll(() => shell.menuLabels()).toEqual(['Home', 'Courses']);
+  await expect.poll(() => shell.menuLabels()).toEqual(CREATOR_MENU);
   await bothSizes(creator, 'creator-home');
   await C.fillPageCourse(creator, BY_CREATOR);
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(courses.heading('Your course is live')).toBeVisible();
   await expect(courses.button('Assign people')).toHaveCount(0);
   await bothSizes(creator, 'creator-course-is-live');
@@ -324,7 +325,7 @@ test('a removed role stops working at once, also on a page that is already open'
   const courses = new CoursesPage(creator);
   await C.fillPageCourse(creator, 'Too late');
   await R.removeCreator(admin, P.CREATOR);
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(creator.getByText(/^You can no longer add courses/)).toBeVisible();
   await bothSizes(creator, 'removed-role-open-page');
   await creator.goto('/admin/courses');
