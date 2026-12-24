@@ -1,83 +1,125 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { SHORT_SCREEN } from '@open-lms/maker-ui';
+import { ShellLink } from '../../../_ui/parts';
 
-const WARM = (color: string): string => `color-mix(in srgb, ${color} 62%, transparent)`;
+const BUTTON = 50;
+const PHONE_BUTTON = 40;
 
 export const Hero = styled('section')(({ theme }) => ({
   position: 'relative',
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 11fr) minmax(0, 9fr)',
-  minHeight: 300,
-  overflow: 'hidden',
-  borderRadius: 28,
-  background: `linear-gradient(${WARM(theme.maker.scale.gold['100'])}, ${WARM(theme.maker.scale.gold['100'])}), ${theme.maker.surface.card}`,
-  [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)', minHeight: 0 },
+  display: 'flex',
+  alignItems: 'center',
+  minWidth: 0,
+  minHeight: 390,
+  [SHORT_SCREEN]: { minHeight: 240 },
+  [theme.breakpoints.down('md')]: { display: 'block', minHeight: 0 },
 }));
 
-/** The picture runs under the words' end and fades into the card, so no edge cuts it in two. */
+/** Its left side fades out, so the page itself is behind the words. */
 export const Picture = styled('img')(({ theme }) => ({
   position: 'absolute',
   insetBlock: 0,
   right: 0,
-  width: '56%',
+  width: '70%',
   height: '100%',
   objectFit: 'cover',
-  maskImage: 'linear-gradient(90deg, transparent, #000 38%)',
+  objectPosition: '50% 40%',
+  borderRadius: '0 30px 30px 0',
+  maskImage:
+    'linear-gradient(90deg, transparent 3%, rgb(0 0 0 / 0.2) 20%, rgb(0 0 0 / 0.8) 38%, #000 52%)',
   [theme.breakpoints.down('md')]: {
     position: 'static',
+    display: 'block',
     width: '100%',
-    height: 'clamp(150px, 42vw, 260px)',
-    maskImage: 'linear-gradient(#000 56%, transparent)',
+    height: 'clamp(150px, 54vw, 280px)',
+    borderRadius: 24,
+    maskImage: 'none',
   },
+  [theme.breakpoints.down('sm')]: { height: 148, borderRadius: 20 },
 }));
 
-export const About = styled('div')(({ theme }) => ({
+export const Words = styled('div')(({ theme }) => ({
   position: 'relative',
-  gridColumn: 1,
-  display: 'grid',
-  alignContent: 'center',
-  justifyItems: 'start',
-  gap: 12,
+  width: 'min(450px, 42%)',
   minWidth: 0,
-  padding: '32px 0 32px 36px',
+  paddingBlock: 20,
   overflowWrap: 'anywhere',
-  [theme.breakpoints.down('md')]: { gap: 10, padding: '4px 20px 22px' },
+  [theme.breakpoints.down('md')]: { width: 'auto', padding: '20px 0 0' },
+  [theme.breakpoints.down('sm')]: { paddingTop: 14 },
 }));
-
-export const Tags = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 8 });
 
 export const Name = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
   color: theme.maker.scale.teal['700'],
+  fontSize: 'clamp(34px, 4vw, 58px)',
+  lineHeight: 1.05,
+  letterSpacing: '-0.03em',
   textWrap: 'balance',
-  [theme.breakpoints.down('md')]: { fontSize: 24, lineHeight: 1.2 },
+  '&[data-size="long"]': { fontSize: 'clamp(30px, 3.2vw, 46px)' },
+  '&[data-size="longest"]': { fontSize: 'clamp(24px, 2.2vw, 32px)', lineHeight: 1.15 },
+  [SHORT_SCREEN]: { '&&': { fontSize: 28 } },
+  [theme.breakpoints.down('md')]: { '&&': { fontSize: 32, lineHeight: 1.1 } },
+  [theme.breakpoints.down('sm')]: {
+    '&&': { fontSize: 24, lineHeight: 1.2, letterSpacing: '-0.02em' },
+  },
 }));
 
-export const Text = styled('p')(({ theme }) => ({
+/** The start of what it is about. All of it is under Details, also on a phone, which has none here. */
+export const About = styled('p')(({ theme }) => ({
   ...theme.typography.body,
-  margin: 0,
-  maxWidth: '52ch',
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 3,
+  maxWidth: '36ch',
+  margin: '18px 0 0',
+  overflow: 'hidden',
   color: theme.maker.text.secondary,
-  whiteSpace: 'pre-line',
+  fontSize: 18,
+  lineHeight: 1.55,
+  [SHORT_SCREEN]: { display: 'none' },
+  [theme.breakpoints.down('md')]: { display: 'none' },
 }));
 
-export const Facts = styled('dl')(({ theme }) => ({
-  ...theme.typography.bodySm,
+export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
-  gap: '6px 22px',
-  margin: '2px 0 0',
-  '& > div': { display: 'flex', gap: 6 },
-  '& dt': { color: theme.maker.text.secondary },
-  '& dd': { margin: 0, color: theme.maker.text.primary, fontWeight: 600 },
+  gap: 12,
+  marginTop: 30,
+  '& > button, & > a': { height: BUTTON, paddingInline: 26, fontSize: 15.5 },
+  // "Copy link" says it. The check that it was copied stays.
+  '& > button:not([data-copied]) svg': { display: 'none' },
+  [SHORT_SCREEN]: { marginTop: 16 },
+  [theme.breakpoints.down('md')]: { marginTop: 18 },
+  [theme.breakpoints.down('sm')]: {
+    gap: 10,
+    marginTop: 12,
+    '& > button, & > a': {
+      position: 'relative',
+      flex: '1 1 0',
+      height: PHONE_BUTTON,
+      minHeight: PHONE_BUTTON,
+      paddingInline: 12,
+      fontSize: 14,
+      // Drawn 40px tall, 44px to press.
+      '&::after': { content: '""', position: 'absolute', inset: '-2px 0' },
+    },
+  },
 }));
 
-export const Actions = styled('div')({
-  display: 'flex',
-  flexWrap: 'wrap',
+/** A link that looks like the page's main button. */
+export const WayLink = styled(ShellLink)(({ theme }) => ({
+  ...theme.typography.buttonLg,
+  display: 'inline-flex',
   alignItems: 'center',
-  gap: '8px 14px',
-  marginTop: 8,
-});
+  justifyContent: 'center',
+  borderRadius: 999,
+  background: theme.maker.surface.action,
+  color: theme.maker.text.onAction,
+  textDecoration: 'none',
+  whiteSpace: 'nowrap',
+  '&:hover': { background: theme.maker.surface.actionHover },
+  '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+}));

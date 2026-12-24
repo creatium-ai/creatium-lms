@@ -101,7 +101,7 @@ export function PublishScreen({ course, content, failed }: PublishScreenProps): 
         {isStillFailed ? <Notice tone="warning">{MARK_COPY.kept}</Notice> : null}
         <PublishMessage outcome={publishing.outcome} />
         {isReady ? null : <Notice tone="info">{STATE_COPY[state].meaning}</Notice>}
-        <SavedOutline course={course} content={content} heading="h2" />
+        <SavedOutline course={course} content={content} />
       </F.Body>
       <PublishButtons {...{ id: course.id, publishing, isReady }} onBack={() => go('content')} />
     </F.Frame>

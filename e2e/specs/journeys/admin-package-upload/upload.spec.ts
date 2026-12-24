@@ -79,6 +79,7 @@ test('a cmi5 package goes to the address for cmi5', async ({
   expect((await packagesSeen(request, token)).map(({ kind }) => kind)).toEqual(['cmi5']);
   // The course page kept for Back was made while the course had a SCORM package.
   await page.goBack();
+  await upload.courses.openTab('Details');
   await expect(upload.courses.details.getByText('cmi5 package')).toBeVisible();
 });
 
@@ -115,6 +116,7 @@ test('a course with a package is changed by name and description only', async ({
   const { courses } = new PackageUploadPage(page);
   await signInAs('author');
   await courses.openCourse(COURSES.packaged);
+  await courses.openTab('Details');
   await courses.link('Edit details').click();
   await expect(courses.field('Course name')).toBeVisible();
   await expect(courses.field('Address')).toHaveCount(0);
@@ -122,6 +124,7 @@ test('a course with a package is changed by name and description only', async ({
   await courses.field('Course name').fill('Working at height, 2027');
   await courses.button('Save changes').click();
   await expect(courses.heading('Working at height, 2027')).toBeVisible();
+  await courses.openTab('Details');
   await expect(courses.details.getByText('SCORM package')).toBeVisible();
 });
 

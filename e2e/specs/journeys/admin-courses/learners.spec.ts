@@ -67,6 +67,7 @@ test('an admin removes a learner and enrols them again, with their progress kept
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.openCourse(COURSES.watched);
+  await courses.openTab('People');
   await expect(courses.learners.getByText('Grace Mbeki')).toBeVisible();
   await courses.learners.getByRole('button', { name: 'Actions for Grace Mbeki' }).click();
   await page.getByRole('menuitem', { name: 'Remove' }).click();

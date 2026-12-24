@@ -21,10 +21,13 @@ test('an item of a course has room for its name at every size, and says its kind
   const courses = new CoursesPage(page);
   await signInAs('author');
   await courses.openCourse(COURSES.divided);
-  const item = courses.main
-    .getByRole('region', { name: 'Curriculum' })
-    .getByRole('listitem')
-    .filter({ hasText: DIVIDED.lab });
+  const curriculum = courses.main.getByRole('region', { name: 'Curriculum' });
+  const modules = curriculum.getByRole('button', { name: /lessons?$/ });
+  await expect(modules.first()).toBeVisible();
+  for (const module of await modules.all()) {
+    await module.click();
+  }
+  const item = curriculum.getByRole('listitem').filter({ hasText: DIVIDED.lab });
   const text = item.getByText(DIVIDED.lab, { exact: true }).locator('..');
   await atEverySize(page, async () => {
     await expect(item.getByText('SCORM package').filter({ visible: true })).toHaveCount(1);

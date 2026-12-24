@@ -7,12 +7,10 @@ import { useCoursePicture } from '../_cover/useCoursePicture';
 import type { CurriculumModule } from './course-modules';
 import * as S from './details-styles';
 
-const COPY = { label: 'Course details', none: 'No description.' } as const;
+export const DETAILS_COPY = { label: 'Course details', none: 'No description.' } as const;
 
 export interface DetailsCardProps {
   title: string;
-  /** The page's own heading on the course's page; under the step's heading in the wizard. */
-  heading: 'h1' | 'h2';
   description: string | null;
   category: string | null;
   /** Its own picture. Null: one of the default pictures, chosen by its name. */
@@ -57,15 +55,15 @@ export function factsOf({
 
 /** The course's picture, its name, what it is about and the facts about it. */
 export function DetailsCard(props: DetailsCardProps): JSX.Element {
-  const { title, heading, description, category, thumbnailUrl, edit } = props;
+  const { title, description, category, thumbnailUrl, edit } = props;
   const picture = useCoursePicture({ title, thumbnailUrl });
   return (
-    <S.Details role="group" aria-label={COPY.label}>
+    <S.Details role="group" aria-label={DETAILS_COPY.label}>
       <S.Cover src={picture} alt="" />
       <S.About>
         <div>
-          <S.Name as={heading}>{title}</S.Name>
-          <S.Text>{description?.trim() || COPY.none}</S.Text>
+          <S.Name>{title}</S.Name>
+          <S.Text>{description?.trim() || DETAILS_COPY.none}</S.Text>
         </div>
         {category === null ? null : <S.Category>{category}</S.Category>}
         <S.Rows>

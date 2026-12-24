@@ -11,6 +11,8 @@ export const Stack = styled('div')(({ theme }) => ({
   gap: theme.maker.space.md,
   minWidth: 0,
   '&:focus': { outline: 'none' },
+  // Nobody yet: said in less room on a phone.
+  [theme.breakpoints.down(PHONE)]: { '& > div:only-child': { paddingBlock: 12 } },
 }));
 
 // Both are in the page and the width decides which is drawn, so a phone's first paint is right.

@@ -35,20 +35,15 @@ export function partsOf(course: Course, content: ModulesView) {
 export interface SavedOutlineProps {
   course: Course;
   content: ModulesView;
-  heading?: 'h1' | 'h2';
-  alone?: boolean;
 }
 
-/** A saved course, on its own page and in its last step. */
-export function SavedOutline(props: SavedOutlineProps): JSX.Element {
-  const { course, content, heading = 'h1', alone } = props;
+/** A saved course in its last step. */
+export function SavedOutline({ course, content }: SavedOutlineProps): JSX.Element {
   const edit = <EditLink href={editPath(course.id)}>Edit details</EditLink>;
   const canChange = content.kind === 'modules' && content.modules.canChange;
   return (
     <CourseOutline
       title={course.title}
-      heading={heading}
-      alone={alone}
       description={course.description}
       category={course.category}
       thumbnailUrl={course.thumbnailUrl}
