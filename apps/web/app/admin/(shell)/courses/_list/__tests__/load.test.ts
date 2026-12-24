@@ -7,7 +7,7 @@ import {
   loadCourseCategories,
 } from '../../../../../_api/courses';
 import type { ListState } from '../list-state';
-import { loadHomeCourses, loadHomeResults, loadList } from '../load';
+import { hasOwn, loadHomeCourses, loadHomeResults, loadList } from '../load';
 
 vi.mock('../../../../../_api/courses', () => ({
   fetchCourses: vi.fn(),
@@ -44,7 +44,20 @@ describe('one page of courses', () => {
   it('asks the API for exactly the state in the address', async () => {
     answers(page());
     await loadList(LATER, false);
-    expect(fetchCourses).toHaveBeenCalledWith('search=price&cursor=abc&limit=24');
+    expect(fetchCourses).toHaveBeenCalledWith('search=price&single=false&cursor=abc&limit=24');
+  });
+
+  it('asks for those that open one thing of their own in place of the rest', async () => {
+    answers(page());
+    await loadList(FIRST, false, true);
+    expect(fetchCourses).toHaveBeenCalledWith('single=true&limit=24');
+    expect(loadCourseCategories).toHaveBeenCalledWith(true);
+  });
+
+  it('knows whether there are any of those, and shows the way when it could not ask', async () => {
+    answers(page(), { ok: true, data: { items: [], nextCursor: null } });
+    answers({ ok: false, kind: 'unavailable', reason: 'network' });
+    expect([await hasOwn(), await hasOwn(), await hasOwn()]).toEqual([true, false, true]);
   });
 
   it('hands on each course as a card, with the next page', async () => {
@@ -129,6 +142,7 @@ describe('how many wait for a draft', () => {
     const [query] = vi.mocked(fetchReportCourses).mock.calls[0] ?? [];
     expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
       search: 'price',
+      single: 'false',
       cursor: 'abc',
       published: 'false',
       limit: '100',

@@ -252,6 +252,25 @@ describe('a course made of modules', () => {
     ]);
   });
 
+  it('is listed apart from the courses that open one thing', async () => {
+    const id = await divided();
+    const body = { title: 'Alone', category: 'Apart', content: LINK };
+    const alone = Course.parse((await author.call('post', '/courses', body)).body);
+    await author.call('patch', `/courses/${id}`, { category: 'Apart' });
+    const listed = async (single: string) => {
+      const list = await author.call('get', `/courses?category=Apart&single=${single}`);
+      const sections = await author.call('get', `/course-categories?single=${single}`);
+      const { items } = CourseCategoryList.parse(sections.body);
+      const section = items.find(({ category }) => category === 'Apart');
+      return [CourseList.parse(list.body).items, section?.courses].map((all) =>
+        all?.map((course) => course.id),
+      );
+    };
+    expect(await listed('false')).toEqual([[id], [id]]);
+    expect(await listed('true')).toEqual([[alone.id], [alone.id]]);
+    expect((await author.call('get', '/course-categories?single=maybe')).status).toBe(400);
+  });
+
   it('refuses content of its own, but not a new name', async () => {
     const id = await divided();
     const refused = await author.call('patch', `/courses/${id}`, { content: LINK });

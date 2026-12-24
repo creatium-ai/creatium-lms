@@ -78,16 +78,17 @@ test('a tab closed halfway: the same file carries on, and only the rest is sent'
   await test.step('the tab is closed with parts on their way', async () => {
     const page = await pageExpecting([STOPPED]);
     const upload = new VideoUploadPage(page);
-    await upload.open(COURSES.draft);
+    await upload.open(COURSES.empty);
     await upload.choose(file);
     await expect.poll(async () => (await partsSeen(request, token)).length).toBe(4);
     await page.close();
   });
 
-  await test.step('the page lists what was not finished', async () => {
+  await test.step('the course leads back to it, and the page lists what was not finished', async () => {
     const page = await context.newPage();
     const upload = new VideoUploadPage(page);
-    await upload.open(COURSES.draft);
+    await upload.courses.openCourse(COURSES.empty);
+    await upload.courses.link('Upload a video').click();
     await expect(upload.openUploads.getByText('renewal.mp4')).toBeVisible();
     await expect(upload.openUploads.getByText(/40% sent/)).toBeVisible();
     await expectSound(page);

@@ -72,8 +72,8 @@ API.
 `real-install/` has no mock. The workflow `real-install.yml` builds and starts the Compose install,
 then people sign in through Keycloak, make courses, take them and are given roles. SCORM and cmi5
 lessons are also taken in Firefox and in WebKit, which is Safari's engine but not Safari, and so is
-a course made of modules. Last, someone imported from a CSV file watches an uploaded video and
-finishes a learning path, and WebKit plays an uploaded MP4. It runs on main every four hours if
+a course made of modules. Last, someone imported from a CSV file watches an uploaded video, and
+WebKit plays an uploaded MP4. It runs on main every four hours if
 something was merged, and by hand from the Actions tab. Its pictures, each page on a desktop and on
 a phone, are kept with the run for 7 days, with every server's log in `servers.log`. These tests run
 in order, file by file, and need an empty install, so they are not part of `test:e2e`.

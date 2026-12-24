@@ -2,6 +2,8 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { AdminShellPage } from './admin-shell-page';
 
 export const COURSES_PATH = '/admin/courses';
+/** The courses that open one thing of their own, kept behind the library. */
+export const OWN_PATH = `${COURSES_PATH}/library/own`;
 export const REPORT_PATH = '/admin/analytics';
 // Must match KEPT_COURSE_KEY in apps/web/app/admin/(shell)/courses/_new/kept-course.ts.
 export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
@@ -53,7 +55,7 @@ export class CoursesPage {
 
   /** Opens the dialog for a new item of a module, on the tab where it is typed or uploaded. */
   async startItem(module = 'Untitled'): Promise<void> {
-    await this.button(`Add item to ${module}`).click();
+    await this.button(`Add lesson to ${module}`).click();
     await this.dialog.getByRole('tab', { name: 'New link or file' }).click();
   }
 
@@ -130,6 +132,11 @@ export class CoursesPage {
   /** The question asked before something is taken away. */
   confirm(name: string): Locator {
     return this.page.getByRole('alertdialog').getByRole('button', { name, exact: true });
+  }
+
+  /** The list and its filters in the dialog, which is called View where there is no type to pick. */
+  async openView(): Promise<void> {
+    await this.button(/^(Filters|View)/).click();
   }
 
   dialogField(name: string): Locator {

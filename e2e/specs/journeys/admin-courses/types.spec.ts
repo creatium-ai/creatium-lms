@@ -2,14 +2,14 @@ import { expect, test } from '../../../fixtures/test';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
-import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
+import { CoursesPage, OWN_PATH } from '../../../pages/courses-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
 test('the list can show only the courses with a SCORM package', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   await signInAs('author');
-  await courses.open(`${COURSES_PATH}?type=scorm`);
+  await courses.open(`${OWN_PATH}?type=scorm`);
   await expect(courses.course('Working at height')).toBeVisible();
   await expect(courses.course('Workplace podcasts')).toHaveCount(0);
   await expectSound(page);
@@ -21,8 +21,8 @@ test('a web page is called that in the list, the filter and the course, where it
 }) => {
   const courses = new CoursesPage(page);
   await signInAs('author');
-  await courses.open(`${COURSES_PATH}?q=price`);
-  await courses.button('Filters').click();
+  await courses.open(`${OWN_PATH}?q=price`);
+  await courses.openView();
   await courses.filter('Type').click();
   await courses.option('Web page').click();
   await courses.dialogButton('Done').click();
@@ -46,7 +46,7 @@ test('a course of a type the page does not know is listed, opened and renamed', 
   await signInAs('author');
 
   await test.step('it is in the list with the others', async () => {
-    await courses.open(`${COURSES_PATH}?q=Work`);
+    await courses.open(`${OWN_PATH}?q=Work`);
     await expect(courses.course('Working at height')).toBeVisible();
     await expect(courses.course('Workplace podcasts')).toBeVisible();
     await expect(courses.main.getByText('Another type').first()).toBeVisible();

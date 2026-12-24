@@ -15,13 +15,12 @@ const COUNTS_WITHIN = { timeout: 60_000 };
 export async function fillLibrary(page: Page): Promise<void> {
   const library = new LibraryPage(page);
   await library.open();
-  await library.button('Add to library').click();
+  await library.startItem();
   await library.field('Link').fill(`${SITE}/price-talk.html`);
   await library.field('Title').fill(GUIDE);
   await library.dialogButton('Add to library').click();
   await expect(library.cards.first()).toContainText(GUIDE);
-  await library.button('Add to library').click();
-  await library.dialogButton('Video').click();
+  await library.startItem('Video');
   await library.field('Link').fill(`${SITE}/tour.webm`);
   await library.field('Minutes').fill('0');
   await library.field('Seconds').fill('20');

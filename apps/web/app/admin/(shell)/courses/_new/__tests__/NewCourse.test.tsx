@@ -110,14 +110,14 @@ afterEach(() => {
   window.history.replaceState = go.replace;
 });
 
-async function toContent(hasTools = false): Promise<void> {
-  renderInTheme(<NewCourse owner={ADMIN} hasTools={hasTools} />);
+async function toContent(): Promise<void> {
+  renderInTheme(<NewCourse owner={ADMIN} />);
   fill('Course name', 'Price talk');
   await press(NEW_COPY.toContent);
 }
 
 const openDialog = async () => {
-  await press(/^Add item to /);
+  await press(/^Add lesson to /);
   await userEvent.click(screen.getByRole('tab', { name: EDITOR_COPY.fromNew }));
 };
 
@@ -583,21 +583,5 @@ describe("the browser's own question before a reload or a closed tab", () => {
     expect(asked()).toBe(true);
     await press(NEW_COPY.startAgain);
     expect(asked()).toBe(false);
-  });
-});
-
-describe('a course that is one outside tool', () => {
-  const link = () => screen.queryByRole('link', { name: 'Use an outside tool' });
-
-  it('is offered under an empty course, when there is a tool', async () => {
-    await toContent(true);
-    expect(link()?.getAttribute('href')).toBe('/admin/courses/new/tool?from=new');
-    await addPage();
-    expect(link()).toBeNull();
-  });
-
-  it('is not offered when there is none', async () => {
-    await toContent();
-    expect(link()).toBeNull();
   });
 });

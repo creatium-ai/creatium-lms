@@ -69,7 +69,9 @@ test.describe('the admin shell on a desktop', () => {
     signInAs,
   }) => {
     const shell = new AdminShellPage(page);
-    const course = shell.section('Your courses').getByRole('link', { name: /^Data privacy/ });
+    const course = shell
+      .section('Your courses')
+      .getByRole('link', { name: /^Discovery calls, part 2/ });
     await signInAs('admin');
     await shell.openShell();
     await expect(course).toContainText(/\d+\slearners • \d+%\sdone/);

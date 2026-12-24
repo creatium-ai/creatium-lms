@@ -4,7 +4,7 @@ import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Button, Dialog, SearchField, SegmentedTabs, Select } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { LIST_COPY, LOOK_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
-import { parseListState, withFilters, type Filters, type ListState } from './list-state';
+import { OWN_PATH, parseListState, withFilters, type Filters, type ListState } from './list-state';
 import type { ListNavigation } from './navigation';
 import * as S from './styles';
 
@@ -12,7 +12,7 @@ const ALL = 'all';
 
 // The address parser is the one place that knows what the API accepts.
 const read = (name: 'status' | 'type', value: string): Partial<Filters> =>
-  ({ [name]: parseListState({ [name]: value })[name] }) as Partial<Filters>;
+  ({ [name]: parseListState({ [name]: value }, OWN_PATH)[name] }) as Partial<Filters>;
 const searchOf = (value: string): string | null => parseListState({ q: value }).q;
 
 /**
@@ -42,6 +42,8 @@ export function useSearchBox(q: string | null, ask: (q: string | null) => void) 
 type Change = (filters: Partial<Filters>, how: 'push' | 'replace') => void;
 
 interface MoreProps {
+  /** They can be filtered by type. Without it, only how they are shown is left to choose. */
+  hasTypes: boolean;
   state: ListState;
   go: ListNavigation['go'];
   change: Change;
@@ -62,15 +64,17 @@ function StatusChoice({ status, change }: Pick<ListState, 'status'> & { change: 
   );
 }
 
-function Choices({ state, go, change }: MoreProps): JSX.Element {
+function Choices({ hasTypes, state, go, change }: MoreProps): JSX.Element {
   return (
     <S.Choices>
-      <Select
-        label={LIST_COPY.type}
-        options={TYPE_OPTIONS}
-        value={state.type ?? ALL}
-        onChange={(value) => change(read('type', value ?? ALL), 'push')}
-      />
+      {hasTypes ? (
+        <Select
+          label={LIST_COPY.type}
+          options={TYPE_OPTIONS}
+          value={state.type ?? ALL}
+          onChange={(value) => change(read('type', value ?? ALL), 'push')}
+        />
+      ) : null}
       <SegmentedTabs
         aria-label={LIST_COPY.look}
         variant="segmented"
@@ -85,22 +89,23 @@ function Choices({ state, go, change }: MoreProps): JSX.Element {
 }
 
 /** The choices few people make, out of the way until asked for. */
-function MoreFilters({ state, go, change }: MoreProps): JSX.Element {
+function MoreFilters(props: MoreProps): JSX.Element {
+  const name = props.hasTypes ? LIST_COPY.filters : LIST_COPY.view;
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        {state.type === null ? LIST_COPY.filters : `${LIST_COPY.filters} (1)`}
+        {props.state.type === null ? name : `${name} (1)`}
       </Button>
       <Dialog
         open={open}
         onClose={close}
         size="sm"
-        title={LIST_COPY.filters}
+        title={name}
         actions={<Button onClick={close}>{LIST_COPY.done}</Button>}
       >
-        <Choices state={state} go={go} change={change} />
+        <Choices {...props} />
       </Dialog>
     </>
   );
@@ -133,10 +138,12 @@ export interface CourseToolbarProps {
   state: ListState;
   go: ListNavigation['go'];
   categories: readonly string[];
+  hasTypes: boolean;
 }
 
 /** The categories, the search box and the rest. Each change is a new address, from its first page. */
-export function CourseToolbar({ state, go, categories }: CourseToolbarProps): JSX.Element {
+export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
+  const { state, go, categories, hasTypes } = props;
   const change: Change = (filters, how) =>
     go((asked: ListState) => withFilters(asked, filters), how);
   // Typing replaces the address, so Back does not step through every letter.
@@ -158,7 +165,7 @@ export function CourseToolbar({ state, go, categories }: CourseToolbarProps): JS
           onChange={search}
           onSearch={search}
         />
-        <MoreFilters state={state} go={go} change={change} />
+        <MoreFilters {...{ hasTypes, state, go, change }} />
       </S.Find>
     </S.Toolbar>
   );
