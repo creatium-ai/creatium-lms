@@ -6,6 +6,7 @@ import { COMPANY_HEADERS, NewLmsBody, type MyLms } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { permissionsNow, readJson, send, tokenOf } from './people.ts';
 import { PEOPLE, type MockPerson } from './personas.ts';
+import { hasTwoLms, TWO_LMS } from './two-lms.ts';
 
 interface Made {
   id: string;
@@ -49,6 +50,9 @@ export function personIn(token: string, person: MockPerson): MockPerson {
 }
 
 function listFor(token: string): Answer {
+  if (hasTwoLms(token)) {
+    return TWO_LMS;
+  }
   const open = madeLms(token);
   const owner = open?.owner ?? token;
   const home = personaOf(owner);

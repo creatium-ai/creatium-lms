@@ -28,6 +28,14 @@ const CIRCLE: CSSObject = {
   [PHONE]: { width: 26, height: 26, fontSize: 12.5 },
 };
 
+const UNSEEN: CSSObject = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+};
+
 /** The smallest phones: four steps and Skip still fit on one line. */
 const SMALL = '@media (max-width: 359.95px)';
 
@@ -60,13 +68,7 @@ export const Steps = styled('ol')(({ theme: { maker } }) => ({
     fontSize: 13,
     '& li': { padding: '4px 15px 4px 4px' },
     '& li:not([aria-current])': { padding: 0, gap: 0 },
-    '& li:not([aria-current]) > b': {
-      position: 'absolute',
-      width: 1,
-      height: 1,
-      overflow: 'hidden',
-      clipPath: 'inset(50%)',
-    },
+    '& li:not([aria-current]) > b': UNSEEN,
   },
   '& b': { fontWeight: 'inherit', whiteSpace: 'nowrap' },
   [SMALL]: {
