@@ -47,7 +47,14 @@ describe('the look an admin chooses', () => {
 });
 
 describe('the learner theme', () => {
-  const brand = { look: null, logo: null, background: null, signIn: null, adminHome: null };
+  const brand = {
+    name: null,
+    look: null,
+    logo: null,
+    background: null,
+    signIn: null,
+    adminHome: null,
+  };
 
   it('is one that is known, or none', () => {
     const chosen = (theme: unknown) => LearnerThemeChoice.safeParse({ theme }).success;
