@@ -75,7 +75,7 @@ export async function changeEverything(page: Page): Promise<void> {
   await setColor(page, MAIN_COLOR);
   const logo = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
   await fileOf(page, 'Your logo').setInputFiles(logo);
-  await expect(reset(page, 'your logo')).toBeVisible();
+  await expect(reset(page, 'logo')).toBeVisible();
   const picture = { name: 'room.png', mimeType: 'image/png', buffer: await room(page) };
   await fileOf(page, 'Learner home').setInputFiles(picture);
   await expect(reset(page, 'Learner home')).toBeVisible();
@@ -92,12 +92,12 @@ export async function expectChangeKept(page: Page): Promise<void> {
 export async function goBackToStandard(page: Page): Promise<void> {
   await openBrand(page);
   await page.getByRole('radio', { name: 'Teal' }).check();
-  await reset(page, 'your logo').click();
+  await reset(page, 'logo').click();
   await reset(page, 'Learner home').click();
   await publish(page);
   await openBrand(page);
   await expect(page.getByRole('radio', { name: 'Teal' })).toBeChecked();
-  await expect(reset(page, 'your logo')).toHaveCount(0);
+  await expect(reset(page, 'logo')).toHaveCount(0);
   await expect(reset(page, 'Learner home')).toHaveCount(0);
   await bothSizes(page, 'brand-standard-again');
 }
