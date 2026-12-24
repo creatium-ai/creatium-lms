@@ -29,7 +29,11 @@ function movedTable(name: string): MovedTable {
 
 function orderOf({ table, order }: MovedTable): NonNullable<MovedTable['order']> {
   const { columns, primaryKeys } = getTableConfig(table);
-  const keys = primaryKeys[0]?.columns ?? columns.filter((column) => column.primary);
+  // By name: what a key of several columns lists are not the columns themselves, and asking those
+  // for their type never ends.
+  const keys = primaryKeys[0]
+    ? primaryKeys[0].columns.flatMap(({ name }) => columns.filter((c) => c.name === name))
+    : columns.filter((column) => column.primary);
   return order ?? keys.map((key) => ({ by: sql`${key}`, type: key.getSQLType() }));
 }
 
