@@ -1,3 +1,4 @@
+import { googleDriveProvider } from '@open-lms/connectors/providers';
 import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import request from 'supertest';
@@ -13,7 +14,7 @@ import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
 import { signedInAs } from '../test-app.js';
-import { openUpload, seedThings, type Db, type Server, type Things } from './things.js';
+import { openUpload, seedThings, setApart, type Db, type Server, type Things } from './things.js';
 
 export interface Ask {
   /** `GET /courses/:courseId`, the way the route is registered. */
@@ -46,7 +47,9 @@ class Undo extends Error {}
 
 const INSTALL_KEY = Buffer.alloc(32, 7);
 /** Different in every answer, whoever asks. */
-const CHANGES = /"(requestId|asOf|updatedAt|lastModified|created|version)":"[^"]*"/g;
+const CHANGES = /"(requestId|asOf|from|to|updatedAt|lastModified|created)":"[^"]*"/g;
+/** They refuse an update. None of them holds a setting that is read as one row. */
+const FIXED = new Set(['audit_events', 'consent_events', 'org_unit_ancestors']);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
 const callerOf = (organisationId: string, { lead }: Things): Principal => ({
@@ -68,15 +71,20 @@ const whichever = (now: () => Db): Db =>
     },
   });
 
-async function serverFor(db: Db, caller: Principal): Promise<{ server: Server; media: Media }> {
+async function serverFor(db: Db, caller: Principal, media: Media): Promise<Server> {
   const authenticate = signedInAs(caller);
-  const media = memoryMediaStore();
-  const server = createApp({
+  return createApp({
     db,
     authenticate,
     launchKey: (await testLaunchKey()).key,
     contextInstallMode: 'connected',
-    connectors: { box: connectorBox(INSTALL_KEY) },
+    connectors: {
+      box: connectorBox(INSTALL_KEY),
+      personal: {
+        returnUrl: 'https://learn.example.test/connections/return',
+        providers: [googleDriveProvider()],
+      },
+    },
     aiProviders: { status: 'ready', box: secretBox(INSTALL_KEY) },
     lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
     mcp: testAccess(authenticate),
@@ -90,15 +98,27 @@ async function serverFor(db: Db, caller: Principal): Promise<{ server: Server; m
       },
     },
   });
-  return { server, media };
 }
 type Media = ReturnType<typeof memoryMediaStore>;
 
 async function organisationTables(db: Db): Promise<string[]> {
   const found = await db.execute<{ name: string }>(sql`
     select table_name as name from information_schema.columns
-    where table_schema = 'public' and column_name = 'organisation_id' order by name`);
+    join information_schema.tables using (table_schema, table_name)
+    where table_schema = 'public' and table_type = 'BASE TABLE'
+      and column_name = 'organisation_id' order by name`);
   return found.rows.map(({ name }) => name);
+}
+
+/**
+ * Writes an organisation's rows again, so Postgres reads them after everybody else's. A query that
+ * forgets the organisation and takes the first row then finds somebody else's.
+ */
+async function moveLast(db: Db, tables: string[], org: string): Promise<void> {
+  for (const table of tables.filter((name) => !FIXED.has(name))) {
+    await db.execute(sql`update ${sql.identifier(table)}
+      set organisation_id = organisation_id where organisation_id = ${org}`);
+  }
 }
 
 /** Every row of one organisation, as text. */
@@ -123,8 +143,9 @@ async function send(server: Server, ask: Ask, things: Things): Promise<Reply> {
   if (body) {
     call.set('content-type', type ?? 'application/json').send(body);
   }
-  const { status, text } = await call;
-  return { status, text: (text ?? '').replace(CHANGES, '') };
+  const { status, text, body: file } = await call;
+  // A picture has no text.
+  return { status, text: (text ?? String(file)).replace(CHANGES, '') };
 }
 
 /** The ids a request names, found by watching which ones it reads. */
@@ -152,17 +173,29 @@ export async function openTwoOrganisations(
   let current: Db = t.db;
   const mineOrg = await seedEveryTable(t.db);
   const mine = await seedThings(t.db, mineOrg);
-  const { server, media } = await serverFor(
-    whichever(() => current),
-    callerOf(mineOrg, mine),
-  );
+  const media = memoryMediaStore();
+  const start = () =>
+    serverFor(
+      whichever(() => current),
+      callerOf(mineOrg, mine),
+      media,
+    );
+  const before = await start();
   await openUpload(t.db, media, mine);
-  await whileAlone((one) => send(server, one, mine), t.db, mineOrg);
+  await whileAlone((one) => send(before, one, mine), t.db, mineOrg);
 
+  // A new one, because the API keeps some answers for a while.
+  const server = await start();
   const theirOrg = await seedEveryTable(t.db);
   const theirs = await seedThings(t.db, theirOrg);
   await openUpload(t.db, media, theirs);
+  await setApart(t.db, theirOrg);
   const tables = await organisationTables(t.db);
+  await moveLast(t.db, tables, mineOrg);
+  // One more behind the caller's, for a query that forgets the organisation and keeps the last row.
+  const lastOrg = await seedEveryTable(t.db);
+  await seedThings(t.db, lastOrg);
+  await setApart(t.db, lastOrg);
   const theirRows = await rowsOf(t.db, tables, theirOrg);
   const theirIds = new Set(theirRows.join('\n').match(UUID));
 

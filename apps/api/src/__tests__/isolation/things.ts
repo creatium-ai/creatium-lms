@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { schema } from '@open-lms/db';
 import { type OpenTestDb } from '@open-lms/db/testing';
@@ -89,6 +90,12 @@ async function join(db: Db, organisationId: string, things: Things): Promise<voi
     { ...held, groupId: group },
     { ...held, groupId: scimGroup },
   ]);
+  await db.insert(schema.connectorConnections).values({
+    ...held,
+    provider: 'google_drive',
+    sealedKey: 'sealed',
+    sealedWith: 'k1',
+  });
   await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
   await db
     .insert(schema.enrolments)
@@ -115,4 +122,23 @@ export async function openUpload(db: Db, media: MultipartStore, { video }: Thing
   const [{ storageKey }] = await db.select().from(schema.videos).where(row);
   const storageUploadId = await media.start(storageKey);
   await db.update(schema.videos).set({ storageUploadId }).where(row);
+}
+
+/**
+ * The seed gives every organisation the same looks and settings. These differ, or an answer with
+ * another organisation's would read the same.
+ */
+export async function setApart(db: Db, organisationId: string): Promise<void> {
+  const own = <T extends { organisationId: PgColumn }>(table: T) =>
+    eq(table.organisationId, organisationId);
+  const { aiCoaches, aiProviderKeys, brandLogos, brandLooks } = schema;
+  const { connectorApps, learnerBackgrounds, mcpSettings } = schema;
+  const bytes = Buffer.from('theirs');
+  await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
+  await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
+  await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
+  await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));
+  await db.update(brandLooks).set({ mainColor: '#000001' }).where(own(brandLooks));
+  await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));
+  await db.update(mcpSettings).set({ chatgpt: true }).where(own(mcpSettings));
 }
