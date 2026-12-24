@@ -42,6 +42,12 @@ final class CodeMail {
         });
   }
 
+  /** As Keycloak's own mails call the realm. */
+  private static String nameOf(RealmModel realm) {
+    String shown = realm.getDisplayName();
+    return shown == null || shown.isBlank() ? realm.getName() : shown;
+  }
+
   private static void send(KeycloakSession session, String realmId, String personId, String code) {
     RealmModel realm = session.realms().getRealm(realmId);
     session.getContext().setRealm(realm);
@@ -56,7 +62,7 @@ final class CodeMail {
           .setUser(person)
           .send(
               "emailCodeSubject",
-              List.of(code),
+              List.of(nameOf(realm), code),
               "sign-in-code-mail.ftl",
               new HashMap<>(Map.of("code", code, "minutes", SentCode.MINUTES)));
     } catch (EmailException problem) {
