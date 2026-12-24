@@ -16,6 +16,8 @@ const NO_NUMBER = ['harbour', 'quay'].join('-');
 const NAME = 'Mira Costa';
 const JOIN_TITLE = `Join ${ORGANISATION}`;
 const LOW_WINDOW = { width: 800, height: 360 };
+/** The tallest phone on its side among the sizes looked at. */
+const ON_ITS_SIDE = 390;
 const SERVER_DOWN = 'The server did not answer, so you may not have joined yet. Try again.';
 // A test that looks at every size runs the accessibility check at each: `test.slow()` is for those.
 
@@ -52,7 +54,7 @@ async function expectJoined(
 
 /** In view at once, but for a phone on its side: the photo stands above the card there. */
 async function expectInReach(page: Page, { joinButton }: InvitePage): Promise<void> {
-  if (page.viewportSize()?.height === LOW_WINDOW.height) {
+  if ((page.viewportSize()?.height ?? 0) <= ON_ITS_SIDE) {
     await joinButton.scrollIntoViewIfNeeded();
   }
   await expect(joinButton).toBeInViewport({ ratio: 0.98 });
