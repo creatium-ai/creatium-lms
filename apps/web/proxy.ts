@@ -1,13 +1,14 @@
 import type { NextRequest } from 'next/server';
 import { renewSession } from './app/_auth/renew';
 import { markPageLms } from './app/_lms/page-param';
+import { hideFromSearch } from './app/_site/indexing';
 import { markAdminHome } from './app/admin/_guard/admin-home-request';
 
 /** Keeps a signed-in person signed in while they use the app (see app/_auth/renew.ts). */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   markAdminHome(request);
   markPageLms(request);
-  return renewSession(request);
+  return hideFromSearch(request, await renewSession(request));
 }
 
 // Not for static files, the health check, or the sign-in routes, which set the cookies themselves.
@@ -15,5 +16,7 @@ export function proxy(request: NextRequest) {
 // before the route does and cuts it off at 10 MB. They renew the session with `streamToken`.
 // Nor for a video being watched, asked for in many parts: its address is enough without a sign-in.
 export const config = {
-  matcher: ['/((?!_next/|health$|auth/|learner-api/media/|admin-api/.*/(?:parts|package)/).*)'],
+  matcher: [
+    '/((?!_next/|assets/|health$|auth/|learner-api/media/|admin-api/.*/(?:parts|package)/).*)',
+  ],
 };

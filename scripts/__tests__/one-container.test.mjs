@@ -101,6 +101,19 @@ test('the web app gets the name and logos for dark and light pages', () => {
   for (const [name, value] of Object.entries(brand)) assert.equal(web[name], value);
 });
 
+test('the web app gets the front page settings, which are off when left out', () => {
+  const page = {
+    LMS_FRONT_PAGE: 'true',
+    LMS_FRONT_PAGE_MARK: '/mark.svg',
+    LMS_FRONT_PAGE_LINK: 'https://example.org',
+  };
+  const { web } = settings({ ...env, ...page });
+  for (const [name, value] of Object.entries(page)) {
+    assert.equal(web[name], value);
+    assert.equal(settings(env).web[name], undefined);
+  }
+});
+
 test('the sign-in words, the emailed code and the one-time code reach the services that use them', () => {
   const off = settings(env);
   assert.equal(off.api.REQUIRE_ADMIN_MFA, 'false');

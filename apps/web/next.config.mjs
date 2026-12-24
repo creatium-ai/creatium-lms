@@ -4,6 +4,8 @@ export default {
   // `next dev` prints what a server action is given, and one of them is given an API key.
   logging: { serverFunctions: false },
   transpilePackages: ['@open-lms/ui', '@open-lms/maker-ui'],
+  // The text of the front page is read when it is asked for.
+  outputFileTracingIncludes: { '/': ['./app/_site/landing.html'] },
   // Links from before this page moved to the course it is about.
   redirects: async () => [
     {
@@ -42,6 +44,10 @@ export default {
         { key: 'Referrer-Policy', value: 'same-origin' },
         { key: 'Permissions-Policy', value: 'unload=*' },
       ],
+    },
+    {
+      source: '/assets/site/:folder(img|fonts)/:path*',
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
     },
   ],
 };

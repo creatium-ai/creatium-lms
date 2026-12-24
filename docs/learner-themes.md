@@ -103,7 +103,27 @@ must start with `https://` and can't be a page of this LMS.
 Every change is in the audit log, by the name of the field and not its value.
 
 Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart takes them as
-`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark` and `.link`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+
+## Show a front page
+
+Set `LMS_FRONT_PAGE=true` on the web app to show visitors a page about the LMS at its bare address, `/`.
+It is off by default, and `/` then leads to sign-in. With it on:
+
+- Someone who is signed in still goes straight to their LMS from `/`. Everyone can sign in at `/sign-in`,
+  and each company keeps [its own address](deploy.md#company-addresses).
+- The main button is **Sign up** while [companies can sign themselves up](deploy.md#let-a-company-sign-itself-up).
+  Otherwise it is **Log in**.
+- The page shows `LMS_NAME`, `LMS_LOGO_ON_LIGHT` at the top and `LMS_LOGO` at the bottom, each with
+  "LMS" beside it. Without a logo it shows a book and the name.
+- `LMS_FRONT_PAGE_MARK` is a small square logo for the browser tab and the round picture: an https
+  address, or a path on this site. `LMS_FRONT_PAGE_LINK` is the https address of your own website, for the footer.
+- Search engines may list the front page and nothing else: every other page answers with
+  `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a
+  test server out of search engines, add `X-Robots-Tag: noindex` to every answer in the proxy.
+
+The page is about this open-source project. To change its words, edit
+[`landing.html`](../apps/web/app/_site/landing.html) and build your own image.
 
 ## Change the brand
 
