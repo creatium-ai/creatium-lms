@@ -8,28 +8,30 @@ The blueprint creates everything the LMS needs in your own Render account. Best 
 
 - A Render account
 - A card on your Render account. The blueprint creates six paid or metered resources, so check the total Render shows you first
-- The first admin's real email address
 
 ## Install
 
 1. Open the [Render deploy page](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms).
-2. Give the blueprint a name, and enter the first admin's email address.
+2. Give the blueprint a name. Render asks for nothing else.
 3. Select **Deploy Blueprint** and wait until every service is live.
 
 Render connects the services and makes the secrets for you.
 
-## Sign in for the first time
+## Create your admin account
 
-1. In Render, open `auth`, then **Environment**, and copy `FIRST_ADMIN_PASSWORD`.
-2. Open your `web` address with `/admin` at the end.
-3. Sign in with the admin's email address and that password.
-4. Choose your own password.
-5. Open the **Account** menu and check that **Roles** says **Admin**.
-6. Only then remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL` from `auth`, and `BOOTSTRAP_ADMIN_EMAIL` from `api`.
+**Do this right away.** Until you do, anyone who finds the address can create the admin account.
 
-Can't sign in? Render starts `auth` a second time on its own, so wait a minute after the install. The `auth` log should say `First admin account applied.`
+1. Open the address of `web` with `/admin` at the end.
+2. Under **Create your admin account**, enter your name, your email address and a password of your own.
+3. Sign in with them. The [setup wizard](after-install.md#finish-the-setup) opens.
 
-To require [two-step sign-in](two-step.md) of every admin, set `REQUIRE_ADMIN_MFA` to `true` on `api` and `auth` before the first sign-in, then redeploy both.
+| What you see                       | What to do                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------- |
+| The sign-in service did not answer | Wait until the `auth` log says `LMS invite client applied.`, then try again     |
+| This setup page has closed         | It closes four hours after `api` starts. Restart `api` and reload the page      |
+| This LMS already has an admin      | If that was not you or someone you know, delete the install and deploy it again |
+
+To require [two-step sign-in](two-step.md) of every admin, set `REQUIRE_ADMIN_MFA` to `true` on `api` and `auth` and redeploy both, before you create the account.
 
 ## Good to know
 

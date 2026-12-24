@@ -2,7 +2,21 @@
 
 Send invites through your own mail server. Until you set this up, the admin gets a link to copy for each invite.
 
-## Steps
+## In the LMS
+
+This works when your install has one company, company sign-up is off, and email is not set on the server. You need the Admin role.
+
+1. Open **Settings**, then **Company** and **Email**.
+2. Choose **Google Workspace or Gmail**, **Microsoft 365** or **Another provider**, and enter the account and the sender.
+3. Choose **Send me a test email**, then **Save**.
+
+If the page says that `CONNECTOR_SECRETS_KEY` is missing, make one with `openssl rand -base64 32`, add it to the API's settings and start the API again. Keep a copy apart from your database backup.
+
+**Forgot password?** and emailed sign-in codes do not use this account. They need the settings below.
+
+## On the server
+
+These settings win over what is saved in the LMS. An install that several companies share needs them.
 
 1. Add your mail settings. On your own server they go in `.env`.
 
@@ -38,4 +52,5 @@ The invite is still made, and the admin can copy its link. The API log has a lin
 | `EDNS`, `ESOCKET`, `ETIMEDOUT` | The host, the port, and the network between them |
 | `ETLS`                         | The mail server's certificate                    |
 | `EAUTH`                        | The user name and password                       |
-| `EENVELOPE`                    | The sender address in `MAIL_FROM`                |
+| `ESENDER`                      | The sender address                               |
+| `EENVELOPE`                    | The address on the invite                        |

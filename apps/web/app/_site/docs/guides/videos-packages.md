@@ -4,7 +4,7 @@ Upload videos and courses made in other tools. They are kept in your own file st
 
 ## Videos
 
-Save a new course as a draft while it is still empty. On its page, choose **Upload a video**. Inside a module, a video needs an address instead.
+Open **Library**, choose **Add to library**, then **Upload a video**. It is assigned on its own. Inside a module, a video needs an address instead.
 
 - Use **MP4 (H.264)** or **WebM**. Export a `.mov` file as MP4 first.
 - An upload can pause and carry on. What was sent is kept for 24 hours.

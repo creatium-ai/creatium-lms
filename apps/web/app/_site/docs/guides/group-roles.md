@@ -5,7 +5,7 @@ Give everyone in a group the same LMS role. When someone joins the group, they g
 ## Steps
 
 1. Open **Admin**, then **Settings** and **Sign-in**.
-2. Under **Groups to roles**, choose **Add a mapping**.
+2. Under **Roles from groups**, choose **Add a mapping**.
 3. Enter the group exactly as your sign-in provider writes it, capital letters included.
 
 | Where the group comes from | What to enter           |

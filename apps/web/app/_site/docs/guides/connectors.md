@@ -36,8 +36,8 @@ openssl rand -base64 32
 ## Offer a tool
 
 1. Create your company's own app at the provider. The steps for each one are in `docs/connectors.md`.
-2. In the LMS, open **Settings**, then **Connectors**, and choose **Add a source**.
-3. Choose the tool, then enter the client ID and the client secret.
+2. In the LMS, open **Settings**, then **Connections** and **Connectors**.
+3. Choose **Connect** on the tool's card, then enter the client ID and the client secret.
 
 Learners only see the tools you added.
 

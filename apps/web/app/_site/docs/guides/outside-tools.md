@@ -21,13 +21,13 @@ openssl rand -base64 32
 
 ## Add a tool
 
-1. Open **Settings**, then **Outside tools**, and choose **Add tool**. You need the Admin role.
+1. Open **Settings**, then **Connections** and **Outside tools**, and choose **Add tool**. You need the Admin role.
 2. Enter the login address, the launch address and the key from whoever runs the tool.
 3. Copy **Our addresses** back to them.
 4. Choose **Test connection**.
 
-A course opens the tool, and the tool sends back when a learner is done. To use one, make a new course and leave it empty. Its page then has a link to make the course from an outside tool.
+A course opens the tool, and the tool sends back when a learner is done. To use one, open **Library**, choose **Add to library**, then **Assessment**, and choose the tool. It is assigned on its own for now.
 
 ## What a tool learns about people
 
-Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool. For coaches and roleplays, **Settings**, **AI and data** decides whether they may read a learner's job role, teams and skills.
+Nothing, until you allow it. Set `CONTEXT_INSTALL_MODE=connected`, then tick name, email or role for each tool. A course that opens a coach or a roleplay has **What it may read** on its page. There you choose what it may read about a learner.

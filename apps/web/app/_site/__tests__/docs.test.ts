@@ -49,6 +49,21 @@ describe('the guides', () => {
   });
 });
 
+describe('the Markdown of a guide', () => {
+  const html = (markdown: string) =>
+    render(markdown, { to: (name) => name, logoOf: () => undefined }).html;
+
+  it('ends a code block without its closing fence at the end of the guide', () => {
+    expect(html('```bash\nls')).toContain('<code>ls</code>');
+  });
+
+  it('goes on with the numbers after a paragraph between two steps', () => {
+    const page = html('1. One\n2. Two\n\nA note.\n\n3. Three\n4. Four');
+    expect(page).toContain('<ol><li>One</li><li>Two</li></ol>');
+    expect(page).toContain('<ol start="3" style="counter-reset: n 2"><li>Three</li>');
+  });
+});
+
 describe('a page of the docs', () => {
   it('shows a guide with its own address and the menu', async () => {
     const response = await open('railway');
@@ -57,7 +72,9 @@ describe('a page of the docs', () => {
     expect(html).toContain('<title>Railway | Example LMS docs</title>');
     expect(html).toContain('<link rel="canonical" href="https://learn.example.org/docs/railway">');
     expect(html).toContain('<a href="/docs/railway" aria-current="page">Railway</a>');
-    expect(html).not.toContain('{{');
+    // Railway's own references have a dot in them.
+    expect(html).not.toMatch(/\{\{\w+\}\}/);
+    expect(html).toContain('<code>${{api.LMS_NAME}}</code>');
   });
 
   it('starts with the introduction', async () => {

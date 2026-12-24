@@ -4,7 +4,7 @@ A one-time code from an authenticator app, after the password or the emailed cod
 
 ## Turn it on for yourself
 
-1. Open **Settings**, then **Your account**, and turn on two-step sign-in. The LMS asks you to sign in again first.
+1. Open the menu under your picture, choose **Your account**, and turn on two-step sign-in. The LMS asks you to sign in again first.
 2. Scan the QR code with any authenticator app and enter the code it shows.
 
 You can turn it off in the same place. We recommend it for every admin: without it, whoever can read an admin's email can get into the admin pages.
@@ -13,7 +13,7 @@ It needs an account whose password or emailed code is in Keycloak. When a school
 
 ## Require it of every admin
 
-1. Set `REQUIRE_ADMIN_MFA=true`, best before the first sign-in. It is off by default on every kind of install.
+1. Set `REQUIRE_ADMIN_MFA=true`, best before the first admin account is made. It is off by default on every kind of install.
 2. Restart. On Render, Railway and CapRover, set it on `auth` as well as on `api`.
 
 **Never set it on `api` alone.** The first admin could then not open the admin pages.

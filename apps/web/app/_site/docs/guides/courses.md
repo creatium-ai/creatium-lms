@@ -6,12 +6,12 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 
 1. Open **Admin**, then **Courses**, and choose **New course**.
 2. **Details.** Give it a name. The rest can wait.
-3. **Content.** Add modules, and items inside them. Move them until the order is right.
-4. **Preview and publish.** See it the way learners will, then choose **Publish course** or **Save as draft**.
+3. **Content.** Add modules, and choose **Add lesson** to fill them. Move them until the order is right.
+4. **Review and publish.** See it the way learners will, then choose **Publish** or **Save as draft**.
 
 ## What can go in a module
 
-| Item                  | What you give                   |
+| Lesson                | What you give                   |
 | --------------------- | ------------------------------- |
 | Web page or PDF       | Its address                     |
 | Video                 | Its address and length          |
@@ -20,13 +20,13 @@ Three steps: name it, add what is in it, then publish. You can stop at any point
 
 See [Videos and packages](videos-packages.md) for file types and sizes.
 
-To upload a video of your own, make it a course: save the course as a draft while it is still empty, then choose **Upload a video** on its page. Inside a module, a video needs an address.
+To upload a video of your own, open **Library**, choose **Add to library**, then **Upload a video**. It is assigned on its own. Inside a module, a video needs an address.
 
 ## Give it to people
 
 Open the course and choose one of these.
 
-- **Enrol people** adds the people you pick.
+- **Enroll people** adds the people you pick.
 - **Assign** gives it to a team, a group or everyone. People who join later get it too.
 
 ## Change a published course

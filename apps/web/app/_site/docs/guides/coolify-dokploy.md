@@ -9,7 +9,7 @@ One file installs the LMS on your own server, from ready images. Nothing is buil
 - A server with 4 GB of memory, with Coolify or Dokploy on it
 - Two names with HTTPS, one for the LMS and one for sign-in
 - The first admin's real email address
-- Access to the images. While they are private, run `docker login ghcr.io` on the server with a token that can read packages
+- Access to the images. While they are private, you need a token that can read packages. For Coolify, run `docker login ghcr.io` on the server. For Dokploy, add the registry in Dokploy itself
 
 ## Coolify
 

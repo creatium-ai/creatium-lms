@@ -111,7 +111,8 @@ class Page {
       return false;
     }
     this.closeUnlessStep();
-    const end = this.lines.indexOf('```', this.at + 1);
+    const fence = this.lines.indexOf('```', this.at + 1);
+    const end = fence === -1 ? this.lines.length : fence;
     const code = escape(this.lines.slice(this.at + 1, end).join('\n'));
     const id = `code-${this.codes++}`;
     this.html += `<div class="code"><div>${CODE_NAMES[line.slice(3)] ?? 'Code'}<button data-copy="${id}">Copy</button></div><pre id="${id}" tabindex="0"><code>${code}</code></pre></div>`;
@@ -167,7 +168,10 @@ class Page {
     if (!item) {
       return false;
     }
-    this.list(item[1] === '-' ? 'ul' : 'ol');
+    // A paragraph ends a list, so the steps after it go on from their own number.
+    const first = Number.parseInt(item[1]!, 10);
+    const from = first > 1 ? ` start="${first}" style="counter-reset: n ${first - 1}"` : '';
+    this.list(item[1] === '-' ? 'ul' : 'ol', from);
     this.html += `<li>${this.text(item[2]!)}`;
     this.inItem = true;
     return true;
