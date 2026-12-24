@@ -7,6 +7,11 @@ export const OPTIONAL =
 export const SERVER = 'Email is set up on the server. Ask whoever runs it to make changes.';
 export const UNREADABLE = 'The email settings could not be read. Reload to try again.';
 
+const KEY_FIRST =
+  'Ask whoever runs this install to set CONNECTOR_SECRETS_KEY before you save email settings.';
+export const NEEDS_KEY = `Email can’t be set up here yet. ${KEY_FIRST}`;
+export const PASSWORD_LOST = 'The saved password can no longer be read. Enter it again.';
+
 export const FIELD_ERRORS: Readonly<Record<MailField, string>> = {
   host: 'Enter the mail server name your provider gave you.',
   port: 'Enter a port number from 1 to 65535.',
@@ -29,8 +34,7 @@ export const FAILURES: Readonly<Record<MailFailure['kind'], string>> = {
   remove_first: 'To use a server without a login, remove the saved email settings first.',
   refused: 'You were signed out, or may no longer change email settings.',
   server: SERVER,
-  install_key:
-    'Ask whoever runs this install to set CONNECTOR_SECRETS_KEY before you save email settings.',
+  install_key: KEY_FIRST,
   too_many: 'You can send up to 5 test emails in 15 minutes. Wait a little and try again.',
   failed: 'That did not work. Reload to see what is saved now.',
 };

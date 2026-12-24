@@ -1,3 +1,4 @@
+import { mayBeMailServer } from './guarded-socket.js';
 import { webOrigin } from './web-origin.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -10,6 +11,8 @@ export interface SmtpSettings {
   user?: string;
   password?: string;
   from: string;
+  /** Typed in by an admin, who may not run the server: some addresses are refused. */
+  typedIn?: true;
 }
 
 const NEEDED = ['SMTP_HOST', 'SMTP_PORT', 'MAIL_FROM'] as const;
@@ -69,8 +72,8 @@ function loginOf(settings: SmtpSettings, error: string): { user?: string; passwo
 }
 
 function checked(settings: SmtpSettings, errors: typeof FORM_ERRORS): SmtpSettings {
-  const { host, port, secure, from } = settings;
-  if (!HOST.test(host)) {
+  const { host, port, secure, from, typedIn } = settings;
+  if (!HOST.test(host) || (typedIn && !mayBeMailServer(host))) {
     throw new MailSettingsError(errors.host, 'host');
   }
   if (!SENDER.test(from)) {
@@ -79,7 +82,8 @@ function checked(settings: SmtpSettings, errors: typeof FORM_ERRORS): SmtpSettin
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new MailSettingsError(errors.port, 'port');
   }
-  return { host, port, secure, ...loginOf(settings, errors.password), from };
+  const login = loginOf(settings, errors.password);
+  return { host, port, secure, ...login, from, ...(typedIn && { typedIn }) };
 }
 
 /** The same SMTP checks for settings saved by an administrator, with errors for the form. */

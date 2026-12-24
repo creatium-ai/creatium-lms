@@ -52,6 +52,7 @@ export const EMAIL = {
   lead: 'Or press Skip, and pass on invite links yourself.',
   test: 'Send me a test email',
   testing: 'Sending a test email.',
+  sender: 'Change sender',
 } as const;
 
 export const PEOPLE = {

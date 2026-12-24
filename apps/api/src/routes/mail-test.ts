@@ -8,7 +8,10 @@ import { smtpMailer } from '../mail/smtp.js';
 import { settingsFor } from '../modules/mail-settings/input.js';
 import { type MailAdmin } from '../modules/mail-settings/settings.js';
 
+// What answers but is no mail server reads the same as nothing there: the test is no way to look
+// around the network the LMS runs in.
 const UNREACHABLE = new Set([
+  'EPROTOCOL',
   'DEADLINE',
   'EDNS',
   'ESOCKET',

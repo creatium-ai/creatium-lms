@@ -3,12 +3,12 @@ import {
   findMailSettings,
   removeMailSettings,
   saveMailSettings,
-  singleOrganisation,
   type Database,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { boxOf, settingsFor } from '../modules/mail-settings/input.js';
+import { mayUseOwnMail } from '../modules/mail-settings/install.js';
 import { describeMail, toStore, type MailAdmin } from '../modules/mail-settings/settings.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
@@ -26,7 +26,7 @@ const changes = {
 type GetDb = () => Database;
 
 async function checkInstall(db: GetDb): Promise<void> {
-  if (process.env.COMPANY_SIGN_UP === 'true' || !(await singleOrganisation(db()))) {
+  if (!(await mayUseOwnMail(db()))) {
     throw refusalOf('not_allowed');
   }
 }
@@ -59,7 +59,7 @@ function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
         throw refusalOf('not_allowed');
       }
       mail.mailer.replace(settings);
-      return describeMail(saved);
+      return describeMail(saved, box);
     },
   });
   api.route({
@@ -71,7 +71,7 @@ function registerChanges(api: Api, db: GetDb, mail: MailAdmin): void {
         throw refusalOf('not_allowed');
       }
       mail.mailer.replace(undefined);
-      return describeMail();
+      return describeMail(undefined, mail.box);
     },
   });
 }
@@ -86,7 +86,9 @@ export function registerMailRoutes(api: Api, db: GetDb, mail: MailAdmin): void {
     beforeBody,
     response: MailSettings,
     handler: async (): Promise<MailSettings> =>
-      mail.mailer.server ? { source: 'server' } : describeMail(await findMailSettings(db())),
+      mail.mailer.server
+        ? { source: 'server' }
+        : describeMail(await findMailSettings(db()), mail.box),
   });
   registerChanges(api, db, mail);
   registerMailTest(api, db, mail, beforeBody);

@@ -39,6 +39,8 @@ it('only says whether a password is saved', () => {
   expect(MailSettings.parse(saved)).toEqual({ source: 'saved', settings });
   expect(MailSettings.parse({ source: 'server' })).toEqual({ source: 'server' });
   expect(MailSettings.parse({ source: 'none' })).toEqual({ source: 'none' });
+  const keyless = { source: 'none', needsKey: true };
+  expect(MailSettings.parse(keyless)).toEqual(keyless);
 });
 
 it('only takes a known answer to the test email', () => {

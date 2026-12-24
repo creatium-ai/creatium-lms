@@ -100,12 +100,14 @@ it('focuses Ready when the server revalidates setup with a new version after sav
 });
 
 it.each([
-  ['none', 4],
-  ['saved', 4],
-  ['server', 3],
-] as const)('with email from "%s" setup has %d steps', async (source, count) => {
+  [{ source: 'none' }, 4],
+  [{ source: 'saved' }, 4],
+  [{ source: 'server' }, 3],
+  // What cannot be saved is not asked for.
+  [{ source: 'none', needsKey: true }, 3],
+] as const)('with email settings %o setup has %d steps', async (data, count) => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
-  vi.mocked(loadMailSettings).mockResolvedValue({ ok: true, data: { source } });
+  vi.mocked(loadMailSettings).mockResolvedValue({ ok: true, data });
   renderInTheme(await Setup());
   expect(screen.getByRole('list', { name: 'Setup steps' }).children).toHaveLength(count);
 });

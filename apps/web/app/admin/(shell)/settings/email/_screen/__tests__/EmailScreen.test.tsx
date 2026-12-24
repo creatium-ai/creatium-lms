@@ -206,6 +206,29 @@ describe('a saved account', () => {
 });
 
 describe('clear feedback', () => {
+  it('says at the top that the saved password is lost, and asks for it', async () => {
+    const { settings } = saved();
+    const lost = { ...settings!, hasPassword: false, passwordLost: true as const };
+    show({ source: 'saved', settings: lost });
+    expect(screen.getAllByText(/can no longer be read/)).toHaveLength(2);
+    expect(screen.queryByText(/Leave blank to keep/)).toBeNull();
+    await press('Save');
+    expect(action).not.toHaveBeenCalled();
+    expect(field('App password').getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('keeps Remove, and only that way out, for an account the install has no key for', async () => {
+    action.mockResolvedValue({ kind: 'saved', settings: { source: 'none', needsKey: true } });
+    show({ ...saved(), needsKey: true });
+    expect(screen.getByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    await press('Remove');
+    await userEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
+    );
+    expect(await screen.findByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
   it('stops offering changes if the server takes over while editing', async () => {
     action.mockResolvedValue({ kind: 'server' });
     show(saved());
@@ -254,6 +277,7 @@ describe('clear feedback', () => {
   it.each([
     [{ source: 'server' }, /set up on the server/i],
     [null, /could not be read/i],
+    [{ source: 'none', needsKey: true }, /CONNECTOR_SECRETS_KEY/],
   ] as const)('offers no changes when settings are %s', (settings, message) => {
     show(settings);
     expect(screen.getByText(message)).toBeTruthy();

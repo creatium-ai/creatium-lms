@@ -10,12 +10,12 @@ import {
   SectionCard,
 } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
-import { Fact, PageStack } from '../../../../_ui/parts';
+import { PageStack } from '../../../../_ui/parts';
 import { SettingsTabs } from '../../../../_ui/settings';
 import { Actions, Form, ProviderCards, Said } from '../../_shared/provider-styles';
 import { PROVIDERS } from './account';
 import * as C from './copy';
-import { MailFields } from './MailFields';
+import { LoginFields, SenderFields } from './MailFields';
 import { useMailForm, type MailForm } from './useMailForm';
 
 function FormActions({ form }: { form: MailForm }): JSX.Element {
@@ -74,15 +74,23 @@ function Header({ optional }: { optional?: boolean }): JSX.Element {
     <PageHeader
       title="Email"
       tabs={<SettingsTabs current="email" />}
-      description={optional ? <Fact>{C.OPTIONAL}</Fact> : undefined}
+      description={optional ? C.OPTIONAL : undefined}
     />
   );
 }
 
+/** What stops email until somebody acts, before anyone fills in the form. */
+function Problem({ settings }: { settings: MailSettings }): JSX.Element | null {
+  const lost = settings.settings?.passwordLost ? C.PASSWORD_LOST : null;
+  const said = settings.needsKey ? C.NEEDS_KEY : lost;
+  return said === null ? null : <Notice tone="warning">{said}</Notice>;
+}
+
 function Edit({ initial }: { initial: MailSettings }): JSX.Element {
   const form = useMailForm(initial);
-  if (form.settings.source === 'server') {
-    return <Unavailable server />;
+  const { source, needsKey } = form.settings;
+  if (source === 'server' || (source === 'none' && needsKey)) {
+    return <Unavailable settings={form.settings} />;
   }
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -90,7 +98,8 @@ function Edit({ initial }: { initial: MailSettings }): JSX.Element {
   };
   return (
     <PageStack>
-      <Header optional={form.settings.source === 'none'} />
+      <Header optional={source === 'none'} />
+      <Problem settings={form.settings} />
       <ProviderCards columns={3}>
         <RadioGroup
           label={C.PICK}
@@ -103,10 +112,11 @@ function Edit({ initial }: { initial: MailSettings }): JSX.Element {
       <SectionCard
         title={form.provider.label}
         description="A test goes only to your own email address. It does not save your changes."
-        actions={form.settings.source === 'saved' ? <Remove form={form} /> : undefined}
+        actions={source === 'saved' ? <Remove form={form} /> : undefined}
       >
         <Form onSubmit={submit} noValidate>
-          <MailFields form={form} />
+          <LoginFields form={form} />
+          <SenderFields form={form} />
           <FormActions form={form} />
         </Form>
       </SectionCard>
@@ -114,20 +124,19 @@ function Edit({ initial }: { initial: MailSettings }): JSX.Element {
   );
 }
 
-function Unavailable({ server }: { server: boolean }): JSX.Element {
+/** Nothing can be changed here, and why. */
+function Unavailable({ settings }: { settings: MailSettings | null }): JSX.Element {
+  const byServer = settings?.source === 'server';
+  const problem = settings?.needsKey ? C.NEEDS_KEY : C.UNREADABLE;
   return (
     <PageStack>
       <Header />
-      <Notice tone={server ? 'info' : 'warning'}>{server ? C.SERVER : C.UNREADABLE}</Notice>
+      <Notice tone={byServer ? 'info' : 'warning'}>{byServer ? C.SERVER : problem}</Notice>
     </PageStack>
   );
 }
 
 /** Server configuration takes precedence. Only the API can decide if this page may make changes. */
 export function EmailScreen({ settings }: { settings: MailSettings | null }): JSX.Element {
-  return settings && settings.source !== 'server' ? (
-    <Edit initial={settings} />
-  ) : (
-    <Unavailable server={settings?.source === 'server'} />
-  );
+  return settings ? <Edit initial={settings} /> : <Unavailable settings={null} />;
 }

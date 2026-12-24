@@ -53,10 +53,10 @@ function addressOf(slug: string | null): string | null {
   return web !== null && slug !== null && companyAddresses() ? `${web}/${slug}` : web;
 }
 
-/** Null where the server sets email, or this company may not. Then setup does not ask for it. */
+/** Null where the server sets email, or it cannot be saved here. Then setup does not ask for it. */
 async function ownMailSettings(): Promise<MailSettings | null> {
   const mail = await loadMailSettings();
-  return mail.ok && mail.data.source !== 'server' ? mail.data : null;
+  return mail.ok && mail.data.source !== 'server' && !mail.data.needsKey ? mail.data : null;
 }
 
 // Setup stands outside the shell and has no menu entry.

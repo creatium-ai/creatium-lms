@@ -4,10 +4,11 @@ import type { MailSettings } from '@open-lms/contracts';
 import { Button, RadioGroup } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Actions, ProviderCards, Said } from '../(shell)/settings/_shared/provider-styles';
-import { PROVIDERS } from '../(shell)/settings/email/_screen/account';
+import { OTHER, PROVIDERS } from '../(shell)/settings/email/_screen/account';
 import { feedback, PICK } from '../(shell)/settings/email/_screen/copy';
-import { MailFields } from '../(shell)/settings/email/_screen/MailFields';
+import { LoginFields, SenderFields } from '../(shell)/settings/email/_screen/MailFields';
 import { useMailForm, type MailForm } from '../(shell)/settings/email/_screen/useMailForm';
+import { Fold } from '../_ui/Fold';
 import { EMAIL as C } from './copy';
 import * as S from './setup-styles';
 import { StepFrame, type StepBase } from './StepFrame';
@@ -29,6 +30,21 @@ function Account({ form }: { form: MailForm }): JSX.Element {
         onChange={form.pick}
       />
     </ProviderCards>
+  );
+}
+
+/** Filled in already, from the company's name and the account. Another provider needs the address. */
+function Sender({ form }: { form: MailForm }): JSX.Element {
+  const { answer, provider, values } = form;
+  const wrong =
+    answer?.kind === 'invalid' &&
+    answer.fields.some((field) => field === 'fromName' || field === 'fromAddress');
+  return (
+    <Fold title={C.sender} state={values.fromName} alert={wrong || provider === OTHER}>
+      <S.Fields>
+        <SenderFields form={form} />
+      </S.Fields>
+    </Fold>
   );
 }
 
@@ -74,7 +90,8 @@ export function EmailStep(props: EmailStepProps): JSX.Element {
     >
       <S.Fields>
         <Account form={form} />
-        <MailFields form={form} />
+        <LoginFields form={form} />
+        <Sender form={form} />
         <Test form={form} />
       </S.Fields>
     </StepFrame>

@@ -27,7 +27,17 @@ export type MailSettingsBody = z.infer<typeof MailSettingsBody>;
 /** Only a server saved here has details an admin can read. Never the password. */
 export const MailSettings = z.object({
   source: z.enum(['server', 'saved', 'none']),
-  settings: z.object({ ...fields, hasPassword: z.boolean() }).optional(),
+  settings: z
+    .object({
+      ...fields,
+      /** A blank password keeps this one. */
+      hasPassword: z.boolean(),
+      /** One was saved, but the install's key no longer opens it. */
+      passwordLost: z.literal(true).optional(),
+    })
+    .optional(),
+  /** The install has no key to seal a password with, so nothing can be saved here. */
+  needsKey: z.literal(true).optional(),
 });
 export type MailSettings = z.infer<typeof MailSettings>;
 

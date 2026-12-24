@@ -45,19 +45,33 @@ function AccountFields({ form }: { form: MailForm }): JSX.Element {
   );
 }
 
-export function MailFields({ form }: { form: MailForm }): JSX.Element {
-  const keep = form.reuse ? 'Leave blank to keep the saved password.' : '';
+function passwordHint({ provider, reuse, settings }: MailForm): string {
+  const lost = settings.settings?.passwordLost ? C.PASSWORD_LOST : '';
+  const keep = reuse ? 'Leave blank to keep the saved password.' : lost;
+  return [provider.hint, keep].filter(Boolean).join(' ');
+}
+
+/** Who signs in to the mail server. */
+export function LoginFields({ form }: { form: MailForm }): JSX.Element {
   return (
     <>
       <AccountFields form={form} />
       <TextField
         type="password"
         label={form.provider === OTHER ? 'Password' : 'App password'}
-        hint={[form.provider.hint, keep].filter(Boolean).join(' ')}
+        hint={passwordHint(form)}
         data-1p-ignore=""
         data-lpignore="true"
         {...input(form, 'password')}
       />
+    </>
+  );
+}
+
+/** Who the email says it is from. */
+export function SenderFields({ form }: { form: MailForm }): JSX.Element {
+  return (
+    <>
       <TextField
         label="Sender name"
         hint="The name people see in their inbox."

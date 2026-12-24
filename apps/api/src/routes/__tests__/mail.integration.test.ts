@@ -187,6 +187,7 @@ describe('a test email', () => {
     ['EAUTH 535', 'sign_in_refused'],
     ['EDNS', 'unreachable'],
     ['DEADLINE', 'unreachable'],
+    ['EPROTOCOL 220 other-service', 'unreachable'],
     ['ESENDER 550', 'sender_refused'],
     ['EENVELOPE 550', 'other'],
     ['something private', 'other'],
@@ -241,6 +242,31 @@ describe('who may change mail', () => {
     await api().delete(PATH).expect(200);
     expect(await status()).toBe(false);
   });
+
+  it('says before anyone types that nothing can be saved without the install key', async () => {
+    server = loggedApp({ db: t.db, authenticate: signedInAs(admin), mail: { mailer } });
+    expect((await api().get(PATH).expect(200)).body).toEqual({ source: 'none', needsKey: true });
+  });
+
+  it('asks for the password again once the install key is another one', async () => {
+    await save().expect(200);
+    server = serverWith(admin, { mailer, box: secretBox(randomBytes(32)) });
+    const read = (await api().get(PATH).expect(200)).body;
+    expect(read.settings).toEqual({ ...fields, hasPassword: false, passwordLost: true });
+    await save({ ...fields, password: '' }).expect(400);
+    expect((await save().expect(200)).body.settings).toEqual({ ...fields, hasPassword: true });
+  });
+
+  it.each(['localhost', '127.0.0.1', '[::1]', '169.254.169.254'])(
+    'neither tries nor saves the address %s',
+    async (host) => {
+      for (const send of [test, save]) {
+        const { error } = (await send({ ...body, host }).expect(400)).body;
+        expect(error.details).toMatchObject([{ path: 'body.host' }]);
+      }
+      expect(sent).toEqual([]);
+    },
+  );
 
   it('checks the install on every request, before reading the form', async () => {
     await save().expect(200);

@@ -1236,7 +1236,7 @@ If the settings don't fit, the API still starts with `/mcp` off and logs which o
 You can skip email. Until you set it up, each invite gives you a link to copy and pass on.
 Setup asks for it once, with a **Skip** button. You can add or change it later.
 
-On an install with one organisation and company sign-up off, an admin with `platform.manage`
+On an install with one organization and company sign-up off, an admin with `platform.manage`
 can open **Settings → Email**. Choose **Google Workspace or Gmail**, **Microsoft 365** or
 **Another provider**. Enter the account details and the name and address people should see
 on the email. Choose **Send me a test email** to try the settings without saving them. The test
@@ -1245,7 +1245,15 @@ goes only to you, up to five times in 15 minutes. Choose **Save** to start sendi
 
 The API needs [`CONNECTOR_SECRETS_KEY`](#encryption-keys) to save the settings. It encrypts the
 password with that key. Leave the password blank to keep it for the same server and user name.
-If either changes, enter the password again.
+If either changes, enter the password again. Without the key setup leaves the step out and the page
+says what is missing.
+
+The mail server can be on the internet or on your own network, such as 10.x or 192.168.x. The page
+refuses this server itself and the addresses where a cloud keeps a server's credentials. To send
+through a mail server on the same machine, [set it on the server](#set-email-on-the-server).
+
+**An install that several companies share** never uses an account saved here. Once company sign-up
+is on or a second company exists, set `SMTP_*` and `MAIL_FROM` on the server.
 
 **Settings on the server take precedence.** When the API has `SMTP_*` and `MAIL_FROM` in its
 environment, the page says email is set up on the server. To manage email in the LMS again,

@@ -121,3 +121,22 @@ it('sends a test without saving or going on', async () => {
   expect(vi.mocked(mailAction).mock.calls[0]?.[0].do).toBe('test');
   expect(heading().textContent).toBe(EMAIL);
 });
+
+it('keeps the sender folded until it has to be seen', () => {
+  openWizard('email', off);
+  const row = () => screen.getByRole('button', { name: /Change sender/ });
+  expect(row().getAttribute('aria-expanded')).toBe('false');
+  expect(row().textContent).toContain('North School');
+  fireEvent.click(screen.getByRole('radio', { name: 'Another provider' }));
+  expect(row().getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('textbox', { name: 'Sender address' })).toBeTruthy();
+});
+
+it('opens the sender when what is in it is wrong', async () => {
+  vi.mocked(mailAction).mockResolvedValue({ kind: 'invalid', fields: ['fromAddress'] });
+  openWizard('email', off);
+  fill();
+  press('Continue');
+  const address = await screen.findByRole('textbox', { name: 'Sender address' });
+  expect(address.getAttribute('aria-invalid')).toBe('true');
+});
