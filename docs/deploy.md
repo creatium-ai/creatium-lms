@@ -1012,11 +1012,17 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
-leads to the first. The old address `/start` still works. The first email contains a six-digit code. Requesting a new code ends the old one.
+leads to the first. The old address `/start` still works. The first email contains a six-digit code.
+Requesting a new code ends the old one.
 
-Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
-second account or company is made. The page looks the same for everyone until the right code is
-typed. A closed company's people get no email.
+Someone who already has an account gets a code too, and no second account is made. After they sign in,
+the company at the address they typed opens if they are in it. Otherwise it is made for them, when they
+may have another LMS: see [several LMSs with one account](#several-lmss-with-one-account). If they may
+not, the page says so, and the LMS they have stays one press away. Where each account has one LMS
+only, which is the default, they go to the LMS they have. An account that is in no LMS yet gets the
+company they typed as its first, unless a school, a company, Google or a directory signs it in. For everyone to make a company here, set
+`COMPANY_SHARED_ACCOUNTS=true` and `COMPANY_SIGN_UP_MORE=anyone`. The page looks the same for everyone
+until the right code is typed. A closed company's people get no email.
 
 The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
@@ -1194,6 +1200,10 @@ the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, n
 open every LMS of an account. Never list one there that a single company runs. When a service is in
 both places, its company wins.
 
+Never use an alias again for another service. The LMS remembers accounts by the alias of their service.
+An account that was linked to a service without a company, and is not linked to it any more, opens
+nothing until you [release it](#let-an-account-open-other-lmss-again).
+
 #### Disconnect a company's service or directory
 
 An account that a company's service or directory could sign in once opens that company only, also after
@@ -1233,7 +1243,8 @@ Each of those companies gets a record in its audit log.
 
 #### Go back to an older version
 
-First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. Accounts
+First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. An account
+that was [kept for a company](#disconnect-a-companys-service-or-directory) still opens that company only. Accounts
 that already have several keep them, and the older version would mix their roles. List them:
 
 ```sql
