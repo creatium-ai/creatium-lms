@@ -43,10 +43,16 @@ final class EmailCodeForm extends UsernamePasswordForm {
       return;
     }
     if (!byCode(context)) {
+      passwordPage(context);
       super.authenticate(context);
       return;
     }
     CodeAccount.advertise(context);
+    startWithCode(context);
+  }
+
+  /** The page to type a code in, or before it the one to type an address in. */
+  private void startWithCode(AuthenticationFlowContext context) {
     SentCode sent = SentCode.in(context.getAuthenticationSession());
     if (sent != null) {
       // A reload of the page. It must not send another mail.
@@ -124,15 +130,22 @@ final class EmailCodeForm extends UsernamePasswordForm {
 
   @Override
   public void action(AuthenticationFlowContext context) {
+    MultivaluedMap<String, String> form = context.getHttpRequest().getDecodedFormParameters();
+    AuthenticationSessionModel attempt = context.getAuthenticationSession();
+    if (form.containsKey("useCode") && codeIsOffered(context)) {
+      attempt.removeAuthNote(BY_PASSWORD);
+      startWithCode(context);
+      return;
+    }
     if (!byCode(context)) {
+      passwordPage(context);
       super.action(context);
       return;
     }
-    MultivaluedMap<String, String> form = context.getHttpRequest().getDecodedFormParameters();
-    AuthenticationSessionModel attempt = context.getAuthenticationSession();
     SentCode sent = SentCode.in(attempt);
     if (form.containsKey("usePassword")) {
       attempt.setAuthNote(BY_PASSWORD, "true");
+      passwordPage(context);
       super.authenticate(context);
     } else if (context.getUser() != null && (sent == null || form.containsKey("resend"))) {
       // Someone known proves it again. The code goes to their own address, never to a typed one.
@@ -162,11 +175,25 @@ final class EmailCodeForm extends UsernamePasswordForm {
    * A person who is known already, and only proves it again, gets a code if they may use one.
    * Keycloak's own administrators always use the password page: their realm has no second step.
    */
-  private boolean byCode(AuthenticationFlowContext context) {
+  private boolean codeIsOffered(AuthenticationFlowContext context) {
     return byEmail && !adminRealm(context.getRealm())
         && (context.getUser() == null || knownMayUseCode(context))
-        && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null
         && CodeMail.canSend(context.getRealm());
+  }
+
+  private boolean byCode(AuthenticationFlowContext context) {
+    return codeIsOffered(context)
+        && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null;
+  }
+
+  /**
+   * Lets the theme's footer.ftl add "Email me a code instead" to Keycloak's own password page. The
+   * value names this step, so that a later page drawn in the same request does not show it.
+   */
+  private void passwordPage(AuthenticationFlowContext context) {
+    if (codeIsOffered(context)) {
+      context.form().setAttribute("lmsCodeInstead", context.getExecution().getId());
+    }
   }
 
   private static boolean knownMayUseCode(AuthenticationFlowContext context) {

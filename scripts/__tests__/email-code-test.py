@@ -276,6 +276,32 @@ def the_password_still_works():
     require_signed_in(attempt, browser.submit(username=email, password=password))
 
 
+def a_code_can_replace_the_password():
+    """the password page offers a code, also after a wrong password, and sends it when asked"""
+    email, password, _ = person("instead")
+    browser, attempt = ask()
+    browser.submit(usePassword="1")
+    assert "lms-use-code" in browser.page.text, "the password page does not offer a code"
+    browser.submit(username=email, password=password + "x")
+    assert "lms-use-code" in browser.page.text, "a wrong password took the offer away"
+    browser.submit(useCode="1")
+    assert "email" in browser.page.inputs, "expected the email page"
+    require_no_mail(email)
+    browser.submit(email=email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
+def the_code_page_comes_back():
+    """going to the password and back keeps the code that was sent, and sends no other"""
+    email, _, _ = person("back")
+    browser, attempt = ask(email)
+    code = code_for(email)
+    browser.submit(usePassword="1")
+    browser.submit(useCode="1")
+    require_signed_in(attempt, browser.submit(code=code))
+    assert len(mails_to(email)) == 1, "going back sent another mail"
+
+
 def remove_password(user):
     (credential,) = admin(f"/lms/users/{user}/credentials")
     admin(f"/lms/users/{user}/credentials/{credential['id']}", method="DELETE")
@@ -438,6 +464,7 @@ def an_admin_needs_the_second_step():
     browser.submit(usePassword="1")
     page = browser.submit(username=email, password=password)
     assert "totp" in page.inputs, "expected the page that sets up a second step"
+    assert "lms-use-code" not in page.text, "the second step offers a code instead"
     secret, at = page.fields["totpSecret"], time.time()
     used = totp(secret, at)
     require_signed_in(attempt, attempt.session.submit(totp=used, userLabel="CI"))
@@ -475,6 +502,7 @@ def no_mail_server_no_code():
     email, password, _ = person("no-mail")
     realm(smtpServer={})
     try:
+        assert "lms-use-code" not in ask()[0].page.text, "a code is offered without a mail server"
         attempt, page = enter_password(email, password)
         require_signed_in(attempt, page)
     finally:
@@ -508,6 +536,8 @@ run(
         wrong_codes_lock_the_account,
         nobody_learns_who_has_an_account,
         the_password_still_works,
+        a_code_can_replace_the_password,
+        the_code_page_comes_back,
         closed_accounts_get_no_code,
         a_marked_account_needs_no_password,
         the_mark_is_not_enough_on_its_own,

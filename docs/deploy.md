@@ -1285,7 +1285,7 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away. This is off by default.
+one click away, and the password page has **Email me a code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set

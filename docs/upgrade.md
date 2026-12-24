@@ -135,7 +135,7 @@ Check each release you skipped and apply its listed changes by hand.
 - **Roles from directory groups** — To use them, add the
   [**Group Membership** mapper](group-role-mappings.md) to `lms-web`. Without it, group
   mappings have no effect.
-- **One-time code for admins** — New admins are no longer made to set one up. Each admin can
+- **One-time code for admins:** New admins are no longer made to set one up. Each admin can
   [turn it on for their own account](deploy.md#two-step-sign-in-for-admins). **To keep the old rule, set
   `REQUIRE_ADMIN_MFA=true`** on the API, and on Keycloak where it makes the first admin, before you
   upgrade. A missing or empty value used to mean on and now means off. If your settings already say
