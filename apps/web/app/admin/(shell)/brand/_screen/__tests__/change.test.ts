@@ -20,7 +20,7 @@ const LOOK = {
 } as const;
 const VERSION = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
-const NONE = { look: null, theme: null, ...PICTURELESS };
+const NONE = { name: null, look: null, theme: null, ...PICTURELESS };
 
 beforeEach(() => vi.resetAllMocks());
 

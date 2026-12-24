@@ -43,14 +43,14 @@ export type BrandLookRow = Pick<typeof brandLooks.$inferSelect, 'mainColor' | 'a
 export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'];
 
 /** Null: the organisation has none of its own. */
-export type BrandRow = { look: BrandLookRow | null; theme: LearnerThemeRow } & Record<
-  BrandPictureKind,
-  { version: string } | null
->;
-
-export interface OrganisationBySlug extends Pick<BrandRow, 'look' | 'logo' | 'signIn'> {
-  id: string;
+export type BrandRow = {
   name: string;
+  look: BrandLookRow | null;
+  theme: LearnerThemeRow;
+} & Record<BrandPictureKind, { version: string } | null>;
+
+export interface OrganisationBySlug extends Pick<BrandRow, 'name' | 'look' | 'logo' | 'signIn'> {
+  id: string;
 }
 
 /** The sign-in details and the internal id needed to read its pictures. */
@@ -90,7 +90,7 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .from(brandLooks)
       .where(eq(brandLooks.organisationId, organisationId)),
     db
-      .select({ theme: organisations.learnerTheme })
+      .select({ name: organisations.name, theme: organisations.learnerTheme })
       .from(organisations)
       .where(eq(organisations.id, organisationId)),
     versionOf('logo'),
@@ -98,8 +98,8 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
     versionOf('signIn'),
     versionOf('adminHome'),
   ]);
-  const theme = organisation?.theme ?? null;
-  return { look: look ?? null, theme, logo, background, signIn, adminHome };
+  const { name, theme } = organisation;
+  return { name, look: look ?? null, theme, logo, background, signIn, adminHome };
 }
 
 export async function findBrandPicture(

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ADMIN_ROLES, type Role } from '@open-lms/contracts';
+import { ADMIN_ROLES, type Role, UNNAMED_ORGANISATION } from '@open-lms/contracts';
 import {
   bootstrapFirstAdmin,
   CompanyLimitError,
@@ -58,7 +58,7 @@ export async function ensureFirstAdmin(db: Database, env: Env, log: Log): Promis
   }
   const result = await bootstrapFirstAdmin(db, {
     email,
-    organisationName: 'My organisation',
+    organisationName: UNNAMED_ORGANISATION,
     role: FIRST_ADMIN_ROLE,
     adminRoles: ADMIN_ROLES,
   }).catch((err: unknown) => {

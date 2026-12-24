@@ -7,6 +7,7 @@ import {
   LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
+  UNNAMED_ORGANISATION,
 } from '@open-lms/contracts';
 import {
   findBrand,
@@ -14,6 +15,7 @@ import {
   removeBrandPicture,
   saveBrandLook,
   saveBrandPicture,
+  SAMPLE_ORGANISATION_ID,
   saveLearnerTheme,
   type Database,
 } from '@open-lms/db';
@@ -24,6 +26,13 @@ import { pictureOf, pictureUpload } from './picture.js';
 
 const CHANGE: Permission = 'org.manage';
 
+/** Neither the first name of an install nor that of the sample data is a company's own. */
+async function brandOf(db: Database, organisationId: string): Promise<Brand> {
+  const brand = await findBrand(db, organisationId);
+  const isNamed = organisationId !== SAMPLE_ORGANISATION_ID && brand.name !== UNNAMED_ORGANISATION;
+  return { ...brand, name: isNamed ? brand.name : null };
+}
+
 function registerReadRoutes(api: Api, db: () => Database): void {
   /** How the caller's organisation looks. */
   api.route({
@@ -31,7 +40,7 @@ function registerReadRoutes(api: Api, db: () => Database): void {
     path: '/me/brand',
     access: 'signed-in',
     response: Brand,
-    handler: ({ principal }) => findBrand(db(), principal.organisationId),
+    handler: ({ principal }) => brandOf(db(), principal.organisationId),
   });
 
   for (const kind of BRAND_PICTURE_KINDS) {
@@ -67,7 +76,7 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
       const picture = pictureOf(body);
       await saveBrandPicture(db(), actorOf(principal, requestId), kind, picture);
       log({ level: 'info', msg: 'brand picture saved', kind, byteSize: picture.bytes.length });
-      return findBrand(db(), principal.organisationId);
+      return brandOf(db(), principal.organisationId);
     },
   });
 
@@ -79,7 +88,7 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
     handler: async ({ principal, requestId, log }) => {
       await removeBrandPicture(db(), actorOf(principal, requestId), kind);
       log({ level: 'info', msg: 'brand picture removed', kind });
-      return findBrand(db(), principal.organisationId);
+      return brandOf(db(), principal.organisationId);
     },
   });
 }
@@ -95,7 +104,7 @@ function registerThemeRoute(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, body, log }) => {
       await saveLearnerTheme(db(), actorOf(principal, requestId), body.theme);
       log({ level: 'info', msg: 'learner theme saved' });
-      return findBrand(db(), principal.organisationId);
+      return brandOf(db(), principal.organisationId);
     },
   });
 }
@@ -115,7 +124,7 @@ export function registerBrandRoutes(api: Api, db: () => Database): void {
     handler: async ({ principal, requestId, body, log }) => {
       await saveBrandLook(db(), actorOf(principal, requestId), body);
       log({ level: 'info', msg: 'brand look saved' });
-      return findBrand(db(), principal.organisationId);
+      return brandOf(db(), principal.organisationId);
     },
   });
 }

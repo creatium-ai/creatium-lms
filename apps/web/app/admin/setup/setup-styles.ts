@@ -8,6 +8,9 @@ import makerGround from '../_ui/maker-ground.webp';
 export const PHONE = '@media (max-width: 859.95px)';
 /** The sheet and the buttons under it share one width. */
 const SHEET = 890;
+/** Between the words at the top and what is asked. */
+const APART = 'clamp(20px, 4dvh, 34px)';
+const ONE_COLUMN = 'minmax(0, 1fr)';
 
 /** Clear glass: the paper behind it shows through, and words still read well. */
 export const glass = ({ maker: { scale } }: Theme): CSSObject => ({
@@ -72,7 +75,7 @@ export const Top = styled('header')(({ theme }) => ({
 export const Main = styled('main')({
   flex: 1,
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
+  gridTemplateColumns: ONE_COLUMN,
   placeItems: 'center',
   alignContent: 'center',
   padding: 20,
@@ -139,9 +142,9 @@ export const Gap = styled('div')({
   },
   '& [data-field-frame] input': { fontSize: 14, fontWeight: 400, color: INK },
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr)',
-  gap: 'clamp(20px, 4dvh, 34px)',
-  marginTop: 'clamp(20px, 4dvh, 34px)',
+  gridTemplateColumns: ONE_COLUMN,
+  gap: APART,
+  marginTop: APART,
   [PHONE]: {
     gap: 30,
     marginTop: 30,
@@ -150,6 +153,14 @@ export const Gap = styled('div')({
     '& [data-field-frame] input': { fontSize: 16 },
   },
 });
+
+/** A longer form: the fields keep the size they have in Settings. */
+export const Fields = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: ONE_COLUMN,
+  gap: theme.maker.space.lg,
+  marginTop: APART,
+}));
 
 const label = {
   display: 'block',

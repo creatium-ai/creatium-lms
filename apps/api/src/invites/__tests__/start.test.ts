@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { type LogEntry } from '../../http/request-context.js';
-import { noMailer } from '../../mail/mailer.js';
 import { noAccounts } from '../accounts.js';
 import { closeMailer } from '../setup.js';
 import { startInvites } from '../start.js';
@@ -18,7 +17,7 @@ describe('startInvites', () => {
     const { logged, run } = start({ NODE_ENV: 'development' });
 
     expect(run()).toEqual({
-      mailer: noMailer,
+      mailer: expect.objectContaining({ configured: false, server: false }),
       webOrigin: 'http://localhost:3000',
       accounts: noAccounts,
     });
