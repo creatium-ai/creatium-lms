@@ -6,11 +6,12 @@ import { isFrom, type CoachOrigins } from '../modules/coach-memory/origins.js';
 import { toAttemptProgress } from './course-shapes.js';
 import { REFUSED } from './learning-refusals.js';
 
-export function registerLaunchResultRoute(
-  api: Api,
-  db: () => Database,
-  coachOrigins: CoachOrigins,
-): void {
+const noteOn = (body: LaunchResultBody, coachOrigins: CoachOrigins) => ({
+  note: coachNoteOf(body),
+  mayNote: (address: string) => isFrom(coachOrigins, address),
+});
+
+export function registerLaunchResultRoute(api: Api, db: () => Database, own: CoachOrigins): void {
   /**
    * The session of my launch of a coach or roleplay is over. It completes the course and keeps
    * the score as practice: it came through a browser, so it never changes a skill level.
@@ -30,8 +31,7 @@ export function registerLaunchResultRoute(
         userId: principal.id,
         launchId: params.launchId,
         score: body.score,
-        note: coachNoteOf(body),
-        mayNote: (address) => isFrom(coachOrigins, address),
+        ...noteOn(body, own),
       });
       if (result.status !== 'recorded') {
         throw REFUSED[result.status]();

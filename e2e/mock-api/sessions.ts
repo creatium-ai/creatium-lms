@@ -1,6 +1,6 @@
 // What the mock API remembers for one signed-in test: its enrolments, and what the test has
 // asked to go wrong. Each test signs in with a token of its own, so tests never share this.
-import type { LearnerProfile } from '@open-lms/contracts';
+import type { CoachMemory, LearnerProfile } from '@open-lms/contracts';
 import type { MockConnection } from './connections.ts';
 import { enrolmentsOf, withItems, type MockEnrolment } from './courses.ts';
 import { REPORT_EVERY_SECONDS } from './learning.ts';
@@ -16,6 +16,7 @@ export type CallName =
   | 'progress'
   | 'complete'
   | 'coach'
+  | 'coachMemory'
   | 'result'
   | 'paths'
   | 'playback'
@@ -33,6 +34,7 @@ export interface Session {
   enrolments: MockEnrolment[];
   connection: MockConnection;
   profile: LearnerProfile;
+  coachMemory: CoachMemory;
   displayName: string | null;
   /** True for someone a directory added: only the directory changes their name. */
   nameFromDirectory: boolean;
@@ -87,6 +89,7 @@ function newSession(person: PersonKey): Session {
     paths: pathsOf(person),
     pathsDown: false,
     profile: profileOf(person),
+    coachMemory: { available: true, isOn: true },
     displayName: PEOPLE[person].displayName,
     nameFromDirectory: person === 'directory-learner',
     expired: false,
@@ -120,6 +123,7 @@ function newSession(person: PersonKey): Session {
       ownSignIn: 0,
       saveName: 0,
       coach: 0,
+      coachMemory: 0,
       result: 0,
     },
   };

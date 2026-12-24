@@ -48,11 +48,11 @@ async function practice(courseId: string, options = OWN) {
   return { body: res.body as object, lines: lines() };
 }
 
-const own = (method: 'get' | 'put' | 'delete', body?: object, options = OWN) =>
-  request(contextLaunchApp(w, options).app)
-    [method]('/me/coach-memory')
-    .set('authorization', `Bearer ${w.learner.token}`)
-    .send(body);
+const own = (method: 'get' | 'put' | 'delete', body?: object, options = OWN) => {
+  const api = request(contextLaunchApp(w, options).app);
+  const asked = api[method]('/me/coach-memory');
+  return asked.set('authorization', `Bearer ${w.learner.token}`).send(body);
+};
 
 describe('the next session', () => {
   it('knows the last one, cleaned, and the first knows nothing', async () => {
