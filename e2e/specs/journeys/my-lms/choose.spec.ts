@@ -7,16 +7,16 @@ test.skip(noMockApi, 'needs a person of the mock API with two LMSs');
 
 const CHOOSE = '/account/lms/choose';
 
-test('someone with two LMSs chooses one, the last one opened first', async ({ page, signInAs }) => {
+test('someone with two LMSs chooses one', async ({ page, signInAs }) => {
   await signInAs('two-lms');
   await page.goto(CHOOSE);
   await expect(page.getByRole('heading', { name: 'Choose your LMS' })).toBeVisible();
   const rows = page.getByRole('list').getByRole('link');
-  await expect(rows).toHaveText([/North School.*Admin/, /Cedar Health Training.*Learner/]);
+  await expect(rows).toHaveText([/Cedar Health Training.*Learner/, /North School.*Admin/]);
   await atEverySize(page, async () => {
     await expectDrawnTouchSize(rows.last(), 'an LMS');
   });
-  await rows.first().click();
+  await rows.last().click();
   await expect(page).toHaveURL('/admin');
 });
 

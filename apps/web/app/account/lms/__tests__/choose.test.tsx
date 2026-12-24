@@ -12,6 +12,11 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
+const browser = vi.hoisted(() => ({ last: undefined as string | undefined }));
+vi.mock('next/headers', () => ({
+  cookies: () =>
+    Promise.resolve({ get: () => (browser.last ? { value: browser.last } : undefined) }),
+}));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/my-lms', () => ({ readMyLms: vi.fn() }));
 
@@ -25,13 +30,17 @@ const lms = (id: string, name: string, changes: Partial<MyLms> = {}): MyLms => (
   open: false,
   ...changes,
 });
-const CEDAR = lms('a', 'Cedar Health');
-const PINE = lms('b', 'Pine School', { roles: ['admin'], open: true });
+const CEDAR = lms('0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01', 'Cedar Health');
+const PINE = lms('0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a02', 'Pine School', {
+  roles: ['admin'],
+  open: true,
+});
 const answer = (items: MyLms[], canCreate = false) =>
   vi.mocked(readMyLms).mockResolvedValue({ ok: true, data: { items, canCreate } });
 const page = (query = {}) => ChoosePage({ searchParams: Promise.resolve(query) });
 
 beforeEach(() => {
+  browser.last = undefined;
   resetNavigation('/account/lms/choose');
   vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith(), manyLms: true } });
   vi.stubEnv('COMPANY_ADDRESSES', 'true');
@@ -44,13 +53,20 @@ afterEach(() => {
 });
 
 it('names each LMS with the role there, the last one opened first', async () => {
+  browser.last = PINE.id;
   answer([CEDAR, PINE]);
   render(await page());
   expect(screen.getByRole('heading', { name: 'Choose your LMS' })).toBeTruthy();
   const rows = screen.getAllByRole('listitem');
   expect(rows.map((row) => row.textContent)).toEqual(['PPine SchoolAdmin', 'CCedar HealthLearner']);
-  expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe('/account/lms/open?id=b');
+  expect(rows[0]?.querySelector('a')?.getAttribute('href')).toBe(`/account/lms/open?id=${PINE.id}`);
   expect(screen.queryByRole('link', { name: 'New LMS' })).toBeNull();
+});
+
+it('keeps the usual order after signing out, whichever one the API opened', async () => {
+  answer([CEDAR, PINE]);
+  render(await page());
+  expect(screen.getAllByRole('listitem')[0]?.textContent).toContain('Cedar Health');
 });
 
 it('offers a new one to those who may make it', async () => {
