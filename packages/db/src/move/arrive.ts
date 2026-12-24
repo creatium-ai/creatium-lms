@@ -85,6 +85,10 @@ export async function newLms(tx: Transaction, adminId: string) {
   return { admin, others: others.map(({ id }) => id) };
 }
 
+/** Whether a company can still be brought here: it is asked before a code is used up. */
+export const isNewLms = (db: Database, adminId: string): Promise<boolean> =>
+  db.transaction(async (tx) => (await newLms(tx, adminId))?.others.length === 0);
+
 export type MoveInStarted = 'started' | 'not_empty' | 'address_taken';
 
 /**

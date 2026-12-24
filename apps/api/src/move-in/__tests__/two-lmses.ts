@@ -57,16 +57,18 @@ async function newLms({ db }: OpenTestDb) {
 
 /**
  * Two whole LMSs, each with a database of its own, and a real connection to the old one. The
- * company has something in every table, and a new LMS has used its code.
+ * company has something in every table. A new LMS has used its code, unless `codeUsed` is false.
  */
-export async function twoLmses() {
+export async function twoLmses({ codeUsed = true } = {}) {
   const [from, to] = [await openTestDb(), await openTestDb()];
   const oldStore = memoryMediaStore();
   const id = await seedEveryTable(from.db);
   const personId = await seedAdmin(from, id);
   const files = await fillStore(from, id, oldStore);
   const { value: key, hash: keyHash } = newLinkSecret();
-  const connect = { keyHash, connectedAt: new Date() };
+  const { value: code, hash: codeHash } = newLinkSecret();
+  const codeExpiresAt = new Date(Date.now() + 60 * 60_000);
+  const connect = codeUsed ? { keyHash, connectedAt: new Date() } : { codeHash, codeExpiresAt };
   await from.db.update(companyMoves).set(connect).where(eq(companyMoves.organisationId, id));
   const server = createServer(loggedApp({ db: from.db, media: oldStore }).app);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -88,6 +90,7 @@ export async function twoLmses() {
     personId,
     files,
     key,
+    code,
     origin,
     server,
     isClosed,

@@ -2,6 +2,7 @@ export {
   cancelMoveIn,
   checkMoveIn,
   finishMoveIn,
+  isNewLms,
   startMoveIn,
   type MoveInEnd,
   type MoveInFinished,

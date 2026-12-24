@@ -1,0 +1,159 @@
+import { randomBytes } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readArrival, schema } from '@open-lms/db';
+import { seedPerson } from '@open-lms/db/testing';
+import { loggedApp } from '../../__tests__/logged-app.js';
+import { startSignIn, type SignIn } from '../../__tests__/sign-in.js';
+import { secretBox } from '../../modules/secrets/secret-box.js';
+import { moveInDeps } from '../../move-in/settings.js';
+import { lookForArrival } from '../../move-in/worker.js';
+import { twoLmses, type TwoLmses } from '../../move-in/__tests__/two-lmses.js';
+import { memoryMediaStore } from '../../storage/memory-multipart.js';
+
+const { companyArrivals, companyMoves, organisations } = schema;
+const PATH = '/admin/move-in';
+const { signal } = new AbortController();
+
+let lmses: TwoLmses;
+let signIn: SignIn;
+let world: ReturnType<typeof loggedApp>;
+let deps: NonNullable<ReturnType<typeof moveInDeps>>;
+
+beforeEach(async () => {
+  vi.stubEnv('MOVE_OUT', 'true');
+  lmses = await twoLmses({ codeUsed: false });
+  signIn = await startSignIn(lmses.to.db);
+  const aiProviders = { box: secretBox(randomBytes(32)) };
+  const given = { db: lmses.to.db, aiProviders, media: memoryMediaStore(), log: () => undefined };
+  const found = moveInDeps({ MOVE_IN: 'true' }, given);
+  // Both LMSs of the test are on this machine.
+  deps = { ...(found as typeof deps), rules: { allowThisMachine: true }, firstWaitMs: 1 };
+  world = loggedApp({ db: deps.db, authenticate: signIn.authenticate, moveIn: deps });
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  await signIn.idp.close();
+  await lmses.close();
+});
+
+async function ask(
+  method: 'get' | 'post' | 'delete',
+  path = '',
+  body?: object,
+  sub = 'new-account',
+) {
+  const at = { auth_time: Math.floor(Date.now() / 1000), sign_in_service_reported: true };
+  const token = await signIn.idp.token({ sub, ...at });
+  const asked = request(world.app)[method](`${PATH}${path}`);
+  return asked.set({ authorization: `Bearer ${token}` }).send(body);
+}
+const connect = (changes = {}) =>
+  ask('post', '/connect', { address: `${lmses.origin}/admin`, code: lmses.code, ...changes });
+const moveThere = async () => (await lmses.from.db.select().from(companyMoves))[0];
+
+describe('the first admin of a new LMS', () => {
+  it('brings their LMS here with the code: connect, start, and it opens', async () => {
+    expect((await ask('get')).body).toMatchObject({ step: 'none', company: null });
+    const connected = await connect();
+    expect(connected.status).toBe(200);
+    expect(connected.body).toMatchObject({ step: 'connected', trouble: null });
+    expect(connected.body.rows.total).toBeGreaterThan(0);
+    expect(connected.body.files.total).toBe(lmses.files.length);
+    // Nothing happens to the old LMS before the admin starts.
+    await lookForArrival(deps, signal);
+    expect(await lmses.isClosed()).toBe(false);
+    expect((await ask('post', '/start')).status).toBe(204);
+    expect((await ask('get')).body.step).toBe('copying');
+    await lookForArrival(deps, signal);
+    expect(await lmses.isClosed()).toBe(true);
+    const [company] = await lmses.to.db
+      .select()
+      .from(organisations)
+      .where(eq(organisations.id, lmses.id));
+    expect(company.closedAt).toBeNull();
+    expect((await ask('get')).body.step).toBe('none');
+  });
+
+  it('keeps the key locked, and neither it nor the code in the log', async () => {
+    const answer = await connect();
+    const kept = await readArrival(lmses.to.db, lmses.ownId);
+    const key = deps.box.open(kept as never, {
+      organisationId: lmses.ownId,
+      provider: 'old-lms',
+      secretFor: 'move',
+      sentTo: lmses.origin,
+    }) as string;
+    expect(key).toHaveLength(43);
+    const seen = JSON.stringify([world.lines(), answer.body, kept]);
+    expect(seen).not.toContain(key);
+    expect(seen).not.toContain(lmses.code);
+  });
+
+  it('is told when the code or the address is wrong', async () => {
+    expect((await connect({ code: 'x'.repeat(43) })).status).toBe(404);
+    for (const address of ['nonsense', 'ftp://127.0.0.1', 'https://me:pw@old.example.test']) {
+      expect((await connect({ address })).body.error.code).toBe('validation_failed');
+    }
+    expect((await ask('get')).body.step).toBe('none');
+    expect((await connect()).status).toBe(200);
+    expect((await connect()).body.error.code).toBe('not_found');
+  });
+
+  it('keeps the code for another try when this LMS has something in it', async () => {
+    await seedPerson(lmses.to.db, lmses.ownId);
+    expect((await connect()).body.error.code).toBe('conflict');
+    expect((await moveThere()).connectedAt).toBeNull();
+  });
+
+  it('can cancel in the middle, and the old LMS opens again', async () => {
+    await connect();
+    await ask('post', '/start');
+    const stop = new AbortController();
+    vi.spyOn(deps.store, 'sizeOf').mockImplementation(() => {
+      stop.abort();
+      return Promise.resolve(undefined);
+    });
+    await lookForArrival(deps, stop.signal);
+    expect(await lmses.isClosed()).toBe(true);
+    const canceled = await ask('delete');
+    expect(canceled.body).toEqual({ oldLmsKnows: true });
+    expect(await lmses.isClosed()).toBe(false);
+    expect(await lmses.to.db.$count(organisations, eq(organisations.id, lmses.id))).toBe(0);
+    expect((await ask('delete')).status).toBe(404);
+  });
+
+  it('cannot cancel once the old LMS may be closed for good', async () => {
+    await connect();
+    await lmses.to.db.update(companyArrivals).set({ step: 'finishing' });
+    expect((await ask('delete')).status).toBe(409);
+    expect((await moveThere()).canceledAt).toBeNull();
+  });
+
+  it('is an admin: nobody else sees or starts it', async () => {
+    const subject = 'learner-here';
+    await seedPerson(lmses.to.db, lmses.ownId, { externalId: subject, status: 'active' });
+    expect((await ask('get', '', undefined, subject)).status).toBe(403);
+    expect((await ask('post', '/start', undefined, subject)).status).toBe(403);
+    expect((await ask('delete', '', undefined, subject)).status).toBe(403);
+  });
+});
+
+describe('the setting for moving in', () => {
+  it('has none of this unless MOVE_IN is on and there is a place for keys and files', () => {
+    const box = secretBox(randomBytes(32));
+    const all = {
+      db: lmses.to.db,
+      aiProviders: { box },
+      media: memoryMediaStore(),
+      log: () => undefined,
+    };
+    expect(moveInDeps({}, all)).toBeUndefined();
+    expect(moveInDeps({ MOVE_IN: 'true' }, { ...all, aiProviders: {} })).toBeUndefined();
+    expect(moveInDeps({ MOVE_IN: 'true' }, { ...all, media: undefined })).toBeUndefined();
+    const on = moveInDeps({ MOVE_IN: 'true' }, all);
+    expect(on?.rules).toEqual({ allowThisMachine: false, publicOnly: true });
+  });
+});
