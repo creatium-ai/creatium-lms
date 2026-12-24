@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Runs deploy/one-click/server.sh as a cloud does on a new server, and checks what a visitor gets.
+# For a disposable machine only: it installs for real, under /opt, on ports 80 and 443.
+# Pebble, Let's Encrypt's own test server, gives the certificates. It finds this machine's names in
+# /etc/hosts.
+set +x
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+umask 022
+
+fail() { echo "FAIL: $*" >&2; exit 1; }
+[[ "${CI:-}" == true || "${SUDO_COMMAND:-}" == *server-install-test.sh* ]] || fail "for a disposable machine only"
+dir=/opt/open-lms ip=203-0-113-7
+web=learn.$ip.sslip.io auth=auth.$ip.sslip.io content=lms-content.$ip.nip.io
+echo "127.0.0.1 $web $auth $content" >>/etc/hosts
+
+work=$(mktemp -d)
+chmod 755 "$work"
+cleanup() {
+  status=$?
+  if [ "$status" -ne 0 ] && [ -e "$dir/server.yml" ]; then
+    (cd "$dir" && docker compose ps -a && docker compose logs --no-color --tail 60) || true
+    docker logs --tail 40 pebble || true
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
+pebble=ghcr.io/letsencrypt/pebble:2.10.3
+docker create --name pebble --network host -e PEBBLE_VA_NOSLEEP=1 \
+  -v "$work/pebble-config.json:/pebble-config.json:ro" "$pebble" -config /pebble-config.json >/dev/null
+docker cp pebble:/test/certs/pebble.minica.pem "$work/pebble-ca.pem"
+docker cp pebble:/test/config/pebble-config.json - | tar -xO |
+  jq '.pebble.httpPort = 80 | .pebble.tlsPort = 443 |
+    .pebble.certificate = "/test/certs/localhost/cert.pem" |
+    .pebble.privateKey = "/test/certs/localhost/key.pem"' >"$work/pebble-config.json"
+docker start pebble >/dev/null
+curl -fsSk --retry 20 --retry-delay 1 --retry-all-errors https://localhost:15000/roots/0 >"$work/root.pem"
+
+# The proxy reaches Pebble on the host, whose certificate is for "pebble" and "localhost".
+gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+export PUBLIC_IP=${ip//-/.} CURL_CA="$work/root.pem"
+SETUP_CODE=$(openssl rand -hex 16)
+export SETUP_CODE OPEN_LMS_SOURCE="file://$PWD"
+mkdir -p "$dir"
+cat >"$dir/own.yml" <<YAML
+services:
+  proxy:
+    extra_hosts: ['pebble:$gateway']
+    volumes: ['$work/pebble-ca.pem:/pebble-ca.pem:ro']
+    environment:
+      CADDY_GLOBAL_OPTIONS: |
+        acme_ca https://pebble:14000/dir
+        acme_ca_root /pebble-ca.pem
+YAML
+bash deploy/one-click/server.sh | tee "$work/said"
+
+echo "== It ends with the address, and a second run changes nothing"
+grep -q "ready: https://$web$" "$work/said" || fail "no address at the end"
+before=$(sha256sum "$dir/.env")
+bash deploy/one-click/server.sh | grep -q "ready: https://$web$" || fail "a second run did not finish"
+[ "$(sha256sum "$dir/.env")" = "$before" ] || fail "a second run changed the settings"
+
+get() { curl -q -sS --max-time 20 --cacert "$work/root.pem" "$@"; }
+echo "== The first visitor is asked to create the admin account, over HTTPS"
+get "https://$web/admin" | grep -q 'Create your admin account' || fail "the page is not there"
+[ "$(get "https://$auth/realms/lms" | jq -r .realm)" = lms ] || fail "sign-in does not answer"
+[ "$(get -o /dev/null -w '%{http_code}' "https://$auth/admin/master/console/")" = 404 ] || fail "the Keycloak console is open"
+[ "$(get -o /dev/null -w '%{http_code}' "https://$content/me")" = 404 ] || fail "the course address does not answer"
+
+echo "== Only the proxy listens to the outside, and only root can read the secrets"
+open=$(docker ps --filter label=com.docker.compose.project=open-lms --format '{{.Ports}}' | grep -oE '0\.0\.0\.0:[0-9]+' | sort -u | tr '\n' ' ')
+[ "$open" = '0.0.0.0:443 0.0.0.0:80 ' ] || fail "open ports: $open"
+[ "$(stat -c '%a %U' "$dir/.env")" = '600 root' ] || fail "others can read .env"
+echo "Server install test passed."
