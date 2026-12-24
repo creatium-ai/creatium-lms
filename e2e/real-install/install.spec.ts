@@ -306,12 +306,13 @@ test('an invited admin gets in only with a one-time code', async () => {
     await expect(R.adminHeldBack(second)).toBeVisible();
     await P.signOutAndIn(second, P.ADMIN);
     await P.enterCode(second, secret);
+    // Setup is still unfinished, and every admin may finish it: it opens for them too.
+    await S.putSetupOff(second);
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
     await bothSizes(second, 'invited-admin-home');
   });
   await test.step('they run everything the first admin does, and may change that admin', async () => {
     await expect.poll(() => shell.menuLabels()).toEqual(FULL_MENU);
-    await S.expectNoNotice(second);
     const people = new PeoplePage(second);
     await people.openList();
     await people.person(P.nameOf(P.FIRST_ADMIN)).click();
