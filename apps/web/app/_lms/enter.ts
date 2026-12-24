@@ -34,16 +34,21 @@ export async function whoIn({
 
 /**
  * Opens the LMS the API answered for, at the admin area when the person has one there. Someone who
- * asked for their learning gets that, and someone who followed a link to a course gets the course.
+ * asked for their learning gets that. `adminAt` is the page of the admin area, if not its home,
+ * and `learnerAt` the learner's.
  */
-export function enter(who: MeResult, home?: string, course?: string | null): NextResponse {
+export function enter(
+  who: MeResult,
+  home?: string,
+  adminAt: (organisationId: string) => string = () => ADMIN_HOME,
+  learnerAt = LEARNER_HOME,
+): NextResponse {
   if (who.kind !== 'ok') {
     // The learner home says what is wrong, or asks to sign in.
     return sendTo(LEARNER_HOME);
   }
   const admin = home !== LEARNER_HOME && offersAdminArea(who.me);
-  const page = course ? `/courses/${encodeURIComponent(course)}` : undefined;
-  const response = sendTo(page ?? (admin ? ADMIN_HOME : LEARNER_HOME));
+  const response = sendTo(admin ? adminAt(who.me.organisationId) : learnerAt);
   rememberLms(response.cookies, who.me.organisationId);
   return response;
 }

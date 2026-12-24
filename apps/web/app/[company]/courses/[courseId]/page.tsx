@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { learnerNotFoundPage } from '../../../(learner)/_guard/learner-page';
+import { coursePath } from '../../../(learner)/_ui/routes';
 import LearnerLayout from '../../../(learner)/layout';
 import { companyAddresses, readCompany } from '../../../_api/company';
 import { companyBrand } from '../../../_api/company-brand';
@@ -33,5 +34,5 @@ export default async function CompanyCoursePage({ params }: PageProps): Promise<
   if (who.kind === 'ok' && (await isAnotherOfMine(who.me, company))) {
     redirect(openLmsPath({ address: company, course: courseId }));
   }
-  redirect(`/courses/${encodeURIComponent(courseId)}`);
+  redirect(coursePath(encodeURIComponent(courseId)));
 }

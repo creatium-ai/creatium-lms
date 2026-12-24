@@ -1,6 +1,6 @@
 // The LMSs of the one mock person who has more than one.
 import type { MyLmsList } from '@open-lms/contracts';
-import { failure, type Answer } from './answers.ts';
+import type { Answer } from './answers.ts';
 import { PEOPLE } from './personas.ts';
 
 const LIST: MyLmsList = {
@@ -27,5 +27,5 @@ const LIST: MyLmsList = {
   canCreate: true,
 };
 
-export const answerTwoLms = (token: string): Answer =>
-  token.startsWith('two-lms~') ? { status: 200, body: LIST } : failure('not_found');
+export const TWO_LMS: Answer = { status: 200, body: LIST };
+export const hasTwoLms = (token: string): boolean => token.startsWith('two-lms~');
