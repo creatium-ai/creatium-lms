@@ -13,6 +13,7 @@ import { authorizationUrl, endSession, type SignInHints } from '../../_auth/oidc
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
 import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
 import { agreeToInvite } from '../../_lms/invite-consent';
+import { forgetLms } from '../../_lms/open-lms';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
 const MAX_HINT = 254;
@@ -85,15 +86,22 @@ async function supportedPass(value: FormDataEntryValue | null | undefined) {
 }
 
 /**
- * A pass signs in the person who joined a moment ago. Keycloak refuses it while anybody else is
- * signed in with this browser, as an admin who opens an invite on their own computer is.
+ * Whoever was signed in here before has to go first. Keycloak takes no pass while somebody is signed
+ * in: it asks for that person's code instead, and the new company's admin ends in the old company.
  */
-async function endOther(request: NextRequest, settings: SignInSettings): Promise<boolean> {
+async function signOutForPass(
+  request: NextRequest,
+  settings: SignInSettings,
+  response: NextResponse,
+): Promise<void> {
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
-  return refreshToken !== undefined && (await endSession(settings, refreshToken));
+  if (refreshToken && (await endSession(settings, refreshToken))) {
+    clearTokens(response.cookies);
+    forgetLms(response.cookies);
+  }
 }
 
-/** The email and optional pass go on in the body, so no address ever has them. */
+/** The email and optional sign-up pass go on in the body, so no address ever has them. */
 export async function POST(request: NextRequest): Promise<Response> {
   if (!isSameOrigin(request)) {
     return new Response(null, { status: FORBIDDEN });
@@ -110,10 +118,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   const email = field('email').slice(0, MAX_HINT);
   const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
   const returnTo = field('returnTo');
-  const ended = signInPass ? await endOther(request, settings) : false;
   const response = begin(request, settings, returnTo, { email, signInPass });
-  if (ended) {
-    clearTokens(response.cookies);
+  if (signInPass) {
+    await signOutForPass(request, settings, response);
   }
   agreeToInvite(response.cookies, returnTo);
   return response;
