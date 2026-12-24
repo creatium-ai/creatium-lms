@@ -106,6 +106,28 @@ describe('the microphone and the camera', () => {
   });
 });
 
+describe('the microphone and the camera, once allowed to a site', () => {
+  const allowed = form({ url: PAGE, activity: 'coach', openIn: 'frame', mayRecord: true });
+  const OTHER = 'https://other.example.org/1';
+
+  it.each([
+    ['another site', [{ url: OTHER }]],
+    ['an embed code of another site', [{ url: `<iframe src="${OTHER}"></iframe>` }]],
+    ['nothing, and then another site', [{ url: '' }, { url: OTHER }]],
+    ['another site and back', [{ url: OTHER }, { url: PAGE }]],
+  ])('are off after the address becomes %s', (_name, changes) => {
+    const values = after(allowed, ...changes);
+    expect(values).toMatchObject({ activity: 'coach', openIn: 'frame', mayRecord: false });
+    expect(linkShownOf(values)).not.toHaveProperty('mayRecord');
+  });
+
+  it('stay on for another page of the same site, and can be allowed to the new one', () => {
+    const page = 'https://lessons.example.org/2';
+    expect(after(allowed, { url: page }).mayRecord).toBe(true);
+    expect(after(allowed, { url: OTHER }, { mayRecord: true }).mayRecord).toBe(true);
+  });
+});
+
 describe('a link as it is sent', () => {
   it('says only what a plain web page is not', () => {
     expect(linkShownOf(EMPTY_LINK)).toEqual({});

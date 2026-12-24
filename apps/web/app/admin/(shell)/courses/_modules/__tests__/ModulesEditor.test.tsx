@@ -151,6 +151,21 @@ describe('the items of a module', () => {
     expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
   });
 
+  it('take a second embed code as what the first was asked for', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await userEvent.click(screen.getByRole('radio', { name: C.video }));
+    type(/^Address/, '<iframe src="https://lessons.example.org/1"></iframe>');
+    await press(C.add);
+    expect(screen.getByRole('radio', { name: C.video }).getAttribute('aria-checked')).toBe('true');
+    type(/^Address/, '<iframe src="https://lessons.example.org/2"></iframe>');
+    await press(C.added);
+    expect(latest[0]?.items.map(({ content }) => content)).toMatchObject([
+      { kind: 'link', url: 'https://lessons.example.org/1', activity: 'video', openIn: 'frame' },
+      { kind: 'link', url: 'https://lessons.example.org/2', activity: 'video', openIn: 'frame' },
+    ]);
+  });
+
   it('are not added while something is wrong with them', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled');

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { FieldErrors } from '../_form/course-form';
-import { filledIn, type Filled } from '../_form/link-shown';
+import { askedKind, filledIn, type Filled } from '../_form/link-shown';
 import { fieldId, focusFirst } from '../_form/useCourseForm';
 import { nextKey, type Draft, type DraftItem } from './draft';
 import { SAID } from './editor-copy';
@@ -55,9 +55,14 @@ function changed(
 
 const startOf = (item: DraftItem | null): Filled<ItemValues> => ({ values: itemValues(item) });
 
+const nextAfter = (added: Filled<ItemValues>): Filled<ItemValues> => ({
+  values: { ...EMPTY_ITEM, kind: askedKind(added) },
+});
+
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const [{ values }, setFilled] = useState(() => startOf(item));
+  const [filled, setFilled] = useState(() => startOf(item));
+  const { values } = filled;
   const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { wentIn, ...added } = useAdded(into);
@@ -82,7 +87,7 @@ export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
     onSave(checked.item);
     if (item === null) {
       // Ready for the next one, as several usually go in at once.
-      setFilled({ values: { ...EMPTY_ITEM, kind: values.kind } });
+      setFilled(nextAfter(filled));
       wentIn(checked.item.title);
       document.getElementById(fieldId('url'))?.focus();
     }
