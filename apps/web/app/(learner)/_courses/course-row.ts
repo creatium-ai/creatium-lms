@@ -1,3 +1,4 @@
+import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import { coursePath } from '../_ui/routes';
 
@@ -38,6 +39,10 @@ export const ITEM_KIND_LABEL: Readonly<Record<MyCourseKind, string>> = {
   cmi5: 'Interactive lesson',
   other: 'Item',
 };
+
+/** What an item is called. A link that is more than a page says what it is. */
+export const itemLabel = ({ kind, activity }: { kind: MyCourseKind } & LinkShown): string =>
+  activity ? ACTIVITY_LABEL[activity] : ITEM_KIND_LABEL[kind];
 
 const MINUTE = 60;
 const FULL = 100;

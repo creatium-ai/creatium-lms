@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AttemptProgress, ItemCounts, LaunchResponse, LearnerCompletion } from './attempt.js';
-import { CourseKind } from './content.js';
+import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 
 export const LearnerState = z.enum(['not_started', 'in_progress', 'completed']);
 export type LearnerState = z.infer<typeof LearnerState>;
@@ -14,6 +14,9 @@ export const MyItem = z.object({
   durationSeconds: z.int().nullable(),
   /** The site a link opens, for the page to name before the click. Null for other kinds. */
   linkHost: z.string().nullable(),
+  /** What a link is, and where it opens. Left out for a plain web page in a new tab. */
+  activity: LinkActivity.optional(),
+  openIn: LinkOpening.optional(),
   completion: LearnerCompletion,
   state: LearnerState,
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */

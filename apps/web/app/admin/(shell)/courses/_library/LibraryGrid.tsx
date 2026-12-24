@@ -13,7 +13,7 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
       image={useCoursePicture(item)}
       title={item.title}
       meta={item.description ?? undefined}
-      note={kindAndUse(item.kind, item.usedInCourses)}
+      note={kindAndUse(item, item.usedInCourses)}
     />
   );
 }

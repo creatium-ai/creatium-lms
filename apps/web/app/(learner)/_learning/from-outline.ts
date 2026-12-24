@@ -1,5 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
-import { durationText, ITEM_KIND_LABEL, percentOf } from '../_courses/course-row';
+import { durationText, itemLabel, percentOf } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
@@ -8,9 +8,7 @@ const FULL = 100;
 const toItem = (courseId: string, item: MyItem): CourseItem => ({
   id: item.id,
   title: item.title,
-  kind: [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)]
-    .filter(Boolean)
-    .join(' · '),
+  kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
   href: itemPath(courseId, item.id),

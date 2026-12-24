@@ -3,7 +3,7 @@
 import { CheckIcon, ChevronDownIcon } from '@open-lms/maker-ui';
 import { useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
 import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
-import { durationText, ITEM_KIND_LABEL } from '../_courses/course-row';
+import { durationText, itemLabel } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import { doneIn, itemsOf } from './outline-model';
 import { Badge, Head, Items, ModuleTitle, Now, Panel, Row, Words } from './Outline.styles';
@@ -24,7 +24,7 @@ interface OutlineRowProps {
 
 function OutlineRow({ item, number, courseId, isCurrent }: OutlineRowProps): JSX.Element {
   const done = item.state === 'completed';
-  const facts = [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds), STATE[item.state]];
+  const facts = [itemLabel(item), durationText(item.durationSeconds), STATE[item.state]];
   return (
     <li>
       <Row href={itemPath(courseId, item.id)} aria-current={isCurrent ? 'true' : undefined}>

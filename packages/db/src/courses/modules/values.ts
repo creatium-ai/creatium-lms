@@ -1,18 +1,27 @@
 import * as schema from '../../schema.js';
-import { placedColumns, type CourseKindName, type PlacedContent } from '../content-values.js';
+import {
+  linkColumns,
+  placedColumns,
+  type CourseKindName,
+  type LinkActivityName,
+  type LinkOpeningName,
+  type LinkShown,
+  type PlacedContent,
+} from '../content-values.js';
 
 export type CourseModuleRow = typeof schema.courseModules.$inferSelect;
 export type CourseItemRow = typeof schema.courseItems.$inferSelect;
 export type CourseItemKindName = CourseItemRow['kind'];
 
 /** What an item plays. An LTI tool and an uploaded video are still for whole courses only. */
-export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> & {
-  kind: CourseItemKindName;
-};
+export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> &
+  LinkShown & {
+    kind: CourseItemKindName;
+  };
 
 export function itemColumns({ kind, ...content }: ItemContentValues) {
   const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, kind };
+  return { ...columns, ...linkColumns(content), kind };
 }
 
 interface Playing {
@@ -69,6 +78,10 @@ export interface ItemValues {
   durationSeconds: number | null;
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId: string | null;
+  /** Only a link has one: what someone does there. */
+  activity: LinkActivityName | null;
+  /** Only a link can open in a frame. */
+  openIn: LinkOpeningName;
 }
 
 export interface StoredItem extends ItemValues {

@@ -1,0 +1,127 @@
+'use client';
+
+import type { LinkActivity } from '@open-lms/contracts';
+import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
+import { useEffect, useRef, type JSX } from 'react';
+import { Stage } from '../_practice/Practice.styles';
+import { FRAME_LIMITS, FRAME_NEEDS } from '../_practice/PracticeStage';
+import { Actions, Lines, Panel } from './CourseView.styles';
+import { EmbedFrame, Under } from './EmbedPlayer.styles';
+import { useFinish } from './LinkPlayer';
+import type { PlayerProps } from './players';
+import type { LivePlayable, Playable } from './use-course';
+import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
+import { CoverBox, NewTabLink } from './Video.styles';
+
+const START: Readonly<Record<LinkActivity | 'page', string>> = {
+  video: 'Start the video',
+  assessment: 'Start the assessment',
+  roleplay: 'Start the roleplay',
+  coach: 'Start coaching',
+  simulation: 'Start the simulation',
+  page: 'Open the page',
+};
+
+function startLabel({ state, course }: Playable): string {
+  if (state === 'not_started') {
+    return START[course.activity ?? 'page'];
+  }
+  return state === 'in_progress' ? 'Continue' : 'Open again';
+}
+
+const RULE_LINE: Readonly<Record<string, string>> = {
+  on_open: 'It counts as completed once you open it.',
+  on_confirm: 'When you are done, choose I have finished.',
+};
+
+const ruleLine = ({ state, course }: Playable): string | undefined =>
+  state === 'completed' ? undefined : RULE_LINE[course.completion?.rule ?? ''];
+
+function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Element {
+  const line = ruleLine(course);
+  const isVideo = course.course.activity === 'video';
+  const Box = isVideo ? CoverBox : Actions;
+  return (
+    <Panel>
+      <Box>
+        <Button
+          size="lg"
+          startIcon={<PlayIcon />}
+          loading={embed.status === 'starting'}
+          onClick={() => void embed.begin()}
+        >
+          {startLabel(course)}
+        </Button>
+      </Box>
+      {line ? (
+        <Lines>
+          <p>{line}</p>
+        </Lines>
+      ) : null}
+      {embed.status === 'failed' ? (
+        <Notice tone="warning">It could not start. Try again.</Notice>
+      ) : null}
+    </Panel>
+  );
+}
+
+function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Element {
+  const finish = useFinish(live);
+  const { state, course } = live.course;
+  const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
+  return (
+    <>
+      <Under>
+        {canFinish ? (
+          <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+            I have finished
+          </Button>
+        ) : null}
+        {/* For a site that refuses to be framed: nothing tells this page that one did. */}
+        <NewTabLink href={url} target="_blank" rel="noopener noreferrer">
+          Open in a new tab
+        </NewTabLink>
+      </Under>
+      {finish.status === 'failed' ? (
+        <Notice tone="warning">That did not save. Try again.</Notice>
+      ) : null}
+    </>
+  );
+}
+
+function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed }): JSX.Element {
+  const frame = useRef<HTMLIFrameElement>(null);
+  const { title, activity } = live.course.course;
+  // The button that was pressed has gone: what took its place takes the focus.
+  useEffect(() => frame.current?.focus(), []);
+  return (
+    <Stage>
+      {opened.framed ? (
+        <EmbedFrame
+          ref={frame}
+          src={opened.url}
+          title={title}
+          data-wide={activity === 'video' ? '' : undefined}
+          allow={FRAME_NEEDS}
+          sandbox={FRAME_LIMITS}
+          referrerPolicy="origin"
+          allowFullScreen
+        />
+      ) : (
+        <Notice tone="info">This cannot be shown here.</Notice>
+      )}
+      <UnderFrame live={live} url={opened.url} />
+    </Stage>
+  );
+}
+
+/** A lesson on another site that plays inside this page: a cover until the learner starts it. */
+export function EmbedPlayer({ live }: Pick<PlayerProps, 'live'>): JSX.Element {
+  const embed = useEmbed(live);
+  const { opened } = embed;
+  return opened === null ? (
+    <Cover course={live.course} embed={embed} />
+  ) : (
+    <EmbedStage key={opened.launchId} live={live} opened={opened} />
+  );
+}

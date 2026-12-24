@@ -1,5 +1,6 @@
 import 'server-only';
 import { fetchLibrary, type LibraryItem } from '../../../../_api/library';
+import type { LinkShown } from '../../../../_api/link-activity';
 import { loadPage, type PageLoad } from '../../../_list/load-page';
 import { libraryApiQuery, type LibraryState } from './library-state';
 
@@ -11,6 +12,8 @@ export interface LibraryCard {
   title: string;
   description: string | null;
   kind: ShownLibraryKind;
+  /** What a link is, when it is more than a page. */
+  activity?: LinkShown['activity'];
   thumbnailUrl: string | null;
   /** How many courses have it now. */
   usedInCourses: number;
@@ -26,6 +29,9 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   title: item.title,
   description: item.description?.trim() || null,
   kind: item.content.kind,
+  ...(item.content.kind === 'link' && item.content.activity
+    ? { activity: item.content.activity }
+    : {}),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
 });

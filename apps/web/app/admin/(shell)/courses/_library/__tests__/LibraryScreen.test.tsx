@@ -34,7 +34,8 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
       id: '2',
       title: 'Sales coach',
       description: null,
-      kind: 'coach',
+      kind: 'link',
+      activity: 'coach',
       thumbnailUrl: 'https://img.example.org/a.webp',
       usedInCourses: 0,
     },
@@ -192,6 +193,27 @@ describe('adding an item', () => {
     expect(await screen.findByText('Price talk is in the library.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it('takes an embed code, which shows inside the course page', async () => {
+    actions.addItemAction.mockResolvedValue({ kind: 'added', title: 'Model' });
+    show(rows());
+    await openForm();
+    await userEvent.click(dialog().getByRole('textbox', { name: /^Link/ }));
+    await userEvent.paste('<iframe src="https://lessons.example.org/1"></iframe>');
+    expect(dialog().getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(dialog().getByRole('combobox', { name: 'What is it?' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Assessment' }));
+    await type(/^Title/, 'Model');
+    await send();
+    expect(actions.addItemAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'link',
+        url: 'https://lessons.example.org/1',
+        activity: 'assessment',
+        openIn: 'frame',
+      }),
+    );
   });
 
   it('clears a search that could hide the new item', async () => {

@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { PageStack } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { durationText, ITEM_KIND_LABEL } from '../_courses/course-row';
+import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath } from '../_ui/routes';
 import { AfterItem } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
@@ -34,9 +34,7 @@ const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(co
 
 function factsOf({ item, module, number }: Place, single: boolean): string {
   const where = single ? null : `${module.title ?? ''}, ${number} of ${module.items.length}`;
-  return [where, ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)]
-    .filter(Boolean)
-    .join(' · ');
+  return [where, itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · ');
 }
 
 /** For someone who had finished the course before this item was put in it. */

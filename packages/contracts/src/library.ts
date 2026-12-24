@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ContentUrl, CourseContent, CourseContentInput } from './courses/content.js';
+import { ContentUrl, CourseContent, CourseContentInput, ItemLinkInput } from './courses/content.js';
 import { CourseListQuery, Title } from './courses/course.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
@@ -28,10 +28,10 @@ const launchedInput = <Kind extends 'coach' | 'roleplay'>(kind: Kind) =>
   z.strictObject({ kind: z.literal(kind), url: ServerUrl, targetId: TargetId });
 
 // Named one by one: what else a course can hold stays out of the library until it is added here.
-const [LinkInput, { shape: video }] = CourseContentInput.options;
+const [, { shape: video }] = CourseContentInput.options;
 
 export const LibraryContentInput = z.discriminatedUnion('kind', [
-  LinkInput,
+  ItemLinkInput,
   z.strictObject({
     kind: z.literal('video'),
     url: ContentUrl,
@@ -98,6 +98,7 @@ const Flag = z
 
 /**
  * `archived=true` lists what was put away. Without it the list holds what is offered.
+ * `kind` is what an item is shown as: a link that is a video is found with the videos.
  * `forCourse=true` leaves out what learners cannot open inside a course yet.
  */
 export const LibraryListQuery = CourseListQuery.pick({

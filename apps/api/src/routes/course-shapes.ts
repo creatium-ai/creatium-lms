@@ -5,6 +5,8 @@ import {
   type CourseContent,
   type CourseContentInput,
   type Enrolment,
+  type ItemContentInput,
+  type LibraryContentInput,
   type MyCourse,
   type VideoFile,
 } from '@open-lms/contracts';
@@ -13,6 +15,7 @@ import {
   type CourseContentValues,
   type CourseRow,
   type EnrolmentRow,
+  type LinkShown,
   type ModuleTotals,
   type MyCourse as MyCourseRow,
   type NamedItem,
@@ -64,7 +67,13 @@ type ContentColumns = Pick<
   | 'launchTargetId'
 > &
   // An item of a course, or of the library, has none.
-  Partial<Pick<CourseRow, 'ltiToolId'>>;
+  Partial<Pick<CourseRow, 'ltiToolId'>> &
+  // Only a link that is an item has these.
+  LinkShown;
+
+/** What an item's link is, and where it opens, as an author sent it. */
+export const linkShown = (content: ItemContentInput | LibraryContentInput): LinkShown =>
+  content.kind === 'link' ? { activity: content.activity, openIn: content.openIn } : {};
 
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
@@ -87,7 +96,13 @@ function contentAt(
     return launchedContent(kind, course.launchTargetId, url);
   }
   const completionRule = course.completionRule === 'on_open' ? 'on_open' : 'on_confirm';
-  return { kind, url, completionRule };
+  return {
+    kind,
+    url,
+    completionRule,
+    ...(course.activity ? { activity: course.activity } : {}),
+    ...(course.openIn === 'frame' ? { openIn: course.openIn } : {}),
+  };
 }
 
 // Only a ready file is ever a course's, and a ready row has all of these.

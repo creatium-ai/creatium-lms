@@ -5,7 +5,6 @@ import {
   LibraryItem,
   LibraryItemParams,
   LIBRARY_KINDS_FOR_COURSES,
-  type LibraryKind,
   LibraryList,
   LibraryListQuery,
   UpdateLibraryItemBody,
@@ -23,7 +22,14 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { EnrolmentListKey, iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import {
+  EnrolmentListKey,
+  iso,
+  isoOrNull,
+  linkShown,
+  toContent,
+  toContentValues,
+} from './course-shapes.js';
 
 const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
@@ -34,7 +40,7 @@ function toValues(content: LibraryContentInput): LibraryContentValues {
   if (kind === 'coach' || kind === 'roleplay') {
     return { kind, contentUrl, completionRule: 'on_result', launchTargetId: content.targetId };
   }
-  return { ...toContentValues(content), kind, contentUrl };
+  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
 }
 
 const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
@@ -49,11 +55,6 @@ const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
   updatedAt: iso(item.updatedAt),
 });
 
-function kindsAsked(kind: LibraryKind | undefined, forCourse: boolean): LibraryKind[] | undefined {
-  const offered = forCourse ? [...LIBRARY_KINDS_FOR_COURSES] : undefined;
-  return kind ? (offered ?? [kind]).filter((one) => one === kind) : offered;
-}
-
 function found(item: LibraryItemRecord | undefined): LibraryItem {
   if (!item) {
     throw new ApiError('not_found', 'There is no such library item');
@@ -61,7 +62,7 @@ function found(item: LibraryItemRecord | undefined): LibraryItem {
   return toLibraryItem(item);
 }
 
-function registerListAndAdd(api: Api, db: () => Database): void {
+function registerList(api: Api, db: () => Database): void {
   api.route({
     method: 'get',
     path: LIBRARY,
@@ -72,7 +73,8 @@ function registerListAndAdd(api: Api, db: () => Database): void {
       const { cursor, kind, forCourse, ...filter } = query;
       const page = await listLibraryItems(db(), {
         ...filter,
-        kinds: kindsAsked(kind, forCourse),
+        shownAs: kind,
+        kinds: forCourse ? LIBRARY_KINDS_FOR_COURSES : undefined,
         organisationId: principal.organisationId,
         after: decodeCursor(EnrolmentListKey, cursor),
       });
@@ -83,7 +85,9 @@ function registerListAndAdd(api: Api, db: () => Database): void {
       };
     },
   });
+}
 
+function registerAdd(api: Api, db: () => Database): void {
   api.route({
     method: 'post',
     path: LIBRARY,
@@ -147,6 +151,7 @@ function registerChange(api: Api, db: () => Database): void {
 
 /** What authors can add to any course: links, videos, coaches and roleplays. */
 export function registerLibraryRoutes(api: Api, db: () => Database): void {
-  registerListAndAdd(api, db);
+  registerList(api, db);
+  registerAdd(api, db);
   registerChange(api, db);
 }

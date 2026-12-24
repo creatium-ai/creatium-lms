@@ -85,6 +85,21 @@ describe('GET /me/courses/:courseId/outline', () => {
     expect(await stored.attemptsOf(w.db, l.enrolmentId)).toEqual([]);
   });
 
+  it('says what a link is and that it opens here, and its address only once started', async () => {
+    const shown = { activity: 'video', openIn: 'frame' } as const;
+    const l = await learning([{ title: 'Watch', ...shown }, { title: 'Read' }]);
+
+    const res = await outline(l);
+    const [watch, read] = MyOutline.parse(res.body).modules[0].items;
+    expect(watch).toMatchObject({ kind: 'link', ...shown });
+    expect(read).not.toHaveProperty('activity');
+    expect(read).not.toHaveProperty('openIn');
+    expect(JSON.stringify(res.body)).not.toContain('https://');
+
+    const { content } = ItemLaunchResponse.parse((await launch(l, watch.id)).body);
+    expect(content).toMatchObject({ ...shown, url: expect.stringContaining('https://') });
+  });
+
   it("answers 404 for another organisation's course and 403 to someone not enrolled", async () => {
     const l = await learning([{}]);
     const outsider = await w.actor([], w.otherOrg);

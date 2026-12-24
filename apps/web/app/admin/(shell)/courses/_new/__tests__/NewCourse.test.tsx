@@ -275,7 +275,7 @@ describe('saving a new course', () => {
   it('asks for the length of a video before it can be published', async () => {
     await toContent();
     await openDialog();
-    await userEvent.click(screen.getByRole('radio', { name: 'A video' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'A video file' }));
     fill('Address', 'https://media.example.org/a.mp4');
     await press(EDITOR_COPY.add);
     await press(EDITOR_COPY.done);

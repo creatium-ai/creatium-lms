@@ -1,5 +1,6 @@
 import type { LozengeTone } from '@open-lms/maker-ui';
 import type { ShownKind } from '../../../../_api/course-shape';
+import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
 import type { ListProblem } from '../_list/load';
 import { hiddenText } from './hidden';
@@ -30,6 +31,10 @@ const OTHER_LABEL = 'Another type';
 
 export const kindLabel = (kind: ShownKind | null): string =>
   kind === null ? NO_CONTENT_LABEL : (KIND_LABEL[kind] ?? OTHER_LABEL);
+
+/** What a lesson is. A link that is more than a page says what it is. */
+export const itemLabel = ({ kind, activity }: { kind: ShownKind } & LinkShown): string =>
+  activity ? ACTIVITY_LABEL[activity] : kindLabel(kind);
 
 const modulesText = (count: number): string => (count === 1 ? '1 module' : `${count} modules`);
 

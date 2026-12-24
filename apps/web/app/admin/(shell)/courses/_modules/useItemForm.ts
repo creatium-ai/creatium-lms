@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { EMPTY_FORM, type FieldErrors, type FormValues } from '../_form/course-form';
+import type { FieldErrors } from '../_form/course-form';
+import { withEmbed } from '../_form/link-shown';
 import { fieldId, focusFirst } from '../_form/useCourseForm';
 import { nextKey, type Draft, type DraftItem } from './draft';
 import { SAID } from './editor-copy';
-import { checkItem, itemValues } from './item-form';
+import { checkItem, EMPTY_ITEM, itemValues, type ItemValues } from './item-form';
 
 /** The kinds an item can have here. An uploaded video becomes one more. */
 export type What = 'link' | 'video' | 'package';
@@ -41,16 +42,24 @@ function useAdded(into: string) {
   return { added, isFresh, wentIn, settle: () => setFresh(false) };
 }
 
+/** One that people have opened stays the kind it is, also when an embed code is pasted. */
+function changed(now: ItemValues, change: Partial<ItemValues>, isStarted: boolean): ItemValues {
+  const typed = { ...now, ...change };
+  const next = withEmbed(typed);
+  return isStarted && next.kind !== now.kind ? typed : next;
+}
+
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const [values, setValues] = useState<FormValues>(() => itemValues(item));
-  const [what, setWhat] = useState<What>(values.kind);
+  const [values, setValues] = useState<ItemValues>(() => itemValues(item));
+  const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { wentIn, ...added } = useAdded(into);
 
-  const set = (change: Partial<FormValues>) => setValues((now) => ({ ...now, ...change }));
+  const set = (change: Partial<ItemValues>) =>
+    setValues((now) => changed(now, change, item?.started === true));
   const choose = (next: What) => {
-    setWhat(next);
+    setPackage(next === 'package');
     setErrors({});
     if (next !== 'package') {
       set({ kind: next });
@@ -67,14 +76,14 @@ export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
     onSave(checked.item);
     if (item === null) {
       // Ready for the next one, as several usually go in at once.
-      setValues({ ...EMPTY_FORM, kind: values.kind });
+      setValues({ ...EMPTY_ITEM, kind: values.kind });
       wentIn(checked.item.title);
       document.getElementById(fieldId('url'))?.focus();
     }
   };
   return {
     values,
-    what,
+    what: isPackage ? ('package' as const) : values.kind,
     errors,
     set,
     choose,

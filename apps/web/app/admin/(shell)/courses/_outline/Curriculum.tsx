@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX, ReactNode } from 'react';
-import { kindLabel } from '../_copy/courses';
+import { itemLabel } from '../_copy/courses';
 import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
@@ -18,7 +18,7 @@ const COPY = {
 const itemsText = (count: number): string => (count === 1 ? '1 item' : `${count} items`);
 
 function Item({ item }: { item: CurriculumItem }): JSX.Element {
-  const type = kindLabel(item.kind);
+  const type = itemLabel(item);
   return (
     <S.Item>
       <S.Thumb src={defaultPictureOf(item.name)} alt="" />
@@ -42,7 +42,7 @@ function Item({ item }: { item: CurriculumItem }): JSX.Element {
         </S.Soft>
       </S.ItemText>
       <S.TypeColumn>
-        <KindIcon kind={item.kind} />
+        <KindIcon kind={item.activity ?? item.kind} />
         {type}
       </S.TypeColumn>
     </S.Item>
