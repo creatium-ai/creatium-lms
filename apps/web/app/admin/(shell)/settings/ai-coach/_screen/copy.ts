@@ -13,7 +13,7 @@ export const COPY = {
   tryIt: 'Try it',
   remembers: 'Coaches remember earlier sessions',
   remembersHint:
-    'A coach is told how the last sessions went. Learners can turn this off for themselves, and nobody else sees it.',
+    'A coach is told how the last sessions went. Learners can turn this off for themselves, and admins never see it.',
   picture: 'Picture',
   pictureHint: 'SVG, PNG, JPG or WebP. A portrait with a clear background looks best.',
   choosePicture: 'Choose a picture',

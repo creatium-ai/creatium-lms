@@ -44,6 +44,7 @@
 
 .memory .actions {
   flex-flow: row wrap;
+  column-gap: 24px;
 }
 
 /* On a phone the words of a page are as few as can be. */
