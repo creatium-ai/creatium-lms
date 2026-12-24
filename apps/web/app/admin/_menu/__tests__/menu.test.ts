@@ -81,6 +81,11 @@ describe('the admin menu config', () => {
     expect(open).toEqual(['overview', 'account']);
   });
 
+  it('puts every settings page on a tab, so none is left without a way to it', () => {
+    const left = ENTRIES.filter((entry) => entry.section === 'settings' && !entry.tab);
+    expect(left).toEqual([]);
+  });
+
   it('throws for a key no entry has', () => {
     expect(() => entryByKey('nope')).toThrow('No admin menu entry has the key "nope".');
   });
