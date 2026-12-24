@@ -21,6 +21,7 @@ export * from './enrolment-rules/index.js';
 export * from './learning-paths/index.js';
 export * from './videos/index.js';
 export * from './first-admin.js';
+export { nextCompanySlug } from './company-slug.js';
 export * from './company-sign-up.js';
 export * from './company-limits.js';
 export { companyStorageBytes, checkCompanyStorage } from './company-storage.js';

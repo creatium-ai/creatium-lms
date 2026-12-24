@@ -44,3 +44,16 @@ export async function ensureRole(
   }
   return 'given';
 }
+
+/** Takes a realm role back from the account itself. One that is not held is no fault. */
+export async function removeRole(call: AdminCall, id: string, name: string): Promise<void> {
+  const path = mappings(id);
+  const role = (await rolesFrom(call, path, 'roles')).find((one) => one.name === name);
+  if (!role) {
+    return;
+  }
+  const { status } = await call({ method: 'DELETE', path, body: [{ id: role.id, name }] });
+  if (status !== 204 && status !== 200) {
+    throw new AccountsFault('status', { step: 'role', status });
+  }
+}

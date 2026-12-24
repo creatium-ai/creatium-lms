@@ -25,13 +25,13 @@ function totalOf(items: readonly MyItem[]): string | null {
 
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
-  const { courseId, title, state, completedAt, attempt, modules } = outline;
+  const { courseId, title, state, completedAt, dueAt, attempt, modules } = outline;
   return {
     id: courseId,
     title,
     summary,
     duration: totalOf(modules.flatMap(({ items }) => items)),
-    due: null,
+    due: dueAt,
     certificateAt: null,
     finishedOn: completedAt,
     percent: state === 'completed' ? FULL : percentOf(attempt?.progress ?? 0),

@@ -92,7 +92,7 @@ FIRST_ADMIN_PAGE=true
 SIGN_IN_ACCOUNTS_URL=http://auth.railway.internal:8080
 SIGN_IN_ACCOUNTS_CLIENT_ID=lms-accounts
 SIGN_IN_ACCOUNTS_CLIENT_SECRET=${{auth.SIGN_IN_ACCOUNTS_CLIENT_SECRET}}
-REQUIRE_ADMIN_MFA=true
+REQUIRE_ADMIN_MFA=false
 ```
 
 ### auth
@@ -143,9 +143,8 @@ with both IPv4 and IPv6. Older environments resolve private names to IPv6 only.
 
 Open the template link and deploy. When every service is live, open the web domain and
 [create the admin account](../../docs/deploy.md#create-it-in-the-browser) there. Do it right away:
-until then, anyone who finds the address can. You need an authenticator app. To go without the
-one-time code, set `REQUIRE_ADMIN_MFA` to `false` on `api` before you deploy. `auth` takes it from
-there. Then [check the installation](../../docs/deploy.md#check-the-installation).
+until then, anyone who finds the address can. To require a one-time code of every admin, set
+`REQUIRE_ADMIN_MFA` to `true` on `api` before you deploy. `auth` takes it from there. Then [check the installation](../../docs/deploy.md#check-the-installation).
 
 If the page says the sign-in service did not answer, wait for `LMS invite client applied.` in the
 `auth` log and try again.

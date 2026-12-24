@@ -22,6 +22,7 @@ import {
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
 import { LIBRARY_DETAILS, LIBRARY_TARGETS, type LibraryAudit } from './audit-library.js';
+import * as own from './audit-own-sign-in.js';
 import { UNIT_DETAILS, UNIT_TARGETS, type UnitAuditDetails } from './audit-units.js';
 import { VIDEO_DETAILS, VIDEO_TARGETS, type VideoDetails } from './audit-videos.js';
 import * as schema from './schema.js';
@@ -31,6 +32,7 @@ import { type Database } from './sign-in.js';
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export { type AuditActor, type ScimActor };
+export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
 
 export const SETUP_FIELDS = ['name', 'signIn', 'people', 'content'] as const;
@@ -50,6 +52,7 @@ export interface AuditDetails
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
+    own.OwnSignInAudit,
     PathAuditDetails,
     UnitAuditDetails,
     VideoDetails {
@@ -118,6 +121,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...COURSE_DETAILS,
   ...GROUP_DETAILS,
   ...LIBRARY_DETAILS,
+  ...own.OWN_SIGN_IN_DETAILS,
   ...PATH_DETAILS,
   ...VIDEO_DETAILS,
   ...UNIT_DETAILS,
@@ -155,6 +159,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...COURSE_TARGETS,
   ...GROUP_TARGETS,
   ...LIBRARY_TARGETS,
+  ...own.OWN_SIGN_IN_TARGETS,
   ...PATH_TARGETS,
   ...VIDEO_TARGETS,
   ...UNIT_TARGETS,

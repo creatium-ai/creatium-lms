@@ -72,8 +72,7 @@ to `.env` after step 4. Then use your own addresses in place of the `localhost` 
    ```
 
 8. Sign in at the [admin area](http://localhost:3000/admin) and
-   [finish the first sign-in](docs/deploy.md#first-sign-in). You need an authenticator app.
-   Then open [organisation setup](docs/deploy.md#organisation-setup) to name your organisation
+   [finish the first sign-in](docs/deploy.md#first-sign-in). Then open [organisation setup](docs/deploy.md#organisation-setup) to name your organisation
    and save your choices.
 
 See [Backup and restore](docs/backup.md) and [Container images and licences](docs/third-party-services.md).
@@ -91,7 +90,7 @@ It needs Bash, OpenSSL, curl 7.84 or later, `jq` and Python 3.9 or later.
    `docker compose -f deploy/compose/docker-compose.yml --env-file .env start`.
 
 The [900-second budget](docs/deploy.md#install-time) includes image pulls, builds and web
-sign-in through sign-out. The test skips uploads and sets `REQUIRE_ADMIN_MFA=false` on its
+sign-in through sign-out. The test skips uploads and keeps `REQUIRE_ADMIN_MFA` off on its
 API. The [admin sign-in workflow](.github/workflows/admin-otp.yml) tests one-time codes separately.
 
 ## Layout

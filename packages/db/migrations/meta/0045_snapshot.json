@@ -1,5 +1,5 @@
 {
-  "id": "c6ca4624-7454-4c3b-b768-9e453cacb543",
+  "id": "a41c9967-2fde-41df-822d-2b06195b8586",
   "prevId": "481ac063-4893-44f2-ae42-47887e7f1443",
   "version": "7",
   "dialect": "postgresql",
@@ -30,12 +30,6 @@
         "closed_at": {
           "name": "closed_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "learner_theme": {
-          "name": "learner_theme",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -2185,6 +2179,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -7553,6 +7553,115 @@
       },
       "isRLSEnabled": false
     },
+    "public.enrolment_rule_coverage": {
+      "name": "enrolment_rule_coverage",
+      "schema": "",
+      "columns": {
+        "rule_id": {
+          "name": "rule_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "since": {
+          "name": "since",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "enrolment_rule_coverage_user": {
+          "name": "enrolment_rule_coverage_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "enrolment_rule_coverage_rule_id_enrolment_rules_id_fk": {
+          "name": "enrolment_rule_coverage_rule_id_enrolment_rules_id_fk",
+          "tableFrom": "enrolment_rule_coverage",
+          "tableTo": "enrolment_rules",
+          "columnsFrom": [
+            "rule_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "enrolment_rule_coverage_organisation_id_organisations_id_fk": {
+          "name": "enrolment_rule_coverage_organisation_id_organisations_id_fk",
+          "tableFrom": "enrolment_rule_coverage",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "enrolment_rule_coverage_user_organisation_fk": {
+          "name": "enrolment_rule_coverage_user_organisation_fk",
+          "tableFrom": "enrolment_rule_coverage",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "enrolment_rule_coverage_pk": {
+          "name": "enrolment_rule_coverage_pk",
+          "columns": [
+            "rule_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.enrolment_rule_versions": {
       "name": "enrolment_rule_versions",
       "schema": "",
@@ -7639,6 +7748,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "due_at": {
+          "name": "due_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_days": {
+          "name": "due_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -7815,6 +7936,14 @@
         "enrolment_rules_descendants_only_of_unit": {
           "name": "enrolment_rules_descendants_only_of_unit",
           "value": "\"enrolment_rules\".\"kind\" = 'unit' or not \"enrolment_rules\".\"include_descendants\""
+        },
+        "enrolment_rules_one_due_kind": {
+          "name": "enrolment_rules_one_due_kind",
+          "value": "\"enrolment_rules\".\"due_at\" is null or \"enrolment_rules\".\"due_days\" is null"
+        },
+        "enrolment_rules_due_days_range": {
+          "name": "enrolment_rules_due_days_range",
+          "value": "\"enrolment_rules\".\"due_days\" between 1 and 3650"
         }
       },
       "isRLSEnabled": false

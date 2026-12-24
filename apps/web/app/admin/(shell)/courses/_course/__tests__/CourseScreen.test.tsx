@@ -246,12 +246,16 @@ describe('the link for learners', () => {
 });
 
 describe('removing a learner', () => {
+  const askToRemove = () => {
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Actions for Grace Mbeki' })[0] as HTMLElement,
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+  };
   it('asks first, then says what was kept', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
     show();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Remove: Grace Mbeki' })[0] as HTMLElement,
-    );
+    askToRemove();
     expect(removeLearnerAction).not.toHaveBeenCalled();
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
@@ -263,9 +267,7 @@ describe('removing a learner', () => {
   it('says so when an enrolment rule keeps them enrolled', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'kept' });
     show();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Remove: Grace Mbeki' })[0] as HTMLElement,
-    );
+    askToRemove();
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
     );

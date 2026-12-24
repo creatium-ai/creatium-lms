@@ -20,6 +20,7 @@ function toMyCourse(course: Course): MyCourse {
     enrolmentId: id,
     enrolledAt: STARTED,
     completedAt,
+    dueAt: null,
     state,
     available: true,
     course: {

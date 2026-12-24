@@ -76,3 +76,11 @@ fi
 
 # The one right it needs. Giving it again changes nothing.
 admin add-roles --uusername "service-account-$id" --cclientid realm-management --rolename manage-users
+
+# The mark on an account the LMS made without a password. The sign-in page emails a code to such an
+# account only by this mark. A realm made before this role existed gets it here.
+code_role=lms-signs-in-by-code
+roles=$(admin get roles -q "search=$code_role" --fields name)
+if [[ ! "$roles" =~ \"$code_role\" ]]; then
+  admin create roles -s "name=$code_role" -s 'description=Has no password and signs in with an emailed code'
+fi

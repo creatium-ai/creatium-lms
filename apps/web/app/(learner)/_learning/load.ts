@@ -17,7 +17,7 @@ import { skillsOf, totalsOf, upskillOf } from './totals';
 export const loadCourses = async (): Promise<ApiResult<MyCourseList>> =>
   usesSample() ? { ok: true, data: SAMPLE_COURSE_LIST } : listMyCourses(undefined);
 
-/** The API gives due dates to learning paths only (see paths.ts), so these are samples. */
+/** The sample courses' due dates. The API's courses carry their own. */
 export const loadDueDates = (): Readonly<Record<string, string>> | undefined =>
   usesSample() ? SAMPLE_DUE : undefined;
 

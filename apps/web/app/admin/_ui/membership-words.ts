@@ -14,8 +14,10 @@ export const MEMBERSHIP_DID: Readonly<Record<string, string>> = {
   'group.person_removed': 'removed',
   'enrolment.added': 'enrolled',
   'enrolment.removed': 'took back the enrollment of',
+  'enrolment.due_changed': 'changed the due date of',
   'enrolment_rule.created': 'added an enrolment rule to',
   'enrolment_rule.deleted': 'removed an enrolment rule from',
+  'enrolment_rule.due_changed': 'changed a due date of',
 };
 
 /** What follows the name of a person who was enrolled or put in a group. */
@@ -24,6 +26,7 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'group.person_removed': (_role, place) => `from ${groupPhrase(place)}`,
   'enrolment.added': inCourse,
   'enrolment.removed': inCourse,
+  'enrolment.due_changed': inCourse,
 };
 
 const COUNTED: Readonly<Record<string, (people: string) => string>> = {

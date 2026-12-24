@@ -12,6 +12,8 @@ record Limits(KeycloakSession session, RealmModel realm) {
   private static final int SENDS = 5;
   private static final int SENDS_SECONDS = 30 * 60;
   private static final int TRIES = 5;
+  private static final int WRONG = 100;
+  private static final int WRONG_SECONDS = 30 * 60;
 
   /** Counts for the person or address, in every browser together. */
   boolean maySend(String whom) {
@@ -21,6 +23,24 @@ record Limits(KeycloakSession session, RealmModel realm) {
   /** Counts for one code. */
   boolean mayTry(String codeId) {
     return takePlace("try:" + codeId, TRIES, SentCode.MINUTES * 60);
+  }
+
+  /**
+   * Counts wrong codes from one network address, for every account together. Without it, a few
+   * guesses at each of very many accounts would add up. High enough for a school behind one address.
+   */
+  boolean guessedTooOften(String from) {
+    // Places fill in order, so the last one taken means all of them are.
+    return session.getProvider(SingleUseObjectProvider.class)
+        .contains("lms-email-code:" + wrongFrom(from) + ":" + (WRONG - 1));
+  }
+
+  void wrongGuess(String from) {
+    takePlace(wrongFrom(from), WRONG, WRONG_SECONDS);
+  }
+
+  private String wrongFrom(String from) {
+    return "wrong:" + realm.getId() + ":" + from;
   }
 
   private boolean takePlace(String what, int places, int seconds) {

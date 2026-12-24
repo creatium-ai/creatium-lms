@@ -11,6 +11,7 @@ export function aRule(changes: Partial<EnrolmentRule> = {}): EnrolmentRule {
     id: RULE_ID,
     courseId: COURSE_ID,
     target: { kind: 'group', groupId: GROUP_ID, name: 'Field sales' },
+    due: { kind: 'none' },
     createdAt: '2026-12-01T09:00:00.000Z',
     ...changes,
   };

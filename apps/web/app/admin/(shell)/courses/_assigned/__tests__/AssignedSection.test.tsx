@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import {
   assignCourseAction,
+  changeRuleDueAction,
   countAssignmentAction,
   findAudiencesAction,
   unassignCourseAction,
@@ -14,6 +15,7 @@ const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../_actions/actions', () => ({
   assignCourseAction: vi.fn(),
+  changeRuleDueAction: vi.fn(),
   countAssignmentAction: vi.fn(),
   findAudiencesAction: vi.fn(),
   unassignCourseAction: vi.fn(),
@@ -21,7 +23,8 @@ vi.mock('../../_actions/actions', () => ({
 
 const CLUB = { kind: 'group', id: 'g1', name: 'Book club', memberCount: 3 } as const;
 const SALES = { kind: 'unit', id: 'u1', name: 'Sales', unitKind: 'division', path: '' } as const;
-const row = (n: number) => ({ id: `r${n}`, name: `Group ${n}`, caption: 'Group' });
+const NO_DUE = { kind: 'none' } as const;
+const row = (n: number) => ({ id: `r${n}`, name: `Group ${n}`, caption: 'Group', due: NO_DUE });
 const counted = (people: number, alreadyEnrolled = 0): CountResult => ({
   kind: 'counted',
   people,
@@ -41,6 +44,10 @@ const show = (changes: Partial<AssignedSectionProps> = {}) =>
     />,
   );
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const choose = (item: string) => {
+  click('Actions for Group 1');
+  fireEvent.click(screen.getByRole('menuitem', { name: item }));
+};
 const dialog = () => within(screen.getByRole('dialog', { name: HEADING }));
 const save = () => dialog().getByRole<HTMLButtonElement>('button', { name: 'Assign' });
 
@@ -87,7 +94,7 @@ describe('the groups and teams of a course', () => {
   it('offers no assigning to someone who cannot search for groups', () => {
     show({ canAssign: false });
     expect(screen.queryByRole('button', { name: OPEN })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Remove: Group 1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Actions for Group 1' })).toBeTruthy();
   });
 
   it('says why they cannot be shown, with a way to ask again', () => {
@@ -103,10 +110,10 @@ describe('assigning to a group or team', () => {
     await openAndPick(/Book club/);
     await screen.findByText('2 people will get this course. 1 more has it already.');
     expect(assignCourseAction).not.toHaveBeenCalled();
-    expect(dialog().queryByRole('checkbox')).toBeNull();
+    expect(dialog().queryByRole('checkbox', { name: /teams below/ })).toBeNull();
     fireEvent.click(save());
     await screen.findByText('Book club now has this course.');
-    expect(assignCourseAction).toHaveBeenCalledWith('c1', { kind: 'group', groupId: 'g1' });
+    expect(assignCourseAction).toHaveBeenCalledWith('c1', { kind: 'group', groupId: 'g1' }, NO_DUE);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(router.refresh).toHaveBeenCalled();
   });
@@ -119,7 +126,7 @@ describe('assigning to a group or team', () => {
     await screen.findByText(/Nobody is in it yet/);
     fireEvent.click(save());
     const alone = { kind: 'unit', orgUnitId: 'u1', includeDescendants: false };
-    await waitFor(() => expect(assignCourseAction).toHaveBeenCalledWith('c1', alone));
+    await waitFor(() => expect(assignCourseAction).toHaveBeenCalledWith('c1', alone, NO_DUE));
     expect(countAssignmentAction).toHaveBeenLastCalledWith('c1', alone);
   });
 
@@ -131,7 +138,7 @@ describe('assigning to a group or team', () => {
     await openAndPick(/Sales/);
     expect(dialog().getByText('Counting people')).toBeTruthy();
     expect(save().disabled).toBe(true);
-    fireEvent.click(dialog().getByRole('checkbox'));
+    fireEvent.click(dialog().getByRole('checkbox', { name: /teams below/ }));
     await act(async () => answers[1]?.(counted(7)));
     await act(async () => answers[0]?.(counted(99)));
     expect(screen.getByText('7 people will get this course.')).toBeTruthy();
@@ -187,6 +194,49 @@ describe('assigning to a group or team', () => {
   });
 });
 
+describe('the due date of a group or team', () => {
+  it('is asked for only when wanted, and is not saved while it is wrong', async () => {
+    await openAndPick(/Book club/);
+    await screen.findByText(/2 people will get/);
+    expect(dialog().queryByLabelText('Due date')).toBeNull();
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.click(save());
+    expect(dialog().getByText(/Choose a date from today on/)).toBeTruthy();
+    expect(assignCourseAction).not.toHaveBeenCalled();
+    fireEvent.change(dialog().getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    fireEvent.click(save());
+    await screen.findByText('Book club now has this course.');
+    expect(assignCourseAction).toHaveBeenCalledWith('c1', expect.anything(), {
+      kind: 'fixed',
+      at: '2999-01-12T23:59:59.000Z',
+    });
+  });
+
+  it('can be changed to a number of days from its row', async () => {
+    vi.mocked(changeRuleDueAction).mockResolvedValue({ kind: 'done' });
+    show();
+    choose('Change due date');
+    const change = within(screen.getByRole('dialog', { name: 'Due date for Group 1' }));
+    fireEvent.click(change.getByRole('checkbox', { name: 'Set a due date' }));
+    fireEvent.click(change.getByRole('button', { name: 'After some days' }));
+    const days = change.getByLabelText('Days after each person gets it');
+    fireEvent.change(days, { target: { value: '14' } });
+    fireEvent.click(change.getByRole('button', { name: 'Save' }));
+    await screen.findByText('The due date for Group 1 is saved.');
+    expect(changeRuleDueAction).toHaveBeenCalledWith('c1', 'r1', { kind: 'relative', days: 14 });
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('says why it was not saved, and stays open', async () => {
+    vi.mocked(changeRuleDueAction).mockResolvedValue({ kind: 'past' });
+    show();
+    choose('Change due date');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText(/Choose a date from today on/);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+});
+
 describe('taking the course from a group or team', () => {
   const confirm = () =>
     fireEvent.click(
@@ -195,7 +245,7 @@ describe('taking the course from a group or team', () => {
 
   it('asks first, and says who loses it and what is kept', async () => {
     show();
-    click('Remove: Group 1');
+    choose('Remove');
     expect(screen.getByText(/only through Group 1 can no longer open it/)).toBeTruthy();
     expect(unassignCourseAction).not.toHaveBeenCalled();
     confirm();
@@ -207,7 +257,7 @@ describe('taking the course from a group or team', () => {
   it('claims nothing when it was refused', async () => {
     vi.mocked(unassignCourseAction).mockResolvedValue({ kind: 'conflict' });
     show();
-    click('Remove: Group 1');
+    choose('Remove');
     confirm();
     await screen.findByText(/Another change was being made/);
     expect(screen.queryByText(/no longer has this course/)).toBeNull();

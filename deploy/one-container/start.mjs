@@ -143,8 +143,8 @@ export function settings(env) {
     BOOTSTRAP_ADMIN_EMAIL: email === 'off' ? '' : email,
     SIGN_IN_ACCOUNTS_CLIENT_ID: 'lms-accounts',
     SIGN_IN_ACCOUNTS_CLIENT_SECRET: derive(APP_SECRET, 'invite-client'),
-    // Only false turns the admins' one-time code off, for the first account too.
-    REQUIRE_ADMIN_MFA: env.REQUIRE_ADMIN_MFA || 'true',
+    // Anything but false requires a one-time code of every admin, the first one too.
+    REQUIRE_ADMIN_MFA: env.REQUIRE_ADMIN_MFA || 'false',
   };
   return {
     caddy: {

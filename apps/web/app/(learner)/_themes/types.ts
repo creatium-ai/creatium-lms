@@ -45,7 +45,7 @@ export interface NoticeProps {
 export interface CoursesProps {
   /** The first page of the list. A theme asks for more with `useCoursePages`. */
   first: MyCourseList;
-  /** Due dates by enrolment id, `YYYY-MM-DD`. Sample data only: the API has them for paths. */
+  /** Due dates by enrolment id, `YYYY-MM-DD`. Sample data only: the API's courses carry theirs. */
   due?: Readonly<Record<string, string>>;
   /** Learning paths, most urgent first. Null when they could not be read. */
   paths?: readonly LearnerPath[] | null;

@@ -56,7 +56,7 @@ config:
   OIDC_ISSUER: https://id.example.com/realms/lms # Must match the token issuer.
   OIDC_JWKS_URL: '' # Empty enables discovery, or specify a private certs URL.
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.
-  # REQUIRE_ADMIN_MFA: 'false' # Quoted. Admins then need no one-time code. See docs/deploy.md.
+  # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.

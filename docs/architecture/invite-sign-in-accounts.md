@@ -39,7 +39,8 @@ sequenceDiagram
    before. The sign-in server asks for their name if it has none.
 5. For someone invited as an admin or auditor, the account gets `lms-admin` as it is made, so
    Keycloak asks them to set up a one-time code at first sign-in and the LMS gives them their role.
-   With `REQUIRE_ADMIN_MFA=false`, none of the steps about `lms-admin` on this page happen.
+   This happens only with `REQUIRE_ADMIN_MFA=true`. Without it, none of the steps about `lms-admin`
+   on this page happen, and an admin turns on two-step sign-in in their own settings.
 
 ## Scope
 
@@ -130,6 +131,9 @@ address stops the start, naming the setting and not its value. Compose passes th
   and making it share. Two API instances asked at once make one account: the sign-in server
   refuses the second, which is read as "exists". A link that ran out, was cancelled, replaced or
   accepted never reaches the sign-in server, and an install with the feature off makes no call.
+- **The mark for emailed codes counts as a way in.** An account that a company sign-up made without a
+  password holds the realm role `lms-signs-in-by-code`. The invite link answers `ready` for it and sets
+  nothing, so it cannot give that account a password its owner never chose.
 - **A password is never replaced.** The route sets one only on an account with no credential of
   any kind, no directory link and no outside sign-in linked to it. After the first password the
   answer is `conflict`, so a leaked or replayed link cannot reset it. The link also dies at the

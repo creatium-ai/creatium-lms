@@ -26,6 +26,8 @@ export const randomToken = (): string => randomBytes(RANDOM_BYTES).toString('bas
 export interface SignInHints {
   /** The alias of a school's own sign-in, to go straight to it. */
   provider?: string | null;
+  /** Asks for the sign-in again, whatever session there is. `two-step` goes on to set that up. */
+  again?: 'only' | 'two-step';
 }
 
 export function authorizationUrl(
@@ -43,6 +45,9 @@ export function authorizationUrl(
     code_challenge: challenge,
     code_challenge_method: 'S256',
     ...(request.provider ? { kc_idp_hint: request.provider } : {}),
+    ...(request.again ? { prompt: 'login' } : {}),
+    // Keycloak shows its QR code after the sign-in, and comes back also when it is canceled.
+    ...(request.again === 'two-step' ? { kc_action: 'CONFIGURE_TOTP' } : {}),
   }).toString();
   return url.href;
 }

@@ -146,6 +146,18 @@ describe('the active course', () => {
     renderInTheme(<Courses first={list([course(1, 'First')])} due={{ [id(1)]: '2027-01-08' }} />);
     expect(active().getByText('Due January 8')).toBeTruthy();
   });
+
+  it('shows the date the course came with, and that it has passed', () => {
+    show(list([course(1, 'First', { dueAt: '2020-01-08T23:59:59.000Z' })]));
+    expect(active().getByText('Due January 8')).toBeTruthy();
+    expect(active().getByText('Overdue')).toBeTruthy();
+  });
+
+  it('never calls a course with time left late', () => {
+    show(list([course(1, 'First', { dueAt: '2999-01-08T23:59:59.000Z' })]));
+    expect(active().getByText('Due January 8')).toBeTruthy();
+    expect(active().queryByText('Overdue')).toBeNull();
+  });
 });
 
 describe('Show more courses', () => {

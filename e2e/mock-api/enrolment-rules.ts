@@ -3,6 +3,7 @@
 // made are not enrolled here; no journey needs that.
 import { randomUUID } from 'node:crypto';
 import type {
+  DueDate,
   EnrolmentRule,
   EnrolmentRuleDryRun,
   EnrolmentRuleTarget,
@@ -10,6 +11,7 @@ import type {
 } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { enrolled, type Enrolled } from './courses-data.ts';
+import { dueProblem } from './due-body.ts';
 import { lineOf } from './org-tree-read.ts';
 import { treeNow } from './org-tree.ts';
 import { groupsNow, peopleNow } from './people.ts';
@@ -127,16 +129,29 @@ function giveTo(book: RuleBook, courseId: string, person: Covered): void {
 }
 
 export function createRule(book: RuleBook, courseId: string, body: unknown): Answer {
+  const { due } = body as { due?: DueDate };
+  const problem = due && dueProblem(due, true);
   return withTarget(book, body, (target) => {
     const same = book.rules.find(
       (rule) =>
         rule.courseId === courseId && JSON.stringify(rule.target) === JSON.stringify(target),
     );
+    if (same && due && JSON.stringify(same.due) !== JSON.stringify(due)) {
+      return failure('conflict');
+    }
     if (same) {
       return { status: 200, body: { ...same, created: false } };
     }
-    const createdAt = new Date().toISOString();
-    const rule: EnrolmentRule = { id: randomUUID(), courseId, target, createdAt };
+    if (problem) {
+      return problem;
+    }
+    const rule: EnrolmentRule = {
+      id: randomUUID(),
+      courseId,
+      target,
+      due: due ?? { kind: 'none' },
+      createdAt: new Date().toISOString(),
+    };
     book.rules.push(rule);
     covered(book.token, target).forEach((person) => giveTo(book, courseId, person));
     return { status: CREATED, body: { ...rule, created: true } };

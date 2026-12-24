@@ -23,7 +23,7 @@ export const linkAccepted = (): ApiError =>
   ]);
 
 const NO_PASSWORD_HERE = {
-  ready: 'This account already has a password. Sign in with it.',
+  ready: 'This account is set up already. Sign in to continue.',
   none: 'A password cannot be chosen through this link. Ask your administrator how to sign in.',
 };
 

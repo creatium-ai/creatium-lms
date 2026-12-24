@@ -6,6 +6,8 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 ## What is recorded
 
 - People: added, imported from a file, changed, deactivated and reactivated, by hand or by the directory sync
+- People who created or changed their own password, or turned two-step sign-in on or off. Never the
+  password. An authenticator set up in Keycloak itself is recorded when the person next opens **Your account**
 - Roles: given and removed, for the whole organization or for one unit
 - Sign-in groups that give a role
 - Groups: made, changed and deleted, by hand or by the directory sync, and how many people were added

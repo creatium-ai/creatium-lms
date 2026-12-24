@@ -44,19 +44,35 @@ async function firstPasswordFor(
   }
 }
 
-/** Check before making an account. The invite adapter checks again before setting a password. */
+async function withoutPassword({ byCode }: AdminAccounts, person: InvitedPerson) {
+  if (!byCode) {
+    throw passwordRefused();
+  }
+  return byCode.open(person);
+}
+
+/**
+ * Check before making an account. The invite adapter checks again before setting a password.
+ * Without a password the person signs in with an emailed code.
+ */
 export async function provisionAdmin(
   accounts: AdminAccounts,
   admin: Omit<InvitedPerson, 'secondStep' | 'name'>,
-  password: string,
+  password: string | undefined,
 ): Promise<IssueSignInPass | undefined> {
-  const person = {
+  const person: InvitedPerson = {
     ...admin,
+    // The caller has just checked the code that went to this address.
+    mailboxProven: true,
     secondStep: secondStepFor([FIRST_ADMIN_ROLE]),
     name: nameFrom(admin.email).account,
   };
-  const chosen = await firstPasswordFor(accounts, person, password).catch(() => {
-    throw signInServerDown();
+  const opened =
+    password === undefined
+      ? withoutPassword(accounts, person)
+      : firstPasswordFor(accounts, person, password);
+  const chosen = await opened.catch((err: unknown) => {
+    throw err instanceof ApiError ? err : signInServerDown();
   });
   if (!chosen.ok) {
     if (chosen.refused === 'rules') {

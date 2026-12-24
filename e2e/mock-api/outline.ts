@@ -51,6 +51,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     title: found.course.title,
     state,
     completedAt: found.completedAt,
+    dueAt: found.dueAt,
     available: found.course.published,
     itemCounts: {
       total: items.length,

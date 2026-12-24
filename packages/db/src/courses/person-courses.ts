@@ -2,6 +2,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
+import { dueOfEnrolment } from './due.js';
 import {
   beyond,
   enrolledAtText,
@@ -55,6 +56,7 @@ export async function listPersonCourses(
       enrolment: enrolments,
       course: { id: courses.id, title: courses.title, published: courses.published },
       attempt: attempts,
+      due: dueOfEnrolment,
       at: enrolledAtText,
     })
     .from(enrolments)
