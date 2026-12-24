@@ -1,5 +1,8 @@
 export const MY_LMS_PATH = '/account/lms';
 export const MY_LMS_TITLE = 'My LMSs';
+/** Shown once, right after sign-in, to those with more than one. */
+export const CHOOSE_LMS_PATH = `${MY_LMS_PATH}/choose`;
+export const CHOOSE_LMS_TITLE = 'Choose your LMS';
 export const OPEN_NOW = 'Open now';
 export const NEW_LMS_PATH = `${MY_LMS_PATH}/new`;
 export const NEW_LMS_TITLE = 'New LMS';
