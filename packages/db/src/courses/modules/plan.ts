@@ -67,6 +67,7 @@ const ITEM_FIELDS = [
   'launchTargetId',
   'activity',
   'openIn',
+  'mayRecord',
 ] as const;
 
 const itemValues = ({ id: _id, ...values }: StoredItem | (ItemValues & { id?: string })) => values;

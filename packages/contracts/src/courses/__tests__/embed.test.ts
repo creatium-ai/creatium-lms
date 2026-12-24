@@ -17,6 +17,12 @@ describe('the address in an embed code', () => {
     ],
     ['one without quotes', `<iframe src=${PAGE} width=1></iframe>`],
     ['one that was escaped as a whole', `&lt;iframe src=&quot;${PAGE}&quot;&gt;&lt;/iframe&gt;`],
+    [
+      'an escaped one in a wrapper',
+      `&lt;div&gt;&lt;iframe src=&quot;${PAGE}&quot;&gt;&lt;/iframe&gt;&lt;/div&gt;`,
+    ],
+    ['an escaped one in a wrapper that was not', `<p>&lt;iframe src="${PAGE}"&gt;</p>`],
+    ['one that leaves out the scheme', frame(PAGE.replace('https:', ''))],
     ['a data-src before the src', `<iframe data-src="https://other.example.org/" src="${PAGE}">`],
     ['a src in another value', `<iframe title='x src="https://other.example.org/"' src="${PAGE}">`],
     [
@@ -44,7 +50,9 @@ describe('the address in an embed code', () => {
     ['a script address with a tab in it', frame('java\tscript:alert(1)')],
     ['data', frame('data:text/html,<script>alert(1)</script>')],
     ['http', frame('http://lessons.example.org/')],
-    ['no scheme', frame('//lessons.example.org/')],
+    ['half an address', frame('/video/1')],
+    ['no host', frame('//')],
+    ['two escaped frames', '&lt;iframe src=&quot;https://a.example.org/&quot;&gt;'.repeat(2)],
     ['a name and password', frame('https://a:b@lessons.example.org/')],
     ['a page of its own', '<iframe srcdoc="<script>alert(1)</script>"></iframe>'],
     ['an empty src', frame('')],

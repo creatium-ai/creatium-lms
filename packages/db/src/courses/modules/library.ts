@@ -54,6 +54,7 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   launchTargetId: row.launchTargetId,
   activity: row.activity,
   openIn: row.openIn,
+  mayRecord: row.mayRecord,
 });
 
 const copyOf = (row: LibraryRow, { title, description }: SentCopy): CopiedItem => ({

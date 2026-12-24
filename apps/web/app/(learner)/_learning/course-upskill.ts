@@ -6,7 +6,7 @@ import { itemsOf } from '../_course/outline-model';
 import { coursePath, itemPath } from '../_ui/routes';
 import type { Upskill, UpskillItem } from './model';
 
-type Group = 'courses' | 'coaches' | 'roleplays';
+type Group = 'courses' | 'coaches' | 'roleplays' | 'assessments';
 interface Held extends LinkShown {
   id: string;
   title: string;
@@ -21,13 +21,12 @@ const ACTION: Readonly<Record<CourseState, UpskillItem['action']>> = {
   completed: 'Open',
 };
 
-function groupOf({ kind, activity }: Held): Group {
-  const is = activity ?? kind;
-  if (is === 'coach') {
-    return 'coaches';
-  }
-  return is === 'roleplay' ? 'roleplays' : 'courses';
-}
+const GROUP: Readonly<Record<string, Group>> = {
+  coach: 'coaches',
+  roleplay: 'roleplays',
+  assessment: 'assessments',
+};
+const groupOf = ({ kind, activity }: Held): Group => GROUP[activity ?? kind ?? ''] ?? 'courses';
 
 function toItem(held: Held, href: string): UpskillItem {
   const { id, title, kind, activity, durationSeconds, state } = held;
@@ -60,7 +59,6 @@ export function upskillOf({ course, state }: MyCourse, outline: MyOutline | null
     courses: inGroup('courses'),
     coaches: inGroup('coaches'),
     roleplays: inGroup('roleplays'),
-    // The LMS has no assessments of its own yet.
-    assessments: [],
+    assessments: inGroup('assessments'),
   };
 }

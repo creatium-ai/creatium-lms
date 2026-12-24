@@ -212,13 +212,13 @@ export const LESSON_SITE = 'https://lessons.example.org';
 const lesson = (
   activity: Extract<CourseContent, { kind: 'link' }>['activity'],
   slug: string,
-  openIn: 'frame' | 'tab' = 'frame',
 ): CourseContent => ({
   kind: 'link',
   url: `${LESSON_SITE}/${slug}?embed=true`,
   completionRule: 'on_confirm',
   activity,
-  openIn,
+  openIn: 'frame',
+  ...(activity === 'roleplay' || activity === 'coach' ? { mayRecord: true } : {}),
 });
 
 const linked = (): MockEnrolment =>
@@ -235,7 +235,7 @@ const linked = (): MockEnrolment =>
       items: [
         { title: 'First call with a buyer', content: lesson('roleplay', 'roleplay') },
         { title: 'Plan your next call', content: lesson('coach', 'coach') },
-        { title: 'Log a call', content: lesson('simulation', 'simulation', 'tab') },
+        { title: 'Log a call', content: { ...page('log-a-call'), activity: 'simulation' } },
         { title: 'The one-page guide', content: page('guide') },
       ],
     },

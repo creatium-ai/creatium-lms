@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, check, text, type AnyPgColumn } from 'drizzle-orm/pg-core';
 
 /** What someone does at a link. The same as the API's shapes. */
 export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
@@ -9,6 +9,8 @@ export const LINK_OPENINGS = ['tab', 'frame'] as const;
 export const linkShownColumns = () => ({
   activity: text('activity', { enum: LINK_ACTIVITIES }),
   openIn: text('open_in', { enum: LINK_OPENINGS }).notNull().default('tab'),
+  /** Its frame may use the microphone, the camera and the screen. */
+  mayRecord: boolean('may_record').notNull().default(false),
 });
 
 type ContentColumns = Record<
@@ -19,7 +21,8 @@ type ContentColumns = Record<
   | 'completionPercent'
   | 'launchTargetId'
   | 'activity'
-  | 'openIn',
+  | 'openIn'
+  | 'mayRecord',
   AnyPgColumn
 >;
 
@@ -49,6 +52,11 @@ export const contentChecks = (table: string, t: ContentColumns) => [
   check(
     `${table}_open_in_fits_kind`,
     sql`${t.openIn} = 'tab' or (${t.openIn} = 'frame' and ${t.kind} = 'link')`,
+  ),
+  check(
+    `${table}_may_record_fits_activity`,
+    sql`not ${t.mayRecord} or (${t.openIn} = 'frame' and ${t.activity} is not null
+      and ${t.activity} in ('roleplay', 'coach', 'simulation'))`,
   ),
   check(`${table}_launch_target_plain`, sql`${t.launchTargetId} ~ '^[A-Za-z0-9_-]{1,128}$'`),
 ];

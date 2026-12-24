@@ -1,7 +1,6 @@
 'use client';
 
-import type { LaunchResponse } from '@open-lms/contracts';
-import { useRouter } from 'next/navigation';
+import { canRecord, type LaunchResponse } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
 import { isTransient } from '../_client/learner-api';
 import { frameOrigin } from '../_practice/messages';
@@ -12,27 +11,31 @@ export interface OpenedEmbed {
   url: string;
   /** False for an address that must not be framed here, such as one of this very site. */
   framed: boolean;
+  /** It may use the microphone, the camera and the screen: its author said so of this very lesson. */
+  mayRecord: boolean;
 }
 
 export interface Embed {
   opened: OpenedEmbed | null;
-  status: 'idle' | 'starting' | 'failed';
+  /** `ours`: an address of this very site, which is never framed. */
+  status: 'idle' | 'starting' | 'failed' | 'ours';
   begin: () => Promise<void>;
 }
 
-/** Null once the author put something else in its place: the page then draws that. */
+/** Null for an answer that is no link, which a launch for a frame never gets. */
 function openedBy({ content, launchId }: LaunchResponse): OpenedEmbed | null {
   if (content.kind !== 'link') {
     return null;
   }
-  const { url, openIn } = content;
-  const framed = openIn === 'frame' && frameOrigin(url, window.location.origin) !== null;
-  return { launchId, url, framed };
+  const { url } = content;
+  const framed = content.openIn === 'frame' && frameOrigin(url, window.location.origin) !== null;
+  return { launchId, url, framed, mayRecord: content.mayRecord === true && canRecord(content) };
 }
 
 /** The launch happens on the learner's press, and only its answer has the address. */
-export function useEmbed({ launch, took, fail }: LivePlayable): Embed {
-  const router = useRouter();
+export function useEmbed(live: LivePlayable): Embed {
+  const { launch, took, fail, refresh } = live;
+  const { linkHost } = live.course.course;
   const [opened, setOpened] = useState<OpenedEmbed | null>(null);
   const [status, setStatus] = useState<Embed['status']>('idle');
   const busy = useRef(false);
@@ -40,19 +43,25 @@ export function useEmbed({ launch, took, fail }: LivePlayable): Embed {
     if (busy.current) {
       return;
     }
+    // Before the launch, which can complete it: nothing would open.
+    if (linkHost === window.location.hostname) {
+      setStatus('ours');
+      return;
+    }
     busy.current = true;
     setStatus('starting');
-    const result = await launch();
-    busy.current = false;
-    if (!result.ok) {
-      setStatus(isTransient(result.failure) ? 'failed' : 'idle');
-      return isTransient(result.failure) ? undefined : fail(result.failure);
+    const result = await launch('frame');
+    if (result.ok) {
+      setOpened(openedBy(result.data));
+      took(result.data.attempt);
+    } else if (result.failure.code === 'conflict') {
+      // Its author changed it, and nothing was started: the page draws what is there now.
+      await refresh();
+    } else if (!isTransient(result.failure)) {
+      fail(result.failure);
     }
-    const next = openedBy(result.data);
-    setStatus('idle');
-    setOpened(next);
-    took(result.data.attempt);
-    return next === null ? router.refresh() : undefined;
-  }, [launch, took, fail, router]);
+    busy.current = false;
+    setStatus(result.ok ? 'idle' : 'failed');
+  }, [launch, linkHost, took, fail, refresh]);
   return { opened, status, begin };
 }

@@ -44,7 +44,8 @@ export const kindAndUse = (item: Labelled, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro: 'Web pages and videos here can go in any course. Coaches and roleplays cannot yet.',
+  intro:
+    'Links and videos can go in any course. Coaches and roleplays added with an ID cannot yet.',
   add: 'Add to library',
   own: 'Assigned on their own',
   search: 'Search the library',

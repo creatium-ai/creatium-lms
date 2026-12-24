@@ -35,6 +35,19 @@ describe('what a linked lesson is, and where it opens', () => {
     expect(inLibrary(content)).toBe(false);
   });
 
+  it.each(LINK_ACTIVITIES)('lets a %s record only where people take part', (activity) => {
+    const content = { ...shown, activity, mayRecord: true };
+    const may = ['roleplay', 'coach', 'simulation'].includes(activity);
+    expect(ItemContentInput.safeParse(content).success).toBe(may);
+    expect(inLibrary(content)).toBe(may);
+    expect(ItemContentInput.safeParse({ ...content, openIn: 'tab' }).success).toBe(false);
+  });
+
+  it('lets no page without a label record', () => {
+    const content = { ...link, openIn: 'frame', mayRecord: true };
+    expect(ItemContentInput.safeParse(content).success).toBe(false);
+  });
+
   it('is not for a whole course', () => {
     expect(CourseContentInput.safeParse(shown).success).toBe(false);
   });

@@ -52,6 +52,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         launchTargetId: courseItems.launchTargetId,
         activity: courseItems.activity,
         openIn: courseItems.openIn,
+        mayRecord: courseItems.mayRecord,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),

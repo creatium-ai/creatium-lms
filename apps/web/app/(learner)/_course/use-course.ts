@@ -1,6 +1,6 @@
 'use client';
 
-import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
+import type { AttemptProgress, LaunchResponse, LinkOpening } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourse } from '../../_api/my-course';
@@ -22,8 +22,11 @@ export interface LivePlayable {
   course: Playable;
   /** Its address under `/me/courses/`. It also names it between the tabs of this browser. */
   at: string;
-  /** Starts it or carries on with it. Only ever on the learner's press. */
-  launch(): Promise<ClientResult<LaunchResponse>>;
+  /**
+   * Starts it or carries on with it. Only ever on the learner's press. Said where it is about to
+   * open, it is refused as a `conflict` once its author chose another place.
+   */
+  launch(openIn?: LinkOpening): Promise<ClientResult<LaunchResponse>>;
   /** Reads it, and changes nothing here. */
   read(): Promise<ClientResult<Playable>>;
   /** Takes the server's answer about the attempt, from a launch, a report or a confirmation. */

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { FieldErrors } from '../_form/course-form';
-import { withEmbed } from '../_form/link-shown';
+import { filledIn, type Filled } from '../_form/link-shown';
 import { fieldId, focusFirst } from '../_form/useCourseForm';
 import { nextKey, type Draft, type DraftItem } from './draft';
 import { SAID } from './editor-copy';
@@ -43,21 +43,27 @@ function useAdded(into: string) {
 }
 
 /** One that people have opened stays the kind it is, also when an embed code is pasted. */
-function changed(now: ItemValues, change: Partial<ItemValues>, isStarted: boolean): ItemValues {
-  const typed = { ...now, ...change };
-  const next = withEmbed(typed);
-  return isStarted && next.kind !== now.kind ? typed : next;
+function changed(
+  now: Filled<ItemValues>,
+  change: Partial<ItemValues>,
+  isStarted: boolean,
+): Filled<ItemValues> {
+  const next = filledIn(now, change);
+  const isOtherKind = next.values.kind !== now.values.kind;
+  return isStarted && isOtherKind ? { values: { ...now.values, ...change } } : next;
 }
+
+const startOf = (item: DraftItem | null): Filled<ItemValues> => ({ values: itemValues(item) });
 
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const [values, setValues] = useState<ItemValues>(() => itemValues(item));
+  const [{ values }, setFilled] = useState(() => startOf(item));
   const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { wentIn, ...added } = useAdded(into);
 
   const set = (change: Partial<ItemValues>) =>
-    setValues((now) => changed(now, change, item?.started === true));
+    setFilled((now) => changed(now, change, item?.started === true));
   const choose = (next: What) => {
     setPackage(next === 'package');
     setErrors({});
@@ -76,7 +82,7 @@ export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
     onSave(checked.item);
     if (item === null) {
       // Ready for the next one, as several usually go in at once.
-      setValues({ ...EMPTY_ITEM, kind: values.kind });
+      setFilled({ values: { ...EMPTY_ITEM, kind: values.kind } });
       wentIn(checked.item.title);
       document.getElementById(fieldId('url'))?.focus();
     }

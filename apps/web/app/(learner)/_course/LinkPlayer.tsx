@@ -19,7 +19,7 @@ const NEW_TAB = { target: '_blank', rel: 'noopener' };
 
 const RULE_LINE: Readonly<Record<string, string>> = {
   on_open: 'It counts as completed once you open it.',
-  on_confirm: 'When you have read it, come back here and choose I have finished.',
+  on_confirm: 'When you are done, come back here and choose I have finished.',
 };
 
 function ruleLine(course: Playable): string {

@@ -2,7 +2,13 @@
 
 import { Select, Switch } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { ACTIVITY_OPTIONS, activityOf, LINK_COPY as C, type LinkValues } from './link-shown';
+import {
+  ACTIVITY_OPTIONS,
+  activityOf,
+  asksToRecord,
+  LINK_COPY as C,
+  type LinkValues,
+} from './link-shown';
 
 export interface LinkFieldsProps {
   values: LinkValues;
@@ -19,7 +25,8 @@ export function LinkFields({ values, set, disabled }: LinkFieldsProps): JSX.Elem
         options={ACTIVITY_OPTIONS}
         value={values.activity}
         disabled={disabled}
-        onChange={(value) => set({ activity: activityOf(value) })}
+        // Another kind of lesson is asked again.
+        onChange={(value) => set({ activity: activityOf(value), mayRecord: false })}
       />
       <Switch
         label={C.frame}
@@ -27,6 +34,14 @@ export function LinkFields({ values, set, disabled }: LinkFieldsProps): JSX.Elem
         disabled={disabled}
         onChange={(on) => set({ openIn: on ? 'frame' : 'tab' })}
       />
+      {asksToRecord(values) ? (
+        <Switch
+          label={C.mayRecord}
+          checked={values.mayRecord}
+          disabled={disabled}
+          onChange={(mayRecord) => set({ mayRecord })}
+        />
+      ) : null}
     </>
   );
 }

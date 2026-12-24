@@ -22,6 +22,7 @@ const Values = z.strictObject({
   description: Text,
   activity: LinkActivity.or(z.literal('page')),
   openIn: LinkOpening,
+  mayRecord: z.boolean(),
 });
 
 /** Adds an item to the library from the form. */

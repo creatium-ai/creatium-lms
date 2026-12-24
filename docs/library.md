@@ -26,6 +26,10 @@ A link can be more than a page. Paste its address or its embed code (`<iframe ..
 - **Show inside the course page** plays it in a frame there. Off, it opens in a new tab. An embed code
   turns it on. It needs an address that starts with `https://`.
 
+- **Can use the microphone and camera** is asked of a roleplay, a coach and a simulation shown inside
+  the course page. It is off until you turn it on, so do that only for a site you trust: the browser
+  does not ask the learner again for each site.
+
 Only the address is kept from an embed code. Some sites refuse to be shown inside another page.
 Learners always have an **Open in a new tab** link below the frame for those.
 
@@ -50,6 +54,9 @@ The popup shows only what learners can open inside a course, so coaches and role
 it yet.
 
 ## What happens when an item changes
+
+The Library page counts the courses that still have an item as it was. A lesson with another address,
+label, place to open or rule for when it is done is the course's own, and is no longer counted.
 
 The course gets its own copy. A later change in the library does not change a course that people
 are taking. The same goes the other way: a change you make in the course stays in that course.
