@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { StepsRow } from '../../_course/AfterItem.styles';
-import { Title, TitleRow } from '../../_course/CourseView.styles';
+import { Lines, Title, TitleRow } from '../../_course/CourseView.styles';
 import { Column, Head, Items, Modules, Panel as List, Split } from '../../_course/Outline.styles';
 import { ModuleTitle, Name, RowBox } from '../../_course/OutlineRow.styles';
 import { CoverBox } from '../../_course/Video.styles';
@@ -9,12 +9,28 @@ import { Line, Shape, Times } from './pieces';
 
 const LISTED = 3;
 const CLOSED = 3;
-/** What stands in the player's frame: a round button, or the icon of the lesson. */
+/** What a video's cover says, unseen: it wraps as it will once it is there. */
+const RULES = [
+  { text: 'It is completed once you have watched all of it.' },
+  {
+    text: 'Only time the video really plays counts. Skipping ahead or playing faster adds none.',
+    isMore: true,
+  },
+];
+
+/** A video or a package. A page elsewhere says other words in the same frame. */
 function PlayerShape(): JSX.Element {
   const { loading: styles } = useLook();
   return (
     <CoverBox>
-      <Shape className={styles.ring} />
+      <Shape className={styles.start} />
+      <Lines>
+        {RULES.map(({ text, isMore }) => (
+          <p key={text} data-more={isMore}>
+            <Shape isText>{text}</Shape>
+          </p>
+        ))}
+      </Lines>
     </CoverBox>
   );
 }

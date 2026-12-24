@@ -11,9 +11,7 @@
   --track: rgb(255 255 255 / 22%);
   --gold: #fff;
   --gold-soft: #fff;
-  --on-gold-disc: var(--night);
-  /* Dark glass shows no course pictures: a video without one of its own is a plain dark card. */
-  --course-picture: none;
+  --phone-about: block;
   --here: rgb(255 255 255 / 14%);
   --on-here: var(--ink);
   --step: transparent;

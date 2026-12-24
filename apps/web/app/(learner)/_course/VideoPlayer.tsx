@@ -7,6 +7,8 @@ import { useCallback, useRef, useState, type JSX } from 'react';
 import { isTransient, type ClientResult } from '../_client/learner-api';
 import { launchAlone } from '../_player/launch-alone';
 import type { Stopped } from '../_player/reporter';
+import { useIsPlain } from './look';
+import { PlainVideoCover } from './PlainVideoCover';
 import type { PlayerProps } from './players';
 import type { LivePlayable } from './use-course';
 import { Focused } from './Focused';
@@ -86,9 +88,10 @@ type Start = ReturnType<typeof useVideoStart>;
 
 function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Element {
   const { status, note } = start.state;
+  const Picture = useIsPlain() ? PlainVideoCover : VideoCover;
   return (
     <Stage>
-      <VideoCover
+      <Picture
         live={live}
         label={note === 'elsewhere' ? 'Continue here' : undefined}
         resumes={note !== 'taken_over'}

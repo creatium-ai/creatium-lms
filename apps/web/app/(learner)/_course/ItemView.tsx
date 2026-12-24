@@ -2,15 +2,17 @@
 
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { MyOutline } from '../../_api/my-outline';
+import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, ITEM_KIND_LABEL } from '../_courses/course-row';
 import { coursePath } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
-import { isSingle, placeOf, type Place } from './outline-model';
+import { useIsPlain } from './look';
+import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
 import { Outline } from './Outline';
+import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useItem, useOutline } from './use-item';
@@ -31,9 +33,24 @@ export interface ItemViewProps {
 
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
-/** Its place in the course is in the list, so here it is only what it is. */
-const factsOf = ({ item }: Place): string =>
-  [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)].filter(Boolean).join(' · ');
+/** Under the title: where it is in the course. Alone or in a plain list, what it is. */
+function Where({ outline, place: { item } }: { outline: MyOutline; place: Place }): JSX.Element {
+  const isPlain = useIsPlain();
+  const all = itemsOf(outline);
+  if (isPlain || all.length === 1) {
+    const facts = [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)];
+    return <p>{facts.filter(Boolean).join(' · ')}</p>;
+  }
+  return (
+    <p>
+      <span data-wide>
+        <b>{outline.title}</b>
+        {' · '}
+      </span>
+      Lesson {all.indexOf(item) + 1} of {all.length}
+    </p>
+  );
+}
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
@@ -71,7 +88,7 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
       <TitleRow>
         <Title>
           <h1>{single ? outline.title : item.title}</h1>
-          <p>{factsOf(place)}</p>
+          <Where outline={outline} place={place} />
         </Title>
         <Steps outline={outline} place={place} />
       </TitleRow>
@@ -85,6 +102,17 @@ interface ItemPageProps extends OpenItemProps {
   outline: MyOutline;
 }
 
+/** What stands beside the player: the whole course, which can be this one lesson. */
+function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.Element | null {
+  const isPlain = useIsPlain();
+  const { title, courseId } = outline;
+  if (isSingle(outline)) {
+    return isPlain ? null : <OneLesson lesson={{ ...item, title }} href={coursePath(courseId)} />;
+  }
+  const List = isPlain ? Outline : Curriculum;
+  return <List outline={outline} currentId={item.id} />;
+}
+
 /** The player and its title, with the whole course beside them. */
 function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
   const single = isSingle(outline);
@@ -92,7 +120,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
     <PlayedContext value={single ? 'course' : 'item'}>
       <Split>
         <OpenItem {...open} />
-        {single ? null : <Outline outline={outline} currentId={open.place.item.id} />}
+        <Beside outline={outline} item={open.place.item} />
       </Split>
     </PlayedContext>
   );

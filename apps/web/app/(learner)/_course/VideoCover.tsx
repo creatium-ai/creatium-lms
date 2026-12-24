@@ -4,7 +4,7 @@ import { CheckIcon, ChevronDownIcon, PlayIcon, RefreshIcon, Spinner } from '@ope
 import type { JSX } from 'react';
 import { clockText, percentOf } from '../_courses/course-row';
 import { shareOf, type LivePlayable, type Playable } from './use-course';
-import { CoverFrame, Disc, PlayArea, Rule, Tag, Watched } from './VideoCover.styles';
+import { CoverFrame, Disc, Foot, PlayArea, Rule, Tag, Watched } from './VideoCover.styles';
 import { VideoStill } from './VideoStill';
 
 const FULL = 100;
@@ -31,7 +31,7 @@ function PlayButton(props: { label: string; again: boolean; starting: boolean; p
   );
 }
 
-/** How far they are, on the edge of the picture. */
+/** How far they are, as a line. */
 function WatchedLine({ percent }: { percent: number }): JSX.Element {
   return (
     <Watched
@@ -46,25 +46,19 @@ function WatchedLine({ percent }: { percent: number }): JSX.Element {
   );
 }
 
-function Tags({ course, resumes }: { course: Playable; resumes: boolean }): JSX.Element {
+/** Where it goes on, how far it is and how long it takes, on the picture itself. */
+function Standing({ course, resumes }: { course: Playable; resumes: boolean }): JSX.Element {
   const { durationSeconds, video } = course.course;
-  const done = course.state === 'completed';
-  const at = resumes && !done ? Math.floor(video?.resumeAtSeconds ?? 0) : 0;
+  const started = course.attempt !== null && course.state !== 'completed';
+  const at = resumes && started ? Math.floor(video?.resumeAtSeconds ?? 0) : 0;
   return (
-    <>
-      {done ? (
-        <Tag data-at="done">
-          <CheckIcon size={14} />
-          Done
-        </Tag>
-      ) : null}
-      {at > 0 ? <Tag data-at="resume">Resume at {clockText(at)}</Tag> : null}
+    <Foot>
+      {at > 0 ? <span>Resume at {clockText(at)}</span> : null}
+      {started ? <WatchedLine percent={percentOf(shareOf(course))} /> : null}
       {durationSeconds === null ? null : (
-        <Tag data-at="length" aria-hidden="true">
-          {clockText(durationSeconds)}
-        </Tag>
+        <span aria-hidden="true">{clockText(durationSeconds)}</span>
       )}
-    </>
+    </Foot>
   );
 }
 
@@ -86,7 +80,7 @@ function RuleLine({ course }: { course: Playable }): JSX.Element | null {
   );
 }
 
-interface VideoCoverProps {
+export interface VideoCoverProps {
   live: LivePlayable;
   /** In place of what the state of the video would call it. */
   label?: string;
@@ -101,7 +95,6 @@ export function VideoCover(props: VideoCoverProps): JSX.Element {
   const { live, label, resumes, starting, onPlay } = props;
   const { course } = live;
   const done = course.state === 'completed';
-  const started = course.attempt !== null && !done;
   return (
     <>
       <CoverFrame>
@@ -112,8 +105,13 @@ export function VideoCover(props: VideoCoverProps): JSX.Element {
           starting={starting}
           play={onPlay}
         />
-        <Tags course={course} resumes={resumes} />
-        {started ? <WatchedLine percent={percentOf(shareOf(course))} /> : null}
+        {done ? (
+          <Tag>
+            <CheckIcon size={14} />
+            Done
+          </Tag>
+        ) : null}
+        <Standing course={course} resumes={resumes} />
       </CoverFrame>
       <RuleLine course={course} />
     </>

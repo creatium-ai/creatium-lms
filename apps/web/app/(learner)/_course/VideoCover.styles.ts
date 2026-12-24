@@ -1,15 +1,14 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { FILL, ON_FILL, ON_GOLD } from './tones';
+import { FILL, TEAL } from './tones';
 import { fitsScreen, frameCorner } from './Video.styles';
 
 const DISC = 'clamp(50px, 16vw, 84px)';
-const DISC_NARROW = 44;
-// The narrowest phones, where the marks on the picture come close to each other.
-const NARROW = '@media (width < 360px)';
 // Over a picture nobody chose the colors of, only a see-through white stays quiet on all of them.
-const UNWATCHED = 'rgb(255 255 255 / 38%)';
+const UNWATCHED = 'rgb(255 255 255 / 34%)';
+const PAPER = 'var(--glass-solid, #fff)';
+const DARK = '12 52 57';
 
 /** The place the video will play in: as large as the player that takes it over. */
 export const CoverFrame = styled('div')(({ theme }) => ({
@@ -24,7 +23,6 @@ export const CoverFrame = styled('div')(({ theme }) => ({
 
 const WHOLE = '100%';
 const CENTER = 'center';
-const GOLD = 'var(--gold)';
 const fills = {
   position: 'absolute' as const,
   inset: 0,
@@ -33,11 +31,10 @@ const fills = {
   objectFit: 'cover' as const,
 };
 
-/** The course's own picture. A theme that shows none of them leaves the plain dark card. */
+/** The course's own picture. */
 export const CoursePicture = styled('img')({
   ...fills,
   objectPosition: '60% 40%',
-  display: 'var(--course-picture, block)',
   // Behind a frame of the video on its way: seen only when that takes long.
   '&[data-waiting]': { animation: 'course-picture-in 200ms 1500ms backwards' },
   '@keyframes course-picture-in': { from: { opacity: 0 } },
@@ -60,7 +57,7 @@ export const PlayArea = styled('button')({
   placeItems: CENTER,
   padding: 0,
   color: 'inherit',
-  background: 'linear-gradient(rgb(0 0 0 / 4%), rgb(0 0 0 / 22%))',
+  background: 'none',
   border: 0,
   cursor: 'pointer',
   outline: 'none',
@@ -76,46 +73,63 @@ export const Disc = styled('span')({
   placeItems: CENTER,
   width: DISC,
   height: DISC,
-  color: ON_GOLD,
-  background: GOLD,
+  color: TEAL,
+  background: PAPER,
   borderRadius: '50%',
-  '& svg': { width: '54%', height: '54%' },
-  [NARROW]: { width: DISC_NARROW, height: DISC_NARROW },
+  '& svg': { width: '46%', height: '46%' },
   '&[data-solid] svg *': { fill: 'currentColor' },
 });
 
-/** A few words in a corner of the picture. The press goes through them. */
+/** In the corner once it is done. The press goes through it. */
 export const Tag = styled('span')(({ theme }) => ({
   ...theme.typography.label,
   position: 'absolute',
+  top: 16,
+  left: 16,
   display: 'inline-flex',
   alignItems: CENTER,
   gap: 6,
   padding: '5px 12px',
-  fontVariantNumeric: 'tabular-nums',
-  color: ON_FILL,
-  background: FILL,
+  color: TEAL,
+  background: PAPER,
   borderRadius: 99,
   pointerEvents: 'none',
-  [theme.breakpoints.down('sm')]: { ...theme.typography.caption, padding: '3px 9px' },
-  '&[data-at="done"]': {
-    top: 16,
-    left: 16,
-    color: ON_GOLD,
-    background: GOLD,
+  [theme.breakpoints.down('sm')]: {
+    ...theme.typography.caption,
+    top: 10,
+    left: 10,
+    padding: '3px 9px',
   },
-  '&[data-at="resume"]': { bottom: 18, left: 14 },
-  '&[data-at="length"]': { bottom: 18, right: 14 },
-  [NARROW]: { '&[data-at="resume"], &[data-at="length"]': { bottom: 11 } },
+}));
+
+/** Along the bottom of the picture: where it goes on, how far it is and how long it takes. */
+export const Foot = styled('div')(({ theme }) => ({
+  ...theme.typography.body,
+  position: 'absolute',
+  inset: 'auto 0 0',
+  display: 'flex',
+  alignItems: CENTER,
+  gap: 14,
+  padding: '56px 24px 20px',
+  fontVariantNumeric: 'tabular-nums',
+  color: '#fff',
+  background: `linear-gradient(transparent, rgb(${DARK} / 76%) 62%, rgb(${DARK} / 88%))`,
+  pointerEvents: 'none',
+  '& > :last-child': { marginInlineStart: 'auto' },
+  [theme.breakpoints.down('sm')]: {
+    ...theme.typography.caption,
+    gap: 10,
+    padding: '32px 14px 10px',
+  },
 }));
 
 export const Watched = styled('span')({
-  position: 'absolute',
-  inset: 'auto 0 0',
-  height: 6,
+  flex: 1,
+  height: 5,
+  overflow: 'hidden',
   background: UNWATCHED,
-  pointerEvents: 'none',
-  '& > span': { display: 'block', height: WHOLE, background: GOLD },
+  borderRadius: 5,
+  '& > span': { display: 'block', height: WHOLE, background: 'var(--gold-soft)', borderRadius: 5 },
 });
 
 /** One short line under the picture, which opens for the rest of the rule. */
@@ -132,7 +146,7 @@ export const Rule = styled('details')(({ theme }) => ({
     borderRadius: theme.maker.corner.controlSm,
   },
   // The line on the picture says it too.
-  [NARROW]: { '& summary span': { display: 'none' } },
+  '@media (width < 360px)': { '& summary span': { display: 'none' } },
   '& summary::-webkit-details-marker': { display: 'none' },
   '& summary:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,

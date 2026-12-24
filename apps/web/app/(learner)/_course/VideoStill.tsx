@@ -19,7 +19,7 @@ const addressOf = (courseId: string, length: number | null): string =>
 
 /** A file can hold sound alone, and a browser may not play its kind: then there is no frame. */
 function frameOf(video: HTMLVideoElement): Frame {
-  if (video.error !== null) {
+  if (video.error) {
     return 'none';
   }
   if (video.readyState < video.HAVE_CURRENT_DATA) {

@@ -6,8 +6,10 @@ import { VisuallyHidden } from '../../admin/_ui/parts';
 import { confirmFinished, isTransient } from '../_client/learner-api';
 import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
 import { LessonMark } from './LessonMark';
+import { useIsPlain } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
+import { useWords } from './words';
 
 // The launch runs on the web server as the new tab opens; these reads pick up what it changed.
 const READ_AFTER_MS = [1000, 3000, 8000];
@@ -120,6 +122,8 @@ function OpenForm(props: {
 
 /** A course that is a page on another site. It opens in a new tab and is never framed here. */
 export function LinkPlayer({ live }: PlayerProps): JSX.Element {
+  const say = useWords();
+  const isPlain = useIsPlain();
   const { course } = live;
   const opening = useOpening(live);
   const finish = useFinish(live);
@@ -128,10 +132,10 @@ export function LinkPlayer({ live }: PlayerProps): JSX.Element {
     course.course.completion?.rule === 'on_confirm' && course.state === 'in_progress';
   return (
     <Panel>
-      <LessonMark course={course} />
+      <LessonMark course={course} plain={say('This course is a page on another site')} />
       <Lines>
         <p>It opens in a new tab{host === null ? '' : ` at ${host}`}.</p>
-        <p data-more>{ruleLine(course)}</p>
+        <p data-more={!isPlain || undefined}>{ruleLine(course)}</p>
       </Lines>
       <Actions>
         <OpenForm live={live} primary={!canFinish} onSubmit={opening.onSubmit} />

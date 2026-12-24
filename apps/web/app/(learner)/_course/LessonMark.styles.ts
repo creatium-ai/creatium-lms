@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { ON_GOLD, TEAL } from './tones';
+import { TEAL } from './tones';
 
 const SIZE = 56;
 
@@ -19,8 +19,8 @@ export const Mark = styled('div')(({ theme }) => ({
     placeItems: 'center',
     width: SIZE,
     height: SIZE,
-    color: ON_GOLD,
-    background: 'var(--gold)',
+    color: TEAL,
+    background: 'var(--gold-tint)',
     borderRadius: '50%',
   },
 }));

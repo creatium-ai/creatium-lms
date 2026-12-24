@@ -1,0 +1,49 @@
+'use client';
+
+import { ChevronDownIcon } from '@open-lms/maker-ui';
+import { useId, useRef, useState, type JSX, type ReactNode } from 'react';
+import { Head, Lessons, More, Sheet } from './Curriculum.styles';
+import { Ring } from './Ring';
+import { useCurrentInView } from './use-current-in-view';
+
+const RING = 44;
+
+interface CurriculumSheetProps {
+  /** How far all of it is, 0 to 1. */
+  value: number;
+  /** The same in words. */
+  progress: string;
+  children: ReactNode;
+}
+
+/** The sheet beside the player: how far the course is, then what is in it. A phone opens it by its heading. */
+export function CurriculumSheet({ value, progress, children }: CurriculumSheetProps): JSX.Element {
+  const sheet = useRef<HTMLElement>(null);
+  const title = useId();
+  const list = useId();
+  const [open, setOpen] = useState(false);
+  useCurrentInView(sheet);
+  return (
+    <Sheet ref={sheet} aria-labelledby={title} data-curriculum>
+      <Head>
+        <div>
+          <h2 id={title}>Curriculum</h2>
+          <p>{progress}</p>
+        </div>
+        <Ring value={value} size={RING} />
+        <More
+          type="button"
+          aria-label="All lessons"
+          aria-expanded={open}
+          aria-controls={list}
+          onClick={() => setOpen(!open)}
+        >
+          <ChevronDownIcon />
+        </More>
+      </Head>
+      <Lessons id={list} data-open={open}>
+        {children}
+      </Lessons>
+    </Sheet>
+  );
+}

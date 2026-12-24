@@ -7,9 +7,11 @@ import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
-import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
+import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
+import { OneLesson } from './Curriculum';
+import { useIsPlain } from './look';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type Playable } from './use-course';
@@ -54,6 +56,15 @@ function Completed({ course }: { course: Playable }): JSX.Element {
   );
 }
 
+/** Not for a course that was completed before it had any content: there is no lesson to name. */
+function Beside({ course: { course, state, attempt } }: { course: Playable }): JSX.Element | null {
+  const isPlain = useIsPlain();
+  const { id, title, kind, durationSeconds } = course;
+  return isPlain || kind === null ? null : (
+    <OneLesson lesson={{ title, kind, durationSeconds, state, attempt }} href={coursePath(id)} />
+  );
+}
+
 /** One course: what it is, how far the learner is, and the player for its kind. */
 export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
   const live = useCourse(source);
@@ -83,6 +94,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
         <Completed course={course} />
         {course.course.description ? <Description>{course.course.description}</Description> : null}
       </Column>
+      <Beside course={course} />
     </Split>
   );
 }
