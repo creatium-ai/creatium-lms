@@ -16,6 +16,7 @@ import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp } from './mcp.ts';
+import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
@@ -36,7 +37,6 @@ import {
 } from './personas.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
-import { answerTwoLms } from './two-lms.ts';
 import { answerUploads, isUploadsPath } from './video-uploads.ts';
 
 const UNAUTHENTICATED: MockFailure = { status: 401, code: 'unauthenticated' };
@@ -47,13 +47,6 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 // Routes that live at one exact address.
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
-  [
-    '/me/lms',
-    (req, res) => {
-      const { status, body } = answerTwoLms(tokenOf(req.headers.authorization));
-      send(res, status, body);
-    },
-  ],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],
   ['/me/two-step', answerMySignIn],
@@ -83,7 +76,7 @@ function answerMe(req: IncomingMessage, res: ServerResponse): void {
   } else if (Object.hasOwn(PEOPLE, key)) {
     const persona = PEOPLE[key as keyof typeof PEOPLE];
     const displayName = sessionFor(token)?.displayName ?? persona.displayName;
-    send(res, 200, { ...meNow(token, persona), displayName });
+    send(res, 200, personIn(token, { ...meNow(token, persona), displayName }));
   } else if (Object.hasOwn(FAILURES, key)) {
     fail(res, FAILURES[key as keyof typeof FAILURES]);
   } else {
@@ -114,6 +107,7 @@ interface Area {
 
 /** The first one that holds the path answers. */
 const AREAS: readonly Area[] = [
+  { holds: isMyLmsPath, answer: answerMyLms },
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },
@@ -162,6 +156,7 @@ function answer(req: IncomingMessage, res: ServerResponse, url: URL): void {
 
 const server = createServer((req, res) => {
   const url = urlOf(req);
+  enterOpenLms(req);
   const delay = delayOf(req, url);
   if (delay > 0) {
     setTimeout(() => answer(req, res, url), delay);
