@@ -127,7 +127,9 @@ function run(t, failure = '') {
             # The Service refuses connections at first, as it does before the node routes it.
             if [[ "$FAIL" == refused || ! -f "$D/routed" ]]; then touch "$D/routed"; exit 7; fi
             echo 200 ;;
-          *"3000/"*) if [[ "$FAIL" == web ]]; then echo 302; else echo 200; fi ;;
+          *"3000/health"*) echo 200 ;;
+          *"3000/admin"*) if [[ "$FAIL" == web ]]; then echo 500; else echo 200; fi ;;
+          *"3000/"*) echo 307 ;;
           *) echo 200 ;;
         esac ;;
       *) echo "unexpected kubectl command" >&2; exit 2 ;;
@@ -179,6 +181,7 @@ test('installs both local images, signs in with a disposable client, upgrades, r
     'open-lms-api:4000/ready',
     'open-lms-web:3000/health',
     'open-lms-web:3000/',
+    'open-lms-web:3000/admin',
   ]) {
     assert.ok(
       calls.split('\n').some((line) => line.endsWith('http://' + url)),
