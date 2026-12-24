@@ -126,6 +126,7 @@ it('keeps the signed-in organisation when its learner visits another company add
     background: { version: expect.any(String) },
     signIn: { version: photoVersion },
     adminHome: { version: expect.any(String) },
+    theme: null,
   });
   const other = await get(server, '/companies/blue-lake', 200);
   expect(other).toEqual({ name: 'Blue Lake', look: null, logo: null, signIn: null });

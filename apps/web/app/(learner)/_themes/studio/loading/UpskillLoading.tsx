@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
 import ui from '../ui.module.css';
 import styles from '../upskill.module.css';
-import { ItemRow, Line, Shape, Times } from './pieces';
+import { Times } from '../../_shared/pieces';
+import { ItemRow, Line, Shape } from '../parts';
 
 const ROWS = 4;
 

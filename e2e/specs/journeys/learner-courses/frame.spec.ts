@@ -47,7 +47,7 @@ test.describe('the learner frame', () => {
     await expect(item('Home')).not.toHaveAttribute('aria-current');
     await expect(learner.main).toBeFocused();
 
-    await learner.link('Continue Fire safety basics').click();
+    await learner.courseLink('Fire safety basics').click();
     await expect(learner.heading('Fire safety basics')).toBeVisible();
     await expect(item('Courses')).toHaveAttribute('aria-current', 'true');
     await expect(learner.main).toBeFocused();
@@ -100,7 +100,7 @@ test.describe('the learner frame', () => {
     await signInAs('learner');
     await learner.open('/learner');
     await page.getByRole('banner').locator('summary').click();
-    await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Admin area' })).toHaveCount(0);
   });
 

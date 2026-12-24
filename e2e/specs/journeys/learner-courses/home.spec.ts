@@ -4,100 +4,94 @@ import { change } from '../../../helpers/learning';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { LearnerPage } from '../../../pages/learner-page';
 
-const TWO_ROWS_ON_A_PHONE = 2 * 128 + 12;
-
-/** The cards of the open page: the others keep their place, unseen. */
-const cardsOf = (page: Page): Locator =>
-  page.getByRole('list', { name: 'Your courses' }).getByRole('listitem');
-
+const modulesOf = (page: Page): Locator =>
+  page.getByRole('list', { name: 'Modules' }).getByRole('listitem');
+const activeCourse = (page: Page): Locator => page.getByRole('region', { name: 'Active course' });
 const rowsOf = (cards: Locator): Promise<number> =>
   cards.evaluateAll((all) => new Set(all.map((card) => card.getBoundingClientRect().top)).size);
 
-const heightOf = async (part: Locator): Promise<number> => (await part.boundingBox())?.height ?? 0;
+/** Opens the list beside the name of the course, and the course with this name in it. */
+async function changeTo(page: Page, title: string | RegExp): Promise<void> {
+  await page.getByRole('button', { name: 'Change course' }).click();
+  await activeCourse(page).getByRole('link', { name: title }).click();
+}
 
-test.describe('the home of a learner with no skills', () => {
-  test('shows two rows at every width, with arrows for the courses that do not fit', async ({
+test.describe('the course on the home', () => {
+  test('goes on with the next lesson of the current module', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('modules-learner');
+    await learner.open('/learner');
+    await expect(activeCourse(page)).toContainText('16% done');
+    await expect(modulesOf(page)).toHaveCount(3);
+    await learner.link('Continue Sales onboarding').click();
+    await expect(learner.heading('Why price objections happen')).toBeVisible();
+  });
+
+  test('changes to another course, which stays through a reload', async ({ page, signInAs }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('modules-learner');
+    await learner.open('/learner');
+    await changeTo(page, /^Everything about/);
+    await expect(page).toHaveURL(/\/learner\?course=/);
+    const title = activeCourse(page).getByRole('heading', { level: 2, name: /^Everything about/ });
+    await expect(title).toBeFocused();
+    await page.reload();
+    await expect(title).toBeVisible();
+  });
+
+  test('keeps two rows of two at every width, and turns to the modules that do not fit', async ({
     page,
-    request,
     signInAs,
   }) => {
-    const token = await signInAs('learner');
-    await change(request, token, { action: 'no-skills' });
+    await signInAs('modules-learner');
     await new LearnerPage(page).open('/learner');
-    const cards = cardsOf(page);
-    await expect(cards.first()).toContainText('Fire safety basics');
+    await changeTo(page, /^Everything about/);
+    await expect(modulesOf(page)).toHaveCount(4);
     for (const [width, height] of [
       [1366, 768],
       [1920, 1080],
       [900, 1000],
-      [390, 844],
+      [360, 800],
     ] as const) {
       await page.setViewportSize({ width, height });
-      await expect.poll(() => rowsOf(cards), { message: `${width} px` }).toBe(2);
+      await expect.poll(() => rowsOf(modulesOf(page)), { message: `${width} px` }).toBe(2);
     }
-    await expect(cards).toHaveCount(4);
-    await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeVisible();
-  });
-
-  test('keeps the place of two rows with few courses, and with none', async ({
-    page,
-    signInAs,
-  }) => {
-    await signInAs('package-learner');
-    await new LearnerPage(page).open('/learner');
-    const list = page.getByRole('list', { name: 'Your courses' });
-    await page.setViewportSize({ width: 390, height: 844 });
-    expect(await heightOf(list)).toBeGreaterThanOrEqual(TWO_ROWS_ON_A_PHONE);
-    await signInAs('new-learner');
-    await new LearnerPage(page).open('/learner');
-    const none = page.getByRole('heading', { name: 'No courses yet' }).locator('../..');
-    expect(await heightOf(none)).toBeGreaterThanOrEqual(TWO_ROWS_ON_A_PHONE);
-  });
-
-  test('turns to the courses that do not fit, and stays there when the window changes', async ({
-    page,
-    signInAs,
-  }) => {
-    await page.setViewportSize({ width: 738, height: 769 });
-    await signInAs('busy-learner');
-    await new LearnerPage(page).open('/learner');
-    const cards = cardsOf(page);
     const next = page.getByRole('button', { name: 'Next', exact: true });
-    const place = page.getByRole('status').filter({ hasText: /\d of \d/ });
-    await expect(cards.last()).toBeInViewport({ ratio: 1 });
-
-    await next.click();
-    await expect(place).toHaveText(/^2 of \d+$/, { useInnerText: true });
-    const seen = (await cards.first().getByRole('heading').textContent()) ?? '';
-    await page.setViewportSize({ width: 360, height: 800 });
-    await expect(cards.filter({ has: page.getByRole('heading', { name: seen }) })).toHaveCount(1);
     await expectTouchTarget(next, 'Next');
     while ((await next.getAttribute('aria-disabled')) === 'false') {
       await next.click();
     }
+    await expect(page.getByRole('status').filter({ hasText: '3 of 3' })).toBeVisible();
     await expect(next).toBeFocused();
   });
 
-  test('a card opens what is in the course by type, and Start opens the item', async ({
+  test('Upskill opens what is in the course by type, and Start opens the item', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    await signInAs('modules-learner');
+    await learner.open('/learner');
+    await learner.link('Upskill in Sales onboarding').click();
+    await expect(learner.heading('Sales onboarding')).toBeVisible();
+    await page.getByRole('button', { name: 'Coaches' }).click();
+    await expect(page.getByText('No coaches here yet.')).toBeVisible();
+    await page.getByRole('button', { name: 'Courses' }).click();
+    await page.getByRole('link', { name: 'Start Why price objections happen' }).click();
+    await expect(learner.heading('Why price objections happen')).toBeVisible();
+  });
+
+  test('stays when only its modules do not load, and they can be tried again', async ({
     page,
     request,
     signInAs,
   }) => {
     const learner = new LearnerPage(page);
-    const token = await signInAs('learner');
-    await change(request, token, { action: 'no-skills' });
+    const token = await signInAs('modules-learner');
+    await change(request, token, { action: 'fail-outlines', count: 1 });
     await learner.open('/learner');
-    await page.getByRole('link', { name: 'Upskill in Lifting safely' }).click();
-    await expect(learner.heading('Lifting safely')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Courses' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await page.getByRole('button', { name: 'Coaches' }).click();
-    await expect(page.getByText('No coaches here yet.')).toBeVisible();
-    await page.getByRole('button', { name: 'Courses' }).click();
-    await page.getByRole('link', { name: 'Start Lifting safely' }).click();
-    await expect(page).toHaveURL(/\/courses\/[^/]+$/);
-    await expect(learner.heading('Lifting safely')).toBeVisible();
+    await expect(learner.main).toContainText('The modules could not load.');
+    await learner.button('Try again').click();
+    await expect(modulesOf(page)).toHaveCount(3);
   });
 });

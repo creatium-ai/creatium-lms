@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
 import styles from '../courses.module.css';
 import ui from '../ui.module.css';
-import { Line, Shape, Times } from './pieces';
+import { Times } from '../../_shared/pieces';
+import { Line, Shape } from '../parts';
 
 /** Enough to reach the end of a common screen. */
 const ROWS = 5;
@@ -9,7 +10,6 @@ const ROWS = 5;
 function ActiveShape(): JSX.Element {
   return (
     <div className={styles.active}>
-      <Shape isCover />
       <div className={styles.about}>
         <p>
           <Line width="90px" />
@@ -33,7 +33,6 @@ function RowShape(): JSX.Element {
   return (
     <li className={`${ui.row} ${styles.row}`}>
       <span className={styles.open}>
-        <Shape isCover />
         <span className={ui.text}>
           <b>
             <Line width="60%" />

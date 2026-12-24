@@ -7,12 +7,12 @@ import { useCallback, useRef, useState, type JSX } from 'react';
 import { isTransient, type ClientResult } from '../_client/learner-api';
 import { launchAlone } from '../_player/launch-alone';
 import type { Stopped } from '../_player/reporter';
-import { Lines, Panel } from './CourseView.styles';
+import { Lines } from './CourseView.styles';
 import type { PlayerProps } from './players';
 import { ProgressBar } from './ProgressBar';
 import { shareOf, type LivePlayable, type Playable } from './use-course';
 import { Focused } from './Focused';
-import { CoverBox } from './Video.styles';
+import { CoverBox, Stage } from './Video.styles';
 import { VideoStage, type VideoLaunch } from './VideoStage';
 import { useWords } from './words';
 
@@ -97,7 +97,7 @@ function Cover({ course, start }: { course: Playable; start: Start }): JSX.Eleme
   const percent = toWatch ? completion.percent : null;
   const { status, note } = start.state;
   return (
-    <Panel>
+    <Stage>
       <CoverBox>
         <Button
           size="lg"
@@ -107,17 +107,19 @@ function Cover({ course, start }: { course: Playable; start: Start }): JSX.Eleme
         >
           {note === 'elsewhere' ? 'Continue here' : START_LABEL[course.state]}
         </Button>
+        <Lines>
+          {percent === null ? null : <p>It is completed once you have watched {percent}% of it.</p>}
+          <p data-more>
+            Only time the video really plays counts. Skipping ahead or playing faster adds none.
+          </p>
+        </Lines>
+        {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={percent} />}
       </CoverBox>
-      <Lines>
-        {percent === null ? null : <p>It is completed once you have watched {percent}% of it.</p>}
-        <p>Only time the video really plays counts. Skipping ahead or playing faster adds none.</p>
-      </Lines>
-      {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={percent} />}
       <CoverNoteText note={note} />
       {status === 'failed' ? (
         <Notice tone="warning">The video could not start. Try again.</Notice>
       ) : null}
-    </Panel>
+    </Stage>
   );
 }
 

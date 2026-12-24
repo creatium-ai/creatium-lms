@@ -1,0 +1,426 @@
+.analytics {
+  gap: 24px;
+}
+
+.head {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* One line that scrolls to the edge of the screen, and fades there. */
+.head > div {
+  position: relative;
+  padding: 6px 20px;
+  margin: -6px -20px -2px;
+  overflow-x: auto;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent
+  );
+  scrollbar-width: none;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 12px;
+  margin: 0;
+}
+
+/* The figure first to look at, its name first to hear. */
+.stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.stats dt {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.stats dd {
+  display: flow-root;
+  min-height: 34px;
+  margin: 0;
+  font-size: 26px;
+  font-weight: 400;
+  color: var(--teal);
+  line-height: 34px;
+  letter-spacing: -0.04em;
+}
+
+.stats small {
+  margin-left: 3px;
+  font-size: 15px;
+  font-weight: 400;
+  /* Its own line would push the name below it down. */
+  line-height: 0;
+  color: var(--ink-soft);
+  letter-spacing: 0;
+}
+
+.dash {
+  display: block;
+  width: 28px;
+  height: 3px;
+  margin-top: 18px;
+  background: var(--teal);
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.panel {
+  padding: 20px;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.35);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--corner);
+}
+
+.panel h2,
+.sessions h2 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+  color: var(--teal);
+}
+
+.panel p,
+.sessions p {
+  margin-top: 14px;
+  color: var(--ink-soft);
+}
+
+.panel.none {
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  min-height: 300px;
+  text-align: center;
+}
+
+.panel.none h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 30px;
+}
+
+.panel.none p {
+  margin: 0;
+}
+
+.panel.none a {
+  min-height: 44px;
+  margin-top: 10px;
+}
+
+.chart {
+  position: relative;
+  height: 140px;
+  margin: 40px 0 28px;
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.mark {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  color: var(--ink-soft);
+  border-top: 1px solid var(--line);
+  border-image: linear-gradient(to right, transparent 32px, var(--track) 32px) 1;
+}
+
+.mark::first-line {
+  line-height: 0;
+}
+
+.plot {
+  position: absolute;
+  inset: 0 20px 0 46px;
+}
+
+.chart[data-kind='bars'] .plot {
+  inset: 0 0 0 32px;
+}
+
+.plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.plot polyline {
+  fill: none;
+  stroke: var(--teal-mid);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.plot ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.plot li {
+  position: absolute;
+  inset: 0 auto;
+  width: 44px;
+  margin-left: -22px;
+  text-align: center;
+}
+
+.plot b {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding-bottom: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.plot i {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 12px);
+  width: 24px;
+  background: var(--teal-mid);
+  border-radius: 6px 6px 0 0;
+}
+
+/* The month that is still going on. */
+.plot li:last-child i {
+  background: var(--gold);
+}
+
+.chart[data-kind='bars'] b {
+  padding-bottom: 6px;
+}
+
+.chart[data-kind='line'] b::after {
+  position: absolute;
+  bottom: -4.5px;
+  left: calc(50% - 4.5px);
+  width: 9px;
+  height: 9px;
+  content: '';
+  background: var(--teal-mid);
+  border-radius: 50%;
+}
+
+.plot li:last-child b {
+  color: var(--ink);
+}
+
+.plot li span {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -8px;
+  left: -8px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.sessions li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.sessions li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.sessions li b {
+  font-weight: 500;
+  color: var(--teal);
+}
+
+.sessions strong {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.sessions ul {
+  margin-top: 14px;
+}
+
+.meter {
+  flex: 1 0 100%;
+  height: 5px;
+  overflow: hidden;
+  background: var(--track);
+  border-radius: 9px;
+}
+
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 9px;
+}
+
+@media (width >= 700px) {
+  .analytics {
+    gap: 20px;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  .head > div {
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    mask-image: none;
+  }
+
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    padding: 28px;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--corner);
+  }
+
+  .stats[data-three] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stats dt {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+
+  .stats dd {
+    min-height: 44px;
+    font-size: 36px;
+    line-height: 44px;
+  }
+
+  .stats small {
+    font-size: 17px;
+  }
+
+  .dash {
+    margin-top: 24px;
+  }
+
+  .two {
+    gap: 20px;
+  }
+
+  .panel,
+  .sessions {
+    padding: 28px;
+  }
+
+  .sessions {
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--corner);
+  }
+
+  .panel h2,
+  .sessions h2 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .chart {
+    height: 220px;
+    margin: 48px 0 32px;
+  }
+
+  .sessions strong {
+    font-size: 16px;
+  }
+}
+
+/* A tablet held upright has no room for both beside each other. */
+@media (width >= 900px) {
+  .two {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+}
+
+/* A phone: three figures in one line, bars with only what was finished, and one line a course. */
+@media (width < 700px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The time spent, which has no number for most people: not in the loading shape either.
+     The three figures of a skill always show, also to say that it is not measured yet. */
+  .stats:not([data-three]) > div:has(.dash),
+  .stats:has([data-maker-skeleton]) > div:last-child {
+    display: none;
+  }
+
+  .stats dt {
+    font-size: 13px;
+  }
+
+  .chart[data-kind='bars'] {
+    height: 96px;
+    margin-top: 30px;
+  }
+
+  .chart[data-kind='bars'] .mark:not(:nth-of-type(3)) {
+    display: none;
+  }
+
+  .chart[data-kind='bars'] .mark {
+    font-size: 0;
+    border-image: none;
+  }
+
+  .chart[data-kind='bars'] .plot {
+    inset: 0;
+  }
+
+  .chart[data-kind='bars'] li[data-none] b {
+    display: none;
+  }
+
+  .sessions li {
+    padding: 12px 0;
+    font-size: 15px;
+  }
+
+  .sessions li b + span,
+  .sessions .meter {
+    display: none;
+  }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { GLASS_EDGE } from './tones';
 
 // A finger on the content scrolls the content, so some of the page always stays in reach.
 const PAGE_LEFT_IN_VIEW = 160;
@@ -15,8 +16,9 @@ export const Frame = styled('iframe')(({ theme }) => ({
   width: '100%',
   height: `clamp(${LOWEST}px, calc(100svh - ${PAGE_LEFT_IN_VIEW}px - ${COVERED}), ${TALLEST}px)`,
   scrollMarginBlock: theme.maker.space.md,
-  border: `1px solid ${theme.maker.border.default}`,
-  borderRadius: theme.maker.corner.controlLg,
+  border: GLASS_EDGE,
+  // Less round than a video: content may have its own buttons in the corners.
+  borderRadius: 20,
   // Content is made for a white page and seldom says so.
   background: theme.maker.scale.paper.white,
   colorScheme: 'light',
@@ -38,7 +40,7 @@ export const OverFrame = styled('div')(({ theme }) => ({
     margin: 0,
     paddingBlock: theme.maker.space.sm,
     paddingInline: theme.maker.space.md,
-    borderRadius: theme.maker.corner.controlLg,
+    borderRadius: 99,
     background: theme.maker.surface.inset,
     color: theme.maker.text.primary,
   },
@@ -56,10 +58,9 @@ export const OpenLink = styled('a')(({ theme }) => ({
   ...theme.typography.buttonMd,
   display: 'inline-flex',
   alignItems: 'center',
-  justifySelf: 'start',
   minHeight: 44,
   paddingInline: theme.maker.space.lg,
-  borderRadius: theme.maker.corner.controlLg,
+  borderRadius: 99,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',

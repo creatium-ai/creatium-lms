@@ -40,8 +40,10 @@ export type BrandPictureRow = Pick<
 export type NewBrandPicture = Pick<BrandPictureRow, 'contentType' | 'bytes'>;
 export type BrandLookRow = Pick<typeof brandLooks.$inferSelect, 'mainColor' | 'accentColor'>;
 
+export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'];
+
 /** Null: the organisation has none of its own. */
-export type BrandRow = { look: BrandLookRow | null } & Record<
+export type BrandRow = { look: BrandLookRow | null; theme: LearnerThemeRow } & Record<
   BrandPictureKind,
   { version: string } | null
 >;
@@ -82,17 +84,22 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .where(eq(table.organisationId, organisationId));
     return row ?? null;
   };
-  const [[look], logo, background, signIn, adminHome] = await Promise.all([
+  const [[look], [organisation], logo, background, signIn, adminHome] = await Promise.all([
     db
       .select({ mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor })
       .from(brandLooks)
       .where(eq(brandLooks.organisationId, organisationId)),
+    db
+      .select({ theme: organisations.learnerTheme })
+      .from(organisations)
+      .where(eq(organisations.id, organisationId)),
     versionOf('logo'),
     versionOf('background'),
     versionOf('signIn'),
     versionOf('adminHome'),
   ]);
-  return { look: look ?? null, logo, background, signIn, adminHome };
+  const theme = organisation?.theme ?? null;
+  return { look: look ?? null, theme, logo, background, signIn, adminHome };
 }
 
 export async function findBrandPicture(
@@ -166,6 +173,26 @@ export async function saveBrandLook(
       });
     await recordAudit(tx, actor, {
       action: 'brand.look_changed',
+      targetId: organisationId,
+      details: {},
+    });
+  });
+}
+
+/** Sets the one theme every learner of the organization sees; null for the default. */
+export async function saveLearnerTheme(
+  db: Database,
+  actor: AuditActor,
+  theme: LearnerThemeRow,
+): Promise<void> {
+  const { organisationId } = actor;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(organisations)
+      .set({ learnerTheme: theme })
+      .where(eq(organisations.id, organisationId));
+    await recordAudit(tx, actor, {
+      action: 'brand.theme_changed',
       targetId: organisationId,
       details: {},
     });

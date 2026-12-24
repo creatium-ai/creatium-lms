@@ -1,0 +1,104 @@
+/* Four cards to a page, and the arrows under them when there are more. Phone first. */
+.pages {
+  width: 100%;
+}
+
+.list {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(112px, auto));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.turn {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.turn p {
+  min-width: 72px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--teal);
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.arrow:hover {
+  background: var(--hover);
+}
+
+.arrow[aria-disabled='true'] {
+  cursor: default;
+  background: none;
+}
+
+.arrow[aria-disabled='true'] svg {
+  opacity: 0.38;
+}
+
+.arrow svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (width >= 700px) {
+  .list {
+    grid-template-rows: repeat(2, minmax(176px, 1fr));
+    gap: 20px;
+  }
+
+  section > .pages > .list {
+    grid-template-rows: none;
+    grid-auto-rows: minmax(150px, 1fr);
+  }
+
+  .turn {
+    margin-top: 12px;
+  }
+}
+
+@media (width >= 1100px) {
+  /* Beside the course the cards are as tall as the left side, with the arrows in a row below. */
+  [data-modules='on'] > .pages {
+    display: contents;
+  }
+
+  [data-modules='on'] > .pages > .list {
+    grid-area: 1 / 2 / 3 / 3;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-modules='on'] > .pages > .turn {
+    grid-area: 3 / 2;
+    margin: 0;
+  }
+
+  /* The skills are one row. */
+  section > .pages > .list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* On a phone an odd card at the end is as wide as the two above it. */
+@media (width < 700px) {
+  .list > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

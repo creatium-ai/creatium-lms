@@ -1,10 +1,18 @@
 import 'server-only';
-import { currentTheme } from './index';
+import type { LearnerThemeId } from '@open-lms/contracts';
+import { themeFrom } from './index';
+import { InFrameTheme } from './same-theme';
 import type { LoadingScreen } from './types';
 
-/** Declares the `loading.tsx` of a page: this theme's shape of that screen. */
+/**
+ * Declares the `loading.tsx` of a page: that screen's shape in the theme of the frame. It asks the
+ * API for nothing. Waiting for an answer here would leave a slow connection with no sign at all.
+ */
 export const loadingOf = (screen: LoadingScreen) =>
   function LearnerLoading() {
-    const { Loading } = currentTheme();
-    return <Loading screen={screen} hasCoach />;
+    const draw = (id: LearnerThemeId) => {
+      const { Loading } = themeFrom(id);
+      return <Loading screen={screen} hasCoach />;
+    };
+    return <InFrameTheme drawings={{ paper: draw('paper'), studio: draw('studio') }} />;
   };
