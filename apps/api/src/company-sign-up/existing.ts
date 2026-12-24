@@ -17,24 +17,32 @@ const lookupFailed = (log: Log, err: unknown): undefined => {
   log({ level: 'warn', msg: 'company sign-up: the account could not be looked up', why });
 };
 
-async function passFor(
+interface Found {
+  /** The account, when nobody but the person decides how it signs in. */
+  signInId?: string;
+  answer: Existing;
+}
+
+async function accountOf(
   { accounts, password }: Pick<SignUp, 'accounts' | 'password'>,
   email: string,
   log: Log,
-): Promise<string | undefined> {
-  if (await password.isRequired()) {
-    return undefined;
+): Promise<Found> {
+  const byPassword = await password.isRequired();
+  const found = await accounts.passFor?.(email).catch((err: unknown) => lookupFailed(log, err));
+  if (!found) {
+    return { answer: { existing: true } };
   }
-  const given = await accounts.passFor?.(email).catch((err: unknown) => lookupFailed(log, err));
-  if (given) {
-    const { signInId } = given;
-    log({ level: 'info', msg: 'company sign-up: sign-in pass given for a right code', signInId });
+  const { signInId, signInPass } = found;
+  if (byPassword || !signInPass) {
+    return { signInId, answer: { existing: true } };
   }
-  return given?.signInPass;
+  log({ level: 'info', msg: 'company sign-up: sign-in pass given for a right code', signInId });
+  return { signInId, answer: { existing: true, signInPass } };
 }
 
 /**
- * What someone with an account gets for a right code: a way in, and nothing new. Undefined for
+ * What someone with an account gets for a right code: a way in. Undefined for
  * someone new. Call it only after the code was right, as the answer says that the account exists.
  *
  * The pass is for installs whose sign-in page takes an emailed code as well. Without one the person
@@ -45,7 +53,7 @@ export async function existingSignIn(
   setup: Pick<SignUp, 'accounts' | 'password'>,
   { email, known, guessed }: RightCode,
   log: Log,
-): Promise<Existing | undefined> {
+): Promise<Found | undefined> {
   // With no answer they go on as someone new. The confirmation asks again before making anything.
   const has =
     known ||
@@ -53,6 +61,5 @@ export async function existingSignIn(
   if (!has) {
     return undefined;
   }
-  const signInPass = guessed ? undefined : await passFor(setup, email, log);
-  return { existing: true, ...(signInPass ? { signInPass } : {}) };
+  return guessed ? { answer: { existing: true } } : accountOf(setup, email, log);
 }

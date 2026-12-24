@@ -27,6 +27,12 @@ export const done = (item: MyItem): MyItem => ({
   attempt: attemptProgress({ progress: 1, completedAt: DONE }),
 });
 
+export const coached = (item: MyItem): MyItem => ({
+  ...item,
+  kind: 'coach',
+  completion: { rule: 'on_result' },
+});
+
 /** Two modules and four items: the first is done, the second is a video, the last a package. */
 export function outline(over: Partial<MyOutline> = {}): MyOutline {
   const video = {

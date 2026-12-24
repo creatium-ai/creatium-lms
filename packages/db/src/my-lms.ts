@@ -59,6 +59,16 @@ export async function lmsOfAccount(db: Database, subject: string): Promise<Accou
   return [...found.values()];
 }
 
+/** Whether the account is, or was, a person in any organisation, by whatever email. */
+export async function accountIsSomebody(db: Database, subject: string): Promise<boolean> {
+  const [found] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.externalId, subject))
+    .limit(1);
+  return found !== undefined;
+}
+
 /** How many open organisations this account made with "New LMS". */
 export async function lmsMadeBy(db: Database, subject: string): Promise<number> {
   const [row] = await db
@@ -105,6 +115,8 @@ export interface NewLms {
   requestId: string | null;
   maxPerAccount: number;
   maxCompanies?: number;
+  /** The first visit opens the setup, as after a sign-up. */
+  setupToDo?: true;
 }
 
 export type MadeLms = { actor: AuditActor } | 'taken' | 'too_many' | 'full';
@@ -144,7 +156,9 @@ export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
       return 'taken';
     }
     const actor = await firstPerson(tx, company.id, wanted);
-    await tx.insert(organisationSetups).values({ organisationId: company.id });
+    if (!wanted.setupToDo) {
+      await tx.insert(organisationSetups).values({ organisationId: company.id });
+    }
     if (look) {
       await saveBrandLook(tx, actor, look);
     }

@@ -4,6 +4,7 @@ import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
+import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
 import { fetchSetup } from '../../../../../_api/setup';
 import { rowStatesOf } from '../states';
@@ -12,11 +13,13 @@ vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
 vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
+vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
 vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
 
 const READERS: Record<string, unknown> = {
   general: fetchSetup,
+  email: loadMailSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
   connectors: fetchConnectorApps,
@@ -27,6 +30,7 @@ const KEYS = Object.keys(READERS);
 const readerOf = (key: string) => READERS[key] as Mock;
 const answers = (key: string, answer: unknown) => readerOf(key).mockResolvedValue(answer);
 const stateOf = (key: string) => rowStatesOf([key])[key];
+const SENDER = 'hello@example.org';
 const app = (clientId: string | null) => ({ clientId });
 
 beforeEach(() => vi.resetAllMocks());
@@ -34,6 +38,14 @@ beforeEach(() => vi.resetAllMocks());
 describe('how a settings page stands', () => {
   it.each<[string, unknown, string]>([
     ['general', { name: 'North School' }, 'North School'],
+    ['email', { source: 'none' }, 'Not set up'],
+    ['email', { source: 'server' }, 'Set on the server'],
+    ['email', { source: 'saved', settings: { fromAddress: SENDER } }, SENDER],
+    [
+      'email',
+      { source: 'saved', settings: { fromAddress: SENDER, passwordLost: true } },
+      'Needs its password again',
+    ],
     ['ai', { status: 'ready', inUse: 'openai' }, 'OpenAI'],
     ['ai', { status: 'ready', inUse: null }, 'Not set up'],
     ['ai', { status: 'no_secrets_key', inUse: null }, 'Not set up'],

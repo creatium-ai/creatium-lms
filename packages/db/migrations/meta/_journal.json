@@ -397,15 +397,22 @@
     {
       "idx": 56,
       "version": "7",
-      "when": 1798149522439,
-      "tag": "0056_move_finished",
+      "when": 1798147645496,
+      "tag": "0056_mail_settings",
       "breakpoints": true
     },
     {
-      "idx": 57,
+      "idx": 58,
       "version": "7",
-      "when": 1798150228996,
-      "tag": "0057_company_arrivals",
+      "when": 1798152455807,
+      "tag": "0058_move_finished",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798152618731,
+      "tag": "0059_company_arrivals",
       "breakpoints": true
     }
   ]

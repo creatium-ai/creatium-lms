@@ -26,8 +26,11 @@ describe('fakeMailer', () => {
 });
 
 describe('startMail', () => {
-  it('gives the mailer that sends nothing when no mail setting is given', () => {
-    expect(startMail({})).toBe(noMailer);
+  it('sends nothing when no mail setting is given', async () => {
+    const mailer = startMail({});
+    expect(mailer.configured).toBe(false);
+    expect(await mailer.send(MESSAGE)).toEqual({ outcome: 'not_configured' });
+    mailer.close();
   });
 
   it('gives a mailer that is set up for a full set', () => {
@@ -38,6 +41,7 @@ describe('startMail', () => {
       LMS_WEB_URL: 'http://lms.test',
     });
     expect(mailer.configured).toBe(true);
+    mailer.close();
   });
 
   it('stops the start on half a set', () => {

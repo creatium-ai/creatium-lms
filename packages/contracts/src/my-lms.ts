@@ -36,6 +36,8 @@ export const MyLmsList = z.object({
   items: z.array(MyLms),
   /** Whether this account may make another one here. */
   canCreate: z.boolean(),
+  /** Set when every account here has one LMS only, so there is never another to make or open. */
+  oneEach: z.literal(true).optional(),
 });
 export type MyLmsList = z.infer<typeof MyLmsList>;
 
