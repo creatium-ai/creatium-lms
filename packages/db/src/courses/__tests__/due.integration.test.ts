@@ -138,13 +138,39 @@ describe('a due date when people come and go', () => {
     expect((await dueOf())!.getTime()).toBeGreaterThan(hoursFrom(now, 9 * DAY).getTime());
   });
 
-  it('keeps the start when only the number of days changes', async () => {
-    const rule = await ruleFor({ dueDays: 10 });
+  const redate = (ruleId: string, due: Parameters<typeof changeRuleDue>[2]['due']) =>
+    changeRuleDue(t.db, actor, { courseId: course, ruleId, due });
+  const fortnight = { kind: 'relative', days: 14 } as const;
+  const expectFreshStart = async () => {
+    expect(await row()).toMatchObject({ overdue: false });
+    expect((await dueOf())!.getTime()).toBeGreaterThan(hoursFrom(now, 13 * DAY).getTime());
+  };
+
+  it.each([
+    ['a fixed date', { dueAt: hoursFrom(new Date(), 5 * DAY) }],
+    ['more days', { dueDays: 90 }],
+  ])('starts everyone again when %s is changed to days', async (_was, was) => {
+    const rule = await ruleFor(was);
+    await setCoverage(rule, { since: hoursFrom(now, -60 * DAY) });
+    await redate(rule, fortnight);
+    await expectFreshStart();
+  });
+
+  it('starts everyone again when the date was taken away in between', async () => {
+    const rule = await ruleFor({ dueDays: 90 });
+    await setCoverage(rule, { since: hoursFrom(now, -60 * DAY) });
+    await redate(rule, { kind: 'none' });
+    expect(await dueOf()).toBeNull();
+    await redate(rule, fortnight);
+    await expectFreshStart();
+  });
+
+  it('keeps the start when the same date is saved again', async () => {
+    const rule = await ruleFor({ dueDays: 14 });
     const start = hoursFrom(now, -5 * DAY);
     await setCoverage(rule, { since: start });
-    const due = { kind: 'relative', days: 20 } as const;
-    await changeRuleDue(t.db, actor, { courseId: course, ruleId: rule, due });
-    expect(await dueOf()).toEqual(hoursFrom(start, 20 * DAY));
+    await redate(rule, fortnight);
+    expect(await dueOf()).toEqual(hoursFrom(start, 14 * DAY));
   });
 });
 

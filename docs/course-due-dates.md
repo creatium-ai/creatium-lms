@@ -15,8 +15,8 @@ assigning (`enrolments.manage`), and the audit log keeps each change.
 - **A day ends at midnight UTC.** The date has to be later than now when it is saved.
 - **Days count** from when the group, team or organisation began to give the person the course: when
   they joined it or when it was assigned, whichever is later.
-- **A date given to an older assignment in days** starts everyone's days on the day it is given, so
-  nobody is late at once. Changing the number of days later keeps each person's start.
+- **Giving or changing a date** starts everyone's days again on that day, so a number of days never
+  makes a group late at once. Saving the same date again changes nothing.
 - **A fixed date that has passed** is not given to people who join after it.
 - **Leaving and coming back** starts the days again. Someone back within 24 hours never left.
 - **Overdue** means the date has passed and the person has not completed the course. A course that is
