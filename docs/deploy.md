@@ -999,7 +999,8 @@ Existing startup checks for malformed or incomplete mail settings still apply.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
-Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
+Anyone can use **Start free** at `/start`. **Sign up** on the admin sign-in page leads there
+too. The first email contains a six-digit code.
 Requesting a new code ends the old one. An address already in use gets a sign-in link
 instead. The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with

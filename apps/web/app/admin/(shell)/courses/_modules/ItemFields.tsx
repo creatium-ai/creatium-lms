@@ -82,7 +82,7 @@ export function ItemFields(props: ItemFieldsProps): JSX.Element {
           <UrlField {...fields} linkHint={LINK_COPY.urlHint} takesEmbed />
           {what === 'link' ? <LinkFields {...fields} /> : null}
           <NameFields {...props} />
-          <DoneFields {...fields} />
+          <DoneFields {...fields} isFramed={values.openIn === 'frame'} />
         </>
       )}
     </>

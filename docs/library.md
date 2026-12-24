@@ -24,17 +24,18 @@ A link can be more than a page. Paste its address or its embed code (`<iframe ..
 
 - **What is it?** names it for learners: a video, an assessment, a roleplay, a coach or a simulation.
 - **Show inside the course page** plays it in a frame there. Off, it opens in a new tab. An embed code
-  turns it on. It needs an address that starts with `https://`.
-
+  turns it on. It needs an address that starts with `https://`. A YouTube link plays in YouTube's
+  player.
 - **Can use the microphone and camera** is asked of a roleplay, a coach and a simulation shown inside
   the course page. It is off until you turn it on, so do that only for a site you trust: the browser
   does not ask the learner again for each site.
 
 Only the address is kept from an embed code. Some sites refuse to be shown inside another page.
-Learners always have an **Open in a new tab** link below the frame for those.
+Learners always have an **Open it in a new tab** link below the frame for those.
 
-The LMS can't see into another site. The lesson is done when the learner opens it, or chooses
-**I have finished**, as you set it in the course.
+The LMS can't see into another site. A lesson inside the course page is done when the learner chooses
+**I have finished**. One in a new tab can also be done as soon as they open it, as you set it in the
+course.
 
 A video file can go in without its length. A course with that video can't be published until you add
 the length in the course.
