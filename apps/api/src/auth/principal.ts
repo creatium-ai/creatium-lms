@@ -9,6 +9,7 @@ import {
 import {
   findPersonBySubject,
   findPersonForSignIn,
+  findPersonOfPausedCompany,
   getMcpSettings,
   linkPersonToSubject,
   markSignedIn,
@@ -153,6 +154,23 @@ function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
   };
 }
 
+/** Nobody is linked, invited or changed on the way: whoever is not in the company yet stays out. */
+async function pausedPrincipal(
+  db: Database,
+  claims: TokenClaims,
+  reach: Reach,
+  asked: Asked,
+): Promise<Principal> {
+  const which = reach === 'every' ? { opened: asked.opened } : reach;
+  const person = await findPersonOfPausedCompany(db, claims.subject, claims.groups, which);
+  if (!person) {
+    throw new ApiError('not_found', 'You have no LMS that is paused for a move');
+  }
+  const principal = keepSignIn(principalOf(person, claims), claims, reach === 'every');
+  checkPage(principal, asked);
+  return principal;
+}
+
 /**
  * For a web token: the person's mapped roles are brought in line with the token's groups. `asked`
  * says which of the account's LMSs was meant.
@@ -165,6 +183,9 @@ export async function loadPrincipal(
   tiedTo: TiedTo = cannotTell,
 ): Promise<Principal> {
   const reach = await reachOf(db, claims, tiedTo);
+  if (asked.paused) {
+    return pausedPrincipal(db, claims, reach, asked);
+  }
   const which = await whichOrganisation(db, claims, reach, { asked, log });
   const find: FindPerson = (store, { subject, groups }) =>
     findPersonForSignIn(store, subject, groups, which);

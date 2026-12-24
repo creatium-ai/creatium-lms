@@ -24,6 +24,8 @@ import { startConnectorSync } from './modules/connectors/sync.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
+import { startMoveLimit } from './move/overdue.js';
+import { movePauseHours } from './move/settings.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
@@ -146,6 +148,7 @@ if (sampleCourses) {
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
+startMoveLimit(db, movePauseHours(process.env), logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 

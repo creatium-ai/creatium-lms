@@ -60,7 +60,10 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
   it('never leaves the company closed when a pause and a cancel meet', async () => {
     for (let i = 0; i < 10; i += 1) {
       const key = (await connect(await makeCode())) as string;
-      await Promise.all([pauseForMove(db, key, FROM), cancelMoveByKey(db, key, 'new-lms')]);
+      await Promise.all([
+        pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM),
+        cancelMoveByKey(db, key, 'new-lms'),
+      ]);
       expect(await closedAt()).toBeNull();
       expect(await readMoveOut(db, admin.organisationId)).toBeUndefined();
     }
