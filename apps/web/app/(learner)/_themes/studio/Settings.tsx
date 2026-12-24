@@ -27,7 +27,7 @@ export function Settings({ connection, ...own }: SettingsProps): JSX.Element {
       </div>
       <Connectors {...own} />
       {connection ? (
-        <div className={styles.settings}>
+        <div className={styles.below}>
           <McpConnections url={connection.url} providers={connection.providers} />
         </div>
       ) : null}

@@ -6,8 +6,8 @@
   --panel: rgb(var(--tint, 12 12 13) / 62%);
   --row: rgb(var(--tint, 12 12 13) / 54%);
   --pill: rgb(var(--tint, 12 12 13) / 45%);
-  --corner: 14px;
-  --corner-small: 10px;
+  --corner: 16px;
+  --corner-small: 12px;
   --line: rgb(255 255 255 / 14%);
   --line-strong: rgb(255 255 255 / 60%);
   --edge: rgb(255 255 255 / 50%);
@@ -239,16 +239,6 @@
 
 .account summary svg {
   display: none;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: rotate 0.2s;
-}
-
-.account[open] summary svg {
-  rotate: 180deg;
 }
 
 .footer {
@@ -381,7 +371,6 @@
       max(24px, env(safe-area-inset-left));
     font-weight: 300;
     --gap: 12px;
-    --corner: 16px;
   }
 
   /* The room as it is, with nothing over it. The glass keeps the text readable. */
@@ -490,29 +479,15 @@
   }
 
   .account summary {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    width: 81px;
+    width: 56px;
     height: 56px;
     margin: 0;
-    background: rgb(0 0 0 / 32%);
-    backdrop-filter: blur(50px);
-    border-radius: 12px;
-  }
-
-  .account summary:hover {
-    background: rgb(0 0 0 / 40%);
   }
 
   .account summary span {
-    width: 32px;
-    height: 32px;
-    font-size: 13px;
-  }
-
-  .account summary svg {
-    display: block;
+    width: 40px;
+    height: 40px;
+    font-size: 14px;
   }
 
   .main {

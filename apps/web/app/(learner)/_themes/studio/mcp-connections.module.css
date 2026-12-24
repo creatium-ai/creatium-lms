@@ -54,7 +54,6 @@
   padding: 7px 8px 7px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--corner-small);
-  background: rgb(0 0 0 / 20%);
 }
 
 .notice:not(:empty) {
@@ -128,7 +127,7 @@
   place-items: center;
   width: 26px;
   height: 26px;
-  background: var(--row);
+  background: rgb(255 255 255 / 12%);
   border-radius: 50%;
   font-size: 13px;
   content: counter(step);

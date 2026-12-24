@@ -5,7 +5,7 @@
   --fill: var(--solid, #fff);
   --on-fill: var(--on-solid, var(--night));
   --teal-mid: color-mix(in srgb, var(--fill) 88%, transparent);
-  --glass: rgb(0 0 0 / 42%);
+  --glass: rgb(255 255 255 / 6%);
   --glass-edge: rgb(255 255 255 / 30%);
   --hover: rgb(255 255 255 / 12%);
   --track: rgb(255 255 255 / 22%);
@@ -17,23 +17,24 @@
   --step-hover: rgb(255 255 255 / 10%);
 }
 
-/* On a phone these pages have no card of their own, and their text would stand on the photo. The
-   glass is a layer of its own: a blur on the panel itself would hold the buttons that stay at the
-   bottom of the screen inside it. */
-@media (width < 700px) {
-  .panel {
-    position: relative;
-    isolation: isolate;
-    padding: 14px;
+/* The list of a course has no box beside the player: space sets it apart. */
+@media (width >= 700px) {
+  .panel nav:not([data-in-reach]) {
+    padding: 0;
+    background: none;
+    backdrop-filter: none;
+    border: 0;
+    border-radius: 0;
   }
+}
 
-  .panel::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    content: '';
-    background: var(--panel);
-    backdrop-filter: blur(50px);
-    border-radius: var(--corner);
+/* On a phone the buttons at the bottom stand in the place of the menu, on the same bar. */
+@media (width < 700px) {
+  .panel nav[data-in-reach] {
+    inset: auto 0 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: rgb(var(--tint, 22 22 23) / 88%);
+    backdrop-filter: blur(24px);
+    border-top: 1px solid var(--line);
   }
 }

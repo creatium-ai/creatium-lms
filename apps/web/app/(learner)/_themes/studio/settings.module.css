@@ -1,15 +1,14 @@
 .settings {
   gap: 16px;
   width: min(100%, 800px);
-  background: var(--panel);
   padding: clamp(16px, 3vw, 32px);
-  border-radius: var(--corner);
 }
 
-@media (width < 700px) {
-  .settings {
-    backdrop-filter: blur(50px);
-  }
+/* The assistants, under the list of connectors. */
+.below {
+  max-width: 800px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
 }
 
 /* Takes no room while empty, but stays there, so a screen reader hears the first message. */
@@ -88,12 +87,7 @@
 }
 
 .quiet {
-  background: rgb(0 0 0 / 28%);
   border-color: transparent;
-}
-
-.quiet:hover {
-  background: rgb(0 0 0 / 40%);
 }
 
 @media (width >= 700px) {
@@ -121,7 +115,15 @@
 @media (width >= 900px) {
   ul.pairs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 40px;
     align-items: start;
+  }
+}
+
+/* The second one starts its column, so no line is over it. */
+@media (width >= 900px) {
+  ul.pairs > :nth-child(2) {
+    border-top: 0;
   }
 }
 
