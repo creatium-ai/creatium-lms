@@ -16,9 +16,7 @@ import { personaFailure, send, tokenOf, whoCalls } from './people.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
 
-const NONCE = /~.*$/;
 const DAY_MS = 86_400_000;
-const NEEDED = 'progress.read';
 const SHARES = [0.86, 0.52, 0.71, 0.64, 0.93, 0.48];
 
 // Each unit has its own numbers, the same on every run: they come from the digits of its id.
