@@ -12,5 +12,11 @@ export const generateMetadata = adminTitle('courses');
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const params = (await props?.searchParams) ?? {};
   const view = await loadList(parseListState(params), me.permissions.includes('progress.read'));
-  return <CoursesScreen view={view} refusedSearch={searchRefused(params)} />;
+  return (
+    <CoursesScreen
+      view={view}
+      refusedSearch={searchRefused(params)}
+      deleted={params.deleted === '1'}
+    />
+  );
 });

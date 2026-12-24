@@ -30,7 +30,14 @@ const fail = (failure: Partial<ApiFailure>) =>
     failure: { code: 'internal', status: 500, requestId: null, ...failure },
   });
 const useTheme = (theme: LearnerThemeId) => {
-  const none = { look: null, logo: null, background: null, signIn: null, adminHome: null };
+  const none = {
+    name: null,
+    look: null,
+    logo: null,
+    background: null,
+    signIn: null,
+    adminHome: null,
+  };
   vi.mocked(loadBrand).mockResolvedValue({ ...none, theme });
 };
 const open = async () => renderInTheme(await CoursesPage({}));

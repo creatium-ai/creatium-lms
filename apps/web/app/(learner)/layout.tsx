@@ -52,7 +52,7 @@ async function pageInstead(state: LearnerState): Promise<ReactNode> {
 
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const [who, account, { look, logo, background, theme }, coach] = await Promise.all([
+  const [who, account, { name, look, logo, background, theme }, coach] = await Promise.all([
     loadLearner(),
     loadAccount(),
     brandWithPicture(),
@@ -72,6 +72,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
     );
   }
   const { me } = decision;
+  const brand = brandOf(ground, name);
   // Before the frame, so that it is there before anything in the page asks the server.
   return (
     <>
@@ -79,7 +80,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       <Shell
         {...frame}
         person={personOf(me)}
-        brand={{ ...frame.brand, picture: logo ?? frame.brand.picture }}
+        brand={{ ...brand, picture: logo ?? brand.picture }}
         look={look}
         background={background}
         coach={coach}
