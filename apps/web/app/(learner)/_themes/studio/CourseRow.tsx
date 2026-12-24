@@ -1,0 +1,58 @@
+'use client';
+
+import { PlayIcon } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { ShellLink } from '../../../admin/_ui/parts';
+import { ITEM_KIND_LABEL } from '../../_courses/course-row';
+import type { CourseItem } from '../../_learning/model';
+import styles from './course.module.css';
+
+export interface RowData {
+  item: CourseItem;
+  /** Its place in the whole course. */
+  number: number;
+  /** The name of its module, on the first lesson of it. */
+  module: string | null;
+  /** The module to finish first, or null when it is open. */
+  opensAfter: string | null;
+}
+
+const TALKS = [ITEM_KIND_LABEL.coach, ITEM_KIND_LABEL.roleplay];
+
+function actionOf({ started, done }: CourseItem): string {
+  if (done) {
+    return 'Open';
+  }
+  return started ? 'Continue' : 'Start';
+}
+
+/** A coach or a roleplay has a round play button, anything else a white one with a word. */
+function Go({ item }: { item: CourseItem }): JSX.Element {
+  const action = actionOf(item);
+  const isTalk = TALKS.some((kind) => item.kind.startsWith(kind));
+  return (
+    <ShellLink
+      className={isTalk ? styles.play : styles.start}
+      href={item.href}
+      aria-label={`${action} ${item.title}${item.done ? ' again' : ''}`}
+    >
+      {isTalk ? <PlayIcon size={17} /> : action}
+    </ShellLink>
+  );
+}
+
+/** One lesson: its number, its name, whether it is done, and what opens it. */
+export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.Element {
+  const waits = opensAfter !== null && !item.done;
+  return (
+    <li>
+      {module === null ? null : <h2>{module}</h2>}
+      <div className={styles.row}>
+        <span className={styles.number}>{number}</span>
+        <span className={styles.title}>{item.title}</span>
+        {item.done ? <span className={styles.note}>Done</span> : null}
+        {waits ? <span className={styles.note}>After {opensAfter}</span> : <Go item={item} />}
+      </div>
+    </li>
+  );
+}
