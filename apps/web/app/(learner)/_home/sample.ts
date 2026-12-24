@@ -11,7 +11,8 @@ export const SAMPLE_ME: Me = {
   permissions: [],
 };
 
-export const SAMPLE_HOME: LearnerHome = {
+/** The courses come with the sample list: see load.ts. */
+export const SAMPLE_HOME: Pick<LearnerHome, 'coach' | 'skills'> = {
   coach: { name: 'Lily', image: null, href: '/coach' },
   skills: [
     { id: 'lead-generation', title: 'Lead generation', score: 20, href: '/skills/lead-generation' },

@@ -3,13 +3,11 @@
 import type { ComponentType, JSX } from 'react';
 import { isKnownEmpty } from '../../known-empty';
 import type { LoadingProps, LoadingScreen } from '../../types';
-import { AnalyticsLoading } from './AnalyticsLoading';
+import { AnalyticsLoading, LoadingPage, NoticeLoading } from '../parts';
 import { CourseLoading } from './CourseLoading';
 import { CoursesLoading } from './CoursesLoading';
 import { HomeLoading } from './HomeLoading';
 import { ItemLoading } from './ItemLoading';
-import { NoticeLoading } from './NoticeLoading';
-import { LoadingPage } from './pieces';
 import { SettingsLoading } from './SettingsLoading';
 import { UpskillLoading } from './UpskillLoading';
 

@@ -57,13 +57,33 @@
   height: 18px;
 }
 
-.step {
-  flex: 0 1 130px;
-  height: 48px;
+.ring {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
 }
 
-@media (width < 600px) {
+.mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.step {
+  width: 130px;
+  height: 48px;
+  border-radius: 99px;
+}
+
+@media (width < 700px) {
   .step {
     flex: 1 1 0;
+    height: 54px;
+  }
+
+  .step:first-child {
+    flex: 0 0 54px;
   }
 }

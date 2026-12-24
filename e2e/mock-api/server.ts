@@ -45,7 +45,6 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 // Routes that live at one exact address.
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
-  ['/me/mcp-connection', answerMcp],
   ['/admin/overview', answerOverview],
   ['/admin/setup', answerSetup],
   ['/progress/summary', answerSummary],

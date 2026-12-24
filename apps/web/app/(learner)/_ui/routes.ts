@@ -1,3 +1,5 @@
+import { ACTIVE_COURSE } from '../_courses/active-course';
+
 export const LEARNER_HOME = '/learner';
 export const MY_COURSES_PATH = '/courses';
 export const MY_COURSES_TITLE = 'My courses';
@@ -7,7 +9,11 @@ export const MAIN_ID = 'learner-main';
 
 export const coursePath = (courseId: string): string => `${MY_COURSES_PATH}/${courseId}`;
 
-/** Everything in a course by type. The cards of the home open it. */
+/** The home, open on one course. The choice is only in the address: nothing is saved. */
+export const homeCoursePath = (courseId: string): string =>
+  `${LEARNER_HOME}?${ACTIVE_COURSE}=${encodeURIComponent(courseId)}`;
+
+/** Everything in a course by type. The current module on the home opens it. */
 export const upskillPath = (courseId: string): string => `${coursePath(courseId)}/upskill`;
 
 /** One item of a course made of several. */

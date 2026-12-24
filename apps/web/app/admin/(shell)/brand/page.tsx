@@ -1,5 +1,5 @@
 import { brandOf } from '../../../(learner)/_home/brand';
-import { currentTheme } from '../../../(learner)/_themes';
+import { installTheme, THEMES } from '../../../(learner)/_themes';
 import { readBrandToEdit, viewOf } from '../../../_api/brand';
 import { companyAddresses } from '../../../_api/company';
 import { DEFAULT_ICON } from '../../../_brand/default-icon';
@@ -16,7 +16,8 @@ export default adminPage('brand', async ({ entry }) => {
   return brand.ok ? (
     <BrandScreen
       current={viewOf(brand.data)}
-      standard={currentTheme().picture}
+      themes={THEMES.map(({ id, name, picture }) => ({ id, name, picture }))}
+      fallback={installTheme().id}
       logo={brandOf().picture ?? DEFAULT_ICON}
       ownAddress={companyAddresses()}
     />

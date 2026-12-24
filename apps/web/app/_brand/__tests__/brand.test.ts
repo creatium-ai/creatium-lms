@@ -7,6 +7,8 @@ import {
   makerThemeOptions,
   rgbToHex,
 } from '@open-lms/maker-ui';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readable, toHex, toHsl, wordsOn } from '../color';
 import { learnerStyle } from '../learner-colors';
@@ -30,6 +32,15 @@ const own = ([mainColor, accentColor]: readonly [string, string]): BrandLook => 
 const themed = (look: BrandLook) =>
   createMakerTheme(...((recolor(makerThemeOptions(), look) ?? []) as object[]));
 const LOOKS = PAIRS.map(own);
+/** The learner frame's own words and layer of paper, as in its `shell.module.css`. */
+const learnerFrame = readFileSync(
+  join(__dirname, '../../(learner)/_themes/paper/shell.module.css'),
+  'utf8',
+);
+const inFrame = (pattern: RegExp): string => pattern.exec(learnerFrame)?.[1] ?? '';
+const LEARNER_INK = inFrame(/--ink: (#\w+)/);
+const LEARNER_SOFT_INK = inFrame(/--ink-soft: (#\w+)/);
+const VEIL = Number(inFrame(/--veil: color-mix\(in srgb, var\(--paper\) (\d+)%/)) / 100;
 
 /** `color` lying over `page` as light, as the admin page's ground has it. */
 function lit(page: string, color: string, share: number): string {
@@ -120,10 +131,44 @@ describe('a look', () => {
     expect(contrastRatio('#FFFFFF', pale.rail)).toBeGreaterThanOrEqual(7);
   });
 
-  it('gives learners the button color, and dark glass in the hue of the menu', () => {
-    const style = learnerStyle(own(['#7A1F2B', '#C2410C']));
-    expect(style['--solid']).toBe('#C2410C');
-    const tint = (style['--tint'] ?? '').split(' ').map(Number);
-    expect(Math.max(...tint)).toBeLessThan(40);
+  // The first is the standard look, which leaves the theme's own colors.
+  it.each(LOOKS.slice(1))('$mainColor $accentColor reads well on the learner screens', (look) => {
+    const at = (name: string): string => learnerStyle(look)[name] ?? '';
+    const paper = at('--paper');
+    for (const [words, ground] of [
+      [at('--on-teal'), at('--teal')],
+      [at('--on-teal'), at('--teal-mid')],
+      [at('--on-gold'), at('--gold')],
+      [at('--on-gold'), at('--gold-soft')],
+      [at('--on-gold-on-teal'), at('--gold-on-teal')],
+      [at('--teal'), paper],
+      [at('--teal'), at('--cream')],
+      [at('--teal-mid'), paper],
+      [at('--teal-mid'), at('--cream')],
+      [at('--number'), paper],
+      [at('--number'), at('--cream')],
+      [LEARNER_INK, paper],
+      [LEARNER_SOFT_INK, paper],
+      // Also over a picture of the organization's own, black or white, under its layer of paper.
+      [LEARNER_INK, lit('#000000', paper, VEIL)],
+      [LEARNER_SOFT_INK, lit('#000000', paper, VEIL)],
+      [at('--teal'), lit('#000000', paper, VEIL)],
+      [LEARNER_SOFT_INK, lit('#FFFFFF', paper, VEIL)],
+    ] as const) {
+      expect(contrastRatio(words, ground), `${words} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+    }
+    // Shapes without words: a button on a teal card, and a progress bar on paper.
+    expect(contrastRatio(at('--gold-on-teal'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
+    expect(contrastRatio(at('--gold'), paper)).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it('gives learners the main color for teal, and the accent for gold', () => {
+    const style = learnerStyle(own(['#10445A', '#E9A13B']));
+    expect(style['--teal']).toBe('#10445A');
+    expect(style['--gold']).toBe('#E9A13B');
+    // Too dark to be seen on teal, so only there it gets another shade.
+    const dark = learnerStyle(own([STANDARD_LOOK.mainColor, '#C2410C']));
+    expect(dark['--gold']).toBe('#C2410C');
+    expect(dark['--gold-on-teal']).not.toBe('#C2410C');
   });
 });

@@ -13,11 +13,9 @@ test.describe('Connectors in Settings', () => {
     await signInAs('learner');
     await learner.open();
 
-    await test.step('is reached from the menu', async () => {
-      await page
-        .getByRole('navigation', { name: 'Main' })
-        .getByRole('link', { name: 'Settings' })
-        .click();
+    await test.step('is reached from the account menu', async () => {
+      await page.getByRole('banner').locator('summary').click();
+      await page.getByRole('banner').getByRole('link', { name: 'Settings' }).click();
       await expect(learner.heading('Settings')).toBeVisible();
       await expect(learner.main.getByRole('button', { name: /^Connect / })).toHaveCount(10);
     });

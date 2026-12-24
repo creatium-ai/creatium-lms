@@ -5,6 +5,8 @@ import type { Me } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { nameOf } from '../../admin/_guard/shell-data';
 import { tabTitle } from '../_home/brand';
+import { currentTheme } from '../_themes/current';
+import { SameTheme } from '../_themes/same-theme';
 import { LearnerMessage } from '../_ui/LearnerMessage';
 import { StaleLearnerState } from '../_ui/StaleLearnerState';
 import { LEARNER_COPY } from '../_ui/state-copy';
@@ -39,7 +41,11 @@ export function learnerPage<P = object>(render: Render<P>) {
     if (decision.kind === 'state') {
       return refused(decision.state);
     }
-    return render({ me: decision.me, name: nameOf(decision.me) }, props);
+    const [page, theme] = await Promise.all([
+      render({ me: decision.me, name: nameOf(decision.me) }, props),
+      currentTheme(),
+    ]);
+    return <SameTheme id={theme.id}>{page}</SameTheme>;
   };
 }
 

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { myCourse } from '../../../../test/learning';
 import type { MyCourse } from '../../../_api/my-course';
-import { courseCards } from '../course-cards';
+import { courseCards, firstOf } from '../course-cards';
 
 function course(title: string, over: Partial<MyCourse> = {}): MyCourse {
   const base = myCourse();
@@ -20,10 +20,18 @@ it('puts started courses first and finished ones last, each with how far it is',
     course('begun', { state: 'in_progress' }),
   ]);
   expect(cards.map(({ title, percent, href }) => [title, percent, href])).toEqual([
-    ['begun', 0, '/courses/begun/upskill'],
-    ['new', null, '/courses/new/upskill'],
-    ['done', 100, '/courses/done/upskill'],
+    ['begun', 0, '/learner?course=begun'],
+    ['new', null, '/learner?course=new'],
+    ['done', 100, '/learner?course=done'],
   ]);
+});
+
+it('opens on a started course, else on one to start, and never on one that cannot open', () => {
+  const offline = course('offline', { state: 'in_progress', available: false });
+  const begun = course('begun', { state: 'in_progress' });
+  expect(firstOf([offline, course('new'), begun])?.enrolmentId).toBe('begun');
+  expect(firstOf([offline, course('new')])?.enrolmentId).toBe('new');
+  expect(firstOf([offline])).toBeUndefined();
 });
 
 it('leaves out a finished course that was taken offline, as it cannot open', () => {

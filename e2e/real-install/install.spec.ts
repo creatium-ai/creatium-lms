@@ -118,7 +118,7 @@ test('the learner watches the video until it counts', async () => {
   await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });
   await bothSizes(learner, 'video-finished');
   await learner.goto('/courses');
-  await learner.getByRole('button', { name: 'Finished' }).click();
+  await learner.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(L.courseOn(learner, VIDEO)).toBeVisible();
 });
 

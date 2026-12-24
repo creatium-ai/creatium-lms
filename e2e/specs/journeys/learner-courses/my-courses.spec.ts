@@ -22,12 +22,11 @@ test.describe('My courses', () => {
 
     await test.step('the one already started is at the top, then what is still to do', async () => {
       await expect(learner.activeCourse).toContainText('Fire safety basics');
-      await expect(learner.activeCourse).toContainText('Video · 1 min');
-      await expect(learner.activeCourse).toContainText('In progress · 33%');
+      await expect(learner.activeCourse).toContainText(/Video.*1 min/);
+      await expect(learner.activeCourse).toContainText(/In progress.*33%/);
       await expect(learner.row('Lifting safely')).toContainText('Not started');
       await expect(learner.row('Code of conduct')).toContainText('Web page');
       await expect(learner.row('Giving feedback')).toContainText('Coach');
-      await expect(learner.row('Welcome and induction')).toHaveCount(0);
     });
     await test.step('finished courses are one press away', async () => {
       await learner.showFinished();
@@ -35,21 +34,23 @@ test.describe('My courses', () => {
       await expect(learner.row('Lifting safely')).toHaveCount(0);
     });
     await test.step('a completed course that was taken down is listed, but not a link', async () => {
-      await expect(learner.row('Old expenses policy')).toContainText('No longer available');
+      await expect(learner.row('Old expenses policy')).toContainText('no longer available');
       await expect(learner.row('Old expenses policy').getByRole('link')).toHaveCount(0);
     });
     await test.step('a course completed before it had content: done, with no kind', async () => {
       const row = learner.row('Manual handling');
       await expect(row).toContainText(/Completed \d+ \w+ 2026/);
-      await expect(row).toContainText('No longer available');
+      await expect(row).toContainText('no longer available');
       await expect(row).not.toContainText(/Video|Web page/);
       await expect(row.getByRole('link')).toHaveCount(0);
     });
-    await test.step('to do and finished together are every course', async () => {
-      const finished = await learner.courseList.getByRole('listitem').count();
-      await learner.button('To do').click();
-      await expect(learner.row('Lifting safely')).toBeVisible();
-      expect((await learner.rows.count()) + finished).toBe(10);
+    await test.step('under All is every course', async () => {
+      await learner.button('All').click();
+      await expect(learner.rows).toHaveCount(10);
+    });
+    await test.step('a course is found by its name', async () => {
+      await learner.main.getByRole('searchbox', { name: 'Search your courses' }).fill('lifting');
+      await expect(learner.rows).toHaveCount(1);
     });
     await test.step('a row opens its course', async () => {
       await learner.courseLink('Lifting safely').click();
@@ -95,7 +96,10 @@ test.describe('My courses', () => {
     await expect(learner.rows).toHaveCount(FIRST_PAGE);
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
-    await expectTouchTarget(learner.courseLink('Toolbox talk 2'), 'a course row');
+    await expectTouchTarget(
+      learner.lineOf(page.getByRole('link', { name: 'Toolbox talk 2', exact: true })),
+      'a course row',
+    );
     await expectTouchTarget(learner.button('Show more courses'), 'Show more courses');
   });
 

@@ -1,0 +1,53 @@
+/* No wider than a line of text and its button can be read together. */
+.upskill {
+  max-width: 960px;
+}
+
+.head {
+  display: grid;
+  gap: 16px;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* All four fit on one line of a normal phone. A narrow one shows two by two. */
+.tabs {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.tabs button,
+.tabs .tab {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+@media (width < 375px) {
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+}
+
+@media (width >= 700px) {
+  .head {
+    gap: 24px;
+  }
+
+  .tabs {
+    gap: 8px;
+  }
+
+  .tabs button,
+  .tabs .tab {
+    flex: none;
+    padding: 0 20px;
+    font-size: 15px;
+  }
+}

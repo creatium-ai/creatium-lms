@@ -48,11 +48,17 @@ describe('how far a course is, as a whole percent', () => {
 });
 
 describe('a row of My courses', () => {
-  it('says how many items a course made of modules has', () => {
+  it('says how many lessons a course made of modules has', () => {
     const course = { ...myCourse().course, kind: null, durationSeconds: null, completion: null };
     const kind = (total: number) =>
       toCourseRow(myCourse({ course, itemCounts: { total, completed: 0 } })).kind;
-    expect([kind(6), kind(1)]).toEqual(['6 items', '1 item']);
+    expect([kind(6), kind(1)]).toEqual(['6 lessons', '1 lesson']);
+    const begun = myCourse({
+      course,
+      state: 'in_progress',
+      itemCounts: { total: 6, completed: 2 },
+    });
+    expect(toCourseRow(begun).kind).toBe('2 of 6 lessons');
   });
 
   it('names the course and links to its page', () => {

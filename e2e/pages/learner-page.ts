@@ -28,18 +28,18 @@ export class LearnerPage {
     return this.main.getByRole('list', { name: 'My courses' });
   }
 
-  /** Every course on screen: the active one at the top, then the list. */
+  /** Every course on screen, the active one first. */
   get rows(): Locator {
     return this.main.locator('[data-course]');
   }
 
   get activeCourse(): Locator {
-    return this.main.getByRole('region', { name: 'Active course' });
+    return this.main.locator('[data-course][aria-current="true"]');
   }
 
-  /** Completed courses are listed apart from the ones still to do. */
+  /** Only the completed courses. */
   showFinished(): Promise<void> {
-    return this.button('Finished').click();
+    return this.main.getByRole('button', { name: 'Done', exact: true }).click();
   }
 
   row(title: string): Locator {
@@ -49,6 +49,11 @@ export class LearnerPage {
   /** The link of the course with this title; "Toolbox talk 2" is not "Toolbox talk 20". */
   courseLink(title: string): Locator {
     return this.courseList.getByRole('link', { name: new RegExp(`^${title}(?!\\d)`) });
+  }
+
+  /** All of the line or card a link opens from: the link lies over the whole of it. */
+  lineOf(link: Locator): Locator {
+    return this.main.getByRole('listitem').filter({ has: link });
   }
 
   /** True when focus is on the message with this heading, or inside it. */
