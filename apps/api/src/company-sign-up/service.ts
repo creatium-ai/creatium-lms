@@ -132,6 +132,16 @@ export async function check(db: Database, setup: SignUp, { id, code }: CheckComp
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
 const secretOf = ({ code, proof }: ConfirmCompanySignUpBody): string => proof ?? code ?? '';
 
+function confirmed(issuePass: IssueSignInPass | undefined) {
+  try {
+    const signInPass = issuePass?.();
+    return { ok: true, ...(signInPass ? { signInPass } : {}) } as const;
+  } catch {
+    // The account is ready. The person can still sign in with their password or a code.
+    return { ok: true } as const;
+  }
+}
+
 export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanySignUpBody) {
   const { id, password } = body;
   if (password === undefined) {
@@ -168,11 +178,5 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
     throw taken(await nextCompanySlug(db, result.taken));
   }
   // Start the short lifetime only after the company and admin have committed.
-  try {
-    const signInPass = issuePass?.();
-    return { ok: true, ...(signInPass ? { signInPass } : {}) } as const;
-  } catch {
-    // The account is ready. The person can still sign in with their password or a code.
-    return { ok: true } as const;
-  }
+  return confirmed(issuePass);
 }

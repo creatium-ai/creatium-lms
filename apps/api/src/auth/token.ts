@@ -92,6 +92,10 @@ function isAccessToken(payload: JWTPayload, header: JWTHeaderParameters): boolea
 const throughSchool = ({ saml_idp: provider }: JWTPayload): true | undefined =>
   (typeof provider === 'string' && provider !== '') || undefined;
 
+/** When the person last typed a password or code. Left out when the token does not say. */
+const signedInAt = ({ auth_time: authTime }: JWTPayload): Pick<TokenClaims, 'authTime'> =>
+  typeof authTime === 'number' ? { authTime } : {};
+
 function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettings): TokenClaims {
   if (!acceptsGrant(payload, audience, assistant)) {
     throw refused(new Error(`the token is not for ${audience}`));
@@ -99,7 +103,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
   if (typeof payload.sub !== 'string' || payload.sub === '') {
     throw refused(new Error('the token has no subject'));
   }
-  const { email, email_verified: verified, auth_time: authTime } = payload;
+  const { email, email_verified: verified } = payload;
   const groups = groupClaims(payload);
   const name = NewPersonBody.shape.displayName.safeParse(payload.name).data;
   return {
@@ -111,7 +115,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
     emailVerified: verified === true,
     otpVerified: Array.isArray(payload.amr) && payload.amr.includes('otp'),
     throughSchool: throughSchool(payload),
-    ...(typeof authTime === 'number' && { authTime }),
+    ...signedInAt(payload),
   };
 }
 
