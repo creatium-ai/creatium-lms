@@ -5,13 +5,13 @@ import { PackagePage } from './package-page';
 export class LearnerModulesPage extends PackagePage {
   /** The list on an item's page. */
   get outline(): Locator {
-    return this.main.getByRole('navigation', { name: 'Course progress' });
+    return this.main.getByRole('navigation', { name: 'Curriculum' });
   }
 
   /** Opens the list where it starts closed under its heading: on a phone. */
   async showItems(): Promise<void> {
-    await this.outline.getByRole('heading', { name: 'Course progress' }).waitFor();
-    const all = this.outline.getByRole('button', { name: 'All items' });
+    await this.outline.getByRole('heading', { name: 'Curriculum' }).waitFor();
+    const all = this.outline.getByRole('button', { name: 'All lessons' });
     if ((await all.isVisible()) && (await all.getAttribute('aria-expanded')) === 'false') {
       await all.click();
     }
@@ -30,11 +30,11 @@ export class LearnerModulesPage extends PackagePage {
   }
 
   get next(): Locator {
-    return this.main.getByRole('link', { name: /^Next item/ });
+    return this.main.getByRole('link', { name: /^Next lesson/ });
   }
 
   get previous(): Locator {
-    return this.main.getByRole('link', { name: /^Previous item/ });
+    return this.main.getByRole('link', { name: /^Previous lesson/ });
   }
 
   get itemCompleted(): Locator {
