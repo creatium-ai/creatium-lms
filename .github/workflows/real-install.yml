@@ -3,10 +3,16 @@ name: Courses on a real install
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      only:
+        description: What to run
+        type: choice
+        options: [everything, packages in every browser]
+        default: everything
 permissions:
   contents: read
 concurrency:
-  group: real-install-${{ github.workflow }}-${{ github.ref }}
+  group: real-install-${{ github.workflow }}-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: false
 jobs:
   courses:
@@ -44,6 +50,30 @@ jobs:
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
       - name: Install the LMS
         run: docker compose up -d --build --wait --wait-timeout 900
+      - name: The API stays up while the database restarts
+        timeout-minutes: 4
+        run: |
+          api=$(docker compose ps -q api)
+          starts() { docker inspect -f '{{.State.StartedAt}} {{.RestartCount}}' "$api"; }
+          answers() {
+            for _ in {1..30}; do
+              code=$(curl -s -m 10 -o ready.json -w '%{http_code}' http://localhost:4000/ready || true)
+              if [[ $code == "$1" ]]; then return; fi
+              sleep 2
+            done
+            echo "/ready answered $code, not $1" >&2
+            return 1
+          }
+          before=$(starts)
+          # Leaves an idle connection behind, which the database then ends.
+          answers 200
+          docker compose stop postgres
+          answers 503
+          jq -e '.checks.database == false' ready.json
+          docker compose start postgres
+          answers 200
+          [[ $(starts) == "$before" ]]
+          docker compose logs --no-color api | grep 'a database connection was lost'
       - run: pnpm install --frozen-lockfile --filter @open-lms/e2e...
       # Ubuntu's mirror is sometimes very slow. A second try keeps the packages that did arrive.
       - name: Install the browsers
@@ -72,7 +102,7 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=15 -t 5 -c:v libx264 -pix_fmt yuv420p "$site/upload.mp4"
           nohup python3 -m http.server 5005 --directory "$site" > /dev/null 2>&1 &
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:5005/tour.webm
-      - run: pnpm --filter @open-lms/e2e test:e2e:real-install
+      - run: pnpm --filter @open-lms/e2e test:e2e:real-install ${{ inputs.only == 'packages in every browser' && 'other-browsers' || '' }}
       # Docker restarts everything at once and ignores `depends_on`, just as after a reboot.
       - name: Everything comes back after a restart of Docker
         timeout-minutes: 8

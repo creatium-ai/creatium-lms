@@ -4,8 +4,8 @@ import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
 
 const BESIDE = '240px minmax(0, 300px)';
-/** What a phone keeps at the bottom of the page, over its end. */
-const BOTTOM_BAR = 100;
+/** The buttons at the bottom of the window lie over the page: what is scrolled to clears them. */
+const BOTTOM_BAR = 112;
 /** White glass. The lightest that still keeps the words readable over a black picture. */
 const GLASS = 'rgb(255 255 255 / 0.58)';
 
@@ -90,13 +90,13 @@ export const Panel = styled('div')(({ theme }) => ({
   outline: `1px solid ${theme.maker.border.default}`,
   background: 'linear-gradient(135deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.4))',
   backdropFilter: 'blur(18px) saturate(1.4)',
-  [theme.breakpoints.down('md')]: { scrollMarginBottom: BOTTOM_BAR },
-  [SHORT_SCREEN]: { scrollMarginBottom: BOTTOM_BAR },
+  scrollMarginBottom: BOTTOM_BAR,
 }));
 
 /** Always there for a screen reader, but it takes no room until there is something to see. */
 export const Answer = styled('div')({
   gridColumn: '1 / -1',
+  scrollMarginBottom: BOTTOM_BAR,
   '&:not(:has([data-tone]))': { position: 'absolute' },
 });
 

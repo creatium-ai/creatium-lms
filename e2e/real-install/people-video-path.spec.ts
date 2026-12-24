@@ -5,6 +5,7 @@ import { adminAgain } from './parts/kept';
 import { createSignIn } from './parts/keycloak';
 import * as P from './parts/people';
 import { bothSizes } from './parts/pictures';
+import { havePerson } from './parts/roles';
 import { publishVideo, replaceVideo, watchUploaded } from './parts/uploads';
 
 const UPLOADED = 'Lifting a box';
@@ -44,6 +45,7 @@ test('the admin uploads a video of two parts, and it is watched until it counts'
 
 test('WebKit plays an MP4 that takes the place of the first video', async ({ playwright }) => {
   const { who, looks } = P.OTHER_BROWSERS[2];
+  await havePerson(admin, who);
   await replaceVideo(admin, UPLOADED, 'upload.mp4');
   await enrol(admin, UPLOADED, who);
   const own = await playwright.webkit.launch();
