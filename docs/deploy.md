@@ -451,6 +451,9 @@ longer works for them, someone else may have used it: delete the account and sta
 
 An address that already has an account is refused and nothing changes.
 
+**Give learners `<web URL>/learner`.** `<web URL>` alone opens the admin sign-in for anyone who is
+signed out. Someone who is signed in goes on to the admin area or to their learning, by their role.
+
 #### Someone with an admin role
 
 This is for `admin`, `it_admin` and `auditor`. Add `--admin` after the address. The account then
