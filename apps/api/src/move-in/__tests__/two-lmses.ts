@@ -37,7 +37,7 @@ async function fillStore({ db }: OpenTestDb, id: string, store: MemoryMediaStore
 async function seedAdmin({ db }: OpenTestDb, organisationId: string): Promise<string> {
   const [admin] = await db
     .insert(users)
-    .values({ organisationId, email: EMAIL, name: 'Ada', status: 'active' })
+    .values({ organisationId, email: EMAIL, displayName: 'Ada', status: 'active' })
     .returning();
   await db.insert(roleAssignments).values({ organisationId, userId: admin.id, role: ROLE });
   return admin.id;

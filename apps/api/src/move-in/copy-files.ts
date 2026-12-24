@@ -43,7 +43,7 @@ async function flowing<T>(copy: () => Promise<T>): Promise<T> {
 }
 
 async function open(copy: FilesCopy, { of, id, path, size }: MovedFile, from = 0) {
-  const name = path ? { of, id, path } : { of, id };
+  const name = of === 'video' ? { of, id } : { of, id, path };
   const file = await copy.old.file(copy.key, name, from);
   if (file.length !== undefined && file.length !== size - from) {
     file.body.destroy();
