@@ -6,8 +6,8 @@ by team and by course. It opens for anyone whose role has the `progress.read` pe
 ## Who sees what
 
 - **With `progress.read` across the organization:** everyone's numbers, and the list of courses.
-- **With `progress.read` over some teams only:** the numbers of those teams and the teams below
-  them. The list of courses is not shown, on the page or in the file.
+- **With `progress.read` over some teams only:** the same page and file, but only about the people in
+  those teams and the teams below them. A course shows when one of them is or was enrolled in it.
 
 The API decides this. A team outside someone's reach answers 404, as a team that does not exist does.
 

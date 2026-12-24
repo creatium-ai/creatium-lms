@@ -38,8 +38,8 @@ const view = (changes: Partial<AnalyticsView> = {}): AnalyticsView => ({
   teamGone: false,
   ...changes,
 });
-const show = (changes: Partial<AnalyticsView> = {}) =>
-  renderInTheme(<AnalyticsScreen view={view(changes)} />);
+const show = (changes: Partial<AnalyticsView> = {}, everyone = true) =>
+  renderInTheme(<AnalyticsScreen view={view(changes)} everyone={everyone} />);
 const bars = () => within(screen.getByRole('list', { name: 'Courses' }));
 
 beforeEach(() => {
@@ -88,13 +88,13 @@ describe('the analytics page', () => {
     );
   });
 
-  it('shows a manager of some teams their figures and no courses', () => {
+  it('tells a manager of some teams whose numbers these are, with their courses', () => {
     const summary = aSummary({ covers: { units: [TEAM_ID] } });
-    show({ figures: { kind: 'figures', summary }, courses: null });
+    show({ figures: { kind: 'figures', summary } }, false);
     // As a fact, which a phone shows too.
     const whose = screen.getByText(/in the teams you manage/);
     expect(whose.closest('[data-fact]')).not.toBeNull();
-    expect(screen.queryByText('By course')).toBeNull();
+    expect(bars().getByRole('link')).toBeTruthy();
   });
 });
 
@@ -138,7 +138,7 @@ describe('the teams on the analytics page', () => {
     show({ teamGone: true });
     expect(screen.getByText(/That team is gone/)).toBeTruthy();
     cleanup();
-    renderInTheme(<AnalyticsScreen view={view()} exportFailed />);
+    renderInTheme(<AnalyticsScreen view={view()} everyone exportFailed />);
     expect(screen.getByText(/The file could not be made/)).toBeTruthy();
   });
 });

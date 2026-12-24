@@ -81,14 +81,14 @@ describe('the exported file', () => {
     expect(fetchLearningSummary).toHaveBeenCalledWith(`days=7&unit=${TEAM_ID}`);
   });
 
-  it('asks for no courses for a manager of some teams, and says whose numbers they are', async () => {
+  it('has the courses for a manager of some teams too, and says whose numbers they are', async () => {
     vi.mocked(loadMe).mockResolvedValue(teamManager());
     const data = aSummary({ covers: { units: [TEAM_ID] } });
     vi.mocked(fetchLearningSummary).mockResolvedValue({ ok: true, data });
     const text = await (await get()).text();
     expect(text).toContain('"Your teams"');
     expect(text).not.toContain('All teams');
-    expect(fetchReportCourses).not.toHaveBeenCalled();
+    expect(text).toContain('"Now, by course","Handling price objections"');
   });
 });
 

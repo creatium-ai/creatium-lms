@@ -63,6 +63,8 @@ function Notices({ view, exportFailed }: NoticesProps): JSX.Element | null {
 
 export interface AnalyticsScreenProps {
   view: AnalyticsView;
+  /** Whose learning this is: everyone's, or that of the teams this person manages. */
+  everyone: boolean;
   refusedSearch?: boolean;
   /** The file asked for could not be made, so the browser was sent back here. */
   exportFailed?: boolean;
@@ -71,6 +73,7 @@ export interface AnalyticsScreenProps {
 /** The analytics page: learning over a period, then how far each team and each course is. */
 export function AnalyticsScreen({
   view,
+  everyone,
   refusedSearch = false,
   exportFailed = false,
 }: AnalyticsScreenProps): JSX.Element {
@@ -81,7 +84,7 @@ export function AnalyticsScreen({
   const intro = introOf(figures);
   const notices = <Notices view={view} exportFailed={exportFailed} />;
   if (state.show !== null) {
-    return <WholeListScreen {...{ view, intro, notices, refusedSearch, nav }} {...chosen} />;
+    return <WholeListScreen {...{ view, everyone, intro, notices, refusedSearch, nav }} {...chosen} />;
   }
   return (
     <PageStack>

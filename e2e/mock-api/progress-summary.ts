@@ -7,29 +7,19 @@ import {
   type LearningDay,
   type LearningSummary,
 } from '@open-lms/contracts';
-import { completionNow, courseFailureNow } from './admin-courses.ts';
+import { completionNow, courseFailureNow, teamEnrolments } from './admin-courses.ts';
 import { failure, type Answer } from './answers.ts';
+import type { Enrolled } from './courses-data.ts';
 import { findUnit, listUnits, type Scope } from './org-tree-read.ts';
 import { treeNow } from './org-tree.ts';
-import { permissionsNow, personaFailure, send, tokenOf, whoCalls } from './people.ts';
-import { PEOPLE, UNREACHABLE, type MockPerson } from './personas.ts';
+import { personaFailure, send, tokenOf, whoCalls } from './people.ts';
+import { UNREACHABLE } from './personas.ts';
+import { progressReach } from './progress-reach.ts';
 
 const NONCE = /~.*$/;
 const DAY_MS = 86_400_000;
 const NEEDED = 'progress.read';
 const SHARES = [0.86, 0.52, 0.71, 0.64, 0.93, 0.48];
-
-/** The units this person reads progress in, or null when there are none. */
-function reachOf(token: string): Scope | null {
-  if (permissionsNow(token).includes(NEEDED)) {
-    return 'all';
-  }
-  const people: Record<string, MockPerson | undefined> = PEOPLE;
-  const units = (people[token.replace(NONCE, '')]?.unitRoles ?? [])
-    .filter((held) => held.permissions.includes(NEEDED))
-    .map((held) => held.orgUnitId);
-  return units.length > 0 ? units : null;
-}
 
 // Each unit has its own numbers, the same on every run: they come from the digits of its id.
 const seedOf = (id: string): number => Number(id.slice(-4));
@@ -58,12 +48,39 @@ const sumOf = (days: readonly Totals[]): Totals => ({
 
 type Unit = LearningSummary['unit'];
 
+/** For a manager of some units, every number is counted from the enrollments of their people. */
+const rowsFor = (token: string, scope: Scope, unit?: string): Enrolled[] | null =>
+  scope === 'all' ? null : teamEnrolments(token, unit);
+
+const standing = (rows: readonly Enrolled[]) => ({
+  enrolments: rows.length,
+  completed: rows.filter((row) => row.completedAt !== null).length,
+});
+
 /** The enrollments that stand now. */
-function completionOf(token: string, scope: Scope, unit: Unit) {
-  const everyone = scope === 'all' && unit === null;
-  const first = scope === 'all' ? '' : (scope[0] ?? '');
-  const { enrolments, completed } = everyone ? completionNow(token) : standingOf(unit?.id ?? first);
+function completionOf(token: string, rows: Enrolled[] | null, unit: Unit) {
+  const everyones = () => (unit ? standingOf(unit.id) : completionNow(token));
+  const { enrolments, completed } = rows ? standing(rows) : everyones();
   return { enrolments, completed, rate: enrolments === 0 ? null : completed / enrolments };
+}
+
+const daysSince = (at: string | null | undefined): number =>
+  at ? Math.floor((Date.now() - Date.parse(at)) / DAY_MS) : Infinity;
+
+const happenedOn = (rows: readonly Enrolled[], daysAgo: number): Totals => ({
+  enrolled: rows.filter((row) => daysSince(row.enrolledAt) === daysAgo).length,
+  completed: rows.filter((row) => daysSince(row.completedAt) === daysAgo).length,
+});
+
+function activeOf(rows: Enrolled[] | null, everyone: boolean) {
+  if (!rows) {
+    return everyone ? { last7Days: 46, last30Days: 118 } : { last7Days: 2, last30Days: 3 };
+  }
+  const within = (days: number) =>
+    new Set(
+      rows.filter((row) => daysSince(row.attempt?.lastActivityAt) < days).map((row) => row.userId),
+    ).size;
+  return { last7Days: within(7), last30Days: within(30) };
 }
 
 function coverageOf(scope: Scope, unit: Unit): LearningSummary['covers'] {
@@ -73,14 +90,14 @@ function coverageOf(scope: Scope, unit: Unit): LearningSummary['covers'] {
   return { units: scope === 'all' ? 'all' : [...scope] };
 }
 
-/** The period and the one before it, for everyone or for a few people. */
-function periodOf(days: number, everyone: boolean) {
+/** The period and the one before it, with what happened on each day. */
+function periodOf(days: number, on: (daysAgo: number) => Totals) {
   const now = Date.now();
   const moment = (daysAgo: number) => new Date(now - daysAgo * DAY_MS).toISOString();
   const each = (from: number) =>
     Array.from({ length: days }, (_, at) => from - at).map((daysAgo) => ({
       to: moment(daysAgo),
-      ...dayOf(daysAgo, everyone ? 14 : 3),
+      ...on(daysAgo),
     }));
   return {
     asOf: moment(0),
@@ -102,17 +119,18 @@ function summary(token: string, scope: Scope, url: URL): Answer {
   }
   const unit = found && { id: found.id, name: found.name };
   const everyone = scope === 'all' && unit === null;
-  const counted = periodOf(days, everyone);
+  const rows = rowsFor(token, scope, id);
+  const counted = periodOf(days, (daysAgo) =>
+    rows ? happenedOn(rows, daysAgo) : dayOf(daysAgo, everyone ? 14 : 3),
+  );
   const body: LearningSummary = {
     ...counted,
     covers: coverageOf(scope, unit),
     unit,
     figures: {
       ...sumOf(counted.daily),
-      activeLearners: everyone
-        ? { last7Days: 46, last30Days: 118 }
-        : { last7Days: 2, last30Days: 3 },
-      completion: completionOf(token, scope, unit),
+      activeLearners: activeOf(rows, everyone),
+      completion: completionOf(token, rows, unit),
     },
   };
   return { status: 200, body };
@@ -124,12 +142,16 @@ function units(token: string, scope: Scope, url: URL): Answer {
     return failure('validation_failed', [{ path: 'query.q', message: 'mock: bad query' }]);
   }
   const page = listUnits(treeNow(token), scope, query.data);
+  const countsOf = (id: string) => {
+    const rows = rowsFor(token, scope, id);
+    return rows ? standing(rows) : standingOf(id);
+  };
   return page === null
     ? failure('not_found')
     : {
         status: 200,
         body: {
-          items: page.items.map(({ id, name, path }) => ({ id, name, path, ...standingOf(id) })),
+          items: page.items.map(({ id, name, path }) => ({ id, name, path, ...countsOf(id) })),
           nextCursor: page.nextCursor,
         },
       };
@@ -144,7 +166,7 @@ function answerWith(read: Read) {
     } else if ('status' in caller) {
       send(res, personaFailure(caller));
     } else {
-      const scope = reachOf(caller.token);
+      const scope = progressReach(caller.token);
       const refused = courseFailureNow(caller.token) ?? (scope ? null : failure('forbidden'));
       send(res, refused ?? read(caller.token, scope ?? [], url));
     }

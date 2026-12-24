@@ -109,3 +109,15 @@ export const COURSES: ListWords = {
   list: 'Courses',
   search: 'Search courses by title',
 };
+
+/** The same list for a manager of some teams. */
+export const COURSES_OF_TEAMS: ListWords = {
+  ...COURSES,
+  empty: {
+    ...COURSES.empty,
+    none: {
+      ...COURSES.empty.none,
+      body: 'They show here once someone in your teams is enrolled.',
+    },
+  },
+};
