@@ -6,6 +6,7 @@ import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
+import { COURSES } from '../../../mock-api/courses-data';
 import { UNITS } from '../../../mock-api/org-tree-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
@@ -38,7 +39,11 @@ test('an admin reads the figures for a period and opens the learners of a course
   await signInAs('admin');
   await courses.open(REPORT_PATH);
   await expect(figure(page, 'Enrolled')).toContainText('on the 30 days before');
+  await expect(figure(page, 'Completion rate')).toContainText('current enrollments');
   await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
+  // One line of explanation, which a phone has no room for.
+  const whatCounts = courses.main.getByText(/^Enrolled and Completed include/);
+  await expect(whatCounts).toBeVisible({ visible: !isMobile });
 
   await test.step('it fits every size', () =>
     atEverySize(page, async () => {
@@ -134,12 +139,50 @@ test('an admin narrows the page to one team and takes its numbers along', async 
     const file = await saved;
     expect(file.suggestedFilename()).toMatch(/^learning-30-days-\d{4}-\d\d-\d\d\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
-    expect(text).toContain('"Last 30 days","Site reliability",');
+    expect(text).toContain(
+      '"Last 30 days, including enrollments removed since","Site reliability",',
+    );
     expect(text).toContain('"Now, by course",');
   });
 });
 
-test('a manager of one team sees the figures of that team, and no course list', async ({
+test('a manager of one team sees the progress of that team, and of nobody else', async ({
+  page,
+  signInAs,
+}) => {
+  test.slow();
+  const courses = new CoursesPage(page);
+  await signInAs('unit-manager');
+  await courses.open(REPORT_PATH);
+  await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
+  await expect(figure(page, 'Completion rate')).toContainText('9 of 12');
+  await expect(courses.cards).toHaveText(['Closing a sale', 'Data privacy']);
+  await expect(courses.main.getByText('3 of 4 finished')).toBeVisible();
+  await expect(courses.main.getByText('6 of 8 finished')).toBeVisible();
+  await atEverySize(page, async () => {
+    await expect(courses.cards).toHaveCount(2);
+  });
+
+  await test.step('a course opens only their people, with nothing to change', async () => {
+    await courses.course('Data privacy').click();
+    await expect(courses.heading('Data privacy')).toBeVisible();
+    await expect(courses.main.getByText('8 learners on this page')).toBeVisible();
+    await expect(courses.button(/^(Remove|Enroll)/)).toHaveCount(0);
+    await atEverySize(page, async () => {
+      await expect(courses.main.getByText('8 learners on this page')).toBeVisible();
+    });
+    await expectSound(page);
+  });
+
+  await test.step('a course nobody in the team has is not there', async () => {
+    await courses.open(`${REPORT_PATH}/${COURSES.link}?course=Handling`);
+    await expect(courses.main.getByText(/learners? on this page/)).toHaveCount(0);
+    await expect(courses.main.getByText(/Handling|Grace Mbeki/)).toHaveCount(0);
+    await expectSound(page);
+  });
+});
+
+test('a manager of one team takes only their own numbers along, and opens no other team', async ({
   page,
   signInAs,
 }) => {
@@ -149,14 +192,14 @@ test('a manager of one team sees the figures of that team, and no course list', 
   await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
   await expect(figure(page, 'Completion rate')).toContainText('enrollments');
   await expect(courses.main.getByRole('list', { name: 'Teams' })).toContainText('Engineering');
-  await expect(courses.main.getByText('By course')).toHaveCount(0);
 
   const saved = page.waitForEvent('download');
   await courses.button('Export').click();
   const text = await readFile(await (await saved).path(), 'utf8');
   expect(text).toContain('"Your teams"');
+  expect(text).toContain('"Now, by course","Data privacy",8,6,75');
   expect(text).not.toContain('Sales');
-  expect(text).not.toContain('by course');
+  expect(text).not.toContain('Handling');
 
   // A team that is not theirs, named in the address, gives nothing away.
   await courses.open(`${REPORT_PATH}?team=${UNITS.sales}`);

@@ -27,6 +27,9 @@ const progress = (attemptId: string, share: number, completedAt: string | null) 
 export const OUTLINE: MyOutline = {
   courseId: COURSE,
   title: COURSE_TITLE,
+  objectives: ['Answer a price objection', 'End with a clear next step'],
+  coverPhoto: 'team-table',
+  coverVersion: null,
   state: 'in_progress',
   completedAt: null,
   dueAt: null,

@@ -172,6 +172,17 @@ describe('GET /progress/courses/:courseId/learners for a manager over a unit', (
   );
 });
 
+describe('the progress of courses', () => {
+  it('is closed to a creator and to a person with no role', async () => {
+    for (const roles of [['author'], []]) {
+      const caller = await w.signedIn(tree.org, ...roles);
+      for (const path of ['/progress/courses', `/progress/courses/${courses.Everyone}/learners`]) {
+        expect((await get(path, {}, caller)).status).toBe(403);
+      }
+    }
+  });
+});
+
 describe('GET /progress/people/:id/courses', () => {
   const coursesOf = (name: string, query: Record<string, string> = {}, caller = manager) =>
     get(`/progress/people/${people[name]}/courses`, query, caller);
@@ -183,7 +194,13 @@ describe('GET /progress/people/:id/courses', () => {
     expect(res.status).toBe(200);
     expect(PersonCourseList.parse(res.body).items).toEqual([
       expect.objectContaining({
-        course: { id: courses.Everyone, title: 'Everyone', published: true },
+        course: {
+          id: courses.Everyone,
+          title: 'Everyone',
+          published: true,
+          coverPhoto: null,
+          coverVersion: null,
+        },
         completedAt: DONE.toISOString(),
         removedAt: null,
         attempt: null,

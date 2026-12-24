@@ -6,7 +6,7 @@ import { ActivityChart } from './ActivityChart';
 import { ANALYTICS_PATH, type PeriodDays } from './address';
 import { ProblemCard } from '../../../_list/ProblemCard';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { FIGURES } from './copy';
+import { FIGURES, WHAT_COUNTS } from './copy';
 import type { FiguresView } from './load';
 import { figuresOf } from './numbers';
 import * as S from './figure-styles';
@@ -40,6 +40,7 @@ export function FiguresRow({ view, days, busy }: FiguresRowProps): JSX.Element {
           </Tooltip>
         ))}
       </S.Figures>
+      <S.WhatCounts>{WHAT_COUNTS}</S.WhatCounts>
       <ActivityChart daily={view.summary.daily} busy={busy} />
     </S.Learning>
   );

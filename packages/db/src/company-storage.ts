@@ -25,7 +25,12 @@ interface Document {
   documentId: string;
 }
 
-type Replacing = keyof typeof pictures | Document;
+/** The uploaded picture of one course. */
+interface CoursePicture {
+  courseId: string;
+}
+
+type Replacing = keyof typeof pictures | Document | CoursePicture;
 
 /**
  * Select alongside organisations. Each version of a package keeps its files. An open video
@@ -44,6 +49,7 @@ export const companyStorageBytes = sql<number>`(
   + coalesce(${pictures.signIn}, 0)
   + coalesce(${pictures.adminHome}, 0)
   + coalesce(${pictures.coach}, 0)
+  + coalesce((select sum(octet_length(bytes)) from course_pictures where organisation_id = organisations.id), 0)
   + coalesce((select sum(octet_length(d.content)) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id
     and (d.registration_id is null or d.document_id <> ${LAUNCH_DATA})), 0)
@@ -55,6 +61,10 @@ function replacedBytes(file: Replacing | undefined) {
   }
   if (typeof file === 'string') {
     return pictures[file];
+  }
+  if ('courseId' in file) {
+    return sql`(select octet_length(bytes) from course_pictures
+      where organisation_id = organisations.id and course_id = ${file.courseId})`;
   }
   return sql`(select octet_length(d.content) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id

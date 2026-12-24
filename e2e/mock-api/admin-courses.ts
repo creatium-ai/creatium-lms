@@ -3,11 +3,14 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
+  BrandPicture,
   Course,
+  CourseCover,
   DueDate,
   Enrolment,
   EnrolmentRule,
   Permission,
+  PictureBody,
   Person,
   ReportCourse,
 } from '@open-lms/contracts';
@@ -37,13 +40,14 @@ import {
   type Enrolled,
 } from './courses-data.ts';
 import { dueProblem, ownDueOf } from './due-body.ts';
-import { hasUnitNow } from './org-tree.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { readUploadsWith } from './library.ts';
-import { countUses } from './org-tree.ts';
+import { findUnit } from './org-tree-read.ts';
+import { countUses, treeNow } from './org-tree.ts';
 import { FIXTURES } from './people-data.ts';
 import {
   peopleNow,
+  peopleOfUnits,
   permissionsNow,
   personaFailure,
   readJson,
@@ -52,6 +56,8 @@ import {
   whoCalls,
 } from './people.ts';
 import { UNREACHABLE } from './personas.ts';
+import { progressReach } from './progress-reach.ts';
+import { teamClasses } from './team-classes.ts';
 
 /** What a test can make the course routes do for one token (see helpers/courses-api.ts). */
 export type CoursesControl =
@@ -61,6 +67,8 @@ export type CoursesControl =
   | { op: 'add_module'; id: string; title: string }
   | { op: 'file' };
 
+type CoursePicture = BrandPicture;
+
 interface State {
   courses: Course[];
   enrolments: Enrolled[];
@@ -68,11 +76,15 @@ interface State {
   /** See RuleBook. */
   byRule: Set<string>;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
+  /** The uploaded pictures, by course. */
+  pictures: Map<string, CoursePicture>;
   /** Every request served, as "METHOD path?query". */
   log: string[];
 }
 interface Call {
   token: string;
+  /** The ids of the people a manager of some units sees; null for a caller who sees everyone. */
+  mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
   body: Partial<Course> & { due?: DueDate };
@@ -81,6 +93,8 @@ interface Route {
   method: string;
   pattern: RegExp;
   access: Permission;
+  /** A role over a unit opens it too, for the people of that unit and below. */
+  overUnits?: true;
   run: (call: Call, parts: string[]) => Answer;
 }
 
@@ -121,6 +135,7 @@ function seedEnrolments(token: string): Enrolled[] {
       return STAGES[index % STAGES.length]?.(row) ?? row;
     }),
     ...smallClasses(crowd),
+    ...teamClasses(token),
   ];
 }
 
@@ -135,6 +150,7 @@ function stateFor(token: string): State {
     rules: [],
     byRule: new Set(),
     failure: null,
+    pictures: new Map(),
     log: [],
   };
   states.set(token, fresh);
@@ -204,11 +220,44 @@ readUploadsWith((token) =>
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
   state.enrolments.some((row) => row.courseId === id && row.attempt !== null);
 
+/** A chosen photo or address takes the place of any other picture, as in the real API. */
+function onePicture({ thumbnailUrl, coverPhoto }: Partial<Course>): Partial<Course> {
+  const none = { thumbnailUrl: null, coverPhoto: null, coverVersion: null };
+  if (coverPhoto) {
+    return { ...none, coverPhoto };
+  }
+  return thumbnailUrl ? { ...none, thumbnailUrl } : {};
+}
+
+export const coverOf = ({ coverPhoto, coverVersion }: Course): CourseCover => ({
+  coverPhoto,
+  coverVersion,
+});
+
+function readPicture({ state }: Call, { id, coverVersion }: Course): Answer {
+  const picture = state.pictures.get(id);
+  return picture && coverVersion !== null ? ok(picture) : failure('not_found');
+}
+
+function savePicture({ token, state, body }: Call, course: Course): Answer {
+  const { contentType, data } = body as unknown as PictureBody;
+  const version = randomUUID();
+  state.pictures.set(course.id, { version, contentType, data });
+  const cover = { thumbnailUrl: null, coverPhoto: null, coverVersion: version };
+  return ok(counted(token, Object.assign(course, cover)));
+}
+
 function change(call: Call, course: Course): Answer {
   const { body } = call;
   const content =
     body.content === undefined ? course.content : stored(body.content, course.content);
-  const next = { ...course, ...body, content, updatedAt: new Date().toISOString() };
+  const next = {
+    ...course,
+    ...body,
+    ...onePicture(body),
+    content,
+    updatedAt: new Date().toISOString(),
+  };
   const kindFixed = isStarted(call, course) && next.content?.kind !== course.content?.kind;
   if (kindFixed || (course.published && !canOpen(call.token, next))) {
     return failure('conflict');
@@ -286,15 +335,32 @@ function create({ state, body }: Call): Answer {
     id: randomUUID(),
     title: body.title ?? '',
     description: body.description ?? null,
+    objectives: body.objectives ?? [],
     category: body.category ?? null,
     published: false,
     content: stored(body.content),
     thumbnailUrl: body.thumbnailUrl ?? null,
+    coverPhoto: body.coverPhoto ?? null,
+    coverVersion: null,
     createdAt: now,
     updatedAt: now,
   };
   state.courses.push(course);
   return ok(course, CREATED);
+}
+
+const SAMPLE_TITLE = 'A short welcome';
+
+/** One sample course, however often it is asked for. */
+function addSample(call: Call): Answer {
+  const known = call.state.courses.find(({ title }) => title === SAMPLE_TITLE);
+  if (known) {
+    return ok(counted(call.token, known));
+  }
+  const url = 'http://localhost/entry/sample.html';
+  const content = { kind: 'link', url, completionRule: 'on_open' } as const;
+  const made = create({ ...call, body: { title: SAMPLE_TITLE, content } });
+  return ok({ ...Object.assign(made.body as Course, { published: true }) });
 }
 
 const SECTION = 4;
@@ -338,22 +404,63 @@ function coursesOf(call: Call, personId: string | undefined) {
       const course = call.state.courses.find(({ id }) => id === courseId);
       return course === undefined
         ? []
-        : [{ ...row, course: { id: course.id, title: course.title, published: course.published } }];
+        : [
+            {
+              ...row,
+              course: {
+                id: course.id,
+                title: course.title,
+                published: course.published,
+                ...coverOf(course),
+              },
+            },
+          ];
     });
 }
 
+const idsOf = (people: readonly Person[] | null): ReadonlySet<string> | null =>
+  people && new Set(people.map((person) => person.id));
+
+/** The enrollments the caller may read about. */
+const seen = ({ mine, state }: Call): Enrolled[] =>
+  state.enrolments.filter((row) => mine === null || mine.has(row.userId));
+
+/** The courses the caller may report on: all, or those their people are or were enrolled in. */
+const reportable = (call: Call): Course[] =>
+  found(call).filter(
+    ({ id }) => call.mine === null || seen(call).some((row) => row.courseId === id),
+  );
+
+const seesUnit = ({ token }: Call, unit: string | null): boolean =>
+  unit === null || findUnit(treeNow(token), progressReach(token) ?? [], unit) !== null;
+
+function learnersOf(call: Call, course: Course): Answer {
+  const rows = seen(call).filter((row) => row.courseId === course.id);
+  return call.mine !== null && rows.length === 0
+    ? failure('not_found')
+    : pageOf(
+        rows.map((row) => shown(call, row)).map(({ courseId: _courseId, ...row }) => row),
+        call.query,
+      );
+}
+
 /** A course as the report lists it: who is enrolled now, without deactivated people. */
-function reported({ token, state, query }: Call, { id, title, published }: Course): ReportCourse {
+function reported(call: Call, course: Course): ReportCourse {
+  const { token, query } = call;
+  const { id, title, published } = course;
   const people = peopleNow(token);
   const isGone = (userId: string) =>
     people.some((person) => person.id === userId && person.status === 'deactivated');
-  const rows = state.enrolments.filter(
+  const rows = seen(call).filter(
     (row) => row.courseId === id && row.removedAt === null && !isGone(row.userId),
   );
-  // Which people are in a unit is not kept here: one unit has every third of them.
-  const here = query.has('unit') ? rows.filter((_, at) => at % 3 === 0) : rows;
+  // Everyone's people are in no unit here, so one unit has every third of them. A manager's are.
+  const unit = query.get('unit');
+  const asked = call.mine && unit !== null ? idsOf(peopleOfUnits(token, unit)) : null;
+  const inUnit = ({ userId }: Enrolled, at: number) => (asked ? asked.has(userId) : at % 3 === 0);
+  const here = unit === null ? rows : rows.filter(inUnit);
   const completed = here.filter((row) => row.completedAt !== null).length;
-  return { id, title, published, learners: here.length, completed };
+  return { id, title, published, ...coverOf(course), learners: here.length, completed };
 }
 
 const ROUTES: readonly Route[] = [
@@ -368,6 +475,7 @@ const ROUTES: readonly Route[] = [
       ),
   },
   { method: 'POST', pattern: at('/courses'), access: MANAGE, run: create },
+  { method: 'POST', pattern: at('/courses/sample'), access: MANAGE, run: addSample },
   { method: 'GET', pattern: at('/course-categories'), access: MANAGE, run: byCategory },
   {
     method: 'GET',
@@ -380,6 +488,18 @@ const ROUTES: readonly Route[] = [
     pattern: at(ONE),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => change(call, course)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}\\/picture`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => readPicture(call, course)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}\\/picture`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => savePicture(call, course)),
   },
   {
     method: 'GET',
@@ -470,15 +590,14 @@ const ROUTES: readonly Route[] = [
     method: 'GET',
     pattern: at('/progress/courses'),
     access: REPORT,
-    run: (call) => {
-      const unit = call.query.get('unit');
-      return unit !== null && !hasUnitNow(call.token, unit)
-        ? failure('not_found')
-        : pageOf(
-            found(call).map((course) => reported(call, course)),
+    overUnits: true,
+    run: (call) =>
+      seesUnit(call, call.query.get('unit'))
+        ? pageOf(
+            reportable(call).map((course) => reported(call, course)),
             call.query,
-          );
-    },
+          )
+        : failure('not_found'),
   },
   {
     method: 'GET',
@@ -490,16 +609,8 @@ const ROUTES: readonly Route[] = [
     method: 'GET',
     pattern: at(`\\/progress${ONE}\\/learners`),
     access: REPORT,
-    run: (call, [id]) =>
-      withCourse(call, id, () =>
-        pageOf(
-          call.state.enrolments
-            .filter((row) => row.courseId === id)
-            .map((row) => shown(call, row))
-            .map(({ courseId: _courseId, ...row }) => row),
-          call.query,
-        ),
-      ),
+    overUnits: true,
+    run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course)),
   },
 ];
 
@@ -508,10 +619,16 @@ const FAILED: Record<'broken' | 'forbidden', SentCode> = {
   forbidden: 'forbidden',
 };
 
+/** The enrollments of the people in a manager's units, or in one of them. None is removed. */
+export function teamEnrolments(token: string, unit?: string): Enrolled[] {
+  const mine = idsOf(peopleOfUnits(token, unit));
+  return stateFor(token).enrolments.filter((row) => mine?.has(row.userId));
+}
+
 /** Enrolments that stand in published courses, and how many are completed, as the overview says. */
 export function completionNow(token: string): { enrolments: number; completed: number } {
   const state = stateFor(token);
-  const call: Call = { token, state, query: new URLSearchParams(), body: {} };
+  const call: Call = { token, mine: null, state, query: new URLSearchParams(), body: {} };
   const rows = state.courses
     .filter((course) => course.published)
     .map((course) => reported(call, course));
@@ -523,6 +640,15 @@ export function completionNow(token: string): { enrolments: number; completed: n
 export function courseFailureNow(token: string): Answer | null {
   const mode = stateFor(token).failure;
   return mode === null || mode === 'down' ? null : failure(FAILED[mode]);
+}
+
+/** Whose rows a caller gets from a route: everyone's, those of their units, or null for none. */
+function reachOf(token: string, { access, overUnits }: Route): Pick<Call, 'mine'> | null {
+  if (permissionsNow(token).includes(access)) {
+    return { mine: null };
+  }
+  const mine = overUnits ? idsOf(peopleOfUnits(token)) : null;
+  return mine && { mine };
 }
 
 async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
@@ -539,11 +665,12 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   for (const route of ROUTES) {
     const parts = route.method === req.method ? route.pattern.exec(url.pathname) : null;
     if (parts) {
-      if (!permissionsNow(token).includes(route.access)) {
+      const reach = reachOf(token, route);
+      if (reach === null) {
         return failure('forbidden');
       }
       const body = (await readJson(req)) as Partial<Course>;
-      return route.run({ token, state, query: url.searchParams, body }, parts.slice(1));
+      return route.run({ token, ...reach, state, query: url.searchParams, body }, parts.slice(1));
     }
   }
   return failure('not_found');

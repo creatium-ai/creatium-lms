@@ -17,8 +17,6 @@ export const NEW_COPY = {
   detailsLead: 'You can change all of this later.',
   contentLead: 'Drag to change the order.',
   untitled: 'Untitled course',
-  coverTitle: 'Cover picture',
-  coverLead: 'Picked to go with the name.',
   cancel: 'Cancel',
   back: 'Back',
   toContent: 'Next: add content',
@@ -39,6 +37,7 @@ export const NEW_COPY = {
   halfSaved: 'This course is in your list as a draft. Saving again goes on with that one.',
   viewCourses: 'View courses',
   restored: 'Your unfinished course is back as you left it.',
+  pictureLost: 'The picture you uploaded could not be kept. Upload it again under Details.',
   startAgain: 'Start again',
   openCourses: 'Open your courses in a new tab',
   needsContent: 'Add a lesson before you publish. You can save the course as a draft now.',
@@ -60,6 +59,8 @@ function contentFailed(failed: NotSaved): string {
       return 'The course is saved as a draft, but not what is in it: you can no longer change courses. Your roles may have changed.';
     case 'not_in_library':
       return `The course is saved as a draft, but not what is in it. ${notInLibrary(failed.problem.title)} Go back, take it out, then try again.`;
+    case 'no_picture':
+      return `The course is saved as a draft, but not its picture. ${failed.problem.why ?? 'Try again, or choose another picture under Details.'}`;
     default:
       return isLost(failed)
         ? 'The course is saved as a draft, but maybe not what is in it. Try again: it goes on with the same course, and adds nothing twice.'

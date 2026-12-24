@@ -1,5 +1,5 @@
-// A placeholder until the branding module supplies the organisation's own name.
-export const PRODUCT_NAME = 'Open LMS';
+/** What an install is called until it has a name of its own (`LMS_NAME`). */
+export const PRODUCT_NAME = 'Your LMS';
 export const ADMIN_TITLE = `${PRODUCT_NAME} admin`;
 /** The phone bar's words on a page no menu entry owns. */
 export const ADMIN_BAR_NAME = 'Admin';

@@ -28,8 +28,8 @@ describe('LMS_NAME', () => {
     expect(connectorName({ LMS_NAME: 'Helms' })).toBe('Helms LMS');
   });
 
-  it.each([undefined, '', '  '])('is Open LMS for %j', (value) => {
-    expect(connectorName({ LMS_NAME: value })).toBe('Open LMS');
+  it.each([undefined, '', '  '])('is Your LMS for %j', (value) => {
+    expect(connectorName({ LMS_NAME: value })).toBe('Your LMS');
   });
 });
 

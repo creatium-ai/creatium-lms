@@ -32,6 +32,6 @@ test.describe('the roles screen before any team exists', () => {
 
     await toTeams.click();
     await expect(page).toHaveURL(/\/admin\/organisation$/);
-    await expect(page.getByRole('main').getByText('No divisions or teams yet')).toBeVisible();
+    await expect(page.getByRole('main').getByText('No teams yet')).toBeVisible();
   });
 });

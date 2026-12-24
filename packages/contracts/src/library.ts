@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ContentUrl, CourseContent, CourseContentInput } from './courses/content.js';
 import { CourseListQuery, Title } from './courses/course.js';
+import { CourseCover } from './courses/cover.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
@@ -89,6 +90,8 @@ export const LibraryItem = z.object({
    * not here, and cannot be added to another course yet.
    */
   courseId: z.guid().optional(),
+  /** The picture chosen for that course. Set with `courseId`. */
+  ...CourseCover.partial().shape,
   /** Set while it is put away: the list leaves it out, and courses that have it keep it. */
   archivedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),

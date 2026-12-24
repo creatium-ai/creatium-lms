@@ -5,7 +5,7 @@ import { constraintOf, openTestDb, seedOrganisation, type OpenTestDb } from './t
 import * as change from '../people/change.js';
 import { type PeopleActor } from '../people/types.js';
 import { organisationSetups, organisations, roleAssignments } from '../schema.js';
-import { completeSetup, getSetup } from '../index.js';
+import { completeSetup, getSetup, type SetupRecord } from '../index.js';
 
 const access = { ...policy('roles'), mayAct: (roles: string[]) => roles.includes('it_admin') };
 const choices = { signIn: 'password', people: 'first-sign-in', content: 'empty' } as const;
@@ -67,6 +67,7 @@ describe('completing setup', () => {
     expect(results[1 - winner]).toBe('conflict');
     expect(results[winner]).toEqual({
       ...[first, second][winner],
+      slug: null,
       completedAt: expect.any(Date),
       version: 1,
     });
@@ -79,12 +80,49 @@ describe('completing setup', () => {
     await t.db.insert(organisationSetups).values({ organisationId: org, completedAt });
     const [row] = await t.db.select().from(organisations).where(eq(organisations.id, org));
     const name = row.name;
-    expect(await read()).toEqual({ name, choices: null, completedAt, version: 1 });
+    expect(await read()).toEqual({ name, slug: null, choices: null, completedAt, version: 1 });
     await save({ name, choices, version: 1 });
-    expect(await read()).toEqual({ name, choices, completedAt, version: 2 });
+    expect(await read()).toEqual({ name, slug: null, choices, completedAt, version: 2 });
     expect(await auditAbout(t.db, org)).toMatchObject([
       { details: { changed: ['signIn', 'people', 'content'] } },
     ]);
+  });
+
+  it('finishes without answers, even when nothing changed, and only once', async () => {
+    const { name } = await read();
+    const saved = await save({ name, version: 0 });
+    expect(saved).toEqual({
+      name,
+      slug: null,
+      choices: null,
+      completedAt: expect.any(Date),
+      version: 1,
+    });
+    expect(await save({ name, version: 1 })).toEqual(saved);
+    expect(await read()).toEqual(saved);
+    expect(await auditAbout(t.db, org)).toMatchObject([
+      { action: 'organisation.setup_completed', details: { changed: [] } },
+    ]);
+  });
+
+  it('keeps old answers when none are sent, and records a later rename as one', async () => {
+    const { completedAt } = (await save(first)) as SetupRecord;
+    const renamed = { name: 'West', slug: null, choices, completedAt, version: 2 };
+    expect(await save({ name: 'West', version: 1 })).toEqual(renamed);
+    expect(await read()).toEqual(renamed);
+    expect((await auditAbout(t.db, org)).map(({ action }) => action).sort()).toEqual([
+      'organisation.renamed',
+      'organisation.setup_completed',
+    ]);
+    expect(await save({ name: 'Old', version: 1 })).toBe('conflict');
+  });
+
+  it('can rename without finishing', async () => {
+    const renamed = { name: 'West', slug: null, choices: null, completedAt: null, version: 0 };
+    expect(await save({ name: 'West', finish: false, version: 0 })).toEqual(renamed);
+    expect(await save({ name: 'West', finish: false, version: 0 })).toEqual(renamed);
+    expect(await read()).toEqual(renamed);
+    expect(await auditAbout(t.db, org)).toMatchObject([{ action: 'organisation.renamed' }]);
   });
 
   it('rolls back the name and setup row when the audit insert fails', async () => {

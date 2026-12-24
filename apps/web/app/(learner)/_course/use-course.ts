@@ -7,7 +7,9 @@ import { launch, readCourse, type ClientResult } from '../_client/learner-api';
 import { useLive, type Midway, type Refusal } from './use-live';
 
 /** What a player plays: a whole course, or one item of a course made of several. */
-export type Playable = Pick<MyCourse, 'state' | 'available' | 'completedAt' | 'course' | 'attempt'>;
+export type Playable = Pick<MyCourse, 'state' | 'available' | 'completedAt' | 'attempt'> & {
+  course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'>;
+};
 
 /** How far, 0 to 1. Something completed at a part of it, such as half a video, is all done. */
 export const shareOf = ({ state, attempt }: Pick<Playable, 'state' | 'attempt'>): number =>

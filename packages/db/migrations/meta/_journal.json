@@ -337,6 +337,20 @@
       "when": 1798104301383,
       "tag": "0047_learner_theme",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798109736092,
+      "tag": "0048_course_objectives",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798109748343,
+      "tag": "0049_course_cover",
+      "breakpoints": true
     }
   ]
 }

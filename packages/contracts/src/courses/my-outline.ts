@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AttemptProgress, ItemCounts, LaunchResponse, LearnerCompletion } from './attempt.js';
 import { CourseKind } from './content.js';
+import { CourseCover } from './cover.js';
 
 export const LearnerState = z.enum(['not_started', 'in_progress', 'completed']);
 export type LearnerState = z.infer<typeof LearnerState>;
@@ -37,6 +38,9 @@ export type MyModule = z.infer<typeof MyModule>;
 export const MyOutline = z.object({
   courseId: z.guid(),
   title: z.string(),
+  /** What people learn in the course, a short line each. Empty when the author gave none. */
+  objectives: z.array(z.string()),
+  ...CourseCover.shape,
   state: LearnerState,
   /** Kept from the first time every item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),

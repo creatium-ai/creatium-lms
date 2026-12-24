@@ -43,8 +43,12 @@ function open(parts: Omit<SignInView, 'ways'>) {
     </ShellMenuProvider>,
   );
 }
+const ADD = 'Add Google, Microsoft or Okta';
 const cardNames = () =>
-  screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+  screen.getAllByRole('region').map((region) => {
+    const heading = document.getElementById(region.getAttribute('aria-labelledby') ?? '');
+    return heading?.textContent;
+  });
 
 afterEach(cleanup);
 
@@ -56,19 +60,22 @@ describe('the sign-in settings screen', () => {
     expect(selected.map((item) => item.textContent)).toEqual(['Sign-in']);
   });
 
-  it('draws the three cards for a person who may use them all', () => {
+  it('draws the ways to sign in, then a closed row for each thing to set up', () => {
     open({ mappings: MAPPINGS, sync: SYNC });
-    expect(cardNames()).toEqual(['Ways to sign in', 'Groups to roles', 'Account sync (SCIM)']);
-    expect(screen.getAllByRole('region')).toHaveLength(3);
+    expect(cardNames()).toEqual(['Ways to sign in', 'Roles from groups', 'Account sync', ADD]);
+    for (const row of screen.getAllByRole('button', { expanded: false })) {
+      expect(document.getElementById(row.getAttribute('aria-controls') ?? '')?.hidden).toBe(true);
+    }
+    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(3);
   });
 
   it('leaves out the groups for a person who may not manage roles', () => {
     open({ mappings: null, sync: SYNC });
-    expect(cardNames()).toEqual(['Ways to sign in', 'Account sync (SCIM)']);
+    expect(cardNames()).toEqual(['Ways to sign in', 'Account sync', ADD]);
   });
 
   it('leaves out account sync for a person who may not manage the platform', () => {
     open({ mappings: MAPPINGS, sync: null });
-    expect(cardNames()).toEqual(['Ways to sign in', 'Groups to roles']);
+    expect(cardNames()).toEqual(['Ways to sign in', 'Roles from groups', ADD]);
   });
 });

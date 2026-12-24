@@ -51,7 +51,7 @@ function Choice(props: { course: CourseCard; isActive: boolean; onPick: () => vo
         aria-current={isActive || undefined}
         onClick={onPick}
       >
-        <Cover title={course.title} />
+        <Cover title={course.title} picture={course.cover} />
         <span>
           <b>{course.title}</b>
           <small>{courseWords(course)}</small>

@@ -53,6 +53,6 @@ describe('the page sign-in comes back to after the one-time code step', () => {
 
   it('names the state in the browser tab', async () => {
     answer(HELD_BACK);
-    expect((await generateMetadata()).title).toBe(`${NEEDS_CODE} · Open LMS admin`);
+    expect((await generateMetadata()).title).toBe(`${NEEDS_CODE} · Your LMS admin`);
   });
 });

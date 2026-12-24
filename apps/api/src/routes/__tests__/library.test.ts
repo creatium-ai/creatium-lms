@@ -126,7 +126,11 @@ describe('GET /library-items', () => {
   );
 
   it('has the uploaded videos too, each with the course it is', async () => {
-    const id = await seedCourse(w.db, w.org, { title: 'Filmed here', published: false });
+    const id = await seedCourse(w.db, w.org, {
+      title: 'Filmed here',
+      published: false,
+      coverPhoto: 'team-table',
+    });
     const file = await seedCourseFile(w.db, w.org, id);
     await seedCourseFile(w.db, w.otherOrg, await seedCourse(w.db, w.otherOrg, { title: 'Filmed' }));
     await add({ title: 'Filmed elsewhere', content: VIDEO });
@@ -139,6 +143,8 @@ describe('GET /library-items', () => {
     expect(total).toBe(2);
     expect(items[1]).toMatchObject({
       id,
+      coverPhoto: 'team-table',
+      coverVersion: null,
       usedInCourses: 0,
       archivedAt: null,
       content: { kind: 'video', url: null, file: { videoId: file.id } },

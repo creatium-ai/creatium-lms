@@ -1,0 +1,70 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { loadSampleCourses } from '../settings.js';
+
+const LESSON = { type: 'video', title: 'The alarm', url: 'https://example.org/alarm' };
+const COURSE = { title: 'Fire safety', modules: [{ title: 'Lessons', items: [LESSON] }] };
+let folder: string;
+
+beforeAll(async () => {
+  folder = await mkdtemp(join(tmpdir(), 'sample-courses-'));
+});
+afterAll(() => rm(folder, { recursive: true }));
+
+async function load(text: string) {
+  const file = join(folder, `${crypto.randomUUID()}.json`);
+  await writeFile(file, text);
+  const log = vi.fn();
+  const courses = await loadSampleCourses({ LMS_SAMPLE_COURSE_FILE: file }, log);
+  return { courses, said: log.mock.calls.map(([line]) => line.msg as string) };
+}
+
+const withItem = (change: object) =>
+  JSON.stringify({
+    courses: [{ ...COURSE, modules: [{ title: 'Lessons', items: [{ ...LESSON, ...change }] }] }],
+  });
+
+it('is off without a file, and says nothing', async () => {
+  const log = vi.fn();
+  expect(await loadSampleCourses({ LMS_SAMPLE_COURSE_FILE: ' ' }, log)).toBeUndefined();
+  expect(log).not.toHaveBeenCalled();
+});
+
+it('reads the courses in order, and keeps the type and the objectives', async () => {
+  const courses = [
+    { ...COURSE, objectives: ['Find the nearest exit'] },
+    { ...COURSE, title: 'B' },
+  ];
+  const read = await load(JSON.stringify({ courses }));
+  expect(read.said).toEqual([]);
+  expect(read.courses).toMatchObject([
+    { title: 'Fire safety', description: null, category: null, objectives: courses[0].objectives },
+    { title: 'B', objectives: [], modules: [{ items: [{ type: 'video', description: null }] }] },
+  ]);
+});
+
+it.each([
+  ['not JSON', '{', /not valid JSON/],
+  ['no course', '{"courses":[]}', /courses/],
+  ['http', withItem({ url: 'http://example.org/a' }), /modules\.0\.items\.0\.url: Give an https/],
+  ['no title', withItem({ title: '' }), /items\.0\.title/],
+  ['another type', withItem({ type: 'quiz' }), /items\.0\.type/],
+  ['another field', withItem({ secret: 'x' }), /not known/],
+  ['the same title twice', JSON.stringify({ courses: [COURSE, COURSE] }), /same title/],
+])('refuses a file with %s, and says where', async (_what, text, words) => {
+  const { courses, said } = await load(text);
+  expect(courses).toBeUndefined();
+  expect(said).toHaveLength(1);
+  expect(said[0]).toMatch(words);
+  expect(said[0]).toMatch(/^LMS_SAMPLE_COURSE_FILE/);
+  expect(said[0]).not.toContain('example.org');
+});
+
+it('says so when the file is not there', async () => {
+  const log = vi.fn();
+  const env = { LMS_SAMPLE_COURSE_FILE: join(folder, 'missing.json') };
+  expect(await loadSampleCourses(env, log)).toBeUndefined();
+  expect(log.mock.calls[0][0].msg).toMatch(/cannot be read/);
+});

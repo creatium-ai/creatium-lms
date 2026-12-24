@@ -16,12 +16,18 @@ export interface LibraryCard {
   usedInCourses: number;
   /** The course an uploaded video is the whole of: the card opens it. */
   courseId?: string;
+  /** The picture chosen for that course. */
+  coverPhoto?: string | null;
+  coverVersion?: string | null;
 }
 
 export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
   /** How many items fit the search and the type, over all pages. */
   total: number;
 };
+
+const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
+  courseId ? { courseId, coverPhoto, coverVersion } : {};
 
 export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   id: item.id,
@@ -30,7 +36,7 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   kind: item.content.kind,
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
-  ...(item.courseId ? { courseId: item.courseId } : {}),
+  ...courseOf(item),
 });
 
 /** The items for the state in the address, or the reason there are none. */

@@ -39,7 +39,7 @@
     "@types/supertest": "^6.0.2",
     "@types/yauzl": "^3.4.0",
     "ajv": "^8.20.0",
-    "smtp-server": "^3.23.0",
+    "smtp-server": "^3.23.1",
     "supertest": "^7.0.0",
     "tsx": "^4.19.2"
   }

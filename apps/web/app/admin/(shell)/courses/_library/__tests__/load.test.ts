@@ -36,13 +36,19 @@ describe('loading the library', () => {
     });
   });
 
-  it('keeps which course an uploaded video is', async () => {
-    const upload = aLibraryItem({ courseId: UPLOAD_COURSE_ID });
+  it('keeps which course an uploaded video is, and its picture', async () => {
+    const upload = aLibraryItem({
+      courseId: UPLOAD_COURSE_ID,
+      coverPhoto: 'team-table',
+      coverVersion: null,
+    });
     vi.mocked(fetchLibrary).mockResolvedValue({
       ok: true,
       data: { ...page.data, items: [upload] },
     });
-    expect(await loadLibrary(FIRST)).toMatchObject({ rows: [{ courseId: UPLOAD_COURSE_ID }] });
+    expect(await loadLibrary(FIRST)).toMatchObject({
+      rows: [{ courseId: UPLOAD_COURSE_ID, coverPhoto: 'team-table', coverVersion: null }],
+    });
   });
 
   it('starts again from the first page when only the page link went stale', async () => {

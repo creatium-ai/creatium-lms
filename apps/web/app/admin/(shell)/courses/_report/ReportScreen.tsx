@@ -3,7 +3,12 @@
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { PageStack, ShellLink } from '../../../_ui/parts';
-import { PROGRESS_INTRO_ONE, REPORT_TITLE, THIS_COURSE } from '../_copy/courses';
+import {
+  PROGRESS_INTRO_ONE,
+  PROGRESS_INTRO_TEAMS,
+  REPORT_TITLE,
+  THIS_COURSE,
+} from '../_copy/courses';
 import type { Abilities } from '../_course/abilities';
 import { MissingCourse } from '../_course/CourseScreen';
 import { Wrap } from '../_course/styles';
@@ -16,10 +21,12 @@ export interface ReportScreenProps {
   /** Null for an address that is not a course's. */
   report: { id: string; title: string | null; view: LearnersView } | null;
   abilities: Abilities;
+  /** False for a manager of some teams, whom the API gives only their own people. */
+  everyone: boolean;
 }
 
-/** One course's progress report: everyone in it, removed people included. */
-export function ReportScreen({ report, abilities }: ReportScreenProps): JSX.Element {
+/** One course's progress report: everyone the viewer may see in it, removed people included. */
+export function ReportScreen({ report, abilities, everyone }: ReportScreenProps): JSX.Element {
   if (report === null || report.view.kind === 'missing') {
     return <MissingCourse back={PROGRESS_PATH} />;
   }
@@ -32,7 +39,7 @@ export function ReportScreen({ report, abilities }: ReportScreenProps): JSX.Elem
     <PageStack>
       <PageHeader
         title={<Wrap>{title}</Wrap>}
-        description={PROGRESS_INTRO_ONE}
+        description={everyone ? PROGRESS_INTRO_ONE : PROGRESS_INTRO_TEAMS}
         breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
       />
       <LearnersSection
@@ -40,6 +47,7 @@ export function ReportScreen({ report, abilities }: ReportScreenProps): JSX.Elem
         view={view}
         base={base}
         abilities={abilities}
+        everyone={everyone}
       />
     </PageStack>
   );

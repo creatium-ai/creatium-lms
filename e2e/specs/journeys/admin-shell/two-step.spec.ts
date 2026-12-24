@@ -48,7 +48,7 @@ test('asked for no code on that try, they read why and who can help, and are not
   expect(response?.request().redirectedFrom()).toBeNull();
   await expect(page).toHaveURL(new RegExp(`${RETURN_PAGE}$`));
   await expect(shell.heading(NEEDS_CODE)).toBeVisible();
-  await expect(page).toHaveTitle(`${NEEDS_CODE} · Open LMS admin`);
+  await expect(page).toHaveTitle(`${NEEDS_CODE} · Your LMS admin`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'Go to my learning' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();

@@ -11,6 +11,6 @@ const css = readFileSync(
 test('the sign-in card keeps its column at every window width, not only on wide screens', () => {
   const [, rules] = css.match(/^\.pf-v5-c-login__container \{([^}]*)\}/m);
   assert.match(rules, /^\s*display: grid;$/m);
-  assert.match(rules, /^\s*justify-content: center;$/m);
-  assert.match(rules, /^\s*grid-template-columns: minmax\(0, 28rem\);$/m);
+  assert.match(rules, /^\s*grid-template-columns: minmax\(0, 1fr\);$/m);
+  assert.match(rules, /^\s*max-width: 480px;$/m);
 });

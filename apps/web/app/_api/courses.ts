@@ -48,6 +48,10 @@ export const createCourse = (
 ): Promise<ApiResult<Course>> =>
   callAdminApi({ method: 'POST', path: COURSES, body, shape: Course }, session);
 
+/** The one sample course of the organisation, made the first time it is asked for. */
+export const addSample = (session?: ApiSession): Promise<ApiResult<Course>> =>
+  callAdminApi({ method: 'POST', path: `${COURSES}/sample`, shape: Course }, session);
+
 export const updateCourse = (
   id: string,
   changes: UpdateCourseBody,

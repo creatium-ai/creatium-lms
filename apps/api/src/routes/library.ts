@@ -59,6 +59,8 @@ const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
   description: course.description,
   content: LibraryContent.parse(toContent(course, video)),
   thumbnailUrl: course.thumbnailUrl,
+  coverPhoto: course.coverPhoto,
+  coverVersion: course.coverVersion,
   usedInCourses: 0,
   archivedAt: null,
   createdAt: iso(course.createdAt),

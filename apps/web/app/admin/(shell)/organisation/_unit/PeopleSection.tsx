@@ -1,24 +1,20 @@
 'use client';
 
-import type { OrgUnit, OrgUnitMember, OrgUnitMemberList } from '@open-lms/contracts';
+import type { OrgUnit, OrgUnitMember } from '@open-lms/contracts';
 import { SearchField, Spinner, Switch } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import { RowsCard, Section, SectionHead, SectionTitle } from '../../../_ui/home-styles';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { peopleCount } from '../_copy/org-tree';
 import { givenBy, memberPlaces, PEOPLE_COPY } from '../_copy/people';
-import type { Answer } from '../_data/answer';
-import type { DataQuery } from '../_data/client';
-import { usePages, type Pages } from '../_data/usePages';
+import type { Pages } from '../_data/usePages';
 import { ListEnd } from '../_parts/ListEnd';
-import { MemberNote } from '../_parts/MemberNote';
-import { Quiet } from '../_tree/styles';
+import { SearchBox } from '../_tree/styles';
 import { useOrgTree } from '../_tree/TreeProvider';
-import { AddMember } from './AddMember';
 import { PersonRow } from './PersonRow';
-import { RemoveButton, RemoveDialog, useRemoveMember, type Removal } from './RemoveMember';
-import { People, PeopleTop } from './styles';
-import { useMemberChange } from './useMemberChange';
+import { RemoveDialog, RemoveMenu, useRemoveMember, type Removal } from './RemoveMember';
+import { NoPeople, People, PeopleTools } from './styles';
+import type { UnitPeople } from './usePeople';
 
 interface Asked {
   search: string;
@@ -38,13 +34,6 @@ function status({ status: now, items, hasMore }: Pages<OrgUnitMember>): string {
   }
   return `${peopleCount(items.length)} shown${hasMore ? ', and there are more' : ''}`;
 }
-
-const queryOf = (id: string, { search, below }: Asked): DataQuery => ({
-  view: 'members',
-  id,
-  ...(below ? { below: 'true' } : {}),
-  ...(search === '' ? {} : { q: search }),
-});
 
 interface MemberListProps {
   unit: OrgUnit;
@@ -71,76 +60,74 @@ function MemberList(props: MemberListProps): JSX.Element {
             linked={linked}
             notes={[
               asked.below ? memberPlaces(member, unit, state.units) : null,
-              givenBy(member.memberships.map((held) => held.source)),
+              givenBy(
+                member.memberships.map((held) => held.source),
+                unit.source,
+              ),
             ]}
             action={
-              removal ? <RemoveButton unit={unit} member={member} removal={removal} /> : undefined
+              removal ? <RemoveMenu unit={unit} member={member} removal={removal} /> : undefined
             }
           />
         ))}
       </People>
       {loading && items.length === 0 ? <Spinner /> : null}
-      {members.status === 'loaded' && items.length === 0 ? <Quiet>{emptyCopy(asked)}</Quiet> : null}
+      {members.status === 'loaded' && items.length === 0 ? (
+        <NoPeople>{emptyCopy(asked)}</NoPeople>
+      ) : null}
       <ListEnd pages={members} moreLabel={PEOPLE_COPY.more} list={list} />
     </>
   );
 }
 
-/** The section's name, and the choice to count the units below, where there are any. */
-function PeopleHead(props: {
-  unit: OrgUnit;
-  below: boolean;
-  onBelow: (below: boolean) => void;
-}): JSX.Element {
-  const { unit, below, onBelow } = props;
+/** The section's name, and what narrows or widens the list, where there is enough for that. */
+function PeopleHead({ unit, people }: { unit: OrgUnit; people: UnitPeople }): JSX.Element {
   return (
     <SectionHead>
       <SectionTitle>{PEOPLE_COPY.title}</SectionTitle>
-      {unit.childCount > 0 ? (
-        <Switch label={PEOPLE_COPY.below} checked={below} onChange={onBelow} />
-      ) : null}
+      <PeopleTools>
+        {unit.childCount > 0 ? (
+          <Switch label={PEOPLE_COPY.below} checked={people.below} onChange={people.setBelow} />
+        ) : null}
+        {people.searchable ? (
+          <SearchBox role="search">
+            <SearchField
+              size="md"
+              aria-label={PEOPLE_COPY.search}
+              placeholder={PEOPLE_COPY.searchHint}
+              value={people.text}
+              maxLength={100}
+              debounceMs={300}
+              onChange={people.setText}
+            />
+          </SearchBox>
+        ) : null}
+      </PeopleTools>
     </SectionHead>
   );
 }
 
 interface PeopleSectionProps {
   unit: OrgUnit;
-  first: Answer<OrgUnitMemberList>;
+  people: UnitPeople;
   linked: boolean;
-  /** Whether the viewer may place people here and remove them. The API decides in the end. */
+  /** Whether the viewer may remove people from here. The API decides in the end. */
   canManage: boolean;
 }
 
-/** The people placed in a unit and, when asked, in the units below it. */
+/** The people placed in a team and, when asked, in the teams inside it. */
 export function PeopleSection(props: PeopleSectionProps): JSX.Element {
-  const { unit, first, linked, canManage } = props;
-  const [text, setText] = useState('');
-  const [below, setBelow] = useState(false);
-  const search = text.trim();
-  const members = usePages<OrgUnitMember>(queryOf(unit.id, { search, below }), first);
-  const changes = useMemberChange(unit.id, members.again);
+  const { unit, people, linked, canManage } = props;
+  const { members, changes, text, below } = people;
   const removal = useRemoveMember(changes, members.items);
   return (
     <Section aria-label={PEOPLE_COPY.title}>
-      <PeopleHead unit={unit} below={below} onBelow={setBelow} />
-      <PeopleTop>
-        <SearchField
-          size="md"
-          aria-label={PEOPLE_COPY.search}
-          placeholder={PEOPLE_COPY.search}
-          value={text}
-          maxLength={100}
-          debounceMs={300}
-          onChange={setText}
-        />
-        {canManage ? <AddMember unit={unit} changes={changes} /> : null}
-      </PeopleTop>
-      <MemberNote changes={changes} />
+      <PeopleHead unit={unit} people={people} />
       <RowsCard>
         <VisuallyHidden role="status">{status(members)}</VisuallyHidden>
         <MemberList
           unit={unit}
-          asked={{ search, below }}
+          asked={{ search: text.trim(), below }}
           members={members}
           linked={linked}
           list={removal.list}

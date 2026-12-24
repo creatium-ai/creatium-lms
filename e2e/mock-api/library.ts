@@ -54,6 +54,8 @@ const uploads = (token: string): LibraryItem[] =>
     description: course.description,
     content: course.content as LibraryItem['content'],
     thumbnailUrl: course.thumbnailUrl,
+    coverPhoto: course.coverPhoto,
+    coverVersion: course.coverVersion,
     usedInCourses: 0,
     archivedAt: null,
     createdAt: course.createdAt,

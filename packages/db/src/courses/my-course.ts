@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
+import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
 
@@ -79,10 +80,11 @@ export interface MyCourse {
   state: 'not_started' | 'in_progress' | 'completed';
   /** False once the course is unpublished: it is shown because it was completed. */
   available: boolean;
-  course: {
+  course: CoverRow & {
     id: string;
     title: string;
     description: string | null;
+    objectives: string[];
     /** Null for a course made of modules, or one from before courses had content. */
     kind: CourseKindName | null;
     durationSeconds: number | null;
@@ -152,6 +154,9 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
       id: course.id,
       title: course.title,
       description: course.description,
+      objectives: course.objectives,
+      coverPhoto: course.coverPhoto,
+      coverVersion: course.coverVersion,
       kind,
       durationSeconds: course.durationSeconds,
       linkHost: linkHostOf(course),

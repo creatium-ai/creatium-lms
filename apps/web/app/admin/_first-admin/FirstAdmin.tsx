@@ -45,6 +45,7 @@ const Field = ({ name, form, type = 'text', hint, suffix }: FieldProps): JSX.Ele
     size="lg"
     name={name}
     label={C[name]}
+    placeholder={C.examples[name]}
     type={type}
     // An error that is the hint word for word is said once.
     hint={form.errors[name] === hint ? undefined : hint}

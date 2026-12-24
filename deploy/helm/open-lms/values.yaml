@@ -88,7 +88,7 @@ config:
 # What learners see. These reach the web pods as LMS_NAME, LMS_LOGO*, LMS_SIGN_IN_*,
 # LEARNER_THEME and LMS_COACH_*. The API gets LMS_NAME too, to name the MCP connector.
 learner:
-  name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows Open LMS.
+  name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows Your LMS.
   logo: '' # The https address of a logo picture, shown in place of the name.
   logoOnLight: '' # The same logo for light pages: the admin's sign-in and setup.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.

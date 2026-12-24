@@ -9,17 +9,28 @@ export type SetupChoices = z.infer<typeof SetupChoices>;
 
 const Version = z.int().nonnegative();
 
-export const CompleteSetup = z.strictObject({
-  // Trimming first would hide tabs and line breaks at the ends.
-  name: z
-    .string()
-    .regex(/^[^\p{Cc}\p{Cs}]*$/u)
-    .trim()
-    .min(1)
-    .max(80),
-  choices: SetupChoices,
-  version: Version,
-});
+/**
+ * Saving finishes setup, whatever was skipped. `finish: false` only renames the organisation, so
+ * someone who leaves halfway can still come back to the rest.
+ */
+export const CompleteSetup = z
+  .strictObject({
+    // Trimming first would hide tabs and line breaks at the ends.
+    name: z
+      .string()
+      .regex(/^[^\p{Cc}\p{Cs}]*$/u)
+      .trim()
+      .min(1)
+      .max(80),
+    /** Left out, saved choices stay as they are. */
+    choices: SetupChoices.optional(),
+    finish: z.literal(false).optional(),
+    version: Version,
+  })
+  .refine(({ choices, finish }) => finish === undefined || !choices, {
+    path: ['choices'],
+    message: 'Choices are saved when setup is finished',
+  });
 export type CompleteSetup = z.infer<typeof CompleteSetup>;
 
 export const Setup = z.object({
@@ -27,5 +38,7 @@ export const Setup = z.object({
   choices: SetupChoices.nullable(),
   completedAt: z.iso.datetime().nullable(),
   version: Version,
+  /** The company's own address on this site, when it has one. */
+  slug: z.string().nullable(),
 });
 export type Setup = z.infer<typeof Setup>;

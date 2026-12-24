@@ -56,3 +56,11 @@ export const Value = styled('dd')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
   [theme.breakpoints.down('md')]: { fontSize: 28 },
 }));
+
+/** What the figures count, under them. A phone leaves it out: see `pageLead` in the look. */
+export const WhatCounts = styled('p')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  margin: 0,
+  color: theme.maker.text.secondary,
+  [theme.breakpoints.down('md')]: { display: 'none' },
+}));
