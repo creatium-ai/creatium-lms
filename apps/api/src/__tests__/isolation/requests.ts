@@ -508,6 +508,7 @@ export const leftOut: Record<string, string> = {
   'GET /.well-known/jwks.json': 'public keys of the install',
   'GET /openapi.json': 'the API document',
   'GET /mail/status': 'whether the install can send mail',
+  'GET /packages/status': 'whether the install takes packages',
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',

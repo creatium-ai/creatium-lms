@@ -1266,6 +1266,8 @@ trying the LMS on one computer. There the API answers at `http://localhost:4000`
 address and the content address is still a local one, SCORM courses stay off, because learners would
 be sent to their own computer.
 
+While SCORM courses are off, the admin pages do not offer to upload a package.
+
 A name under `*.lms-content.example.net` that is not a package's gets a 404.
 
 Without a wildcard certificate, set one plain name: `https://lms-content.example.net`. All

@@ -320,6 +320,7 @@ describe('the routes', () => {
       'post /courses': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
+      'get /packages/status': 'courses.manage',
       'get /courses/:courseId': 'courses.manage',
       'patch /courses/:courseId': 'courses.manage',
       'post /courses/:courseId/publish': 'courses.manage',
