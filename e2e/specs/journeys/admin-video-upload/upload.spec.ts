@@ -65,6 +65,7 @@ test('an uploaded video keeps its file when the course is changed', async ({ pag
   const { courses } = new VideoUploadPage(page);
   await signInAs('author');
   await courses.openCourse(COURSES.uploaded);
+  await courses.openTab('Details');
   await courses.link('Edit details').click();
   await expect(courses.field('Course name')).toBeVisible();
   await expect(courses.field('Address')).toHaveValue('');
@@ -90,15 +91,17 @@ test('an uploaded video looks like any other video on its page and in the list',
   await test.step('its page names the file, which nothing opens from there', async () => {
     await courses.link('Go to the course').click();
     await expect(courses.heading('A day at the counter')).toBeVisible();
-    await expect(courses.details.getByText('Video', { exact: true })).toBeVisible();
     await expect(courses.main.getByText('counter.mp4')).toBeVisible();
     await expect(
       courses.main.getByText('12 min 34 s. Done when 90% of it has been watched'),
     ).toBeVisible();
     await expect(courses.main.getByRole('link', { name: /counter\.mp4/ })).toHaveCount(0);
+    await courses.openTab('Details');
+    await expect(courses.details.getByText('Video', { exact: true })).toBeVisible();
     await expectSound(page);
   });
   await test.step('a new name leaves the file as it is', async () => {
+    await courses.openTab('Details');
     await courses.link('Edit details').click();
     await courses.field('Course name').fill('A day at the front desk');
     await courses.button('Save changes').click();

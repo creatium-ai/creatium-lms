@@ -16,11 +16,17 @@ import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { Abilities } from './abilities';
-import { CourseHeader, Trail } from './CourseHeader';
+import { CourseHero } from './CourseHero';
+import { CourseNotices, Trail } from './CourseNotices';
+import { CoursePanel } from './CoursePanel';
+import { CourseTabs, type CourseTab } from './CourseTabs';
+import { DetailsPanel, type DetailsPanelProps } from './DetailsPanel';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, SavedOutline, WHOLE } from './SavedOutline';
+import { contentsOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
+import { useCopyLink } from './useCopyLink';
+import { usePublish } from './usePublish';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
 export type Mark = 'added' | 'changed' | 'enrol' | null;
@@ -60,8 +66,14 @@ export interface CourseScreenProps {
   assigned?: AssignedView | null;
   /** Null for someone who may not see who is enrolled. */
   learners: LearnersView | null;
-  /** How many learners a draft has. Null or left out when that is not known. */
+  /** What people can do after the course. */
+  objectives?: readonly string[];
+  /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
+  /** The same number for a published course, which the page does not wait for. */
+  learnerCount?: Promise<number | undefined>;
+  /** The address asks for a later page of the learners, whether or not it could be read. */
+  laterLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
 }
@@ -71,35 +83,70 @@ function MarkNotice({ mark }: { mark: Mark }): JSX.Element | null {
   return mark === null || mark === 'enrol' ? null : <Notice tone="info">{MARK_COPY[mark]}</Notice>;
 }
 
-function OneCourse(props: CourseScreenProps & { course: Course }): JSX.Element {
-  const { course, content = WHOLE, learners, abilities, mark } = props;
+type OneCourseProps = CourseScreenProps & { course: Course };
+
+/** Who is enrolled, or who can say so. Enrolling is up on the picture once the course is published. */
+function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Element {
+  return learners === null || learners.kind === 'missing' ? (
+    <SectionCard title={LEARNERS_COPY.title}>
+      <S.Standing>{LEARNERS_COPY.hidden}</S.Standing>
+    </SectionCard>
+  ) : (
+    <LearnersSection
+      course={{ id: course.id, title: course.title }}
+      view={learners}
+      base={coursePath(course.id)}
+      abilities={course.published ? { ...abilities, enrol: false } : abilities}
+      enrolNow={mark === 'enrol'}
+    />
+  );
+}
+
+/** Enrolling and a later page of the learners both open the page at its people. */
+const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
+  mark === 'enrol' || laterLearners ? 'people' : 'course';
+
+function Details(props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned'>) {
+  const { course, state, content, publishing, abilities, assigned } = props;
+  const isKnown = assigned && assigned.kind !== 'missing';
+  return (
+    <DetailsPanel
+      {...{ course, state, content, publishing }}
+      mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
+      assigned={
+        isKnown ? (
+          <AssignedSection courseId={course.id} view={assigned} canAssign={abilities.enrol} />
+        ) : null
+      }
+    />
+  );
+}
+
+function OneCourse(props: OneCourseProps): JSX.Element {
+  const { course, content = WHOLE, counts, abilities, mark } = props;
   useMarkOnce(mark);
+  const publishing = usePublish(course.id);
+  const { copying, refused } = useCopyLink(course.id);
   const hasModules = course.moduleCounts !== undefined;
+  const state = stateOf(course, hasModules ? contentsOf(content) : undefined);
+  const shared = { course, state, content, publishing };
+  const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
   return (
     <S.CoursePage>
-      <CourseHeader
-        course={course}
-        state={stateOf(course, hasModules ? contentsOf(content) : undefined)}
-        counts={props.counts}
-        content={content}
+      <S.Top>
+        <Trail current={course.title} />
+        <CourseNotices course={course} state={state} counts={counts} refused={refused}>
+          <MarkNotice mark={mark} />
+        </CourseNotices>
+      </S.Top>
+      <CourseHero {...shared} {...enrolling} copying={copying} />
+      <CourseTabs
+        first={firstTab(props)}
+        learners={props.learnerCount ?? counts?.learners}
+        course={<CoursePanel {...shared} objectives={props.objectives} />}
+        people={<People {...props} />}
+        details={<Details {...props} {...shared} />}
       />
-      <MarkNotice mark={mark} />
-      <SavedOutline alone course={course} content={content} />
-      <MayReadSection courseId={course.id} view={props.mayRead} />
-      <AssignedSection courseId={course.id} view={props.assigned} canAssign={abilities.enrol} />
-      {learners === null || learners.kind === 'missing' ? (
-        <SectionCard title={LEARNERS_COPY.title}>
-          <S.Standing>{LEARNERS_COPY.hidden}</S.Standing>
-        </SectionCard>
-      ) : (
-        <LearnersSection
-          course={{ id: course.id, title: course.title }}
-          view={learners}
-          base={coursePath(course.id)}
-          abilities={abilities}
-          enrolNow={mark === 'enrol'}
-        />
-      )}
     </S.CoursePage>
   );
 }

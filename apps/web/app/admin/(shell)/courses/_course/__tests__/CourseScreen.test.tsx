@@ -43,6 +43,9 @@ const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
 const TO_PUBLISH = PUBLISH_COPY.toPublish;
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
+const tab = (name: RegExp) => screen.getByRole('tab', { name });
+const openTab = (name: RegExp) => fireEvent.click(tab(name));
+const openPanel = () => screen.getByRole('tabpanel').getAttribute('aria-labelledby');
 
 beforeEach(() => {
   vi.mocked(publishCourseAction).mockReset();
@@ -56,9 +59,11 @@ describe('one course', () => {
   it('says what it is, where it stands and who is enrolled', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Handling price objections');
+    expect(screen.getByRole('region', { name: 'Curriculum' })).toBeTruthy();
+    openTab(/^Details/);
     const details = within(screen.getByRole('group', { name: 'Course details' }));
     expect(details.getByText('Published')).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Curriculum' })).toBeTruthy();
+    openTab(/^People/);
     const table = within(screen.getByRole('table', { name: 'Learners of this course' }));
     expect(table.getByText('Grace Mbeki')).toBeTruthy();
     expect(table.getByText('34% done')).toBeTruthy();
@@ -66,8 +71,11 @@ describe('one course', () => {
 
   it('shows an author the course but not who is enrolled', () => {
     show({ assigned: null, learners: null, abilities: AUTHOR });
-    expect(button('Unpublish')).toBeTruthy();
     expect(button('Enroll people')).toBeNull();
+    openTab(/^People/);
+    expect(button('Enroll people')).toBeNull();
+    openTab(/^Details/);
+    expect(button('Unpublish')).toBeTruthy();
     expect(screen.queryByText('Assigned to')).toBeNull();
     expect(screen.getByText(/Admins enroll people/)).toBeTruthy();
   });
@@ -82,18 +90,90 @@ describe('one course', () => {
   it('keeps the course and its learners when only the groups and teams cannot be read', () => {
     show({ assigned: { kind: 'problem', problem: { kind: 'error', requestId: 'req-8' } } });
     expect(screen.getByText(/Reference req-8/)).toBeTruthy();
+    openTab(/^People/);
     expect(screen.getByRole('table', { name: 'Learners of this course' })).toBeTruthy();
   });
 
   it('keeps the course on screen when only its learners cannot be read', () => {
     show({ learners: { kind: 'problem', problem: { kind: 'error', requestId: 'req-7' } } });
-    expect(screen.getByRole('group', { name: 'Course details' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Curriculum' })).toBeTruthy();
     expect(screen.getByText(/Reference req-7/)).toBeTruthy();
   });
 
   it('opens the enrol dialog when that is why the page was opened', () => {
     show({ mark: 'enrol' });
     expect(screen.getByRole('dialog', { name: /Enroll people in/ })).toBeTruthy();
+  });
+});
+
+describe('the parts of the page', () => {
+  it('are three tabs, of which the course itself is open first', () => {
+    show();
+    expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual([
+      'Course',
+      'People',
+      'Details',
+    ]);
+    expect(openPanel()).toBe(tab(/^Course/).id);
+    openTab(/^Details/);
+    expect(openPanel()).toBe(tab(/^Details/).id);
+    expect(tab(/^Details/).getAttribute('aria-controls')).toBe(screen.getByRole('tabpanel').id);
+  });
+
+  it('say how many people have the course only where that is known', () => {
+    show({ counts: { learners: 24, completed: 3 } });
+    expect(tab(/^People/).textContent).toBe('People 24');
+    cleanup();
+    show({ counts: null });
+    expect(tab(/^People/).textContent).toBe('People');
+    cleanup();
+    show({ counts: { learners: 0, completed: 0 } });
+    expect(tab(/^People/).textContent).toBe('People');
+  });
+
+  it.each([
+    ['to enroll people', { mark: 'enrol' }],
+    ['at a later page of the learners', { laterLearners: true }],
+  ] as const)('open at the people when the page was opened %s', (_why, changes) => {
+    show(changes);
+    // The dialog hides the page behind it from a screen reader.
+    const people = screen.getByRole('tab', { name: /^People/, hidden: true });
+    expect(people.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('offer enrolling once: at the top when it is published, with the people when it is not', () => {
+    show();
+    openTab(/^People/);
+    expect(screen.getAllByRole('button', { name: 'Enroll people' })).toHaveLength(1);
+    cleanup();
+    show({ view: { kind: 'course', course: aCourse({ published: false }) } });
+    expect(button('Enroll people')).toBeNull();
+    openTab(/^People/);
+    expect(button('Enroll people')).toBeTruthy();
+  });
+
+  it('say what people can do after the course, when it says so', () => {
+    show();
+    expect(screen.queryByText(/After this course/)).toBeNull();
+    cleanup();
+    show({ objectives: ['Answer a price objection', 'Close with a next step'] });
+    const outcomes = within(screen.getByRole('region', { name: 'After this course, people can' }));
+    expect(outcomes.getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+      'Answer a price objection',
+      'Close with a next step',
+    ]);
+    expect(outcomes.queryByRole('button')).toBeNull();
+  });
+
+  it('opens the outcomes a phone leaves out, and closes them again', () => {
+    show({ objectives: ['One', 'Two', 'Three', 'Four'] });
+    const left = () => document.querySelectorAll('li[data-more]').length;
+    const press = (name: string) => fireEvent.click(screen.getByText(name));
+    expect(left()).toBe(1);
+    press('Show all');
+    expect(left()).toBe(0);
+    press('Show fewer');
+    expect(left()).toBe(1);
   });
 });
 
@@ -107,6 +187,7 @@ describe('changing a course from its page', () => {
     ['type it does not know', anOtherCourse()],
   ])('is offered for a %s', (_kind, course) => {
     show({ view: { kind: 'course', course } });
+    openTab(/^Details/);
     const change = screen.getByRole('link', { name: 'Edit details' });
     expect(change.getAttribute('href')).toBe(`/admin/courses/${COURSE_ID}/edit`);
   });
@@ -208,12 +289,38 @@ describe('publishing', () => {
   it('asks before it unpublishes', async () => {
     vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
     show();
+    openTab(/^Details/);
     fireEvent.click(button('Unpublish') as HTMLElement);
     expect(publishCourseAction).not.toHaveBeenCalled();
     const dialog = within(screen.getByRole('alertdialog'));
     fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
-    await waitFor(() => expect(screen.getByText(/^Unpublished\. /)).toBeTruthy());
+    const details = within(screen.getByRole('group', { name: 'Course details' }));
+    await waitFor(() => expect(details.getByText(/^Unpublished\. /)).toBeTruthy());
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
+  });
+});
+
+describe('what the page does not wait for', () => {
+  it('says how many learners there are once that is known', async () => {
+    show({ learnerCount: Promise.resolve(24) });
+    expect(tab(/^People/).textContent).toBe('People');
+    await waitFor(() => expect(tab(/^People/).textContent).toContain('24'));
+  });
+
+  it('goes without the number when it could not be read', async () => {
+    show({ learnerCount: Promise.reject(new Error('down')) });
+    await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
+  });
+
+  it('says beside the button why a course could not be unpublished', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'unreachable' });
+    show();
+    openTab(/^Details/);
+    fireEvent.click(button('Unpublish') as HTMLElement);
+    const dialog = within(screen.getByRole('alertdialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
+    const details = within(screen.getByRole('group', { name: 'Course details' }));
+    await waitFor(() => expect(details.getByRole('alert').textContent).not.toBe(''));
   });
 });
 
@@ -247,6 +354,7 @@ describe('the link for learners', () => {
 
 describe('removing a learner', () => {
   const askToRemove = () => {
+    openTab(/^People/);
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Actions for Grace Mbeki' })[0] as HTMLElement,
     );
@@ -292,9 +400,12 @@ describe('a course made of modules', () => {
     showDivided();
     const curriculum = within(screen.getByRole('region', { name: 'Curriculum' }));
     expect(curriculum.getAllByRole('heading').map((one) => one.textContent)).toEqual([
-      'Module 1The basics',
-      'Module 2Practice',
+      expect.stringMatching(/^1Module 1\. The basics.*2 lessons$/),
+      expect.stringMatching(/^2Module 2\. Practice0 lessons$/),
     ]);
+    expect(curriculum.queryAllByRole('listitem')).toHaveLength(0);
+    fireEvent.click(curriculum.getByRole('button', { name: /The basics/ }));
+    expect(curriculum.getAllByRole('listitem')).toHaveLength(2);
     expect(curriculum.getByText('A short read.')).toBeTruthy();
     expect(curriculum.getByText('Nothing in this module yet.')).toBeTruthy();
     expect(linkTo('Edit content')).toBe(edit);
@@ -321,9 +432,10 @@ describe('a course made of modules', () => {
     showDivided({ content: { kind: 'problem', problem: { kind: 'error', requestId: 'req-9' } } });
     expect(screen.queryByText('Nothing in this course yet.')).toBeNull();
     expect(screen.getByText('req-9')).toBeTruthy();
+    expect(linkTo('Edit content')).toBeUndefined();
+    openTab(/^Details/);
     const details = within(screen.getByRole('group', { name: 'Course details' }));
     expect(details.getByText('Lessons').nextSibling?.textContent).toBe('2');
-    expect(linkTo('Edit content')).toBeUndefined();
   });
 
   it('leads an empty course to its content, and back to an upload that was not finished', () => {
@@ -359,6 +471,7 @@ describe('a course made of modules', () => {
       content: { kind: 'modules', modules: theModules({ canChange: false }) },
     });
     expect(linkTo('Edit content')).toBeUndefined();
+    openTab(/^Details/);
     expect(linkTo('Edit details')).toBe(`/admin/courses/${COURSE_ID}/edit`);
   });
 });

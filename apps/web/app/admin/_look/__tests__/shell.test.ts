@@ -24,8 +24,10 @@ describe('the page of a phone', () => {
   it('leaves a focused control clear of both bars, and nothing where there are none', () => {
     const main = partOf('shellMain');
     const rules = main['[data-layout="phone"]:not([data-chrome="none"]) > &'] as Rules;
-    const [room] = Object.values(rules) as Record<string, number>[];
-    expect(room?.scrollMarginBottom).toBeGreaterThanOrEqual(92);
+    const [room] = Object.values(rules) as Record<string, number | string>[];
+    // The fixed part of the room. The phone's own safe area comes on top of it.
+    const [, fixed] = /^calc\((\d+)px \+ max\(14px, /.exec(String(room?.scrollMarginBottom)) ?? [];
+    expect(Number(fixed)).toBeGreaterThanOrEqual(92);
     expect(room?.scrollMarginTop).toBeGreaterThanOrEqual(56);
   });
 });
