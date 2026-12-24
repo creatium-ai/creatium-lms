@@ -1,17 +1,28 @@
 'use client';
 
 import { Button } from '@open-lms/maker-ui';
-import { useRef, useState, type ChangeEvent, type DragEvent, type JSX } from 'react';
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+  type JSX,
+  type ReactNode,
+} from 'react';
 
 const ACCEPT = 'image/svg+xml,image/png,image/jpeg,image/webp';
 
 interface ChooseProps {
   label: string;
+  /** Which picture, for a screen reader, where several buttons say the same. */
+  of?: string;
+  /** Another button in place of the usual one. */
+  render?: (choose: () => void, reading: boolean) => ReactNode;
   onFile: (file: File) => Promise<void>;
 }
 
 /** Opens the browser's own file window. */
-export function ChooseButton({ label, onFile }: ChooseProps): JSX.Element {
+export function ChooseButton({ label, of, render, onFile }: ChooseProps): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
   const chosen = async ({ target }: ChangeEvent<HTMLInputElement>) => {
@@ -24,24 +35,25 @@ export function ChooseButton({ label, onFile }: ChooseProps): JSX.Element {
       setReading(false);
     }
   };
+  const name = of === undefined ? label : `${label} ${of}`;
+  const choose = () => input.current?.click();
   return (
     <>
       <input
         ref={input}
         type="file"
         accept={ACCEPT}
-        aria-label={label}
+        aria-label={name}
         hidden
         onChange={(event) => void chosen(event)}
       />
-      <Button
-        variant="secondary"
-        size="sm"
-        loading={reading}
-        onClick={() => input.current?.click()}
-      >
-        {label}
-      </Button>
+      {render ? (
+        render(choose, reading)
+      ) : (
+        <Button variant="secondary" size="sm" loading={reading} aria-label={name} onClick={choose}>
+          {label}
+        </Button>
+      )}
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { ROLES, type AuditEvent, type Permission } from '@open-lms/contracts';
 import { ROLE_LABELS } from '../_menu/access';
 import { actorName, isAutomatic, markOf, pageOf, type ActivityMark } from './activity-view';
+import { BRAND_DID } from './brand-words';
 import {
   countedPeople,
   MEMBERSHIP_AFTER,
@@ -68,11 +69,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
   'ai_coach.changed': 'changed the AI coach of',
-  'brand.look_changed': 'changed the colors of',
-  'brand.logo_changed': 'changed the logo of',
-  'brand.logo_removed': 'removed the logo of',
-  'brand.background_changed': 'changed the background picture of',
-  'brand.background_removed': 'went back to the standard background picture of',
+  ...BRAND_DID,
   'connector.connected': 'connected the LMS to',
   'connector.disconnected': 'disconnected the LMS from',
   'connector.own_connected': 'connected their own account at',

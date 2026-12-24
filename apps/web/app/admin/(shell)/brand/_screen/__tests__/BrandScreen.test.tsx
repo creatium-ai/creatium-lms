@@ -2,140 +2,185 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import type { BrandView } from '../../../../../_api/brand';
+import type { BrandView, PictureKind } from '../../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
 import { changeLookAction, changePictureAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
-import { COPY, failureOf } from '../copy';
-import { shrink } from '../shrink';
+import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
+import { shrinkFor } from '../shrink';
 
 vi.mock('../actions', () => ({ changeLookAction: vi.fn(), changePictureAction: vi.fn() }));
-vi.mock('../shrink', () => ({ shrink: vi.fn() }));
+vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 
-const NONE: BrandView = { look: null, logo: null, background: null };
+const NONE: BrandView = { look: null, logo: null, background: null, signIn: null, adminHome: null };
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const PICKED = 'data:image/webp;base64,UklGRg==';
 const FILE = new File(['x'], 'office.png', { type: 'image/png' });
+const { signIn, background, adminHome } = PICTURE_NAMES;
 
 const show = (current: Partial<BrandView> = {}) =>
-  renderInTheme(<BrandScreen current={{ ...NONE, ...current }} standard="/standard.webp" />);
+  renderInTheme(
+    <BrandScreen current={{ ...NONE, ...current }} standard="/standard.webp" ownAddress />,
+  );
 const button = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name });
 const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
-const sourceOf = (name: string) => screen.queryByRole('img', { name })?.getAttribute('src');
-const choose = (label: string) =>
-  userEvent.upload(screen.getByLabelText(label, { selector: 'input' }), FILE);
-const color = (label: string) => screen.getByRole('button', { name: new RegExp(`^${label}`) });
-async function setColor(label: string, value: string) {
-  await userEvent.click(color(label));
-  const dialog = within(await screen.findByRole('dialog', { name: label }));
-  fireEvent.change(dialog.getAllByRole('textbox')[0] as HTMLElement, { target: { value } });
-  await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-}
+const publish = () => button(COPY.publish);
+/** The picture is drawn beside its name, which says what it is. */
+const sourceOf = (name: string) =>
+  screen.getByText(name).parentElement?.querySelector('img')?.getAttribute('src');
+const choose = (name: string) =>
+  userEvent.upload(
+    screen.getByLabelText(new RegExp(`^(Change|Upload) ${name}$`), { selector: 'input' }),
+    FILE,
+  );
+const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+const goBack = (kind: PictureKind) => press(resetNameOf(kind));
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(shrink).mockResolvedValue(BODY);
+  vi.mocked(shrinkFor).mockResolvedValue(BODY);
 });
 afterEach(cleanup);
 
 describe('the Brand page', () => {
-  it('starts from the standard look, with nothing to publish', () => {
+  it('has three groups, one Change button for each picture, and nothing to publish', () => {
     show();
-    expect(color(COPY.mainColor).textContent).toBe(STANDARD_LOOK.mainColor);
-    expect(button(COPY.standardColors)).toBeNull();
-    expect(sourceOf(COPY.backgroundAlt)).toBe('/standard.webp');
-    expect(button(COPY.publish)?.disabled).toBe(true);
-    expect(button(COPY.standardBackground)).toBeNull();
-    expect(button(COPY.removeLogo)).toBeNull();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
+      'Logo',
+      'Color',
+      'Pictures',
+    ]);
+    expect(button(`Upload ${COPY.yourLogo}`)?.textContent).toBe('Upload');
+    expect(screen.getByText(COPY.noLogo)).toBeTruthy();
+    for (const name of [signIn, background, adminHome]) {
+      expect(button(`Change ${name}`)?.textContent).toBe('Change');
+      expect(screen.queryByText(COPY.reset)).toBeNull();
+    }
+    expect(radio('Teal').checked).toBe(true);
+    expect(sourceOf(COPY.yourLogo)).toBeUndefined();
+    expect(sourceOf(background)).toBe('/standard.webp');
+    expect(sourceOf(signIn)).toBe('/entry/team.webp');
+    expect(publish()?.disabled).toBe(true);
+    // What a file may be is said only once one is refused.
+    expect(screen.queryByText(/PNG|SVG|px/)).toBeNull();
   });
 
-  it('publishes a color, and only that', async () => {
-    const look = { ...STANDARD_LOOK, mainColor: '#7A1F2B' };
+  it('publishes a color with the standard gold, and only that', async () => {
+    const look = { ...STANDARD_LOOK, mainColor: '#1D2424' };
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     show();
-    await setColor(COPY.mainColor, '#7A1F2B');
+    await userEvent.click(radio('Ink'));
     expect(changeLookAction).not.toHaveBeenCalled();
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
     expect(changeLookAction).toHaveBeenCalledWith(look);
     expect(changePictureAction).not.toHaveBeenCalled();
-    expect(button(COPY.publish)?.disabled).toBe(true);
+    expect(publish()?.disabled).toBe(true);
   });
 
-  it('publishes a logo and a background together', async () => {
-    const brand = { look: null, logo: '/logo', background: '/own' };
+  it('takes any other color, and has nothing to publish once the first is back', async () => {
+    show();
+    await press('Your own color');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Your own color' }));
+    const hex = dialog.getAllByRole('textbox')[0] as HTMLElement;
+    fireEvent.change(hex, { target: { value: '#7a1f2b' } });
+    await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(button('Your own color, #7A1F2B')).toBeTruthy();
+    expect(radio('Teal').checked).toBe(false);
+    expect(publish()?.disabled).toBe(false);
+    await userEvent.click(radio('Teal'));
+    expect(publish()?.disabled).toBe(true);
+  });
+
+  it('publishes a logo and every picture together', async () => {
+    const brand = { look: null, logo: '/logo', background: '/b', signIn: '/s', adminHome: '/a' };
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
     show();
-    await choose(COPY.chooseLogo);
-    await choose(COPY.chooseBackground);
-    await waitFor(() => expect(sourceOf(COPY.backgroundAlt)).toBe(PICKED));
-    expect(sourceOf(COPY.logoAlt)).toBe(PICKED);
+    for (const name of [COPY.yourLogo, signIn, background, adminHome]) {
+      await choose(name);
+      await waitFor(() => expect(sourceOf(name)).toBe(PICKED));
+    }
     await press(COPY.publish);
-    await waitFor(() => expect(sourceOf(COPY.backgroundAlt)).toBe('/own'));
+    await waitFor(() => expect(sourceOf(adminHome)).toBe('/a'));
     expect(vi.mocked(changePictureAction).mock.calls).toEqual([
       ['logo', BODY],
       ['background', BODY],
+      ['signIn', BODY],
+      ['adminHome', BODY],
     ]);
   });
 
-  it('goes back to the standard picture', async () => {
+  it.each([
+    ['background', background, '/standard.webp'],
+    ['signIn', signIn, '/entry/team.webp'],
+  ] as const)('goes back to the original %s picture', async (kind, name, original) => {
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: NONE });
-    show({ background: '/own' });
-    await press(COPY.standardBackground);
-    expect(sourceOf(COPY.backgroundAlt)).toBe('/standard.webp');
+    show({ [kind]: '/own' });
+    await goBack(kind);
+    expect(button(`Change ${name}`)).toBe(document.activeElement);
+    expect(screen.queryByText(COPY.reset)).toBeNull();
+    expect(sourceOf(name)).toBe(original);
     await press(COPY.publish);
-    expect(changePictureAction).toHaveBeenCalledWith('background', null);
+    expect(changePictureAction).toHaveBeenCalledWith(kind, null);
   });
 
-  it('forgets a picture taken back before it was published', async () => {
+  it('forgets a logo taken back before it was published', async () => {
     show();
-    await choose(COPY.chooseLogo);
-    await press(COPY.removeLogo);
-    expect(button(COPY.publish)?.disabled).toBe(true);
+    await choose(COPY.yourLogo);
+    await goBack('logo');
+    expect(publish()?.disabled).toBe(true);
+  });
+
+  it('has no sign-in picture where companies have no address of their own', () => {
+    renderInTheme(<BrandScreen current={NONE} standard="/standard.webp" />);
+    expect(button(`Change ${signIn}`)).toBeNull();
+    expect(button(`Change ${background}`)).toBeTruthy();
   });
 
   it('says so when a file is not a picture', async () => {
-    vi.mocked(shrink).mockResolvedValue(null);
+    vi.mocked(shrinkFor).mockResolvedValue(null);
     show();
-    await choose(COPY.chooseLogo);
+    await choose(signIn);
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY.unreadable));
-    expect(button(COPY.publish)?.disabled).toBe(true);
+    expect(publish()?.disabled).toBe(true);
+  });
+
+  it('shows a company’s storage limit in its own words, and keeps the picture', async () => {
+    const message = 'Your company has used its 1 MB.';
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'company_limit', message });
+    show();
+    await choose(adminHome);
+    await press(COPY.publish);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(message));
+    expect(sourceOf(adminHome)).toBe(PICKED);
   });
 
   it('keeps what was chosen when publishing fails, so it can be tried again', async () => {
     vi.mocked(changeLookAction).mockRejectedValue(new Error('offline'));
     show();
-    await setColor(COPY.accentColor, '#C2410C');
+    await userEvent.click(radio('Gold'));
     await press(COPY.publish);
     const words = failureOf('unreachable');
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(words));
-    expect(color(COPY.accentColor).textContent).toBe('#C2410C');
-    expect(button(COPY.publish)?.disabled).toBe(false);
+    expect(radio('Gold').checked).toBe(true);
+    expect(publish()?.disabled).toBe(false);
   });
 
   it('remembers the part that was saved when a later one fails', async () => {
-    const look = { ...STANDARD_LOOK, mainColor: '#7A1F2B' };
+    const look = { ...STANDARD_LOOK, mainColor: '#1D2424' };
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'unreachable' });
     show();
-    await setColor(COPY.mainColor, look.mainColor);
-    await choose(COPY.chooseLogo);
+    await userEvent.click(radio('Ink'));
+    await choose(COPY.yourLogo);
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
 
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
-    await press(COPY.standardColors);
+    await userEvent.click(radio('Teal'));
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
     expect(vi.mocked(changeLookAction).mock.calls).toEqual([[look], [STANDARD_LOOK]]);
-  });
-
-  it('has nothing to publish once the first colors are back', async () => {
-    show();
-    await setColor(COPY.accentColor, '#C2410C');
-    expect(button(COPY.publish)?.disabled).toBe(false);
-    await press(COPY.standardColors);
-    expect(button(COPY.publish)?.disabled).toBe(true);
   });
 });

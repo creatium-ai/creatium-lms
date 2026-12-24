@@ -7,6 +7,7 @@ import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath } from './brand.ts';
+import { answerCompany, isCompanyPath } from './company.ts';
 import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
@@ -105,6 +106,7 @@ const AREAS: readonly Area[] = [
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },
+  { holds: isCompanyPath, answer: answerCompany },
   { holds: isUploadsPath, answer: answerUploads },
   { holds: isPackagesPath, answer: answerPackages },
   { holds: isAuditPath, answer: answerAudit },

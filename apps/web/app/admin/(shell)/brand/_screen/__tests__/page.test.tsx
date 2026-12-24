@@ -19,7 +19,7 @@ vi.mock('../../../../_guard/admin-page', () => ({
 }));
 
 const open = async () => renderInTheme(await (Page as unknown as () => Promise<ReactNode>)());
-const color = () => screen.queryByRole('button', { name: new RegExp(`^${COPY.mainColor}`) });
+const color = () => screen.queryByRole('button', { name: 'Your own color, #7A1F2B' });
 
 afterEach(cleanup);
 
@@ -27,10 +27,10 @@ it('starts from the saved colors', async () => {
   const look = { mainColor: '#7A1F2B', accentColor: '#C2410C' };
   vi.mocked(readBrandToEdit).mockResolvedValue({
     ok: true,
-    data: { look, logo: null, background: null },
+    data: { look, logo: null, background: null, signIn: null, adminHome: null },
   } as Awaited<ReturnType<typeof readBrandToEdit>>);
   await open();
-  expect(color()?.textContent).toBe('#7A1F2B');
+  expect(color()).toBeTruthy();
 });
 
 it('offers nothing to change when the saved brand could not be read', async () => {
@@ -40,7 +40,7 @@ it('offers nothing to change when the saved brand could not be read', async () =
     reason: 'network',
   } as Awaited<ReturnType<typeof readBrandToEdit>>);
   await open();
-  expect(color()).toBeNull();
+  expect(screen.queryByRole('radio')).toBeNull();
   expect(screen.queryByRole('button', { name: COPY.publish })).toBeNull();
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(COPY.title);
 });

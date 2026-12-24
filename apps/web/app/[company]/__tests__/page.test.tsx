@@ -22,7 +22,13 @@ vi.mock('../../_auth/kept-sign-in-ways', () => ({
 vi.mock('../../(learner)/_guard/account', () => ({ loadAccount: async () => null }));
 vi.mock('../../(learner)/_home/coach', () => ({ loadCoach: async () => null }));
 vi.mock('../../_api/brand', () => ({
-  loadBrand: async () => ({ look: null, logo: null, background: null }),
+  loadBrand: async () => ({
+    look: null,
+    logo: null,
+    background: null,
+    signIn: null,
+    adminHome: null,
+  }),
 }));
 
 const VERSION = '6f10d36a-beda-42c2-918a-bfb72e460104';
@@ -30,6 +36,7 @@ const COMPANY = {
   name: 'Example School',
   look: { mainColor: '#7A1F2B', accentColor: '#C2410C' },
   logo: { version: VERSION },
+  signIn: null,
 };
 const send = vi.fn<typeof fetch>();
 const page = (company = 'north-1') => CompanyPage({ params: Promise.resolve({ company }) });
@@ -90,6 +97,21 @@ describe('a company sign-in address', () => {
     });
     expect(screen.getByText(COMPANY.name)).toBeTruthy();
     expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('shows the company’s own picture, and the usual one when it has none', async () => {
+    const photo = () =>
+      document.querySelector<HTMLElement>('[style*="--entry-photo"]')?.getAttribute('style');
+    await act(async () => {
+      renderInTheme(await page());
+    });
+    expect(photo()).toContain('/entry/team.webp');
+    cleanup();
+    send.mockResolvedValue(Response.json({ ...COMPANY, signIn: { version: VERSION } }));
+    await act(async () => {
+      renderInTheme(await page());
+    });
+    expect(photo()).toContain(`/learner-api/companies/north-1/sign-in?v=${VERSION}`);
   });
 
   it('sends a signed-in person to their own home with no company in the address', async () => {

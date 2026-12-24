@@ -3,20 +3,22 @@
 import { Button, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { BrandView } from '../../../../_api/brand';
-import { Fact, PageStack } from '../../../_ui/parts';
+import { VisuallyHidden } from '../../../_ui/parts';
 import { BrandFields } from './BrandFields';
 import { COPY } from './copy';
 import { Outcome } from './Outcome';
+import * as S from './styles';
 import { useBrand } from './use-brand';
 
 export interface BrandScreenProps {
   current: BrandView;
   /** The learner theme's own background picture. */
   standard: string | null;
+  ownAddress?: boolean;
 }
 
 /** The colors, the logo and the picture behind the learner screens. */
-export function BrandScreen({ current, standard }: BrandScreenProps): JSX.Element {
+export function BrandScreen({ current, standard, ownAddress }: BrandScreenProps): JSX.Element {
   const brand = useBrand(current);
   const publish = (
     <Button
@@ -29,14 +31,16 @@ export function BrandScreen({ current, standard }: BrandScreenProps): JSX.Elemen
     </Button>
   );
   return (
-    <PageStack>
+    <S.Column>
       <PageHeader
         title={COPY.title}
-        description={brand.changed ? <Fact>{COPY.unpublished}</Fact> : COPY.current}
+        description={brand.changed ? COPY.unpublished : COPY.current}
         actions={publish}
       />
+      {/* A phone shows no description, so Publish stays where it is; this is still read out. */}
+      <VisuallyHidden role="status">{brand.changed ? COPY.unpublished : ''}</VisuallyHidden>
       <Outcome message={brand.message} />
-      <BrandFields brand={brand} standard={standard} />
-    </PageStack>
+      <BrandFields brand={brand} standard={standard} ownAddress={ownAddress} />
+    </S.Column>
   );
 }

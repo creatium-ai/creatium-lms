@@ -1,5 +1,5 @@
 import 'server-only';
-import { BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
+import { BRAND_PICTURES, BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
 import { cache } from 'react';
 import type { ZodType } from 'zod';
 import { apiBaseUrl } from '../_auth/session';
@@ -10,12 +10,11 @@ const TIMEOUT_MS = 8000;
 /** Off unless the install turns it on: then these addresses are like any other unknown one. */
 export const companyAddresses = (): boolean => process.env.COMPANY_ADDRESSES === 'true';
 
-/** The sign-in page and its logo are public. Neither call carries the visitor's session. */
-async function read<T>(
-  company: string,
-  suffix: '' | '/logo',
-  shape: ZodType<T>,
-): Promise<ApiResult<T>> {
+/** The pictures of a company's sign-in page. */
+export type CompanyPicture = 'logo' | 'signIn';
+
+/** The sign-in page and its pictures are public. Neither call carries the visitor's session. */
+async function read<T>(company: string, suffix: string, shape: ZodType<T>): Promise<ApiResult<T>> {
   if (!companyAddresses() || !CompanySlug.safeParse(company).success) {
     return { ok: false, failure: { code: 'not_found', status: 404, requestId: null } };
   }
@@ -38,4 +37,5 @@ async function read<T>(
 
 // The tab title and the page share one lookup for this request.
 export const readCompany = cache((company: string) => read(company, '', CompanySignIn));
-export const readCompanyLogo = (company: string) => read(company, '/logo', BrandPicture);
+export const readCompanyPicture = (company: string, kind: CompanyPicture) =>
+  read(company, `/${BRAND_PICTURES[kind]}`, BrandPicture);

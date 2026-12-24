@@ -1,137 +1,65 @@
 'use client';
 
-import Popover from '@mui/material/Popover';
-import { Button, ColorPicker, SectionCard } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
-import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
-import { COPY } from './copy';
-import { ChooseButton, useDrop } from './PictureButtons';
+import { SectionCard } from '@open-lms/maker-ui';
+import type { StaticImageData } from 'next/image';
+import type { JSX } from 'react';
+import { VisuallyHidden } from '../../../_ui/parts';
+import adminHome from '../../../_ui/photos/home.webp';
+import { SIGN_IN_PHOTO } from '../../../_entry/photo';
+import { ColorDots } from '../../../_brand/ColorDots';
+import { lookOf } from '../../../_brand/pick-color';
+import { COPY, PICTURE_NAMES } from './copy';
+import { PictureRow } from './PictureRow';
 import * as S from './styles';
 import type { BrandDraft } from './use-brand';
 
-const SUGGESTED = ['#10515A', '#D9A73E', '#1F2A37', '#2557D6', '#7A1F2B', '#C2410C'];
-
-function LogoField({ brand }: { brand: BrandDraft }): JSX.Element {
-  const { logo } = brand.pictures;
-  const take = (file: File) => brand.pick('logo', file);
-  const drop = useDrop(take);
-  return (
-    <SectionCard title={COPY.logo} description={COPY.logoHint}>
-      <S.PictureDrop {...drop}>
-        <S.LogoPlate data-empty={logo === null}>
-          {logo === null ? <S.Small>{COPY.noLogo}</S.Small> : <img src={logo} alt={COPY.logoAlt} />}
-        </S.LogoPlate>
-        <S.Row>
-          <ChooseButton label={COPY.chooseLogo} onFile={take} />
-          {logo === null ? null : (
-            <Button variant="tertiary" size="sm" onClick={() => brand.remove('logo')}>
-              {COPY.removeLogo}
-            </Button>
-          )}
-        </S.Row>
-      </S.PictureDrop>
-    </SectionCard>
-  );
-}
-
-interface ColorFieldProps {
-  label: string;
-  hint: string;
-  value: string;
-  onChange: (color: string) => void;
-}
-
-function ColorField({ label, hint, value, onChange }: ColorFieldProps): JSX.Element {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const close = () => setAnchor(null);
-  return (
-    <SectionCard title={label} description={hint}>
-      <S.Swatch
-        type="button"
-        aria-haspopup="dialog"
-        aria-expanded={anchor !== null}
-        aria-label={`${label}, ${value}`}
-        onClick={({ currentTarget }) => setAnchor(currentTarget)}
-      >
-        <i aria-hidden="true" style={{ background: value }} />
-        {value}
-      </S.Swatch>
-      <Popover
-        open={anchor !== null}
-        anchorEl={anchor}
-        onClose={close}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{
-          paper: { role: 'dialog', 'aria-label': label, sx: { mt: 1, p: 2, borderRadius: 3 } },
-        }}
-      >
-        <ColorPicker
-          label={label}
-          value={value}
-          onChange={onChange}
-          onConfirm={close}
-          palette={SUGGESTED}
-        />
-      </Popover>
-    </SectionCard>
-  );
-}
-
-function BackgroundField({ brand, standard }: BrandFieldsProps): JSX.Element {
-  const { background } = brand.pictures;
-  const take = (file: File) => brand.pick('background', file);
-  const drop = useDrop(take);
-  return (
-    <SectionCard title={COPY.background} description={COPY.backgroundHint}>
-      <S.PictureDrop {...drop}>
-        <S.Picture src={background ?? standard ?? undefined} alt={COPY.backgroundAlt} />
-        <S.Row>
-          <ChooseButton label={COPY.chooseBackground} onFile={take} />
-          {background === null ? null : (
-            <Button variant="tertiary" size="sm" onClick={() => brand.remove('background')}>
-              {COPY.standardBackground}
-            </Button>
-          )}
-        </S.Row>
-      </S.PictureDrop>
-    </SectionCard>
-  );
-}
+const PICTURES = ['background', 'adminHome'] as const;
+const COLOR_ID = 'brand-color';
+const ADMIN_HOME_PHOTO = (adminHome as StaticImageData).src;
 
 export interface BrandFieldsProps {
   brand: BrandDraft;
   /** The learner theme's own picture. */
   standard: string | null;
+  /** Companies have addresses of their own here, so a sign-in page can have its own picture. */
+  ownAddress?: boolean;
 }
 
-/** The logo and the picture, then the two colors, each on a card of its own. */
-export function BrandFields({ brand, standard }: BrandFieldsProps): JSX.Element {
-  const { look, setLook } = brand;
+/** Three groups in one column: the logo, the color and the pictures. */
+export function BrandFields({
+  brand,
+  standard,
+  ownAddress = false,
+}: BrandFieldsProps): JSX.Element {
+  const originals = { signIn: SIGN_IN_PHOTO, background: standard, adminHome: ADMIN_HOME_PHOTO };
+  const kinds = ownAddress ? (['signIn', ...PICTURES] as const) : PICTURES;
   return (
-    <S.Fields>
-      <S.Cards>
-        <LogoField brand={brand} />
-        <BackgroundField brand={brand} standard={standard} />
-        <ColorField
-          label={COPY.mainColor}
-          hint={COPY.mainHint}
-          value={look.mainColor}
-          onChange={(mainColor) => setLook({ mainColor })}
+    <S.Groups>
+      <SectionCard title={COPY.logo}>
+        <PictureRow brand={brand} kind="logo" name={COPY.yourLogo} original={null} />
+      </SectionCard>
+      <SectionCard title={COPY.color}>
+        <VisuallyHidden id={COLOR_ID}>{COPY.color}</VisuallyHidden>
+        <ColorDots
+          labelledBy={COLOR_ID}
+          value={brand.look.mainColor}
+          logo={brand.pictures.logo}
+          onChange={(color) => brand.setLook(lookOf(color))}
         />
-        <ColorField
-          label={COPY.accentColor}
-          hint={COPY.accentHint}
-          value={look.accentColor}
-          onChange={(accentColor) => setLook({ accentColor })}
-        />
-      </S.Cards>
-      {sameLook(look, STANDARD_LOOK) ? null : (
-        <S.Row>
-          <Button variant="tertiary" size="sm" onClick={() => setLook(STANDARD_LOOK)}>
-            {COPY.standardColors}
-          </Button>
-        </S.Row>
-      )}
-    </S.Fields>
+      </SectionCard>
+      <SectionCard title={COPY.pictures}>
+        <S.Rows>
+          {kinds.map((kind) => (
+            <PictureRow
+              key={kind}
+              brand={brand}
+              kind={kind}
+              name={PICTURE_NAMES[kind]}
+              original={originals[kind]}
+            />
+          ))}
+        </S.Rows>
+      </SectionCard>
+    </S.Groups>
   );
 }

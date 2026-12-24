@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type JSX, type ReactNode } from 'react';
 import { AdminTheme } from '../_look/AdminTheme';
 import { takeStateFocus } from '../_ui/state-focus';
 import { BrandName, type EntryBrand } from './BrandName';
 import { ENTRY_COPY as C } from './copy';
+import { SIGN_IN_PHOTO } from './photo';
 import * as S from './entry-styles';
 
 export interface EntryPageProps {
@@ -16,6 +17,10 @@ export interface EntryPageProps {
   lead?: string;
   children: ReactNode;
 }
+
+/** The photo behind the card, as the page's style reads it. */
+const photoOf = ({ photo }: EntryBrand): CSSProperties =>
+  ({ '--entry-photo': `url("${photo ?? SIGN_IN_PHOTO}")` }) as CSSProperties;
 
 /** The frame of sign-in and of the admin's sign-up: the photo and one card. */
 export function EntryPage(props: EntryPageProps): JSX.Element {
@@ -29,7 +34,7 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
   }, []);
   return (
     <AdminTheme look={brand.look ?? null}>
-      <S.Page ref={main} tabIndex={-1}>
+      <S.Page ref={main} tabIndex={-1} style={photoOf(brand)}>
         <S.Card aria-label={label}>
           <S.Logo>
             <BrandName {...brand} />
