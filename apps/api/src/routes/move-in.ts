@@ -65,20 +65,7 @@ function registerConnect(api: Api, deps: MoveInDeps): void {
   });
 }
 
-/** Fetching a company from another LMS, for the first admin of a new one. */
-export function registerMoveInRoutes(api: Api, deps: MoveInDeps | undefined): void {
-  if (!deps) {
-    return;
-  }
-  registerConnect(api, deps);
-  api.route({
-    method: 'get',
-    path: PATH,
-    access: ACCESS,
-    response: MoveInStatus,
-    handler: async ({ principal }) =>
-      statusOf(await readArrival(deps.db, principal.organisationId)),
-  });
+function registerStart(api: Api, deps: MoveInDeps): void {
   api.route({
     method: 'post',
     path: `${PATH}/start`,
@@ -93,6 +80,23 @@ export function registerMoveInRoutes(api: Api, deps: MoveInDeps | undefined): vo
       return null;
     },
   });
+}
+
+/** Fetching a company from another LMS, for the first admin of a new one. */
+export function registerMoveInRoutes(api: Api, deps: MoveInDeps | undefined): void {
+  if (!deps) {
+    return;
+  }
+  registerConnect(api, deps);
+  api.route({
+    method: 'get',
+    path: PATH,
+    access: ACCESS,
+    response: MoveInStatus,
+    handler: async ({ principal }) =>
+      statusOf(await readArrival(deps.db, principal.organisationId)),
+  });
+  registerStart(api, deps);
   api.route({
     method: 'delete',
     path: PATH,
