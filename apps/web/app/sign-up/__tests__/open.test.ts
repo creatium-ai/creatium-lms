@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { COMPANY_HEADERS } from '@open-lms/contracts';
-import { NextRequest } from 'next/server';
+import { NextRequest, type NextResponse } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { personWith } from '../../../test/me';
 import type { MeRequest } from '../../_api/me';
+import { refusedIn } from '../../_lms/wanted-lms';
 import { GET } from '../open/route';
 
 const api = vi.hoisted(() => ({ fetchMe: vi.fn(), readMyLms: vi.fn(), postNewLms: vi.fn() }));
@@ -25,8 +26,11 @@ const target = (response: Response) => response.headers.get('location');
 const cookiesOf = (response: Response) => response.headers.getSetCookie().join('\n');
 const mine = (items: object[], canCreate = true) =>
   api.readMyLms.mockResolvedValue({ ok: true, data: { items, canCreate } });
-const refused = (code: string) =>
-  api.postNewLms.mockResolvedValue({ ok: false, failure: { code, status: 0, requestId: null } });
+const refused = (code: string, paths?: string[]) =>
+  api.postNewLms.mockResolvedValue({
+    ok: false,
+    failure: { code, status: 0, requestId: null, paths },
+  });
 let email: string;
 
 beforeEach(() => {
@@ -67,7 +71,6 @@ it.each([
 
 it.each([
   ['they may not make one', () => mine([], false), '/account/lms/new', 0],
-  ['the address was taken since', () => refused('conflict'), '/account/lms/new', 1],
   ['no clear answer came', () => refused('unreachable'), '/account/lms', 1],
   [
     'their list does not come',
@@ -79,6 +82,22 @@ it.each([
   arrange();
   expect(target(await visit())).toBe(page);
   expect(api.postNewLms).toHaveBeenCalledTimes(asked);
+});
+
+it.each([
+  ['body.slug', 'taken'],
+  ['companies', 'account_limit'],
+])('keeps what they typed and the reason when %s is refused', async (path, why) => {
+  refused('conflict', [path]);
+  const response = await visit();
+  expect(target(response)).toBe('/account/lms/new?refused=1');
+  const jar = (response as NextResponse).cookies;
+  const typed = { name: 'Birch Bay', slug: 'birch-bay', why };
+  expect(refusedIn(jar, { refused: '1' })).toEqual(typed);
+  // Opened later in the usual way, the page is empty.
+  expect(refusedIn(jar, {})).toBeUndefined();
+  expect(cookiesOf(response)).toMatch(/lms_refused=.*Path=\/account\/lms\/new;.*HttpOnly/i);
+  expect(cookiesOf(response)).toMatch(/lms_wanted=;/);
 });
 
 it('makes nothing for another person than the one who typed the code', async () => {

@@ -5,17 +5,32 @@ import type { Me } from '../../_api/me';
 import { postNewLms, readMyLms } from '../../_api/my-lms';
 import { sendTo } from '../../_auth/answers';
 import { askingAs, enter, whoIn } from '../../_lms/enter';
-import { openLmsIn } from '../../_lms/open-lms';
+import { openLmsIn } from '../../_lms/open-cookie';
 import { MY_LMS_PATH, NEW_LMS_PATH } from '../../_lms/paths';
-import { forgetWanted, wantedIn, type WantedLms } from '../../_lms/wanted-lms';
+import {
+  forgetWanted,
+  keepRefused,
+  REFUSED_LMS_PATH,
+  wantedIn,
+  type WantedLms,
+} from '../../_lms/wanted-lms';
+import { problemOf } from '../../account/lms/copy';
 import { SITE_SIGN_IN_PATH } from '../../admin/_entry/copy';
 
 const plain = (text: string): string => text.trim().toLowerCase();
 const open = async (id: string): Promise<NextResponse> => enter(await whoIn({ open: id }));
 
-/** No clear answer: it may have been made all the same, and the list shows whether it was. */
-const afterFailure = ({ code }: ApiFailure): string =>
-  code === 'unreachable' || code === 'unexpected' ? MY_LMS_PATH : NEW_LMS_PATH;
+/** Back to the form, with what they typed and the reason. */
+function afterFailure({ name, slug }: WantedLms, failure: ApiFailure): NextResponse {
+  const why = problemOf(failure);
+  if (why === 'unknown') {
+    // It may have been made all the same, and the list shows whether it was.
+    return sendTo(MY_LMS_PATH);
+  }
+  const response = sendTo(REFUSED_LMS_PATH);
+  keepRefused(response.cookies, { name, slug, why });
+  return response;
+}
 
 /** Opens the company by that name if it is theirs, and makes it if not. */
 async function openOrMake(wanted: WantedLms, { organisationId: id }: Me): Promise<NextResponse> {
@@ -37,7 +52,7 @@ async function openOrMake(wanted: WantedLms, { organisationId: id }: Me): Promis
     return sendTo(NEW_LMS_PATH);
   }
   const made = await postNewLms({ name: wanted.name, slug: wanted.slug }, context);
-  return made.ok ? open(made.data.id) : sendTo(afterFailure(made.failure));
+  return made.ok ? open(made.data.id) : afterFailure(wanted, made.failure);
 }
 
 /**
