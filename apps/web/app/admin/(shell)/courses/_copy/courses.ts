@@ -19,6 +19,7 @@ export const PROGRESS_INTRO_TEAMS =
 
 const KIND_LABEL: Readonly<Partial<Record<ShownKind, string>>> = {
   link: 'Web page',
+  page: 'Page',
   video: 'Video',
   coach: 'Coach',
   roleplay: 'Roleplay',

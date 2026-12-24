@@ -48,10 +48,20 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns('id organisation_id course_id title position created_at updated_at'),
   },
   {
+    table: schema.lessonPictures,
+    moves: columns('id organisation_id content_type bytes created_at'),
+    atATime: LARGE,
+  },
+  {
+    table: schema.lessonPages,
+    moves: columns('id organisation_id doc picture_ids revision created_at updated_at'),
+    atATime: LARGE,
+  },
+  {
     table: schema.libraryItems,
     moves: columns(
       `id organisation_id kind title description content_url duration_seconds completion_rule
-       completion_percent launch_target_id activity open_in may_record thumbnail_url added_by
+       completion_percent launch_target_id activity open_in may_record page_id thumbnail_url added_by
        archived_at created_at updated_at`,
     ),
   },
@@ -60,7 +70,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     moves: columns(
       `id organisation_id course_id module_id kind title description position content_url
        duration_seconds completion_rule completion_percent launch_target_id activity open_in
-       may_record library_item_id removed_at created_at updated_at`,
+       may_record page_id library_item_id removed_at created_at updated_at`,
     ),
   },
   {

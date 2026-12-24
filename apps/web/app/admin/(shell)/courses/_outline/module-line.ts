@@ -5,6 +5,7 @@ const PACKAGE = ['a package', 'packages'] as const;
 /** One of a kind, and several. A type this page does not know has no word here. */
 const WORDS: Readonly<Partial<Record<ShownKind, readonly [string, string]>>> = {
   link: ['a web page', 'web pages'],
+  page: ['a page', 'pages'],
   video: ['a video', 'videos'],
   coach: ['a coach', 'coaches'],
   roleplay: ['a roleplay', 'roleplays'],

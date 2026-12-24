@@ -65,7 +65,7 @@ async function addToLibrary(
     .select({ id: libraryItems.id, url: libraryItems.contentUrl })
     .from(libraryItems)
     .where(inArray(libraryItems.id, [...byId.keys()]));
-  return new Map(kept.map(({ id, url }) => [url, id]));
+  return new Map(kept.flatMap(({ id, url }) => (url === null ? [] : [[url, id]])));
 }
 
 async function addModules(

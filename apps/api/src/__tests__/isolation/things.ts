@@ -27,6 +27,12 @@ export interface Things {
   path: string;
   assignment: string;
   libraryItem: string;
+  /** Kept in the library, so nobody is reading it. */
+  page: string;
+  pagePicture: string;
+  /** A page in the divided course, and the picture in it. */
+  pageItem: string;
+  itemPicture: string;
   attempt: string;
   /** The caller's, of a coach. */
   launch: string;
@@ -59,6 +65,9 @@ async function thingsOf(db: Db, org: string): Promise<Omit<Things, 'launch'>> {
   const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
   const video = await first(schema.videos, (row) => row.state === 'uploading');
   const lineItem = await first(schema.ltiLineItems);
+  const pageItem = await first(schema.courseItems, ({ kind }) => kind === 'page');
+  const kept = await first(schema.libraryItems, ({ kind }) => kind === 'page');
+  const pageOf = (item: Row) => first(schema.lessonPages, ({ id }) => id === item.pageId);
   return {
     lead,
     person: (await first(schema.users, (row) => row.id !== lead)).id,
@@ -72,7 +81,11 @@ async function thingsOf(db: Db, org: string): Promise<Omit<Things, 'launch'>> {
     ltiCourse: lineItem.courseId as string,
     lineItem: lineItem.id,
     module: module.id,
-    item: (await first(schema.courseItems)).id,
+    item: (await first(schema.courseItems, ({ kind }) => kind === 'link')).id,
+    pageItem: pageItem.id,
+    itemPicture: ((await pageOf(pageItem)).pictureIds as string[])[0],
+    page: kept.pageId as string,
+    pagePicture: ((await pageOf(kept)).pictureIds as string[])[0],
     rule: (await first(schema.enrolmentRules)).id,
     path: (await first(schema.learningPaths)).id,
     assignment: (await first(schema.learningPathAssignments)).id,

@@ -1,0 +1,43 @@
+'use client';
+
+import type { JSX } from 'react';
+import type { usePictures } from './usePictures';
+import type { WritingScreenProps } from './WritingScreen';
+import { CHANGED_COPY, STATE_TEXT, WRITE_COPY as C } from './write-copy';
+import * as S from './write-styles';
+
+interface SaveNoteProps extends WritingScreenProps {
+  pictures: ReturnType<typeof usePictures>;
+  /** "Done" was pressed, and not everything could be kept. */
+  isStuck: boolean;
+}
+
+/** One quiet line on whether the words are kept, and what can be done when they are not. */
+export function SaveNote(props: SaveNoteProps): JSX.Element {
+  const { writing, pictures, isStuck, onReread, onLeave } = props;
+  const { state, saver } = writing;
+  // The words are kept, and what holds them could not be.
+  const text = isStuck && state === 'saved' ? C.notKept : STATE_TEXT[state];
+  return (
+    <S.State>
+      <span role="status">
+        {pictures.isAdding ? C.adding : (pictures.problem ?? text)}
+      </span>
+      {state === 'changed' ? (
+        <>
+          <S.Quiet type="button" onClick={onReread}>
+            {CHANGED_COPY.theirs}
+          </S.Quiet>
+          <S.Quiet type="button" onClick={() => void saver.keepMine()}>
+            {CHANGED_COPY.mine}
+          </S.Quiet>
+        </>
+      ) : null}
+      {isStuck ? (
+        <S.Quiet type="button" onClick={onLeave}>
+          {C.leave}
+        </S.Quiet>
+      ) : null}
+    </S.State>
+  );
+}

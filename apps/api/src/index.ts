@@ -30,6 +30,7 @@ import { ensureBucket, prepareBucket } from './storage/bucket.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { startPageSweep } from './lesson-pages/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
 const issuer = issuerSetting(process.env);
@@ -135,6 +136,7 @@ process.once('SIGTERM', () => {
   server.close();
 });
 
+startPageSweep(db, logTo(logger));
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }

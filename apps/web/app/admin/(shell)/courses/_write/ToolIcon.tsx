@@ -1,0 +1,36 @@
+import type { JSX } from 'react';
+
+/** The plain line glyphs of the toolbar, on a 24px grid. */
+const PATH = {
+  bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+  italic: 'M10 5h8M6 19h8M14 5l-4 14',
+  underline: 'M7 4v7a5 5 0 0 0 10 0V4M5 20h14',
+  bullets: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  numbers: 'M10 6h10M10 12h10M10 18h10M4 4.500l1.500-.5v4M4 15.500c.4-1 2.500-.9 2.500.4 0 1-2.500 1.600-2.500 3.100h2.700',
+  quote: 'M10 7H5v6h5zM10 13c0 2.500-1.500 4-4 4.500M20 7h-5v6h5zM20 13c0 2.500-1.500 4-4 4.500',
+  link: 'M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1',
+  picture: 'M4 5h16v14H4zM8.500 11a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM4 17l5-4 3.500 2.500L16 12l4 3.500',
+  video: 'M3.500 5.500h17v13h-17zM10 9l5 3-5 3z',
+  line: 'M4 12h16',
+  undo: 'M9 7L4.500 11.500 9 16M5 11.500h9a5 5 0 0 1 0 8h-2',
+  redo: 'M15 7l4.500 4.500L15 16M19 11.500h-9a5 5 0 0 0 0 8h2',
+} as const;
+
+export type ToolName = keyof typeof PATH;
+
+export const ToolIcon = ({ name }: { name: ToolName }): JSX.Element => (
+  <svg
+    viewBox="0 0 24 24"
+    width={20}
+    height={20}
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={name === 'bold' ? 2.4 : 1.7}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d={PATH[name]} />
+  </svg>
+);

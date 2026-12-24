@@ -13,6 +13,7 @@ import {
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
+import { haveAllPages } from '../../lesson-pages/read.js';
 import { nextRevision } from './revision.js';
 import {
   canBeFirstItem,
@@ -36,7 +37,7 @@ export interface SavedModules {
 /**
  * `modules_changed`: someone saved after the author read them. `started`: the course was never
  * divided, and now cannot be. `not_an_item`: it plays something that is not an item yet.
- * `unknown`: an id is not one of this course's.
+ * `unknown`: an id is not one of this course's. `no_such_page`: a page is not the company's.
  */
 export type SaveRefusal =
   | 'not_found'
@@ -45,7 +46,8 @@ export type SaveRefusal =
   | 'not_an_item'
   | 'unknown'
   | 'kind_in_use'
-  | 'not_launchable';
+  | 'not_launchable'
+  | 'no_such_page';
 
 /** `counts` is null when the list was the same as before, so nothing was written. */
 export type SaveModulesResult =
@@ -107,6 +109,9 @@ function prepare(
   return kindFixed ? 'kind_in_use' : { plan, modules };
 }
 
+const pagesOf = ({ items }: ModulePlan): string[] =>
+  [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
+
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
@@ -166,6 +171,9 @@ async function saveInto(
   }
   if (course.published && !canBePublished(ready.modules)) {
     return { status: 'not_launchable' };
+  }
+  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
+    return { status: 'no_such_page' };
   }
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };

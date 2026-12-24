@@ -358,6 +358,13 @@
       "when": 1798120623887,
       "tag": "0050_embedded_lessons",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798139068162,
+      "tag": "0056_lesson_pages",
+      "breakpoints": true
     }
   ]
 }

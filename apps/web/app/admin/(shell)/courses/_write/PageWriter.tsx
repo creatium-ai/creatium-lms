@@ -1,0 +1,100 @@
+'use client';
+
+import Modal from '@mui/material/Modal';
+import type { LessonPage } from '@open-lms/contracts';
+import { Button, Notice, Spinner } from '@open-lms/maker-ui';
+import { useEffect, useState, type JSX } from 'react';
+import { PAGE_CALLS } from './pages-client';
+import { useWriting, type Written } from './useWriting';
+import { WRITE_COPY as C } from './write-copy';
+import * as S from './write-styles';
+import { WritingScreen } from './WritingScreen';
+
+export interface PageWriterProps {
+  /** What the lesson is called now, or nothing for a new one. */
+  title: string;
+  /** The page to go on with. Null: the first words make a new one. */
+  pageId: string | null;
+  /** The page is that of something else, such as the library: a change goes into a new one. */
+  isCopy?: boolean;
+  /** Each time something was kept, and once at the end. */
+  onWritten: (written: Written) => void;
+  onClose: () => void | Promise<boolean>;
+  onLeave: () => void;
+}
+
+type Opened = { page: LessonPage | null } | 'opening' | 'failed';
+
+function useOpened(pageId: string | null, round: number): Opened {
+  const [opened, setOpened] = useState<Opened>(
+    pageId === null ? { page: null } : 'opening',
+  );
+  useEffect(() => {
+    let isLeft = false;
+    if (pageId !== null) {
+      void PAGE_CALLS.read(pageId).then((answer) =>
+        isLeft ? undefined : setOpened(answer.ok ? { page: answer.data } : 'failed'),
+      );
+    }
+    return () => {
+      isLeft = true;
+    };
+  }, [pageId, round]);
+  return opened;
+}
+
+type OpenProps = PageWriterProps & { page: LessonPage | null; onReread: () => void };
+
+function Open(props: OpenProps): JSX.Element {
+  const { title, page, isCopy = false, onWritten } = props;
+  const writing = useWriting({ title, page, isCopy, onWritten });
+  return <WritingScreen {...props} writing={writing} />;
+}
+
+function NotOpen({ opened, onAgain, onLeave }: NotOpenProps): JSX.Element {
+  return (
+    <S.Center>
+      {opened === 'opening' ? (
+        <Spinner size="lg" label={C.loading} />
+      ) : (
+        <>
+          <Notice tone="warning">{C.notOpened}</Notice>
+          <Button onClick={onAgain}>{C.again}</Button>
+          <S.Quiet type="button" onClick={onLeave}>
+            {C.close}
+          </S.Quiet>
+        </>
+      )}
+    </S.Center>
+  );
+}
+interface NotOpenProps {
+  opened: 'opening' | 'failed';
+  onAgain: () => void;
+  onLeave: () => void;
+}
+
+/** The writing screen, over the page it was opened from. */
+export default function PageWriter(props: PageWriterProps): JSX.Element {
+  // What is being written keeps its place, whatever its holder calls its page meanwhile.
+  const [{ pageId, round }, setReading] = useState({ pageId: props.pageId, round: 0 });
+  const again = () => setReading({ pageId: props.pageId, round: round + 1 });
+  return (
+    <Modal open hideBackdrop aria-label={C.screen}>
+      <S.Screen role="dialog" aria-modal="true" aria-label={C.screen}>
+        <Reader key={round} {...props} pageId={pageId} round={round} onAgain={again} />
+      </S.Screen>
+    </Modal>
+  );
+}
+
+type ReaderProps = PageWriterProps & { round: number; onAgain: () => void };
+
+function Reader({ round, onAgain, ...props }: ReaderProps): JSX.Element {
+  const opened = useOpened(props.pageId, round);
+  return typeof opened === 'string' ? (
+    <NotOpen opened={opened} onAgain={onAgain} onLeave={props.onLeave} />
+  ) : (
+    <Open {...props} page={opened.page} onReread={onAgain} />
+  );
+}

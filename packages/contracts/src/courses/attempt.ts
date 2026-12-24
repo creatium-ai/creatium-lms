@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Cmi5Launch } from './cmi5.js';
 import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
+import { PageDoc } from './page.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
 import { Playback } from './video.js';
@@ -46,6 +47,8 @@ export const LaunchResponse = z.object({
   scorm: ScormLaunch.nullable(),
   /** What to open for a cmi5 course; null for any other kind. */
   cmi5: Cmi5Launch.nullable(),
+  /** What is written in a page. Left out for any other kind. */
+  page: PageDoc.optional(),
 });
 export type LaunchResponse = z.infer<typeof LaunchResponse>;
 

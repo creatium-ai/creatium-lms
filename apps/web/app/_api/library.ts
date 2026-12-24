@@ -5,6 +5,7 @@ import {
   LibraryItem as ApiLibraryItem,
   LibraryList,
   type AddLibraryItemBody,
+  type UpdateLibraryItemBody,
 } from '@open-lms/contracts';
 import { z } from 'zod';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
@@ -35,3 +36,13 @@ export const addLibraryItem = (
   session?: ApiSession,
 ): Promise<ApiResult<LibraryItem>> =>
   callAdminApi({ method: 'POST', path: LIBRARY, body, shape: LibraryItem }, session);
+
+export const updateLibraryItem = (
+  id: string,
+  body: UpdateLibraryItemBody,
+  session?: ApiSession,
+): Promise<ApiResult<LibraryItem>> =>
+  callAdminApi(
+    { method: 'PATCH', path: `${LIBRARY}/${encodeURIComponent(id)}`, body, shape: LibraryItem },
+    session,
+  );

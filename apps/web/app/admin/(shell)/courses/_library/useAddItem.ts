@@ -1,12 +1,11 @@
 'use client';
 
-import type { LibraryKind } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
 import { addItemAction } from './actions';
 import type { AddItemResult } from './add-item';
-import { ITEM_FIELDS, type ItemField } from './copy';
+import { ITEM_FIELDS, type ItemField, type LinkedKind } from './copy';
 import { checkItem, EMPTY_ITEM, type ItemErrors, type ItemValues } from './item-form';
 
 export const itemFieldId = (field: ItemField): string => `library-item-${field}`;
@@ -22,7 +21,7 @@ function focusFirst(errors: ItemErrors): void {
 const send = (values: ItemValues): Promise<AddItemResult> =>
   addItemAction(values).catch((): AddItemResult => ({ kind: 'unreachable' }));
 
-function useValues(kind: LibraryKind) {
+function useValues(kind: LinkedKind) {
   const [filled, setFilled] = useState<Filled<ItemValues>>({ values: { ...EMPTY_ITEM, kind } });
   const [errors, setErrors] = useState<ItemErrors>({});
   const set = (change: Partial<ItemValues>) => setFilled((now) => filledIn(now, change));
@@ -30,7 +29,7 @@ function useValues(kind: LibraryKind) {
 }
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
-export function useAddItem(kind: LibraryKind, onAdded: (title: string) => void) {
+export function useAddItem(kind: LinkedKind, onAdded: (title: string) => void) {
   const { values, set, errors, setErrors } = useValues(kind);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);

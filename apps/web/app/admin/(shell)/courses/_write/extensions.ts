@@ -1,0 +1,39 @@
+import { Blockquote } from '@tiptap/extension-blockquote';
+import { Heading } from '@tiptap/extension-heading';
+import { ListItem } from '@tiptap/extension-list';
+import { Placeholder } from '@tiptap/extensions';
+import { StarterKit } from '@tiptap/starter-kit';
+import { linkOf } from './addresses';
+import { PagePicture, PageVideoNode } from './nodes';
+import { WRITE_COPY } from './write-copy';
+
+/** The title of the lesson is over the page, so what was a title elsewhere is a heading here. */
+const LEVEL: Readonly<Record<string, 2 | 3>> = { h1: 2, h2: 2, h3: 3, h4: 3, h5: 3, h6: 3 };
+
+const PageHeading = Heading.extend({
+  parseHTML: () => Object.entries(LEVEL).map(([tag, level]) => ({ tag, attrs: { level } })),
+}).configure({ levels: [2, 3] });
+
+/** What the editor knows is what a page can hold. Anything else that is pasted is left out. */
+export const EXTENSIONS = [
+  StarterKit.configure({
+    blockquote: false,
+    code: false,
+    codeBlock: false,
+    heading: false,
+    listItem: false,
+    strike: false,
+    link: {
+      openOnClick: false,
+      defaultProtocol: 'https',
+      isAllowedUri: (address) => linkOf(address) !== null,
+      HTMLAttributes: { target: null, rel: null },
+    },
+  }),
+  PageHeading,
+  Blockquote.extend({ content: 'paragraph+' }),
+  ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
+  PagePicture,
+  PageVideoNode,
+  Placeholder.configure({ placeholder: WRITE_COPY.placeholder }),
+];

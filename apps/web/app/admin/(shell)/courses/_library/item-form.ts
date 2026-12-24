@@ -1,4 +1,4 @@
-import { AddLibraryItemBody, type LibraryKind } from '@open-lms/contracts';
+import { AddLibraryItemBody } from '@open-lms/contracts';
 import { lengthOf } from '../_form/length';
 import {
   EMPTY_LINK,
@@ -7,11 +7,11 @@ import {
   linkShownOf,
   type LinkValues,
 } from '../_form/link-shown';
-import { ITEM_ERRORS, SERVER_URL_ERROR, type ItemField } from './copy';
+import { ITEM_ERRORS, SERVER_URL_ERROR, type ItemField, type LinkedKind } from './copy';
 
 /** What the form holds, as typed. Numbers stay text until the form is sent. */
 export interface ItemValues extends LinkValues {
-  kind: LibraryKind;
+  kind: LinkedKind;
   url: string;
   /** Only a coach or a roleplay has one. */
   targetId: string;
@@ -35,7 +35,7 @@ export const EMPTY_ITEM: ItemValues = {
   ...EMPTY_LINK,
 };
 
-export const isLaunched = (kind: LibraryKind): boolean => kind === 'coach' || kind === 'roleplay';
+export const isLaunched = (kind: LinkedKind): boolean => kind === 'coach' || kind === 'roleplay';
 
 function contentOf(values: ItemValues): unknown {
   const { kind } = values;
@@ -61,10 +61,10 @@ function fieldOf([top, inner]: readonly PropertyKey[]): ItemField {
   return inner === 'durationSeconds' ? 'length' : 'url';
 }
 
-const wordsFor = (field: ItemField, kind: LibraryKind): string =>
+const wordsFor = (field: ItemField, kind: LinkedKind): string =>
   field === 'url' && isLaunched(kind) ? SERVER_URL_ERROR : ITEM_ERRORS[field];
 
-const errorsAt = (paths: readonly (readonly PropertyKey[])[], kind: LibraryKind): ItemErrors =>
+const errorsAt = (paths: readonly (readonly PropertyKey[])[], kind: LinkedKind): ItemErrors =>
   Object.fromEntries(paths.map(fieldOf).map((field) => [field, wordsFor(field, kind)]));
 
 /** The form as the API's body, checked by the API's own shape. */
@@ -84,7 +84,7 @@ export function checkItem(values: ItemValues): ItemCheck {
 }
 
 /** The API refused fields by path, as `body.content.url`: the same errors, on the form's fields. */
-export const errorsOfPaths = (paths: readonly string[], kind: LibraryKind): ItemErrors =>
+export const errorsOfPaths = (paths: readonly string[], kind: LinkedKind): ItemErrors =>
   errorsAt(
     paths.map((path) => path.split('.').slice(1)),
     kind,

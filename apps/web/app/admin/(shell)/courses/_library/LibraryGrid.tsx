@@ -15,7 +15,10 @@ const uploaded = (courseId: string) => ({
   linkComponent: ShellLink,
 });
 
-function Tile({ item }: { item: LibraryCard }): JSX.Element {
+type OnWrite = (item: LibraryCard) => void;
+
+function Tile({ item, onWrite }: { item: LibraryCard; onWrite: OnWrite }): JSX.Element {
+  const isPage = item.pageId !== undefined;
   return (
     <MediaCard
       image={useCoursePicture(item)}
@@ -23,6 +26,7 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
       meta={item.description ?? undefined}
       note={item.courseId ? C.uploaded : kindAndUse(item, item.usedInCourses)}
       {...(item.courseId ? uploaded(item.courseId) : {})}
+      {...(isPage ? { onClick: () => onWrite(item) } : {})}
     />
   );
 }
@@ -30,15 +34,17 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
 export interface LibraryGridProps {
   items: readonly LibraryCard[];
   busy: boolean;
+  /** Opens a page to go on writing it. */
+  onWrite: OnWrite;
 }
 
 /** The items as cards with a picture, three across on a wide screen. */
-export function LibraryGrid({ items, busy }: LibraryGridProps): JSX.Element {
+export function LibraryGrid({ items, busy, onWrite }: LibraryGridProps): JSX.Element {
   return (
     <Grid aria-label={C.list} aria-busy={busy || undefined}>
       {items.map((item) => (
         <li key={item.id}>
-          <Tile item={item} />
+          <Tile item={item} onWrite={onWrite} />
         </li>
       ))}
     </Grid>

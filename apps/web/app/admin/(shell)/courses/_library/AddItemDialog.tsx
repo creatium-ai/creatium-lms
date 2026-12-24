@@ -1,17 +1,16 @@
 'use client';
 
-import type { LibraryKind } from '@open-lms/contracts';
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, type JSX, type RefObject } from 'react';
 import { failureText } from '../_copy/reasons';
 import { Problem } from '../_form/CourseForm';
 import { Form } from '../_form/styles';
-import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED } from './copy';
+import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED, type LinkedKind } from './copy';
 import { ItemFields } from './ItemFields';
 import { useAddItem } from './useAddItem';
 
 export interface AddItemDialogProps {
-  kind: LibraryKind;
+  kind: LinkedKind;
   onAdded: (title: string) => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLElement | null>;

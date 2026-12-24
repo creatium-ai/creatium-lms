@@ -47,13 +47,15 @@ const record = { ...getTableColumns(libraryItems), usedInCourses };
 const LABELLED = ['video', 'coach', 'roleplay'] as const;
 
 /** A link counts as what it is labelled; one with a label no kind has stays with the links. */
-const isShownAs = (kind: LibraryKindName) =>
-  kind === 'link'
-    ? and(
-        eq(libraryItems.kind, kind),
-        or(isNull(libraryItems.activity), notInArray(libraryItems.activity, [...LABELLED])),
-      )
-    : or(eq(libraryItems.kind, kind), eq(libraryItems.activity, kind));
+function isShownAs(kind: LibraryKindName) {
+  const isKind = eq(libraryItems.kind, kind);
+  if (kind === 'page') {
+    return isKind;
+  }
+  return kind === 'link'
+    ? and(isKind, or(isNull(libraryItems.activity), notInArray(libraryItems.activity, [...LABELLED])))
+    : or(isKind, eq(libraryItems.activity, kind));
+}
 
 export const inLibrary = (organisationId: string, id: string) =>
   and(eq(libraryItems.id, id), eq(libraryItems.organisationId, organisationId));

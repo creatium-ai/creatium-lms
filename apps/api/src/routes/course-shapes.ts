@@ -56,6 +56,14 @@ export function toContentValues(content: CourseContentInput): CourseContentValue
   };
 }
 
+/** What is written in a page is kept by its id, compared as the database writes it. */
+export const toPageValues = ({ pageId }: { pageId: string }) => ({
+  kind: 'page' as const,
+  contentUrl: null,
+  completionRule: 'on_confirm' as const,
+  pageId: pageId.toLowerCase(),
+});
+
 type ContentColumns = Pick<
   CourseRow,
   | 'kind'
@@ -68,7 +76,7 @@ type ContentColumns = Pick<
   // An item of a course, or of the library, has none.
   Partial<Pick<CourseRow, 'ltiToolId'>> &
   // Only a link that is an item has these.
-  LinkShown;
+  LinkShown & { pageId?: string | null };
 
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
@@ -113,6 +121,9 @@ const toFile = (video: VideoRow): VideoFile => ({
 export function toContent(course: ContentColumns, file?: VideoRow): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
     return { kind: course.kind };
+  }
+  if (course.kind === 'page') {
+    return course.pageId ? { kind: 'page', pageId: course.pageId } : null;
   }
   if (course.kind === 'video') {
     return {

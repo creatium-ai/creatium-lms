@@ -50,6 +50,7 @@ export const companyStorageBytes = sql<number>`(
   + coalesce(${pictures.adminHome}, 0)
   + coalesce(${pictures.coach}, 0)
   + coalesce((select sum(octet_length(bytes)) from course_pictures where organisation_id = organisations.id), 0)
+  + coalesce((select sum(octet_length(bytes)) from lesson_pictures where organisation_id = organisations.id), 0)
   + coalesce((select sum(octet_length(d.content)) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id
     and (d.registration_id is null or d.document_id <> ${LAUNCH_DATA})), 0)

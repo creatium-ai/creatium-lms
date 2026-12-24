@@ -12,6 +12,8 @@ export interface LibraryCard {
   title: string;
   description: string | null;
   kind: ShownLibraryKind;
+  /** What is written in it, for a page: the card opens it to go on writing. */
+  pageId?: string;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
   thumbnailUrl: string | null;
@@ -40,6 +42,7 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   ...(item.content.kind === 'link' && item.content.activity
     ? { activity: item.content.activity }
     : {}),
+  ...(item.content.kind === 'page' ? { pageId: item.content.pageId } : {}),
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
   ...courseOf(item),

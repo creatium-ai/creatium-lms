@@ -1,16 +1,17 @@
 'use client';
 
-import type { LibraryKind } from '@open-lms/contracts';
 import { Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type JSX } from 'react';
 import { PageStack } from '../../../_ui/parts';
 import { AddChooser } from './AddChooser';
 import { AddItemDialog, type AddItemDialogProps } from './AddItemDialog';
-import { addedText, LIBRARY_COPY as C } from './copy';
+import { Writer } from '../_write/Writer';
+import { addedText, LIBRARY_COPY as C, type LinkedKind } from './copy';
 import { LIBRARY_PATH, libraryHref } from './library-state';
 import { LibraryList } from './LibraryList';
 import type { LibraryView } from './load';
+import { useLibraryPage } from './useLibraryPage';
 
 export interface LibraryScreenProps {
   view: LibraryView;
@@ -20,17 +21,18 @@ export interface LibraryScreenProps {
 }
 
 interface AddingProps extends Omit<AddItemDialogProps, 'kind'> {
-  adding: LibraryKind | 'choose' | null;
-  onKind: (kind: LibraryKind) => void;
+  adding: LinkedKind | 'choose' | null;
+  onKind: (kind: LinkedKind) => void;
+  onWrite: () => void;
 }
 
 /** First what to add, then the form for it. */
-function Adding({ adding, onKind, onAdded, ...rest }: AddingProps): JSX.Element | null {
+function Adding({ adding, onKind, onWrite, onAdded, ...rest }: AddingProps): JSX.Element | null {
   if (adding === null) {
     return null;
   }
   return adding === 'choose' ? (
-    <AddChooser {...rest} onKind={onKind} />
+    <AddChooser {...rest} onKind={onKind} onWrite={onWrite} />
   ) : (
     <AddItemDialog {...rest} kind={adding} onAdded={onAdded} />
   );
@@ -40,7 +42,7 @@ function Adding({ adding, onKind, onAdded, ...rest }: AddingProps): JSX.Element 
 export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
   const { view, refusedSearch = false, hasOwn = false } = props;
   const router = useRouter();
-  const [adding, setAdding] = useState<LibraryKind | 'choose' | null>(null);
+  const [adding, setAdding] = useState<LinkedKind | 'choose' | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [added, setAdded] = useState<string | null>(null);
   const open = () => {
@@ -55,6 +57,11 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
     if (libraryHref(view.state) !== LIBRARY_PATH) {
       router.push(LIBRARY_PATH);
     }
+  };
+  const page = useLibraryPage(onAdded, router.refresh);
+  const write = () => {
+    close();
+    page.write();
   };
   return (
     <PageStack>
@@ -72,8 +79,17 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
           {addedText(added)}
         </Notice>
       )}
-      <LibraryList view={view} refusedSearch={refusedSearch} hasOwn={hasOwn} />
-      <Adding {...{ adding, onAdded }} onKind={setAdding} onClose={close} returnFocus={addButton} />
+      <LibraryList view={view} refusedSearch={refusedSearch} hasOwn={hasOwn} onWrite={page.goOn} />
+      {page.open ? (
+        <Writer
+          title={page.open.title}
+          pageId={page.open.pageId}
+          onWritten={page.written}
+          onClose={page.close}
+          onLeave={page.leave}
+        />
+      ) : null}
+      <Adding {...{ adding, onAdded }} onWrite={write} onKind={setAdding} onClose={close} returnFocus={addButton} />
     </PageStack>
   );
 }

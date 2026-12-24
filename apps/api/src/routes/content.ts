@@ -10,6 +10,7 @@ import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
+import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
@@ -29,6 +30,7 @@ export function registerContentRoutes(
   registerCourseRoutes(api, db, lti);
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);
+  registerLessonPageRoutes(api, db);
   registerEnrolmentRoutes(api, db);
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);

@@ -21,7 +21,7 @@ import {
 } from './library-state';
 import { LibraryGrid } from './LibraryGrid';
 import { LibraryToolbar } from './LibraryToolbar';
-import type { LibraryView } from './load';
+import type { LibraryCard, LibraryView } from './load';
 import * as S from './styles';
 
 type Items = Extract<LibraryView, { kind: 'rows' }>;
@@ -50,8 +50,12 @@ function Empty({ state }: { state: LibraryState }): JSX.Element {
   );
 }
 
+interface ShownProps extends Pick<LibraryListProps, 'view' | 'onWrite'> {
+  busy: boolean;
+}
+
 /** What stands where the list goes: the items, that there are none, or why they are missing. */
-function Shown({ view, busy }: { view: LibraryView; busy: boolean }): JSX.Element {
+function Shown({ view, busy, onWrite }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
@@ -60,7 +64,7 @@ function Shown({ view, busy }: { view: LibraryView; busy: boolean }): JSX.Elemen
     );
   }
   return view.rows.length > 0 ? (
-    <LibraryGrid items={view.rows} busy={busy} />
+    <LibraryGrid items={view.rows} busy={busy} onWrite={onWrite} />
   ) : (
     <Card>
       <Empty state={view.state} />
@@ -144,10 +148,13 @@ export interface LibraryListProps {
   /** The address asked for a search the API would refuse. */
   refusedSearch: boolean;
   hasOwn: boolean;
+  /** Opens a page of the library to go on writing it. */
+  onWrite: (item: LibraryCard) => void;
 }
 
 /** The library: search and type, the first few items, then all of them when asked for. */
-export function LibraryList({ view, refusedSearch, hasOwn }: LibraryListProps): JSX.Element {
+export function LibraryList(props: LibraryListProps): JSX.Element {
+  const { view, refusedSearch, hasOwn, onWrite } = props;
   const { state } = view;
   const items = view.kind === 'rows' ? view : null;
   const shown = items && `${itemsText(items.rows.length)} shown.`;
@@ -161,7 +168,7 @@ export function LibraryList({ view, refusedSearch, hasOwn }: LibraryListProps): 
       <Own isShown={hasOwn} />
       {items ? <AddressNotice view={items} refused={refusedSearch} /> : null}
       <Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.region}>
-        <Shown view={view} busy={pending} />
+        <Shown view={view} busy={pending} onWrite={onWrite} />
       </Results>
       {items?.rows.length ? (
         <More view={items} pending={pending} paging={paging} onShowAll={showAll} />
