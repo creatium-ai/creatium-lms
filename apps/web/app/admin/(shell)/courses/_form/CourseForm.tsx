@@ -59,6 +59,7 @@ function SavedCover({ title, cover, form }: SavedCoverProps): JSX.Element {
       own={cover.own}
       disabled={form.busy}
       onPhoto={(coverPhoto) => form.set({ coverPhoto })}
+      onReading={cover.setIsReading}
       onUpload={(picture) => {
         cover.setUpload(picture);
         form.set({ coverPhoto: '' });
@@ -70,8 +71,8 @@ function SavedCover({ title, cover, form }: SavedCoverProps): JSX.Element {
 /** The form that changes a course. */
 export function CourseForm({ course, rules, initial, categories }: CourseFormProps): JSX.Element {
   const cover = useSavedCover(course, rules, initial);
-  const { save, hasUpload } = cover;
-  const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
+  const { save, hasUpload, isReading } = cover;
+  const form = useCourseForm({ initial, rules, hasMore: hasUpload || isReading, save });
   return (
     <S.Page>
       <FormHeader course={course} />
@@ -81,7 +82,10 @@ export function CourseForm({ course, rules, initial, categories }: CourseFormPro
           aria-label={`Change ${course.title}`}
           onSubmit={(event) => {
             event.preventDefault();
-            void form.submit();
+            // Until then the course would be saved without the picture.
+            if (!isReading) {
+              void form.submit();
+            }
           }}
         >
           <CourseFields
@@ -96,7 +100,7 @@ export function CourseForm({ course, rules, initial, categories }: CourseFormPro
           <Problem text={form.problem ? failureText(form.problem, CONFLICTS.change) : null} />
           <S.Buttons>
             <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>
-            <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy}>
+            <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy || isReading}>
               Save changes
             </Button>
           </S.Buttons>

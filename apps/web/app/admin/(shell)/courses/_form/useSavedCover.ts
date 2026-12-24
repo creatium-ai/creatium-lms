@@ -22,6 +22,7 @@ function shownPhoto(course: SavedCourse, values: FormValues): string | undefined
 /** The picture of a saved course while it is changed, and saving it with the rest. */
 export function useSavedCover(course: SavedCourse, rules: FormRules, initial: FormValues) {
   const [upload, setUpload] = useState<PictureBody | null>(null);
+  const [isReading, setIsReading] = useState(false);
   const own = addressOf(upload) ?? loadedPictureOf(course);
   /** What is chosen now: here, or before. */
   const photoOf = ({ coverPhoto }: FormValues): string =>
@@ -42,5 +43,5 @@ export function useSavedCover(course: SavedCourse, rules: FormRules, initial: Fo
     }
     return sent.kind === 'no_picture' ? sent : { kind: 'no_picture' };
   };
-  return { own, photoOf, setUpload, hasUpload: upload !== null, save };
+  return { own, photoOf, setUpload, isReading, setIsReading, hasUpload: upload !== null, save };
 }

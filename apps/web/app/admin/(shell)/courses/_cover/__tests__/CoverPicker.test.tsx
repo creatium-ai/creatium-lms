@@ -163,3 +163,25 @@ describe('a picture of the person’s own', () => {
     expect(onUpload).not.toHaveBeenCalled();
   });
 });
+
+describe('a file that is still being read', () => {
+  it('is forgotten when a photo is chosen meanwhile', async () => {
+    let answer: (picture: typeof PICTURE) => void = () => undefined;
+    vi.mocked(shrink).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const onReading = vi.fn();
+    const { container } = showOpen({ onReading });
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+    });
+    expect(onReading).toHaveBeenLastCalledWith(true);
+    fireEvent.click(radios()[1] as HTMLInputElement);
+    expect(onReading).toHaveBeenLastCalledWith(false);
+    await act(async () => answer(PICTURE));
+    expect(onUpload).not.toHaveBeenCalled();
+    expect(onPhoto).toHaveBeenCalledOnce();
+  });
+});

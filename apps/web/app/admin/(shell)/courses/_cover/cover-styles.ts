@@ -20,7 +20,20 @@ export const Picker = styled('div')(({ theme }) => ({
     gridTemplateColumns: BESIDE,
     alignItems: 'start',
   },
-  [SHORT_SCREEN]: { gridTemplateColumns: BESIDE, alignItems: 'start' },
+  // Beside a form they hang under the picture's card, over the page, so nothing moves.
+  [theme.breakpoints.up('md')]: {
+    '&:not([data-wide]) > [data-panel]': {
+      position: 'absolute',
+      zIndex: 1,
+      top: 'calc(100% + 12px)',
+      insetInline: 0,
+    },
+  },
+  [SHORT_SCREEN]: {
+    gridTemplateColumns: BESIDE,
+    alignItems: 'start',
+    '&:not([data-wide]) > [data-panel]': { position: 'static' },
+  },
   [theme.breakpoints.down('sm')]: {
     '&, &[data-wide]': { gridTemplateColumns: 'minmax(0, 1fr)' },
   },
@@ -67,10 +80,6 @@ export const Change = styled('button')(({ theme }) => ({
   '&:disabled': { cursor: 'default', opacity: 0.7 },
 }));
 
-/**
- * Beside a form it hangs under the picture's card, over the page, so nothing moves. Everywhere else
- * it takes its own room.
- */
 export const Panel = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.sm,
@@ -81,22 +90,15 @@ export const Panel = styled('div')(({ theme }) => ({
   outline: `1px solid ${theme.maker.border.default}`,
   background: 'linear-gradient(135deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.4))',
   backdropFilter: 'blur(18px) saturate(1.4)',
-  // Always there for a screen reader, but it takes no room until it says something.
-  '& > [aria-live]:empty': { position: 'absolute' },
-  [theme.breakpoints.up('md')]: {
-    ':not([data-wide]) > &': {
-      position: 'absolute',
-      zIndex: 1,
-      top: 'calc(100% + 12px)',
-      insetInline: 0,
-    },
-  },
   [theme.breakpoints.down('md')]: { scrollMarginBottom: BOTTOM_BAR },
-  [SHORT_SCREEN]: {
-    scrollMarginBottom: BOTTOM_BAR,
-    ':not([data-wide]) > &': { position: 'static' },
-  },
+  [SHORT_SCREEN]: { scrollMarginBottom: BOTTOM_BAR },
 }));
+
+/** Always there for a screen reader, but it takes no room until there is something to see. */
+export const Answer = styled('div')({
+  gridColumn: '1 / -1',
+  '&:not(:has([data-tone]))': { position: 'absolute' },
+});
 
 export const Grid = styled('div')({
   display: 'grid',

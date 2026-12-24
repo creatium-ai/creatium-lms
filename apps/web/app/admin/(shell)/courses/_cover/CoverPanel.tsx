@@ -1,11 +1,8 @@
 'use client';
 
-import type { PictureBody } from '@open-lms/contracts';
-import { Notice, UploadIcon } from '@open-lms/maker-ui';
-import { useEffect, useId, useRef, useState, type JSX } from 'react';
+import { UploadIcon } from '@open-lms/maker-ui';
+import { useEffect, useId, useRef, type JSX } from 'react';
 import { ChooseButton } from '../../brand/_screen/PictureButtons';
-import { shrink } from '../../brand/_screen/shrink';
-import { VisuallyHidden } from '../../../_ui/parts';
 import { COVER_COPY as C } from './cover-copy';
 import * as S from './cover-styles';
 import type { Photo } from './defaults';
@@ -74,41 +71,25 @@ function Photos({ photos, chosen, own, disabled, onPhoto }: PhotosProps): JSX.El
   );
 }
 
-type Answer = 'chosen' | 'unreadable' | null;
-
-/** Opens a file, makes it small enough to send, and says what came of it. */
-function useReading(onUpload: (picture: PictureBody) => void) {
-  const [answer, setAnswer] = useState<Answer>(null);
-  const read = async (file: File) => {
-    const picture = await shrink(file, 'cover');
-    setAnswer(picture ? 'chosen' : 'unreadable');
-    if (picture) {
-      onUpload(picture);
-    }
-  };
-  return { answer, read };
-}
-
 export interface CoverPanelProps extends PhotosProps {
   id: string;
-  onUpload: (picture: PictureBody) => void;
+  onFile: (file: File) => Promise<void>;
 }
 
 /** The pictures a course can be given, and a way to upload another. It opens at the chosen one. */
-export function CoverPanel({ id, onUpload, ...photos }: CoverPanelProps): JSX.Element {
+export function CoverPanel({ id, onFile, ...photos }: CoverPanelProps): JSX.Element {
   const panel = useRef<HTMLDivElement>(null);
-  const { answer, read } = useReading(onUpload);
   useEffect(() => {
     panel.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: 'nearest' });
   }, []);
   return (
-    <S.Panel ref={panel} id={id}>
+    <S.Panel ref={panel} id={id} data-panel>
       <S.Grid>
         <Photos {...photos} />
         <ChooseButton
           label={C.uploadLabel}
-          onFile={read}
+          onFile={onFile}
           render={(choose, reading) => (
             <S.Upload
               type="button"
@@ -123,10 +104,6 @@ export function CoverPanel({ id, onUpload, ...photos }: CoverPanelProps): JSX.El
           )}
         />
       </S.Grid>
-      <div aria-live="assertive">
-        {answer === 'unreadable' ? <Notice tone="warning">{C.unreadable}</Notice> : null}
-        {answer === 'chosen' ? <VisuallyHidden>{C.chosen}</VisuallyHidden> : null}
-      </div>
     </S.Panel>
   );
 }

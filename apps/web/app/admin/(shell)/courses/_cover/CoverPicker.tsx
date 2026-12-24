@@ -1,13 +1,14 @@
 'use client';
 
-import type { PictureBody } from '@open-lms/contracts';
-import { PencilIcon } from '@open-lms/maker-ui';
+import { Notice, PencilIcon } from '@open-lms/maker-ui';
 import { useEffect, useId, useState, type JSX } from 'react';
+import { VisuallyHidden } from '../../../_ui/parts';
 import { COVER_COPY as C } from './cover-copy';
 import * as S from './cover-styles';
 import { CoverPanel } from './CoverPanel';
 import { choicesOf, PHOTOS } from './picture';
 import { useCoverPanel } from './useCoverPanel';
+import { useReading, type ReadingProps } from './useReading';
 
 const PAUSE_MS = 600;
 
@@ -27,7 +28,7 @@ function useSettled(name: string, isChosen: boolean): string {
   return settled;
 }
 
-export interface CoverPickerProps {
+export interface CoverPickerProps extends ReadingProps {
   /** The course's name. The first choice, the default, goes with it. */
   title: string;
   /** The chosen photo of ours. Empty: the person's own picture if there is one, else the default. */
@@ -39,7 +40,6 @@ export interface CoverPickerProps {
   wide?: boolean;
   /** Empty goes back to the course's own picture. */
   onPhoto: (name: string) => void;
-  onUpload: (picture: PictureBody) => void;
 }
 
 /** The picture that is going to be seen: the person's own, or one of the photos. */
@@ -53,10 +53,25 @@ function useCover({ title, photo, own }: Pick<CoverPickerProps, 'title' | 'photo
   return { photos, chosen: cover?.name, src: cover?.src, shows: cover?.shows ?? '' };
 }
 
+/** Stays when the pictures are closed, so a file that could not be read is never passed over. */
+function Answer({ answer }: Pick<ReturnType<typeof useReading>, 'answer'>): JSX.Element {
+  return (
+    <S.Answer aria-live="assertive">
+      {answer === 'unreadable' ? <Notice tone="warning">{C.unreadable}</Notice> : null}
+      {answer === 'chosen' ? <VisuallyHidden>{C.chosen}</VisuallyHidden> : null}
+    </S.Answer>
+  );
+}
+
 /** The course's picture with one button on it, which opens the pictures to choose from. */
 export function CoverPicker(props: CoverPickerProps): JSX.Element {
-  const { own, disabled, wide, onPhoto, onUpload } = props;
+  const { own, disabled, wide } = props;
   const { photos, chosen, src, shows } = useCover(props);
+  const { answer, read, drop } = useReading(props);
+  const onPhoto = (name: string) => {
+    drop();
+    props.onPhoto(name);
+  };
   const { root, button, isOpen, toggle } = useCoverPanel();
   const id = useId();
   return (
@@ -76,7 +91,10 @@ export function CoverPicker(props: CoverPickerProps): JSX.Element {
           {C.change}
         </S.Change>
       </S.Frame>
-      {isOpen ? <CoverPanel {...{ id, photos, chosen, own, disabled, onPhoto, onUpload }} /> : null}
+      {isOpen ? (
+        <CoverPanel {...{ id, photos, chosen, own, disabled, onPhoto }} onFile={read} />
+      ) : null}
+      <Answer answer={answer} />
     </S.Picker>
   );
 }
