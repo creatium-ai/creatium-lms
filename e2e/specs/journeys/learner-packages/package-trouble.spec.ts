@@ -125,7 +125,7 @@ test.describe('a package course when things go wrong', () => {
     request,
     signInAs,
   }) => {
-    const page = await pageExpecting([...failed(500, LAUNCH), ...failed(502, LAUNCH)]);
+    const page = await pageExpecting(failed(500, LAUNCH));
     const learner = new PackagePage(page);
     const token = await signInAs('package-learner');
     await learner.openCourse(COURSE);
@@ -140,7 +140,7 @@ test.describe('a package course when things go wrong', () => {
     request,
     signInAs,
   }) => {
-    const page = await pageExpecting(failed(503, LAUNCH));
+    const page = await pageExpecting(failed(500, LAUNCH));
     const learner = new PackagePage(page);
     const token = await signInAs('package-learner');
     await learner.openCourse(COURSE);

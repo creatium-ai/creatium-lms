@@ -101,9 +101,13 @@ describe('a learner route', () => {
     ['course_not_published', 409, 409],
     ['unauthenticated', 401, 401],
     ['internal', 500, 500],
-    ['unreachable', 0, 504],
-    ['unexpected', 200, 502],
-    ['unexpected', 0, 502],
+    // A host may answer a 502, 503 or 504 with a page of its own, and lose the code.
+    ['content_unavailable', 503, 500],
+    ['auth_unavailable', 503, 500],
+    ['provider_unavailable', 502, 500],
+    ['unreachable', 0, 500],
+    ['unexpected', 200, 500],
+    ['unexpected', 0, 500],
   ])(
     'passes on the code %s (API status %i) as HTTP %i with the reference',
     async (code, status, http) => {
