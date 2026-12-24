@@ -139,7 +139,9 @@ test('an admin narrows the page to one team and takes its numbers along', async 
     const file = await saved;
     expect(file.suggestedFilename()).toMatch(/^learning-30-days-\d{4}-\d\d-\d\d\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
-    expect(text).toContain('"Last 30 days, including enrollments removed since","Site reliability",');
+    expect(text).toContain(
+      '"Last 30 days, including enrollments removed since","Site reliability",',
+    );
     expect(text).toContain('"Now, by course",');
   });
 });

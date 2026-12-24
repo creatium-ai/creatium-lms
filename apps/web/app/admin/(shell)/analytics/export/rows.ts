@@ -35,7 +35,13 @@ export function rowsOf({ summary, teams, courses }: Exported): Cell[][] {
   return [
     HEAD,
     [`Last ${period.days} days, ${SINCE}`, whose, figures.enrolled, figures.completed, null],
-    [`The ${period.days} days before, ${SINCE}`, whose, previous.enrolled, previous.completed, null],
+    [
+      `The ${period.days} days before, ${SINCE}`,
+      whose,
+      previous.enrolled,
+      previous.completed,
+      null,
+    ],
     standing(`Now, without ${NOT_CURRENT}`, whose, enrolments, completed),
     ...teams.map((team) => standing(level, team.name, team.enrolments, team.completed)),
     ...courses.map((course) =>

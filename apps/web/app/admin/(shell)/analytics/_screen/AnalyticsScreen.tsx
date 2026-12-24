@@ -84,7 +84,9 @@ export function AnalyticsScreen({
   const intro = introOf(figures);
   const notices = <Notices view={view} exportFailed={exportFailed} />;
   if (state.show !== null) {
-    return <WholeListScreen {...{ view, everyone, intro, notices, refusedSearch, nav }} {...chosen} />;
+    return (
+      <WholeListScreen {...{ view, everyone, intro, notices, refusedSearch, nav }} {...chosen} />
+    );
   }
   return (
     <PageStack>
