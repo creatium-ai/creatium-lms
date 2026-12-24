@@ -2,9 +2,10 @@ import { type SignInCode } from '@open-lms/contracts';
 import { type Log } from '../http/request-context.js';
 import { type InvitedPerson, type PersonLater } from '../invites/accounts.js';
 import { type AdminCall } from './admin-api.js';
+import { isInUse } from './by-code-role.js';
 import { AccountsFault } from './fault.js';
 import { ensureRole, holdsRole } from './roles.js';
-import { accountById, findAccount, hasWayIn, isLinked, type Account } from './users.js';
+import { accountById, findAccount, isLinked, type Account } from './users.js';
 
 export interface RoleGiver {
   call: AdminCall;
@@ -51,7 +52,7 @@ export async function roleAtInvite(
     if (!account) {
       throw new AccountsFault('unreadable', { step: 'lookup' });
     }
-    if (await hasWayIn(call, account)) {
+    if (await isInUse(call, account, person)) {
       log({ level: 'info', msg: 'invite account role skipped', personId });
       return;
     }

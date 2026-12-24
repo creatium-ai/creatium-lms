@@ -61,13 +61,13 @@ test('mail is optional on both the API and Keycloak in the one-click files', () 
   }
 });
 
-test('the one-time code setting reaches both the API and Keycloak, and is on by default', () => {
+test('the one-time code setting reaches both the API and Keycloak, and is off by default', () => {
   const key = 'REQUIRE_ADMIN_MFA';
-  assert.equal(compose.api.environment[key], `\${${key}:-true}`);
-  assert.ok(compose.auth.environment.includes(`${key}=\${${key}:-true}`));
-  assert.equal(capEnv('api')[key], 'true');
-  assert.equal(capEnv('auth')[key], 'true');
-  assert.equal(railway.api[key], 'true');
+  assert.equal(compose.api.environment[key], `\${${key}:-false}`);
+  assert.ok(compose.auth.environment.includes(`${key}=\${${key}:-false}`));
+  assert.equal(capEnv('api')[key], 'false');
+  assert.equal(capEnv('auth')[key], 'false');
+  assert.equal(railway.api[key], 'false');
   assert.equal(railway.auth[key], `\${{api.${key}}}`);
 });
 

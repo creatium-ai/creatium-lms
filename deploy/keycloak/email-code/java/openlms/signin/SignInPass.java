@@ -9,7 +9,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.keycloak.protocol.oidc.endpoints.AuthorizationEndpoint;
 
-/** Proof that the API just created this account and set its first password. */
+/** Proof that the API just created this account, with its first password or marked to sign in by code. */
 record SignInPass(String userId, String nonce) {
   static final String NOTE =
       AuthorizationEndpoint.LOGIN_SESSION_NOTE_ADDITIONAL_REQ_PARAMS_PREFIX + "lms_sign_in_pass";

@@ -9,7 +9,7 @@ import {
   type Entry,
 } from '../../_auth/attempt';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
-import { authorizationUrl } from '../../_auth/oidc';
+import { authorizationUrl, type SignInHints } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
@@ -29,12 +29,16 @@ function begin(
   request: NextRequest,
   settings: SignInSettings,
   asked: string | null,
-  hints: { provider?: string; email?: string; signInPass?: string },
+  hints: SignInHints & { email?: string; signInPass?: string },
 ): Response {
   const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
   const retry = retryFor(asked, entries);
   const attempt = newAttempt(retry?.returnTo ?? asked);
-  const address = authorizationUrl(settings, { ...attempt, provider: hints.provider });
+  const address = authorizationUrl(settings, {
+    ...attempt,
+    provider: hints.provider,
+    again: hints.again,
+  });
   const response = hints.email
     ? postTo(address, {
         login_hint: hints.email,
@@ -47,6 +51,14 @@ function begin(
   return response;
 }
 
+/** From "Your account": a change there needs a sign-in from a moment ago. */
+function againFor(query: URLSearchParams): SignInHints['again'] {
+  if (query.get('setup') === 'two-step') {
+    return 'two-step';
+  }
+  return query.get('again') === '1' ? 'only' : undefined;
+}
+
 /** `?returnTo=` is the page to open afterwards. `provider` is an optional hint. */
 export function GET(request: NextRequest): Response {
   const settings = signInSettings();
@@ -56,6 +68,7 @@ export function GET(request: NextRequest): Response {
   const query = request.nextUrl.searchParams;
   return begin(request, settings, query.get('returnTo'), {
     provider: query.get('provider')?.slice(0, MAX_HINT),
+    again: againFor(query),
   });
 }
 

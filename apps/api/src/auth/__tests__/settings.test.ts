@@ -10,14 +10,14 @@ const answering = (body: unknown, ok = true) =>
   ) as unknown as typeof fetch;
 
 describe('adminMfaLine', () => {
-  it('says at start whether admins are asked for a code', () => {
-    for (const value of [undefined, '', 'true', 'yes']) {
-      expect(adminMfaLine({ REQUIRE_ADMIN_MFA: value })).toMatch(/are asked for/);
+  it('says at start whether every admin must use a code', () => {
+    for (const value of ['true', 'yes']) {
+      expect(adminMfaLine({ REQUIRE_ADMIN_MFA: value })).toMatch(/must use a one-time code/);
     }
-    expect(adminMfaLine({ REQUIRE_ADMIN_MFA: 'false' })).toMatch(
-      /are not asked for .* because REQUIRE_ADMIN_MFA is false\.$/,
-    );
-    expect(adminMfaLine({ NODE_ENV: 'development' })).toMatch(/because NODE_ENV is development\.$/);
+    for (const value of [undefined, '', 'false']) {
+      const env = { NODE_ENV: 'production', REQUIRE_ADMIN_MFA: value };
+      expect(adminMfaLine(env)).toMatch(/choose two-step sign-in for themselves/);
+    }
   });
 });
 

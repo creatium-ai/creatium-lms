@@ -63,8 +63,8 @@ services:
       SIGN_IN_ACCOUNTS_URL: http://auth:8080
       SIGN_IN_ACCOUNTS_CLIENT_ID: lms-accounts
       SIGN_IN_ACCOUNTS_CLIENT_SECRET: ${SERVICE_PASSWORD_INVITES}
-      # Admins need a one-time code. Set to false to turn that off, here and in Keycloak below.
-      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-true}
+      # Set to true to require a one-time code of every admin. Keycloak below reads it too.
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       # Email invites are off until these are set (docs/deploy.md).
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-}
@@ -107,7 +107,7 @@ services:
       - FIRST_ADMIN_PASSWORD=${SERVICE_PASSWORD_FIRSTADMIN:?}
       - SIGN_IN_ACCOUNTS_CLIENT_ID=lms-accounts
       - SIGN_IN_ACCOUNTS_CLIENT_SECRET=${SERVICE_PASSWORD_INVITES:?}
-      - REQUIRE_ADMIN_MFA=${REQUIRE_ADMIN_MFA:-true}
+      - REQUIRE_ADMIN_MFA=${REQUIRE_ADMIN_MFA:-false}
       # Keycloak uses the same mail server as the API for password resets.
       - SMTP_HOST=${SMTP_HOST:-}
       - SMTP_PORT=${SMTP_PORT:-}

@@ -37,6 +37,12 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/sign-in': at(() => '/me/sign-in'),
+  'PUT /me/password': at(
+    () => '/me/password',
+    () => ({ password: 'a made-up password' }),
+  ),
+  'DELETE /me/two-step': at(() => '/me/two-step'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
     () => '/me/consents/crm',
@@ -151,6 +157,18 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /admin/brand/background': at(() => '/admin/brand/background'),
+  'GET /me/brand/sign-in': at(() => '/me/brand/sign-in'),
+  'PUT /admin/brand/sign-in': at(
+    () => '/admin/brand/sign-in',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
+  'PUT /admin/brand/admin-home': at(
+    () => '/admin/brand/admin-home',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/admin-home': at(() => '/admin/brand/admin-home'),
   'PUT /admin/brand/look': at(
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),

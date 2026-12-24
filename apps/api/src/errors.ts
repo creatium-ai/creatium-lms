@@ -2,6 +2,7 @@ import { type ErrorCode, type ErrorDetail } from '@open-lms/contracts';
 
 const STATUS: Record<ErrorCode, number> = {
   unauthenticated: 401,
+  sign_in_again: 403,
   forbidden: 403,
   not_registered: 403,
   email_not_verified: 403,

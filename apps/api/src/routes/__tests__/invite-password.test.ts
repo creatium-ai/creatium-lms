@@ -134,6 +134,20 @@ describe('POST /invites/open/:token/password', () => {
     expect(resets()).toHaveLength(1);
   });
 
+  it('sets nothing on an account that signs in by emailed code, and says it is set up', async () => {
+    const first = await invited();
+    const account = server.userOf(first.email)!;
+    account.roles.push('lms-signs-in-by-code');
+
+    expect((await open(first.token)).body.account).toBe('ready');
+    const res = await choose(first.token);
+
+    expect(res.status).toBe(409);
+    expect(errorOf(res.body).details).toEqual([{ path: 'account', message: 'ready' }]);
+    expect(account.credentials).toEqual([]);
+    expect(resets()).toEqual([]);
+  });
+
   it('ends the link but keeps a password chosen before the role was given', async () => {
     const first = await invited();
     expect((await choose(first.token)).status).toBe(200);

@@ -263,6 +263,7 @@ jobs:
               -e BOOTSTRAP_ADMIN_EMAIL=first@example.test -e FIRST_ADMIN_PASSWORD lms-auth
           }
           # The first admin as Keycloak keeps them: one account, its roles and its password's age.
+          # REQUIRE_ADMIN_MFA is not set, so they have no role that asks for a one-time code.
           first_admin() {
             local auth=http://127.0.0.1:8080 token user id
             token=$(printf %s "$KC_BOOTSTRAP_ADMIN_PASSWORD" | curl -q -fsS \
@@ -273,7 +274,7 @@ jobs:
             user=$(get 'users?username=first@example.test&exact=true' | jq -ec 'select(length == 1) | .[0]') || return
             id=$(jq -r .id <<<"$user")
             jq -e '.enabled and .emailVerified and (.requiredActions | sort == ["UPDATE_PASSWORD", "UPDATE_PROFILE"])' <<<"$user" >&2 || return
-            get "users/$id/role-mappings/realm" | jq -e '[.[].name] | sort == ["default-roles-lms", "lms-admin"]' >&2 || return
+            get "users/$id/role-mappings/realm" | jq -e '[.[].name] == ["default-roles-lms"]' >&2 || return
             get "users/$id/credentials" | jq -ec --arg id "$id" 'select(length == 1) | [$id, .[0].id, .[0].createdDate]'
           }
           # Waits until the startup log has the line.
@@ -356,7 +357,7 @@ jobs:
           # A restart leaves the first admin's account as it is, password included.
           auth_says 'First admin account applied.'
           test "$(first_admin)" = "$admin"
-          # A first admin who was deleted does not come back, although nobody holds lms-admin.
+          # A first admin who was deleted does not come back: the realm keeps a mark that it was made.
           token=$(printf %s "$KC_BOOTSTRAP_ADMIN_PASSWORD" | curl -q -fsS \
             http://127.0.0.1:8080/realms/master/protocol/openid-connect/token \
             -d grant_type=password -d client_id=admin-cli -d username=admin \

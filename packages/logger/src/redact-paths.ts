@@ -20,6 +20,8 @@ export const REDACTED = {
     '*.idToken',
     'signInPass',
     '*.signInPass',
+    'proof',
+    '*.proof',
     'lms_sign_in_pass',
     '*.lms_sign_in_pass',
   ],

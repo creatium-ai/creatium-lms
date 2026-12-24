@@ -15,7 +15,8 @@ test('a learner copies the address and sees only the permitted guide', async ({
   await signInAs('learner');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/settings');
-  await expect(page.getByText('MCP connections', { exact: true })).toBeVisible();
+  // By its role: the page's loading shape holds the same words, hidden from assistive technology.
+  await expect(page.getByRole('heading', { name: 'MCP connections' })).toBeVisible();
   const url = page.getByText(address, { exact: true });
   await expect(page.getByRole('textbox')).toHaveCount(0);
   await url.click();
@@ -41,8 +42,11 @@ test('admin changes determine which guides learners can open', async ({ page, si
     await new AdminShellPage(page).openShell('/admin/settings/mcp');
     await page.getByRole('switch', { name }).click();
     const dialog = page.getByRole('alertdialog');
+    const saved = page.waitForResponse((answer) => answer.request().method() === 'POST');
     await dialog.getByRole('button', { name: /^Turn (on|off)$/ }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
+    // The dialog closes before the whole answer is in, and leaving then would cut it off.
+    await (await saved).finished();
     await signInAs('learner');
     await page.goto('/settings');
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();

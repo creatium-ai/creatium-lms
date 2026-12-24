@@ -37,7 +37,7 @@ function run(t, settings = {}) {
 }
 
 test('makes the account in one import, with its role and a password for one use', (t) => {
-  const r = run(t);
+  const r = run(t, { REQUIRE_ADMIN_MFA: 'true' });
   assert.equal(r.status, 0, r.stderr);
   const [, get, create, mark] = r.calls.split('\n');
   assert.match(mark, MARKED);
@@ -55,13 +55,15 @@ test('makes the account in one import, with its role and a password for one use'
   assert.deepEqual(user.realmRoles, ['lms-admin', 'default-roles-lms']);
 });
 
-test('gives the role that asks for a code unless the setting is false, as the API reads it', (t) => {
+test('gives the role that asks for a code only where it is required, as the API reads it', (t) => {
   const rolesFor = (value) =>
     JSON.parse(run(t, { REQUIRE_ADMIN_MFA: value }).sent).users[0].realmRoles;
-  for (const on of ['', 'true', 'yes', ' false ']) {
+  for (const on of ['true', 'yes', ' false ']) {
     assert.deepEqual(rolesFor(on), ['lms-admin', 'default-roles-lms'], on);
   }
-  assert.deepEqual(rolesFor('false'), ['default-roles-lms']);
+  for (const off of [undefined, '', 'false']) {
+    assert.deepEqual(rolesFor(off), ['default-roles-lms'], off);
+  }
 });
 
 test('keeps both passwords out of arguments and output, even when traced', (t) => {
