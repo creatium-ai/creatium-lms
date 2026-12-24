@@ -41,4 +41,23 @@ describe.skipIf(!url)('a connection that the database ends', () => {
     expect(onLost).toHaveBeenCalledOnce();
     expect(await ping(db)).toBe(true);
   });
+
+  it('comes back to the pool each time it is ended in the middle of a statement', async () => {
+    onLost.mockClear();
+    // As many as the pool holds: one that stayed out each time would leave none.
+    for (let time = 1; time <= 10; time += 1) {
+      const work = db.transaction(async (tx) => {
+        const { rows } = await tx.execute<{ pid: number }>(sql`select pg_backend_pid() as pid`);
+        const slow = tx.execute(sql`select pg_sleep(30)`);
+        await Promise.all([
+          slow,
+          server.execute(sql`select pg_terminate_backend(${rows[0]?.pid}::int)`),
+        ]);
+      });
+      await expect(work).rejects.toThrow();
+      await vi.waitFor(() => expect(onLost).toHaveBeenCalledTimes(time));
+    }
+    expect(await ping(db)).toBe(true);
+    expect(db.$client.totalCount).toBe(1);
+  });
 });
