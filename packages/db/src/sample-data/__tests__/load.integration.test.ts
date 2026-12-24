@@ -139,6 +139,7 @@ describe('loading', () => {
       scim_tokens: 0,
       // None: a service is a company's own, set up at the sign-in server.
       sign_in_services: 0,
+      vouched_accounts: 0,
       // None: a connection needs a company's own key.
       connector_connections: 0,
       connector_records: 0,
@@ -212,6 +213,7 @@ describe('loading', () => {
       organisation_setups: counts['completed setup'],
       // The sample is loaded directly, without a public sign-up or an emailed code.
       company_sign_ups: 0,
+      company_moves: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,
       role_assignments: counts.roles,

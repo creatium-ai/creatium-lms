@@ -17,6 +17,7 @@ function command(reply = '') {
     readFile: () => undefined,
     connect: vi.fn(() => ({ db: t.db, close })),
     confirm: vi.fn(async () => reply),
+    readInput: async () => '',
     out: (line: string) => output.push(line),
   } satisfies CompanyCli;
   return { deps, output, close, run: (...args: string[]) => runCompanies(args, deps) };
@@ -43,7 +44,7 @@ it('lists independent counts, closes by exact address and reopens with one audit
   expect(await db.select().from(auditEvents)).toEqual([]);
   const cli = command('maple');
   expect(await cli.run('close', 'maple')).toBe(0);
-  expect(cli.deps.confirm).toHaveBeenCalledWith('maple');
+  expect(cli.deps.confirm).toHaveBeenCalledWith('maple', 'Everyone at maple will lose access.');
   expect(await cli.run('list')).toBe(0);
   expect(cli.output).toContain(
     ['Maple School', 'maple', '2', '0', a.createdAt.toISOString(), 'closed'].join('\t'),

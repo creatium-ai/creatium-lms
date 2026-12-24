@@ -52,7 +52,7 @@ const PAGES: Record<string, PageUnderTest> = {
   roles: { module: roles, title: 'Roles' },
   brand: { module: brand, title: 'Brand' },
   account: { module: account, title: 'Your account' },
-  general: { module: general, title: 'Company' },
+  general: { module: general, title: 'Company name' },
   connectors: { module: connectors, title: 'Connectors' },
   'sign-in': { module: signIn, title: 'Sign-in' },
   ai: { module: ai, title: 'AI provider' },
@@ -79,6 +79,8 @@ const HEADINGS: Record<string, string | RegExp> = {
   roles: 'Roles',
   audit: 'Audit log',
   courses: 'Your courses',
+  // A tab of Settings, so it is headed as the others are.
+  'sign-in': 'Settings',
 };
 const headingOf = (key: string): string | RegExp | undefined => HEADINGS[key] ?? PAGES[key]?.title;
 
@@ -168,8 +170,8 @@ describe('the shell around the pages', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], FULL_RAIL],
     ['an admin', ['admin'], FULL_RAIL],
-    ['an author', ['author'], ['Home', 'Courses', 'Library', 'Settings']],
-    ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics', 'Settings']],
+    ['an author', ['author'], ['Home', 'Courses', 'Library']],
+    ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics']],
   ])('lists only what %s can open', async (_name, roles, expected) => {
     answer(signedInAs(...roles));
     await renderLayout();

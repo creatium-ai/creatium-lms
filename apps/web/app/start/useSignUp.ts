@@ -1,4 +1,4 @@
-import { CheckCompanySignUpBody, type ConfirmCompanySignUpResponse } from '@open-lms/contracts';
+import { CheckCompanySignUpBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { checkCode, confirmCompany, sendCode } from './actions';
 import { problemOf, type Problem } from './problems';
@@ -18,7 +18,8 @@ interface Fields {
   proof?: string;
   /** Another code was sent. */
   again?: boolean;
-  created?: ConfirmCompanySignUpResponse;
+  /** Nothing left to type. `existing`: they had an account, and no company was made. */
+  created?: { signInPass?: string; existing?: true };
   problem?: Problem;
   busy?: Job;
 }
@@ -49,9 +50,11 @@ async function submit(job: Job, fields: Fields, slug: string): Promise<Changes> 
   }
   if (job === 'check') {
     const result = await checkCode({ id, code });
-    return result.ok
-      ? { proof: result.data.proof, code: '' }
-      : refused(problemOf(result.failure), job);
+    if (!result.ok) {
+      return refused(problemOf(result.failure), job);
+    }
+    const { data } = result;
+    return 'proof' in data ? { proof: data.proof, code: '' } : { created: data, code: '' };
   }
   // Left out when it is skipped: an empty one would be refused.
   const result = await confirmCompany({ id, proof, ...(password ? { password } : {}) });

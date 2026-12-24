@@ -16,6 +16,7 @@ function KeyField({ form }: { form: ProviderForm }): JSX.Element {
     <TextField
       type="password"
       label={shown.key ? 'New API key' : 'API key'}
+      placeholder="Paste the key"
       hint={`From your ${C.nameOf(shown.provider)} account. It is encrypted, and never shown again.`}
       error={errorOf(form, 'key')}
       // Password managers skip it too: it is not this person's password.
@@ -74,7 +75,7 @@ export function ProviderFields({ form }: { form: ProviderForm }): JSX.Element {
         <TextField
           type="url"
           label="Azure endpoint"
-          hint="Such as https://your-resource.openai.azure.com"
+          placeholder="https://your-resource.openai.azure.com"
           error={errorOf(form, 'endpoint')}
           autoComplete="off"
           readOnly={form.doing !== null}
@@ -85,6 +86,7 @@ export function ProviderFields({ form }: { form: ProviderForm }): JSX.Element {
       {form.keyOpen ? <KeyField form={form} /> : null}
       <TextField
         label={azure ? 'Deployment name' : 'Model'}
+        placeholder={azure ? 'my-deployment' : 'Model name'}
         hint={azure ? 'The name you gave the model in Azure.' : 'You can use another model here.'}
         error={errorOf(form, 'model')}
         autoComplete="off"

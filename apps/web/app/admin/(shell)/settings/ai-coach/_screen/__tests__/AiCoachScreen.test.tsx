@@ -8,7 +8,10 @@ import type { InstallCoach } from '../AiCoachFields';
 import { COPY } from '../copy';
 
 vi.mock('../actions', () => ({ changeCoachAction: vi.fn(), changeCoachPictureAction: vi.fn() }));
-vi.mock('../../../../../_ui/settings', () => ({ SettingsTabs: () => null }));
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
+);
 
 const ENTRY = {
   key: 'ai-coach',
