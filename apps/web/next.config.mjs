@@ -1,4 +1,5 @@
 import { readdirSync } from 'node:fs';
+import { URL } from 'node:url';
 
 const siteFiles = (folder) =>
   readdirSync(new URL(`./public/assets/site/${folder}/`, import.meta.url)).map(
