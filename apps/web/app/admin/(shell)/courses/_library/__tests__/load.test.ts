@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { aLibraryItem, LIBRARY_ITEM_ID } from '../../../../../../test/library';
+import { aLibraryItem, LIBRARY_ITEM_ID, UPLOAD_COURSE_ID } from '../../../../../../test/library';
 import { fetchLibrary } from '../../../../../_api/library';
 import { loadLibrary } from '../load';
 
@@ -33,6 +33,21 @@ describe('loading the library', () => {
       next: 'next-1',
       recovered: false,
       total: 16,
+    });
+  });
+
+  it('keeps which course an uploaded video is, and its picture', async () => {
+    const upload = aLibraryItem({
+      courseId: UPLOAD_COURSE_ID,
+      coverPhoto: 'team-table',
+      coverVersion: null,
+    });
+    vi.mocked(fetchLibrary).mockResolvedValue({
+      ok: true,
+      data: { ...page.data, items: [upload] },
+    });
+    expect(await loadLibrary(FIRST)).toMatchObject({
+      rows: [{ courseId: UPLOAD_COURSE_ID, coverPhoto: 'team-table', coverVersion: null }],
     });
   });
 

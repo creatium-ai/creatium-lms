@@ -42,6 +42,7 @@ import {
 } from './courses-data.ts';
 import { dueProblem, ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
+import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
 import { countUses, treeNow } from './org-tree.ts';
 import { FIXTURES } from './people-data.ts';
@@ -211,6 +212,11 @@ function withCourse(call: Call, id: string | undefined, run: (course: Course) =>
 /** The course as it is stored now, for the upload routes that change it. */
 export const courseNow = (token: string, id: string): Course | undefined =>
   stateFor(token).courses.find((course) => course.id === id);
+
+// The courses that play an uploaded video are in the library too.
+readUploadsWith((token) =>
+  stateFor(token).courses.filter(({ content }) => content?.kind === 'video' && content.file),
+);
 
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
   state.enrolments.some((row) => row.courseId === id && row.attempt !== null);
