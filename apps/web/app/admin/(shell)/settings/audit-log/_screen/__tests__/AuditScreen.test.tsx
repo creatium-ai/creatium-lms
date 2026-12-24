@@ -30,7 +30,7 @@ const recordsView = (
 });
 const show = (view: AuditView) => renderInTheme(<AuditScreen view={view} />);
 const click = (element: HTMLElement) => userEvent.click(element);
-const table = () => within(screen.getByRole('table', { name: 'Audit records' }));
+const list = () => within(screen.getByRole('list', { name: 'Audit records' }));
 const lastPush = (): URL => new URL(String(router.push.mock.lastCall?.[0]), 'http://page');
 
 beforeEach(() => {
@@ -48,12 +48,12 @@ describe('the records', () => {
 
   it('names who, what and the details, with links to people', () => {
     show(recordsView([anAuditEvent()]));
-    const row = within(table().getAllByRole('row')[1] as HTMLElement);
+    const row = within(list().getByRole('listitem'));
     expect(row.getByRole('link', { name: 'Maria Santos' })).toBeTruthy();
     expect(row.getByRole('link', { name: 'Farid Haddad' }).getAttribute('href')).toBe(
       `/admin/people/${PERSON_ID}`,
     );
-    expect(row.getByText('Gave a role')).toBeTruthy();
+    expect(row.getByText('gave a role')).toBeTruthy();
     expect(row.getByText('Role: Creator')).toBeTruthy();
   });
 
@@ -65,14 +65,13 @@ describe('the records', () => {
       status: 'removed',
     } as const;
     show(recordsView([anAuditEvent({ subject, action: 'person.removed', details: {} })]));
-    // Written in two columns, one of which each width hides. A journey checks that it shows once.
-    expect(table().getAllByText('Removed by directory')).toHaveLength(2);
-    expect(table().queryByRole('link', { name: 'Rosa Lind' })).toBeNull();
+    expect(list().getByText('Removed by directory')).toBeTruthy();
+    expect(list().queryByRole('link', { name: 'Rosa Lind' })).toBeNull();
   });
 
   it('keeps the exact moment, and shows it on the reader\u2019s clock', () => {
     show(recordsView([anAuditEvent()]));
-    const time = table().getByText(/1 Dec/);
+    const time = list().getByText(/1 Dec/);
     expect(time.getAttribute('datetime')).toBe('2026-12-01T09:30:00.123456Z');
     expect(time.textContent).not.toContain('UTC');
   });

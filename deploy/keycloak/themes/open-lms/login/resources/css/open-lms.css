@@ -85,10 +85,6 @@
   object-fit: contain;
 }
 
-#kc-header-wrapper small {
-  display: none;
-}
-
 #kc-header-wrapper p {
   margin: 0;
 }
@@ -553,15 +549,6 @@ a.pf-v5-c-button.pf-m-secondary {
     grid-template-columns: minmax(0, 27.5rem);
     justify-content: start;
     gap: 30px;
-  }
-
-  #kc-header-wrapper:has(img) small {
-    display: inline;
-    margin-left: 4px;
-    color: #a9803e;
-    font-size: 22.5px;
-    font-weight: 500;
-    letter-spacing: 0.01em;
   }
 
   #kc-header-wrapper p:first-of-type {

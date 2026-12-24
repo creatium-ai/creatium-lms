@@ -31,26 +31,30 @@ describe('the figures', () => {
   it('are the ones the API gave, each beside the period before', () => {
     const since = 'last 30 days, with people deactivated since';
     expect(figuresOf(aSummary(), '30')).toEqual([
-      { label: 'Enrolled', value: '3,912', note: 'up 30% on the 30 days before' },
-      { label: 'Completed', value: '97', note: 'down 3% on the 30 days before' },
-      { label: 'Completion rate', value: '49%', note: '60 of 122 enrolments' },
+      { label: 'Completion rate', value: '49%', note: '60 of 122 enrollments' },
       { label: 'Active learners', value: '118', note: since },
+      { label: 'Completed', value: '97', note: 'down 3% on the 30 days before' },
+      { label: 'Enrolled', value: '3,912', note: 'up 30% on the 30 days before' },
     ]);
   });
 
   it.each([
-    ['7', '46', 'last 7 days'],
-    ['90', '118', 'last 30 days'],
-  ] as const)('over %s days, active learners says which days it counts', (days, value, note) => {
-    const active = figuresOf(aSummary(), days)[3];
-    expect(active?.value).toBe(value);
-    expect(active?.note).toContain(note);
-  });
+    ['7', 'Active learners', '46', 'last 7 days'],
+    ['90', 'Active learners, last 30 days', '118', 'last 30 days'],
+  ] as const)(
+    'over %s days, active learners says which days it counts',
+    (days, label, value, note) => {
+      const active = figuresOf(aSummary(), days)[1];
+      expect(active?.label).toBe(label);
+      expect(active?.value).toBe(value);
+      expect(active?.note).toContain(note);
+    },
+  );
 
   it('show no rate when there is nothing to complete', () => {
     const completion = { completed: 0, enrolments: 0, rate: null };
     const figures = { ...FIGURES, completion };
-    expect(figuresOf(aSummary({ figures }), '30')[2]).toMatchObject({
+    expect(figuresOf(aSummary({ figures }), '30')[0]).toMatchObject({
       value: '\u2014',
       note: 'no one is enrolled in a published course',
     });
@@ -63,7 +67,7 @@ describe('the bar of a team', () => {
       title: 'Sales',
       percent: 75,
       low: false,
-      caption: '30 of 40 enrolments finished',
+      caption: '30 of 40 enrollments finished',
     });
     expect(teamBarOf(aTeam({ enrolments: 0, completed: 0 }))).toMatchObject({
       percent: null,

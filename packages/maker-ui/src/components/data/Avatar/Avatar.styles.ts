@@ -1,4 +1,5 @@
 import { styled } from '@mui/material/styles';
+import { skin } from '../../internal/skin';
 
 // v14 `.me`: 36px round initials, teal on the selected-subtle fill.
 export const AvatarRoot = styled('span')(({ theme }) => {
@@ -18,4 +19,4 @@ export const AvatarRoot = styled('span')(({ theme }) => {
     lineHeight: 1,
     '& img': { width: '100%', height: '100%', objectFit: 'cover' },
   };
-});
+}, skin('avatar'));

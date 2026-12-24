@@ -14,7 +14,7 @@ export const COPY = {
   who: 'Who gets it',
   person: 'One person',
   audience: 'A group or team',
-  everyone: 'Everyone in the organisation',
+  everyone: 'Everyone in the organization',
   pickPerson: 'Person',
   nobody: 'Choose who gets the path.',
   below: 'Include the teams below it',
@@ -39,7 +39,7 @@ export const COPY = {
   teamBelow: 'Team, with the teams below it',
   teamAlone: 'Team, without the teams below it',
   everyoneName: 'Everyone',
-  everyoneCaption: 'All people in your organisation',
+  everyoneCaption: 'All people in your organization',
   more: 'There are more than can be shown here.',
 } as const;
 

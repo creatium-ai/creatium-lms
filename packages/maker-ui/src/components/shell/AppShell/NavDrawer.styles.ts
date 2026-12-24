@@ -1,16 +1,20 @@
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
 import { safeSide } from './shellMedia';
+import { skin } from '../../internal/skin';
 
 const ENTER = 'makerDrawerIn';
 
 // v14 `.scrim`.
-export const DrawerScrim = styled('div')(({ theme }) => ({
-  position: 'fixed',
-  inset: 0,
-  zIndex: theme.zIndex.drawer,
-  background: theme.maker.surface.scrim,
-}));
+export const DrawerScrim = styled('div')(
+  ({ theme }) => ({
+    position: 'fixed',
+    inset: 0,
+    zIndex: theme.zIndex.drawer,
+    background: theme.maker.surface.scrim,
+  }),
+  skin('scrim'),
+);
 
 // Off-canvas teal panel from the left edge, the full sidebar's look. The list scrolls between a head
 // and the account; a short screen puts the account in the head's row, so the list gets the rest.
@@ -48,7 +52,7 @@ export const DrawerPanel = styled('div')(({ theme }) => {
       width: width(drawerWidthShort),
     },
   };
-});
+}, skin('drawer'));
 
 export const DrawerHead = styled('div')(({ theme }) => ({
   display: 'flex',

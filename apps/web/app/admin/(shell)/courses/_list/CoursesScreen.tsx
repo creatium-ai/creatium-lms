@@ -1,6 +1,6 @@
 'use client';
 
-import { BookIcon, Button, EmptyState, Notice, PageHeader, PlusIcon } from '@open-lms/maker-ui';
+import { BookIcon, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { ActionLink, Card, PageStack } from '../../../_ui/parts';
@@ -138,11 +138,7 @@ function CourseList({ view, area, refusedSearch }: CourseListProps): JSX.Element
 
 function NewCourse(): JSX.Element {
   const router = useRouter();
-  return (
-    <Button startIcon={<PlusIcon />} onClick={() => router.push(ADD_PATH)}>
-      {NEW_COURSE}
-    </Button>
-  );
+  return <Button onClick={() => router.push(ADD_PATH)}>{NEW_COURSE}</Button>;
 }
 
 export interface CoursesScreenProps {
@@ -161,7 +157,7 @@ export function CoursesScreen({
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={name === 'library' ? <SectionNav current="courses" /> : undefined}
+        tabs={name === 'library' ? <SectionNav current="courses" /> : undefined}
         title={area.title}
         description={area.intro}
         actions={area.canAdd ? <NewCourse /> : undefined}

@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
+import { useMediaMatch } from '../../internal';
 import type { CSSProperties, JSX, MouseEvent, ReactNode } from 'react';
 import { ShellMain, ShellRoot, SkipLinkRoot } from './AppShell.styles';
 import type { AppShellLabels, AppShellProps, ShellLayout } from './AppShell.types';
@@ -9,6 +11,7 @@ import type { SideNavProps } from './SideNav';
 import { Sidebar } from './Sidebar';
 import { hasTopbar, PhoneToolsRow, Topbar } from './Topbar';
 import type { TopbarSlots } from './Topbar';
+import { PhoneTabs } from './PhoneTabs';
 import { useDrawer } from './useDrawer';
 import type { Drawer } from './useDrawer';
 import { useViewportLayout } from './useViewportLayout';
@@ -44,10 +47,13 @@ interface ChromeProps {
   labels: AppShellLabels;
   drawer: Drawer;
   drawerAccount: ReactNode;
+  phoneTabs: AppShellProps['phoneTabs'];
 }
 
 function PhoneChrome(props: Omit<ChromeProps, 'layout'>): JSX.Element {
-  const { slots, nav, labels, drawer, drawerAccount } = props;
+  const { slots, nav, labels, drawer, drawerAccount, phoneTabs } = props;
+  const short = useMediaMatch(SHORT_SCREEN.replace('@media ', ''));
+  const tabs = short ? undefined : phoneTabs;
   const drawerId = `${useId()}-drawer`;
   const menu = {
     label: labels.openMenu,
@@ -58,8 +64,9 @@ function PhoneChrome(props: Omit<ChromeProps, 'layout'>): JSX.Element {
   };
   return (
     <>
-      <Topbar layout="phone" slots={slots} menu={menu} />
+      <Topbar layout="phone" slots={slots} menu={tabs ? null : menu} />
       <PhoneToolsRow {...slots} />
+      {tabs ? <PhoneTabs tabs={tabs} nav={nav} menu={menu} /> : null}
       <NavDrawer
         id={drawerId}
         open={drawer.open}
@@ -115,7 +122,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const { slots, nav, options, root, drawerAccount } = splitShellProps(props);
   const labels = { ...defaultAppShellLabels, ...options.labels };
   const layout = useViewportLayout(options.navMode);
-  const drawer = useDrawer(layout);
+  const drawer = useDrawer(layout === 'phone' && options.chrome !== 'none');
   const placed = placeAccount(slots, options.accountPlacement, layout);
   return (
     <ShellLayoutContext.Provider value={layout}>
@@ -123,19 +130,23 @@ export function AppShell(props: AppShellProps): JSX.Element {
         {...root}
         style={rootStyle(options)}
         data-layout={layout}
+        data-chrome={options.chrome}
         data-ground={groundOf(options.ground)}
         data-topbar={layout !== 'phone' && hasTopbar(placed.topbar)}
       >
         <SkipLink mainId={options.mainId} label={labels.skip} />
-        <ShellChrome
-          layout={layout}
-          slots={placed.topbar}
-          foot={placed.foot}
-          nav={{ ...nav, label: labels.nav, closeLabel: labels.closeMenu }}
-          labels={labels}
-          drawer={drawer}
-          drawerAccount={drawerAccount}
-        />
+        {options.chrome === 'none' ? null : (
+          <ShellChrome
+            layout={layout}
+            slots={placed.topbar}
+            foot={placed.foot}
+            nav={{ ...nav, label: labels.nav, closeLabel: labels.closeMenu }}
+            labels={labels}
+            drawer={drawer}
+            drawerAccount={drawerAccount}
+            phoneTabs={options.phoneTabs}
+          />
+        )}
         <ShellMain id={options.mainId} tabIndex={-1}>
           {options.children}
         </ShellMain>

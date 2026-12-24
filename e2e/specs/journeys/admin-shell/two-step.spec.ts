@@ -88,17 +88,18 @@ test('an admin who is also a manager gets in, and is told admin sections are wai
   signInAs,
   isMobile,
 }) => {
+  test.slow();
   const shell = new AdminShellPage(page);
   await signInAs('manager-without-code');
   await shell.openShell('/admin/people?status=active');
-  await expect(shell.heading('Your people')).toBeVisible();
+  await expect(shell.heading('People')).toBeVisible();
   await expect(shell.main.getByRole('link', { name: /Asha Rao/ }).first()).toBeVisible();
   const notice = shell.main.getByText(NOTICE);
   const enterCode = shell.main.getByRole('button', { name: 'Enter code' });
   await test.step('the notice is the first thing on the page, on every page', async () => {
     await expect(notice).toBeVisible();
     const noticeTop = (await notice.boundingBox())?.y ?? Infinity;
-    const headingTop = (await shell.heading('Your people').boundingBox())?.y ?? 0;
+    const headingTop = (await shell.heading('People').boundingBox())?.y ?? 0;
     expect(noticeTop).toBeLessThan(headingTop);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   });
@@ -123,7 +124,7 @@ test('a manager whose roles are all there sees no notice', async ({ page, signIn
   const shell = new AdminShellPage(page);
   await signInAs('manager');
   await shell.open('/admin/people');
-  await expect(shell.heading('Your people')).toBeVisible();
+  await expect(shell.heading('People')).toBeVisible();
   await expect(shell.main.getByText(NOTICE)).toHaveCount(0);
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);

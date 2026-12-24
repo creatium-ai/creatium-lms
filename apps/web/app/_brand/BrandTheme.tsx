@@ -10,6 +10,8 @@ import { recolor } from './recolor';
 export interface BrandThemeProps {
   /** Null: the standard look. */
   look: BrandLook | null;
+  /** An area's own look, over Maker's; the organisation's colors go over both. */
+  base?: object;
   children: ReactNode;
 }
 
@@ -24,11 +26,15 @@ function PageGround({ theme }: { theme: Theme }): JSX.Element {
  * Draws everything inside it in the organisation's colors. The same tree with and
  * without a look: another one would start the page over when an admin publishes the first look.
  */
-export function BrandTheme({ look, children }: BrandThemeProps): JSX.Element {
+export function BrandTheme({ look, base, children }: BrandThemeProps): JSX.Element {
   const theme = useMemo(() => {
-    const options = look && recolor(makerThemeOptions(), look);
-    return options && createMakerTheme(...(options as ThemeOptions[]));
-  }, [look]);
+    const options = makerThemeOptions(...(base ? [base] : []));
+    const painted = look && recolor(options, look);
+    if (painted) {
+      return createMakerTheme(...(painted as ThemeOptions[]));
+    }
+    return base ? createMakerTheme(options) : null;
+  }, [look, base]);
   return (
     <ThemeProvider theme={theme ?? asItIs}>
       {theme && <PageGround theme={theme} />}

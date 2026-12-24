@@ -32,6 +32,12 @@ const READS: ReadonlyMap<string, string> = new Map([
 
 export const readsText = ({ id }: Source): string => READS.get(id) ?? 'Names and links only';
 
+/** The same as part of a sentence, for the form: a phone's cards have no room for it. */
+export function readsNote(source: Source): string {
+  const text = readsText(source);
+  return `What is read from each learner: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
+}
+
 const people = (count: number): string => `${count} ${count === 1 ? 'person' : 'people'}`;
 
 export const usedBy = ({ people: count }: Source): string =>

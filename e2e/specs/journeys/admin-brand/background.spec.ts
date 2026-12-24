@@ -34,9 +34,7 @@ const OWN = /\/learner-api\/me\/background\?v=/;
 test('an admin changes the picture learners see, then goes back', async ({ page, signInAs }) => {
   await signInAs('it-admin');
   await page.goto('/admin/brand');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Your logo, your colors' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Brand' })).toBeVisible();
 
   await test.step('a file that is no picture is refused in words', async () => {
     const text = { name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') };

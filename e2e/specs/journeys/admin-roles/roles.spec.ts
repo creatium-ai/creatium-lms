@@ -41,17 +41,20 @@ test.describe('the roles screen', () => {
     await open(page);
 
     await test.step('the page says who can do what, and how many hold each role', async () => {
-      await expect(main(page).getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
+      await expect(main(page).getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
+      const cards = main(page).getByRole('list', { name: HEADING });
+      const creator = cards.getByRole('button', { name: /^Creator/ });
       if (isMobile) {
-        const cards = main(page).getByRole('list', { name: HEADING });
-        const creator = cards.getByRole('button', { name: /^Creator/ });
         await expectTouchTarget(creator, 'a role card');
-        await creator.tap();
-        await expect(creator).toHaveAttribute('aria-expanded', 'true');
-        await expect(
-          cards.getByRole('list', { name: 'What Creator may do' }).getByText('Add courses'),
-        ).toBeVisible();
-      } else {
+      }
+      await creator.click();
+      await expect(creator).toHaveAttribute('aria-expanded', 'true');
+      await expect(
+        cards.getByRole('list', { name: 'What Creator may do' }).getByText('Add courses'),
+      ).toBeVisible();
+      await main(page).getByText('More about roles').click();
+      await expect(main(page).getByRole('heading', { name: 'Roles come from' })).toBeVisible();
+      if (!isMobile) {
         const table = main(page).getByRole('table', { name: HEADING });
         await expect(table.getByRole('columnheader', { name: /^Admin 3/ })).toBeVisible();
         await expect(table.getByRole('columnheader', { name: /^Learner \d+/ })).toBeVisible();

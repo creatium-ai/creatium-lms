@@ -19,7 +19,7 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
   await expect(
     courses.main.getByText('Unpublished. Learners can no longer open it.'),
   ).toBeVisible();
-  await expect(courses.button('Next: preview')).toBeVisible();
+  await expect(courses.button('Next: review')).toBeVisible();
 });
 
 test('the link for learners is copied from the page of a published course only', async ({
@@ -38,7 +38,7 @@ test('the link for learners is copied from the page of a published course only',
   await expectSound(page);
 
   await courses.openCourse(COURSES.draft);
-  await expect(courses.button('Next: preview')).toBeVisible();
+  await expect(courses.button('Next: review')).toBeVisible();
   await expect(courses.button('Copy link')).toHaveCount(0);
 });
 
@@ -49,8 +49,8 @@ test('a course from before courses had content can be given some', async ({ page
   await expect(courses.main.getByText(/has nothing to open yet/)).toBeVisible();
   await courses.link('Add content').click();
   await courses.addPage('https://learn.example.org/induction');
-  await courses.button('Next: preview').click();
-  await expect(courses.heading('Preview and publish')).toBeVisible();
+  await courses.button('Next: review').click();
+  await expect(courses.heading('Review and publish')).toBeVisible();
   await expect(courses.button(/^Publish/)).toBeVisible();
   await expectSound(page);
   await courses.button(/^Save/).click();
@@ -96,8 +96,8 @@ test('a role taken away meanwhile, and a course deleted meanwhile, are said plai
   await courses.openCourse(COURSES.draft);
 
   await test.step('publishing is refused, and nothing is claimed', async () => {
-    await courses.button('Next: preview').click();
-    await expect(courses.heading('Preview and publish')).toBeVisible();
+    await courses.button('Next: review').click();
+    await expect(courses.heading('Review and publish')).toBeVisible();
     await controlCourses(request, token, { op: 'fail', mode: 'forbidden' });
     // The page is touched first: Publish may ignore a press that comes just as it opens.
     await courses.main.getByRole('heading', { name: 'Curriculum' }).click();

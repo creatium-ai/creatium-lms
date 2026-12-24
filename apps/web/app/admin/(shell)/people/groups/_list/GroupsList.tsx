@@ -14,6 +14,7 @@ import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
 import { GroupResults } from './GroupResults';
 import { GROUPS_PATH, GROUPS_TRAIL, groupsHref } from './list-state';
 import type { GroupsView } from './load';
+import { SmallSearch } from './styles';
 
 export interface GroupsListProps {
   view: GroupsView;
@@ -81,15 +82,16 @@ function AddressNotice({ view, refusedSearch, deleted }: GroupsListProps) {
 
 function GroupSearch({ state, go }: { state: SearchState; go: Navigate<SearchState> }) {
   return (
-    <S.SearchOnly role="search" aria-label="Groups">
+    <SmallSearch role="search" aria-label="Groups">
       <ListSearch
         query={state.q}
         onQuery={(q) => go((asked) => ({ ...asked, q, after: null }), 'replace')}
         label="Search groups by name"
-        placeholder="Search by name"
+        placeholder="Search groups"
         maxLength={GROUP_LIMITS.search}
+        spokenHint
       />
-    </S.SearchOnly>
+    </SmallSearch>
   );
 }
 

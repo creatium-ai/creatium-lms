@@ -8,7 +8,7 @@ import type { FormValues } from '../_form/course-form';
 import { nameOf, type Draft } from '../_modules/draft';
 import { curriculumOfModules } from '../_outline/course-modules';
 import { CourseOutline } from '../_outline/CourseOutline';
-import { EditButton } from '../_outline/outline-styles';
+import { EditButton } from '../_outline/details-styles';
 import { NEW_COPY as C } from './new-copy';
 import { SaveAlert } from './NotSaved';
 import type { Step } from './steps';

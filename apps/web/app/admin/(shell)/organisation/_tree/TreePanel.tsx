@@ -1,11 +1,12 @@
 'use client';
 
 import type { OrgUnit } from '@open-lms/contracts';
-import { EmptyState, SearchField, SectionCard } from '@open-lms/maker-ui';
+import { EmptyState, SearchField } from '@open-lms/maker-ui';
 import { useRef, useState, type JSX } from 'react';
 import { AdminIcon } from '../../../_ui/AdminIcon';
-import { NO_UNITS, SEARCH_HINT, SEARCH_LABEL, TREE_HINT, TREE_TITLE } from '../_copy/org-tree';
-import { Stack } from './styles';
+import { Card } from '../../../_ui/parts';
+import { NO_UNITS, SEARCH_HINT, SEARCH_LABEL, TREE_HINT } from '../_copy/org-tree';
+import { Quiet, Stack, TreeTop } from './styles';
 import { groupOf, itemsOf, TOP } from './tree-state';
 import { useOrgTree } from './TreeProvider';
 import { UnitResults } from './UnitResults';
@@ -43,16 +44,19 @@ function Units(): JSX.Element {
   };
   return (
     <Stack>
-      <SearchField
-        ref={box}
-        size="md"
-        aria-label={SEARCH_LABEL}
-        placeholder={SEARCH_HINT}
-        value={text}
-        maxLength={SEARCH_MAX}
-        debounceMs={SEARCH_WAIT_MS}
-        onChange={setText}
-      />
+      <TreeTop>
+        <Quiet>{TREE_HINT}</Quiet>
+        <SearchField
+          ref={box}
+          size="md"
+          aria-label={SEARCH_LABEL}
+          placeholder={SEARCH_HINT}
+          value={text}
+          maxLength={SEARCH_MAX}
+          debounceMs={SEARCH_WAIT_MS}
+          onChange={setText}
+        />
+      </TreeTop>
       {search === '' ? (
         <UnitTree />
       ) : (
@@ -62,13 +66,15 @@ function Units(): JSX.Element {
   );
 }
 
-/** The card with the tree. There is nothing to search or count until the first unit is there. */
+/** The tree under its search box. There is nothing to search or count until the first unit is there. */
 export function TreePanel(): JSX.Element {
   const { state } = useOrgTree();
   const empty = groupOf(state, TOP).status === 'loaded' && itemsOf(state, TOP).length === 0;
-  return (
-    <SectionCard title={TREE_TITLE} description={empty ? undefined : TREE_HINT}>
-      {empty ? <NoUnits /> : <Units />}
-    </SectionCard>
+  return empty ? (
+    <Card>
+      <NoUnits />
+    </Card>
+  ) : (
+    <Units />
   );
 }

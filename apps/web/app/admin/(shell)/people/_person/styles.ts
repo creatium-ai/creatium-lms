@@ -2,6 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { ShellLink } from '../../../_ui/parts';
+import { TouchButton } from '../../../_ui/TouchButton';
 
 const WRAP = 'anywhere';
 
@@ -76,10 +77,10 @@ export const RoleItem = styled('li')(({ theme }) => ({
   '&:last-of-type': { paddingBottom: 0, borderBottom: 0 },
 }));
 
-export const GroupItem = styled(RoleItem)(({ theme }) => ({
-  gap: theme.maker.space.xxs,
-  justifyItems: 'start',
-}));
+/** Short facts one under the other, with no line between them. */
+export const PlainList = styled(RoleList)(({ theme }) => ({ gap: theme.maker.space.xs }));
+
+export const GroupItem = styled('li')({ display: 'grid', justifyItems: 'start', minWidth: 0 });
 
 export const GroupLink = styled(ShellLink)(({ theme }) => ({
   ...theme.typography.label,
@@ -113,9 +114,7 @@ export const TeamRoles = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,
   minWidth: 0,
-  marginTop: theme.maker.space.md,
-  paddingTop: theme.maker.space.md,
-  borderTop: `1px solid ${theme.maker.border.default}`,
+  marginTop: theme.maker.space.sm,
 }));
 
 export const TeamRole = styled('div')(({ theme }) => ({
@@ -125,7 +124,7 @@ export const TeamRole = styled('div')(({ theme }) => ({
 }));
 
 export const TeamNames = styled('ul')(({ theme }) => ({
-  ...theme.typography.body,
+  ...theme.typography.bodySm,
   display: 'grid',
   gap: theme.maker.space.xxs,
   margin: 0,
@@ -136,7 +135,6 @@ export const TeamNames = styled('ul')(({ theme }) => ({
   overflowWrap: WRAP,
 }));
 
-// Lines up with the text beside a switch: its 40px track and the 12px gap after it.
 /** A reason or a source under a switch's description, and read out as part of it. */
 export const SwitchNote = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
@@ -147,3 +145,9 @@ export const SwitchNote = styled('span')(({ theme }) => ({
 }));
 
 export const Title = styled('span')({ overflowWrap: WRAP });
+
+/** A change that is seldom made: its words alone, in the brown of what cannot be taken lightly. */
+export const QuietButton = styled(TouchButton)(({ theme }) => ({
+  justifySelf: 'start',
+  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
+}));

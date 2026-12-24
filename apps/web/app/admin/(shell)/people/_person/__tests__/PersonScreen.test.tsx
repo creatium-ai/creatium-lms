@@ -38,7 +38,15 @@ function show(person: Person = aPerson(), viewer: Viewer = ADMIN, added = false)
 }
 const section = (name: string) => within(screen.getByRole('region', { name }));
 const button = (name: string) => screen.getByRole('button', { name });
-const roleSwitch = (name: string) => screen.getByRole('switch', { name: new RegExp(`^${name}`) });
+/** The switches are behind "Change roles", unless they are already open. */
+const openRoles = () => {
+  if (screen.queryByRole('dialog', { hidden: true }) === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'Change roles' }));
+  }
+  return within(screen.getByRole('dialog', { hidden: true }));
+};
+const roleSwitch = (name: string) =>
+  openRoles().getByRole('switch', { name: new RegExp(`^${name}`), hidden: true });
 const dialog = () => within(screen.getByRole('alertdialog'));
 const alertText = async () => (await screen.findByRole('alert')).textContent;
 const click = (element: HTMLElement) => userEvent.click(element);
@@ -72,7 +80,7 @@ describe('one person', () => {
 
   it('shows name, email and status with what the status means', () => {
     show(aPerson({ status: 'invited', hasSignedIn: false }));
-    expect(section('Details').getByText('Has not signed in yet.')).toBeTruthy();
+    expect(section('Status').getByText('Added. Has not signed in yet.')).toBeTruthy();
   });
 
   it('says nothing of groups when the page was given none', () => {
@@ -127,7 +135,7 @@ describe('a person who may do more than the viewer', () => {
 });
 
 describe('editing the details', () => {
-  const edit = async () => click(button('Edit'));
+  const edit = async () => click(button('Edit details'));
   const field = (name: string) => screen.getByRole('textbox', { name }) as HTMLInputElement;
   const save = async () => click(button('Save'));
   const retype = async (name: string, text: string) => {
@@ -248,13 +256,13 @@ describe('editing the details', () => {
     await waitFor(() => expect(field('Email').value).toBe('farid.haddad@example.org'));
   });
 
-  it('closes after saving and puts focus back on Edit', async () => {
+  it('closes after saving and puts focus back on the button', async () => {
     answer(done(aPerson({ displayName: 'Farid H' })));
     show();
     await edit();
     await retype('Name', 'Farid H');
     await save();
-    await waitFor(() => expect(document.activeElement).toBe(button('Edit')));
+    await waitFor(() => expect(document.activeElement).toBe(button('Edit details')));
     expect(screen.getByRole('status').textContent).toBe('Saved.');
   });
 
@@ -274,7 +282,7 @@ describe('editing the details', () => {
     await retype('Name', 'Other');
     await click(button('Cancel'));
     expect(action).not.toHaveBeenCalled();
-    expect(section('Details').getByText('Farid Haddad')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Farid Haddad');
   });
 });
 
@@ -350,7 +358,7 @@ describe('deactivating and reactivating', () => {
 describe('roles', () => {
   it('describes every role in one line', () => {
     show();
-    expect(section('Roles').getByText('Can do everything in the admin area.')).toBeTruthy();
+    expect(openRoles().getByText('Can do everything in the admin area.')).toBeTruthy();
   });
 
   it('asks before giving a role, naming the person, the role and what it allows', async () => {
@@ -417,6 +425,7 @@ describe('roles', () => {
 
   it('warns before the click that removing will not take such a role away', () => {
     show(aPerson({ roles: [held('author', 'manual', 'scim')] }));
+    openRoles();
     expect(
       screen.getByText(
         'Also given by your directory sync. Removing it here will not take it away.',
@@ -432,7 +441,7 @@ describe('roles', () => {
   it('does not offer a role above the viewer, and says why', () => {
     show(aPerson(), LESSER);
     expect((roleSwitch('Admin') as HTMLButtonElement).disabled).toBe(true);
-    expect(section('Roles').getByText(REASON_COPY.role_above_you)).toBeTruthy();
+    expect(openRoles().getByText(REASON_COPY.role_above_you)).toBeTruthy();
   });
 
   it('never flips a switch before the API has answered', async () => {
@@ -444,14 +453,15 @@ describe('roles', () => {
 
   it('lists a role this build does not know, as text', () => {
     show(aPerson({ roles: [held('librarian')] }));
-    const roles = section('Roles');
+    const roles = openRoles();
     expect(roles.getByText('librarian')).toBeTruthy();
     expect(roles.getByText('This version of the admin area does not know this role.')).toBeTruthy();
   });
 });
 
 describe('a refusal on a role, once the page shows the person afresh', () => {
-  const rolesAlert = () => within(screen.getByRole('region', { name: 'Roles' })).getByRole('alert');
+  const rolesAlert = async () =>
+    within(await screen.findByRole('region', { name: 'Roles' })).getByRole('alert');
 
   it('stays when the viewer may no longer manage roles', async () => {
     const author = aPerson({ roles: [held('author')] });
@@ -462,7 +472,7 @@ describe('a refusal on a role, once the page shows the person afresh', () => {
     rerender(
       <PersonScreen view={{ kind: 'person', person: author }} viewer={MANAGER} added={false} />,
     );
-    expect(rolesAlert().textContent).toBe(REASON_COPY.permission_lost);
+    expect((await rolesAlert()).textContent).toBe(REASON_COPY.permission_lost);
   });
 
   it('stays when the person turned out to be above the viewer', async () => {
@@ -474,7 +484,7 @@ describe('a refusal on a role, once the page shows the person afresh', () => {
     rerender(
       <PersonScreen view={{ kind: 'person', person: promoted }} viewer={LESSER} added={false} />,
     );
-    expect(rolesAlert().textContent).toBe(REASON_COPY.above_you);
+    expect((await rolesAlert()).textContent).toBe(REASON_COPY.above_you);
   });
 });
 
@@ -491,7 +501,7 @@ describe('every refusal has its own words, next to the action', () => {
     show();
     await deactivate();
     expect(
-      within(screen.getByRole('region', { name: 'Account' })).getByRole('alert').textContent,
+      within(screen.getByRole('region', { name: 'Status' })).getByRole('alert').textContent,
     ).toBe(REASON_COPY[reason]);
   });
 
@@ -503,9 +513,7 @@ describe('every refusal has its own words, next to the action', () => {
     answer(refused(reason, aPerson({ roles: [held('admin')] })));
     show(aPerson({ roles: [held('admin')] }));
     await click(roleSwitch('Admin'));
-    expect(
-      within(screen.getByRole('region', { name: 'Roles' })).getByRole('alert').textContent,
-    ).toBe(REASON_COPY[reason]);
+    expect(openRoles().getByRole('alert').textContent).toBe(REASON_COPY[reason]);
   });
 });
 
@@ -655,5 +663,32 @@ describe('a person who was just added', () => {
   it('says nothing of the kind on an ordinary visit', () => {
     show(invited);
     expect(screen.queryByText(/No invite has been sent yet/)).toBeNull();
+  });
+});
+
+describe('a role change still on its way when the roles are closed', () => {
+  it('says on the page that it may not have been saved', async () => {
+    let finish: (result: ChangeResult) => void = () => undefined;
+    action.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    show(aPerson({ roles: [held('author')] }));
+    await click(roleSwitch('Creator'));
+    await click(button('Done'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => finish({ kind: 'unreachable' }));
+    expect(await alertText()).toContain('may or may not have been saved');
+  });
+
+  it('does not say again on the page what was already said with the switches', async () => {
+    answer({ kind: 'unreachable' });
+    show(aPerson({ roles: [held('author')] }));
+    await click(roleSwitch('Creator'));
+    expect(await alertText()).toContain('may or may not have been saved');
+    await click(button('Done'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

@@ -26,7 +26,7 @@ test.describe('the admin shell on a phone', () => {
       await shell.openMenuButton.tap();
       await expect(shell.drawer).toBeVisible();
       await expect(shell.menuLink('Home')).toBeFocused();
-      await expect(shell.menu.getByRole('link')).toHaveCount(8);
+      await expect(shell.menu.getByRole('link')).toHaveCount(9);
       await expectNoA11yViolations(page);
     });
 
@@ -57,7 +57,7 @@ test.describe('the admin shell on a phone', () => {
       await shell.menuLink('People').tap();
       await expect(page).toHaveURL(/\/admin\/people$/);
       await expect(shell.drawer).toHaveCount(0);
-      await expect(shell.heading('Your people')).toBeInViewport();
+      await expect(shell.heading('People')).toBeInViewport();
     });
   });
 
@@ -97,7 +97,7 @@ test.describe('the admin shell on a phone', () => {
     await signInAs('it-admin');
     await shell.open('/admin/people');
     const bar = await page.getByRole('banner').boundingBox();
-    const heading = await shell.heading('Your people').boundingBox();
+    const heading = await shell.heading('People').boundingBox();
     expect(heading?.y ?? 0).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? 0));
   });
 
@@ -107,7 +107,9 @@ test.describe('the admin shell on a phone', () => {
     await shell.openShell();
     await expectTouchTarget(shell.openMenuButton, 'open menu button');
     await expectTouchTarget(shell.accountButton('Asha Rao'), 'account button');
-    await expectTouchTarget(shell.main.getByRole('link', { name: 'See all' }), 'see all link');
+    for (const link of await shell.main.getByRole('link', { name: /^See all/ }).all()) {
+      await expectTouchTarget(link, 'see all link');
+    }
     await expectTouchTarget(
       shell.main.getByRole('button', { name: 'New course' }),
       'new course button',

@@ -1,0 +1,117 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aReportCourse, aSummary, aTeam, TEAM_ID } from '../../../../../../test/progress';
+import { renderInTheme } from '../../../../../../test/render';
+import type { AnalyticsState } from '../address';
+import { AnalyticsScreen } from '../AnalyticsScreen';
+import type { AnalyticsView } from '../load';
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/admin/analytics',
+}));
+
+const TEAMS: AnalyticsState = { days: '30', team: null, show: 'teams', q: null, after: null };
+const COURSES: AnalyticsState = { ...TEAMS, show: 'courses' };
+const listed = <T,>(state: AnalyticsState, rows: T[], next: string | null = null) =>
+  ({ kind: 'rows', state, rows, next, recovered: false }) as const;
+
+function show(state: AnalyticsState, changes: Partial<AnalyticsView> = {}) {
+  const view: AnalyticsView = {
+    state,
+    figures: { kind: 'figures', summary: aSummary() },
+    teams: listed(state, [aTeam()]),
+    courses: state.show === 'teams' ? null : listed(state, [aReportCourse()]),
+    teamGone: false,
+    ...changes,
+  };
+  return renderInTheme(<AnalyticsScreen view={view} />);
+}
+
+beforeEach(() => {
+  Object.values(router).forEach((mock) => mock.mockReset());
+  window.sessionStorage.clear();
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(cleanup);
+
+describe('the whole list of teams or courses', () => {
+  it('has a page of its own, with the way back for the same period', () => {
+    show({ ...COURSES, days: '7' });
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('By course');
+    expect(screen.getByRole('link', { name: 'Analytics' }).getAttribute('href')).toBe(
+      '/admin/analytics?days=7',
+    );
+    expect(screen.queryByText('Completion rate')).toBeNull();
+    expect(screen.getByRole('searchbox', { name: 'Search courses by title' })).toBeTruthy();
+  });
+
+  it('turns the page, and keeps which list is open', async () => {
+    show(TEAMS, { teams: listed(TEAMS, [aTeam()], 'more') });
+    expect(screen.getByText('1 team on this page')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(router.push).toHaveBeenCalledWith('/admin/analytics?show=teams&after=more', {
+      scroll: false,
+    });
+  });
+
+  it('opens a team with its own numbers', () => {
+    show({ ...TEAMS, q: 'sal' });
+    const teams = within(screen.getByRole('list', { name: 'Teams' }));
+    expect(teams.getByRole('link', { name: 'Sales' }).getAttribute('href')).toBe(
+      `/admin/analytics?team=${TEAM_ID}`,
+    );
+  });
+
+  it('says a search found nothing, and clears only the search', () => {
+    const state = { ...COURSES, days: '90', q: 'zzz' } as const;
+    show(state, { courses: listed(state, []) });
+    expect(screen.getByText('No courses match')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Clear search' }).getAttribute('href')).toBe(
+      '/admin/analytics?days=90&show=courses',
+    );
+  });
+
+  it('leads back to the first page from past the end', () => {
+    const state = { ...TEAMS, q: 'sal', after: 'end' };
+    show(state, { teams: listed(state, []) });
+    expect(screen.getByText('No more teams')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to the first page' }).getAttribute('href')).toBe(
+      '/admin/analytics?show=teams&q=sal',
+    );
+  });
+
+  it('says why it could not be read, and that a page link went stale', () => {
+    const problem = { kind: 'unavailable', reason: 'network' } as const;
+    show(TEAMS, { teams: { kind: 'problem', state: TEAMS, problem } });
+    expect(screen.getByRole('alert').textContent).toContain('We could not reach the server');
+    cleanup();
+    show(TEAMS, { teams: { ...listed(TEAMS, [aTeam()]), recovered: true } });
+    expect(screen.getByText(/That page link no longer works/)).toBeTruthy();
+  });
+});
+
+it('says that the team in the address is gone, and takes it out of the address', () => {
+  const replaced = vi.spyOn(window.history, 'replaceState');
+  show({ ...COURSES, q: 'price' }, { teamGone: true });
+  expect(screen.getByText(/That team is gone/)).toBeTruthy();
+  expect(replaced).toHaveBeenCalledWith(null, '', '/admin/analytics?show=courses&q=price');
+  replaced.mockRestore();
+});
+
+it('keeps the focus on Next until the new rows are there', async () => {
+  const view: AnalyticsView = {
+    state: TEAMS,
+    figures: { kind: 'figures', summary: aSummary() },
+    teams: listed(TEAMS, [aTeam()], 'more'),
+    courses: null,
+    teamGone: false,
+  };
+  const { rerender } = renderInTheme(<AnalyticsScreen view={view} />);
+  const next = screen.getByRole('button', { name: 'Next' });
+  await userEvent.click(next);
+  rerender(<AnalyticsScreen view={view} />);
+  expect(document.activeElement).toBe(next);
+});

@@ -8,7 +8,7 @@ import { draftOf } from '../_modules/draft';
 import type { ModulesView } from '../_modules/load';
 import { curriculumOf, curriculumOfModules } from '../_outline/course-modules';
 import { CourseOutline } from '../_outline/CourseOutline';
-import { EditLink } from '../_outline/outline-styles';
+import { EditLink } from '../_outline/details-styles';
 import { contentPath, editPath, stateOf } from './model';
 
 export const WHOLE = { kind: 'whole' } as const;
@@ -20,7 +20,7 @@ export const contentsOf = (content: ModulesView): ShownContent[] | undefined =>
     : undefined;
 
 /** What the course is made of, or that it could not be read. */
-function partsOf(course: Course, content: ModulesView) {
+export function partsOf(course: Course, content: ModulesView) {
   if (content.kind === 'problem') {
     const problem = <CoursesProblem problem={content.problem} />;
     return { modules: [], counts: course.moduleCounts, problem };
@@ -36,16 +36,19 @@ export interface SavedOutlineProps {
   course: Course;
   content: ModulesView;
   heading?: 'h1' | 'h2';
+  alone?: boolean;
 }
 
 /** A saved course, on its own page and in its last step. */
-export function SavedOutline({ course, content, heading = 'h1' }: SavedOutlineProps): JSX.Element {
+export function SavedOutline(props: SavedOutlineProps): JSX.Element {
+  const { course, content, heading = 'h1', alone } = props;
   const edit = <EditLink href={editPath(course.id)}>Edit details</EditLink>;
   const canChange = content.kind === 'modules' && content.modules.canChange;
   return (
     <CourseOutline
       title={course.title}
       heading={heading}
+      alone={alone}
       description={course.description}
       category={course.category}
       thumbnailUrl={course.thumbnailUrl}

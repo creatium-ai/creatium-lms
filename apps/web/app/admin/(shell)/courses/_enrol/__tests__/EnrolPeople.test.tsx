@@ -25,8 +25,8 @@ const FIRST = [
 
 async function open() {
   renderInTheme(<EnrolPeople course={{ id: 'c1', title: 'Price talk' }} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Enrol people' }));
-  const dialog = within(screen.getByRole('dialog', { name: 'Enrol people in Price talk' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Enroll people' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Enroll people in Price talk' }));
   await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
   return dialog;
 }
@@ -50,7 +50,7 @@ describe('enrolling people', () => {
       true,
     );
     fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Enrol 2 people' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
     await waitFor(() => expect(dialog.getByText('2 people enrolled.')).toBeTruthy());
     expect(enrolRoundAction).toHaveBeenCalledWith('c1', ['p1', 'p2']);
     expect(router.refresh).toHaveBeenCalled();
@@ -70,7 +70,7 @@ describe('enrolling people', () => {
     ]);
     const dialog = await open();
     fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Enrol 2 people' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
     await dialog.findByText('0 of 2 people enrolled. 2 not enrolled.');
     expect(dialog.getByText('Tomas Lind: the person or the course no longer exists.')).toBeTruthy();
     vi.mocked(enrolRoundAction).mockResolvedValueOnce([{ userId: 'p1', outcome: 'enrolled' }]);
@@ -85,7 +85,7 @@ describe('enrolling people', () => {
     fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'sales' } });
     await dialog.findByText(/could not be reached, so nobody is shown/);
     fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
-    expect(dialog.queryByRole('button', { name: 'Enrol 2 people' })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Enroll 2 people' })).toBeNull();
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     await dialog.findByRole('checkbox', { name: /Grace Mbeki/ });
     expect(searchPeopleAction).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'sales' }));
@@ -101,6 +101,6 @@ describe('enrolling people', () => {
     });
     fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'zoe' } });
     fireEvent.click(await dialog.findByRole('checkbox', { name: /Zoe Park/ }));
-    expect(dialog.getByRole('button', { name: 'Enrol 2 people' })).toBeTruthy();
+    expect(dialog.getByRole('button', { name: 'Enroll 2 people' })).toBeTruthy();
   });
 });

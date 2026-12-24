@@ -3,16 +3,15 @@
 import type { OrgUnit } from '@open-lms/contracts';
 import {
   AlertIcon,
-  Button,
   ChevronLeftIcon,
+  Button,
   EmptyState,
   InlineCode,
-  Lozenge,
   Notice,
-  SectionCard,
+  PageHeader,
 } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
-import { Card } from '../../../_ui/parts';
+import { Card, PageStack, VisuallyHidden } from '../../../_ui/parts';
 import { RetryButton } from '../../../_ui/StateActions';
 import { BY_HAND } from '../_actions/rules';
 import { syncedCopy } from '../_copy/changes';
@@ -21,11 +20,11 @@ import {
   CHOOSE,
   KIND_LABELS,
   peopleCount,
+  TEAMS,
   placeOf,
   problemCopy,
   unitCount,
 } from '../_copy/org-tree';
-import { NarrowOnly, Part, Quiet, Stack } from '../_tree/styles';
 import { useOrgTree } from '../_tree/TreeProvider';
 import { AddUnit } from './AddUnit';
 import { DeleteUnit } from './DeleteUnit';
@@ -34,47 +33,49 @@ import { ManagersSection } from './ManagersSection';
 import { MoveUnit } from './MoveUnit';
 import { PeopleSection } from './PeopleSection';
 import { RenameUnit } from './RenameUnit';
-import { Actions, CardTop, Row } from './styles';
+import { Actions, Back, CardTop, UnitParts, UnitTop } from './styles';
 
 interface FactsProps {
   unit: OrgUnit;
-  /** Whether the card lists someone who manages the unit. */
+  /** Whether the page lists someone who manages the unit. */
   managed: boolean;
 }
 
 function Changes({ unit, managed }: FactsProps): JSX.Element {
-  const byHand = unit.source === BY_HAND;
   return (
-    <>
-      <Actions>
-        <AddUnit parent={unit} />
-        {byHand ? (
-          <>
-            <RenameUnit unit={unit} />
-            <MoveUnit unit={unit} />
-            <DeleteUnit unit={unit} managed={managed} />
-          </>
-        ) : null}
-      </Actions>
-      {byHand ? null : <Notice tone="info">{syncedCopy(unit)}</Notice>}
-    </>
+    <Actions>
+      <AddUnit parent={unit} />
+      {unit.source === BY_HAND ? (
+        <>
+          <RenameUnit unit={unit} />
+          <MoveUnit unit={unit} />
+          <DeleteUnit unit={unit} managed={managed} />
+        </>
+      ) : null}
+    </Actions>
   );
 }
+
+/** What the unit is, where it sits and what is in it, as one line. */
+const factsOf = (unit: OrgUnit): string =>
+  [
+    `${KIND_LABELS[unit.kind]}, ${unit.path.length === 0 ? 'at the top' : `in ${placeOf(unit)}`}`,
+    `${peopleCount(unit.memberCount)} in it, ${unitCount(unit.childCount)} under it`,
+  ].join('. ');
 
 function UnitFacts({ unit, managed }: FactsProps): JSX.Element {
   const { canManage } = useOrgTree();
   return (
-    <SectionCard title={unit.name} description={placeOf(unit)}>
-      <Stack>
-        <Row>
-          <Lozenge>{KIND_LABELS[unit.kind]}</Lozenge>
-          <Quiet>
-            {peopleCount(unit.memberCount)} in it · {unitCount(unit.childCount)} under it
-          </Quiet>
-        </Row>
+    <PageStack as="section" aria-label={unit.name}>
+      <UnitTop>
+        <PageHeader title={unit.name} />
+        <p>{factsOf(unit)}.</p>
         {canManage ? <Changes unit={unit} managed={managed} /> : null}
-      </Stack>
-    </SectionCard>
+      </UnitTop>
+      {canManage && unit.source !== BY_HAND ? (
+        <Notice tone="info">{syncedCopy(unit)}</Notice>
+      ) : null}
+    </PageStack>
   );
 }
 
@@ -82,6 +83,7 @@ function Problem({ view }: { view: Extract<UnitView, { kind: 'problem' }> }): JS
   const { title, body } = problemCopy(view.problem);
   return (
     <Card>
+      <VisuallyHidden as="h1">{TEAMS}</VisuallyHidden>
       <EmptyState
         icon={<AlertIcon />}
         title={title}
@@ -97,30 +99,27 @@ function Problem({ view }: { view: Extract<UnitView, { kind: 'problem' }> }): JS
   );
 }
 
-/** The way back on a phone, where the card takes the tree's place. It holds the focus there. */
 interface CardFrameProps {
-  /** What the card is about; a new value is a new card. */
+  /** What the page is about; a new value is a new page. */
   shown: string;
   label: string;
   children: ReactNode;
 }
 
+/** The way back to the list, whose place this page takes, over what was opened. */
 function CardFrame({ shown, label, children }: CardFrameProps): JSX.Element {
   const { select, focusTree } = useOrgTree();
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const back = top.current?.querySelector('[data-part="back"]');
-    if (back && getComputedStyle(back).display !== 'none') {
-      top.current?.focus();
-    }
+    top.current?.focus();
   }, [shown]);
   return (
     <CardTop ref={top} role="group" aria-label={label} tabIndex={-1}>
-      <Part>
-        <NarrowOnly data-part="back">
+      <PageStack>
+        <Back>
           <Button
             variant="tertiary"
-            size="lg"
+            size="sm"
             startIcon={<ChevronLeftIcon />}
             onClick={() => {
               select(null);
@@ -129,9 +128,9 @@ function CardFrame({ shown, label, children }: CardFrameProps): JSX.Element {
           >
             {BACK}
           </Button>
-        </NarrowOnly>
+        </Back>
         {children}
-      </Part>
+      </PageStack>
     </CardTop>
   );
 }
@@ -148,7 +147,7 @@ interface UnitCardProps {
   managesPeople: boolean;
 }
 
-/** The chosen unit: where it sits, what can be changed, its people and who manages it. */
+/** The page of the chosen unit: where it sits, what can be changed, its people and who manages it. */
 export function UnitCard({ view, seesPeople, managesPeople }: UnitCardProps): JSX.Element {
   if (view.kind === 'none') {
     return (
@@ -168,21 +167,23 @@ export function UnitCard({ view, seesPeople, managesPeople }: UnitCardProps): JS
   return (
     <CardFrame shown={unit.id} label={unit.name}>
       <UnitFacts key={`facts ${unit.id}`} unit={unit} managed={anyIn(managers)} />
-      <PeopleSection
-        key={`people ${unit.id}`}
-        unit={unit}
-        first={members}
-        linked={seesPeople}
-        canManage={managesPeople}
-      />
-      {managers ? (
-        <ManagersSection
-          key={`managers ${unit.id}`}
+      <UnitParts data-managers={managers !== null}>
+        <PeopleSection
+          key={`people ${unit.id}`}
           unit={unit}
-          first={managers}
+          first={members}
           linked={seesPeople}
+          canManage={managesPeople}
         />
-      ) : null}
+        {managers ? (
+          <ManagersSection
+            key={`managers ${unit.id}`}
+            unit={unit}
+            first={managers}
+            linked={seesPeople}
+          />
+        ) : null}
+      </UnitParts>
     </CardFrame>
   );
 }

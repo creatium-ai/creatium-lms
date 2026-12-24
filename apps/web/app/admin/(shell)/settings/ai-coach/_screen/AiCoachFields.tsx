@@ -3,7 +3,7 @@
 import { COACH_NAME_MAX } from '@open-lms/contracts';
 import { Button, SectionCard, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import * as Shared from '../../../brand/_screen/styles';
+import { VisuallyHidden } from '../../../../_ui/parts';
 import { ChooseButton, useDrop } from '../../../brand/_screen/PictureButtons';
 import { COPY } from './copy';
 import * as S from './styles';
@@ -26,22 +26,22 @@ function PictureField({ coach, install }: AiCoachFieldsProps): JSX.Element {
   const picture = coach.picture ?? install.picture;
   const name = coach.draft.name.trim() || install.name;
   return (
-    <Shared.Field {...drop}>
-      <Shared.Label>{COPY.picture}</Shared.Label>
+    <S.PictureCard {...drop}>
+      <VisuallyHidden>{COPY.picture}</VisuallyHidden>
       <S.Portrait>
         {picture === null ? <span aria-hidden="true">{name.charAt(0)}</span> : null}
         {picture === null ? null : <img src={picture} alt={name} />}
       </S.Portrait>
-      <Shared.Row>
+      <S.PictureButtons>
         <ChooseButton label={COPY.choosePicture} onFile={coach.pick} />
         {coach.picture === null ? null : (
           <Button variant="tertiary" size="sm" onClick={coach.removePicture}>
             {COPY.removePicture}
           </Button>
         )}
-      </Shared.Row>
-      <Shared.Small>{COPY.pictureHint}</Shared.Small>
-    </Shared.Field>
+      </S.PictureButtons>
+      <S.Small>{COPY.pictureHint}</S.Small>
+    </S.PictureCard>
   );
 }
 
@@ -72,14 +72,32 @@ function LinkField({ coach, install }: AiCoachFieldsProps): JSX.Element {
   );
 }
 
+const SaveButton = ({ coach }: Pick<AiCoachFieldsProps, 'coach'>): JSX.Element => (
+  <S.Save>
+    <Button
+      disabled={!coach.canSave}
+      loading={coach.busy}
+      busyLabel={COPY.saving}
+      onClick={() => void coach.save()}
+    >
+      {COPY.save}
+    </Button>
+  </S.Save>
+);
+
+/** The picture on one card, and on the other whether the coach is there, its name and link. */
 export function AiCoachFields({ coach, install }: AiCoachFieldsProps): JSX.Element {
   const { draft, set } = coach;
   return (
-    <SectionCard title={COPY.card}>
-      <S.Columns>
-        <PictureField coach={coach} install={install} />
+    <S.Columns>
+      <PictureField coach={coach} install={install} />
+      <SectionCard
+        title={COPY.show}
+        actions={
+          <Switch aria-label={COPY.show} checked={draft.isOn} onChange={(isOn) => set({ isOn })} />
+        }
+      >
         <S.Fields>
-          <Switch label={COPY.show} checked={draft.isOn} onChange={(isOn) => set({ isOn })} />
           <TextField
             label={COPY.name}
             maxLength={COACH_NAME_MAX}
@@ -88,8 +106,9 @@ export function AiCoachFields({ coach, install }: AiCoachFieldsProps): JSX.Eleme
             onChange={({ target }) => set({ name: target.value })}
           />
           <LinkField coach={coach} install={install} />
+          <SaveButton coach={coach} />
         </S.Fields>
-      </S.Columns>
-    </SectionCard>
+      </SectionCard>
+    </S.Columns>
   );
 }

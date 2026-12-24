@@ -4,7 +4,6 @@ export const COPY = {
   save: 'Save',
   saving: 'Saving…',
   saved: 'Saved. Learners see it from the next page they open.',
-  card: 'Your coach',
   show: 'Show the coach to learners',
   name: 'Name',
   link: 'Link',

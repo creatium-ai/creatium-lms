@@ -1,7 +1,6 @@
 import type { PeriodDays } from './address';
 import { LOW_PERCENT } from './numbers';
 
-export const EYEBROW = 'Admin · Analytics';
 export const TITLE = 'Analytics';
 export const FOR_EVERYONE = 'How learning is going, across every team.';
 export const FOR_TEAMS = 'How learning is going in the teams you manage.';
@@ -41,42 +40,72 @@ export const ACTIVITY = {
   none: 'No one enrolled or finished a course in these days.',
 } as const;
 
-export const TEAMS = {
-  title: 'Completion by team',
+export const SEE_ALL = 'See all';
+
+interface Empty {
+  title: string;
+  body: string;
+  action: string | null;
+}
+
+/** The words of one of the two lists, on the overview and on the page of its own. */
+export interface ListWords {
+  title: string;
+  list: string;
+  /** What the list holds, in the words for why it could not be loaded. */
+  rows: string;
+  pages: string;
+  search: string;
+  searchHint: string;
+  loading: string;
+  recovered: string;
+  refusedSearch: string;
+  onPage: (count: number) => string;
+  shown: (count: number) => string;
+  empty: Record<'none' | 'noMatch' | 'past', Empty>;
+}
+
+function wordsOf(one: string, many: string): Omit<ListWords, 'title' | 'list' | 'search'> {
+  const counted = (count: number): string => (count === 1 ? `1 ${one}` : `${count} ${many}`);
+  return {
+    rows: many,
+    pages: `Pages of ${many}`,
+    searchHint: `Search ${many}`,
+    loading: `Loading ${many}.`,
+    recovered: 'That page link no longer works, so this is the first page.',
+    refusedSearch: `That search could not be run, so every ${one} is shown. A search can be up to 100 characters.`,
+    onPage: (count) => `${counted(count)} on this page`,
+    shown: (count) => `${counted(count)} shown.`,
+    empty: {
+      none: {
+        title: `No ${many} yet`,
+        body: 'They show here once someone adds them.',
+        action: null,
+      },
+      noMatch: {
+        title: `No ${many} match`,
+        body: 'Try other words, or clear the search.',
+        action: 'Clear search',
+      },
+      past: {
+        title: `No more ${many}`,
+        body: 'This page is past the end of the list.',
+        action: 'Go to the first page',
+      },
+    },
+  };
+}
+
+export const TEAMS: ListWords = {
+  ...wordsOf('team', 'teams'),
+  title: 'By team',
   list: 'Teams',
-  more: 'These are the first teams by name. Find any other in the team filter above.',
-} as const;
+  search: 'Search teams by name',
+};
 
-export const COURSES = {
-  title: 'Completion by course',
+export const COURSES: ListWords = {
+  ...wordsOf('course', 'courses'),
+  title: 'By course',
   list: 'Courses',
-  pages: 'Pages of courses',
   search: 'Search courses by title',
-  searchHint: 'Search courses',
-  loading: 'Loading courses.',
-  recovered: 'That page link no longer works, so this is the first page.',
-  refusedSearch:
-    'That search could not be run, so every course is shown. A search can be up to 100 characters.',
-} as const;
-
-const coursesText = (count: number): string => (count === 1 ? '1 course' : `${count} courses`);
-export const onPageText = (count: number): string => `${coursesText(count)} on this page`;
-export const shownText = (count: number): string => `${coursesText(count)} shown.`;
-
-export const EMPTY = {
-  none: {
-    title: 'No courses yet',
-    body: 'Courses show here once someone adds them.',
-    action: null,
-  },
-  noMatch: {
-    title: 'No courses match',
-    body: 'Try other words, or clear the search.',
-    action: 'Clear search',
-  },
-  past: {
-    title: 'No more courses',
-    body: 'This page is past the end of the list.',
-    action: 'Go to the first page',
-  },
-} as const;
+};

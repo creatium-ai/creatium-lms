@@ -156,7 +156,8 @@ describe('the tree: a unit chosen by its address', () => {
 });
 
 describe('searching the tree', () => {
-  const search = () => screen.getByRole('searchbox', { name: 'Search divisions and teams' });
+  const search = () =>
+    screen.getByRole('searchbox', { name: 'Search divisions and teams', hidden: true });
 
   it('lists what it finds with where each unit sits, and opens the one chosen', async () => {
     const { user } = show(UNITS);
@@ -173,6 +174,7 @@ describe('searching the tree', () => {
     const { user } = show(UNITS);
     await user.type(search(), 'dock');
     await user.click(await screen.findByRole('button', { name: /Dock/ }));
+    await user.click(await screen.findByRole('button', { name: 'Back to teams' }));
     await waitFor(() => expect(document.activeElement).toBe(row('Dock')));
     await user.type(search(), 'mill');
     await screen.findByRole('button', { name: /Mill/ });

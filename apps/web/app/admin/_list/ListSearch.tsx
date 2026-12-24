@@ -32,11 +32,20 @@ export interface ListSearchProps {
  */
 function useSearchBox({ query, onQuery }: Pick<ListSearchProps, 'query' | 'onQuery'>) {
   const searched = useRef(query ?? '');
+  // Searches asked for and not answered yet, oldest first.
+  const waiting = useRef<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const refocus = useRef(false);
   const [version, setVersion] = useState(0);
   const shown = query ?? '';
   useEffect(() => {
+    const late = waiting.current.indexOf(shown);
+    if (shown !== searched.current && late !== -1) {
+      // The answer to an older search: the newer one is still on its way.
+      waiting.current.splice(0, late + 1);
+      return;
+    }
+    waiting.current = [];
     if (shown !== searched.current) {
       searched.current = shown;
       refocus.current = document.activeElement === input.current;
@@ -56,6 +65,7 @@ function useSearchBox({ query, onQuery }: Pick<ListSearchProps, 'query' | 'onQue
       return;
     }
     searched.current = q;
+    waiting.current.push(q);
     onQuery(q === '' ? null : q);
   };
   return { input, version, shown, search };

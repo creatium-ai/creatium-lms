@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  ArrowRightIcon,
-  Button,
-  EmptyState,
-  PageHeader,
-  PanelCard,
-  PlusIcon,
-  useShellLayout,
-} from '@open-lms/maker-ui';
+import { Button, EmptyState } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { Suspense, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { coursePath } from '../(shell)/courses/_course/model';
@@ -18,9 +10,10 @@ import type { HomeCourse } from '../(shell)/courses/_list/load';
 import type { ActivityResult } from './activity';
 import { ActivityList } from './ActivityList';
 import { AdminIcon } from './AdminIcon';
-import { dateLine, greetingFor, HOME_COPY, leadFor } from './home-copy';
+import { greetingFor, HOME_COPY, leadFor } from './home-copy';
 import { courseLine } from './home-courses';
-import { Eyebrow, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
+import { HomeBanner } from './HomeBanner';
+import { RowsCard, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
 import { Card, PageStack } from './parts';
 import { SetupNotice, type HomeSetup } from './SetupNotice';
 import { useShellMenu } from './shell-menu';
@@ -37,11 +30,9 @@ function useNow(): Date | null {
   return now;
 }
 
-const PANEL_SPACE = { padding: { xs: '16px', md: '24px 28px' }, gap: '8px' };
-
 function HomeSection(props: {
   title: string;
-  link: { label: string; href: string };
+  link: { label: string; href: string; ariaLabel?: string };
   boxed?: boolean;
   children: ReactNode;
 }): JSX.Element {
@@ -49,25 +40,15 @@ function HomeSection(props: {
   const head = (
     <SectionHead>
       <SectionTitle>{title}</SectionTitle>
-      <SeeAll href={link.href}>
+      <SeeAll href={link.href} aria-label={link.ariaLabel}>
         {link.label}
-        <ArrowRightIcon size={16} />
       </SeeAll>
     </SectionHead>
   );
   return (
     <Section aria-label={title}>
-      {boxed ? (
-        <PanelCard outerSx={{ p: 0 }} innerSx={PANEL_SPACE}>
-          {head}
-          {children}
-        </PanelCard>
-      ) : (
-        <>
-          {head}
-          {children}
-        </>
-      )}
+      {head}
+      {boxed ? <RowsCard>{children}</RowsCard> : children}
     </Section>
   );
 }
@@ -106,7 +87,7 @@ function Courses(props: {
           />
         </Card>
       ) : (
-        <CourseGrid courses={courses} small busy={false} hrefOf={hrefOf} lineOf={courseLine} />
+        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} lineOf={courseLine} />
       )}
     </HomeSection>
   );
@@ -123,7 +104,7 @@ function Changes({ audit, now }: { audit: AuditActivity; now: Date | null }): JS
     <HomeSection
       boxed
       title={HOME_COPY.activity}
-      link={{ label: HOME_COPY.auditLog, href: audit.path }}
+      link={{ label: HOME_COPY.seeAll, href: audit.path, ariaLabel: HOME_COPY.allActivity }}
     >
       <ActivityList result={audit.result} now={now} />
     </HomeSection>
@@ -148,7 +129,7 @@ function CourseSection(
   props: Pick<HomeProps, 'coursesPath' | 'analyticsPath' | 'courses'>,
 ): JSX.Element | null {
   const { coursesPath, analyticsPath, courses } = props;
-  const path = coursesPath ?? analyticsPath;
+  const path = coursesPath ?? (analyticsPath && `${analyticsPath}?show=courses`);
   if (path === null || courses === undefined) {
     return null;
   }
@@ -158,25 +139,20 @@ function CourseSection(
 function NewCourse({ coursesPath }: { coursesPath: string }): JSX.Element {
   const router = useRouter();
   return (
-    <Button startIcon={<PlusIcon />} onClick={(): void => router.push(`${coursesPath}/new`)}>
-      {HOME_COPY.newCourse}
-    </Button>
+    <Button onClick={(): void => router.push(`${coursesPath}/new`)}>{HOME_COPY.newCourse}</Button>
   );
 }
 
 /** The admin home: a greeting, the person's courses or their results and, for who may read the log, the latest changes. */
 export function Home(props: HomeProps): JSX.Element {
   const { name, coursesPath, courses, analyticsPath, audit, now } = props;
-  // The date is decoration, and the phone bar already takes a line.
-  const showsDate = useShellLayout() !== 'phone';
   const greeting = now ? greetingFor(name, now.getHours()) : '\u00a0';
   return (
     <PageStack>
-      <PageHeader
-        breadcrumbs={showsDate ? <Eyebrow>{now ? dateLine(now) : null}</Eyebrow> : undefined}
+      <HomeBanner
         title={greeting}
-        description={leadFor(coursesPath !== null, analyticsPath !== null)}
-        actions={coursesPath ? <NewCourse coursesPath={coursesPath} /> : undefined}
+        lead={leadFor(coursesPath !== null, analyticsPath !== null)}
+        action={coursesPath ? <NewCourse coursesPath={coursesPath} /> : null}
       />
       {props.setup ? (
         <Suspense fallback={null}>

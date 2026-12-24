@@ -66,7 +66,9 @@ export function CourseRow(props: CourseRowProps): JSX.Element {
         <ItemLink as={ShellLink} href={coursePath(course.id)}>
           {course.title}
         </ItemLink>
-        {course.published ? null : (
+        {course.published ? (
+          <Soft>{C.published}</Soft>
+        ) : (
           <Soft>
             <Lozenge tone="warning">{C.draft}</Lozenge> {C.draftHint}
           </Soft>

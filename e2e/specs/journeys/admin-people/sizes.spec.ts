@@ -41,7 +41,7 @@ async function expectReachable(target: Locator, page: Page, touch: boolean): Pro
 }
 
 test.describe('the people screens at every size', () => {
-  test('the list: its main action, search and one filter for roles', async ({
+  test('the list: its main action, search and the filter for roles', async ({
     page,
     signInAs,
     isMobile,
@@ -53,8 +53,7 @@ test.describe('the people screens at every size', () => {
     await atEverySize(page, async () => {
       await expectReachable(people.inviteButton, page, isMobile);
       await expect(people.search).toBeVisible();
-      const roles = people.roleSelect.or(people.roleChoice('All')).filter({ visible: true });
-      await expect(roles).toHaveCount(1);
+      await expect(people.roleChoice('All')).toBeVisible();
       await expect(people.people.first()).toBeVisible();
     });
   });
@@ -66,12 +65,6 @@ test.describe('the people screens at every size', () => {
     for (const width of [1180, 1240, 1280, 1366, 1440, 1920]) {
       await test.step(`${width} wide`, async () => {
         await page.setViewportSize({ width, height: 800 });
-        await expect(
-          people.roleSelect.or(people.roleChoice('All')).filter({ visible: true }),
-        ).toHaveCount(1);
-        if (await people.roleSelect.isVisible()) {
-          return;
-        }
         const [first, last, search] = await Promise.all([
           people.roleChoice('All').boundingBox(),
           people.roleChoice('Learners').boundingBox(),
@@ -81,7 +74,6 @@ test.describe('the people screens at every size', () => {
         expect(search?.width, 'the search keeps room for a name').toBeGreaterThan(180);
       });
     }
-    await expect(people.roleChoice('All')).toBeVisible();
   });
 
   test('an ordinary email is read whole, not cut at the width of the name', async ({
@@ -109,7 +101,7 @@ test.describe('the people screens at every size', () => {
     await people.openList('?q=wolfe');
     await atEverySize(page, async () => expect(people.people).toHaveCount(1));
     await people.openPerson(FIXTURES.longName);
-    await atEverySize(page, async () => expect(people.section('Details')).toBeVisible());
+    await atEverySize(page, async () => expect(people.section('Status')).toBeVisible());
   });
 
   test('deactivating: the question and both answers stay on screen', async ({

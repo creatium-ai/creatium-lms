@@ -1,6 +1,7 @@
 import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { focusRing, quick } from '../../internal';
+import { skin } from '../../internal/skin';
 
 // v14 `.tbl`: field fill, hairline edge, 12px corner.
 export const TableFrame = styled('div')(({ theme }) => {
@@ -12,7 +13,7 @@ export const TableFrame = styled('div')(({ theme }) => {
     border: `${borderWidth.default}px solid ${border.default}`,
     borderRadius: corner.controlLg,
   };
-});
+}, skin('table'));
 
 // v14 `.tscroll`: narrow screens scroll the table here, never the page.
 export const TableScroll = styled('div')(({ theme }) => ({
@@ -97,7 +98,7 @@ export const HeadCell = styled('th')(({ theme }) => {
       ...phoneUnpin(theme, { left: 'auto' }),
     },
   };
-});
+}, skin('tableHead'));
 
 // v14 `td`: 56px rows with hairlines; the last row has none.
 export const BodyCell = styled('td')(({ theme }) => {
@@ -119,7 +120,7 @@ export const BodyCell = styled('td')(({ theme }) => {
       ...phoneUnpin(theme, { position: 'static' }),
     },
   };
-});
+}, skin('tableCell'));
 
 // Fixed narrow columns: selection checkbox and row actions (v14 `td.act`).
 export const ControlCell = styled(BodyCell)(({ theme }) => ({

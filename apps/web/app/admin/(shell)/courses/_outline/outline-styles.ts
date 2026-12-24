@@ -2,10 +2,9 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
-import { ActionLink, Card } from '../../../_ui/parts';
-import { desk, pictureHeight } from './desk';
+import { Card } from '../../../_ui/parts';
 
-const SIDE = 22;
+export const SIDE = 22;
 // Of the curriculum itself: beside the details it is narrower than a phone's on some tablets.
 const WIDE = '@container curriculum (min-width: 520px)';
 
@@ -24,6 +23,11 @@ export const Outline = styled('div')(({ theme }) => ({
   minWidth: 0,
   [theme.breakpoints.up('md')]: beside('minmax(0, 1fr) clamp(300px, 32%, 340px)'),
   [SHORT_SCREEN]: beside('minmax(0, 1fr) 300px'),
+  '&[data-alone]': {
+    gridTemplateColumns: 'minmax(0, 1fr)',
+    gridTemplateRows: 'auto',
+    gridTemplateAreas: '"title" "modules"',
+  },
 }));
 
 export const Title = styled('h2')(({ theme }) => ({
@@ -42,23 +46,23 @@ export const Modules = styled('section')({
   minWidth: 0,
 });
 
-const line = (theme: Theme): string => `1px solid ${theme.maker.border.default}`;
+export const line = (theme: Theme): string => `1px solid ${theme.maker.border.default}`;
 
 export const Module = styled(Card)(({ theme }) => ({
   minWidth: 0,
-  padding: `18px ${SIDE}px 8px`,
+  padding: `16px ${SIDE}px 8px`,
   borderRadius: 20,
-  [theme.breakpoints.down('sm')]: { padding: '16px 16px 6px' },
+  [theme.breakpoints.down('sm')]: { padding: '14px 16px 6px' },
 }));
 
-export const Empty = styled(Module)({ paddingBottom: 18 });
+export const Empty = styled(Card)({ padding: SIDE, borderRadius: 20 });
 
 export const ModuleHead = styled('div')(({ theme }) => ({
   display: 'flex',
-  alignItems: 'baseline',
+  alignItems: 'center',
   justifyContent: 'space-between',
   gap: 10,
-  paddingBottom: 10,
+  paddingBottom: 12,
   borderBottom: line(theme),
   '& > span:last-of-type': { flex: 'none' },
 }));
@@ -66,9 +70,8 @@ export const ModuleHead = styled('div')(({ theme }) => ({
 export const ModuleName = styled('h3')(({ theme }) => ({
   ...theme.typography.h3,
   display: 'flex',
-  flexWrap: 'wrap',
   alignItems: 'baseline',
-  gap: '2px 10px',
+  gap: 12,
   minWidth: 0,
   margin: 0,
   color: theme.maker.scale.teal['700'],
@@ -77,13 +80,13 @@ export const ModuleName = styled('h3')(({ theme }) => ({
   overflowWrap: 'anywhere',
 }));
 
+/** "Module 1", in front of its name. */
 export const ModulePlace = styled('span')(({ theme }) => ({
-  ...theme.typography.caption,
+  ...theme.typography.bodySm,
+  flex: 'none',
   color: theme.maker.scale.gold['700'],
-  fontSize: 11.5,
   fontWeight: 600,
-  letterSpacing: '0.12em',
-  textTransform: 'uppercase',
+  letterSpacing: 0,
 }));
 
 export const Items = styled('ul')(({ theme }) => ({
@@ -102,6 +105,15 @@ export const Item = styled('li')(({ theme }) => ({
   color: theme.maker.text.secondary,
   [WIDE]: { gridTemplateColumns: 'auto minmax(0, 1fr) auto' },
 }));
+
+/** The picture of an item. */
+export const Thumb = styled('img')({
+  display: 'block',
+  width: 56,
+  aspectRatio: '16 / 10',
+  objectFit: 'cover',
+  borderRadius: 10,
+});
 
 export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 
@@ -132,100 +144,10 @@ export const Soft = styled('span')(({ theme }) => ({
 
 /** What kind of item it is: first in the line under the name, or in a column where that has room. */
 export const TypeInLine = styled('span')({ [WIDE]: { display: 'none' } });
-export const TypeColumn = styled(Soft)({ display: 'none', [WIDE]: { display: 'block' } });
-
-export const Details = styled(Card)({
-  gridArea: 'details',
-  display: 'flex',
-  flexDirection: 'column',
-  borderRadius: 20,
-});
-
-/** The picture fades into the card, so nothing cuts the card in two. */
-export const Cover = styled('img')(({ theme }) => ({
-  display: 'block',
-  width: '100%',
-  aspectRatio: '16 / 10',
-  objectFit: 'cover',
-  maskImage: 'linear-gradient(#000 58%, transparent)',
-  [desk(theme)]: { maxHeight: pictureHeight(theme) },
-  [theme.breakpoints.down('md')]: { maxHeight: 240 },
-  [SHORT_SCREEN]: { maxHeight: 150 },
-}));
-
-export const About = styled('div')({
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'column',
-  gap: 14,
-  minWidth: 0,
-  padding: `10px ${SIDE}px ${SIDE}px`,
-  overflowWrap: 'anywhere',
-});
-
-export const Name = styled('h2')(({ theme }) => ({
-  ...theme.typography.sectionTitle,
-  margin: '0 0 6px',
-  color: theme.maker.scale.teal['700'],
-}));
-
-export const Text = styled('p')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: 0,
-  fontSize: 14.5,
-  lineHeight: 1.45,
-  whiteSpace: 'pre-line',
-}));
-
-export const Category = styled('span')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  alignSelf: 'start',
-  padding: '4px 12px',
-  color: theme.maker.text.onAction,
-  background: theme.maker.surface.action,
-  borderRadius: 999,
-  fontWeight: theme.typography.fontWeightMedium,
-}));
-
-export const Rows = styled('dl')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: 0,
-  fontSize: 14.5,
-  '& > div': {
-    display: 'flex',
-    justifyContent: 'space-between',
-    gap: 12,
-    padding: '11px 0',
-    borderTop: line(theme),
-  },
-  '& dt': { flex: 'none', color: theme.maker.text.secondary },
-  '& dd': {
-    margin: 0,
-    color: theme.maker.text.primary,
-    fontWeight: theme.typography.fontWeightMedium,
-    textAlign: 'right',
-  },
-}));
-
-/** Keeps "Edit details" at the foot of the card, however tall the curriculum makes it. */
-export const Edit = styled('div')({ marginTop: 'auto', marginBottom: -10 });
-
-const editLook = (theme: Theme): CSSObject => ({
-  color: theme.maker.text.link,
-  textDecoration: 'none',
-  '&:hover': { textDecoration: 'underline' },
-});
-
-export const EditLink = styled(ActionLink)(({ theme }) => editLook(theme));
-
-export const EditButton = styled('button')(({ theme }) => ({
-  ...theme.typography.buttonMd,
-  minHeight: 44,
-  padding: 0,
-  background: 'none',
-  border: 0,
-  borderRadius: theme.maker.corner.controlSm,
-  cursor: 'pointer',
-  ...editLook(theme),
-  '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+export const TypeColumn = styled(Soft)(({ theme }) => ({
+  display: 'none',
+  alignItems: 'center',
+  gap: 8,
+  '& > svg': { color: theme.maker.scale.gold['600'] },
+  [WIDE]: { display: 'flex' },
 }));

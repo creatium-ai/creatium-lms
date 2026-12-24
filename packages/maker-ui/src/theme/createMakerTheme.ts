@@ -13,14 +13,20 @@ import { withBundledFont } from './fonts';
 import { makerThemeTokens } from './makerField';
 import { mergeOptions } from './mergeOptions';
 import { makerPalette } from './palette';
-import { makerAdditiveTokens, makerTokens } from './tokens';
+import { makerAdditiveTokens, makerTokens, type MakerAdditiveTokens } from './tokens';
 import { makerTypography } from './typography';
 import { makerAdditiveTypography } from './additiveTypography';
 
-/** Base MUI options built from the Maker tokens. */
-export function makerThemeOptions(): ThemeOptions {
+/** The card's tokens with a theme's own over them, so an area's or a brand's colors reach its cards. */
+function cardTokens(overrides: readonly object[]): MakerAdditiveTokens['card'] {
+  const base = { maker: { additive: { card: makerAdditiveTokens.card } } };
+  return mergeOptions(base, ...overrides).maker.additive.card;
+}
+
+/** Base MUI options built from the Maker tokens, with `overrides` deep-merged into them. */
+export function makerThemeOptions(...overrides: readonly object[]): ThemeOptions {
   const t = { ...makerTokens, fontFamily: withBundledFont(makerTokens.fontFamily) };
-  return {
+  const options: ThemeOptions = {
     palette: makerPalette(t),
     typography: { ...makerTypography(t), ...makerAdditiveTypography(makerAdditiveTokens, t) },
     shape: makerShape(t),
@@ -29,8 +35,9 @@ export function makerThemeOptions(): ThemeOptions {
     breakpoints: makerBreakpoints(makerAdditiveTokens),
     transitions: makerTransitions(t),
     maker: makerThemeTokens(t, makerAdditiveTokens),
-    components: makerCardComponents(t, makerAdditiveTokens),
+    components: makerCardComponents(t, cardTokens(overrides)),
   };
+  return mergeOptions(options, ...overrides);
 }
 
 /**
@@ -38,5 +45,5 @@ export function makerThemeOptions(): ThemeOptions {
  * builds the theme, so spacing and breakpoint overrides keep working helpers.
  */
 export function createMakerTheme(...overrides: ThemeOptions[]): Theme {
-  return createTheme(mergeOptions(makerThemeOptions(), ...overrides));
+  return createTheme(makerThemeOptions(...overrides));
 }

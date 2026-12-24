@@ -20,7 +20,8 @@ from keycloak_sign_in import (
 WEB = os.environ.get("TEST_WEB_URL", "http://localhost:3000")
 PAGE = WEB + "/admin/people"
 STATIC_PAGE = WEB + "/admin/setup"
-SIGNED_IN = "Your people"
+# The line under the heading of People: no other page has it, and the signed-out page neither.
+SIGNED_IN = "Everyone in your"
 SIGNED_OUT = "You are signed out"
 START = WEB + "/auth/sign-in?returnTo=/admin/people"
 

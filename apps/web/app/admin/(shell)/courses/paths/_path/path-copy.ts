@@ -1,17 +1,19 @@
-import { MAX_PATH_COURSES } from '@open-lms/contracts';
+import { MAX_PATH_COURSES, type PathReport } from '@open-lms/contracts';
 import type { OrderResult } from '../_actions/paths';
 import { pathFailure } from '../_copy/reasons';
 
 export const PATH_COPY = {
   details: 'Learning path details',
-  noDescription: 'No description.',
   editDetails: 'Edit details',
   pathActions: 'Actions for this path',
   deletePath: 'Delete path',
   deleteGiven: 'Take it from everyone first.',
   assigned: 'Assigned',
   notAssigned: 'Not assigned',
-  courses: 'Courses',
+  assignPath: 'Assign path',
+  progress: 'How it is going',
+  completed: 'completed',
+  seeLearners: 'See learners',
   list: 'Courses of this path, in order',
   add: 'Add courses',
   steps: 'How to set up this path',
@@ -19,6 +21,7 @@ export const PATH_COPY = {
   addHint: 'People take them in the order you put them in.',
   order: 'Put them in order',
   assign: 'Assign it, with a due date if you want one',
+  published: 'Published',
   draft: 'Draft',
   draftHint: 'Learners do not see it until it is published.',
   hidden: 'Learners do not see this path until one of its courses is published.',
@@ -27,6 +30,19 @@ export const PATH_COPY = {
   remove: 'Remove from path',
   removeConfirm: 'Remove',
 } as const;
+
+/** Where the learners are on the path's page. */
+export const LEARNERS_ID = 'learners';
+
+export const coursesTitle = (count: number): string => {
+  if (count === 0) {
+    return 'Courses';
+  }
+  return count === 1 ? '1 course' : `${count} courses, in this order`;
+};
+
+export const peopleText = ({ learners, overdue }: PathReport): string =>
+  `${learners.toLocaleString('en-US')} ${learners === 1 ? 'person' : 'people'}, ${overdue.toLocaleString('en-US')} overdue`;
 
 export const actionsFor = (title: string): string => `Actions for ${title}`;
 export const movedText = (title: string, place: number, count: number): string =>

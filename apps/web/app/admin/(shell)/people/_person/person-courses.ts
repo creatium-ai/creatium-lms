@@ -1,0 +1,101 @@
+import 'server-only';
+import {
+  PersonCourseList,
+  PersonParams,
+  type Permission,
+  type PersonCourse,
+} from '@open-lms/contracts';
+import { callAdminApi, type ApiResult } from '../../../../_api/admin-call';
+
+/** One course on the person's page. */
+export interface PersonCourseRow {
+  id: string;
+  title: string;
+  state: 'not_started' | 'in_progress' | 'completed';
+  /** From 0 to 1. */
+  share: number;
+}
+
+export type PersonCoursesView =
+  /** `more`: the person has enrollments that were not looked at, or not all of them are here. */
+  | { kind: 'given'; courses: PersonCourseRow[]; more: boolean }
+  /** They could not be read just now. The rest of the person's page is still shown. */
+  | { kind: 'problem' };
+
+const READ_PROGRESS: Permission = 'progress.read';
+/** How many are shown, and how many enrollments are read at a time. */
+const PAGE_SIZE = 50;
+/** How many pages are read at most to find that many. */
+const MOST_PAGES = 10;
+
+interface CoursesViewer {
+  permissions: readonly Permission[];
+  unitRoles?: readonly { permissions: readonly Permission[] }[];
+}
+
+const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean =>
+  permissions.includes(READ_PROGRESS) ||
+  unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
+
+function toRow({ course: { id, title }, attempt, completedAt }: PersonCourse): PersonCourseRow {
+  if (completedAt !== null) {
+    return { id, title, state: 'completed', share: 1 };
+  }
+  return attempt === null
+    ? { id, title, state: 'not_started', share: 0 }
+    : { id, title, state: 'in_progress', share: attempt.progress };
+}
+
+interface Found {
+  courses: PersonCourseRow[];
+  next: string | null;
+}
+
+/**
+ * The API lists removed enrollments among the others and cannot leave them out, so it is asked for
+ * the next page until there are enough current ones.
+ */
+async function findCurrent(
+  id: string,
+  held: Found = { courses: [], next: null },
+  pagesLeft = MOST_PAGES,
+): Promise<ApiResult<Found>> {
+  const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+  if (held.next !== null) {
+    query.set('cursor', held.next);
+  }
+  const answer = await callAdminApi({
+    path: `/progress/people/${id}/courses?${query}`,
+    shape: PersonCourseList,
+  });
+  if (!answer.ok) {
+    // What an earlier page held is still true.
+    return held.courses.length > 0 ? { ok: true, data: held } : answer;
+  }
+  const { items, nextCursor: next } = answer.data;
+  const current = items.filter(({ removedAt }) => removedAt === null).map(toRow);
+  const found = { courses: [...held.courses, ...current], next };
+  const isDone = next === null || found.courses.length >= PAGE_SIZE || pagesLeft === 1;
+  return isDone ? { ok: true, data: found } : findCurrent(id, found, pagesLeft - 1);
+}
+
+/**
+ * The courses a person has now, newest first. Null for a viewer who may not see how this person
+ * is doing: nothing is said of courses then.
+ */
+export async function loadPersonCourses(
+  viewer: CoursesViewer,
+  rawId: unknown,
+): Promise<PersonCoursesView | null> {
+  const params = PersonParams.safeParse({ id: rawId });
+  if (!readsProgress(viewer) || !params.success) {
+    return null;
+  }
+  const answer = await findCurrent(params.data.id);
+  if (answer.ok) {
+    const { courses, next } = answer.data;
+    const more = next !== null || courses.length > PAGE_SIZE;
+    return { kind: 'given', courses: courses.slice(0, PAGE_SIZE), more };
+  }
+  return answer.kind === 'not_found' || answer.kind === 'forbidden' ? null : { kind: 'problem' };
+}

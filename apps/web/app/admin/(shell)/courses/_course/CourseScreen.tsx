@@ -85,9 +85,10 @@ function OneCourse(props: CourseScreenProps & { course: Course }): JSX.Element {
         state={stateOf(course, hasModules ? contentsOf(content) : undefined)}
         hasModules={hasModules || canHave}
         counts={props.counts}
+        content={content}
       />
       <MarkNotice mark={mark} />
-      <SavedOutline course={course} content={content} />
+      <SavedOutline alone course={course} content={content} />
       <MayReadSection courseId={course.id} view={props.mayRead} />
       <AssignedSection courseId={course.id} view={props.assigned} canAssign={abilities.enrol} />
       {learners === null || learners.kind === 'missing' ? (

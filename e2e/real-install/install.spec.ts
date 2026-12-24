@@ -193,7 +193,7 @@ test('a creator makes and publishes a course, and cannot enrol anyone', async ()
   await courses.button('Open the course page').click();
   await expect(courses.heading(BY_CREATOR)).toBeVisible();
   await expect(courses.main.getByText(/^Your role manages courses/)).toBeVisible();
-  await expect(courses.button('Enrol people')).toHaveCount(0);
+  await expect(courses.button('Enroll people')).toHaveCount(0);
   await bothSizes(creator, 'creator-course');
   // The address that opens the enrol dialog for an admin.
   await courses.open(`${new URL(creator.url()).pathname}?enrol=1`);
@@ -312,8 +312,10 @@ test('an invited admin gets in only with a one-time code', async () => {
     const people = new PeoplePage(second);
     await people.openList();
     await people.person(P.nameOf(P.FIRST_ADMIN)).click();
+    await people.openRoles();
     await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
     await expect(people.role('Admin')).toBeEnabled();
+    await people.closeRoles();
     await C.enrol(second, BY_CREATOR, P.LEARNER);
   });
 });

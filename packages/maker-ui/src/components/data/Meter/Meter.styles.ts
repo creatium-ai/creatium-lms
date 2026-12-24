@@ -1,16 +1,20 @@
 import { styled } from '@mui/material/styles';
+import { skin } from '../../internal/skin';
 
 // v14 `.meter`: 6px track in paper 400, teal 600 fill.
-export const MeterTrack = styled('span')(({ theme }) => ({
-  display: 'block',
-  height: 6,
-  overflow: 'hidden',
-  borderRadius: 3,
-  background: theme.maker.scale.paper['400'],
-  '& > i': {
+export const MeterTrack = styled('span')(
+  ({ theme }) => ({
     display: 'block',
-    height: '100%',
+    height: 6,
+    overflow: 'hidden',
     borderRadius: 3,
-    background: theme.maker.scale.teal['600'],
-  },
-}));
+    background: theme.maker.scale.paper['400'],
+    '& > i': {
+      display: 'block',
+      height: '100%',
+      borderRadius: 3,
+      background: theme.maker.scale.teal['600'],
+    },
+  }),
+  skin('meter'),
+);

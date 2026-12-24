@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog, PlusIcon, type DialogCloseReason } from '@open-lms/maker-ui';
+import { Button, Dialog, type DialogCloseReason } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import type { SentInvites } from '../_actions/invites';
@@ -90,8 +90,9 @@ function InviteDialog({ open, onClose, setup }: InviteDialogProps): JSX.Element 
       onClose={closeBy(sent ? done : onClose, wouldLose)}
       title={sent ? C.RESULTS_TITLE : C.INVITE_PEOPLE}
       description={!sent && setup.mailReady ? C.INVITE_ABOUT : undefined}
-      size="lg"
-      dividers
+      // The answers can hold a link for each person, which need the room and scroll.
+      size={sent ? 'lg' : 'md'}
+      dividers={sent}
       busy={form.sending}
       actions={
         sent ? (
@@ -127,9 +128,7 @@ export function InviteButton({ setup }: { setup: InviteSetup }): JSX.Element {
   };
   return (
     <>
-      <Button startIcon={<PlusIcon />} onClick={show}>
-        {C.INVITE_PEOPLE}
-      </Button>
+      <Button onClick={show}>{C.INVITE_PEOPLE}</Button>
       {/* A new dialog each time, so nothing typed or sent before is left in it. */}
       <InviteDialog key={times} open={open} onClose={() => setOpen(false)} setup={setup} />
     </>

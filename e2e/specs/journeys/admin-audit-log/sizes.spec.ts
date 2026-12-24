@@ -12,7 +12,7 @@ async function open(page: Page, query = ''): Promise<void> {
 }
 
 test.describe('the audit log at every size', () => {
-  test('one form of the records, the filters and the way to older ones', async ({
+  test('the records, the filters and the way to older ones', async ({
     page,
     signInAs,
     isMobile,
@@ -24,11 +24,7 @@ test.describe('the audit log at every size', () => {
     const filters = main.getByRole('button', { name: /^(Who made the change|Changes made to)/ });
     const next = main.getByRole('button', { name: 'Next' });
     await atEverySize(page, async () => {
-      const forms = main
-        .getByRole('table', { name: CAPTION })
-        .or(main.getByRole('list', { name: CAPTION }))
-        .filter({ visible: true });
-      await expect(forms).toHaveCount(1);
+      await expect(main.getByRole('list', { name: CAPTION })).toBeVisible();
       await expect(filters).toHaveCount(2);
       await next.scrollIntoViewIfNeeded();
       await expect(next).toBeInViewport({ ratio: 0.98 });
@@ -39,24 +35,14 @@ test.describe('the audit log at every size', () => {
     });
   });
 
-  test('a card on a phone has lines of one height, and names a thumb can hit', async ({
-    page,
-    signInAs,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'a wide page has a table');
+  test('a row on a phone has names a thumb can hit', async ({ page, signInAs, isMobile }) => {
+    test.skip(!isMobile, 'a mouse needs less room');
     await signInAs('it-admin');
     await open(page);
     const list = page.getByRole('list', { name: CAPTION });
     const names = list.getByRole('link');
     await expectTouchTarget(names.first(), 'a name');
     await expectNoSharedTaps(names);
-    const heights = await list
-      .getByText(/^(Who|What)$/)
-      .evaluateAll((terms) => terms.map((term) => term.parentElement?.clientHeight));
-    expect(heights.length).toBeGreaterThan(2);
-    expect(new Set(heights.slice(0, 2)).size).toBe(1);
-    expect(Math.min(...heights.map(Number))).toBe(heights[0]);
   });
 
   test('what a change was made to is said once, whatever the width', async ({ page, signInAs }) => {

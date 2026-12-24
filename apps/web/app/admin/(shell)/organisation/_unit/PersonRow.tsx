@@ -1,12 +1,12 @@
 'use client';
 
-import { Lozenge } from '@open-lms/maker-ui';
+import { Avatar, Lozenge } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { NameLink } from '../../../_list/styles';
 import { STATUS_COPY, statusNote } from '../../people/_copy/people';
 import { personName } from '../_copy/people';
 import { Quiet } from '../_tree/styles';
-import { PersonItem, PersonName, Row, RowEnd } from './styles';
+import { PersonItem, PersonName, PersonText, Row, RowEnd } from './styles';
 
 interface PersonRowProps {
   person: {
@@ -31,17 +31,20 @@ export function PersonRow({ person, linked, notes, action }: PersonRowProps): JS
   return (
     // Takes the focus when it is the first row "show more" brought and nothing in it can.
     <PersonItem tabIndex={-1}>
-      <Row>
-        {linked ? (
-          <NameLink href={`/admin/people/${person.id}`}>{name}</NameLink>
-        ) : (
-          <PersonName>{name}</PersonName>
-        )}
-        {person.status === 'active' ? null : <Lozenge tone={status.tone}>{status.label}</Lozenge>}
-        {action ? <RowEnd>{action}</RowEnd> : null}
-      </Row>
-      {person.displayName === null ? null : <Quiet>{person.email}</Quiet>}
-      {lines.map((note) => (note === null ? null : <Quiet key={note}>{note}</Quiet>))}
+      <Avatar name={name} />
+      <PersonText>
+        <Row>
+          {linked ? (
+            <NameLink href={`/admin/people/${person.id}`}>{name}</NameLink>
+          ) : (
+            <PersonName>{name}</PersonName>
+          )}
+          {person.status === 'active' ? null : <Lozenge tone={status.tone}>{status.label}</Lozenge>}
+          {action ? <RowEnd>{action}</RowEnd> : null}
+        </Row>
+        {person.displayName === null ? null : <Quiet>{person.email}</Quiet>}
+        {lines.map((note) => (note === null ? null : <Quiet key={note}>{note}</Quiet>))}
+      </PersonText>
     </PersonItem>
   );
 }

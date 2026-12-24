@@ -13,5 +13,6 @@ export type {
   MakerTypeSpec,
 } from './tokens';
 export type { MakerThemeTokens } from './makerField';
+export type { MakerSkin, SkinPart, SkinStyle } from './skin';
 export { typeStyle } from './typography';
 export { SHORT_SCREEN } from './tokens/additive/breakpoints';

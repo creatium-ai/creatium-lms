@@ -2,16 +2,9 @@
 
 import { styled } from '@mui/material/styles';
 import { PHONE_CONTENT } from '../../../../_list/styles';
-import { Card } from '../../../../_ui/parts';
 import { MIN_TOUCH_TARGET, touchArea } from '../../../../_ui/touch';
 
 const WRAP = 'anywhere';
-
-/** The part of the heading the design stresses. */
-export const Stress = styled('em')(({ theme }) => ({
-  fontStyle: 'normal',
-  color: theme.maker.scale.teal['300'],
-}));
 
 const CHIP_HEIGHT = 32;
 const CHIP_MAX_WIDTH = 320;
@@ -53,15 +46,6 @@ export const Clear = styled('div')(({ theme }) => ({
 /** The records: the region every admin list pages through, so a page change starts at its top. */
 export { Results } from '../../../../_list/styles';
 
-export const Party = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: `0 ${theme.maker.space.xs}px`,
-  minWidth: 0,
-  overflowWrap: WRAP,
-}));
-
 /** A name with no page to open, set like one that has. */
 export const Name = styled('span')(({ theme }) => ({
   ...theme.typography.label,
@@ -75,92 +59,92 @@ export const Small = styled('span')(({ theme }) => ({
   overflowWrap: WRAP,
 }));
 
-export const Lead = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  gap: theme.maker.space.sm,
-  minWidth: 0,
-}));
-
-export const Record = styled('div')(({ theme }) => ({
-  display: 'grid',
-  minWidth: 0,
-  padding: `14px ${theme.maker.space.md}px`,
-}));
-
-// Between a phone and a full table there is no room for a column of its own, so what a change
-// was made to goes under the action.
-const FULL_TABLE = '@container page (min-width: 720px)';
-const WHAT_COLUMN = '& tr > :nth-of-type(4)';
-
-export const WhatInAction = styled('div')({ [FULL_TABLE]: { display: 'none' } });
-
-export const RecordTable = styled('div')(({ theme }) => ({
-  minWidth: 0,
-  [PHONE_CONTENT]: { display: 'none' },
-  [WHAT_COLUMN]: { display: 'none' },
-  [FULL_TABLE]: { [WHAT_COLUMN]: { display: 'table-cell' } },
-  // The card around it is the frame.
-  '& [data-table-view]': { background: 'none', border: 0, borderRadius: 0 },
-  '& thead th': { background: 'none', borderBottomColor: theme.maker.border.input },
-  '& time': { whiteSpace: 'nowrap' },
-}));
-
-/** The card the table lies in, with the design's room around the rows. */
-export const TableCard = styled(Card)(({ theme }) => ({
-  padding: `${theme.maker.space.lg}px ${theme.maker.space.lg + theme.maker.space.xxs}px`,
-}));
-
-export const RecordAction = styled('p')(({ theme }) => ({
-  ...theme.typography.label,
-  margin: 0,
-  color: theme.maker.text.primary,
-  overflowWrap: WRAP,
-}));
-
-export const Term = styled('span')(({ theme }) => ({
-  ...theme.typography.caption,
-  color: theme.maker.text.secondary,
-}));
-
-const TERM_WIDTH = 44;
-const NAME_HEIGHT = 24;
-const LINE_ROOM = 6;
+const FACE = 36;
+const PHONE_LINE = 24;
+const PHONE_ROOM = 6;
 // What a name's tap area takes outside its own line, on the side with no other name.
-const OUTSIDE = MIN_TOUCH_TARGET - NAME_HEIGHT - LINE_ROOM;
+const OUTSIDE = MIN_TOUCH_TARGET - PHONE_LINE - PHONE_ROOM;
+
+export const Records = styled('ul')(({ theme }) => ({
+  margin: 0,
+  padding: `${theme.maker.space.xxs}px 22px`,
+  listStyle: 'none',
+  '&[aria-busy="true"]': { opacity: 0.55 },
+  [PHONE_CONTENT]: { paddingInline: theme.maker.space.md },
+}));
+
+export const Record = styled('li')({
+  display: 'grid',
+  gridTemplateColumns: `${FACE}px minmax(0, 1fr)`,
+  alignItems: 'center',
+  columnGap: 13,
+  minWidth: 0,
+  [PHONE_CONTENT]: { alignItems: 'start', '& > :first-child': { marginTop: 14 } },
+});
+
+/** A dot for someone who is gone and has no name left to take initials from. */
+export const NoFace = styled('span')(({ theme }) => ({
+  width: FACE,
+  height: FACE,
+  borderRadius: '50%',
+  background: theme.maker.scale.gold['100'],
+}));
+
+/** The words and the time. The line between two rows starts here, not under the initials. */
+export const Said = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'minmax(0, 1fr) auto',
+  alignItems: 'center',
+  columnGap: theme.maker.space.md,
+  minWidth: 0,
+  paddingBlock: 12,
+  'li + li > &': { borderTop: `1px solid ${theme.maker.border.default}` },
+  [PHONE_CONTENT]: { alignItems: 'start', columnGap: theme.maker.space.xs },
+}));
 
 /**
- * A phone row's line: what it is, then who or what. All lines are one height, whether or not the
- * name is a link. A name's tap area is taller than its line: it grows up from the first line and
- * down from the second, so two names never share a spot.
+ * One line of a row: a name and what goes with it. On a phone a name's tap area is taller than
+ * its line: it grows up from the first line and down from the second, so two never share a spot.
  */
 export const Line = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: `${TERM_WIDTH}px minmax(0, 1fr)`,
+  ...theme.typography.body,
+  display: 'flex',
+  flexWrap: 'wrap',
   alignItems: 'center',
-  columnGap: theme.maker.space.xs,
-  gridAutoRows: `minmax(${NAME_HEIGHT}px, auto)`,
-  paddingBlock: LINE_ROOM,
-  '& a': {
-    position: 'relative',
-    minHeight: NAME_HEIGHT,
-    '&::after': {
-      content: '""',
-      position: 'absolute',
-      inset: `-${OUTSIDE}px 0 -${LINE_ROOM}px`,
-    },
-  },
-  '& + & a::after': { inset: `-${LINE_ROOM}px 0 -${OUTSIDE}px` },
-}));
-
-/** The details of a phone row, in line with the names above. */
-export const LineDetails = styled('div')(({ theme }) => ({
-  paddingLeft: TERM_WIDTH + theme.maker.space.xs,
+  gap: '0 6px',
   minWidth: 0,
+  overflowWrap: WRAP,
+  '& a': { minHeight: PHONE_LINE },
+  '&[data-quiet]': {
+    gap: `0 ${theme.maker.space.sm}px`,
+    '& a, & > span:first-of-type': { fontWeight: 400 },
+  },
+  [PHONE_CONTENT]: {
+    paddingBlock: PHONE_ROOM,
+    '& a': {
+      position: 'relative',
+      '&::after': {
+        content: '""',
+        position: 'absolute',
+        inset: `-${OUTSIDE}px 0 -${PHONE_ROOM}px`,
+      },
+    },
+    '& + & a::after': { inset: `-${PHONE_ROOM}px 0 -${OUTSIDE}px` },
+  },
 }));
 
-export const RecordTime = styled('span')(({ theme }) => ({
+/** What changed, beside the name; on a phone under it. */
+export const Details = styled('span')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: `0 ${theme.maker.space.sm}px`,
+  minWidth: 0,
+  [PHONE_CONTENT]: { display: 'grid', flexBasis: '100%' },
+}));
+
+export const Time = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
-  flex: 'none',
   color: theme.maker.text.secondary,
+  whiteSpace: 'nowrap',
+  [PHONE_CONTENT]: { paddingTop: PHONE_ROOM + 2 },
 }));

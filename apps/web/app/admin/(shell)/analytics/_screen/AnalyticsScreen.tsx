@@ -1,19 +1,19 @@
 'use client';
 
-import { Notice, PageHeader, useShellLayout } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { Notice, PageHeader } from '@open-lms/maker-ui';
+import type { JSX, ReactNode } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
-import { PageStack } from '../../../_ui/parts';
+import { Fact, PageStack } from '../../../_ui/parts';
 import { AnalyticsNav } from '../_sections/AnalyticsNav';
 import { analyticsHref } from './address';
 import { Controls } from './Controls';
 import * as C from './copy';
-import { CoursesPart } from './CoursesPart';
 import { FiguresRow } from './FiguresRow';
 import type { AnalyticsView, FiguresView, TeamPick } from './load';
+import { Previews } from './Previews';
 import * as S from './styles';
-import { TeamsPart } from './TeamsPart';
+import { WholeListScreen } from './WholeListScreen';
 
 /** The team chosen. Its name comes with the figures, so without them it has a plain one. */
 function teamOf({ state, figures }: AnalyticsView): TeamPick | null {
@@ -23,7 +23,7 @@ function teamOf({ state, figures }: AnalyticsView): TeamPick | null {
   return state.team === null ? null : { id: state.team, name: C.CHOSEN_TEAM };
 }
 
-function introOf(view: FiguresView): string | undefined {
+function introOf(view: FiguresView): ReactNode {
   if (view.kind === 'problem') {
     return undefined;
   }
@@ -31,7 +31,8 @@ function introOf(view: FiguresView): string | undefined {
   if (unit !== null) {
     return C.forTeam(unit.name);
   }
-  return covers.units === 'all' ? C.FOR_EVERYONE : C.FOR_TEAMS;
+  // Whose numbers these are is a fact, so a phone says it too: its filter reads "All teams".
+  return covers.units === 'all' ? C.FOR_EVERYONE : <Fact>{C.FOR_TEAMS}</Fact>;
 }
 
 // One reason is enough when nothing could be read.
@@ -39,7 +40,10 @@ const nothingRead = ({ figures, teams, courses }: AnalyticsView): boolean =>
   [figures, teams, courses].every((part) => part === null || part.kind === 'problem');
 
 const hasTeams = ({ state, teams }: AnalyticsView): boolean =>
-  state.team !== null || teams.kind === 'problem' || teams.rows.length > 0;
+  state.team !== null ||
+  state.show === 'teams' ||
+  teams.kind === 'problem' ||
+  teams.rows.length > 0;
 
 interface NoticesProps {
   view: AnalyticsView;
@@ -71,32 +75,25 @@ export function AnalyticsScreen({
   refusedSearch = false,
   exportFailed = false,
 }: AnalyticsScreenProps): JSX.Element {
-  const { state, figures, teams, courses } = view;
-  const { pending, go } = useListNavigation(state, analyticsHref);
-  // The phone's bar already names the section.
-  const onPhone = useShellLayout() === 'phone';
+  const { state, figures } = view;
+  const nav = useListNavigation(state, analyticsHref);
   const nothing = nothingRead(view);
-  const controls = { state, team: teamOf(view), teams: hasTeams(view), go };
+  const chosen = { team: teamOf(view), hasTeams: hasTeams(view) };
+  const intro = introOf(figures);
+  const notices = <Notices view={view} exportFailed={exportFailed} />;
+  if (state.show !== null) {
+    return <WholeListScreen {...{ view, intro, notices, refusedSearch, nav }} {...chosen} />;
+  }
   return (
     <PageStack>
-      <PageHeader
-        breadcrumbs={
-          <>
-            {onPhone ? null : <S.Eyebrow>{C.EYEBROW}</S.Eyebrow>}
-            <AnalyticsNav current="overview" />
-          </>
-        }
-        title={C.TITLE}
-        description={introOf(figures)}
-        actions={nothing ? undefined : <Controls {...controls} />}
-      />
-      <Notices view={view} exportFailed={exportFailed} />
+      <PageHeader tabs={<AnalyticsNav current="overview" />} title={C.TITLE} description={intro} />
+      {nothing ? null : (
+        <Controls state={state} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
+      )}
+      {notices}
       <S.Page>
-        <FiguresRow view={figures} days={state.days} busy={pending} />
-        {nothing ? null : <TeamsPart view={teams} state={state} busy={pending} />}
-        {courses === null || nothing ? null : (
-          <CoursesPart view={courses} refusedSearch={refusedSearch} nav={{ pending, go }} />
-        )}
+        <FiguresRow view={figures} days={state.days} busy={nav.pending} />
+        {nothing ? null : <Previews view={view} busy={nav.pending} />}
       </S.Page>
     </PageStack>
   );

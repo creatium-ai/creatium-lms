@@ -17,13 +17,30 @@ export const KIND_CHOICES = (Object.keys(KIND_LABEL) as LibraryKind[]).map((valu
   label: KIND_LABEL[value],
 }));
 
+/** The types to show only the items of. */
+export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
+  { value: 'video', label: 'Videos' },
+  { value: 'coach', label: 'Coaches' },
+  { value: 'roleplay', label: 'Roleplays' },
+  { value: 'link', label: 'Web pages' },
+];
+
+/** What an item is and how many courses have it. */
+export const kindAndUse = (kind: ShownLibraryKind, courses: number): string => {
+  const label = libraryKindLabel(kind);
+  if (courses === 0) {
+    return `${label}, not in a course yet`;
+  }
+  return `${label}, in ${courses === 1 ? '1 course' : `${courses.toLocaleString('en-US')} courses`}`;
+};
+
 export const LIBRARY_COPY = {
   title: 'Library',
   intro: 'Web pages and videos here can go in any course. Coaches and roleplays cannot yet.',
   add: 'Add to library',
   search: 'Search the library',
   type: 'Type',
-  anyType: 'All types',
+  anyType: 'All',
   list: 'Library',
   region: 'Library items',
   pages: 'Pages of the library',

@@ -1,4 +1,4 @@
-import { type Locator, type Page, type Response } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
 export const GROUPS_PATH = '/admin/people/groups';
 
@@ -54,7 +54,7 @@ export class GroupsPage {
     return this.main.getByRole('searchbox', { name: 'Search groups by name' });
   }
 
-  /** The groups shown: table rows on a wide screen, cards on a phone. Only one is drawn. */
+  /** The groups shown, a row each. */
   get results(): Locator {
     return this.main.getByRole('region', { name: 'Groups list' });
   }
@@ -81,7 +81,7 @@ export class GroupsPage {
 
   // One group
 
-  section(name: 'Details' | 'Members' | 'Delete group'): Locator {
+  section(name: 'Members'): Locator {
     return this.main.getByRole('region', { name, exact: true });
   }
 
@@ -97,14 +97,32 @@ export class GroupsPage {
     return this.memberResults.getByRole('link');
   }
 
-  /** On a phone the link also says the email and how the person is in the group. */
+  /** The link to one member. It covers their whole row. */
   member(name: string): Locator {
     return this.memberResults.getByRole('link', { name });
   }
 
   /** The control that opens the people picker. */
   get picker(): Locator {
-    return this.section('Members').getByRole('button', { name: /^Add a person/ });
+    return this.addDialog.getByRole('button', { name: /^Add a person/ });
+  }
+
+  get addDialog(): Locator {
+    return this.page.getByRole('dialog', { name: 'Add people' });
+  }
+
+  get addButton(): Locator {
+    return this.addDialog.getByRole('button', { name: 'Add to group' });
+  }
+
+  async openAdd(): Promise<void> {
+    await this.button('Add people').click();
+    await expect(this.addDialog).toBeVisible();
+  }
+
+  async closeAdd(): Promise<void> {
+    await this.addDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(this.addDialog).toHaveCount(0);
   }
 
   get pickerSearch(): Locator {
@@ -115,9 +133,15 @@ export class GroupsPage {
     return this.page.getByRole('option', { name });
   }
 
+  /** Waits for the first people, so that a search does not cut off a request on its way. */
+  async openPicker(): Promise<void> {
+    await this.picker.click();
+    await expect(this.page.getByRole('option').first()).toBeVisible();
+  }
+
   /** Finds a person in the picker and chooses them; they are not added yet. */
   async pick(query: string, name: string | RegExp): Promise<void> {
-    await this.picker.click();
+    await this.openPicker();
     await this.pickerSearch.fill(query);
     await this.option(name).click();
   }

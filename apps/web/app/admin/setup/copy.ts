@@ -4,7 +4,6 @@ import type { Step } from './steps';
 export const COPY = {
   title: 'Set up your LMS',
   noAccess: 'No access',
-  howLong: 'Setup · a few minutes',
   name: 'Organisation name',
   hint: 'Use up to 80 characters.',
   invalidName: 'Enter an organisation name of 1 to 80 characters without tabs or line breaks.',

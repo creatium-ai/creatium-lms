@@ -12,7 +12,7 @@ export function AiScreen({ provider }: { provider: AiProviderView }): JSX.Elemen
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current="ai" />}
+        tabs={<SettingsTabs current="ai" />}
         title={C.TITLE}
         description={C.DESCRIPTION}
       />

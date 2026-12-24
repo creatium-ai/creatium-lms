@@ -63,7 +63,6 @@ function AddButton({ variant, row }: AddButtonProps): JSX.Element {
   return (
     <Button
       variant={variant}
-      startIcon={<PlusIcon />}
       aria-label={C.addItemTo(module.title.trim() || UNTITLED)}
       disabled={busy || isCourseFull || isModuleFull(module)}
       onClick={() => editor.ask({ kind: 'add', moduleKey: module.key })}
@@ -116,9 +115,7 @@ export function ModuleRow(props: ModuleRowProps): JSX.Element {
       <S.ModuleCard {...liftOf(drag, key)}>
         <S.Head>
           <Grip of="module" onGrab={(event) => start(event, { of: 'module', key })} />
-          <S.Place>{C.module(place)}</S.Place>
           <NameField {...props} />
-          <S.HeadAdd>{isEmpty ? null : <AddButton variant="secondary" row={props} />}</S.HeadAdd>
           <span data-menu={key}>
             <Menu label={C.moduleActions(place, title)} items={entriesOf(props)} disabled={busy} />
           </span>

@@ -35,7 +35,7 @@ function Search({ state, go }: { state: ListState; go: ListNavigation['go'] }): 
   );
   return (
     <S.Toolbar role="search">
-      <S.Find>
+      <S.Find data-alone>
         <SearchField
           aria-label={C.search}
           placeholder={C.searchHint}

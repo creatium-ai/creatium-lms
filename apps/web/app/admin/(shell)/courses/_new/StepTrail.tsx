@@ -26,7 +26,7 @@ export function Steps({ current, onGo }: StepsProps): JSX.Element {
               onClick={() => onGo(step)}
             >
               <span aria-hidden="true">{index < at ? <CheckIcon size={14} /> : index + 1}</span>
-              {STEP_NAME[step]}
+              <S.StepName>{STEP_NAME[step]}</S.StepName>
             </S.StepButton>
           </li>
         ))}

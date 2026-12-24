@@ -1,0 +1,31 @@
+import { contrastRatio, createMakerTheme } from '@open-lms/maker-ui';
+import { describe, expect, it } from 'vitest';
+import { ADMIN_LOOK } from '..';
+
+type Rules = Record<string, unknown>;
+const theme = createMakerTheme(ADMIN_LOOK as object);
+const partOf = (part: 'topbar' | 'shellMain'): Rules =>
+  (theme.maker.skin?.[part]?.(theme, {}) ?? {}) as Rules;
+
+describe('the bar at the top of a phone', () => {
+  const bar = partOf('topbar')['&[data-layout="phone"]'] as Rules;
+
+  it('has a menu button that can be seen on it, as a phone on its side shows', () => {
+    const button = bar['& > button'] as Rules;
+    expect(button.color).toBe('inherit');
+    const { page } = theme.maker.surface;
+    expect(contrastRatio(String(bar.color), page)).toBeGreaterThanOrEqual(4.5);
+    const ring = (button['&:focus-visible'] as Rules).outlineColor;
+    expect(contrastRatio(String(ring), page)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('the page of a phone', () => {
+  it('leaves a focused control clear of both bars, and nothing where there are none', () => {
+    const main = partOf('shellMain');
+    const rules = main['[data-layout="phone"]:not([data-chrome="none"]) > &'] as Rules;
+    const [room] = Object.values(rules) as Record<string, number>[];
+    expect(room?.scrollMarginBottom).toBeGreaterThanOrEqual(92);
+    expect(room?.scrollMarginTop).toBeGreaterThanOrEqual(56);
+  });
+});

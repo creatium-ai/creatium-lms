@@ -3,7 +3,7 @@
 import { Breadcrumbs, PageHeader, type BreadcrumbItem } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ProblemCard } from '../../../../_list/ProblemCard';
-import { PageStack, ShellLink } from '../../../../_ui/parts';
+import { Fact, PageStack, ShellLink } from '../../../../_ui/parts';
 import { Wrap } from '../../_course/styles';
 import { PATHS_COPY as C, standingText } from '../_copy/paths';
 import type { PathLearnersView } from '../_learners/load';
@@ -22,7 +22,9 @@ export function PathReport({ view }: { view: PathLearnersView }): JSX.Element {
     <PageStack>
       <PageHeader
         title={<Wrap>{title}</Wrap>}
-        description={view.kind === 'learners' ? standingText(view.report) : undefined}
+        description={
+          view.kind === 'learners' ? <Fact>{standingText(view.report)}</Fact> : undefined
+        }
         breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
       />
       {view.kind === 'problem' ? (

@@ -7,7 +7,7 @@ export type ShownMemberResult = MemberResult | { kind: 'not_sent' };
 
 export const MEMBER_COPY = {
   add: 'Add people',
-  addHint: 'They also get any courses that enrol this unit.',
+  addHint: 'They also get any courses that enroll this unit.',
   addSubmit: 'Add to unit',
   deactivated: 'This person is deactivated, so they cannot be added to a unit.',
   remove: 'Remove from unit',

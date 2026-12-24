@@ -3,9 +3,19 @@ import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { meCalls, noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage, HOME_HEADING } from '../../../pages/admin-shell-page';
 
-const MENU = ['Home', 'People', 'Teams', 'Courses', 'Analytics', 'Roles', 'Brand', 'Settings'];
+const MENU = [
+  'Home',
+  'Courses',
+  'Library',
+  'People',
+  'Teams',
+  'Analytics',
+  'Roles',
+  'Brand',
+  'Settings',
+];
 const MAX_TABS = 12;
-const HOME_COURSES = 4;
+const HOME_COURSES = 3;
 
 test.describe('the admin shell on a desktop', () => {
   test.skip(noMockApi, 'signs in through the mock API');
@@ -46,7 +56,7 @@ test.describe('the admin shell on a desktop', () => {
       await expect(shell.menuLink('Roles')).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\/admin\/roles$/);
-      await expect(shell.heading('Who can do what')).toBeVisible();
+      await expect(shell.heading('Roles')).toBeVisible();
       await expect(shell.main).toBeFocused();
       await expect(page).toHaveTitle('Roles · Open LMS admin');
       await expect(shell.menuLink('Roles')).toHaveAttribute('aria-current', 'page');
@@ -88,17 +98,26 @@ test.describe('the admin shell on a desktop', () => {
     );
     await expect(shell.section('Recent activity').getByRole('listitem')).toHaveCount(5);
 
+    await test.step('a name in the activity opens that person', async () => {
+      const activity = shell.section('Recent activity');
+      await activity.getByRole('link', { name: 'Daniel Okafor' }).first().click();
+      await expect(shell.heading('Daniel Okafor')).toBeVisible();
+      await page.goBack();
+      await expect(shell.heading(HOME_HEADING)).toBeVisible();
+    });
+
     await test.step('the logo is a picture that loads, not a broken one', async () => {
       const width = await shell.logoImage.evaluate((image: HTMLImageElement) => image.naturalWidth);
       expect(width).toBeGreaterThan(0);
     });
 
-    await test.step('"New course" and "Audit log" lead to real pages', async () => {
+    await test.step('"New course" and all the activity lead to real pages', async () => {
       await shell.main.getByRole('button', { name: 'New course' }).click();
       await expect(shell.heading('Name your course')).toBeVisible();
-      await shell.menuLink('Home').click();
-      await shell.main.getByRole('link', { name: 'Audit log' }).click();
-      await expect(shell.heading('Every change, newest first')).toBeVisible();
+      // The steps of a new course have no menu.
+      await page.goBack();
+      await shell.main.getByRole('link', { name: 'See all: Recent activity' }).click();
+      await expect(shell.heading('Audit log')).toBeVisible();
     });
   });
 
@@ -114,7 +133,7 @@ test.describe('the admin shell on a desktop', () => {
         await signInAs(persona);
         await shell.openShell();
         await shell.menuLink('Settings').click();
-        await expect(shell.heading(/added, all read-only$/)).toBeVisible();
+        await expect(shell.heading('Connectors')).toBeVisible();
         expect(await tabs.allInnerTexts()).toEqual([
           'Connectors',
           'MCP',
@@ -125,7 +144,7 @@ test.describe('the admin shell on a desktop', () => {
           'Audit log',
         ]);
         await tabs.filter({ hasText: 'Audit log' }).click();
-        await expect(shell.heading('Every change, newest first')).toBeVisible();
+        await expect(shell.heading('Audit log')).toBeVisible();
         await expect(shell.settingsTabs.getByRole('tab', { selected: true })).toHaveText(
           'Audit log',
         );
@@ -181,7 +200,7 @@ test.describe('the admin shell on a desktop', () => {
     expect(await meCalls(request, token)).toBe(1);
 
     await shell.menuLink('People').click();
-    await expect(shell.heading('Your people')).toBeVisible();
+    await expect(shell.heading('People')).toBeVisible();
     expect(await meCalls(request, token)).toBe(2);
   });
 });

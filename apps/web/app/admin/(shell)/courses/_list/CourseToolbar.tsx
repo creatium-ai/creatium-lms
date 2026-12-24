@@ -47,15 +47,24 @@ interface MoreProps {
   change: Change;
 }
 
+/** Published or not, in the row: the choice most people make. */
+function StatusChoice({ status, change }: Pick<ListState, 'status'> & { change: Change }) {
+  return (
+    <S.Status>
+      <Select
+        aria-label={LIST_COPY.status}
+        options={STATUS_OPTIONS}
+        value={status ?? ALL}
+        active={status !== null}
+        onChange={(value) => change(read('status', value ?? ALL), 'push')}
+      />
+    </S.Status>
+  );
+}
+
 function Choices({ state, go, change }: MoreProps): JSX.Element {
   return (
     <S.Choices>
-      <Select
-        label={LIST_COPY.status}
-        options={STATUS_OPTIONS}
-        value={state.status ?? ALL}
-        onChange={(value) => change(read('status', value ?? ALL), 'push')}
-      />
       <Select
         label={LIST_COPY.type}
         options={TYPE_OPTIONS}
@@ -78,12 +87,11 @@ function Choices({ state, go, change }: MoreProps): JSX.Element {
 /** The choices few people make, out of the way until asked for. */
 function MoreFilters({ state, go, change }: MoreProps): JSX.Element {
   const [open, setOpen] = useState(false);
-  const chosen = [state.status, state.type].filter((value) => value !== null).length;
   const close = () => setOpen(false);
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        {chosen === 0 ? LIST_COPY.filters : `${LIST_COPY.filters} (${chosen})`}
+        {state.type === null ? LIST_COPY.filters : `${LIST_COPY.filters} (1)`}
       </Button>
       <Dialog
         open={open}
@@ -139,6 +147,7 @@ export function CourseToolbar({ state, go, categories }: CourseToolbarProps): JS
         <Categories names={categories} chosen={state.category} change={change} />
       ) : null}
       <S.Find>
+        <StatusChoice status={state.status} change={change} />
         <SearchField
           aria-label={LIST_COPY.search}
           placeholder={LIST_COPY.searchHint}

@@ -1,40 +1,49 @@
 'use client';
 
-import Card from '@mui/material/Card';
 import type { Role } from '@open-lms/contracts';
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
-import { roleLabel } from '../../people/_copy/roles';
+import { VisuallyHidden } from '../../../_ui/parts';
+import { isGiven, roleLabel } from '../../people/_copy/roles';
 import { MATRIX, type Level, type MatrixRow } from '../_copy/matrix';
 import * as C from '../_copy/screen';
-import { columnRoles } from '../_rules/shown';
+import { tabRoles } from '../_rules/shown';
 import type { RoleCount } from '../_state/load';
 import { Held } from './Held';
 import * as S from './RoleCards.styles';
 
 interface RoleCardProps {
   name: string;
+  /** What the role is for, in one line. */
+  line: string;
   /** "2 people", or "Everyone" when those who can learn could not be counted. */
   who: string;
   levelOf: (row: MatrixRow) => Level;
+  /** The role that may do everything, on teal. */
+  lead?: boolean;
 }
 
-/** One role, closed at first: its name, how many hold it and how much it may do. */
-function RoleCard({ name, who, levelOf }: RoleCardProps): JSX.Element {
+/** One role: its name, what it is for and how many hold it. A click shows all it may do. */
+function RoleCard({ name, line, who, levelOf, lead = false }: RoleCardProps): JSX.Element {
   const [open, setOpen] = useState(false);
   const panel = useId();
   const can = MATRIX.filter((row) => levelOf(row) !== 'none').length;
   return (
-    <Card component="li">
+    <S.RoleCard component="li">
       <S.Heading>
         <S.Toggle
           type="button"
+          data-lead={lead || undefined}
           aria-expanded={open}
           aria-controls={panel}
           onClick={() => setOpen(!open)}
         >
           <S.Name>{name}</S.Name>
-          <S.Facts>{[who, C.canDo(can, MATRIX.length)].filter(Boolean).join(', ')}</S.Facts>
+          <S.Line>{line}</S.Line>
+          <S.Count>
+            {who}
+            <VisuallyHidden>, {C.canDo(can, MATRIX.length)}</VisuallyHidden>
+          </S.Count>
           <S.Turn aria-hidden="true">
             <ChevronDownIcon size={20} />
           </S.Turn>
@@ -48,7 +57,7 @@ function RoleCard({ name, who, levelOf }: RoleCardProps): JSX.Element {
           </li>
         ))}
       </S.Allowed>
-    </Card>
+    </S.RoleCard>
   );
 }
 
@@ -61,19 +70,29 @@ export interface RoleCardsProps {
   learners: number | null;
 }
 
-/** The table turned round for a narrow page: a card per role in place of a column. */
+/** A card per role, strongest first; the auditor, whom nobody can be made here, comes last. */
 export function RoleCards({ counts, learners }: RoleCardsProps): JSX.Element {
+  const cards = (role: Role): JSX.Element => (
+    <RoleCard
+      key={role}
+      name={roleLabel(role)}
+      line={C.roleLine(role)}
+      who={whoHas(counts, role)}
+      levelOf={(row) => row.cells[role]}
+      lead={role === 'admin'}
+    />
+  );
+  const roles = tabRoles(counts);
   return (
-    <S.Cards aria-label={C.TITLE}>
-      <RoleCard name={C.LEARNER} who={C.learnerText(learners)} levelOf={learnerLevel} />
-      {columnRoles(counts).map((role) => (
-        <RoleCard
-          key={role}
-          name={roleLabel(role)}
-          who={whoHas(counts, role)}
-          levelOf={(row) => row.cells[role]}
-        />
-      ))}
+    <S.Cards aria-label={C.TABLE_TITLE}>
+      {roles.filter(isGiven).map(cards)}
+      <RoleCard
+        name={C.LEARNER}
+        line={C.LEARNER_LINE}
+        who={C.learnerText(learners)}
+        levelOf={learnerLevel}
+      />
+      {roles.filter((role) => !isGiven(role)).map(cards)}
     </S.Cards>
   );
 }

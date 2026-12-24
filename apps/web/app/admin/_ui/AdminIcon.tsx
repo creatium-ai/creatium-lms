@@ -12,6 +12,7 @@ const OWN_GLYPHS: Record<AdminOwnIconName, string> = {
   bars: 'M6 19v-5M12 19V6M18 19v-8',
   bookOpen:
     'M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13',
+  books: 'M4 5h4v14H4zM8 5h4v14H8zM13.6 6.2l3.8-1.1 3.5 13.4-3.8 1.1z',
   shieldCheck: 'M12 3L5 6v5.5c0 4.5 3 7.7 7 9c4-1.3 7-4.5 7-9V6zM9 12l2.2 2.2L15 10',
 };
 

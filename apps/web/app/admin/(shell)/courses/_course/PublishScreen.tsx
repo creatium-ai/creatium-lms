@@ -8,6 +8,7 @@ import { VisuallyHidden } from '../../../_ui/parts';
 import { BAR, useArrivalGuard } from '../../../_ui/useDoubleTapGuard';
 import { MARK_COPY, STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
+import { ExitLink } from '../_new/ExitLink';
 import * as F from '../_new/frame-styles';
 import { NEW_COPY as C, STEP_NAME } from '../_new/new-copy';
 import { words } from '../_new/StepButtons';
@@ -71,7 +72,7 @@ function PublishButtons({ id, publishing, isReady, onBack }: ButtonsProps): JSX.
         </Button>
         {isReady ? (
           <Button size="lg" loading={publishing.busy} onClick={() => void publishing.change(true)}>
-            {words(C.publish)}
+            {C.publish}
           </Button>
         ) : null}
       </F.NextCell>
@@ -89,6 +90,7 @@ export function PublishScreen({ course, content, failed }: PublishScreenProps): 
   const isStillFailed = failed && publishing.outcome === null;
   return (
     <F.Frame data-step="preview" onClickCapture={guard}>
+      <ExitLink href={`${coursePath(course.id)}?added=1`} />
       <F.StepsCell>
         <Steps current="preview" onGo={go} />
       </F.StepsCell>

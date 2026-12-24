@@ -49,7 +49,7 @@ export function PageRefused({ label }: { label: string }): JSX.Element {
         <EmptyState
           icon={<ShieldIcon />}
           title={`${label} is not part of your account`}
-          body="Ask an administrator if you need it. The menu shows everything you can open."
+          body="Ask an administrator if you need it. Home shows what you can open."
           action={<HomeLink />}
         />
       </Card>

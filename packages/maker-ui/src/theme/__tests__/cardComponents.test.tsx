@@ -2,6 +2,7 @@ import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import CardMedia from '@mui/material/CardMedia';
+import type { ThemeOptions } from '@mui/material/styles';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -15,10 +16,12 @@ const { card } = makerAdditiveTokens;
 const AREA = '.MuiCardActionArea-root';
 
 type Rules = Record<string, unknown>;
-function cardRoot(): Rules {
-  const root = createMakerTheme().components?.MuiCard?.styleOverrides?.root;
-  return root as Rules;
+type Component = 'MuiCard' | 'MuiCardActionArea';
+/** The rules a component gets from the theme it is drawn in. */
+function rulesOf(component: Component, theme = createMakerTheme()): Rules {
+  return theme.components?.[component]?.styleOverrides?.root as Rules;
 }
+const cardRoot = (): Rules => rulesOf('MuiCard');
 
 describe('Maker card theme', () => {
   it.each([undefined, 'elevation', 'outlined', 'inset', 'raised', 'elevated'] as const)(
@@ -37,6 +40,23 @@ describe('Maker card theme', () => {
       expect(flatShadow(style.backgroundImage)).toBe(flatShadow(card.surface));
     },
   );
+
+  it("takes the colors of an area's own look", () => {
+    const own = { surface: 'linear-gradient(#FFFAF0, #FFF6E5)', edge: '#EAD9BA' };
+    const look = { maker: { additive: { card: own } } } as unknown as ThemeOptions;
+    const root = rulesOf('MuiCard', createMakerTheme(look));
+    expect(root.backgroundImage).toBe(own.surface);
+    expect(root.border).toContain(own.edge);
+  });
+
+  it('keeps the other rules under a theme that sets a few of its own', () => {
+    const GLASS = 'rgb(255 255 255 / 12%)';
+    const own = { background: GLASS, borderColor: 'transparent' };
+    const options = { components: { MuiCard: { styleOverrides: { root: own } } } };
+    const root = rulesOf('MuiCard', createMakerTheme(options));
+    expect(root).toEqual({ ...cardRoot(), ...own });
+    expect(root.borderRadius).toBe(card.corner);
+  });
 
   it('is solid and needs no backdrop blur, which is slow to scroll', () => {
     expect(card.surface).not.toMatch(/rgba|transparent/);
@@ -71,7 +91,7 @@ describe('Maker card theme', () => {
   });
 
   it('dims media on hover, fades it when disabled and holds it still under reduced motion', () => {
-    const area = createMakerTheme().components?.MuiCardActionArea?.styleOverrides?.root as Rules;
+    const area = rulesOf('MuiCardActionArea');
     const media = '& .MuiCardMedia-root';
     expect(area['&:hover']).toEqual({
       backgroundColor: card.surfaceHover,

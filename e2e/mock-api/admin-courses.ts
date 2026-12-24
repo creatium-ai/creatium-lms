@@ -290,6 +290,18 @@ const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
 const REPORT: Permission = 'progress.read';
 
+/** The courses one person was given, each with how far they are. */
+function coursesOf({ state }: Call, personId: string | undefined) {
+  return state.enrolments
+    .filter((row) => row.userId === personId)
+    .flatMap(({ userId: _userId, displayName: _name, email: _email, courseId, ...row }) => {
+      const course = state.courses.find(({ id }) => id === courseId);
+      return course === undefined
+        ? []
+        : [{ ...row, course: { id: course.id, title: course.title, published: course.published } }];
+    });
+}
+
 /** A course as the report lists it: who is enrolled now, without deactivated people. */
 function reported({ token, state, query }: Call, { id, title, published }: Course): ReportCourse {
   const people = peopleNow(token);
@@ -412,6 +424,12 @@ const ROUTES: readonly Route[] = [
             call.query,
           );
     },
+  },
+  {
+    method: 'GET',
+    pattern: at('/progress/people/([^/]+)/courses'),
+    access: REPORT,
+    run: (call, [id]) => pageOf(coursesOf(call, id), call.query),
   },
   {
     method: 'GET',

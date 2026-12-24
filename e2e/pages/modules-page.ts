@@ -86,6 +86,6 @@ export class ModulesPage {
 
   /** Saves what was changed in a draft and goes on to its last step. */
   get next(): Locator {
-    return this.courses.button('Next: preview');
+    return this.courses.button('Next: review');
   }
 }

@@ -1,4 +1,3 @@
-import { createMakerTheme } from '@open-lms/maker-ui';
 import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation } from '../../../../../../test/next-navigation';
@@ -14,11 +13,9 @@ vi.mock('../../_actions/actions', () => ({ changeUnitAction: vi.fn() }));
 beforeEach(() => resetNavigation('/admin/organisation'));
 afterEach(cleanup);
 
-describe('a row of the tree', () => {
-  it('has the rounded corners of a design system row', () => {
+describe('a unit of the tree', () => {
+  it('is a card with rounded corners', () => {
     show([aUnit({ name: 'North' })]);
-    expect(getComputedStyle(row('North')).borderRadius).toBe(
-      `${createMakerTheme().maker.corner.controlMd}px`,
-    );
+    expect(getComputedStyle(row('North')).borderRadius).toBe('22px');
   });
 });

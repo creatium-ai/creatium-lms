@@ -7,8 +7,8 @@ import { ProblemCard } from '../../../../_list/ProblemCard';
 import { PageStack, ShellLink } from '../../../../_ui/parts';
 import type { Abilities } from '../../_course/abilities';
 import { CoursePage } from '../../_course/styles';
-import { Outline } from '../../_outline/outline-styles';
 import type { AssignmentsView } from '../_assigned/load';
+import { PathNews } from '../_assigned/path-news';
 import { PathAssigned } from '../_assigned/PathAssigned';
 import { PATHS_COPY as C } from '../_copy/paths';
 import type { PathLearnersView } from '../_learners/load';
@@ -17,8 +17,10 @@ import { pathHref, PATHS_PATH } from '../_list/list-state';
 import type { PathView } from './load';
 import { MissingPath } from './MissingPath';
 import { PathCourses } from './PathCourses';
-import { PathDetails } from './PathDetails';
+import { LEARNERS_ID } from './path-copy';
+import { PathProgress } from './PathProgress';
 import { PathTop } from './PathTop';
+import { Below } from './progress-styles';
 
 const Trail = ({ current }: { current: string }): JSX.Element => (
   <Breadcrumbs
@@ -60,22 +62,13 @@ export function showsLearnersOf(props: Omit<PathScreenProps, 'view' | 'abilities
   return assigned?.kind !== 'assigned' || isGivenOf(props) === true;
 }
 
-function OnePath(props: PathScreenProps & { path: LearningPath }): JSX.Element {
+type OnePathProps = PathScreenProps & { path: LearningPath };
+
+/** Who the path is given to, then how each of them is doing. */
+function WhoHasIt(props: OnePathProps): JSX.Element {
   const { path, assigned, learners, abilities } = props;
-  const isGiven = isGivenOf(props);
   return (
-    <CoursePage>
-      <PathTop path={path} isGiven={isGiven === true} canAssign={abilities.remove}>
-        <Trail current={path.title} />
-      </PathTop>
-      <Outline>
-        <PathDetails
-          path={path}
-          report={learners?.kind === 'learners' ? learners.report : null}
-          isGiven={isGiven}
-        />
-        <PathCourses pathId={path.id} courses={path.courses} />
-      </Outline>
+    <>
       {assigned === null || assigned.kind === 'missing' ? null : (
         <PathAssigned
           pathId={path.id}
@@ -85,8 +78,36 @@ function OnePath(props: PathScreenProps & { path: LearningPath }): JSX.Element {
         />
       )}
       {learners === null || learners.kind === 'missing' || !showsLearnersOf(props) ? null : (
-        <PathLearners view={learners} base={pathHref(path.id)} />
+        <div id={LEARNERS_ID}>
+          <PathLearners view={learners} base={pathHref(path.id)} />
+        </div>
       )}
+    </>
+  );
+}
+
+function OnePath(props: OnePathProps): JSX.Element {
+  const { path, assigned, learners, abilities } = props;
+  const hasCourses = path.courses.length > 0;
+  const report =
+    showsLearnersOf(props) && learners?.kind === 'learners' && learners.report.learners > 0
+      ? learners.report
+      : null;
+  return (
+    <CoursePage>
+      <PathTop
+        path={path}
+        isGiven={isGivenOf(props)}
+        canAssign={abilities.remove}
+        canGive={hasCourses && abilities.enrol && assigned?.kind === 'assigned'}
+      >
+        <Trail current={path.title} />
+      </PathTop>
+      <Below data-progress={report !== null}>
+        <PathCourses pathId={path.id} courses={path.courses} />
+        {report === null ? null : <PathProgress report={report} />}
+      </Below>
+      <WhoHasIt {...props} />
     </CoursePage>
   );
 }
@@ -106,5 +127,9 @@ export function PathScreen(props: PathScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  return <OnePath {...props} path={view.path} />;
+  return (
+    <PathNews>
+      <OnePath {...props} path={view.path} />
+    </PathNews>
+  );
 }

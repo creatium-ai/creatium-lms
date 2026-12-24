@@ -77,8 +77,11 @@ test.describe('the outside tools settings', () => {
     await expect(tool(page, 'Practice coach')).toHaveCount(1);
   });
 
-  test('an admin who does not set up the platform has no such page', async ({ page, signInAs }) => {
-    await signInAs('admin');
+  test('a creator, who does not set up the platform, has no such page', async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs('author');
     const shell = new AdminShellPage(page);
     await shell.open(PATH);
     await expect(shell.heading('You do not have access to this page')).toBeVisible();

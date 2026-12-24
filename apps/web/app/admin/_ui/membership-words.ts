@@ -25,3 +25,21 @@ export const MEMBERSHIP_AFTER: Readonly<Record<string, AfterName>> = {
   'enrolment.added': inCourse,
   'enrolment.removed': inCourse,
 };
+
+const COUNTED: Readonly<Record<string, (people: string) => string>> = {
+  'group.members_added': (people) => `added ${people} to`,
+  'group.members_removed': (people) => `removed ${people} from`,
+};
+
+/** "added 12 people to", when the record says how many. A directory's older records do not. */
+export function countedPeople(
+  action: string,
+  { people }: AuditEvent['details'],
+): string | undefined {
+  const words = Object.hasOwn(COUNTED, action) ? COUNTED[action] : undefined;
+  if (!words || typeof people !== 'string' || !/^\d+$/.test(people)) {
+    return undefined;
+  }
+  const count = Number(people);
+  return words(`${count.toLocaleString('en-US')} ${count === 1 ? 'person' : 'people'}`);
+}

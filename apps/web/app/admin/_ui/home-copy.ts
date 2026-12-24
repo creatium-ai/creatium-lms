@@ -12,7 +12,7 @@ export const HOME_COPY = {
   coursesFailedBody: 'Open Courses to try again.',
   resultsFailedBody: 'Open Analytics to try again.',
   activity: 'Recent activity',
-  auditLog: 'Audit log',
+  allActivity: 'See all: Recent activity',
   auditEmptyTitle: 'No changes yet',
   auditEmptyBody: 'Changes to people, roles and groups will show here.',
   activityFailedTitle: 'Recent activity did not load',
@@ -36,18 +36,6 @@ export function greetingAt(hour: number): string {
     return 'Good morning';
   }
   return hour < 18 ? 'Good afternoon' : 'Good evening';
-}
-
-/** "Tuesday, 22 December". */
-export function dateLine(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).formatToParts(date);
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((candidate) => candidate.type === type)?.value ?? '';
-  return `${part('weekday')}, ${part('day')} ${part('month')}`;
 }
 
 /** The first word of a display name. Null for an email, which stands in for a missing name. */

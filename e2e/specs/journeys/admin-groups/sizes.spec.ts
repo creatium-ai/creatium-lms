@@ -52,13 +52,26 @@ test.describe('the groups screens at every size', () => {
     await atEverySize(page, async () => {
       await expect(groups.members).toHaveCount(3);
       if (isMobile) {
-        await expectTouchTarget(groups.button('Add to group'), 'add to group');
+        await expectTouchTarget(groups.button('Add people'), 'add people');
         await expectTouchTarget(groups.button('Remove Grace Mbeki'), 'remove');
-        // In the table the whole cell is the target, not the box of the link itself.
-        if (await groups.memberResults.getByRole('list', { name: 'Members' }).isVisible()) {
-          await expectTouchTarget(groups.member('Grace Mbeki'), 'a member');
-        }
+        // The whole row is the target, not the box of the link itself.
+        await expectTouchTarget(groups.memberResults.getByRole('listitem').first(), 'a member');
       }
+    });
+  });
+
+  test('adding people: the picker and both buttons stay on screen', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    const groups = new GroupsPage(page);
+    await signInAs('it-admin');
+    await groups.openGroup(GROUP_FIXTURES.byHand);
+    await groups.openAdd();
+    await atEverySize(page, async () => {
+      await expectReachable(groups.picker, isMobile);
+      await expectReachable(groups.addButton, isMobile);
     });
   });
 

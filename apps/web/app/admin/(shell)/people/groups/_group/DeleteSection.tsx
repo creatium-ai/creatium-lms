@@ -1,10 +1,9 @@
 'use client';
 
 import type { Group } from '@open-lms/contracts';
-import { ConfirmDialog, SectionCard } from '@open-lms/maker-ui';
+import { ConfirmDialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
-import { TouchButton } from '../../../../_ui/TouchButton';
 import * as S from '../../_person/styles';
 import { deleteGroupAction } from '../_actions/actions';
 import { memberCount } from '../_copy/groups';
@@ -48,19 +47,15 @@ export function DeleteSection(props: DeleteSectionProps): JSX.Element {
   const { group, changes } = props;
   const { open, setOpen, confirm } = useDelete(props);
   return (
-    <SectionCard title="Delete group" description="The group goes. The people in it do not.">
-      <S.Stack>
-        <S.Buttons>
-          <TouchButton
-            variant="secondary"
-            aria-disabled={changes.pending !== null || undefined}
-            onClick={() => setOpen(changes.pending === null)}
-          >
-            Delete group
-          </TouchButton>
-        </S.Buttons>
-        <ChangeMessage changes={changes} place="delete" />
-      </S.Stack>
+    <section>
+      <S.QuietButton
+        variant="tertiary"
+        aria-disabled={changes.pending !== null || undefined}
+        onClick={() => setOpen(changes.pending === null)}
+      >
+        Delete group
+      </S.QuietButton>
+      <ChangeMessage changes={changes} place="delete" />
       <ConfirmDialog
         open={open}
         tone="danger"
@@ -71,6 +66,6 @@ export function DeleteSection(props: DeleteSectionProps): JSX.Element {
         onClose={() => setOpen(false)}
         onConfirm={() => void confirm()}
       />
-    </SectionCard>
+    </section>
   );
 }

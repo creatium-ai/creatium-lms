@@ -70,12 +70,17 @@ const view = (...people: PersonRow[]): ListView => ({
 });
 const show = (people: PersonRow[] = [ASHA, BEN], canInvite = true) =>
   renderInTheme(
-    <PeopleScreen title="Your people" view={view(...people)} invite={canInvite ? SETUP : null} />,
+    <PeopleScreen title="People" view={view(...people)} invite={canInvite ? SETUP : null} />,
   );
-const table = () => within(screen.getByRole('table', { name: 'People' }));
-const row = (name: RegExp) => within(table().getByRole('row', { name }));
+const list = () => within(screen.getByRole('list', { name: 'People' }));
+const row = (name: RegExp) =>
+  within(
+    list()
+      .getAllByRole('listitem')
+      .find((item) => name.test(item.textContent ?? ''))!,
+  );
 const menu = (person: PersonRow) =>
-  table().getByRole('button', { name: C.menuLabel(person.name ?? person.email) });
+  list().getByRole('button', { name: C.menuLabel(person.name ?? person.email) });
 const pick = async (person: PersonRow, item: string) => {
   await userEvent.click(menu(person));
   await userEvent.click(await screen.findByRole('menuitem', { name: item }));
@@ -122,9 +127,9 @@ describe('an invited person in the list', () => {
 
   it('is called added, not invited, when they hold no invite', () => {
     show([ASHA, BARE]);
-    expect(row(/ben\.carter/).getByText('Added')).toBeTruthy();
+    expect(row(/ben\.carter/).getByText(/^Added/)).toBeTruthy();
     expect(row(/ben\.carter/).getByText('No invite')).toBeTruthy();
-    expect(table().queryByText(/^Invited/)).toBeNull();
+    expect(list().queryByText(/^Invited/)).toBeNull();
     expect(row(/asha\.rao/).queryByText('No invite')).toBeNull();
   });
 
@@ -137,14 +142,14 @@ describe('an invited person in the list', () => {
 
   it('changes nothing for a person who has signed in', () => {
     show([ASHA]);
-    expect(table().queryByRole('button', { name: /^Invite actions/ })).toBeNull();
-    expect(table().queryByText(/^Invited /)).toBeNull();
+    expect(list().queryByRole('button', { name: /^Invite actions/ })).toBeNull();
+    expect(list().queryByText(/^Invited /)).toBeNull();
   });
 
   it('offers no menu on the row of someone the viewer may not change, and still says how their invite stands', () => {
     const above: PersonRow = { ...BEN, roles: ['it_admin'], invitable: false };
     show([ASHA, above, OLD]);
-    expect(table().getAllByRole('button', { name: /^Invite actions/ })).toEqual([menu(OLD)]);
+    expect(list().getAllByRole('button', { name: /^Invite actions/ })).toEqual([menu(OLD)]);
     expect(row(/ben\.carter/).getByText('Invited 3 days ago')).toBeTruthy();
     const cards = within(screen.getByRole('list', { name: 'People', hidden: true }));
     expect(cards.getAllByRole('button', { name: /^Invite actions/, hidden: true })).toHaveLength(1);
@@ -152,7 +157,7 @@ describe('an invited person in the list', () => {
 
   it('offers no menu to a person who may only read', () => {
     show([ASHA, BEN], false);
-    expect(table().queryByRole('button', { name: /^Invite actions/ })).toBeNull();
+    expect(list().queryByRole('button', { name: /^Invite actions/ })).toBeNull();
     expect(row(/ben\.carter/).getByText('Invited 3 days ago')).toBeTruthy();
   });
 });

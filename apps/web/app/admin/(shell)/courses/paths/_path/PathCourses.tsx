@@ -10,6 +10,7 @@ import { CourseRow } from './CourseRow';
 import { markOf } from './drop';
 import {
   addedText,
+  coursesTitle,
   movedText,
   PATH_COPY as C,
   REMOVE_BODY,
@@ -159,7 +160,7 @@ export function PathCourses({ pathId, courses }: PathCoursesProps): JSX.Element 
   return (
     <>
       <S.TitleRow>
-        <Title id={titleId}>{C.courses}</Title>
+        <Title id={titleId}>{coursesTitle(state.courses.length)}</Title>
         {isEmpty ? null : <AddCourses has={state.courses.map(({ id }) => id)} onAdd={add} />}
       </S.TitleRow>
       <S.CourseList aria-labelledby={titleId}>
@@ -172,9 +173,7 @@ export function PathCourses({ pathId, courses }: PathCoursesProps): JSX.Element 
         {isEmpty ? (
           <Nothing onAdd={add} />
         ) : (
-          <S.ListCard>
-            <Rows courses={state.courses} list={list} move={move} remove={setAsking} />
-          </S.ListCard>
+          <Rows courses={state.courses} list={list} move={move} remove={setAsking} />
         )}
       </S.CourseList>
       <RemoveQuestion asking={asking} onClose={() => setAsking(null)} onConfirm={confirm} />

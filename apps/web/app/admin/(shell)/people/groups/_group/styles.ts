@@ -1,35 +1,35 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { NarrowOnly, RowItem, WideOnly } from '../../../../_list/styles';
+import { PictureLine } from '../../_list/row-styles';
 
-// Members sit inside a card and carry a button, so their table needs more room than a page's
-// own list: any narrower and it breaks ordinary emails in two.
-const NO_ROOM_FOR_TABLE = '@container page (max-width: 719.95px)';
+const COMPACT = '@container page (max-width: 719.95px)';
+const FACE = '36px';
 
-export const MembersTable = styled(WideOnly)({ [NO_ROOM_FOR_TABLE]: { display: 'none' } });
-export const MembersRows = styled(NarrowOnly)({ [NO_ROOM_FOR_TABLE]: { display: 'block' } });
+export const MemberLine = styled(PictureLine)({
+  gridTemplateColumns: `${FACE} minmax(210px, 1fr) minmax(0, auto) auto`,
+  gridTemplateAreas: '"face who facts menu"',
+  '& > span:first-of-type': { gridArea: 'face' },
+  // Nobody can be removed from this row, so there is no gap for a button either.
+  '& > :nth-of-type(2):last-child': { marginInlineEnd: -14 },
+  [COMPACT]: {
+    gridTemplateColumns: `${FACE} minmax(0, 1fr) auto`,
+    gridTemplateAreas: '"face who menu" "face facts menu"',
+  },
+});
 
-/** A member as a row: the link takes the room the button leaves. */
-export const MemberRowItem = styled(RowItem)(({ theme }) => ({
+/** What is seldom changed about a group, at the end of its page. */
+export const QuietActions = styled('div')(({ theme }) => ({
   display: 'flex',
-  alignItems: 'center',
-  gap: theme.maker.space.sm,
+  flexWrap: 'wrap',
+  alignItems: 'flex-start',
+  gap: theme.maker.space.xs,
   minWidth: 0,
-  '& > a': { flex: 1, paddingInline: 0 },
-}));
-
-/** Adding someone, set apart from the search of who is already in. */
-export const AddBlock = styled('div')(({ theme }) => ({
-  minWidth: 0,
-  paddingBottom: theme.maker.space.lg,
-  marginBottom: theme.maker.space.xs,
-  borderBottom: `1px solid ${theme.maker.border.default}`,
-}));
-
-/** Under a member's status in the table. */
-export const StatusNote = styled('div')(({ theme }) => ({
-  ...theme.typography.caption,
-  marginTop: theme.maker.space.xxs,
-  color: theme.maker.text.secondary,
+  // The words of the first button, not the room around them, line up with the list.
+  '&:not(:has([data-open]))': { marginInlineStart: -12 },
+  '& > section': { display: 'grid', gap: theme.maker.space.sm, minWidth: 0 },
+  // A button keeps its whole words.
+  '& > section > button': { minWidth: 'max-content' },
+  // A form or a message takes the line for itself.
+  '& > section[data-open], & > section:has([role="alert"], [role="status"])': { flex: '1 0 100%' },
 }));

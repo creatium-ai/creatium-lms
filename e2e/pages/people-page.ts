@@ -1,4 +1,4 @@
-import { type Locator, type Page, type Response } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 
 export const PEOPLE_PATH = '/admin/people';
 
@@ -43,12 +43,7 @@ export class PeoplePage {
     return this.main.getByRole('combobox', { name: 'Status' });
   }
 
-  /** The role filter where the content is too narrow for the choices side by side. */
-  get roleSelect(): Locator {
-    return this.main.getByRole('combobox', { name: 'Role' });
-  }
-
-  /** One choice of the role filter on a desktop: "All", "Admins". */
+  /** One choice of the role filter: "All", "Admins". */
   roleChoice(name: string): Locator {
     return this.main
       .getByRole('group', { name: 'Role' })
@@ -59,23 +54,23 @@ export class PeoplePage {
     return this.page.getByRole('option', { name, exact: true });
   }
 
-  /** The people shown: table rows on a wide screen, cards on a phone. Only one is drawn. */
+  /** The people shown, a row each. */
   get results(): Locator {
     return this.main.getByRole('region', { name: 'People list' });
   }
 
-  /** The link to one person, whichever layout is drawn. */
+  /** The link to one person. It covers their whole row. */
   person(name: string): Locator {
     return this.results.getByRole('link', { name });
   }
 
-  /** All that is said about one person: their table row, or their card on a phone. */
+  /** All that is said about one person. */
   row(name: string | RegExp): Locator {
-    const link = this.page.getByRole('link', { name });
-    return this.results
-      .getByRole('row')
-      .or(this.results.getByRole('listitem'))
-      .filter({ has: link });
+    return this.rows.filter({ has: this.page.getByRole('link', { name }) });
+  }
+
+  get rows(): Locator {
+    return this.results.getByRole('listitem');
   }
 
   get people(): Locator {
@@ -106,7 +101,22 @@ export class PeoplePage {
   }
 
   role(name: string): Locator {
-    return this.section('Roles').getByRole('switch', { name: new RegExp(`^${name}`) });
+    return this.rolesDialog.getByRole('switch', { name: new RegExp(`^${name}`) });
+  }
+
+  /** The switch of every role, and what became of the last one used. */
+  get rolesDialog(): Locator {
+    return this.page.getByRole('dialog', { name: /^Roles of / });
+  }
+
+  async openRoles(): Promise<void> {
+    await this.button('Change roles').click();
+    await expect(this.rolesDialog).toBeVisible();
+  }
+
+  async closeRoles(): Promise<void> {
+    await this.rolesDialog.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(this.rolesDialog).toHaveCount(0);
   }
 
   get dialog(): Locator {

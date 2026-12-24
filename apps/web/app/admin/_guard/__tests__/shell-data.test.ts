@@ -54,9 +54,19 @@ describe('shellData', () => {
   it.each<[Role, string[]]>([
     [
       'admin',
-      ['overview', 'people', 'organisation', 'courses', 'analytics', 'roles', 'brand', 'settings'],
+      [
+        'overview',
+        'courses',
+        'library',
+        'people',
+        'organisation',
+        'analytics',
+        'roles',
+        'brand',
+        'settings',
+      ],
     ],
-    ['author', ['overview', 'courses']],
+    ['author', ['overview', 'courses', 'library']],
     ['manager', ['overview', 'people', 'organisation', 'analytics']],
   ])('draws the rail of a person who is only %s', (role, expected) => {
     expect(keysOf(shellData(me([role]), OPTIONS))).toEqual(expected);

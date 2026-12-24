@@ -1,6 +1,7 @@
 import { styled } from '@mui/material/styles';
 import { focusRing, quick, resetButton } from '../../internal';
 import { railRoom, railSpace } from './railRoom';
+import { skin } from '../../internal/skin';
 
 export const SHELL_HEIGHT = 'var(--maker-shell-height, 100dvh)';
 
@@ -41,7 +42,7 @@ export const SidebarPanel = styled('div')(({ theme }) => {
       paddingBlock: railSpace(space.xs - 2, space.lg),
     },
   };
-});
+}, skin('rail'));
 
 export const BrandSlot = styled('div')(({ theme }) => ({
   display: 'flex',

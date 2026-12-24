@@ -8,7 +8,7 @@ import { PeoplePage } from '../../../pages/people-page';
 
 const HTTP_OK = 200;
 const PAGE_SIZE = 50;
-const TITLE = 'Your people';
+const TITLE = 'People';
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 // The mock holds a search for this text back, so a later search can overtake it.
@@ -50,9 +50,9 @@ test.describe('the people list', () => {
       }
       await expectTouchTarget(people.search, 'search');
       await expectTouchTarget(people.statusFilter, 'status filter');
-      await expectTouchTarget(people.roleSelect, 'role filter');
+      await expectTouchTarget(people.roleChoice('All'), 'role filter');
       await expectTouchTarget(people.inviteButton, 'invite people');
-      await expectTouchTarget(people.people.first(), 'a person');
+      await expectTouchTarget(people.rows.first(), 'a person');
       await expectTouchTarget(people.pageButton('Next'), 'next page');
     });
 

@@ -7,7 +7,7 @@ import type { AiProviderAnswer } from './change';
 import * as C from './copy';
 import { ProviderFields, SavedKeyRow } from './ProviderFields';
 import { ProviderLogo } from './ProviderLogo';
-import { Form, Named, ProviderCards, Row, Said, Stack } from './styles';
+import { Actions as ActionRow, Form, Named, ProviderCards, Said, Stack } from './styles';
 import { useProviderForm, type ProviderForm } from './useProviderForm';
 
 /** Null when the settings could not be read. */
@@ -47,20 +47,20 @@ function Actions({ form }: { form: ProviderForm }): JSX.Element {
     disabled: doing !== null && doing !== what,
   });
   return (
-    <Row>
-      <Button type="submit" {...waiting('save')}>
-        Save
-      </Button>
-      <Button variant="secondary" {...waiting('check')} onClick={() => void run('check')}>
-        Check key
-      </Button>
+    <ActionRow>
+      <Status form={form} />
       {shown.key && settings.inUse !== shown.provider ? (
         <Button variant="secondary" {...waiting('use')} onClick={() => void run('use')}>
           Use this provider
         </Button>
       ) : null}
-      <Status form={form} />
-    </Row>
+      <Button variant="secondary" {...waiting('check')} onClick={() => void run('check')}>
+        Check key
+      </Button>
+      <Button type="submit" {...waiting('save')}>
+        Save
+      </Button>
+    </ActionRow>
   );
 }
 
@@ -88,40 +88,42 @@ function Name({ provider }: Pick<AiProviderState, 'provider'>): JSX.Element {
   );
 }
 
-function ProviderPicker({ form, locked }: { form: ProviderForm; locked: boolean }): JSX.Element {
-  const [removing, setRemoving] = useState(false);
+function ProviderPicker({ form }: { form: ProviderForm }): JSX.Element {
   const { settings, shown } = form;
+  return (
+    <ProviderCards>
+      <RadioGroup
+        aria-label={C.PICK}
+        value={shown.provider}
+        disabled={form.doing !== null}
+        options={settings.providers.map((state) => ({
+          value: state.provider,
+          label: <Name provider={state.provider} />,
+          description: C.stateText(state, settings.inUse),
+        }))}
+        onChange={(value) => form.pick(AiProviderId.parse(value))}
+      />
+    </ProviderCards>
+  );
+}
+
+/** The provider that is picked: its key, its model and what can be done with them. */
+function ProviderCard({ form, locked }: { form: ProviderForm; locked: boolean }): JSX.Element {
+  const [removing, setRemoving] = useState(false);
   const submit = (event: FormEvent): void => {
     event.preventDefault();
     void form.run('save');
   };
   return (
-    <Form onSubmit={submit} noValidate>
-      <ProviderCards>
-        <RadioGroup
-          label={C.PICK}
-          value={shown.provider}
-          disabled={form.doing !== null}
-          options={settings.providers.map((state) => ({
-            value: state.provider,
-            label: <Name provider={state.provider} />,
-            description: C.stateText(state, settings.inUse),
-          }))}
-          onChange={(value) => form.pick(AiProviderId.parse(value))}
-        />
-      </ProviderCards>
-      <SavedKeyRow form={form} locked={locked} onRemove={() => setRemoving(true)} />
-      {locked ? (
-        <Status form={form} />
-      ) : (
-        <>
-          <ProviderFields form={form} />
-          <Actions form={form} />
-        </>
-      )}
-      <Problem form={form} />
-      {removing ? <RemoveDialog form={form} onClose={() => setRemoving(false)} /> : null}
-    </Form>
+    <SectionCard title={C.nameOf(form.shown.provider)}>
+      <Form onSubmit={submit} noValidate>
+        <SavedKeyRow form={form} locked={locked} onRemove={() => setRemoving(true)} />
+        {locked ? <Status form={form} /> : <ProviderFields form={form} />}
+        <Problem form={form} />
+        {locked ? null : <Actions form={form} />}
+        {removing ? <RemoveDialog form={form} onClose={() => setRemoving(false)} /> : null}
+      </Form>
+    </SectionCard>
   );
 }
 
@@ -133,7 +135,10 @@ function Loaded({ initial }: { initial: AiProviderSettings }): JSX.Element {
     <Stack>
       {ready ? null : <Notice tone="warning">{C.NOT_READY[status]}</Notice>}
       {ready || providers.some(({ key }) => key) ? (
-        <ProviderPicker form={form} locked={!ready} />
+        <>
+          <ProviderPicker form={form} />
+          <ProviderCard form={form} locked={!ready} />
+        </>
       ) : null}
     </Stack>
   );
@@ -141,9 +146,11 @@ function Loaded({ initial }: { initial: AiProviderSettings }): JSX.Element {
 
 /** Whose AI the install uses: a provider, its key and its model. */
 export function ProviderSection({ view }: { view: AiProviderView }): JSX.Element {
-  return (
+  return view ? (
+    <Loaded initial={view} />
+  ) : (
     <SectionCard title={C.CARD_TITLE}>
-      {view ? <Loaded initial={view} /> : <Notice tone="warning">{C.UNREADABLE_LIST}</Notice>}
+      <Notice tone="warning">{C.UNREADABLE_LIST}</Notice>
     </SectionCard>
   );
 }

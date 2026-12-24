@@ -61,6 +61,14 @@ describe('the tree state: loading groups', () => {
     expect(itemsOf(state, TOP)).toEqual([SOUTH.id]);
   });
 
+  it('counts a unit anew once what is inside it is known', () => {
+    const third = aChild(NORTH, { name: 'Quay' });
+    const countOf = (state: TreeState) => state.units[NORTH.id]?.childCount;
+    expect(countOf(loaded(withTop(), NORTH.id, [HARBOUR, MILL, third]))).toBe(3);
+    expect(countOf(loaded(withTop(), NORTH.id, [HARBOUR]))).toBe(1);
+    expect(countOf(loaded(withTop(), NORTH.id, [HARBOUR], 'n2')), 'more to come').toBe(2);
+  });
+
   it('keeps what it holds when a page fails, and says so', () => {
     const state = treeReducer(withTop(), { type: 'failed', group: TOP });
     expect([groupOf(state, TOP).status, itemsOf(state, TOP)]).toEqual([

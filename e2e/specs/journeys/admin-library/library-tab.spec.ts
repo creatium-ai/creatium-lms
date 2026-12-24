@@ -89,6 +89,6 @@ test('of several items, only the one archived meanwhile is named', async ({
   await expect(alert).not.toContainText(PRICING);
   await modules.choose(modules.itemMenu(POLICY), 'Remove');
   await modules.next.click();
-  await expect(courses.heading('Preview and publish')).toBeVisible();
+  await expect(courses.heading('Review and publish')).toBeVisible();
   await expect(courses.main.getByText(PRICING)).toBeVisible();
 });

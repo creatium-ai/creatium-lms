@@ -4,7 +4,7 @@ import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX, type RefObject } from 'react';
 import { PageStack } from '../../../../_ui/parts';
 import { turnOnAction } from '../_actions/actions';
-import { addedText } from './copy';
+import { addedText, readsNote } from './copy';
 import { AppFields } from './Fields';
 import { Problem } from './Problem';
 import type { Source } from './sources';
@@ -17,8 +17,8 @@ interface SetUpProps {
   onClose: () => void;
 }
 
-const howTo = (name: string): string =>
-  `Make an app for your company at ${name}, then enter its details here. The connectors guide in the docs has the steps.`;
+const howTo = (source: Source): string =>
+  `Make an app for your company at ${source.name}, then enter its details here. The connectors guide in the docs has the steps. ${readsNote(source)}`;
 
 function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
   const { id, name, added, savedAt, clientId } = source;
@@ -44,12 +44,12 @@ export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX
         Cancel
       </Button>
       <Button type="submit" form={form} loading={busy}>
-        {added ? 'Save' : 'Add'}
+        {added ? 'Save' : 'Connect'}
       </Button>
     </>
   );
-  const title = `${added ? 'Edit' : 'Add'} ${name}`;
-  const dialog = { onClose, busy, returnFocus, title, description: howTo(name), actions };
+  const title = `${added ? 'Edit' : 'Connect'} ${name}`;
+  const dialog = { onClose, busy, returnFocus, title, description: howTo(source), actions };
   return (
     <Dialog open {...dialog}>
       <form id={form} noValidate autoComplete="off" onSubmit={submit}>

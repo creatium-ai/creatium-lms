@@ -136,14 +136,14 @@ describe('the three steps of a new course', () => {
     await press(NEW_COPY.toContent);
     expect(screen.getByText(FIELD_ERRORS.titleNeeded)).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(field('Course name')));
-    await press('Preview and publish');
+    await press('Review and publish');
     expect(title()).toBe(NEW_COPY.detailsTitle);
   });
 
   it('moves focus to the next step and keeps what was typed on the way back', async () => {
     await toContent();
-    expect(title()).toBe('Content');
-    expect(document.activeElement?.textContent).toBe('Content');
+    expect(title()).toBe('Price talk');
+    expect(document.activeElement?.textContent).toBe('Price talk');
     expect(window.location.search).toBe('?step=content');
     await press(NEW_COPY.back);
     expect((field('Course name') as HTMLInputElement).value).toBe('Price talk');
@@ -169,10 +169,10 @@ describe('the three steps of a new course', () => {
     wait.ms = 60_000;
     await toContent();
     await press(NEW_COPY.toPreview);
-    expect(title()).toBe('Content');
+    expect(title()).toBe('Price talk');
     await addPage();
     await press(NEW_COPY.toPreview);
-    expect(title()).toBe('Preview and publish');
+    expect(title()).toBe('Review and publish');
   });
 
   it('asks before leaving loses what was typed', async () => {
@@ -217,7 +217,7 @@ describe('the three steps of a new course', () => {
     await press(EDITOR_COPY.done);
     expect(button(EDITOR_COPY.itemActions(added.title))).toBeTruthy();
     await press(NEW_COPY.toPreview);
-    await press(NEW_COPY.publish.full);
+    await press(NEW_COPY.publish);
     await waitFor(() => expect(publishCourseAction).toHaveBeenCalledWith(ID, true));
     expect(addCourseAction).toHaveBeenCalledTimes(1);
     expect(saveModulesAction).toHaveBeenCalledTimes(1);
@@ -358,7 +358,7 @@ describe('saving a new course', () => {
     await press(NEW_COPY.toPreview);
     await press(/^Save/);
     await press(NEW_COPY.editDetails);
-    expect(title()).toBe('Preview and publish');
+    expect(title()).toBe('Review and publish');
   });
 
   it('goes back to the name when the server refuses it', async () => {
@@ -454,7 +454,7 @@ describe('a new course that was left unfinished', () => {
     await toContent();
     await addPage();
     leaveAndReturn();
-    expect(title()).toBe('Content');
+    expect(title()).toBe('Price talk');
     expect(screen.getByText('learn.example.org/price-talk')).toBeTruthy();
     expect(notice()).not.toBeNull();
     await press(NEW_COPY.toPreview);
@@ -507,7 +507,7 @@ describe('a new course that was left unfinished', () => {
       await press(NEW_COPY.toPreview);
       await press(/^Save/);
       leaveAndReturn();
-      expect(title()).toBe('Preview and publish');
+      expect(title()).toBe('Review and publish');
       expect(screen.getByText(/may already be in your list/)).toBeTruthy();
       expect(screen.getByRole('link', { name: 'View courses' }).getAttribute('href')).toBe(
         '/admin/courses',
@@ -547,7 +547,7 @@ describe('a new course that was left unfinished', () => {
     expect(again().disabled).toBe(true);
     answer({ kind: 'unreachable' });
     await waitFor(() => expect(again().disabled).toBe(false));
-    expect(title()).toBe('Preview and publish');
+    expect(title()).toBe('Review and publish');
   });
 
   it('is not kept after leaving with Cancel', async () => {

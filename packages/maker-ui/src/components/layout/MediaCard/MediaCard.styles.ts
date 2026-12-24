@@ -1,4 +1,5 @@
 import { styled } from '@mui/material/styles';
+import { skin } from '../../internal/skin';
 
 // Cropped a little above the middle, so faces survive.
 const INSET = { xs: '8px', md: '14px' } as const;
@@ -48,38 +49,50 @@ export const FILL_CARD = {
 } as const;
 
 /** The label and the meta line across from each other, then the note and the bar, under a hairline. */
-export const CardFoot = styled('span')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.maker.space.xxs,
-  margin: `0 ${SIDES.xs} 2px`,
-  padding: '14px 0 2px',
-  [theme.breakpoints.up('md')]: { marginInline: SIDES.md },
-  // The line runs the width of the picture, a little past the words.
-  borderTop: `1px solid ${theme.maker.border.default}`,
-}));
+export const CardFoot = styled('span')(
+  ({ theme }) => ({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: theme.maker.space.xxs,
+    margin: `0 ${SIDES.xs} 2px`,
+    padding: '14px 0 2px',
+    [theme.breakpoints.up('md')]: { marginInline: SIDES.md },
+    // The line runs the width of the picture, a little past the words.
+    borderTop: `1px solid ${theme.maker.border.default}`,
+  }),
+  skin('mediaFoot'),
+);
 
-export const CardRow = styled('span')({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'baseline',
-  justifyContent: 'space-between',
-  gap: '2px 12px',
-});
+export const CardRow = styled('span')(
+  {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: '2px 12px',
+  },
+  skin('mediaRow'),
+);
 
-export const CardLabel = styled('span')(({ theme }) => ({
-  ...theme.typography.eyebrow,
-  color: theme.maker.scale.gold['700'],
-}));
+export const CardLabel = styled('span')(
+  ({ theme }) => ({
+    ...theme.typography.eyebrow,
+    color: theme.maker.scale.gold['700'],
+  }),
+  skin('mediaLabel'),
+);
 
-export const CardName = styled('span')(({ theme }) => ({
-  ...theme.typography.cardTitle,
-  display: 'block',
-  margin: `12px ${SIDES.xs} 16px`,
-  [theme.breakpoints.up('md')]: { margin: `18px ${SIDES.md} 16px` },
-  color: theme.maker.text.primary,
-  overflowWrap: 'anywhere',
-}));
+export const CardName = styled('span')(
+  ({ theme }) => ({
+    ...theme.typography.cardTitle,
+    display: 'block',
+    margin: `12px ${SIDES.xs} 16px`,
+    [theme.breakpoints.up('md')]: { margin: `18px ${SIDES.md} 16px` },
+    color: theme.maker.text.primary,
+    overflowWrap: 'anywhere',
+  }),
+  skin('mediaName'),
+);
 
 export const CardMeta = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
@@ -96,18 +109,21 @@ export const CardBar = styled('span')(({ theme }) => ({
 }));
 
 // The final admin design's course bar: 4px, teal 300 on paper 500.
-export const ProgressTrack = styled('span')(({ theme }) => ({
-  display: 'block',
-  height: theme.maker.space.xxs,
-  overflow: 'hidden',
-  // Keeps the bar's room in a card with nothing to show yet, so it lines up with its neighbours.
-  '&[data-empty]': { visibility: 'hidden' },
-  borderRadius: theme.maker.corner.pill,
-  background: theme.maker.additive.designColour.paper500,
-  '& > i': {
+export const ProgressTrack = styled('span')(
+  ({ theme }) => ({
     display: 'block',
-    height: '100%',
-    borderRadius: 'inherit',
-    background: theme.maker.scale.teal['300'],
-  },
-}));
+    height: theme.maker.space.xxs,
+    overflow: 'hidden',
+    // Keeps the bar's room in a card with nothing to show yet, so it lines up with its neighbours.
+    '&[data-empty]': { visibility: 'hidden' },
+    borderRadius: theme.maker.corner.pill,
+    background: theme.maker.additive.designColour.paper500,
+    '& > i': {
+      display: 'block',
+      height: '100%',
+      borderRadius: 'inherit',
+      background: theme.maker.scale.teal['300'],
+    },
+  }),
+  skin('mediaBar'),
+);

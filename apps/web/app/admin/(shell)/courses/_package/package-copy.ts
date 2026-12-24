@@ -24,7 +24,7 @@ export const PACKAGE_COPY = {
   saving: 'Saving your changes first',
   stayHere: 'Keep this page open until it is done. If you leave, you start again.',
   cancel: 'Cancel upload',
-  cancelled: 'Upload cancelled.',
+  cancelled: 'Upload canceled.',
   next: 'Ready for another item.',
   leaving: {
     sending: {

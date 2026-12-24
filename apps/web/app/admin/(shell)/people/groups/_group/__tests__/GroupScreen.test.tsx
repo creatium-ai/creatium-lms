@@ -49,8 +49,12 @@ const screenOf = (props: Partial<GroupScreenProps> = {}) => (
 );
 const show = (props: Partial<GroupScreenProps> = {}) => renderInTheme(screenOf(props));
 const button = (name: string) => screen.getByRole('button', { name });
-const table = () => within(screen.getByRole('table', { name: 'Members' }));
+const list = () => within(screen.getByRole('list', { name: 'Members' }));
 const click = (name: string) => userEvent.click(button(name));
+const openPicker = async () => {
+  await click('Add people');
+  await userEvent.click(screen.getByRole('button', { name: /^Add a person/ }));
+};
 const refused = (reason: string) => ({ kind: 'refused', reason, requestId: null });
 const confirm = async (name: string) =>
   userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name }));
@@ -70,44 +74,41 @@ describe('a group made by hand', () => {
   it('names the group and lists its people with how they are in', () => {
     show();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Field sales');
-    expect(table().getByRole('link', { name: 'Lena Okafor' }).getAttribute('href')).toBe(
+    expect(list().getByRole('link', { name: 'Lena Okafor' }).getAttribute('href')).toBe(
       `/admin/people/${MEMBER_ID}`,
     );
-    expect(table().getByText('Added by hand')).toBeTruthy();
-    expect(table().getByText('From the sync')).toBeTruthy();
-    expect(table().getByText('Deactivated')).toBeTruthy();
+    expect(list().getByText('Active, added by hand')).toBeTruthy();
+    expect(list().getByText('Deactivated, from the sync')).toBeTruthy();
   });
 
   it('says that an added person has yet to sign in, not that they were added to the group', () => {
     const waiting = { ...LENA, status: 'invited' } as const;
     show({ view: view({}, [waiting]) });
-    expect(table().getByText('Added')).toBeTruthy();
-    expect(table().getByText('Has not signed in yet.')).toBeTruthy();
-    expect(screen.getByText('Not signed in yet, added by hand')).toBeTruthy();
+    expect(list().getByText('Not signed in yet, added by hand')).toBeTruthy();
   });
 
-  it('sends only what changed, says so and goes back to Edit', async () => {
+  it('sends only what changed, says so and goes back to its button', async () => {
     actions.changeGroupAction.mockResolvedValue({ kind: 'saved', group: aGroup() });
     show();
-    await click('Edit');
+    await click('Edit group');
     await userEvent.clear(screen.getByRole('textbox', { name: 'Description' }));
     await click('Save');
     expect(actions.changeGroupAction).toHaveBeenCalledWith(GROUP_ID, { description: null });
     expect(await screen.findByText('Saved.')).toBeTruthy();
-    expect(document.activeElement).toBe(button('Edit'));
+    expect(document.activeElement).toBe(button('Edit group'));
   });
 
   it('sends nothing when nothing changed', async () => {
     show();
-    await click('Edit');
+    await click('Edit group');
     await click('Save');
     expect(actions.changeGroupAction).not.toHaveBeenCalled();
-    expect(button('Edit')).toBeTruthy();
+    expect(button('Edit group')).toBeTruthy();
   });
 
   it('checks the name before sending, and goes to it', async () => {
     show();
-    await click('Edit');
+    await click('Edit group');
     const name = screen.getByRole('textbox', { name: 'Name' });
     await userEvent.clear(name);
     await userEvent.type(name, '   ');
@@ -122,7 +123,7 @@ describe('a group made by hand', () => {
   it('puts a name clash on the name and keeps what was typed', async () => {
     actions.changeGroupAction.mockResolvedValue(refused('name_taken'));
     show();
-    await click('Edit');
+    await click('Edit group');
     const name = screen.getByRole('textbox', { name: 'Name' });
     await userEvent.type(name, ' north');
     await click('Save');
@@ -133,7 +134,7 @@ describe('a group made by hand', () => {
   it('says so when no answer came back', async () => {
     actions.changeGroupAction.mockRejectedValue(new Error('gone'));
     show();
-    await click('Edit');
+    await click('Edit group');
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' 2');
     await click('Save');
     expect(await screen.findByText(/we do not know whether this was saved/)).toBeTruthy();
@@ -143,8 +144,8 @@ describe('a group made by hand', () => {
 describe('removing a person', () => {
   it('is offered only for someone added by hand', () => {
     show();
-    expect(table().getByRole('button', { name: 'Remove Lena Okafor' })).toBeTruthy();
-    expect(table().queryByRole('button', { name: 'Remove Tomas Lind' })).toBeNull();
+    expect(list().getByRole('button', { name: 'Remove Lena Okafor' })).toBeTruthy();
+    expect(list().queryByRole('button', { name: 'Remove Tomas Lind' })).toBeNull();
   });
 
   it('keeps focus in the list once the person and their button are gone', async () => {
@@ -153,7 +154,7 @@ describe('removing a person', () => {
       outcome: { removed: [MEMBER_ID], stillMembers: [], notMembers: [] },
     });
     const { rerender } = show();
-    await userEvent.click(table().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
     await confirm('Remove');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     rerender(screenOf({ view: view({}, [TOMAS]) }));
@@ -168,7 +169,7 @@ describe('removing a person', () => {
       outcome: { removed: [MEMBER_ID], stillMembers: [], notMembers: [] },
     });
     show();
-    await userEvent.click(table().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
     expect(actions.removeMembersAction).not.toHaveBeenCalled();
     await confirm('Remove');
     expect(actions.removeMembersAction).toHaveBeenCalledWith(GROUP_ID, [MEMBER_ID]);
@@ -186,7 +187,7 @@ describe('removing a person', () => {
       },
     });
     show();
-    await userEvent.click(table().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
     await confirm('Remove');
     expect(await screen.findByText(/a sync still keeps them in this group/)).toBeTruthy();
   });
@@ -194,7 +195,7 @@ describe('removing a person', () => {
 
 describe('adding a person', () => {
   const pick = async (): Promise<void> => {
-    await userEvent.click(screen.getByRole('button', { name: /^Add a person/ }));
+    await openPicker();
     await userEvent.click(await screen.findByRole('option', { name: /Asha Rao/ }));
   };
   const ASHA = { id: LENA.id, name: 'Asha Rao', email: 'asha.rao@example.org', status: 'active' };
@@ -203,13 +204,14 @@ describe('adding a person', () => {
     const people = [{ ...ASHA, status: 'invited' }];
     find.mockImplementation(() => found({ kind: 'found', people, next: null }));
     show();
-    await userEvent.click(screen.getByRole('button', { name: /^Add a person/ }));
+    await openPicker();
     const option = await screen.findByRole('option', { name: /Asha Rao/ });
     expect(option.textContent).toContain('asha.rao@example.org · Not signed in yet');
   });
 
   it('asks for a person before anything is sent', async () => {
     show();
+    await click('Add people');
     await click('Add to group');
     expect(screen.getByText('Choose a person to add.')).toBeTruthy();
     expect(actions.addMembersAction).not.toHaveBeenCalled();
@@ -241,7 +243,7 @@ describe('when the people to add cannot be listed', () => {
   ])('says so without talking about saving', async (answer, text) => {
     find.mockImplementation(answer);
     show();
-    await userEvent.click(screen.getByRole('button', { name: /^Add a person/ }));
+    await openPicker();
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.queryByText(/saved/)).toBeNull();
   });
@@ -257,7 +259,7 @@ describe('a change overtaken by someone else', () => {
   it('sends only what this form changed after another admin renamed the group', async () => {
     actions.changeGroupAction.mockResolvedValue({ kind: 'saved', group: aGroup() });
     const { rerender } = show();
-    await click('Edit');
+    await click('Edit group');
     rerender(screenOf({ view: view({ name: 'Road sales' }) }));
     const description = screen.getByRole('textbox', { name: 'Description' });
     await userEvent.clear(description);
@@ -269,7 +271,7 @@ describe('a change overtaken by someone else', () => {
   it('keeps the reason and focus when a sync takes the group and the form goes', async () => {
     actions.changeGroupAction.mockResolvedValue(refused('synced'));
     const { rerender } = show();
-    await click('Edit');
+    await click('Edit group');
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' 2');
     await click('Save');
     await screen.findByRole('alert');
@@ -318,10 +320,10 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
   it('says the sync keeps it and offers no edit, add or delete', () => {
     show({ view: view({ source: 'scim' }) });
     expect(screen.getByText(/Your identity provider keeps this group up to date/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add to group' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit group' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add people' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete group' })).toBeNull();
-    expect(table().getByRole('button', { name: 'Remove Lena Okafor' })).toBeTruthy();
+    expect(list().getByRole('button', { name: 'Remove Lena Okafor' })).toBeTruthy();
   });
 
   it.each([
@@ -329,7 +331,7 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
     ['scim', false],
   ])('says what removing does to courses, for a %s group', async (source, canAddBack) => {
     show({ view: view({ source }) });
-    await userEvent.click(table().getByRole('button', { name: 'Remove Lena Okafor' }));
+    await userEvent.click(list().getByRole('button', { name: 'Remove Lena Okafor' }));
     const text = (await screen.findByRole('alertdialog')).textContent ?? '';
     expect(text).toContain('courses they have only through it are taken away');
     expect(text.includes('add them again')).toBe(canAddBack);
@@ -338,8 +340,8 @@ describe('a group a sync keeps, and a viewer who may only read', () => {
   it('offers a reader nothing to change, and says why', () => {
     show({ canManage: false });
     expect(screen.getByText(/You can see groups but not change them/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
-    expect(table().queryByRole('button', { name: /Remove/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit group' })).toBeNull();
+    expect(list().queryByRole('button', { name: /Remove/ })).toBeNull();
   });
 });
 
@@ -370,6 +372,6 @@ describe('when there is no group to show', () => {
     ).toBeTruthy();
     const search = screen.getByRole('searchbox', { name: 'Search members by name or email' });
     expect((search as HTMLInputElement).value).toBe('len');
-    expect(button('Edit')).toBeTruthy();
+    expect(button('Edit group')).toBeTruthy();
   });
 });

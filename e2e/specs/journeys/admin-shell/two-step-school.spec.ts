@@ -16,7 +16,7 @@ test('a manager from a school sign-in reads who checks their code, with no butto
   const shell = new AdminShellPage(page);
   await signInAs('school-manager-without-code');
   await shell.openShell('/admin/people');
-  await expect(shell.heading('Your people')).toBeVisible();
+  await expect(shell.heading('People')).toBeVisible();
   const notice = shell.main.getByText(NOTICE);
   await expect(notice).toBeVisible();
   await expect(shell.main.getByRole('button', { name: 'Enter code' })).toHaveCount(0);

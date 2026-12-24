@@ -10,7 +10,7 @@ vi.mock('../../../../../_api/progress', () => ({
   fetchUnitProgress: vi.fn(),
 }));
 
-const STATE = { days: '90', team: null, q: null, after: null } as const;
+const STATE = { days: '90', team: null, show: null, q: null, after: null } as const;
 const courses = { items: [aReportCourse()], nextCursor: null };
 const teams = { items: [aTeam()], nextCursor: 'more' };
 const FAILED = { ok: false, kind: 'error', requestId: 'r1' } as const;
@@ -22,20 +22,37 @@ beforeEach(() => {
 });
 
 describe('what the analytics page reads', () => {
-  it('is the summary of the period, the top teams and one page of courses', async () => {
+  it('is the summary of the period, the first teams and the first courses', async () => {
     const view = await loadAnalytics(STATE, true);
     expect(fetchLearningSummary).toHaveBeenCalledWith('days=90');
-    expect(fetchUnitProgress).toHaveBeenCalledWith('limit=8');
+    expect(fetchUnitProgress).toHaveBeenCalledWith('limit=5');
     expect(view.figures).toEqual({ kind: 'figures', summary: aSummary() });
-    expect(view.teams).toEqual({ kind: 'rows', rows: teams.items, more: true });
+    expect(view.teams).toMatchObject({ kind: 'rows', rows: teams.items, next: 'more' });
     expect(view.courses).toMatchObject({ kind: 'rows', rows: courses.items });
   });
 
   it('is all of one team when one is chosen', async () => {
     await loadAnalytics({ ...STATE, team: TEAM_ID }, true);
     expect(fetchLearningSummary).toHaveBeenCalledWith(`days=90&unit=${TEAM_ID}`);
-    expect(fetchUnitProgress).toHaveBeenCalledWith(`parentId=${TEAM_ID}&limit=8`);
-    expect(fetchReportCourses).toHaveBeenCalledWith(`unit=${TEAM_ID}&limit=8`);
+    expect(fetchUnitProgress).toHaveBeenCalledWith(`parentId=${TEAM_ID}&limit=5`);
+    expect(fetchReportCourses).toHaveBeenCalledWith(`unit=${TEAM_ID}&limit=5`);
+  });
+
+  it('is one page of the list that was opened, with its search', async () => {
+    const asked = { ...STATE, show: 'teams', q: 'north', after: 'abc' } as const;
+    const view = await loadAnalytics(asked, true);
+    expect(fetchUnitProgress).toHaveBeenCalledWith('q=north&cursor=abc&limit=20');
+    expect(fetchReportCourses).not.toHaveBeenCalled();
+    expect(view.state).toEqual(asked);
+
+    await loadAnalytics({ ...asked, show: 'courses' }, true);
+    expect(fetchReportCourses).toHaveBeenCalledWith('search=north&cursor=abc&limit=20');
+    expect(fetchUnitProgress).toHaveBeenLastCalledWith('limit=5');
+  });
+
+  it('is the overview when a manager of some teams asks for every course', async () => {
+    const view = await loadAnalytics({ ...STATE, show: 'courses', q: 'price' }, false);
+    expect(view.state).toEqual(STATE);
   });
 
   it('is no courses for a manager of some teams', async () => {
@@ -70,7 +87,7 @@ describe('what the analytics page reads', () => {
       kind: 'invalid',
       paths: ['query.cursor'],
     });
-    const view = await loadAnalytics({ ...STATE, after: 'old' }, true);
+    const view = await loadAnalytics({ ...STATE, show: 'courses', after: 'old' }, true);
     expect(view.state.after).toBeNull();
     expect(view.courses).toMatchObject({ kind: 'rows', recovered: true });
   });

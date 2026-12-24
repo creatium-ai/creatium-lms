@@ -43,33 +43,30 @@ export function SyncCard({ view }: { view: SyncView }): JSX.Element {
   const { address, tokens } = view;
   const revoking = asked?.kind === 'revoke';
   return (
-    <SectionCard
-      title={C.TITLE}
-      description={C.LEAD}
-      actions={
-        tokens.kind === 'list' ? (
-          <AddButton label={C.CREATE.open} onClick={() => ask({ kind: 'create' })} />
-        ) : null
-      }
-    >
-      <S.Stack>
-        <SyncAddress address={address} />
-        <S.Subhead>{C.TOKENS}</S.Subhead>
-        <ChangeNotice changes={changes} shown={tokens} />
-        <Body
-          tokens={tokens}
-          busy={changes.pending}
-          onRevoke={(token) => ask({ kind: 'revoke', token })}
+    <S.Half>
+      <SectionCard title={C.TITLE} description={C.LEAD}>
+        <S.Tall>
+          <SyncAddress address={address} />
+          <S.Subhead>{C.TOKENS}</S.Subhead>
+          <ChangeNotice changes={changes} shown={tokens} />
+          <Body
+            tokens={tokens}
+            busy={changes.pending}
+            onRevoke={(token) => ask({ kind: 'revoke', token })}
+          />
+          {tokens.kind === 'list' ? (
+            <AddButton wide label={C.CREATE.open} onClick={() => ask({ kind: 'create' })} />
+          ) : null}
+        </S.Tall>
+        {/* A new form each time, so neither a name nor a secret is left in it. */}
+        <CreateTokenDialog key={times} open={open && !revoking} changes={changes} onClose={close} />
+        <RevokeToken
+          open={open && revoking}
+          token={revoking ? asked.token : null}
+          changes={changes}
+          onClose={close}
         />
-      </S.Stack>
-      {/* A new form each time, so neither a name nor a secret is left in it. */}
-      <CreateTokenDialog key={times} open={open && !revoking} changes={changes} onClose={close} />
-      <RevokeToken
-        open={open && revoking}
-        token={revoking ? asked.token : null}
-        changes={changes}
-        onClose={close}
-      />
-    </SectionCard>
+      </SectionCard>
+    </S.Half>
   );
 }

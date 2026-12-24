@@ -75,7 +75,7 @@ test('an admin fills a path with courses, puts them in order and deletes it', as
   });
 
   await test.step('its name is changed', async () => {
-    await paths.pathAction('Edit details');
+    await courses.button('Edit details').click();
     await courses.dialogField('Name').fill('Starting in the store');
     await courses.dialogButton('Save changes').click();
     await expect(courses.heading('Starting in the store')).toBeVisible();
@@ -158,12 +158,12 @@ test('a path that is not there says so', async ({ page, signInAs }) => {
   await expect(paths.courses.heading('Learning paths')).toBeVisible();
 });
 
-for (const { width, height, small } of [
-  { width: 844, height: 390, small: true },
-  { width: 390, height: 844, small: true },
-  { width: 1440, height: 900, small: false },
+for (const { width, height } of [
+  { width: 844, height: 390 },
+  { width: 390, height: 844 },
+  { width: 1440, height: 900 },
 ]) {
-  test(`at ${width} x ${height} the path shows its ${small ? 'small' : 'big'} picture`, async ({
+  test(`at ${width} x ${height} the path leads with its picture`, async ({
     page,
     signInAs,
     isMobile,
@@ -173,8 +173,9 @@ for (const { width, height, small } of [
     await page.setViewportSize({ width, height });
     await signInAs('admin');
     await paths.openPath(PATHS.sales);
-    await expect(small ? paths.thumb : paths.cover).toBeVisible();
-    await expect(small ? paths.cover : paths.thumb).toBeHidden();
+    await expect(paths.cover).toBeVisible();
+    const [cover, first] = [await boxOf(paths.cover), await boxOf(paths.rows.first())];
+    expect(cover.y).toBeLessThan(first.y);
   });
 }
 
