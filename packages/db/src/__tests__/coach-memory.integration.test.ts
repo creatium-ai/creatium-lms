@@ -1,0 +1,170 @@
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  findCoachMemory,
+  findCoursesDone,
+  findPastSessions,
+  forgetCoachNotes,
+  forgetOldCoachNotes,
+  setOwnCoachMemory,
+} from '../coach-memory.js';
+import { recordLaunchResult } from '../courses/launch-result.js';
+import { launchCourse } from '../courses/launch.js';
+import * as schema from '../schema.js';
+import {
+  COACH_CONTENT,
+  LINK_CONTENT,
+  seedCourse,
+  seedEnrolment,
+  type SeededEnrolment,
+} from './course-seeds.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from './test-db.js';
+
+const NOTE = { score: 0.4, skills: [{ name: 'Discovery', score: 0.4, improve: 'Ask more' }] };
+
+let t: OpenTestDb;
+let org: string;
+
+beforeAll(async () => {
+  t = await openTestDb();
+  org = await seedOrganisation(t.db);
+});
+afterAll(() => t.close());
+
+const enrolled = (organisationId = org) => seedEnrolment(t.db, organisationId, COACH_CONTENT);
+const personOf = ({ userId }: SeededEnrolment, organisationId = org) => ({
+  organisationId,
+  userId,
+});
+
+async function practice(
+  e: SeededEnrolment,
+  { mayNote = true, organisationId = org, before = () => Promise.resolve() } = {},
+): Promise<string> {
+  const person = personOf(e, organisationId);
+  const launched = await launchCourse(t.db, { ...person, courseId: e.courseId });
+  if (launched.status !== 'launched') {
+    throw new Error(launched.status);
+  }
+  await before();
+  const { launchId } = launched;
+  const report = { ...person, launchId, score: 0.4, note: NOTE, mayNote: () => mayNote };
+  expect(await recordLaunchResult(t.db, report)).toMatchObject({ status: 'recorded', score: 0.4 });
+  return launchId;
+}
+
+async function rowOf(launchId: string) {
+  const { launchResults } = schema;
+  const [row] = await t.db.select().from(launchResults).where(eq(launchResults.launchId, launchId));
+  return row;
+}
+
+describe('the note on a session', () => {
+  it('is kept without asking, and read back for that learner', async () => {
+    const e = await enrolled();
+    await practice(e);
+    await practice(e);
+    expect(await findCoachMemory(t.db, personOf(e))).toEqual({ company: true, learner: true });
+    const past = await findPastSessions(t.db, personOf(e));
+    expect(past).toMatchObject([
+      { courseId: e.courseId, kind: 'coach', daysAgo: 0, note: NOTE, times: 2 },
+      { times: 2 },
+    ]);
+  });
+
+  it('is not kept from another site, and the result still is', async () => {
+    const launchId = await practice(await enrolled(), { mayNote: false });
+    expect(await rowOf(launchId)).toMatchObject({ score: 0.4, coachNote: null });
+  });
+
+  it('is not kept once the learner turned memory off during the session', async () => {
+    const e = await enrolled();
+    const before = () => setOwnCoachMemory(t.db, personOf(e), false);
+    expect(await rowOf(await practice(e, { before }))).toMatchObject({
+      score: 0.4,
+      coachNote: null,
+    });
+  });
+
+  it('is not kept while the company has memory off', async () => {
+    const other = await seedOrganisation(t.db);
+    await t.db.insert(schema.aiCoaches).values({ organisationId: other, remembers: false });
+    const e = await enrolled(other);
+    const launchId = await practice(e, { organisationId: other });
+    expect(await rowOf(launchId)).toMatchObject({ score: 0.4, coachNote: null });
+  });
+
+  it('stays when the same result is sent again without one', async () => {
+    const e = await enrolled();
+    const launchId = await practice(e);
+    await recordLaunchResult(t.db, { ...personOf(e), launchId });
+    expect((await rowOf(launchId)).coachNote).toEqual(NOTE);
+  });
+});
+
+describe('whose notes are read', () => {
+  it('is one learner in one company', async () => {
+    const e = await enrolled();
+    await practice(e);
+    const elsewhere = await seedOrganisation(t.db);
+    expect(await findPastSessions(t.db, personOf(await enrolled()))).toEqual([]);
+    expect(await findPastSessions(t.db, personOf(e, elsewhere))).toEqual([]);
+    expect(await findCoachMemory(t.db, personOf(e, elsewhere))).toEqual({
+      company: false,
+      learner: false,
+    });
+  });
+});
+
+describe('forgetting', () => {
+  it('deletes the notes of that learner only, and keeps their scores', async () => {
+    const [e, other] = [await enrolled(), await enrolled()];
+    const [mine, theirs] = [await practice(e), await practice(other)];
+    await forgetCoachNotes(t.db, personOf(e, await seedOrganisation(t.db)));
+    expect((await rowOf(mine)).coachNote).toEqual(NOTE);
+    await forgetCoachNotes(t.db, personOf(e));
+    expect(await rowOf(mine)).toMatchObject({ score: 0.4, coachNote: null });
+    expect((await rowOf(theirs)).coachNote).toEqual(NOTE);
+  });
+
+  it('starts empty when memory is turned on again', async () => {
+    const e = await enrolled();
+    await practice(e);
+    await setOwnCoachMemory(t.db, personOf(e), false);
+    await setOwnCoachMemory(t.db, personOf(e), true);
+    expect(await findPastSessions(t.db, personOf(e))).toEqual([]);
+    expect(await findCoachMemory(t.db, personOf(e))).toMatchObject({ learner: true });
+  });
+
+  it('comes by itself after 180 days', async () => {
+    const e = await enrolled();
+    const [old, recent] = [await practice(e), await practice(e)];
+    const age = (launchId: string, days: number) =>
+      t.db.execute(sql`update launch_results
+        set recorded_at = now() - make_interval(days => ${days}) where launch_id = ${launchId}`);
+    await age(old, 181);
+    await age(recent, 179);
+    expect(await findPastSessions(t.db, personOf(e))).toHaveLength(1);
+    expect(await forgetOldCoachNotes(t.db)).toBe(1);
+    expect(await rowOf(old)).toMatchObject({ score: 0.4, coachNote: null });
+    expect((await rowOf(recent)).coachNote).toEqual(NOTE);
+  });
+});
+
+it('lists finished courses without the coaches and roleplays', async () => {
+  const e = await enrolled();
+  await practice(e);
+  expect(await findCoursesDone(t.db, personOf(e))).toEqual([]);
+  const courseId = await seedCourse(t.db, org, { ...LINK_CONTENT, title: 'Safety first' });
+  const [enrolment] = await t.db
+    .insert(schema.enrolments)
+    .values({ organisationId: org, userId: e.userId, courseId })
+    .returning();
+  const attempt = { organisationId: org, enrolmentId: enrolment.id, completedAt: new Date() };
+  await t.db.insert(schema.attempts).values({ ...attempt, progress: 1 });
+  expect(await findCoursesDone(t.db, personOf(e))).toEqual([
+    { title: 'Safety first', on: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) },
+  ]);
+  const elsewhere = await seedOrganisation(t.db);
+  expect(await findCoursesDone(t.db, personOf(e, elsewhere))).toEqual([]);
+});

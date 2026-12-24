@@ -17,7 +17,7 @@ const ENTRY = {
   icon: 'chat',
   summary: 'The coach your people see.',
 } as const;
-const NONE: AiCoachView = { isOn: true, name: null, url: null, picture: null };
+const NONE: AiCoachView = { isOn: true, remembers: true, name: null, url: null, picture: null };
 const INSTALL: InstallCoach = { name: 'Coach', picture: null, url: null };
 const LINK = 'https://coach.example.org/i/1';
 
@@ -48,7 +48,7 @@ describe('the AI coach page', () => {
     expect(button(COPY.save).disabled).toBe(true);
     type(COPY.name, ' Ada ');
     type(COPY.link, LINK);
-    const coach = { isOn: true, name: 'Ada', url: LINK };
+    const coach = { isOn: true, remembers: true, name: 'Ada', url: LINK };
     vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'done', coach: { ...NONE, ...coach } });
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(COPY.saved)).toBeTruthy();
@@ -63,8 +63,19 @@ describe('the AI coach page', () => {
     vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'refused' });
     fireEvent.click(button(COPY.save));
     expect(await screen.findByText(/^Your account may not change this/)).toBeTruthy();
-    expect(changeCoachAction).toHaveBeenCalledWith({ isOn: false, name: 'Ada', url: LINK });
+    const sent = { isOn: false, remembers: true, name: 'Ada', url: LINK };
+    expect(changeCoachAction).toHaveBeenCalledWith(sent);
     expect(button(COPY.save).disabled).toBe(false);
+  });
+
+  it('switches off what coaches remember, and nothing else', async () => {
+    show();
+    vi.mocked(changeCoachAction).mockResolvedValue({ kind: 'refused' });
+    fireEvent.click(screen.getByRole('switch', { name: COPY.remembers }));
+    fireEvent.click(button(COPY.save));
+    await screen.findByText(/^Your account may not change this/);
+    const sent = { isOn: true, remembers: false, name: null, url: null };
+    expect(changeCoachAction).toHaveBeenCalledWith(sent);
   });
 
   it.each(['http://coach.example.org', 'javascript:alert(1)', 'coach'])(

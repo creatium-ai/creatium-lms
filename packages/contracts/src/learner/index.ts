@@ -1,4 +1,5 @@
 export * from './context-api.js';
+export * from './coach-memory.js';
 export * from './context-launch.js';
 export * from './context-packet.js';
 export * from './context-policy.js';

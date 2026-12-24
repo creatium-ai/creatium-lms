@@ -17,6 +17,8 @@ import { logger } from './logger.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
+import { startMemoryCleanUp } from './modules/coach-memory/clean-up.js';
+import { coachOrigins } from './modules/coach-memory/origins.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
@@ -109,6 +111,7 @@ const app = createApp({
   launchKey: launchSigning.key,
   launchSigningBroken: launchSigning.broken,
   contextInstallMode: contextInstallMode(process.env),
+  coachOrigins: coachOrigins(process.env, (line) => logger.error(line)),
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
@@ -139,6 +142,7 @@ if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
 void resealAiKeys(db, aiProviders, logTo(logger));
+startMemoryCleanUp(db, logTo(logger));
 
 if (storage && media) {
   void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() =>

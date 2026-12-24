@@ -1,6 +1,6 @@
 'use client';
 
-import type { ContextLaunchResponse } from '@open-lms/contracts';
+import type { ContextLaunchResponse, LaunchResultBody } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import type { LivePlayable } from '../_course/use-course';
@@ -25,7 +25,7 @@ export interface PracticeStageProps {
 
 interface Listening extends Pick<PracticeStageProps, 'kind' | 'launch' | 'origin'> {
   frame: RefObject<HTMLIFrameElement | null>;
-  onFinished: (score?: number) => void;
+  onFinished: (report: LaunchResultBody) => void;
   onBroken: () => void;
 }
 
@@ -38,10 +38,10 @@ function isFrom(frame: HTMLIFrameElement | null, origin: string, event: MessageE
 /** Hands the packet over once the page is ready, and hears when the session is over. */
 function usePracticeMessages(listening: Listening): void {
   const { kind, launch, origin, frame, onFinished, onBroken } = listening;
-  const { signedPacket } = launch;
+  const { signedPacket, context } = launch;
   useEffect(() => {
     const start = (): void => {
-      const message = startMessage(kind, signedPacket);
+      const message = startMessage(kind, signedPacket, context);
       if (message !== null) {
         frame.current?.contentWindow?.postMessage(message, origin);
       }
@@ -51,14 +51,15 @@ function usePracticeMessages(listening: Listening): void {
       if (message?.type === 'ready') {
         start();
       } else if (message?.type === 'finished') {
-        onFinished(message.score);
+        const { score, skills } = message;
+        onFinished({ score, skills });
       } else if (message !== null) {
         onBroken();
       }
     };
     window.addEventListener('message', hear);
     return () => window.removeEventListener('message', hear);
-  }, [kind, signedPacket, origin, frame, onFinished, onBroken]);
+  }, [kind, signedPacket, context, origin, frame, onFinished, onBroken]);
 }
 
 const LINE: Readonly<Record<PracticeResult['saving'], string>> = {

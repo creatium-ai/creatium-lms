@@ -9,8 +9,9 @@ import { registerAiCoachRoutes } from '../ai-coach.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const PICTURE = { contentType: 'image/png', data: PNG.toString('base64') };
-const UNCHANGED = { isOn: true, name: null, url: null, picture: null };
-const COACH = { isOn: true, name: 'Ada', url: 'https://coach.example.org/i/1' };
+const UNCHANGED = { isOn: true, remembers: true, name: null, url: null, picture: null };
+const UNCHANGED_BODY = { isOn: true, remembers: true, name: null, url: null };
+const COACH = { isOn: true, remembers: true, name: 'Ada', url: 'https://coach.example.org/i/1' };
 
 let t: OpenTestDb;
 let org: string;
@@ -65,7 +66,7 @@ describe('the coach of an organisation', () => {
   it('belongs to one organisation', async () => {
     const before = await coachOf(learner);
     expect(await coachOf(otherAdmin)).toEqual(UNCHANGED);
-    await save(otherAdmin, { isOn: true, name: 'Other', url: null });
+    await save(otherAdmin, { ...UNCHANGED_BODY, name: 'Other' });
     expect(await coachOf(learner)).toEqual(before);
   });
 

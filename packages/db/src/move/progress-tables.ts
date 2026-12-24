@@ -17,6 +17,8 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
   {
     table: schema.launchResults,
     moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+    // What a coach knows of a learner. Admins never see it, and a move is an admin's.
+    leaves: columns('coach_note'),
   },
   {
     table: schema.scormAttempts,

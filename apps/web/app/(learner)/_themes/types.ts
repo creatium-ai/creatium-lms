@@ -1,4 +1,4 @@
-import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
+import type { BrandLook, CoachMemory, LearnerThemeId } from '@open-lms/contracts';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
 import type { Brand, Ground } from '../_home/brand';
@@ -80,6 +80,8 @@ export interface SettingsProps {
   connectors: readonly Connector[];
   /** The name of the account the person just came back from connecting. */
   justConnected?: string;
+  /** What coaches remember of the person. Left out where there is nothing to switch. */
+  coachMemory?: CoachMemory;
 }
 
 /**

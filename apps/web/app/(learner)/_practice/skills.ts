@@ -1,0 +1,49 @@
+import { MAX_PRACTICE_SKILLS, type PracticeSkill } from '@open-lms/contracts';
+
+export type Fields = Record<string, unknown>;
+
+const isFields = (value: unknown): value is Fields =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+export const fieldsOf = (value: unknown): Fields => (isFields(value) ? value : {});
+export const isNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/** From 0 to 1, or undefined when it is not a score on a known scale. */
+export const shareOf = (score: unknown, top: unknown): number | undefined =>
+  isNumber(score) && isNumber(top) && top > 0 ? Math.min(1, Math.max(0, score / top)) : undefined;
+
+// The API takes no more than this, and one long line must not cost the learner their result.
+const NAME = 200;
+const IMPROVE = 1000;
+
+const textOf = (value: unknown, most: number): string | undefined =>
+  typeof value === 'string' && value.trim() !== '' ? value.slice(0, most) : undefined;
+
+function skillOf(name: unknown, score: number | undefined, improve?: unknown): PracticeSkill[] {
+  const named = textOf(name, NAME);
+  const said = textOf(improve, IMPROVE);
+  return named === undefined
+    ? []
+    : [{ name: named, score: score ?? null, ...(said !== undefined && { improve: said }) }];
+}
+
+const listOf = (value: unknown): Fields[] =>
+  Array.isArray(value) ? value.filter(isFields).slice(0, MAX_PRACTICE_SKILLS) : [];
+
+/** The objectives of a coach's skill report. */
+export const coachSkills = (report: Fields, top: number): PracticeSkill[] =>
+  listOf(report.objectives).flatMap((one) =>
+    skillOf(one.objective, shareOf(one.lo_confidence_score, top)),
+  );
+
+/** The categories of a roleplay's evaluation, under either name it sends them by. */
+export function roleplaySkills(data: Fields, top: unknown): PracticeSkill[] {
+  const categories = Array.isArray(data.categories)
+    ? data.categories
+    : fieldsOf(data.rubric).categories;
+  return listOf(categories)
+    .filter((one) => one.not_attempted !== true && one.attempted !== false)
+    .flatMap((one) =>
+      skillOf(one.name_localized ?? one.name, shareOf(one.score, top), one.improvement),
+    );
+}

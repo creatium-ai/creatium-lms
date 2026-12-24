@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
 import { RememberEmpty } from '../known-empty';
-import { Connectors } from './parts';
+import { CoachMemory, Connectors } from './parts';
 import ui from './ui.module.css';
 
 /** What a person sets for themselves: their own accounts. */
@@ -14,6 +14,7 @@ export function Settings(own: SettingsProps): JSX.Element {
         <p className={ui.lead}>Connect your work so practice matches your day</p>
       </div>
       <Connectors {...own} />
+      {own.coachMemory ? <CoachMemory current={own.coachMemory} /> : null}
       <RememberEmpty screen="settings" isEmpty={own.connectors.length === 0} />
     </div>
   );

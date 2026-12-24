@@ -72,6 +72,15 @@ function LinkField({ coach, install }: AiCoachFieldsProps): JSX.Element {
   );
 }
 
+const MemorySwitch = ({ coach }: Pick<AiCoachFieldsProps, 'coach'>): JSX.Element => (
+  <Switch
+    label={COPY.remembers}
+    description={COPY.remembersHint}
+    checked={coach.draft.remembers}
+    onChange={(remembers) => coach.set({ remembers })}
+  />
+);
+
 const SaveButton = ({ coach }: Pick<AiCoachFieldsProps, 'coach'>): JSX.Element => (
   <S.Save>
     <Button
@@ -106,6 +115,7 @@ export function AiCoachFields({ coach, install }: AiCoachFieldsProps): JSX.Eleme
             onChange={({ target }) => set({ name: target.value })}
           />
           <LinkField coach={coach} install={install} />
+          <MemorySwitch coach={coach} />
           <SaveButton coach={coach} />
         </S.Fields>
       </SectionCard>

@@ -7,19 +7,23 @@ import { type BrandPictureRow, type NewBrandPicture } from './brand.js';
 import { aiCoaches } from './schema.js';
 import { type Database } from './sign-in.js';
 
-export type AiCoachValues = Pick<typeof aiCoaches.$inferSelect, 'isOn' | 'name' | 'url'>;
+export type AiCoachValues = Pick<
+  typeof aiCoaches.$inferSelect,
+  'isOn' | 'remembers' | 'name' | 'url'
+>;
 export interface AiCoachRow extends AiCoachValues {
   picture: { version: string } | null;
 }
 
 /** One that nobody changed yet. */
-const UNCHANGED: AiCoachRow = { isOn: true, name: null, url: null, picture: null };
+const UNCHANGED: AiCoachRow = { isOn: true, remembers: true, name: null, url: null, picture: null };
 
 /** The organisation's coach, without the bytes of its picture. */
 export async function findAiCoach(db: Database, organisationId: string): Promise<AiCoachRow> {
   const [row] = await db
     .select({
       isOn: aiCoaches.isOn,
+      remembers: aiCoaches.remembers,
       name: aiCoaches.name,
       url: aiCoaches.url,
       version: aiCoaches.pictureVersion,
@@ -62,6 +66,7 @@ async function holdCoach(tx: Transaction, organisationId: string) {
     })
     .returning({
       isOn: aiCoaches.isOn,
+      remembers: aiCoaches.remembers,
       name: aiCoaches.name,
       url: aiCoaches.url,
       pictureVersion: aiCoaches.pictureVersion,
@@ -95,6 +100,7 @@ async function write(
 /** What the audit log calls each of them. */
 const FIELDS = [
   ['isOn', 'coachOn'],
+  ['remembers', 'coachMemory'],
   ['name', 'coachName'],
   ['url', 'coachLink'],
 ] as const;

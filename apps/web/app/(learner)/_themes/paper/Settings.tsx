@@ -1,7 +1,7 @@
 import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
-import { Connectors } from './parts';
+import { CoachMemory, Connectors } from './parts';
 import { Profile } from './Profile';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
@@ -25,7 +25,10 @@ export function Settings(own: SettingsProps): JSX.Element {
       <h1 className={ui.title}>{SETTINGS_TITLE}</h1>
       <div className={styles.columns}>
         <Profile />
-        <Apps {...own} />
+        <div className={styles.stack}>
+          <Apps {...own} />
+          {own.coachMemory ? <CoachMemory current={own.coachMemory} /> : null}
+        </div>
       </div>
     </div>
   );

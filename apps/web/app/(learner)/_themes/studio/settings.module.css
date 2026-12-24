@@ -54,6 +54,23 @@
   rotate: 180deg;
 }
 
+/* What coaches remember, as one more row below the accounts. */
+.memory {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.memory h2 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+}
+
+.memory .actions {
+  flex-flow: row wrap;
+}
+
 .actions {
   display: flex;
   flex: none;

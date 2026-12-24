@@ -351,6 +351,13 @@
       "when": 1798109748343,
       "tag": "0049_course_cover",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798135311375,
+      "tag": "0054_coach_memory",
+      "breakpoints": true
     }
   ]
 }

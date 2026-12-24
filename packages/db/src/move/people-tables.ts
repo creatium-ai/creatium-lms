@@ -24,7 +24,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.aiCoaches,
     moves: columns(
-      'organisation_id is_on name url picture_version picture_type picture_bytes updated_at',
+      `organisation_id is_on remembers name url picture_version picture_type picture_bytes
+       updated_at`,
     ),
   },
   {
@@ -38,8 +39,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
   {
     table: schema.users,
     moves: columns(
-      `id organisation_id email display_name status deactivated_at source source_id scim_user_name
-       scim_name scim_deleted_at created_at updated_at`,
+      `id organisation_id email display_name status coach_memory_off deactivated_at source source_id
+       scim_user_name scim_name scim_deleted_at created_at updated_at`,
     ),
     // The id of an account on the old sign-in server. People get a new account on the new one.
     leaves: columns('external_id'),

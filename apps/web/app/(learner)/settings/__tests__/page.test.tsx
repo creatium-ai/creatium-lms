@@ -5,6 +5,7 @@ import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { listMyConnections } from '../../../_api/connections';
+import { readCoachMemory } from '../../../_api/coach-memory';
 import { loadMe } from '../../../_api/me';
 import SettingsPage from '../page';
 
@@ -14,6 +15,7 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/coach-memory', () => ({ readCoachMemory: vi.fn() }));
 vi.mock('../../../_api/connections', () => ({ listMyConnections: vi.fn() }));
 
 const BROKEN = {
@@ -32,6 +34,7 @@ const answer = (items: Parameters<typeof connection>[0][]) =>
 beforeEach(() => {
   resetNavigation('/settings');
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
+  vi.mocked(readCoachMemory).mockResolvedValue(BROKEN);
 });
 afterEach(cleanup);
 
@@ -64,4 +67,17 @@ it('says why when the accounts cannot be read', async () => {
   await open();
   expect(screen.queryByRole('heading', { name: 'Settings' })).toBeNull();
   expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+});
+
+it('shows what coaches remember only where there is something to switch', async () => {
+  answer([connection()]);
+  const memory = () => screen.queryByRole('region', { name: 'What your coaches remember' });
+  await open();
+  expect(memory()).toBeNull();
+  for (const available of [false, true]) {
+    cleanup();
+    vi.mocked(readCoachMemory).mockResolvedValue({ ok: true, data: { available, isOn: true } });
+    await open();
+    expect(memory() !== null).toBe(available);
+  }
 });

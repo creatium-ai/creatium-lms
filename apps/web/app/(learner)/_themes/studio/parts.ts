@@ -3,6 +3,7 @@
 import * as menu from '../_shared/AccountMenu';
 import * as progress from '../_shared/Analytics';
 import * as progressLoading from '../_shared/AnalyticsLoading';
+import * as memory from '../_shared/CoachMemory';
 import * as coach from '../_shared/CoachTalk';
 import * as connectors from '../_shared/Connectors';
 import * as empty from '../_shared/EmptyCard';
@@ -21,6 +22,7 @@ export const AnalyticsLoading = withLook(LOOK, progressLoading.AnalyticsLoading)
 export const AskCoach = withLook(LOOK, coach.AskCoach);
 export const CoachTalk = withLook(LOOK, coach.CoachTalk);
 export const TalkButton = withLook(LOOK, coach.TalkButton);
+export const CoachMemory = withLook(LOOK, memory.CoachMemory);
 export const Connectors = withLook(LOOK, connectors.Connectors);
 export const EmptyCard = withLook(LOOK, empty.EmptyCard);
 export const NoCourses = withLook(LOOK, empty.NoCourses);

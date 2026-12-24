@@ -36,6 +36,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   coachOn: 'on or off',
+  coachMemory: 'memory of earlier sessions',
   coachName: 'name',
   coachLink: 'link',
   coachPicture: 'picture',

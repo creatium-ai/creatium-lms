@@ -1,5 +1,8 @@
 import { launchCourse, type Database, type LaunchRefusal } from '@open-lms/db';
+import { reasonOf } from '../../errors.js';
 import { type Log } from '../../http/request-context.js';
+import { findCoachContext } from '../coach-memory/context.js';
+import { type CoachOrigins } from '../coach-memory/origins.js';
 import { assembleContextPacket } from './assemble-context-packet.js';
 import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
@@ -11,6 +14,8 @@ export interface ContextLaunchSettings {
   key: LaunchKey;
   /** Usually `contextInstallMode(process.env)`; unset or unknown is `internal-only`. */
   installMode?: string;
+  /** The coaches and roleplays that may know of earlier sessions. Without it, none does. */
+  coachOrigins?: CoachOrigins;
 }
 
 export interface ContextLaunchRequest {
@@ -26,7 +31,14 @@ export type ContextLaunchRefusal = LaunchRefusal | 'internal-only';
 
 /** `signedPacket` is null when no context could be built or signed: the item still opens. */
 export type ContextLaunchResult =
-  | { status: 'issued'; launchId: string; launchUrl: string; signedPacket: string | null }
+  | {
+      status: 'issued';
+      launchId: string;
+      launchUrl: string;
+      signedPacket: string | null;
+      /** What came before, for a coach of the install's own. */
+      context?: string;
+    }
   | { status: 'refused'; reason: ContextLaunchRefusal };
 
 interface Started {
@@ -98,6 +110,26 @@ async function signedContext(
   }
 }
 
+// Memory is an extra: when it fails, the item opens as it does for someone new.
+async function earlierContext(
+  db: Database,
+  { coachOrigins }: ContextLaunchSettings,
+  request: ContextLaunchRequest,
+  started: Started,
+): Promise<string | undefined> {
+  const { audience, kind } = started.target;
+  if (!coachOrigins?.has(audience)) {
+    return undefined;
+  }
+  try {
+    return await findCoachContext(db, request, { courseId: request.courseId, kind });
+  } catch (err) {
+    const error = reasonOf(err);
+    request.log({ level: 'error', msg: 'coach memory failed', ...idsOf(request, started), error });
+    return undefined;
+  }
+}
+
 /**
  * Starts the learner's attempt at a coach or roleplay course and says what opens it: the launch
  * address, and the learner's context packet, signed for that item and for 15 minutes at most.
@@ -128,7 +160,8 @@ export async function issueContextLaunch(
   const { launchId } = launched;
   const started = { launchId, attemptId: launched.attempt.id, target };
   const { signedPacket, blocks } = await signedContext(db, settings, request, started);
+  const context = await earlierContext(db, settings, request, started);
   const about = { ...idsOf(request, started), itemKind: target.kind };
   log({ level: 'info', msg: 'launch issued', ...about, signed: signedPacket !== null, blocks });
-  return { status: 'issued', launchId, launchUrl: target.launchUrl, signedPacket };
+  return { status: 'issued', launchId, launchUrl: target.launchUrl, signedPacket, context };
 }

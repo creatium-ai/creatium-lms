@@ -71,7 +71,10 @@ beforeEach(() => {
   // On, with nothing set: the coach of the install.
   vi.mocked(readAiCoach)
     .mockReset()
-    .mockResolvedValue({ ok: true, data: { isOn: true, name: null, url: null, picture: null } });
+    .mockResolvedValue({
+      ok: true,
+      data: { isOn: true, remembers: true, name: null, url: null, picture: null },
+    });
   vi.mocked(readMySummary).mockReset().mockResolvedValue({ ok: true, data: learningSummary() });
   vi.mocked(readMyProfile).mockReset().mockResolvedValue({ ok: true, data: PROFILE });
   vi.mocked(readMyCourse).mockReset();
