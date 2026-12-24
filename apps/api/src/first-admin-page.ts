@@ -5,6 +5,7 @@ import {
   type Role,
 } from '@open-lms/contracts';
 import { bootstrapFirstAdmin, firstAdminStanding, type Database } from '@open-lms/db';
+import { adminMfaRequired } from './auth/settings.js';
 import { ApiError } from './errors.js';
 import { type Log } from './http/request-context.js';
 import {
@@ -45,7 +46,7 @@ const tooMany = (): ApiError =>
 const personWith = (email: string, ids: { personId: string; organisationId: string }) => ({
   ...ids,
   email,
-  secondStep: secondStepFor([ROLE]),
+  secondStep: secondStepFor([ROLE], adminMfaRequired(process.env)),
 });
 
 /** The sign-in server's own fault is logged where it is asked, so only its answer is given here. */

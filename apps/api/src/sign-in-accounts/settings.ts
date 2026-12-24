@@ -11,6 +11,8 @@ export interface AccountSettings {
   clientSecret: string;
   /** The realm role that makes the sign-in server ask for a one-time code. */
   adminRole: string;
+  /** Only installs that also enable email delivery and invite codes in Keycloak. */
+  inviteEmailCode?: boolean;
 }
 
 /** `missing` names settings and never holds a value. Empty when none was given at all. */
@@ -73,6 +75,15 @@ export function accountSettings(env: Env): AccountsRead {
   const adminRole = given(env, ADMIN_ROLE) ?? USUAL_ADMIN_ROLE;
   return {
     on: true,
-    settings: { baseUrl: baseUrlOf(baseUrl), realm, clientId, clientSecret, adminRole },
+    settings: {
+      baseUrl: baseUrlOf(baseUrl),
+      realm,
+      clientId,
+      clientSecret,
+      adminRole,
+      ...(env.LMS_EMAIL_CODE === 'true' && env.LMS_INVITE_EMAIL_CODE === 'true'
+        ? { inviteEmailCode: true }
+        : {}),
+    },
   };
 }

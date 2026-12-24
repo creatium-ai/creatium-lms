@@ -1,6 +1,6 @@
 import { type InviteAccount } from '@open-lms/contracts';
 import { type OpenInvite } from '@open-lms/db';
-import { type FirstPassword } from './accounts.js';
+import { type FirstPassword, type InvitedPerson } from './accounts.js';
 import { ensureAccountWithin, type AccountStep } from './account-step.js';
 import { withDeadline } from '../mail/deadline.js';
 import { type Shared } from './shared-work.js';
@@ -18,16 +18,17 @@ export interface StateDeps extends AccountStep {
 
 /** One opening of a link: whose account, and when the page stops waiting for it. */
 interface Opening {
+  person: InvitedPerson;
   first: FirstPassword;
   found: OpenInvite;
   until: number;
 }
 
 const stateBy = <T>(
-  { first, found, until }: Opening,
+  { first, person, until }: Opening,
   onLate: () => T,
 ): Promise<InviteAccount | T> =>
-  withDeadline<InviteAccount | T>(first.stateOf(personOf(found)), until - Date.now(), onLate);
+  withDeadline<InviteAccount | T>(first.stateOf(person), until - Date.now(), onLate);
 
 /**
  * An invite that went out while the sign-in server was down, slow or busy left a link and no
@@ -38,7 +39,7 @@ async function finish(deps: StateDeps, opening: Opening): Promise<InviteAccount>
   const { found, until } = opening;
   const { personId, inviteId } = found;
   const ms = until - Date.now();
-  if (!(await ensureAccountWithin(deps, { person: personOf(found), inviteId, ms }))) {
+  if (!(await ensureAccountWithin(deps, { person: opening.person, inviteId, ms }))) {
     return 'none';
   }
   deps.log({ level: 'info', msg: 'invite account made on open', personId, inviteId });
@@ -73,7 +74,16 @@ export async function accountOf(deps: StateDeps, found: OpenInvite): Promise<Inv
     return 'none';
   }
   try {
-    return await readOrMade(deps, { first, found, until: Date.now() + deps.making.withinMs });
+    const until = Date.now() + deps.making.withinMs;
+    const person = await withDeadline<InvitedPerson | undefined>(
+      personOf(found),
+      deps.making.withinMs,
+      () => undefined,
+    );
+    if (!person) {
+      return 'none';
+    }
+    return await readOrMade(deps, { first, found, person, until });
   } catch {
     const { personId, inviteId } = found;
     deps.log({ level: 'warn', msg: 'invite account check failed', personId, inviteId });

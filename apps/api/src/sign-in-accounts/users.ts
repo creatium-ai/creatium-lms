@@ -7,6 +7,7 @@ export interface Account {
   id: string;
   /** Kept by a directory the server reads from: its password is not the server's to set. */
   directory: boolean;
+  verifiedLocalCandidate?: true;
 }
 
 /** `rule` is the server's own sentence about its password rules, when it gave one. */
@@ -37,7 +38,14 @@ function toAccount(found: Json): Account {
   if (typeof id !== 'string' || id === '') {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  return { id, directory: typeof federationLink === 'string' && federationLink !== '' };
+  const directory = typeof federationLink === 'string' && federationLink !== '';
+  const verified =
+    !directory &&
+    found.enabled === true &&
+    found.emailVerified === true &&
+    typeof found.email === 'string' &&
+    sameAddress(found.username, found.email);
+  return { id, directory, ...(verified ? { verifiedLocalCandidate: true } : {}) };
 }
 
 /**
@@ -78,13 +86,20 @@ export async function accountById(call: AdminCall, id: string): Promise<Account>
 export async function createAccount(
   call: AdminCall,
   { email, name }: Pick<InvitedPerson, 'email' | 'name'>,
+  invite?: {
+    profile: { firstName: string | undefined; lastName: string | undefined };
+    afterCreate(location: string): Promise<void>;
+  },
 ): Promise<'created' | 'exists'> {
   const known = name
     ? { firstName: name.first, lastName: name.last }
-    : { requiredActions: ['UPDATE_PROFILE'] };
+    : { ...invite?.profile, requiredActions: ['UPDATE_PROFILE'] };
   const body = { username: email, email, emailVerified: true, enabled: true, ...known };
-  const { status } = await call({ method: 'POST', path: '/users', body });
+  const { status, location } = await call({ method: 'POST', path: '/users', body });
   if (status === 201) {
+    if (location) {
+      await invite?.afterCreate(location);
+    }
     return 'created';
   }
   if (status === 409) {
@@ -101,11 +116,11 @@ export async function hasWayIn(call: AdminCall, account: Account): Promise<boole
   if (account.directory) {
     return true;
   }
-  const credentials = await listFrom(call, `${userPath(account.id)}/credentials`, 'credentials');
-  if (credentials.length > 0) {
-    return true;
-  }
-  return isLinked(call, account);
+  return (await hasCredential(call, account)) || isLinked(call, account);
+}
+
+export async function hasCredential(call: AdminCall, { id }: Account): Promise<boolean> {
+  return (await listFrom(call, `${userPath(id)}/credentials`, 'credentials')).length > 0;
 }
 
 /** Whether someone else's sign-in, such as a school's, can sign this account in. */

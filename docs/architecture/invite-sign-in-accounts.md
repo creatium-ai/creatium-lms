@@ -7,7 +7,21 @@ On the bundled sign-in server (Keycloak) someone with server access then has to 
 `scripts/first-admin.sh person@example.org` for them. With this feature, sending an invite also
 makes the account, and the person chooses their first password through their invite link.
 
-## The flow
+## Email-code invites
+
+When the account is ready and the sign-in server offers email codes, opening the link shows
+the sign-in form for the invite's portal. The address is already filled in. Sending a code
+requires a click, so an email scanner opening the link does not request one. Both the email
+form and alternate providers return to the portal. The invite URL stays out of return paths.
+Invite acceptance still requires sign-in with the invited address.
+
+For a new local account eligible for invite codes, use the letters in the email name before
+a plus tag as a default profile. For example, `alex.rivera+school@example.org` gives Alex
+Rivera. Leave missing names blank. After the email code, Keycloak asks the person to confirm
+their name once. The learner keeps the glass sign-in layout and the admin keeps the admin layout. Never overwrite an existing profile or use a name to grant access.
+First-admin setup and required second steps keep their existing rules.
+
+## The password flow
 
 ```mermaid
 sequenceDiagram
@@ -148,7 +162,9 @@ address stops the start, naming the setting and not its value. Compose passes th
   gives the account `lms-admin`, and never makes an account or removes the role. An account with
   an outside sign-in linked to it is left alone: whoever controls that sign-in could set up the
   device, so a person [checks it first](../sign-in-saml.md#two-step-sign-in-after-saml). The answer's
-  `signInCode` says how it stands: `asked`, `check_device`, `no_account` or `unconfirmed`. A role held
+  `signInCode` says how it stands. For an account with `lms-email-invite` and no credentials,
+  `needs_password` leaves the realm role unchanged until an operator sets a temporary password
+  and assigns the realm role. Other outcomes are `asked`, `check_device`, `no_account` or `unconfirmed`. A role held
   over one team is never one of these, and makes no call.
 - **With mail off** whoever invited holds the link and could set the first password: the same
   trust as handing over a temporary password by hand.

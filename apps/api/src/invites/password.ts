@@ -1,6 +1,7 @@
 import { type InvitePasswordResponse } from '@open-lms/contracts';
 import { type OpenInvite } from '@open-lms/db';
 import { ApiError } from '../errors.js';
+import { invitePolicy } from '../auth/sign-in-policy.js';
 import { type Log } from '../http/request-context.js';
 import { type AtOnce } from '../scorm/content/at-once.js';
 import {
@@ -14,12 +15,19 @@ import { type AttemptCap } from './attempts.js';
 import { liveInviteOf, type LinkDeps } from './held.js';
 import { noPasswordHere, passwordRefused, signInServerDown, tooManyTries } from './refusals.js';
 
-export const personOf = (found: OpenInvite): InvitedPerson => ({
-  personId: found.personId,
-  organisationId: found.organisationId,
-  email: found.email,
-  secondStep: secondStepFor(found.roles.map(({ role }) => role)),
-});
+export async function personOf(found: OpenInvite): Promise<InvitedPerson> {
+  const { adminMfa, methods } = await invitePolicy(found.organisationId);
+  return {
+    personId: found.personId,
+    organisationId: found.organisationId,
+    email: found.email,
+    ...(methods ? { methods } : {}),
+    secondStep: secondStepFor(
+      found.roles.map(({ role }) => role),
+      adminMfa,
+    ),
+  };
+}
 
 export interface AccountDeps {
   accounts: SignInAccounts;
@@ -49,7 +57,9 @@ async function ask(
   password: string,
 ): Promise<PasswordChosen> {
   try {
-    return await guard.oneAtATime(found.inviteId, () => first.choose(personOf(found), password));
+    return await guard.oneAtATime(found.inviteId, async () =>
+      first.choose(await personOf(found), password),
+    );
   } catch (err) {
     throw err instanceof ApiError ? err : signInServerDown();
   }

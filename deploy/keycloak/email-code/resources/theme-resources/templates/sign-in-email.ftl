@@ -6,18 +6,29 @@
 <#if section = "header">
   ${msg("loginAccountTitle")}
 <#elseif section = "form">
+  <#include "portal-style.ftl">
+  <#if showCode>
   <form id="lms-email-code" class="${properties.kcFormClass!}" action="${url.loginAction}" method="post" novalidate="novalidate">
     <@field.input name="email" label=msg("emailCodeAsk") autocomplete="email" autofocus=true />
     <@buttons.actionGroup>
       <@buttons.button name="sendCode" id="lms-send-code" label="emailCodeSend" />
     </@buttons.actionGroup>
   </form>
-  <form id="lms-code-password" action="${url.loginAction}" method="post">
-    <@buttons.button name="usePassword" id="lms-use-password" label="emailCodeUsePassword" type="link" />
-  </form>
+  <#else>
+    <div id="lms-broker-only">
+      <#if !(social.providers?? && social.providers?has_content)>
+        <p role="alert">${msg("emailCodeUnavailable")}</p>
+      </#if>
+    </div>
+  </#if>
 <#elseif section = "socialProviders">
   <#if social.providers?? && social.providers?has_content>
     <@identityProviders.show social=social />
+  </#if>
+  <#if showPassword>
+  <form id="lms-code-password" action="${url.loginAction}" method="post">
+    <@buttons.button name="usePassword" id="lms-use-password" label="emailCodeUsePassword" type="link" />
+  </form>
   </#if>
 </#if>
 </@layout.registrationLayout>

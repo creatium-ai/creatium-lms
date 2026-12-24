@@ -47,7 +47,7 @@ describe('the page sign-in comes back to after the one-time code step', () => {
   it('asks a person who is signed out by now to sign in', async () => {
     answer({ kind: 'signed_out' });
     renderInTheme(await TwoStepReturnPage());
-    expect(heading()).toContain('Run interactive learning that sticks');
+    expect(heading()).toContain('Admin sign-in');
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   });
 

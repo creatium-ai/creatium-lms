@@ -1,0 +1,194 @@
+/* Loaded only for the learner email and code challenges. Mirror Studio's glass panel. */
+.login-pf body {
+  --lms-ink: #fff;
+  --lms-ink-soft: rgb(255 255 255 / 92%);
+  --lms-line: rgb(255 255 255 / 14%);
+  --lms-line-input: rgb(255 255 255 / 60%);
+  --lms-danger: #ffc6bb;
+  --digit-ink: var(--lms-ink);
+  --digit-line: rgb(255 255 255 / 82%);
+  --digit-bg: rgb(255 255 255 / 6%);
+  --slot-gap: clamp(6px, 1vw, 10px);
+  background: #1a1817;
+}
+.login-pf body::before {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  background:
+    linear-gradient(rgb(0 0 0 / 22%), transparent 40%),
+    url('room.webp') center / cover no-repeat;
+}
+.login-pf body::after {
+  content: none;
+}
+.pf-v5-c-login {
+  display: block;
+  padding: 16px;
+}
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(48px, 1fr) auto minmax(48px, 1fr);
+  grid-template-areas: 'header' 'main' '.';
+  gap: 20px;
+  min-height: calc(100dvh - 32px);
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+#kc-header.pf-v5-c-login__header {
+  grid-area: header;
+  align-self: start;
+  padding-top: 16px;
+}
+#kc-header-wrapper {
+  color: var(--lms-ink) !important;
+  text-align: center;
+  text-shadow: 0 1px 6px #1a1817;
+}
+#kc-header-wrapper b {
+  position: static;
+}
+#kc-header-wrapper img {
+  max-width: min(160px, 60vw);
+  height: 30px;
+  filter: drop-shadow(0 1px 4px #1a1817);
+}
+#kc-header-wrapper p {
+  display: none;
+}
+#kc-header-wrapper b:has(img) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+#kc-header-wrapper:has(img) small {
+  display: inline;
+  margin: 0;
+  color: inherit;
+  font-size: 16px;
+  font-weight: 500;
+}
+#lms-email-code {
+  gap: 20px;
+}
+.pf-v5-c-login__main {
+  grid-area: main;
+  justify-self: center;
+  width: 100%;
+  max-width: 440px;
+  padding: 24px 20px;
+  background: rgb(12 12 13 / 62%);
+  text-shadow: 0 1px 5px #0005;
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--lms-line);
+  border-radius: 24px;
+  color: var(--lms-ink);
+}
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  padding: 0;
+}
+#kc-page-title {
+  font-size: clamp(28px, 5vw, 36px);
+  font-weight: 400;
+  line-height: 1.15;
+  text-align: center;
+  color: inherit;
+  margin-bottom: 0;
+}
+#lms-code-sent {
+  color: var(--lms-ink-soft);
+  text-align: center;
+  margin: 18px 0 26px;
+  line-height: 1.5;
+  font-size: 16px;
+}
+.lms-digits span {
+  border: 1px solid var(--digit-line);
+  box-shadow: none;
+  transition:
+    background-color 120ms,
+    border-color 120ms,
+    box-shadow 120ms;
+}
+.lms-code-field:focus-within .current {
+  border-color: var(--lms-ink);
+  background: rgb(255 255 255 / 14%);
+  box-shadow:
+    inset 0 0 0 1px var(--lms-ink),
+    0 0 9px #ffffff24;
+}
+.lms-code-field:has([aria-invalid='true']):focus-within .current {
+  box-shadow:
+    inset 0 0 0 1px var(--lms-danger),
+    0 0 9px #ffad922e;
+}
+form#lms-code-more {
+  margin-top: 36px;
+}
+#lms-code-form:has([aria-invalid='true']) + form#lms-code-more {
+  margin-top: 12px;
+}
+#lms-code-more button:focus-visible {
+  outline: 2px solid var(--lms-ink);
+  outline-offset: 2px;
+}
+#lms-code-more #lms-change-email {
+  width: 100%;
+  border-color: rgb(255 255 255 / 73%);
+  background: var(--digit-bg);
+}
+#lms-code-more #lms-change-email:hover {
+  background: rgb(255 255 255 / 20%);
+}
+#lms-code-more #lms-change-email:active {
+  background: rgb(255 255 255 / 28%);
+  box-shadow: none;
+}
+@media (min-width: 761px) {
+  .pf-v5-c-login__main {
+    background: rgb(10 8 7 / 56%);
+  }
+}
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent;
+}
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--lms-ink);
+  box-shadow: 0 0 0 1px var(--lms-ink);
+}
+.pf-v5-c-form__label-text,
+.pf-v5-c-button.pf-m-link {
+  color: var(--lms-ink);
+}
+.pf-v5-c-button.pf-m-primary {
+  background: var(--lms-line);
+  border: 1px solid var(--lms-line-input);
+  box-shadow: none;
+  min-height: 50px;
+}
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--digit-bg);
+}
+.pf-v5-c-button.pf-m-link:hover {
+  text-decoration: underline;
+}
+:is(a, button):focus-visible {
+  outline-color: var(--lms-ink);
+}
+:is(#lms-code-more, #lms-code-password) {
+  justify-content: center;
+}
+.pf-v5-c-alert .pf-v5-c-alert__title {
+  color: #1a1d1c;
+}
+@media (min-width: 761px) {
+  .pf-v5-c-login {
+    padding-inline: clamp(48px, 8vw, 100px);
+  }
+  .pf-v5-c-login__main {
+    justify-self: end;
+    padding: 32px;
+    border-radius: 32px;
+  }
+}

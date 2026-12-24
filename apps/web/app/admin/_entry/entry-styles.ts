@@ -31,9 +31,8 @@ export const Page = styled('main')(({ theme: { maker } }) => {
       height: 340,
     },
     '&::before': { background: `url(${PHOTO}) 58% 30% / cover no-repeat` },
-    '&::after': {
-      background: `linear-gradient(180deg, ${veil(55)}, ${veil(0)} 34%, ${veil(75)} 76%, ${page})`,
-    },
+    '&[data-admin-login]::before': { content: 'none' },
+    [PHONE]: adminPhone(page, veil),
     [WIDE]: {
       alignItems: 'center',
       justifyContent: 'flex-start',
@@ -47,11 +46,30 @@ export const Page = styled('main')(({ theme: { maker } }) => {
   };
 });
 
+function adminPhone(page: string, veil: (percent: number) => string) {
+  return {
+    '&::after': {
+      background: `linear-gradient(180deg, ${veil(55)}, ${veil(0)} 34%, ${veil(75)} 76%, ${page})`,
+    },
+    '&[data-admin-login]': {
+      alignItems: 'center',
+      paddingTop: 'clamp(200px, 30dvh, 280px)',
+      '&::after': {
+        background: `radial-gradient(ellipse 340px 120px at 48px 20px, ${page}, ${veil(92)} 50%, ${veil(0)}), linear-gradient(180deg, ${veil(0)} 34%, ${veil(75)} 72%, ${page})`,
+      },
+    },
+  } as const;
+}
+
 export const OnWide = styled('span')({ [PHONE]: { display: 'none' } });
 
 export const OnPhone = styled('span')({ display: 'none', [PHONE]: { display: 'inline' } });
 
-export const Column = styled('div')({ width: '100%', maxWidth: 440 });
+export const Column = styled('div')({
+  width: '100%',
+  maxWidth: 440,
+  '[data-admin-login] &': { maxWidth: 400, overflowWrap: 'anywhere' },
+});
 
 export const Logo = styled('div')(({ theme: { maker } }) => ({
   position: 'absolute',
@@ -65,6 +83,12 @@ export const Logo = styled('div')(({ theme: { maker } }) => ({
   display: 'flex',
   gap: 8,
   '& img': { display: 'block', height: 28, maxWidth: 220, objectFit: 'contain' },
+  '[data-admin-login] &': {
+    marginBottom: 24,
+    maxWidth: 'calc(100% - 40px)',
+    alignItems: 'center',
+    '& img': { minWidth: 0, objectPosition: 'left center' },
+  },
   [WIDE]: { position: 'static' },
 }));
 
@@ -75,6 +99,7 @@ export const Product = styled('span')(({ theme: { maker } }) => ({
   letterSpacing: '0.01em',
   color: maker.scale.gold['600'],
   [PHONE]: { display: 'none' },
+  '[data-admin-login] &': { display: 'block', fontSize: 16, fontWeight: 600 },
 }));
 
 export const Title = styled('h1')(({ theme }) => ({
@@ -95,26 +120,41 @@ export const Lead = styled('p')(({ theme: { maker } }) => ({
   [PHONE]: { display: 'none' },
 }));
 
-export const Card = styled('section')(({ theme: { maker } }) => ({
-  display: 'grid',
-  gap: 16,
-  '& form': { display: 'grid', gap: 16 },
-  '& input': { fontSize: 16 },
-  '& h2, & p': { margin: 0 },
-  '& h2': { fontSize: 20, lineHeight: 1.3, fontWeight: 500 },
-  '& p': { fontSize: 14, lineHeight: 1.45, color: maker.text.secondary },
-  // On a phone there is no card, only bigger controls straight on the page.
-  [PHONE]: { '& button': { height: 52, paddingInline: 12, borderRadius: 14, fontSize: 16 } },
-  [WIDE]: {
+export const LoginTitle = styled('h1')(({ theme }) => ({
+  ...theme.typography.sectionTitle,
+  color: theme.maker.text.primary,
+  margin: 0,
+}));
+
+export const Card = styled('section')(({ theme: { maker } }) => {
+  const frosted = {
     maxWidth: 400,
     padding: 24,
-    boxSizing: 'border-box',
+    boxSizing: 'border-box' as const,
     borderRadius: 16,
     border: `1px solid ${maker.border.default}`,
     background: maker.surface.cardFrost,
     backdropFilter: 'blur(24px)',
-  },
-}));
+  };
+  return {
+    display: 'grid',
+    gap: 16,
+    '& form': { display: 'grid', gap: 16 },
+    '& input': { fontSize: 16 },
+    '& h2, & p': { margin: 0 },
+    '& h2': { fontSize: 20, lineHeight: 1.3, fontWeight: 500 },
+    '& p': { fontSize: 14, lineHeight: 1.45, color: maker.text.secondary },
+    // Sign-up and learner keep their existing flat phone layout.
+    [PHONE]: { '& button': { height: 52, paddingInline: 12, borderRadius: 14, fontSize: 16 } },
+    [WIDE]: frosted,
+    '[data-admin-login] &': {
+      ...frosted,
+      boxShadow: maker.shadows.overlay,
+      gridTemplateColumns: 'minmax(0,1fr)',
+      '& form[method="post"]': { gap: 20 },
+    },
+  };
+});
 
 export const Or = styled('div')(({ theme: { maker } }) => ({
   display: 'flex',

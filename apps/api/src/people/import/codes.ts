@@ -1,18 +1,18 @@
 import {
   IMPORT_LIMITS,
   needsCode,
-  type ImportCodeLeft,
+  ImportCodeLeft,
   type ImportSignInCode,
   type Role,
   type SignInCode,
 } from '@open-lms/contracts';
 import { signInIdOf, type AddedPerson, type Database } from '@open-lms/db';
-import { adminMfaRequired } from '../../auth/settings.js';
+import { effectiveAdminMfa } from '../../auth/sign-in-policy.js';
 import { type Log } from '../../http/request-context.js';
 import { leftByHand, signInCodeFor, type CodeSetup } from '../sign-in-code.js';
 
 const AT_ONCE = 5;
-const BY_HAND: ImportCodeLeft['state'][] = ['check_device', 'unconfirmed'];
+const BY_HAND = ImportCodeLeft.shape.state.options;
 
 export interface ImportDeps {
   db: Database;
@@ -38,7 +38,7 @@ async function stateOf(
     return 'unconfirmed';
   }
   const signInId = () => signInIdOf(db, organisationId, personId);
-  const given = { personId, email, role, signInId };
+  const given = { personId, email, role, signInId, adminMfa: true };
   const code = await signInCodeFor({ ...setup, accountTimeoutMs: ms }, log, given);
   return code?.state ?? 'unconfirmed';
 }
@@ -69,7 +69,7 @@ export async function codesForImport(
   added: readonly AddedPerson[],
 ): Promise<ImportSignInCode | undefined> {
   const { accounts, accountTimeoutMs, accountBatchTimeoutMs } = deps.setup;
-  if (!accounts.codeLater || !adminMfaRequired(process.env)) {
+  if (!accounts.codeLater || !(await effectiveAdminMfa(organisationId))) {
     return undefined;
   }
   const holders = added.filter(holdsCodeRole);

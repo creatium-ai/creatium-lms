@@ -6,8 +6,8 @@ const LAYOUT_COOKIE = 'lms_shell_layout';
 /** Matched by shape: the time of day, then a first name when it is known, never an email. */
 export const HOME_HEADING = /^Good (morning|afternoon|evening)(, [^\s@]+)?$/;
 
-/** The admin's sign-in page. A phone has a shorter heading; sign-up keeps the first one. */
-export const ADMIN_SIGN_IN = /^(Run interactive learning that sticks|Sign in to keep learning)$/;
+/** The admin's sign-in heading is the same on desktop and mobile. */
+export const ADMIN_SIGN_IN = /^Admin sign-in$/;
 
 /** Page object for the admin shell: its rail, settings tabs and phone drawer, by role and name. */
 export class AdminShellPage {

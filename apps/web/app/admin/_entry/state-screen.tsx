@@ -1,5 +1,5 @@
 import 'server-only';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { brandOf, logoOnLight } from '../../(learner)/_home/brand';
 import { firstAdminState } from '../../_api/first-admin';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
@@ -9,15 +9,16 @@ import { FirstAdmin } from '../_first-admin/FirstAdmin';
 import type { AdminState } from '../_guard/decide';
 import { StateScreen } from '../_ui/StateCard';
 import type { EntryBrand } from './BrandName';
-import { SignIn } from './SignIn';
+import { SignIn, type SignInProps } from './SignIn';
 import { signInWords } from './sign-in-words';
 
-export function entryBrand(): EntryBrand {
-  return { name: brandOf().logo, picture: logoOnLight() };
+export function entryBrand(learner = false): EntryBrand {
+  const { logo, picture } = brandOf();
+  return { name: logo, picture: learner ? picture : logoOnLight() };
 }
 
 /** On a new install nobody can sign in yet, so its first visitor creates the admin's account. */
-export async function firstAdminScreen(): Promise<ReactNode> {
+export async function firstAdminScreen(): Promise<JSX.Element | null> {
   const state = await firstAdminState();
   return state === 'done' ? null : (
     <FirstAdmin
@@ -30,19 +31,24 @@ export async function firstAdminScreen(): Promise<ReactNode> {
 }
 
 /** The page a signed-out person gets in place of any other: the learner's, or the admin's. */
-export async function signInPage(learner: boolean): Promise<ReactNode> {
+export async function signInPage(
+  learner: boolean,
+  invite?: SignInProps['invite'],
+  options?: ReturnType<typeof keptSignInWays>,
+): Promise<JSX.Element> {
   const first = await firstAdminScreen();
   if (first !== null) {
     return first;
   }
   // Not awaited: a slow sign-in server must not hold up the page.
-  const ways = keptSignInWays();
+  const ways = options ?? keptSignInWays();
   return (
     <SignIn
-      brand={entryBrand()}
+      brand={entryBrand(learner)}
       path={SIGN_IN_PATH}
       learner={learner}
       own={signInWords()}
+      invite={invite}
       ways={ways}
     />
   );

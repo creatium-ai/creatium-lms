@@ -135,6 +135,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
+  'sign_in.settings_updated': [
+    'organisation',
+    { changed: ['password', 'emailCode', 'google', 'sso', 'adminMfa'] },
+  ],
   'mcp.settings_updated': ['organisation', { changed: ['enabled', 'chatgpt', 'claude'] }],
   'context_policy.updated': [
     'course',
@@ -354,6 +358,11 @@ describe('the details of a record', () => {
       'organisation',
       ['enabled', 'chatgpt', 'claude'],
       'access for the organization, ChatGPT, Claude',
+    ],
+    [
+      'organisation',
+      ['password', 'emailCode', 'google', 'sso', 'adminMfa'],
+      'password, email code, Google, company SSO, admin authenticator',
     ],
     ['person', ['invite'], 'invitation'],
   ])('says what changed about a %s in its own words', (type, changed, said) => {

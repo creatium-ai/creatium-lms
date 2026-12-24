@@ -1,0 +1,352 @@
+#lms-code-form .pf-v5-c-form-control:has(.lms-code-field) {
+  display: block;
+  height: auto;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#lms-code-form .pf-v5-c-form-control:has(.lms-code-field)::before,
+#lms-code-form .pf-v5-c-form-control:has(.lms-code-field)::after,
+#lms-code-form .pf-v5-c-form-control:has(.lms-code-field) .pf-v5-c-form-control__utilities,
+#lms-code-form:has(.lms-code-field) #kc-login {
+  display: none;
+}
+#lms-code-form:has(.lms-code-field) .pf-v5-c-form__helper-text {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.lms-code-field {
+  display: block;
+  position: relative;
+}
+#lms-code-form .lms-code-field #code {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: text;
+}
+.lms-digits {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--slot-gap, 8px);
+  pointer-events: none;
+}
+.lms-digits span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px solid var(--lms-line-input);
+  box-shadow:
+    inset 2px 2px 5px #392c1317,
+    inset -3px -3px 6px #fdfbf7;
+  color: var(--digit-ink, var(--lms-ink, CanvasText));
+  background: var(--digit-bg, #fbf8f1);
+  border-radius: 10px;
+  font-size: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.lms-code-field:focus-within .current {
+  border-color: var(--lms-teal);
+  box-shadow:
+    inset 0 0 0 1px var(--lms-teal),
+    0 0 0 3px #c9d4d6,
+    inset 2px 2px 5px #392c1317;
+}
+.lms-code-field:focus-within .current:empty::after {
+  content: '';
+  width: 2px;
+  height: 1em;
+  background: currentColor;
+}
+.lms-code-field:has([aria-invalid='true']) .lms-digits span {
+  border-color: var(--lms-danger);
+}
+@media (forced-colors: active) {
+  .lms-code-field:focus-within .current {
+    outline: 2px solid Highlight;
+  }
+}
+#lms-code-form[aria-busy] .lms-digits {
+  cursor: progress;
+}
+form#lms-code-more {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px 4px;
+  margin-top: 14px;
+  color: var(--lms-ink-soft);
+  font-size: clamp(11px, 3.1vw, 13px);
+  font-variant-numeric: tabular-nums;
+}
+#lms-code-more button {
+  background: transparent;
+  color: var(--lms-ink);
+  border: 0;
+  padding: 0;
+  min-height: 24px;
+  font: inherit;
+  cursor: pointer;
+}
+#lms-code-more #lms-resend:disabled {
+  color: inherit;
+  cursor: default;
+  opacity: 1;
+}
+#lms-resend:enabled:hover {
+  text-decoration: underline;
+}
+#lms-code-more #lms-change-email {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border-radius: 12px;
+  border: 1px solid var(--lms-line-input);
+  background: #fdfbf7;
+  height: 48px;
+  font-size: 15px;
+  font-weight: 550;
+}
+#lms-change-email span {
+  font-size: 22px;
+  line-height: 1;
+}
+#lms-code-more #lms-change-email:hover {
+  background: #f7f2ea;
+  border-color: var(--lms-ink-soft);
+}
+#lms-code-more button:focus-visible {
+  outline: 2px solid var(--lms-ink);
+  outline-offset: 3px;
+}
+/* Maker secondary button paints, quick timing and focus ring on the admin theme. */
+:root:not(:has(link[href*='/learner/'])) #lms-code-more #lms-change-email {
+  color: var(--lms-ink);
+  border-color: #8f8672;
+  background: #fff linear-gradient(180deg, #fff 0%, #f8f3ea 100%);
+  box-shadow: none;
+  transition:
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1),
+    color 150ms cubic-bezier(0.2, 0, 0, 1);
+  &:hover {
+    background-image: linear-gradient(180deg, #fff 0%, #fcf9f3 100%);
+  }
+  &:active {
+    background-image: linear-gradient(180deg, #ece3d2 0%, #f4eee4 100%);
+    box-shadow: inset 0 2px 4px rgba(126, 95, 44, 0.22);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lms-teal, #10515a);
+    outline-offset: 2px;
+  }
+}
+#lms-code-form:has(.lms-code-field) .pf-v5-c-form__group-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#lms-code-form:has(.lms-code-field) {
+  gap: 0;
+}
+#lms-code-sent {
+  margin-bottom: 16px;
+}
+@media (max-width: 859.95px) {
+  body:not(:has(link[href*='/learner/']))
+    .pf-v5-c-login:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login) {
+    align-items: flex-start;
+    padding-top: clamp(172px, 26dvh, 240px);
+  }
+  body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+      :has(link[href*='/learner/'])
+    )
+    .pf-v5-c-login__main {
+    padding: clamp(18px, 5vw, 24px);
+    border: 1px solid var(--lms-line);
+    background: rgb(250 247 242 / 90%);
+    box-shadow: 0 10px 38px #392c1313;
+  }
+  body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+      :has(link[href*='/learner/'])
+    )
+    .pf-v5-c-login__container {
+    max-width: 400px;
+  }
+}
+#lms-code-form:has(.lms-code-field) .pf-v5-c-form__group:has(#kc-login) {
+  display: none;
+}
+
+/* Keep these Maker overrides off the learner and credential update screens. */
+body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+    :has(link[href*='/learner/'])
+  ) {
+  .pf-v5-c-login__main {
+    background: rgb(255 253 249 / 97%);
+  }
+  #kc-page-title {
+    font-size: 22px;
+    font-weight: 600;
+  }
+  #kc-header-wrapper b:has(img) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #kc-header-wrapper img {
+    max-width: min(164px, 52vw);
+  }
+  #kc-header-wrapper:has(img) small {
+    display: inline;
+    margin: 0;
+    color: var(--lms-ink-soft);
+    font-size: 16px;
+    font-weight: 600;
+  }
+  #lms-email-code {
+    gap: 20px;
+  }
+}
+/* PatternFly adds a utility padding and compensating button margins. */
+#lms-email-code .pf-v5-c-form__actions {
+  padding-top: 0 !important;
+  margin: 0;
+}
+#lms-email-code #lms-send-code {
+  margin: 0;
+}
+
+/* The code step keeps the entry photo and leaves room for errors on small screens. */
+.login-pf body:has(> .adminReel)::before {
+  display: none;
+}
+.login-pf
+  body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+    :has(link[href*='/learner/'])
+  )::before {
+  background: url('../img/admin-entry.webp') 70% center / cover no-repeat;
+}
+body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login) #kc-header-wrapper p {
+  display: none;
+}
+@media (max-width: 859.95px) {
+  .login-pf body:has(> .adminReel)::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    height: 340px;
+    background:
+      radial-gradient(ellipse 340px 120px at 48px 20px, #fcf6ec, #fcf6eceb 50%, transparent),
+      linear-gradient(transparent 34%, #fcf6ecbf 72%, #fcf6ec);
+  }
+  .login-pf
+    body:has(#lms-code-form, #lms-email-code, #lms-broker-only, #kc-form-login):not(
+      :has(link[href*='/learner/'])
+    )::before {
+    background:
+      radial-gradient(ellipse 55% 36% at 10% 6%, #fcf6ec 25%, transparent),
+      linear-gradient(transparent 38%, #fcf6ec 95%),
+      url('../img/admin-entry.webp') 65% center / cover no-repeat;
+    height: 255px;
+  }
+}
+
+/* Override the spacing and alignment utilities on Keycloak's native provider links. */
+#lms-code-password {
+  justify-content: center;
+}
+#lms-code-password button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+body:has(#lms-broker-only) div:has(+ #kc-social-providers) {
+  display: none;
+}
+#kc-social-providers ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0 !important;
+}
+#kc-social-providers li {
+  margin: 0;
+  padding: 0 !important;
+}
+#kc-social-providers a span {
+  margin: 0 !important;
+}
+#kc-social-providers a {
+  display: flex;
+  justify-content: center !important;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  height: 100%;
+  padding: 10px;
+  border: 1px solid var(--lms-line-input);
+  border-radius: 10px;
+  color: var(--lms-ink);
+  background: transparent;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 450;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+#kc-social-providers a::after {
+  border: none;
+}
+#kc-social-providers a:hover,
+#kc-social-providers a:focus-visible {
+  border-color: var(--lms-provider-accent, var(--lms-teal));
+  color: var(--lms-provider-accent, var(--lms-teal));
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+#kc-social-providers a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+#kc-social-providers .lms-company img {
+  display: none;
+}
+#kc-social-providers .lms-company::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: url('../img/company.svg') center / contain no-repeat;
+}
+body:has(link[href*='/learner/']) #kc-social-providers {
+  --lms-provider-accent: var(--lms-ink);
+}
+#kc-social-providers img {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+body:has(link[href*='/learner/']) #kc-social-providers img {
+  padding: 2px;
+  background: var(--lms-ink);
+  border-radius: 4px;
+}
+body:has(link[href*='/learner/']) :is(#kc-form-login a, #kc-social-providers a:focus-visible) {
+  color: var(--lms-ink);
+  outline-color: var(--lms-ink);
+}
+
+.kc-login-divider:has(+ #kc-social-providers) span {
+  color: var(--lms-ink-soft) !important;
+}

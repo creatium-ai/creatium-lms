@@ -18,7 +18,7 @@ public final class EmailCodeFormFactory extends UsernamePasswordFormFactory {
 
   @Override
   public Authenticator create(KeycloakSession session) {
-    return on ? new EmailCodeForm(session) : super.create(session);
+    return new EmailCodeForm(session, on);
   }
 
   /** Above Keycloak's own, which has 0. */

@@ -163,7 +163,7 @@ describe('the shell around the pages', () => {
   });
 
   it.each<[string, MeResult, string]>([
-    ['a signed-out person', { kind: 'signed_out' }, 'Run interactive learning that sticks'],
+    ['a signed-out person', { kind: 'signed_out' }, 'Admin sign-in'],
     ['a person with no admin permission', signedInAs(), NO_ACCESS],
     ['a person the API refuses', { kind: 'forbidden' }, NO_ACCESS],
     ['a person whose account is turned off', { kind: 'deactivated' }, 'Your account is turned off'],

@@ -373,7 +373,10 @@
     }
   ],
   "roles": {
-    "realm": [{ "name": "lms-admin", "description": "Runs the LMS: people, content and settings" }]
+    "realm": [
+      { "name": "lms-admin", "description": "Runs the LMS: people, content and settings" },
+      { "name": "lms-email-invite", "description": "Local invitation eligible for email sign-in" }
+    ]
   },
   "clients": [
     {

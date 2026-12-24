@@ -17,11 +17,15 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
-import { adminMfaRequired } from './settings.js';
+import { effectiveAdminMfa } from './sign-in-policy.js';
 import { type TokenClaims } from './token.js';
+
+/** Session evidence is private to the API and omitted by JSON serialization. */
+export const otpVerified = Symbol('otpVerified');
 
 /** The person behind a request, with what they may do across their organisation. */
 export interface Principal {
+  [otpVerified]?: true;
   id: string;
   organisationId: string;
   email: string;
@@ -122,16 +126,19 @@ async function principalFor(
   return principalOf(person, claims);
 }
 
-function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
+async function principalOf(person: SignedInPerson, claims: TokenClaims): Promise<Principal> {
   const { status: _status, unitRoles: _rows, ...rest } = person;
   // Keep any independently assigned roles, even on a password-only admin session.
   const roles =
-    adminMfaRequired(process.env) && !claims.otpVerified
+    !claims.otpVerified &&
+    person.roles.some(needsCode) &&
+    (await effectiveAdminMfa(person.organisationId))
       ? person.roles.filter((role) => !needsCode(role))
       : person.roles;
   const unitRoles = heldOverUnits(person);
   return {
     ...rest,
+    ...(claims.otpVerified ? { [otpVerified]: true as const } : {}),
     roles,
     permissions: permissionsOf(roles),
     ...(unitRoles.length > 0 ? { unitRoles } : {}),
@@ -171,7 +178,7 @@ export async function loadAssistantPrincipal(
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const known = await asStored(db, claims);
   if (known?.status === 'active') {
-    return allowed(db, principalOf(known, claims));
+    return allowed(db, await principalOf(known, claims));
   }
 
   // Roll back any first-time account link or invitation activation if the policy refuses it.

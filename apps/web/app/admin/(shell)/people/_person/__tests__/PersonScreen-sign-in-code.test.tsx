@@ -61,6 +61,12 @@ describe('what the page says about the one-time code after giving the admin role
     },
   );
 
+  it('explains how to promote an email-only learner without locking them out', async () => {
+    const said = await giveAdmin('needs_password');
+    expect(said).toContain(aPerson().email);
+    expect(said).toMatch(/temporary password.*staff-admin/);
+  });
+
   it('says how to finish for someone with no account', async () => {
     const said = await giveAdmin('no_account');
 

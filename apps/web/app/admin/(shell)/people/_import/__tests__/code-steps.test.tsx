@@ -60,6 +60,13 @@ beforeEach(() => vi.mocked(saveCsv).mockReset());
 afterEach(cleanup);
 
 describe('people whose new role needs a one-time code', () => {
+  it('lists email-only accounts needing a temporary password first', () => {
+    const left = [who('ana@example.org', 'needs_password')];
+    renderInTheme(<CodeSteps check={ADMINS} signInCode={code(left)} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/temporary password.*lms-admin/);
+    expect(names()).toEqual([['ana@example.org']]);
+  });
+
   it('names each of them under what is left to do, said as an alert without the names', () => {
     const left = [
       who('ana@example.org', 'check_device', 'Ana Ruiz'),

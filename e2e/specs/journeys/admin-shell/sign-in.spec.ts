@@ -50,7 +50,7 @@ test('sign-up leads the first admin through sign-in, and back to sign-in', async
   await shell.open('/admin');
   await page.getByRole('link', { name: /^(Sign up|Start setup)$/ }).click();
   await expect(page).toHaveURL('/admin/sign-up');
-  await expect(shell.heading(ADMIN_SIGN_IN)).toBeVisible();
+  await expect(shell.heading('Run interactive learning that sticks')).toBeVisible();
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: 'Sign in' }).click();
@@ -58,4 +58,25 @@ test('sign-up leads the first admin through sign-in, and back to sign-in', async
   await page.getByRole('link', { name: /^(Sign up|Start setup)$/ }).click();
   await page.getByRole('button', { name: 'Start setup' }).click();
   await expect(page).toHaveURL(KEYCLOAK);
+});
+
+test('the moving background respects motion preferences and keeps the form in place', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/admin');
+  const photos = page.locator('main figure img[alt=""]');
+  const email = page.getByRole('textbox', { name: /^(Work email|Email)$/ });
+  await email.fill(EMAIL);
+  await expect(photos).toHaveCount(5);
+  await expect(photos.first()).toHaveCSS('animation-duration', '35s');
+  await expect(page.getByRole('button', { name: /background/i })).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await email.boundingBox();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(photos).toHaveCount(1);
+  await expect(photos.first()).toHaveCSS('animation-name', 'none');
+  expect(await email.boundingBox()).toEqual(initial);
+  await expect(email).toHaveValue(EMAIL);
+  await expectNoHorizontalOverflow(page);
 });

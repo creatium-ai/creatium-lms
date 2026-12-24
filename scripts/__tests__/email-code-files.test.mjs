@@ -7,11 +7,35 @@ const read = (path) => readFileSync(path, 'utf8');
 const add = 'deploy/keycloak/email-code/resources/theme-resources';
 const messages = readMessages(`${add}/messages/messages_en.properties`);
 
+test('the optional settings client secret stays on the API and MFA defaults remain distinct from enforcement', () => {
+  const compose = read('deploy/compose/docker-compose.yml');
+  const keycloak = compose.split('  keycloak:')[1].split('  api:')[0];
+  const api = compose.split('  api:')[1].split('  web:')[0];
+  assert.equal(keycloak.includes('LMS_SIGN_IN_CLIENT_ID:'), true);
+  assert.equal(keycloak.includes('LMS_SIGN_IN_REALM:'), true);
+  assert.equal(keycloak.includes('LMS_SIGN_IN_CLIENT_SECRET'), false);
+  assert.equal(api.includes('LMS_SIGN_IN_ORG_ID:'), true);
+  assert.equal(api.includes('LMS_SIGN_IN_CLIENT_SECRET:'), true);
+  assert.equal(api.includes('REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-}'), true);
+});
+
 test('the web page and Keycloak ask for the email with the same words', () => {
   const copy = read('apps/web/app/admin/_entry/copy.ts');
   const web = (key) => copy.match(new RegExp(`^  ${key}: '(.*)',`, 'm'))?.[1].replace('’', "'");
   assert.equal(formatMessage(messages.get('emailCodeAsk')), web('codeEmail'));
+  assert.equal(messages.get('emailCodeAsk'), 'Email');
+  assert.match(read(`${add}/templates/sign-in-email.ftl`), /\$\{msg\("loginAccountTitle"\)\}/);
   assert.equal(messages.get('emailCodeSend'), web('sendCode'));
+});
+
+test('the code page offers a password and never promises delivery for an unknown account', () => {
+  const page = read(`${add}/templates/sign-in-code.ftl`);
+  assert.match(page, /name="usePassword"/);
+  assert.match(page, /emailCodeNothing/);
+  assert.match(messages.get('emailCodeNothing'), /Google/);
+  for (const key of ['emailCodeSentTo', 'emailCodeSentAgain']) {
+    assert.match(messages.get(key), /^If /);
+  }
 });
 
 test('the web app finds the marks it looks for in the page that emails a code', () => {

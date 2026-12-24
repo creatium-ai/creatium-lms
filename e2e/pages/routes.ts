@@ -63,7 +63,7 @@ const as = (persona: Persona, who: string, routes: readonly Section[]) =>
   routes.map((route) => ({ ...route, name: `${route.name} as ${who}`, persona }));
 
 export const APP_ROUTES: readonly AppRoute[] = [
-  { name: 'learner home, signed out', path: '/learner', heading: 'Sign in to keep learning' },
+  { name: 'learner home, signed out', path: '/learner', heading: 'Welcome back!' },
   ...as('learner', 'learner', LEARNER_SECTIONS),
   ...as('learner', 'learner', LEARNER_COURSES),
   { name: 'admin, signed out', path: '/admin', heading: ADMIN_SIGN_IN },

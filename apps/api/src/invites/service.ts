@@ -21,6 +21,7 @@ import { type Principal } from '../auth/principal.js';
 import { refusalOf, toPerson } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { installFact } from './accounts.js';
+import { invitePolicy } from '../auth/sign-in-policy.js';
 import { readAddresses, type Address } from './addresses.js';
 import { landingOf } from './landing.js';
 import { liveInviteOf, type LinkDeps } from './held.js';
@@ -106,8 +107,14 @@ export async function inviteMany(
     refuseBatch(outcome.refused);
   }
   const rows = new Map(outcome.rows.map((row) => [row.email, row]));
-  const toSend = await itemsOf(deps.db, outcome.rows, { secrets, role: body.role, now: terms.now });
-  const sent = await sendInvites(deps, await senderOf(deps, asker), toSend);
+  const { adminMfa, methods } = await invitePolicy(asker.principal.organisationId);
+  const toSend = await itemsOf(deps.db, outcome.rows, {
+    secrets,
+    role: body.role,
+    now: terms.now,
+    adminMfa,
+  });
+  const sent = await sendInvites(deps, { ...(await senderOf(deps, asker)), methods }, toSend);
   const results = addresses.map((address) =>
     resultOf(address, rows.get(address.email ?? ''), sent.get(address.email ?? '')),
   );
@@ -130,8 +137,13 @@ export async function resendInvite(
   }
   const { inviteId, email, sendCount } = outcome.invite;
   const from = await senderOf(deps, asker);
-  const standing = await standingNow(deps.db, secret, terms.now);
-  const sent = await sendInvite(deps, from, { inviteId, personId, email, secret, ...standing });
+  const { adminMfa, methods } = await invitePolicy(from.organisationId);
+  const standing = await standingNow(deps.db, secret, terms.now, adminMfa);
+  const sent = await sendInvite(
+    deps,
+    { ...from, methods },
+    { inviteId, personId, email, secret, ...standing },
+  );
   deps.log({ level: 'info', msg: 'invite resent', personId, inviteId, sendCount, mail: sent.mail });
   // Nobody waits when nothing was mailed: the next link may be made at once.
   const wait = wasNotMailed(sent.mail) ? 0 : GAP_MS;

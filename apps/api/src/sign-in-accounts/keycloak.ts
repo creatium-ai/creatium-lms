@@ -10,6 +10,7 @@ import { adminCalls, type AdminCall } from './admin-api.js';
 import { AccountsFault } from './fault.js';
 import { type Http } from './http.js';
 import { type AccountSettings } from './settings.js';
+import { emailInvite, emailReady } from './invite-email.js';
 import { tokenSource } from './token.js';
 import {
   logFault,
@@ -50,20 +51,29 @@ async function logged<T>(log: Log, { personId }: InvitedPerson, job: () => Promi
   }
 }
 
-async function ensure({ call, log }: RoleGiver, person: InvitedPerson) {
+async function ensure({ call, log }: RoleGiver, person: InvitedPerson, settings: AccountSettings) {
   const found = await findAccount(call, person.email);
-  const outcome = found ? 'exists' : await createAccount(call, person);
+  const outcome = found
+    ? 'exists'
+    : await createAccount(call, person, emailInvite(call, settings, person));
   log({ level: 'info', msg: `invite account ${outcome}`, personId: person.personId });
   return found;
 }
 
 /** The account a first password can be set on, or why there is none. */
-async function waiting(call: AdminCall, email: string): Promise<Account | 'none' | 'ready'> {
-  const account = await findAccount(call, email);
+async function waiting(
+  call: AdminCall,
+  person: InvitedPerson,
+  settings: AccountSettings,
+): Promise<Account | 'none' | 'ready'> {
+  const account = await findAccount(call, person.email);
   if (!account) {
     return 'none';
   }
-  return (await hasWayIn(call, account)) ? 'ready' : account;
+  if ((await hasWayIn(call, account)) || (await emailReady(call, settings, person, account))) {
+    return 'ready';
+  }
+  return person.methods?.password === false ? 'none' : account;
 }
 
 async function setFirst(call: AdminCall, id: string, password: string): Promise<PasswordChosen> {
@@ -71,9 +81,12 @@ async function setFirst(call: AdminCall, id: string, password: string): Promise<
   return set.ok ? set : { ok: false, refused: 'rules', rule: safeRule(set.rule, password) };
 }
 
-function firstPassword(giver: RoleGiver): FirstPassword {
+function firstPassword(giver: RoleGiver, settings: AccountSettings): FirstPassword {
   const { call, log } = giver;
-  const find = (person: InvitedPerson) => logged(log, person, () => waiting(call, person.email));
+  const find = (person: InvitedPerson) =>
+    !person.methods?.password && person.methods?.emailCode === false
+      ? Promise.resolve('ready' as const)
+      : logged(log, person, () => waiting(call, person, settings));
   return {
     stateOf: async (person) => {
       const account = await find(person);
@@ -104,12 +117,15 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
   const giver: RoleGiver = { call, log, role: settings.adminRole };
   return {
     ensureFor: async (person) => {
-      const found = await logged(log, person, () => ensure(giver, person));
+      if (person.methods?.password === false && !person.methods.emailCode) {
+        return;
+      }
+      const found = await logged(log, person, () => ensure(giver, person, settings));
       if (person.secondStep) {
         await roleAtInvite(giver, person, found);
       }
     },
-    firstPassword: firstPassword(giver),
+    firstPassword: firstPassword(giver, settings),
     codeLater: { serverRole: giver.role, turnOn: (person) => roleLater(giver, person) },
   };
 }

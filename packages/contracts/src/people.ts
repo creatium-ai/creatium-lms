@@ -106,9 +106,16 @@ export type Person = z.infer<typeof Person>;
  * How the sign-in server stands with someone just given a role that needs a one-time code.
  * `asked`: it asks them for one. The others name what is left to do by hand: `check_device`, their
  * account comes in through a school's sign-in, so their device is checked before anything is
- * turned on; `no_account`, there is no account yet; `unconfirmed`, the server did not say it was done.
+ * turned on. An email-only invite needs a temporary password first (`needs_password`).
+ * `no_account` means there is no account yet and `unconfirmed` means the server did not confirm.
  */
-export const SIGN_IN_CODE_STATES = ['asked', 'check_device', 'no_account', 'unconfirmed'] as const;
+export const SIGN_IN_CODE_STATES = [
+  'asked',
+  'check_device',
+  'needs_password',
+  'no_account',
+  'unconfirmed',
+] as const;
 export const SignInCode = z.object({
   state: z.enum(SIGN_IN_CODE_STATES),
   /** The sign-in server's own role that makes it ask, as whoever finishes by hand looks for it. */

@@ -3,8 +3,16 @@ import { type Log } from '../http/request-context.js';
 import { type InvitedPerson, type PersonLater } from '../invites/accounts.js';
 import { type AdminCall } from './admin-api.js';
 import { AccountsFault } from './fault.js';
-import { ensureRole, holdsRole } from './roles.js';
-import { accountById, findAccount, hasWayIn, isLinked, type Account } from './users.js';
+import { EMAIL_INVITE_ROLE } from './invite-email.js';
+import { ensureRole, giveMissingRole, heldRoles } from './roles.js';
+import {
+  accountById,
+  findAccount,
+  hasCredential,
+  hasWayIn,
+  isLinked,
+  type Account,
+} from './users.js';
 
 export interface RoleGiver {
   call: AdminCall;
@@ -101,10 +109,17 @@ export async function roleLater(
     if (!account) {
       return 'no_account';
     }
-    if (await isLinked(call, account)) {
-      return (await holdsRole(call, account.id, role)) ? 'asked' : 'check_device';
+    const linked = await isLinked(call, account);
+    const held = await heldRoles(call, account.id);
+    if (linked) {
+      return held.has(role) ? 'asked' : 'check_device';
     }
-    if ((await ensureRole(call, account.id, role)) === 'given') {
+    // Requiring an authenticator would remove this account's only way in.
+    if (held.has(EMAIL_INVITE_ROLE) && !(await hasCredential(call, account))) {
+      return 'needs_password';
+    }
+    if (!held.has(role)) {
+      await giveMissingRole(call, account.id, role);
       log({ level: 'info', msg: 'sign-in code turned on', personId });
     }
     return 'asked';

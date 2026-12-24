@@ -174,6 +174,47 @@ def closed_accounts_get_no_code():
         require_no_mail(email)
 
 
+def mark_invite(user):
+    admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-email-invite")])
+
+
+def only_marked_local_invites_can_skip_the_first_password():
+    """a local invite works twice, but removing its role invalidates an outstanding code"""
+    email, _, user = person("local-invite", firstName="Alex", requiredActions=["UPDATE_PROFILE"])
+    remove_password(user)
+    mark_invite(user)
+    for count in (1, 2):
+        browser, attempt = ask(email)
+        page = browser.submit(code=code_for(email, count))
+        if count == 1:
+            assert {"firstName", "lastName"} <= page.inputs
+            page = browser.submit(email=email, firstName="Alex", lastName="Rivera")
+        require_signed_in(attempt, page)
+    browser, _ = ask(email)
+    code = code_for(email, 3)
+    admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-email-invite")], "DELETE")
+    browser.submit(code=code)
+    assert "isn't right" in said(browser)
+
+
+def an_invite_never_replaces_external_sign_in_or_admin_setup():
+    """a linked identity and an admin awaiting MFA remain ineligible even with the marker"""
+    linked, _, user = person("linked-invite")
+    remove_password(user)
+    mark_invite(user)
+    admin(
+        f"/lms/users/{user}/federated-identity/google",
+        {"identityProvider": "google", "userId": user, "userName": linked},
+    )
+    elevated, _, user = person("admin-invite")
+    remove_password(user)
+    mark_invite(user)
+    make_admin(user)
+    for address in (linked, elevated):
+        ask(address)
+        require_no_mail(address)
+
+
 def make_admin(user):
     admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-admin")])
 
@@ -269,6 +310,8 @@ run(
         nobody_learns_who_has_an_account,
         the_password_still_works,
         closed_accounts_get_no_code,
+        only_marked_local_invites_can_skip_the_first_password,
+        an_invite_never_replaces_external_sign_in_or_admin_setup,
         an_admin_without_a_second_step_gets_no_code,
         someone_made_admin_in_the_meantime,
         an_admin_needs_the_second_step,
