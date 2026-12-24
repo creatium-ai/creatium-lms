@@ -325,6 +325,19 @@ describe('publishing', () => {
     expect(reveal.mock.contexts).toEqual([said]);
   });
 
+  it('brings it into view again when the page grows above it: a draft says who does not see it', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
+    const counts = { learners: 2, completed: 0 };
+    const { rerender } = show({ counts });
+    openTab(/^Details/);
+    unpublish();
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    const draft = aCourse({ published: false });
+    rerender(<CourseScreen {...SHOWN} counts={counts} view={{ kind: 'course', course: draft }} />);
+    expect(screen.getByText(/^Not visible/)).toBeTruthy();
+    expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
   it('leaves the page where it is when someone comes back to an old answer', async () => {
     vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
     show();

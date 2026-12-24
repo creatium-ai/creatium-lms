@@ -59,10 +59,12 @@ function textOf(outcome: Publishing['outcome']): { done?: string; refused?: stri
     : { refused: failureText(outcome.result, CONFLICTS.publish) };
 }
 
+type PublishMessageProps = Pick<Publishing, 'outcome'> & Pick<PublishControlProps, 'state'>;
+
 /** What came of the last change, unless it led to the published page. Always in the page, so it is read out. */
-export function PublishMessage({ outcome }: Pick<Publishing, 'outcome'>): JSX.Element {
+export function PublishMessage({ outcome, state }: PublishMessageProps): JSX.Element {
   const { done, refused } = textOf(outcome);
-  const place = useAnswerInView(outcome);
+  const place = useAnswerInView(outcome, state);
   return (
     <>
       <div role="status" ref={done ? place : undefined}>
