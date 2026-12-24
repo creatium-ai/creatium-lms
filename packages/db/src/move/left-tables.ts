@@ -30,6 +30,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
     why: 'a directory is connected again, with a new token',
   },
   { table: schema.signInServices, is: 'stays', why: 'names a service of the old sign-in server' },
+  { table: schema.vouchedAccounts, is: 'stays', why: 'names accounts of the old sign-in server' },
   { table: schema.orgUnitAncestors, is: MADE_AGAIN, why: 'the database works it out from units' },
   { table: schema.orgUnitTreeVersions, is: MADE_AGAIN, why: 'counts changes made on one server' },
   { table: schema.enrolmentRuleVersions, is: MADE_AGAIN, why: 'counts changes on one server' },

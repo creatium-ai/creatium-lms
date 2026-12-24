@@ -87,6 +87,7 @@ export const AUDIT_ACTIONS = [
   'organisation.renamed',
   'organisation.closed',
   'organisation.reopened',
+  'organisation.account_released',
   'ai_provider.saved',
   'ai_provider.removed',
   'ai_provider.chosen',

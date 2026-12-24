@@ -15,6 +15,7 @@ import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
 import { ltiSettings } from './lti/settings.js';
 import { logger } from './logger.js';
+import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
@@ -150,6 +151,7 @@ if (sampleCourses) {
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
+void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 
 if (storage && media) {

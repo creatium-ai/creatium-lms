@@ -143,6 +143,7 @@ export const SUITES = {
     'deploy/keycloak/**',
     'scripts/*ldap*',
     'scripts/__tests__/*ldap*',
+    'scripts/sign-in-services.mjs',
     'docs/sign-in-ldap.md',
     'deploy/docker/keycloak-start.sh',
     '.github/workflows/ldap.yml',

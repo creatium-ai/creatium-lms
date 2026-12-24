@@ -7,6 +7,7 @@ export * from './schema/people.js';
 export * from './schema/invites.js';
 export * from './schema/company-sign-ups.js';
 export * from './schema/sign-in-services.js';
+export * from './schema/vouched-accounts.js';
 export * from './schema/org-units.js';
 export * from './schema/org-tree.js';
 export * from './schema/roles.js';

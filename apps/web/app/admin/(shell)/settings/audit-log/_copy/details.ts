@@ -136,6 +136,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,
+  account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
   ...MEMBERSHIP_DETAILS,
 };
