@@ -348,7 +348,7 @@ nothing to fill in before it starts and no setting to look up.
    next to it.
 2. Follow the guide: choose a project, then copy one line into the black window with a click and
    press **Enter**.
-3. After about 5 minutes a link appears. Open it and
+3. After 5 to 10 minutes a link appears. Open it and
    [create your admin account](#create-it-in-the-browser).
 
 **No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
@@ -364,11 +364,22 @@ in a code of this install.
 **The addresses** come from sslip.io and nip.io, two free services that turn an IP address into names.
 They are for trials. The LMS stops opening if such a service stops.
 
+**A backup is made every day by itself:** a copy of the whole disk, with the database, files, settings
+and encryption keys. It stays in your project for 14 days, off the server, so it is still there if
+the server is lost. Google charges for the space the copies take. On an install from before this,
+run `bash deploy/google-cloud/install.sh` once more to turn the backups on.
+
+**To go back to a backup,** run `bash deploy/google-cloud/install.sh --restore` in the same window and
+pick a day. The LMS is closed for a few minutes and keeps its address. How it was just before is kept
+as one more backup, which stays until you delete it.
+
 **To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
-window. It deletes every course, person and file, and nothing that it did not make itself.
+window. It deletes every course, person and file, all the backups, and nothing that it did not make
+itself.
 
 **On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
-Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where.
+Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where. It makes no
+backups there: turn on your provider's daily backups or snapshots of the whole server.
 
 ## CapRover
 

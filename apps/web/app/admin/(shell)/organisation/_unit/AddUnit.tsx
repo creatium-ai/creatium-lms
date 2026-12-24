@@ -36,7 +36,6 @@ interface AddDialogProps {
 /** A new team, or a division: the kind is behind an arrow, as most of them are teams. */
 export function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
   const show = useShowAdded();
-  const { name, check, field } = useName('');
   const [kind, setKind] = useState<OrgUnitKind>('team');
   const change = useUnitChange((unit) => {
     if (unit) {
@@ -44,6 +43,7 @@ export function AddDialog({ parent, onClose }: AddDialogProps): JSX.Element {
       void show(unit);
     }
   }, onClose);
+  const { name, check, field } = useName('', change.clear);
   const submit = (): void => {
     if (check()) {
       void change.run({ kind: 'create', name, unitKind: kind, parentId: parent?.id ?? null });
