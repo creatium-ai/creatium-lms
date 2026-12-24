@@ -197,7 +197,7 @@ describe('the document of the real app', () => {
 
     expect(requestBody).toEqual({ required: true, content: { 'application/zip': {} } });
     expect(responses['404']['x-error-codes']).toEqual(['not_found']);
-    expect(responses['409']['x-error-codes']).toEqual(['conflict']);
+    expect(responses['409']['x-error-codes']).toEqual(['conflict', 'company_storage_limit']);
     expect(responses['413']['x-error-codes']).toEqual(['payload_too_large']);
     expect(responses['422']['x-error-codes']).toEqual(['package_refused']);
     expect(responses['429']['x-error-codes']).toEqual(['too_many_requests']);
@@ -206,7 +206,12 @@ describe('the document of the real app', () => {
 
   it('says a new item may find its module or its course full', () => {
     const { responses } = paths['/courses/{courseId}/modules/{moduleId}/scorm-package'].post;
-    expect(responses['409']['x-error-codes']).toEqual(['conflict', 'module_full', 'course_full']);
+    expect(responses['409']['x-error-codes']).toEqual([
+      'conflict',
+      'company_storage_limit',
+      'module_full',
+      'course_full',
+    ]);
   });
 
   it('is valid OpenAPI 3.1', async () => {
