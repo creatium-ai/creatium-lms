@@ -23,9 +23,10 @@ export const Page = styled('div')(({ theme }) => ({
 export const Parts = styled('div')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 430px), 1fr))',
-  alignItems: 'start',
   gap: theme.maker.space.lg,
   minWidth: 0,
+  // Side by side the two cards end together, with their notes on one line.
+  '& > *': { gridTemplateRows: 'auto 1fr auto', alignContent: 'start' },
   '&:empty': { display: 'none' },
 }));
 
@@ -62,6 +63,8 @@ export const Bars = styled('ul')(({ theme }) => ({
   margin: 0,
   padding: 0,
   display: 'grid',
+  // A short list beside a long one keeps its rows at their own height.
+  alignContent: 'start',
   '& > li + li': { borderTop: `1px solid ${theme.maker.border.default}` },
   '&[aria-busy="true"]': FADED,
 }));
@@ -76,7 +79,7 @@ export const Bar = styled('li')(({ theme }) => ({
   rowGap: theme.maker.space.xs,
   minHeight: 56,
   paddingBlock: theme.maker.space.xs,
-  [ROOMY_CARD]: { gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr) 48px' },
+  [ROOMY_CARD]: { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) 48px' },
 }));
 
 export const BarText = styled('div')({
