@@ -33,6 +33,8 @@ export const companyMoves = pgTable(
     connectedAt: at('connected_at'),
     /** The same moment as the company's `closed_at`, so a cancel reopens only what a move closed. */
     pausedAt: at('paused_at'),
+    /** The new LMS is the one in use from here on. This one stays closed. */
+    finishedAt: at('finished_at'),
     canceledAt: at('canceled_at'),
     createdAt: at('created_at').notNull().defaultNow(),
   },
@@ -53,6 +55,10 @@ export const companyMoves = pgTable(
     check(
       'company_moves_connected_before_paused',
       sql`${t.pausedAt} is null or ${t.connectedAt} is not null`,
+    ),
+    check(
+      'company_moves_paused_before_finished',
+      sql`${t.finishedAt} is null or ${t.pausedAt} is not null`,
     ),
   ],
 );

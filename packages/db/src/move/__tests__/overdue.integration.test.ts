@@ -10,7 +10,7 @@ import {
 import { setCompanyClosed } from '../../companies/changes.js';
 import * as schema from '../../schema.js';
 import { makeMoveCode } from '../leave.js';
-import { cancelMoveByKey, connectMove, pauseForMove } from '../new-server.js';
+import { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from '../new-server.js';
 import { companiesWithOverdueMove, endOverdueMove } from '../overdue.js';
 import { sendMovedPage, sizeOfMove } from '../send.js';
 
@@ -56,6 +56,7 @@ async function wait(minutes: number) {
 }
 const LIMIT = HOURS * 60;
 const pause = () => pauseForMove(t.db, key, FROM);
+const finish = () => finishMoveOut(t.db, key, FROM);
 const end = () => endOverdueMove(t.db, oak, HOURS);
 const isOverdue = async () => (await companiesWithOverdueMove(t.db, HOURS)).includes(oak);
 const isClosed = async () => {
@@ -119,11 +120,52 @@ describe('a new LMS that takes too long', () => {
     expect(await isClosed()).toBe(true);
   });
 
+  it('cannot finish the move once its time is over, before the company is open again and after', async () => {
+    await pause();
+    await wait(LIMIT + 1);
+    expect(await finish()).toBe('unknown');
+    await end();
+    expect(await finish()).toBe('unknown');
+    expect(await isClosed()).toBe(false);
+  });
+
   it('does not end a move whose code nobody used', async () => {
     await t.db
       .update(companyMoves)
       .set({ keyHash: null, connectedAt: null })
       .where(eq(companyMoves.organisationId, oak));
     expect(await isOverdue()).toBe(false);
+  });
+});
+
+describe('a move that is finished', () => {
+  it('stays closed for good, however much time passes', async () => {
+    expect(await finish()).toBe('not_paused');
+    await pause();
+    expect(await finish()).toBe('finished');
+    await wait(LIMIT + 1);
+    expect(await isOverdue()).toBe(false);
+    expect(await end()).toBe(false);
+    expect(await isClosed()).toBe(true);
+    // The answer may have been lost, so the new LMS can ask again.
+    expect(await finish()).toBe('finished');
+  });
+
+  it('is not undone by the key, and sends nothing more', async () => {
+    await pause();
+    await finish();
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('unknown');
+    expect(await pause()).toBe('unknown');
+    expect(await sendMovedPage(t.db, key, PEOPLE)).toBe('unknown');
+    expect(await isClosed()).toBe(true);
+  });
+
+  it('is undone only by the operator', async () => {
+    await pause();
+    await finish();
+    expect(await setCompanyClosed(t.db, slug, true)).toBe('unchanged');
+    expect(await setCompanyClosed(t.db, slug, false)).toBe('changed');
+    expect(await isClosed()).toBe(false);
+    expect(await finish()).toBe('unknown');
   });
 });

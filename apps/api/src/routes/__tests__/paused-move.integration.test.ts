@@ -163,6 +163,16 @@ describe('an admin whose company is paused for a move', () => {
     expect((await send('/move/cancel', { key })).status).toBe(404);
   });
 
+  it('cannot cancel once the new LMS is the one in use', async () => {
+    const key = await pause();
+    expect((await send('/move/finish', { key })).status).toBe(204);
+    expect((await send('/move/finish', { key })).status).toBe(204);
+    expect((await ask(`get ${PATH}`)).status).toBe(404);
+    expect((await ask(`delete ${PATH}`)).status).toBe(404);
+    expect((await send('/move/cancel', { key })).status).toBe(404);
+    expect((await ask('get /me')).body.error.code).toBe('company_closed');
+  });
+
   it('has none of this unless MOVE_OUT is on', async () => {
     await pause();
     vi.stubEnv('MOVE_OUT', '');

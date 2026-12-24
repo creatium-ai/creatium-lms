@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { requireOpenCompany } from '../company-access.js';
 import { openScene } from '../people/change.js';
@@ -6,7 +6,16 @@ import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { byKey, byWorkingKey, companyOfKey, type MoveKey } from './key.js';
-import { endMove, goingOn, holdCompany, isPausedForMove, recordMove, type Move } from './move-out.js';
+import {
+  current,
+  endMove,
+  goingOn,
+  holdCompany,
+  isPausedForMove,
+  recordMove,
+  type Move,
+} from './move-out.js';
+import { type NotSent } from './send.js';
 
 // What the new LMS may ask of the old one. It has no person here, only the code and then the key.
 
@@ -108,6 +117,38 @@ export async function pauseForMove(
       update company_moves set paused_at = (select closed_at from closed) where id = ${move.id}`);
     await recordMove(tx, maker, 'move_paused');
     return 'paused';
+  });
+}
+
+const isFinished = async (db: Database, { keyHash }: MoveKey): Promise<boolean> =>
+  (await db.$count(moves, and(eq(moves.keyHash, keyHash), current, isNotNull(moves.finishedAt)))) >
+  0;
+
+/**
+ * Closes the company for good. The new LMS asks this first and opens only after the yes, so
+ * people never work in both. From then on nothing but the operator opens it again. Asking again
+ * changes nothing. A key whose time is over can no longer finish: the company may be open.
+ */
+export async function finishMoveOut(
+  db: Database,
+  key: MoveKey,
+  from: FromNewLms,
+): Promise<'finished' | NotSent> {
+  return db.transaction(async (tx) => {
+    const held = await heldMove(tx, byWorkingKey(key), from);
+    if (!held) {
+      return (await isFinished(tx, key)) ? 'finished' : 'unknown';
+    }
+    const { move, maker, paused } = held;
+    if (!paused) {
+      return 'not_paused';
+    }
+    await tx
+      .update(moves)
+      .set({ finishedAt: sql`clock_timestamp()` })
+      .where(eq(moves.id, move.id));
+    await recordMove(tx, maker, 'move_finished');
+    return 'finished';
   });
 }
 
