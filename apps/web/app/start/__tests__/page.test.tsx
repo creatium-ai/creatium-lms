@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { watchSignIn } from '../../invite/_ui/__tests__/create-password-kit';
 import { checkCode, sendCode } from '../actions';
-import Missing from '../not-found';
-import StartPage, { generateMetadata } from '../page';
+import Missing from '../../sign-up/not-found';
+import StartPage, { generateMetadata } from '../../sign-up/page';
+import OldPage from '../page';
 import { slugFromName } from '../slug';
 
 vi.mock(
@@ -104,6 +105,10 @@ describe('a company starting on its own', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('keeps links to the old address working', () => {
+    expect(() => OldPage()).toThrow('NEXT_REDIRECT /sign-up');
+  });
+
   it('also shows the centred missing page when the API did not register sign-up', async () => {
     send.mockResolvedValueOnce(fail(404, 'not_found'));
     await expect(StartPage()).rejects.toThrow('NEXT_NOT_FOUND');
@@ -129,7 +134,7 @@ describe('a company starting on its own', () => {
   it('asks for two things, and reads each new screen from its heading', async () => {
     await details();
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
-    expect(title().textContent).toBe('Start free');
+    expect(title().textContent).toBe('Sign up');
     expect(title()).not.toBe(document.activeElement);
     await click('Continue');
     await waitFor(() => expect(title().textContent).toBe('Check your email'));
@@ -202,7 +207,7 @@ describe('a company starting on its own', () => {
       type('Code', '012345');
       await waitFor(() => expect(signIn.asked).toHaveLength(1));
       // Their own first page: they may be a learner in the LMS they have.
-      expect(signIn.asked[0]?.fields).toEqual({ returnTo: '/', email: EMAIL, ...pass });
+      expect(signIn.asked[0]?.fields).toEqual({ returnTo: '/sign-in', email: EMAIL, ...pass });
       expect(screen.getByText(/^You already have an account/)).toBeTruthy();
       expect(screen.queryByLabelText('New password')).toBeNull();
       expect(paths()).toEqual(['', '/check']);
@@ -319,7 +324,7 @@ describe('a company starting on its own', () => {
       await click('Continue');
       await screen.findByRole('button', { name: `Use another email, ${EMAIL}` });
       await click(`Use another email, ${EMAIL}`);
-      expect(title().textContent).toBe('Start free');
+      expect(title().textContent).toBe('Sign up');
       expect(back).toHaveBeenCalledTimes(times);
     }
     back.mockRestore();
@@ -338,7 +343,7 @@ describe('a company starting on its own', () => {
     expect(steps).toHaveBeenCalledOnce();
     expect(title().textContent).toBe('Check your email');
     answer(Response.json({ id: SECOND }));
-    await waitFor(() => expect(title().textContent).toBe('Start free'));
+    await waitFor(() => expect(title().textContent).toBe('Sign up'));
     expect(field('Work email').value).toBe(EMAIL);
     steps.mockRestore();
   });
