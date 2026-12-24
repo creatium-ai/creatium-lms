@@ -29,7 +29,7 @@ const Progress = z.object({
 
 /**
  * `connected` waits for the admin to start. In `finishing` the old LMS is asked to close, and
- * from then on the move cannot be canceled. Once the company is open here there is no move.
+ * from then on the move can be canceled only if the old LMS cancels it first. Once the company is open here there is no move.
  */
 export const MoveInStatus = z.object({
   step: z.enum(['none', 'connected', 'copying', 'finishing', 'opening']),

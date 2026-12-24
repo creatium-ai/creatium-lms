@@ -2,6 +2,7 @@ import {
   cancelArrival,
   isNewLms,
   movedLayout,
+  readArrival,
   saveArrival,
   type Arrival,
   type ArrivalEnded,
@@ -36,16 +37,15 @@ async function asked<T>(ask: () => Promise<T>): Promise<T> {
   }
 }
 
-/** Tells the old LMS that the move is over, so its people can work again. */
+/**
+ * Tells the old LMS that the move is over, so its people can work again. True only when it says
+ * itself that the move is canceled: `gone` may also come from one that closed for good before.
+ */
 async function tellOld(old: OldLms, key: string, { log }: MoveInDeps): Promise<boolean> {
   try {
     await old.cancel(key);
     return true;
   } catch (err) {
-    // It knows the key no more: the move has ended there already.
-    if (err instanceof OldLmsTrouble && err.trouble === 'gone') {
-      return true;
-    }
     log({ level: 'warn', msg: 'the old LMS was not told of a cancel', error: reasonOf(err) });
     return false;
   }
@@ -90,16 +90,29 @@ export async function connectOldLms(
   }
 }
 
-/** Takes away what arrived, and lets people back into the old LMS. */
+async function cancelThere(deps: MoveInDeps, arrival: Arrival): Promise<boolean> {
+  const key = deps.box.open(arrival, keyOwner(arrival));
+  return key !== undefined && tellOld(oldLms(arrival.origin, deps.rules), key, deps);
+}
+
+/**
+ * Takes away what arrived, and lets people back into the old LMS. Once the old LMS was asked to
+ * close for good, its answer may be lost. Then it has to cancel first, and what arrived stays
+ * here unless it says that it did.
+ */
 export async function cancelMove(
   deps: MoveInDeps,
   organisationId: string,
 ): Promise<{ oldLmsKnows: boolean } | Exclude<ArrivalEnded, Arrival>> {
-  const ended = await cancelArrival(deps.db, organisationId);
-  if (typeof ended === 'string') {
+  const { db } = deps;
+  const ended = await cancelArrival(db, organisationId);
+  if (typeof ended !== 'string') {
+    return { oldLmsKnows: await cancelThere(deps, ended) };
+  }
+  const arrival = ended === 'too_late' && (await readArrival(db, organisationId));
+  if (!arrival || arrival.step !== 'finishing' || !(await cancelThere(deps, arrival))) {
     return ended;
   }
-  const key = deps.box.open(ended, keyOwner(ended));
-  const old = oldLms(ended.origin, deps.rules);
-  return { oldLmsKnows: key !== undefined && (await tellOld(old, key, deps)) };
+  const last = await cancelArrival(db, organisationId, { canceledThere: true });
+  return typeof last === 'string' ? last : { oldLmsKnows: true };
 }

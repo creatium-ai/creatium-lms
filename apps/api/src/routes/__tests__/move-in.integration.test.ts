@@ -125,11 +125,37 @@ describe('the first admin of a new LMS', () => {
     expect((await ask('delete')).status).toBe(404);
   });
 
-  it('cannot cancel once the old LMS may be closed for good', async () => {
+  it('cannot cancel when the old LMS closed for good and its answer was lost', async () => {
+    await connect();
+    await ask('post', '/start');
+    const stop = new AbortController();
+    lmses.server.prependListener('request', (req, res) => {
+      if (req.url === '/move/finish' && !stop.signal.aborted) {
+        res.end = () => {
+          stop.abort();
+          return res.destroy() as never;
+        };
+      }
+    });
+    await lookForArrival(deps, stop.signal);
+    expect((await moveThere()).finishedAt).not.toBeNull();
+    expect((await ask('get')).body.step).toBe('finishing');
+    expect((await ask('delete')).status).toBe(409);
+    const arrived = eq(organisations.id, lmses.id);
+    expect(await lmses.to.db.$count(organisations, arrived)).toBe(1);
+    // Even if the old LMS seems to know nothing of the move.
+    await lmses.from.db.update(companyMoves).set({ keyHash: 'another' });
+    expect((await ask('delete')).status).toBe(409);
+    expect(await lmses.to.db.$count(organisations, arrived)).toBe(1);
+    expect((await ask('get')).body.step).toBe('finishing');
+  });
+
+  it('can still cancel before the old LMS has closed for good, which then never does', async () => {
     await connect();
     await lmses.to.db.update(companyArrivals).set({ step: 'finishing' });
-    expect((await ask('delete')).status).toBe(409);
-    expect((await moveThere()).canceledAt).toBeNull();
+    expect((await ask('delete')).body).toEqual({ oldLmsKnows: true });
+    expect((await moveThere()).canceledAt).not.toBeNull();
+    expect((await ask('get')).body.step).toBe('none');
   });
 
   it('is an admin: nobody else sees or starts it', async () => {
