@@ -2,56 +2,44 @@
 
 import { styled } from '@mui/material/styles';
 import { Card } from './parts';
-
-const CARD_SIDES = 'var(--fold-sides)';
+import { rowCard, rowLine, rowStates } from './settings-styles';
 
 /** One card for the rows that open, a line between them. */
-export const Folds = styled(Card)(({ theme }) => ({
-  // The sides of a section card, so the words line up with the card above.
-  '--fold-sides': `${theme.maker.space.xl}px`,
-  // A focus ring at the edge must stay whole.
-  overflow: 'visible',
-  '& > * + *': { borderTop: `1px solid ${theme.maker.border.default}` },
-  [theme.breakpoints.down('md')]: {
-    '--fold-sides': `${theme.maker.space.md + theme.maker.space.xxs}px`,
-  },
-}));
+export const Folds = styled(Card)(({ theme }) => rowCard(theme));
 
 export const Fold = styled('section')({ minWidth: 0 });
 export const Heading = styled('h2')({ margin: 0 });
 
 export const Toggle = styled('button')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) auto auto',
-  alignItems: 'center',
-  columnGap: theme.maker.space.sm,
-  width: '100%',
-  minHeight: 72,
-  padding: `14px ${CARD_SIDES}`,
+  ...rowLine(theme),
+  ...rowStates(theme),
   border: 0,
-  borderRadius: theme.maker.additive.card.corner,
-  background: 'transparent',
-  color: theme.maker.scale.teal['700'],
+  backgroundColor: 'transparent',
   textAlign: 'start',
   cursor: 'pointer',
-  '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: -6 },
 }));
 
 export const Title = styled('span')(({ theme }) => ({
-  ...theme.typography.cardTitle,
+  ...theme.typography.sectionHeader,
+  flex: '1 1 auto',
   minWidth: 0,
+  letterSpacing: '-0.015em',
   overflowWrap: 'anywhere',
+  [theme.breakpoints.down('sm')]: { fontSize: 16 },
 }));
 
 export const State = styled('span')(({ theme }) => ({
-  ...theme.typography.bodySm,
+  ...theme.typography.body,
+  flex: 'none',
   color: theme.maker.text.secondary,
+  '&:empty': { display: 'none' },
+  [theme.breakpoints.down('sm')]: { fontSize: 14 },
 }));
 
 /** The arrow in a button that opens something: it points up while that is open. */
 export const Turn = styled('span')({
   display: 'grid',
-  opacity: 0.7,
+  flex: 'none',
   transition: 'transform 150ms',
   '[aria-expanded="true"] > &': { transform: 'rotate(180deg)' },
   '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
@@ -61,7 +49,7 @@ export const Panel = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
   minWidth: 0,
-  padding: `${theme.maker.space.xxs}px ${CARD_SIDES} ${theme.maker.space.lg}px`,
+  padding: `${theme.maker.space.sm}px var(--row-side) ${theme.maker.space.lg}px`,
   '&[hidden]': { display: 'none' },
 }));
 

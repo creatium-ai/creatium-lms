@@ -121,7 +121,8 @@ test.describe('the admin shell on a phone', () => {
       await expectTouchTarget(link, `menu link ${await link.innerText()}`);
     }
 
-    await shell.open('/admin/settings/connectors');
+    await shell.open('/admin/settings?tab=connections');
+    await expectTouchTarget(shell.settingsRow('Connectors'), 'connectors row');
     for (const tab of await shell.settingsTabs.getByRole('tab').all()) {
       await expectTouchTarget(tab, `settings tab ${await tab.innerText()}`);
     }
@@ -131,7 +132,14 @@ test.describe('the admin shell on a phone', () => {
     const shell = new AdminShellPage(page);
     await page.setViewportSize(NARROWEST);
     await signInAs('it-admin');
-    for (const path of ['/admin', '/admin/people', '/admin/settings/connectors']) {
+    for (const path of [
+      '/admin',
+      '/admin/people',
+      '/admin/settings',
+      '/admin/settings/sign-in',
+      '/admin/settings/connectors',
+      '/admin/settings/account',
+    ]) {
       await shell.open(path);
       await expect(shell.main.getByRole('heading', { level: 1 })).toBeVisible();
       await expectNoHorizontalOverflow(page);

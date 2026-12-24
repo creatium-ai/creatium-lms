@@ -29,6 +29,7 @@ function NameStep({ form, formId }: { form: TokenForm; formId: string }): JSX.El
       <TextField
         ref={name}
         label={C.CREATE.label}
+        placeholder={C.CREATE.placeholder}
         hint={C.CREATE.hint}
         value={form.label}
         maxLength={NAME_LENGTH}
