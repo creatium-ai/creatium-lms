@@ -87,7 +87,8 @@ describe('an admin whose company is paused for a move', () => {
     const author = await subjectOf((await signIn.caller(oak, 'author')).userId);
     const learner = await subjectOf((await signIn.caller(oak)).userId);
     const left = await signIn.caller(oak, 'admin');
-    await t.db.update(users).set({ status: 'deactivated' }).where(eq(users.id, left.userId));
+    const gone = { status: 'deactivated' as const, deactivatedAt: new Date() };
+    await t.db.update(users).set(gone).where(eq(users.id, left.userId));
     const pine = await seedOrganisation(t.db);
     const other = await subjectOf((await signIn.caller(pine, 'it_admin')).userId);
     await pause();
