@@ -21,7 +21,7 @@ const bodyOf = (bytes: Buffer, contentType = 'image/png') => ({
   contentType,
   data: bytes.toString('base64'),
 });
-const NO_PICTURE = { look: null, logo: null, background: null };
+const NO_PICTURE = { look: null, logo: null, background: null, signIn: null, adminHome: null };
 const LOOK = {
   mainColor: '#7A1F2B',
   accentColor: '#C2410C',
@@ -109,6 +109,51 @@ describe('the logo', () => {
   it('is refused from a learner', async () => {
     expect((await as(learner).put('/admin/brand/logo').send(bodyOf(PNG))).status).toBe(403);
     expect((await as(learner).delete('/admin/brand/logo')).status).toBe(403);
+  });
+});
+
+describe.each([
+  ['sign-in', 'signIn', 'sign_in_picture'],
+  ['admin-home', 'adminHome', 'admin_home_picture'],
+] as const)('the %s picture', (part, field, recorded) => {
+  const path = `/admin/brand/${part}`;
+  const read = (principal: Principal) => as(principal).get(`/me/brand/${part}`);
+
+  it('is set, read back with a new version, and taken away again', async () => {
+    const actions = async () => (await auditAbout(t, org)).map(({ action }) => action);
+    const before = await actions();
+    expect((await read(admin)).status).toBe(404);
+    const first = Brand.parse((await as(admin).put(path).send(bodyOf(PNG))).body);
+    const second = Brand.parse((await as(admin).put(path).send(bodyOf(WEBP, 'image/webp'))).body);
+    expect(second[field]?.version).not.toBe(first[field]?.version);
+    expect(second).toEqual({ ...NO_PICTURE, [field]: second[field] });
+    expect(BrandPicture.parse((await read(learner)).body)).toEqual({
+      ...bodyOf(WEBP, 'image/webp'),
+      version: second[field]?.version,
+    });
+    expect((await as(otherAdmin).get(`/me/brand/${part}`)).status).toBe(404);
+    expect((await as(otherAdmin).delete(path)).body).toEqual(NO_PICTURE);
+    expect((await brandOf(learner))[field]).toEqual(second[field]);
+    expect((await as(admin).delete(path)).body).toEqual(NO_PICTURE);
+    expect((await actions()).slice(before.length)).toEqual([
+      `brand.${recorded}_changed`,
+      `brand.${recorded}_changed`,
+      `brand.${recorded}_removed`,
+    ]);
+  });
+
+  it('is refused from a learner, of a wrong type and when too large', async () => {
+    expect((await as(learner).put(path).send(bodyOf(PNG))).status).toBe(403);
+    expect((await as(learner).delete(path)).status).toBe(403);
+    const large = Buffer.concat([PNG, Buffer.alloc(PICTURE_MAX_BYTES)]);
+    for (const body of [
+      bodyOf(JPEG),
+      bodyOf(Buffer.from('<svg/>'), 'image/svg+xml'),
+      bodyOf(large),
+    ]) {
+      expect((await as(admin).put(path).send(body)).status).toBe(400);
+    }
+    expect((await brandOf(admin))[field]).toBeNull();
   });
 });
 

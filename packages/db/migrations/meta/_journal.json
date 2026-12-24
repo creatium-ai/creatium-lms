@@ -309,6 +309,13 @@
       "when": 1798070328116,
       "tag": "0043_company_closure",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798095281289,
+      "tag": "0044_company_pictures",
+      "breakpoints": true
     }
   ]
 }

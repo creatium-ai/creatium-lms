@@ -235,6 +235,8 @@ async function anotherOrganisation(): Promise<string> {
   } as const;
   await t.db.insert(schema.learnerBackgrounds).values(picture);
   await t.db.insert(schema.brandLogos).values(picture);
+  await t.db.insert(schema.signInPictures).values(picture);
+  await t.db.insert(schema.adminHomePictures).values(picture);
   await t.db.insert(schema.aiCoaches).values({ organisationId: org, name: 'Ada' });
   await t.db
     .insert(schema.brandLooks)
@@ -379,6 +381,8 @@ describe('loading', () => {
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
       brand_logos: 0,
+      sign_in_pictures: 0,
+      admin_home_pictures: 0,
       ai_coaches: 0,
       brand_looks: 0,
       learning_paths: 0,

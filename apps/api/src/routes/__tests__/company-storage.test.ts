@@ -130,21 +130,24 @@ describe('one storage limit across upload routes', () => {
     expect((await finish()).status).toBe(200);
   });
 
-  it.each(['/admin/brand/logo', '/admin/brand/background', '/admin/ai-coach/picture'])(
-    'refuses %s before parsing a body and checks the decoded bytes on save',
-    async (path) => {
-      const picture = {
-        contentType: 'image/jpeg',
-        data: Buffer.from([255, 216, 255, 42]).toString('base64'),
-      };
-      const full = await fill(author);
-      refused(await author.call('put', path, {}));
-      expect((await other.call('put', path, picture)).status).toBe(200);
-      await author.call('delete', `/courses/${full.courseId}`);
-      await fill(author, MiB - 3);
-      refused(await author.call('put', path, picture));
-    },
-  );
+  it.each([
+    '/admin/brand/logo',
+    '/admin/brand/background',
+    '/admin/brand/sign-in',
+    '/admin/brand/admin-home',
+    '/admin/ai-coach/picture',
+  ])('refuses %s before parsing a body and checks the decoded bytes on save', async (path) => {
+    const picture = {
+      contentType: 'image/jpeg',
+      data: Buffer.from([255, 216, 255, 42]).toString('base64'),
+    };
+    const full = await fill(author);
+    refused(await author.call('put', path, {}));
+    expect((await other.call('put', path, picture)).status).toBe(200);
+    await author.call('delete', `/courses/${full.courseId}`);
+    await fill(author, MiB - 3);
+    refused(await author.call('put', path, picture));
+  });
 
   it.each(['scorm', 'cmi5'])(
     'checks %s before accepting a zip and before storing its uncompressed files',

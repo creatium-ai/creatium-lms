@@ -15,7 +15,9 @@ const LOGO = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
 const ADDRESS = '/companies/green-hill';
 let t: OpenTestDb;
 let organisationId: string;
+const PHOTO = Buffer.from([0xff, 0xd8, 0xff, 7]);
 let version: string;
+let photoVersion: string;
 
 beforeAll(async () => {
   t = await openTestDb();
@@ -37,6 +39,10 @@ beforeAll(async () => {
   await t.db
     .insert(schema.learnerBackgrounds)
     .values({ organisationId, bytes: Buffer.from('private'), contentType: 'image/jpeg' });
+  const photo = { organisationId, bytes: PHOTO, contentType: 'image/jpeg' } as const;
+  await t.db.insert(schema.adminHomePictures).values(photo);
+  const [signIn] = await t.db.insert(schema.signInPictures).values(photo).returning();
+  photoVersion = signIn.version;
 });
 
 afterAll(() => t.close());
@@ -78,22 +84,36 @@ it.each([undefined, 'false', '1', 'TRUE'])('registers no company routes for %s',
   await get(server, `${ADDRESS}/logo`, 404);
 });
 
-it('adds only two public reads and describes both in the API document', () => {
+it('adds only three public reads and describes them in the API document', () => {
   const routes = companyRoutes(app('true'));
   expect(routes).toEqual([
     { method: 'get', path: '/companies/:slug', access: 'public' },
     { method: 'get', path: '/companies/:slug/logo', access: 'public' },
+    { method: 'get', path: '/companies/:slug/sign-in', access: 'public' },
   ]);
   expect(buildApiDocument(routes).problems).toEqual([]);
 });
 
-it('shows only the name, colours and logo version, with the logo read separately', async () => {
+it('shows only the name, colours and picture versions, with each picture read separately', async () => {
   const server = app('true');
   const page = await get(server, ADDRESS, 200);
-  expect(page).toEqual({ name: 'Green Hill', look: LOOK, logo: { version } });
+  expect(page).toEqual({
+    name: 'Green Hill',
+    look: LOOK,
+    logo: { version },
+    signIn: { version: photoVersion },
+  });
   const logo = await get(server, `${ADDRESS}/logo`, 200);
   expect(logo).toEqual({ version, contentType: 'image/png', data: LOGO.toString('base64') });
-  await get(server, `${ADDRESS}/background`, 404);
+  const photo = await get(server, `${ADDRESS}/sign-in`, 200);
+  expect(photo).toEqual({
+    version: photoVersion,
+    contentType: 'image/jpeg',
+    data: PHOTO.toString('base64'),
+  });
+  for (const hidden of ['background', 'admin-home', 'signIn']) {
+    await get(server, `${ADDRESS}/${hidden}`, 404);
+  }
 });
 
 it('keeps the signed-in organisation when its learner visits another company address', async () => {
@@ -104,17 +124,20 @@ it('keeps the signed-in organisation when its learner visits another company add
     look: LOOK,
     logo: { version },
     background: { version: expect.any(String) },
+    signIn: { version: photoVersion },
+    adminHome: { version: expect.any(String) },
   });
   const other = await get(server, '/companies/blue-lake', 200);
-  expect(other).toEqual({ name: 'Blue Lake', look: null, logo: null });
+  expect(other).toEqual({ name: 'Blue Lake', look: null, logo: null, signIn: null });
   expect(await get(server, '/me/brand', 200)).toEqual(mine);
 });
 
 it('keeps a second company with no branding separate', async () => {
   const server = app('true');
   const page = await get(server, '/companies/blue-lake', 200);
-  expect(page).toEqual({ name: 'Blue Lake', look: null, logo: null });
+  expect(page).toEqual({ name: 'Blue Lake', look: null, logo: null, signIn: null });
   await get(server, '/companies/blue-lake/logo', 404);
+  await get(server, '/companies/blue-lake/sign-in', 404);
 });
 
 it('answers every missing, malformed or reserved address like any other missing page', async () => {
@@ -132,12 +155,28 @@ it('answers every missing, malformed or reserved address like any other missing 
     'x'.repeat(80),
   ];
   for (const slug of slugs) {
-    for (const suffix of ['', '/logo']) {
+    for (const suffix of ['', '/logo', '/sign-in']) {
       const res = await missing(`/companies/${slug}${suffix}`);
       expect(res).toEqual(reference);
     }
   }
   expect(await missing('/companies/blue-lake/logo')).toEqual(reference);
+  expect(await missing('/companies/blue-lake/sign-in')).toEqual(reference);
+});
+
+it('hides a closed company’s pictures as if the company were not there', async () => {
+  const server = app('true');
+  const closed = await t.db
+    .insert(schema.organisations)
+    .values({ name: 'Old Mill', slug: 'old-mill', closedAt: new Date() })
+    .returning();
+  await t.db
+    .insert(schema.signInPictures)
+    .values({ organisationId: closed[0].id, bytes: PHOTO, contentType: 'image/jpeg' });
+  const reference = await get(server, '/companies/absent/sign-in', 404);
+  for (const suffix of ['', '/logo', '/sign-in']) {
+    expect(await get(server, `/companies/old-mill${suffix}`, 404)).toEqual(reference);
+  }
 });
 
 it('rejects malformed and reserved names before opening the database', async () => {
