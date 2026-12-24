@@ -59,15 +59,30 @@ const nextAfter = (added: Filled<ItemValues>): Filled<ItemValues> => ({
   values: { ...EMPTY_ITEM, kind: askedKind(added) === 'video' ? 'video' : 'link' },
 });
 
+/** A second press while it says "Added" is a double click, not a form sent empty. */
+const isRepeat = (isFresh: boolean, { url, title, description }: ItemValues): boolean =>
+  isFresh && [url, title, description].every((typed) => typed === '');
+
+const focusAddress = () => document.getElementById(fieldId('url'))?.focus();
+
+function useTyped(item: DraftItem | null) {
+  const [{ values }, setFilled] = useState(() => startOf(item));
+  const set = (change: Partial<ItemValues>) =>
+    setFilled((now) => changed(now, change, item?.started === true));
+  const startNext = () => {
+    setFilled(nextAfter);
+    focusAddress();
+  };
+  return { values, set, startNext };
+}
+
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const [{ values }, setFilled] = useState(() => startOf(item));
+  const { values, set, startNext } = useTyped(item);
   const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { wentIn, ...added } = useAdded(into);
 
-  const set = (change: Partial<ItemValues>) =>
-    setFilled((now) => changed(now, change, item?.started === true));
   const choose = (next: What) => {
     setPackage(next === 'package');
     setErrors({});
@@ -76,19 +91,21 @@ export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
     }
   };
   const submit = () => {
+    if (isRepeat(added.isFresh, values)) {
+      focusAddress();
+      return;
+    }
     const checked = checkItem(values, item, nextKey(draft));
+    setErrors(checked.ok ? {} : checked.errors);
     if (!checked.ok) {
-      setErrors(checked.errors);
       focusFirst(checked.errors);
       return;
     }
-    setErrors({});
     onSave(checked.item);
     if (item === null) {
       // Ready for the next one, as several usually go in at once.
-      setFilled(nextAfter);
+      startNext();
       wentIn(checked.item.title);
-      document.getElementById(fieldId('url'))?.focus();
     }
   };
   return {
