@@ -2,7 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { MailSettings } from '@open-lms/contracts';
 import { mailAction } from '../../(shell)/settings/email/_screen/actions';
-import { button, followHistory, heading, openWizard, press } from './kit';
+import { button, COMPANY, followHistory, heading, openWizard, press } from './kit';
 
 vi.mock('../../_ui/double-tap', () => ({ DOUBLE_TAP_MS: 0 }));
 vi.mock('next/navigation', async () => (await import('./navigation')).navigationMock);
@@ -71,6 +71,13 @@ it('is not asked where the company cannot set email up', () => {
   openWizard('email');
   expect(heading().textContent).toBe('Make it yours');
   expect(names()).toEqual(['Brand', 'Content', 'People']);
+});
+
+it('is never asked for one more LMS, which cannot have an account of its own', async () => {
+  openWizard(`content&new=${COMPANY}`, off);
+  expect(names()).toEqual(['Company', 'Brand', 'Content', 'People']);
+  press('Skip');
+  await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
 });
 
 it('saves the account as the company, then says that invites are emailed', async () => {

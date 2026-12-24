@@ -100,6 +100,16 @@ it('forgets a color that was only tried when the step is skipped', () => {
   nothingSaved();
 });
 
+it('wears a color from the moment it is picked, and the standard one again after Skip', () => {
+  openWizard();
+  const worn = () => getComputedStyle(heading()).color;
+  const standard = worn();
+  fireEvent.click(radio('Ink'));
+  expect(worn()).not.toBe(standard);
+  press('Skip');
+  expect(worn()).toBe(standard);
+});
+
 it('saves a chosen color once Continue is pressed', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...PLAIN, look: INK } });
   openWizard();
