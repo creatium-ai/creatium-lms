@@ -6,9 +6,8 @@ import { GLASS_EDGE, TEAL } from './tones';
 // Wide enough for the list beside the player: a big screen, or a phone on its side.
 export const SIDE_BY_SIDE =
   '@media (min-width: 1100px), (min-width: 700px) and (max-height: 499.95px)';
-/** The curriculum with its lessons in one line each needs less room beside the player. */
-export const CURRICULUM_BESIDE =
-  '@media (min-width: 1000px), (min-width: 700px) and (max-height: 499.95px)';
+/** Its lessons are one line each, so it needs less width. On a short screen the player needs all of it. */
+export const CURRICULUM_BESIDE = '@media (min-width: 1000px) and (min-height: 500px)';
 export const FROM_TABLET = '@media (width >= 700px)';
 export const BELOW_TABLET = '@media (width < 700px)';
 
@@ -27,7 +26,7 @@ export const Split = styled('div')(({ theme }) => ({
   '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
   [SIDE_BY_SIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
-    '&:has(> nav)': {
+    '&:has(> nav:not([data-curriculum]))': {
       gridTemplateColumns: 'minmax(0, 1fr) clamp(224px, 31%, 372px)',
       gap: 28,
       alignItems: 'start',

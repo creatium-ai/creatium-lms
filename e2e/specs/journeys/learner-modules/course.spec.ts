@@ -125,7 +125,7 @@ test.describe('a course made of modules', () => {
     await page.setViewportSize({ width: 360, height: 800 });
     await signInAs('modules-learner');
     await learner.open(item(2));
-    await expectTouchTarget(learner.next, 'Next item');
+    await expectTouchTarget(learner.next, 'Next lesson');
     await expectTouchTarget(learner.previous, 'Previous');
     await learner.showItems();
     await expectTouchTarget(learner.module('Practice'), 'a module');
@@ -163,7 +163,7 @@ test.describe('a course made of modules', () => {
     await expect(learner.backToCourses).toBeVisible();
   });
 
-  test('a course of one item looks like any course: no list, no next', async ({
+  test('a course of one item looks like any course: its one lesson, no next', async ({
     page,
     signInAs,
   }) => {
@@ -172,7 +172,9 @@ test.describe('a course made of modules', () => {
     await learner.openCourse(MODULE_COURSES.single);
     await expect(learner.heading('Your first day')).toBeVisible();
     await expect(learner.main).toContainText('It opens in a new tab');
-    await expect(learner.outline).toHaveCount(0);
+    await learner.showItems();
+    await expect(learner.outline.getByRole('link')).toHaveCount(1);
+    await expect(learner.current).toContainText('Your first day');
     await expect(learner.next).toHaveCount(0);
     await expect(learner.link('My courses')).toBeVisible();
   });

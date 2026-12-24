@@ -42,7 +42,6 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/me/courses', 'signed-in'],
   ['get', '/me/courses/:courseId', 'signed-in'],
   ['get', '/me/courses/:courseId/outline', 'signed-in'],
-  ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],
   ['post', '/me/courses/:courseId/items/:itemId/launch', 'signed-in'],
   ['post', '/me/attempts/:attemptId/progress', 'signed-in'],
@@ -79,6 +78,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/video-uploads/:uploadId/complete', 'courses.manage'],
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
+  ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
 ];
 
 const OURS =

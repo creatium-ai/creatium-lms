@@ -58,7 +58,11 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
     return null;
   }
   return (
-    <StepsRow aria-label="Previous and next item" data-in-reach>
+    <StepsRow
+      aria-label="Previous and next item"
+      data-in-reach
+      data-done={item.state === 'completed'}
+    >
       {previous === null ? null : (
         <Step
           href={itemPath(courseId, previous.id)}
