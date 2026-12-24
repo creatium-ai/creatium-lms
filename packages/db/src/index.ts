@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { outliveLostConnections, type OnLost } from './lost-connections.js';
 import * as schema from './schema.js';
 
 export { schema };
@@ -56,11 +57,13 @@ export * from './unit-scope.js';
 
 export type Db = ReturnType<typeof createDb>;
 
-export function createDb(url = process.env.DATABASE_URL) {
+export function createDb(url = process.env.DATABASE_URL, onLost?: OnLost) {
   if (!url) {
     throw new Error('DATABASE_URL is not set');
   }
-  return drizzle(url, { schema });
+  const db = drizzle(url, { schema });
+  outliveLostConnections(db.$client, onLost);
+  return db;
 }
 
 /** Folder with the generated SQL migrations; shipped with the package. */
