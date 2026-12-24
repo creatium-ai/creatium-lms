@@ -1,5 +1,4 @@
-import { parseEnv } from 'node:util';
-import { type Database } from '../sign-in.js';
+import { databaseUrl, type Operator } from '../operator.js';
 import { dayOf, parseCommand, sampleOptions, type Command } from './command.js';
 import { type SampleOptions } from './context.js';
 import { SAMPLE_ORGANISATION_ID } from './ids.js';
@@ -8,14 +7,9 @@ import { DOOR_PEOPLE, emailOf } from './people.js';
 import { reasonOf } from './reason.js';
 import { removeSampleData, type RemoveResult } from './remove.js';
 
-export interface CliDeps {
-  env: Record<string, string | undefined>;
-  out: (line: string) => void;
+export interface CliDeps extends Operator {
   /** The clock. Read here and nowhere else, and only when `--today` is not given. */
   now: () => Date;
-  /** The text of a file, or nothing when it is not there. */
-  readFile: (path: string) => string | undefined;
-  connect: (url: string) => { db: Database; close: () => Promise<void> };
 }
 
 export const ALLOW_SETTING = 'ALLOW_SAMPLE_DATA';
@@ -77,15 +71,6 @@ function sayRemoved(result: RemoveResult, out: CliDeps['out']): number {
   return FAILED;
 }
 
-// The file gives the address only: a setting in it never allows a load.
-function databaseUrl({ addressFrom }: Command, deps: CliDeps): string | undefined {
-  const own = deps.env.DATABASE_URL;
-  if (own || !addressFrom) {
-    return own;
-  }
-  return parseEnv(deps.readFile(addressFrom) ?? '').DATABASE_URL;
-}
-
 async function run(
   command: Command,
   options: SampleOptions | undefined,
@@ -132,7 +117,7 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
   }
   try {
     const options = optionsOf(command, deps);
-    const url = databaseUrl(command, deps);
+    const url = databaseUrl(command.addressFrom, deps);
     if (!url) {
       deps.out('DATABASE_URL is not set.');
       return FAILED;

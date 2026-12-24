@@ -38,6 +38,9 @@ const errorsFor = (fields: readonly string[]): Errors =>
   );
 
 function stateOf(result: Refused, email: string): FormState {
+  if (result.kind === 'company_limit') {
+    return { ...CLEAN, problem: result.message };
+  }
   if (result.kind === 'invalid') {
     return { ...CLEAN, errors: errorsFor(result.fields) };
   }

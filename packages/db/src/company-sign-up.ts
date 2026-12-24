@@ -1,5 +1,6 @@
-import { and, count, eq, gt, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
+import { and, count, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
+import { openOrganisation } from './company-access.js';
 import { insertRole } from './people/roles.js';
 import { companySignUps as signUps, organisations, organisationSetups, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -96,7 +97,14 @@ export async function saveCompanySignUp(
   db: Database,
   { email, lifetimeMs, ...code }: NewCode,
 ): Promise<void> {
-  await db.delete(signUps).where(lte(signUps.expiresAt, sql`now()`));
+  await db
+    .delete(signUps)
+    .where(
+      and(
+        lte(signUps.expiresAt, sql`now()`),
+        or(isNull(signUps.organisationId), openOrganisation(signUps.organisationId)),
+      ),
+    );
   const fresh = {
     ...code,
     expiresAt: sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`,

@@ -42,6 +42,26 @@ it('serves only the logo through the same picture handler as the signed-in pages
   expect(new Headers(options?.headers).has('authorization')).toBe(false);
 });
 
+it('checks a saved link after closure while the other company still has its logo', async () => {
+  let closed = false;
+  send.mockImplementation(async (url) => {
+    if (closed && String(url).endsWith('/acme/logo')) {
+      return Response.json({ error: { code: 'not_found' } }, { status: 404 });
+    }
+    return Response.json({
+      version: '6f10d36a-beda-42c2-918a-bfb72e460104',
+      data: Buffer.from('picture').toString('base64'),
+      contentType: 'image/png',
+    });
+  });
+  const before = await logo('acme');
+  expect(before.status).toBe(200);
+  expect(before.headers.get('cache-control')).toContain('no-store');
+  closed = true;
+  expect((await logo('acme')).status).toBe(404);
+  expect((await logo('birch')).status).toBe(200);
+});
+
 it('does not look up a logo for another site, a reserved name, a bad name or a disabled install', async () => {
   expect((await logo('north-1', 'cross-site')).status).toBe(403);
   expect((await logo('admin')).status).toBe(404);

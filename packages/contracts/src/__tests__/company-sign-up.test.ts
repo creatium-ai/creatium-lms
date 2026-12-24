@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { CompanySignUpBody, ConfirmCompanySignUpBody } from '../index.js';
+import {
+  CompanySignInPass,
+  CompanySignUpBody,
+  ConfirmCompanySignUpBody,
+  ConfirmCompanySignUpResponse,
+} from '../index.js';
 
 const company = { name: 'Birch Grove', email: 'team@example.test', slug: 'birch-grove' };
 const confirmation = {
@@ -34,5 +39,21 @@ it('keeps leading zeroes and spaces and binds the code to the original details',
     { slug: 'other' },
   ]) {
     expect(ConfirmCompanySignUpBody.safeParse({ ...confirmation, ...change }).success).toBe(false);
+  }
+});
+
+it('keeps the optional sign-in pass in the confirmation response', () => {
+  const success = { ok: true };
+  const withPass = { ...success, signInPass: 'example.sign.in.pass' };
+  expect(ConfirmCompanySignUpResponse.parse(success)).toEqual(success);
+  expect(ConfirmCompanySignUpResponse.parse(withPass)).toEqual(withPass);
+});
+
+it('allows only a bounded URL-safe pass to go on to sign-in', () => {
+  const tail = '.1900000000.' + 'n'.repeat(22) + '.' + 'm'.repeat(43);
+  const pass = 'a'.repeat(176) + tail;
+  expect(CompanySignInPass.parse(pass)).toBe(pass);
+  for (const malformed of ['', 'x' + pass, 'a=' + tail, pass.slice(1, -1), pass + '\n']) {
+    expect(CompanySignInPass.safeParse(malformed).success).toBe(false);
   }
 });

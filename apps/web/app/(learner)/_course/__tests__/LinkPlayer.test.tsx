@@ -304,6 +304,7 @@ describe('a course the learner marks as finished', () => {
   });
 
   it.each([
+    ['the company closed', 'company_closed', 403],
     ['the account was turned off', 'deactivated', 403],
     ['the person was taken off the list', 'not_registered', 403],
   ])('asks the server for the whole page again when %s', async (_name, code, status) => {

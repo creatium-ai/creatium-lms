@@ -1,6 +1,11 @@
 import 'server-only';
-import type { ErrorCode } from '@open-lms/contracts';
+import { companyLimitMessage, type ErrorCode } from '@open-lms/contracts';
 import { callApi, type ApiCall, type ApiCallContext, type ApiFailure as Failure } from './call';
+
+export interface CompanyLimit {
+  kind: 'company_limit';
+  message: string;
+}
 
 /** Why a call to the API gave no data, as the reasons the admin screens have words for. */
 export type ApiFailure =
@@ -9,7 +14,7 @@ export type ApiFailure =
   | { kind: 'forbidden' }
   | { kind: 'not_found' }
   /** Refused as things stand; `paths` names what, as `body.name` or `children`, when the API says. */
-  | { kind: 'conflict'; paths?: string[] }
+  | { kind: 'conflict'; paths?: string[]; companyLimit?: CompanyLimit }
   /** The API refused the input; `paths` names what, as `body.email` or `query.cursor`. */
   | { kind: 'invalid'; paths: string[] }
   /** The API stopped a search that took too long. */
@@ -19,7 +24,8 @@ export type ApiFailure =
   | { kind: 'unreadable'; requestId: string | null }
   | { kind: 'error'; requestId: string | null };
 
-export type AccountState = 'not_registered' | 'email_not_verified' | 'deactivated';
+export type AccountState =
+  'not_registered' | 'email_not_verified' | 'deactivated' | 'company_closed';
 export type ApiResult<T> = { ok: true; data: T } | ({ ok: false } & ApiFailure);
 export type ApiSession = ApiCallContext;
 
@@ -40,6 +46,20 @@ const account = (state: AccountState): Refusal => ({
   failure: () => ({ kind: 'account', state }),
 });
 
+const companyLimit = (kind: 'people' | 'storage'): Refusal => ({
+  status: 409,
+  failure: ({ limit, refused, requestId }) =>
+    limit
+      ? {
+          kind: 'conflict',
+          companyLimit: {
+            kind: 'company_limit',
+            message: companyLimitMessage(kind, limit, refused),
+          },
+        }
+      : { kind: 'error', requestId },
+});
+
 // A status and its code must agree: a proxy's own 404 page is an error, not "no such person".
 const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   unauthenticated: { status: 401, failure: () => ({ kind: 'signed_out' }) },
@@ -47,6 +67,9 @@ const REFUSALS: Partial<Record<ErrorCode, Refusal>> = {
   not_registered: account('not_registered'),
   email_not_verified: account('email_not_verified'),
   deactivated: account('deactivated'),
+  company_closed: account('company_closed'),
+  company_people_limit: companyLimit('people'),
+  company_storage_limit: companyLimit('storage'),
   not_found: { status: 404, failure: () => ({ kind: 'not_found' }) },
   conflict: {
     status: 409,

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
+  type BeforeRequest,
   type PersonalProvider,
   type ProviderApp,
   type RecordConnector,
@@ -135,12 +136,14 @@ export async function forgetToken(
   connectors: Connectors,
   { organisationId, provider: id }: { organisationId: string; provider: string },
   token: string | undefined,
+  beforeRequest?: BeforeRequest,
 ): Promise<boolean> {
   const provider = personalProvider(connectors, id);
   if (!provider || token === undefined) {
     return false;
   }
   const app = await appFor(db, connectors, organisationId, id);
+  await beforeRequest?.();
   return provider.revoke(token, AbortSignal.timeout(REVOKE_MS), app).then(
     () => true,
     () => false,

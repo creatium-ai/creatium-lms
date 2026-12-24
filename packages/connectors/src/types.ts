@@ -29,12 +29,15 @@ export interface SourceRecord extends Pick<SourceDocument, 'id' | 'title' | 'all
   url?: string;
 }
 
+/** Recheck access before each provider request, including pages and retries within a sync. */
+export type BeforeRequest = () => Promise<void>;
+
 /** A read-only connection to one provider, holding the key it was opened with. */
 export interface RecordConnector {
   /** A small real read of everything `records` needs. Throws `ConnectorError` when one fails. */
   check(signal: AbortSignal): Promise<void>;
   /** Every record someone may read. It throws rather than end early, so a full run is complete. */
-  records(signal: AbortSignal): AsyncIterable<SourceRecord>;
+  records(signal: AbortSignal, beforeRequest?: BeforeRequest): AsyncIterable<SourceRecord>;
 }
 
 /** The app a company registered at a provider, so that its people can sign in there. */

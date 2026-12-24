@@ -1,3 +1,4 @@
+import { openOrganisation } from './company-access.js';
 import { and, asc, eq, ne } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type AuditDetails, type Transaction } from './audit.js';
 import { type SealedKey } from './connectors/connections.js';
@@ -200,7 +201,8 @@ export function removeAiProvider(
 }
 
 /** Every AI key on the install, for sealing again when the install key changes. */
-export const allAiKeys = (db: Database): Promise<Row[]> => db.select().from(aiProviderKeys);
+export const allAiKeys = (db: Database): Promise<Row[]> =>
+  db.select().from(aiProviderKeys).where(openOrganisation(aiProviderKeys.organisationId));
 
 /** Stores the same key sealed again, unless it was replaced meanwhile. */
 export async function resealAiKey(db: Database, before: Row, sealed: SealedKey): Promise<void> {
@@ -208,5 +210,11 @@ export async function resealAiKey(db: Database, before: Row, sealed: SealedKey):
   await db
     .update(aiProviderKeys)
     .set({ sealedKey, sealedWith })
-    .where(and(eq(aiProviderKeys.id, before.id), eq(aiProviderKeys.sealedKey, before.sealedKey)));
+    .where(
+      and(
+        eq(aiProviderKeys.id, before.id),
+        eq(aiProviderKeys.sealedKey, before.sealedKey),
+        openOrganisation(aiProviderKeys.organisationId),
+      ),
+    );
 }

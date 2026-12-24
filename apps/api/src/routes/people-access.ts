@@ -40,6 +40,7 @@ function registerStatus(api: Api, db: () => Database): void {
   api.route({
     method: 'post',
     path: '/people/:id/reactivate',
+    errors: ['company_people_limit'],
     access: MANAGE_PEOPLE,
     params: PersonParams,
     response: Person,

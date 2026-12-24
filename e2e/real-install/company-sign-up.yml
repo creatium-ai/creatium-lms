@@ -1,0 +1,18 @@
+# Test only. Build the add-on from this checkout, alongside the two application images.
+services:
+  keycloak:
+    image: open-lms-real-keycloak
+    build: { context: ../.., dockerfile: deploy/docker/keycloak.Dockerfile }
+    pull_policy: build
+
+  api:
+    environment:
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '1025'
+      MAIL_FROM: no-reply@example.test
+    ports: ['127.0.0.1:8025:8025']
+
+  # A local catcher on the API's loopback interface. Only the test runner needs its inbox.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    network_mode: service:api

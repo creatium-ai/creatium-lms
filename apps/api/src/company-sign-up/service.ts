@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { type CompanySignUpBody, type ConfirmCompanySignUpBody } from '@open-lms/contracts';
 import {
+  closedCompanyEmail,
   companyEmailKnown,
   confirmCompanySignUp,
   nextCompanySlug,
@@ -10,7 +11,7 @@ import {
 import { ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
-import { type SignInAccounts } from '../invites/accounts.js';
+import { type IssueSignInPass, type SignInAccounts } from '../invites/accounts.js';
 import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
 import { type Mailer } from '../mail/mailer.js';
@@ -68,6 +69,9 @@ async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, cod
     minutes: limits.minutes,
     webOrigin,
   });
+  if (await closedCompanyEmail(db, body.email)) {
+    return;
+  }
   const answer = await mailer.send(message);
   if (answer.outcome !== 'sent') {
     throw new Error('Mail not sent');
@@ -106,6 +110,7 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
   const { id, code, password } = body;
   const { maxCompanies, maxTries } = setup.limits;
   const digest = await codeHash(id, code);
+  let issuePass: IssueSignInPass | undefined;
   const result = await confirmCompanySignUp(
     db,
     {
@@ -117,7 +122,9 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
     },
     {
       verify: (hash) => matchesCode(hash, digest),
-      provision: (person) => provisionAdmin(setup.accounts, person, password),
+      provision: async (person) => {
+        issuePass = await provisionAdmin(setup.accounts, person, password);
+      },
     },
   );
   if (result === 'invalid') {
@@ -131,5 +138,12 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
   if (result !== 'created') {
     throw taken(await nextCompanySlug(db, result.taken));
   }
-  return { ok: true } as const;
+  // Start the short lifetime only after the company and admin have committed.
+  try {
+    const signInPass = issuePass?.();
+    return { ok: true, ...(signInPass ? { signInPass } : {}) } as const;
+  } catch {
+    // The account is ready. The person can still sign in with the password they just chose.
+    return { ok: true } as const;
+  }
 }

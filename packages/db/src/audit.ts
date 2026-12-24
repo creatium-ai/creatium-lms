@@ -55,6 +55,8 @@ export interface AuditDetails
     VideoDetails {
   'context_policy.updated': ContextPolicyChange;
   'mcp.settings_updated': { changed: (typeof schema.MCP_FIELDS)[number][] };
+  'organisation.closed': Record<string, never>;
+  'organisation.reopened': Record<string, never>;
   'organisation.setup_completed': { changed: (typeof SETUP_FIELDS)[number][] };
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
@@ -91,6 +93,8 @@ const none = (): Record<string, never> => ({});
 const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A] } = {
   'context_policy.updated': contextPolicyChange,
   'mcp.settings_updated': fieldsOf(schema.MCP_FIELDS),
+  'organisation.closed': none,
+  'organisation.reopened': none,
   'organisation.setup_completed': fieldsOf(SETUP_FIELDS),
   'scim_token.created': none,
   'scim_token.revoked': none,
@@ -126,6 +130,8 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
   'mcp.settings_updated': 'organisation',
+  'organisation.closed': 'organisation',
+  'organisation.reopened': 'organisation',
   'organisation.setup_completed': 'organisation',
   'scim_token.created': 'scim_token',
   'scim_token.revoked': 'scim_token',

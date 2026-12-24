@@ -3,7 +3,7 @@ import { Socket } from 'node:net';
 import { eq } from 'drizzle-orm';
 import { type Express } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { CompanySignUpResponse, ErrorBody } from '@open-lms/contracts';
+import { CompanySignInPass, CompanySignUpResponse, ErrorBody } from '@open-lms/contracts';
 import { getSetup, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { createLogger } from '@open-lms/logger';
@@ -18,6 +18,14 @@ import {
 } from '../../invites/accounts.js';
 import { fakeMailer, type Mailer } from '../../mail/mailer.js';
 import { buildApiDocument } from '../../openapi/document.js';
+import {
+  ADMIN,
+  fakeHttp,
+  ok,
+  SETTINGS,
+  tokenAnswer,
+} from '../../sign-in-accounts/__tests__/fake-http.js';
+import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const START = '/company-sign-up';
 const CONFIRM = START + '/confirm';
@@ -188,6 +196,28 @@ it('answers identically for an existing person in any company, but mails only a 
   expect(chosen).toHaveLength(0);
 });
 
+it('keeps the same public answer but sends no sign-up mail to a closed company', async () => {
+  const app = server();
+  const [closed, open] = await t.db
+    .insert(schema.organisations)
+    .values([{ name: 'Cedar School', closedAt: new Date() }, { name: 'Birch School' }])
+    .returning();
+  const closedEmail = 'team@cedar.example.test';
+  const openEmail = 'team@birch.example.test';
+  await seedPerson(t.db, closed.id, { email: closedEmail });
+  await seedPerson(t.db, open.id, { email: openEmail });
+  // The public response comes before delivery. Wait for the later request's mail to arrive.
+  for (const email of [closedEmail.toUpperCase(), openEmail]) {
+    const answer = await call(app, START, { ...company, email });
+    expect(answer.status).toBe(200);
+    expect(CompanySignUpResponse.parse(answer.body)).toEqual(answer.body);
+  }
+  await vi.waitFor(() => expect(mailer.sent.map((mail) => mail.to)).toContain(openEmail));
+  expect(mailer.sent.map((mail) => mail.to)).toEqual([openEmail]);
+  expect(mailer.sent[0].text).toContain('/auth/sign-in');
+  expect(chosen).toHaveLength(0);
+});
+
 it('never waits for the mail server, whether or not the email is known', async () => {
   const { promise, resolve } = Promise.withResolvers<{ outcome: 'sent' }>();
   const app = server({ configured: true, send: () => promise });
@@ -275,6 +305,47 @@ it('creates one company on simultaneous confirmations and signs the new IT admin
   expect(person).toMatchObject({ organisationId, id: personId, roles: ['it_admin'] });
   expect(JSON.stringify(await pending(body.id))).not.toContain(PASSWORD);
   expect(JSON.stringify(logs.lines())).not.toContain(PASSWORD);
+});
+
+it('returns a pass once for the confirmed Keycloak user and keeps it out of storage and logs', async () => {
+  const user = { id: 'new-admin', email: company.email };
+  const waiting = [ok([user]), ok([]), ok([]), ok([{ name: SETTINGS.adminRole }])];
+  const { http } = fakeHttp(
+    tokenAnswer(),
+    ok([]), // Sending the code
+    ok([]), // Checking the account on confirmation
+    ok([]), // Looking again before creation
+    { ...ok(undefined, 201), location: `${ADMIN}/users/${user.id}` },
+    ...waiting, // Assigning the role for MFA
+    ...waiting, // Checking again before setting a password
+    ok(undefined, 204),
+  );
+  accounts = keycloakAccounts(SETTINGS, { http, log: () => undefined });
+  const app = server();
+  const body = await sent(app);
+  const result = await call(app, CONFIRM, body);
+  expect(result).toEqual({ status: 200, body: { ok: true, signInPass: expect.any(String) } });
+  const pass = CompanySignInPass.parse((result.body as { signInPass: string }).signInPass);
+  expect(Buffer.from(pass.split('.')[0], 'base64url').toString()).toBe(user.id);
+  expect(JSON.stringify(await pending(body.id))).not.toContain(pass);
+  expect(JSON.stringify(logs.lines())).not.toContain(pass);
+  const replay = await call(app, CONFIRM, body);
+  expect(replay.status).toBe(400);
+  expect(replay.body).not.toHaveProperty('signInPass');
+});
+
+it('falls back to ordinary sign-in if issuing a pass fails after the company was created', async () => {
+  const app = server();
+  const body = await sent(app);
+  result = {
+    ok: true,
+    issueSignInPass: () => {
+      throw new Error('sample signer error');
+    },
+  };
+  expect(await call(app, CONFIRM, body)).toEqual({ status: 200, body: { ok: true } });
+  expect(await companies()).toHaveLength(1);
+  expect(JSON.stringify(logs.lines())).not.toContain('sample signer error');
 });
 
 it('keeps the code on a sign-in failure and password refusal without logging an exception or creating twice', async () => {

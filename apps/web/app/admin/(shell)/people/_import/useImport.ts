@@ -132,7 +132,13 @@ function useCheck(shown: Shown) {
 function showFound(shown: Shown, check: ImportCheckResponse, found: Found): void {
   if (found.kind === 'saved') {
     const { new: added, existing, refused: skipped } = check.counts;
-    shown.show({ kind: 'done', check, result: { added, existing, skipped }, found: true });
+    const { peopleLimit, overLimit } = check;
+    shown.show({
+      kind: 'done',
+      check,
+      result: { added, existing, skipped, peopleLimit, overLimit },
+      found: true,
+    });
   } else if (found.kind === 'not_saved') {
     shown.stopWith({ title: C.NOT_SAVED_TITLE, text: C.NOT_SAVED, again: true });
   } else {
@@ -162,7 +168,7 @@ async function importFile(
     return;
   }
   shown.show({ kind: 'finding' });
-  const found = await findOut(bytes, signal);
+  const found = await findOut(bytes, signal, check.counts.new + check.counts.existing);
   if (!signal.aborted) {
     showFound(shown, check, found);
   }

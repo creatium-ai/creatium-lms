@@ -50,6 +50,8 @@ describe('redaction examples', () => {
     ],
     ['a cookie header', { headers: { cookie: 'sid=1' } }, ['headers', 'cookie']],
     ['a token', { session: { accessToken: 'abc' } }, ['session', 'accessToken']],
+    ['a company sign-up pass', { answer: { signInPass: SECRET } }, ['answer', 'signInPass']],
+    ['the Keycloak pass field', { lms_sign_in_pass: SECRET }, ['lms_sign_in_pass']],
     ['a password', { password: 'hunter2' }, ['password']],
     [
       'packet context',

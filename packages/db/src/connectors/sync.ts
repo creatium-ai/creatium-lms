@@ -1,3 +1,4 @@
+import { openOrganisation } from '../company-access.js';
 import { and, asc, eq, exists, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import {
@@ -32,7 +33,11 @@ export interface DueConnection extends SealedKey {
 const inMinutes = (minutes: number) => sql`now() + make_interval(mins => ${minutes})`;
 
 const held = ({ id, claim }: DueConnection) =>
-  and(eq(connectorConnections.id, id), eq(connectorConnections.syncClaim, claim));
+  and(
+    eq(connectorConnections.id, id),
+    eq(connectorConnections.syncClaim, claim),
+    openOrganisation(connectorConnections.organisationId),
+  );
 
 // The account of someone who was deactivated is not read any more.
 const stillWanted = (db: Database) =>
@@ -52,7 +57,13 @@ export async function claimDueConnection(db: Database): Promise<DueConnection | 
   const due = db
     .select({ id: connectorConnections.id })
     .from(connectorConnections)
-    .where(and(lte(connectorConnections.nextSyncAt, sql`now()`), stillWanted(db)))
+    .where(
+      and(
+        lte(connectorConnections.nextSyncAt, sql`now()`),
+        stillWanted(db),
+        openOrganisation(connectorConnections.organisationId),
+      ),
+    )
     .orderBy(asc(connectorConnections.nextSyncAt))
     .limit(1)
     .for('update', { skipLocked: true });

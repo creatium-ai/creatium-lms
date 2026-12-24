@@ -26,7 +26,12 @@ export interface Live<T> {
 }
 
 // These are about the person, not the course: the page guard draws them.
-const FOR_THE_GUARD = new Set(['deactivated', 'not_registered', 'email_not_verified']);
+const FOR_THE_GUARD = new Set([
+  'company_closed',
+  'deactivated',
+  'not_registered',
+  'email_not_verified',
+]);
 const MIDWAY: Readonly<Record<string, MessageKind>> = {
   unauthenticated: 'signed_out_midway',
   not_enrolled: 'unenrolled_midway',

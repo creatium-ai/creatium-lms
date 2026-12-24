@@ -62,8 +62,6 @@ function describe(res: Response, file: ScormFile, range?: ByteRange): void {
   res.status(range ? 206 : 200).set({
     'Content-Length': String(range ? range.end - range.start + 1 : file.size),
     'Accept-Ranges': 'bytes',
-    // The address is new for every launch, so this never outlives one.
-    'Cache-Control': 'private, max-age=3600',
     ...(range && { 'Content-Range': `bytes ${range.start}-${range.end}/${file.size}` }),
   });
 }

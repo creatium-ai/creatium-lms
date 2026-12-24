@@ -1,5 +1,8 @@
-"""Signs people in with an emailed code on a disposable Keycloak that has our add-on."""
+"""Test sign-in passes and emailed codes on a disposable Keycloak with our add-on."""
 
+import base64
+import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -9,11 +12,23 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 from keycloak_pages import Browser, enter_password, require_signed_in, run
-from keycloak_sign_in import KC, KeycloakAdmin, SignIn, create_user, totp
+from keycloak_sign_in import (
+    CLIENT,
+    KC,
+    OIDC,
+    Form,
+    KeycloakAdmin,
+    SignIn,
+    create_user,
+    form_data,
+    require_login,
+    totp,
+)
 from mail_catcher import _get, mails_to
 
-fresh_code = import_module("admin-otp-test").fresh_code
+otp = import_module("admin-otp-test")
 
+EMAIL_CODE = os.environ["LMS_EMAIL_CODE"] == "true"
 CODE = re.compile(r"\b(\d{6})\b")
 GOOGLE = {
     "alias": "google",
@@ -45,6 +60,57 @@ def ask(email=None):
     return browser, attempt
 
 
+def base64url(data):
+    return base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+
+def sign_in_pass(user, seconds=60):
+    secret = os.environ["SIGN_IN_ACCOUNTS_CLIENT_SECRET"].encode("utf-8")
+    key = hmac.digest(secret, b"open-lms/company-sign-up/sign-in-pass/v1", "sha256")
+    expiry = int(time.time()) + seconds
+    body = f"{base64url(user.encode('utf-8'))}.{expiry}.{base64url(secrets.token_bytes(16))}"
+    mac = hmac.digest(key, body.encode("ascii"), "sha256")
+    return f"{body}.{base64url(mac)}"
+
+
+def authorization(attempt, client=CLIENT):
+    return dict(
+        **client,
+        scope="openid",
+        response_type="code",
+        response_mode="form_post",
+        state=attempt.state,
+        code_challenge_method="S256",
+        code_challenge=base64url(hashlib.sha256(attempt.verifier.encode()).digest()),
+    )
+
+
+def post_pass(email, signed, *, endpoint=OIDC, client=CLIENT):
+    # A new browser each time so a session cookie cannot make a replay look successful.
+    browser = Browser()
+    attempt = SignIn(browser)
+    body = form_data(
+        **authorization(attempt, client),
+        prompt="login",
+        login_hint=email,
+        lms_sign_in_pass=signed,
+    )
+    browser.open(endpoint + "/auth", body)
+    assert signed not in browser.page.text, "the sign-in page repeated the pass"
+    return browser, attempt
+
+
+def require_fallback(email, signed):
+    browser, attempt = post_pass(email, signed)
+    if EMAIL_CODE:
+        assert 'id="lms-code-form"' in browser.page.text, "expected the emailed code page"
+        assert email in browser.page.text, "the emailed code page lost the hint"
+    else:
+        require_login(browser.page)
+        assert f'value="{email}"' in browser.page.text, "the password page lost the hint"
+    return browser, attempt
+
+
 def code_for(email, count=1):
     until = time.time() + 20
     while len(mails := mails_to(email)) < count:
@@ -64,6 +130,60 @@ def said(browser):
 def require_no_mail(email):
     time.sleep(2)
     assert not mails_to(email), "a code was mailed"
+
+
+def the_provider_advertises_passes():
+    """the ordinary sign-in page tells the web app that it can post a pass"""
+    query = urlencode(authorization(SignIn()))
+    with urlopen(OIDC + "/auth?" + query, timeout=30) as response:
+        assert response.headers.get("X-LMS-Sign-In-Pass") == "1", "missing sign-in pass header"
+        page = Form(response)
+    if EMAIL_CODE:
+        assert 'id="lms-email-code"' in page.text, "expected the email page"
+    else:
+        require_login(page)
+
+
+def a_pass_signs_in_once():
+    """a pass signs in the right person without another mail, then the usual sign-in works"""
+    email, password, user = person("once")
+    signed = sign_in_pass(user)
+    browser, attempt = post_pass(email, signed)
+    otp.check_token(require_signed_in(attempt, browser.page), user, otp=False)
+    require_no_mail(email)
+    browser, attempt = require_fallback(email, signed)
+    if EMAIL_CODE:
+        page = browser.submit(code=code_for(email))
+    else:
+        page = browser.submit(username=email, password=password)
+    require_signed_in(attempt, page)
+
+
+def a_bad_pass_keeps_the_hint():
+    """expired, changed and mismatched passes leave the usual sign-in with the email filled in"""
+    email, _, user = person("expired")
+    require_fallback(email, sign_in_pass(user, seconds=-1))
+    body, mac = sign_in_pass(user).rsplit(".", 1)
+    changed = "B" if mac[0] == "A" else "A"
+    require_fallback(email, f"{body}.{changed}{mac[1:]}")
+    other, _, _ = person("other")
+    require_fallback(other, sign_in_pass(user))
+    if EMAIL_CODE:
+        code_for(other)
+
+
+def a_disabled_account_cannot_use_a_pass():
+    """a pass for a disabled account leaves the usual sign-in and sends no mail"""
+    email, _, user = person("closed", enabled=False)
+    require_fallback(email, sign_in_pass(user))
+    require_no_mail(email)
+
+
+def a_password_works_without_a_pass():
+    """without a pass the usual password page still works"""
+    email, password, _ = person("ordinary")
+    attempt, page = enter_password(email, password)
+    require_signed_in(attempt, page)
 
 
 def the_code_signs_in():
@@ -111,8 +231,8 @@ def guessing_is_limited():
 
 
 def wrong_codes_lock_the_account():
-    """wrong codes count like wrong passwords, and a locked account gets no mail"""
-    email, _, _ = person("lock")
+    """a locked account gets no mail and cannot use a pass"""
+    email, _, user = person("lock")
     realm(failureFactor=3)
     try:
         browser, _ = ask(email)
@@ -123,6 +243,7 @@ def wrong_codes_lock_the_account():
         browser.submit(code=code)
         assert "isn't right" in said(browser), "a locked account signed in"
         ask(email)
+        require_fallback(email, sign_in_pass(user))
         time.sleep(2)
         assert len(mails_to(email)) == 1
     finally:
@@ -157,15 +278,30 @@ def remove_password(user):
     admin(f"/lms/users/{user}/credentials/{credential['id']}", method="DELETE")
 
 
+def link_google(email, user):
+    admin(
+        f"/lms/users/{user}/federated-identity/google",
+        {"identityProvider": "google", "userId": user, "userName": email},
+    )
+
+
+def a_pass_needs_a_local_account():
+    """a missing, passwordless or externally linked account cannot use a pass"""
+    require_fallback("missing@example.test", sign_in_pass(secrets.token_hex(16)))
+    email, _, user = person("waiting")
+    remove_password(user)
+    require_fallback(email, sign_in_pass(user))
+    email, _, user = person("linked")
+    link_google(email, user)
+    require_fallback(email, sign_in_pass(user))
+
+
 def closed_accounts_get_no_code():
     """a disabled account, one that only Google signs in, and one without a password get no code"""
     disabled, _, _ = person("disabled", enabled=False)
     company, _, user = person("google")
     remove_password(user)
-    admin(
-        f"/lms/users/{user}/federated-identity/google",
-        {"identityProvider": "google", "userId": user, "userName": company},
-    )
+    link_google(company, user)
     invited, _, user = person("invited")
     remove_password(user)
     for email in (disabled, company, invited):
@@ -179,9 +315,11 @@ def make_admin(user):
 
 
 def an_admin_without_a_second_step_gets_no_code():
-    """an admin who has not set up a second step gets no code, also when a group makes them admin"""
+    """a new admin's pass goes to authenticator setup, and email alone cannot get them in"""
     email, _, user = person("new-admin")
     make_admin(user)
+    browser, _ = post_pass(email, sign_in_pass(user))
+    assert "totp" in browser.page.inputs, "expected authenticator setup after the sign-up pass"
     member, _, user = person("group-admin")
     name = f"admins-{secrets.token_hex(3)}"
     admin("/lms/groups", {"name": name})
@@ -205,7 +343,7 @@ def someone_made_admin_in_the_meantime():
 
 
 def an_admin_needs_the_second_step():
-    """an admin with a second step gets a code, and still has to enter the one from their app"""
+    """an admin must enter the code from their app after either a pass or an emailed code"""
     email, password, user = person("admin")
     make_admin(user)
     browser, attempt = ask()
@@ -215,29 +353,33 @@ def an_admin_needs_the_second_step():
     secret, at = page.fields["totpSecret"], time.time()
     used = totp(secret, at)
     require_signed_in(attempt, attempt.session.submit(totp=used, userLabel="CI"))
+    challenge, _ = post_pass(email, sign_in_pass(user))
+    otp.require_challenge(challenge.page)
     browser, attempt = ask(email)
     browser.submit(code=code_for(email))
     assert "otp" in browser.page.inputs, "the second step was not asked"
     assert "totp" not in browser.page.inputs, "a second step could be set up"
-    require_signed_in(attempt, browser.submit(otp=fresh_code(secret, at, used)))
+    require_signed_in(attempt, browser.submit(otp=otp.fresh_code(secret, at, used)))
+    assert len(mails_to(email)) == 1, "a pass sent another mail"
 
 
 def keycloaks_own_administrators_use_their_password():
-    """the realm of Keycloak's own administrators has no second step, so it mails no code"""
+    """Keycloak's own realm still asks for a password even with a signed pass"""
     admin("/master", {"smtpServer": MAIL}, "PUT")
-    query = urlencode(
-        {
-            "client_id": "account-console",
-            "redirect_uri": KC + "/realms/master/account/",
-            "response_type": "code",
-            "scope": "openid",
-            "code_challenge_method": "S256",
-            "code_challenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
-        }
+    (account,) = admin("/master/users?username=admin&exact=true")
+    email = "realm-admin@example.test"
+    admin(
+        f"/master/users/{account['id']}",
+        {"email": email, "emailVerified": True, "firstName": "Test", "lastName": "Admin"},
+        "PUT",
     )
-    with urlopen(f"{KC}/realms/master/protocol/openid-connect/auth?{query}") as response:
-        page = response.read().decode()
-    assert 'name="password"' in page and "lms-email-code" not in page
+    browser, _ = post_pass(
+        email,
+        sign_in_pass(account["id"]),
+        endpoint=KC + "/realms/master/protocol/openid-connect",
+        client={"client_id": "account-console", "redirect_uri": KC + "/realms/master/account/"},
+    )
+    assert "password" in browser.page.inputs and "lms-email-code" not in browser.page.text
 
 
 def no_mail_server_no_code():
@@ -259,9 +401,19 @@ MAIL = {
 # These checks are quicker than a person, which Keycloak would take for guessing.
 realm(smtpServer=MAIL, emailTheme="open-lms", quickLoginCheckMilliSeconds=0)
 admin("/lms/identity-provider/instances", GOOGLE)
+pass_checks = [
+    the_provider_advertises_passes,
+    a_pass_signs_in_once,
+    a_bad_pass_keeps_the_hint,
+    a_disabled_account_cannot_use_a_pass,
+]
+if not EMAIL_CODE:
+    run("email code off", [*pass_checks, a_pass_needs_a_local_account, a_password_works_without_a_pass])
+
 run(
     "email code",
     [
+        *pass_checks,
         the_code_signs_in,
         a_new_code_ends_the_old_one,
         guessing_is_limited,
@@ -271,8 +423,9 @@ run(
         closed_accounts_get_no_code,
         an_admin_without_a_second_step_gets_no_code,
         someone_made_admin_in_the_meantime,
-        an_admin_needs_the_second_step,
         keycloaks_own_administrators_use_their_password,
         no_mail_server_no_code,
+        # This waits for a fresh OTP. Finish the admin API calls before its token expires.
+        an_admin_needs_the_second_step,
     ],
 )

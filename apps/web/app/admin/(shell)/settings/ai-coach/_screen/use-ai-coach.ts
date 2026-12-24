@@ -36,7 +36,7 @@ async function sendAll(parts: readonly Send[], onSaved: (coach: AiCoachView) => 
     // A call that never left throws; the person needs the same words as for no answer.
     const result = await send().catch((): AiCoachResult => ({ kind: 'unreachable' }));
     if (result.kind !== 'done') {
-      return result.kind;
+      return result.kind === 'company_limit' ? result.message : failureOf(result.kind);
     }
     onSaved(result.coach);
   }
@@ -55,10 +55,8 @@ function partsOf(draft: Draft, picked: Picked, saved: AiCoachView): Send[] {
   return picked === undefined ? settings : [...settings, () => changeCoachPictureAction(picked)];
 }
 
-const messageOf = (failure: Parameters<typeof failureOf>[0] | null): Message =>
-  failure === null
-    ? { tone: 'done', text: COPY.saved }
-    : { tone: 'failed', text: failureOf(failure) };
+const messageOf = (failure: string | null): Message =>
+  failure === null ? { tone: 'done', text: COPY.saved } : { tone: 'failed', text: failure };
 
 /** Whether something is being saved, and what the person is told about it. */
 function useSaving() {

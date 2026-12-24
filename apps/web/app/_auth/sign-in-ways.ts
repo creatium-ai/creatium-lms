@@ -20,6 +20,8 @@ export type SignInWays =
       password: boolean;
       /** Keycloak emails a code to the address typed here. The password is asked only on request. */
       emailCode?: true;
+      /** This server can consume a sign-up pass without saving it in a restart cookie. */
+      signInPass?: true;
       providers: SignInProvider[];
     }
   | { kind: 'unknown' };
@@ -102,7 +104,10 @@ async function read(settings: SignInSettings): Promise<SignInWays> {
   if (only !== null) {
     return { kind: 'known', password: false, providers: [{ alias: only, label: null }] };
   }
-  return response.ok ? waysOn(await response.text()) : UNKNOWN;
+  const ways = response.ok ? waysOn(await response.text()) : UNKNOWN;
+  return ways.kind === 'known' && response.headers.get('X-LMS-Sign-In-Pass') === '1'
+    ? { ...ways, signInPass: true }
+    : ways;
 }
 
 /**

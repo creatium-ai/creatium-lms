@@ -147,6 +147,8 @@
           "type": "string"
         },
         "REQUIRE_ADMIN_MFA": { "type": "string", "enum": ["", "true", "false"] },
+        "COMPANY_ADDRESSES": { "enum": ["true", "false"] },
+        "COMPANY_SIGN_UP": { "enum": ["true", "false"] },
         "SCORM_MAX_DATA_MB": { "type": "string", "pattern": "^([1-9][0-9]?|100)?$" },
         "SMTP_HOST": {
           "description": "Mail server for invite emails: a host name or IP address, without a scheme, port or path.",
@@ -181,6 +183,8 @@
         "CONTEXT_INSTALL_MODE": { "enum": ["", "internal-only", "connected"] },
         "S3_ENDPOINT": { "$ref": "#/definitions/httpUrl" },
         "S3_BUCKET": { "type": "string", "pattern": "^\\S+$" },
+        "COMPANY_MAX_PEOPLE": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
+        "COMPANY_MAX_STORAGE_MB": { "type": "string", "pattern": "^(0*[1-9][0-9]*)?$" },
         "VIDEO_MAX_BYTES": { "type": "string", "pattern": "^\\d*$" },
         "OIDC_ISSUER": { "$ref": "#/definitions/httpUrl" },
         "OIDC_JWKS_URL": { "$ref": "#/definitions/optionalUrl" },

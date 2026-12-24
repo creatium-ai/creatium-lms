@@ -1,7 +1,7 @@
 import 'server-only';
 import { BrandLook, PictureBody, type Brand } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import type { ApiFailure, ApiResult } from '../../../../_api/admin-call';
+import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
 import {
   removePicture,
   saveLook,
@@ -21,7 +21,9 @@ export type ChangeFailure =
 
 export type BrandResult =
   /** `brand` is how the organisation looks now. */
-  { kind: 'done'; brand: BrandView } | { kind: ChangeFailure };
+  { kind: 'done'; brand: BrandView } | PictureFailure;
+
+export type PictureFailure = { kind: ChangeFailure } | CompanyLimit;
 
 const WHY: Readonly<Record<ApiFailure['kind'], ChangeFailure>> = {
   signed_out: 'signed_out',
@@ -38,15 +40,18 @@ const WHY: Readonly<Record<ApiFailure['kind'], ChangeFailure>> = {
 const INVALID: BrandResult = { kind: 'invalid' };
 
 /** Why a change was not saved, in the words this page and the coach's have for it. */
-export function failureKindOf(answer: ApiFailure): ChangeFailure {
+export function pictureFailure(answer: ApiFailure): PictureFailure {
+  if (answer.kind === 'conflict' && answer.companyLimit) {
+    return answer.companyLimit;
+  }
   // The API turns a caller away before doing anything when it cannot check who they are.
   const nothingDone = answer.kind === 'unavailable' && answer.reason === 'auth';
-  return nothingDone ? 'failed' : WHY[answer.kind];
+  return { kind: nothingDone ? 'failed' : WHY[answer.kind] };
 }
 
 function outcomeOf(answer: ApiResult<Brand>): BrandResult {
   if (!answer.ok) {
-    return { kind: failureKindOf(answer) };
+    return pictureFailure(answer);
   }
   // Every page the browser keeps was drawn in the old look.
   revalidatePath('/', 'layout');

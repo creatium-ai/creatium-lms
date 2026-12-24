@@ -4,6 +4,7 @@ import { loadBrand } from '../_api/brand';
 import { OrganizationIcon } from '../_brand/TabIcon';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
 import { signInPage } from '../admin/_entry/state-screen';
+import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
 import { offersAdminArea } from '../admin/_guard/two-step';
 import { loadAccount } from './_guard/account';
@@ -38,19 +39,18 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
     loadCoach(),
   ]);
   const decision = decideLearner(who);
-  if (decision.kind === 'state' && decision.state.kind === 'signed_out') {
-    return signInPage(true);
-  }
   const frame = { account, brand: brandOf(), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
+    const { state } = decision;
+    if (state.kind === 'signed_out') {
+      return signInPage(true);
+    }
+    if (state.kind === 'company_closed') {
+      return <StateScreen state={state} signInPath={null} signOutPath={null} />;
+    }
     return (
       <Shell person={null} look={null} background={null} {...frame}>
-        <LearnerStateScreen
-          kind={decision.state.kind}
-          requestId={decision.state.requestId}
-          signInPath={SIGN_IN_PATH}
-          signOutPath={SIGN_OUT_PATH}
-        />
+        <LearnerStateScreen {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />
       </Shell>
     );
   }

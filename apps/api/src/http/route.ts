@@ -41,6 +41,8 @@ export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument 
   params?: ZodType<P>;
   query?: ZodType<Q>;
   body?: ZodType<B>;
+  /** An authorised caller's upload can be refused before the JSON body is read. */
+  beforeBody?: (principal: Principal) => Promise<void>;
   /** The media type of a body the handler reads itself, from `raw`. Not together with `body`. */
   rawBody?: string;
   /**
@@ -167,6 +169,9 @@ function routeRunner<A extends Access, P, Q, B, R>(
     const routeLog = requestLog(log, res);
     const refused = () => logRefusal(routeLog, spec, sources.params);
     const caller = await whoMayCall(spec.access, req, res, as, refused);
+    if (caller.principal && spec.beforeBody) {
+      await spec.beforeBody(caller.principal);
+    }
     const input = await readInput(spec, req, res, sources);
     const context = {
       ...caller,

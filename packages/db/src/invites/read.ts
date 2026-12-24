@@ -1,4 +1,5 @@
 import { and, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { openOrganisation } from '../company-access.js';
 import { organisations, personInvites, roleAssignments, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { isLive } from './end.js';
@@ -33,6 +34,7 @@ export async function findOpenInvite(
       and(
         eq(personInvites.tokenHash, tokenHash),
         isLive,
+        isNull(organisations.closedAt),
         gt(personInvites.expiresAt, now),
         eq(users.status, 'invited'),
         isNull(users.externalId),
@@ -53,7 +55,13 @@ export async function findAcceptedInvite(
   const [found] = await db
     .select({ inviteId: personInvites.id, personId: personInvites.userId })
     .from(personInvites)
-    .where(and(eq(personInvites.tokenHash, tokenHash), isNotNull(personInvites.acceptedAt)));
+    .where(
+      and(
+        eq(personInvites.tokenHash, tokenHash),
+        isNotNull(personInvites.acceptedAt),
+        openOrganisation(personInvites.organisationId),
+      ),
+    );
   return found;
 }
 
