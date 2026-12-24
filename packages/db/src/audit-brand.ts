@@ -9,6 +9,7 @@ export interface BrandAudit {
   'brand.sign_in_picture_removed': Record<string, never>;
   'brand.admin_home_picture_changed': Record<string, never>;
   'brand.admin_home_picture_removed': Record<string, never>;
+  'brand.theme_changed': Record<string, never>;
 }
 
 const none = (): Record<string, never> => ({});
@@ -23,6 +24,7 @@ export const BRAND_DETAILS = {
   'brand.sign_in_picture_removed': none,
   'brand.admin_home_picture_changed': none,
   'brand.admin_home_picture_removed': none,
+  'brand.theme_changed': none,
 };
 
 export const BRAND_TARGETS = {
@@ -35,4 +37,5 @@ export const BRAND_TARGETS = {
   'brand.sign_in_picture_removed': 'organisation',
   'brand.admin_home_picture_changed': 'organisation',
   'brand.admin_home_picture_removed': 'organisation',
+  'brand.theme_changed': 'organisation',
 } as const satisfies Record<keyof BrandAudit, string>;

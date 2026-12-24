@@ -9,7 +9,7 @@ const SOFT = 'rgb(255 255 255 / 82%)';
 const NIGHT = '#1a1817';
 const GLASS = 'rgb(255 255 255 / 12%)';
 const LINE = 'rgb(255 255 255 / 30%)';
-// The organisation's button color, when it has one: see `learnerStyle`.
+// The organization's button color, when it has one: see `roomStyle`.
 const SOLID = `var(--solid, ${WHITE})`;
 const ON_SOLID = `var(--on-solid, ${NIGHT})`;
 const PRESSED = `color-mix(in srgb, ${SOLID} 80%, transparent)`;
@@ -54,7 +54,7 @@ const noShadow = {
 };
 const notice = { bg: 'rgb(0 0 0 / 42%)', bar: WHITE };
 
-/** The shared parts read Maker's tokens. These are the same tokens in Studio's dark glass. */
+/** The shared parts read Maker's tokens. These are the same tokens in Room's dark glass. */
 const colors = {
   maker: {
     surface,

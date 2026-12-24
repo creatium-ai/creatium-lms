@@ -182,6 +182,8 @@ it('asks for the name only on an install that has none, and leaves setup open', 
   await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
   expect(field).toBe(document.activeElement);
   fireEvent.change(field, { target: { value: ' Oak Hill ' } });
+  // The picture of the LMS follows the typing.
+  expect(screen.getAllByText('Oak Hill').length).toBeGreaterThan(0);
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {

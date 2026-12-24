@@ -291,6 +291,37 @@ describe('a company starting on its own', () => {
     expect(field('Company name').value).toBe('River Mill');
   });
 
+  it('leaves no extra Back step behind "Use another email"', async () => {
+    await details();
+    const back = vi.spyOn(history, 'back');
+    for (const times of [1, 2]) {
+      await click('Continue');
+      await screen.findByRole('button', { name: `Use another email, ${EMAIL}` });
+      await click(`Use another email, ${EMAIL}`);
+      expect(title().textContent).toBe('Start free');
+      expect(back).toHaveBeenCalledTimes(times);
+    }
+    back.mockRestore();
+  });
+
+  it('goes back once the new email is sent when Back is pressed meanwhile', async () => {
+    await details();
+    await click('Continue');
+    await screen.findByRole('button', { name: 'Send a new email' });
+    let answer: (response: Response) => void = () => undefined;
+    send.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    fireEvent.click(screen.getByRole('button', { name: 'Send a new email' }));
+    const steps = vi.spyOn(history, 'pushState');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    // The step Back took away is there again, so another Back stays on the page too.
+    expect(steps).toHaveBeenCalledOnce();
+    expect(title().textContent).toBe('Check your email');
+    answer(Response.json({ id: SECOND }));
+    await waitFor(() => expect(title().textContent).toBe('Start free'));
+    expect(field('Work email').value).toBe(EMAIL);
+    steps.mockRestore();
+  });
+
   it('says when to wait and when to try again', async () => {
     await details();
     send.mockResolvedValueOnce(fail(429, 'too_many_requests'));

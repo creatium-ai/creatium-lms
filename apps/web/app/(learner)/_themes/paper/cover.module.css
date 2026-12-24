@@ -1,0 +1,7 @@
+/* Weak on purpose: the size and the corners are those of the place it stands in. */
+:where(.cover) {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  object-position: 60% 40%;
+}

@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { change } from '../../../helpers/learning';
-import { turnMcpOff } from '../../../helpers/mock-api';
 import { LearnerPage } from '../../../pages/learner-page';
 
 /** The veil of the room that lifts off a page once its loading shapes are gone. */
@@ -19,6 +18,17 @@ const SHAPES_OF_A_CARD = 3;
 /** Slow enough that every page is seen while it loads. */
 const SLOW = { action: 'slow-answers', count: 300 } as const;
 
+/** Settings opens from the account menu, every other page from the menu. */
+async function press(page: Page, name: string): Promise<void> {
+  if (name === 'Settings') {
+    const header = page.getByRole('banner');
+    await header.locator('summary').click();
+    await header.getByRole('link', { name, exact: true }).click();
+    return;
+  }
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+}
+
 /** Goes to another page by the menu; returns how many shapes the page had while it loaded. */
 async function shapesOnTheWayTo(page: Page, name: string): Promise<number> {
   const { main } = new LearnerPage(page);
@@ -32,7 +42,7 @@ async function shapesOnTheWayTo(page: Page, name: string): Promise<number> {
     }).observe(root, { childList: true, subtree: true });
     return shapes;
   });
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+  await press(page, name);
   await expect.poll(() => seen.evaluate((shapes) => Math.max(0, ...shapes))).toBeGreaterThan(0);
   await expect(loading).toHaveCount(0);
   return seen.evaluate((shapes) => Math.max(...shapes));
@@ -83,7 +93,6 @@ test.describe('changing pages', () => {
   }) => {
     const learner = new LearnerPage(page);
     const token = await signInAs('new-learner');
-    await turnMcpOff(request, token);
     await change(request, token, { action: 'no-connectors' });
     await change(request, token, SLOW);
     await learner.open('/learner');
@@ -96,7 +105,9 @@ test.describe('changing pages', () => {
     await test.step('Home keeps its shape, for the coach stands beside the card', async () => {
       expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);
     });
-    expect(await shapesOnTheWayTo(page, 'Settings')).toBe(SHAPES_OF_A_CARD);
+    await test.step('Settings keeps its shape, for it always has the profile', async () => {
+      expect(await shapesOnTheWayTo(page, 'Settings')).toBeGreaterThan(SHAPES_OF_A_CARD);
+    });
   });
 
   test('a page with courses loads in its full shape', async ({ page, request, signInAs }) => {
@@ -105,7 +116,7 @@ test.describe('changing pages', () => {
     await change(request, token, { action: 'no-skills' });
     await change(request, token, SLOW);
     await learner.open('/learner');
-    await expect(page.getByRole('list', { name: 'Your courses' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Active course' })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBeGreaterThan(SHAPES_OF_A_CARD);
     expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);
   });

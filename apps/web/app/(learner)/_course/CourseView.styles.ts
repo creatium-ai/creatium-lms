@@ -1,43 +1,54 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Card } from '../../admin/_ui/parts';
+import { ActionLink } from '../../admin/_ui/parts';
+import { restingFrame } from './Video.styles';
+import { TEAL } from './tones';
+
+/** Above the player: the way back, quiet beside the lesson itself. */
+export const Back = styled(ActionLink)({
+  justifySelf: 'start',
+  color: TEAL,
+  textDecoration: 'none',
+  '&:hover': { textDecoration: 'underline' },
+});
 
 export const Description = styled('p')(({ theme }) => ({
   ...theme.typography.body,
   margin: 0,
   maxWidth: '70ch',
-  color: theme.maker.text.primary,
+  color: theme.maker.text.secondary,
   whiteSpace: 'pre-line',
   overflowWrap: 'anywhere',
 }));
 
-export const Panel = styled(Card)(({ theme }) => ({
-  display: 'grid',
-  gap: theme.maker.space.md,
-  padding: theme.maker.space.lg,
-  [theme.breakpoints.down('sm')]: { padding: theme.maker.space.md },
-}));
+/** What stands in the place of the player, in the same frame. */
+export const Panel = styled('div')(({ theme }) => restingFrame(theme));
 
 export const PanelTitle = styled('h2')(({ theme }) => ({
   ...theme.typography.sectionTitle,
   margin: 0,
-  color: theme.maker.text.primary,
+  color: TEAL,
+  textWrap: 'balance',
 }));
 
 export const Lines = styled('div')(({ theme }) => ({
   ...theme.typography.body,
   display: 'grid',
   gap: theme.maker.space.xs,
+  maxWidth: '52ch',
   color: theme.maker.text.secondary,
   overflowWrap: 'anywhere',
+  textWrap: 'balance',
   '& p': { margin: 0 },
+  [theme.breakpoints.down('sm')]: { '& [data-more]': { display: 'none' } },
 }));
 
 export const Actions = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
+  justifyContent: 'center',
   gap: theme.maker.space.sm,
   '& form': { display: 'contents' },
 }));
@@ -49,18 +60,52 @@ export const Quiet = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** Under the player: what it is called on the left, where to go next on the right. */
+export const TitleRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: `${theme.maker.space.md}px ${theme.maker.space.lg}px`,
+  minWidth: 0,
+}));
+
+export const Title = styled('div')(({ theme }) => ({
+  flex: '1 1 260px',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+  '& h1': {
+    margin: 0,
+    fontSize: 26,
+    fontWeight: 500,
+    lineHeight: 1.2,
+    letterSpacing: '-0.04em',
+    color: TEAL,
+    [theme.breakpoints.up('md')]: { fontSize: 30 },
+  },
+  '& p': { ...theme.typography.body, margin: '6px 0 0', color: theme.maker.text.secondary },
+}));
+
 export const DoneBanner = styled('div')(({ theme }) => ({
   ...theme.typography.label,
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.maker.space.xs,
-  padding: `${theme.maker.space.sm}px ${theme.maker.space.md}px`,
-  borderRadius: theme.maker.corner.container,
-  background: theme.maker.lozenge.success.bg,
-  color: theme.maker.lozenge.success.fg,
+  minHeight: 44,
+  color: TEAL,
   '& b': { fontWeight: 600 },
   '& svg': { flex: 'none' },
+}));
+
+/** What the lesson came to, with the way on beside it. */
+export const Outcome = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: `0 ${theme.maker.space.lg}px`,
+  // Empty it takes no place, but it stays for screen readers: they read out what comes into it.
+  '&:not(:has(b, a))': { position: 'absolute' },
 }));
 
 /** Words of any length inside a row, such as a title in a link. */

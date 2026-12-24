@@ -24,7 +24,7 @@ const accountButton = () => screen.getByText('Li Wei, open menu').closest('summa
 beforeEach(() => resetNavigation('/learner'));
 afterEach(cleanup);
 
-describe('the Studio frame', () => {
+describe('the Room frame', () => {
   it("shows the organisation's own picture when it has one", () => {
     const { container } = renderInTheme(
       <Shell person={LEARNER} brand={BRAND} look={null} background="/own?v=1" signOutPath={null}>

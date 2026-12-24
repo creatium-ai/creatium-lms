@@ -5,8 +5,6 @@ import { bothSizes } from './pictures';
 
 const PATH = '/admin/brand';
 export const MAIN_COLOR = '#7A1F2B';
-/** The one that always goes with the chosen color. */
-export const ACCENT_COLOR = '#D9A73E';
 const OWN_LOGO = /\/learner-api\/me\/logo\?v=/;
 const OWN_PICTURE = /\/learner-api\/me\/background\?v=/;
 
@@ -105,7 +103,8 @@ export async function goBackToStandard(page: Page): Promise<void> {
 }
 
 interface Look {
-  button: string;
+  /** Of the buttons and headings, in the standard learner theme. */
+  main: string;
   picture: string;
 }
 
@@ -115,7 +114,7 @@ const lookOf = (page: Page): Promise<Look> =>
     .locator('[data-menu]')
     .first()
     .evaluate((shell) => ({
-      button: getComputedStyle(shell).getPropertyValue('--solid').trim(),
+      main: getComputedStyle(shell).getPropertyValue('--teal').trim(),
       picture: getComputedStyle(shell, '::before').backgroundImage,
     }));
 
@@ -134,7 +133,7 @@ export async function expectOwnLook(page: Page): Promise<void> {
   const drawn = (image: HTMLImageElement): boolean => image.complete && image.naturalWidth > 0;
   await expect.poll(() => logoOn(page).evaluate(drawn)).toBe(true);
   const look = await lookOf(page);
-  expect(look.button).toBe(ACCENT_COLOR);
+  expect(look.main).toBe(MAIN_COLOR);
   expect(look.picture).toMatch(OWN_PICTURE);
   await expectPictureServed(page, look.picture);
 }
@@ -142,14 +141,14 @@ export async function expectOwnLook(page: Page): Promise<void> {
 export async function expectStandardLook(page: Page): Promise<void> {
   await expect(page.locator('header img[src*="/learner-api/me/logo"]')).toHaveCount(0);
   const look = await lookOf(page);
-  expect(look.button).toBe('');
+  expect(look.main).not.toBe(MAIN_COLOR);
   expect(look.picture).not.toMatch(OWN_PICTURE);
 }
 
 /** A course they have finished is not on the first list they see. */
 export async function openFinishedCourse(page: Page, title: string): Promise<void> {
   await page.goto('/courses');
-  await page.getByRole('button', { name: 'Finished' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await courseOn(page, title).getByRole('link').first().click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

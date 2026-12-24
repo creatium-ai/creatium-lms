@@ -80,6 +80,7 @@ export const AUDIT_ACTIONS = [
   'brand.sign_in_picture_removed',
   'brand.admin_home_picture_changed',
   'brand.admin_home_picture_removed',
+  'brand.theme_changed',
   'mcp.settings_updated',
   'context_policy.updated',
   'organisation.setup_completed',

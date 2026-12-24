@@ -1,6 +1,6 @@
 'use client';
 
-import type { Setup } from '@open-lms/contracts';
+import type { LearnerThemeId, Setup } from '@open-lms/contracts';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import type { BrandView } from '../../_api/brand';
@@ -25,6 +25,8 @@ export interface SetupWizardProps {
   initial: Setup;
   product: EntryBrand;
   brand: BrandView;
+  /** The learner theme while none was picked. */
+  fallback: LearnerThemeId;
   /** The learner theme's own picture. */
   standard: string | null;
   person: string;
@@ -61,7 +63,7 @@ function useWizard(props: SetupWizardProps) {
   // The address only has to survive a reload: it changes a moment after a click.
   const [kept, setKept] = useState(() => keptFrom(params));
   const heading = useHeadingFocus(screen);
-  const brand = useBrand(props.brand);
+  const brand = useBrand(props.brand, props.fallback);
   const name = useName(organisationId, saved, accept);
   const invited = useInvited();
   const finish = useFinish(organisationId, (setup) => {

@@ -91,13 +91,16 @@ export interface BrandStepProps extends StepBase {
   standard: string | null;
 }
 
-type PreviewProps = Pick<BrandStepProps, 'brand' | 'preview' | 'standard'> & { busy: boolean };
+type PreviewProps = Pick<BrandStepProps, 'brand' | 'name' | 'preview' | 'standard'> & {
+  busy: boolean;
+};
 
 /** The LMS as it is now, with one button to change its picture right there. */
-function Preview({ brand, preview, standard, busy }: PreviewProps): JSX.Element {
+function Preview({ brand, name, preview, standard, busy }: PreviewProps): JSX.Element {
   return (
     <LmsPreview
       {...preview}
+      company={name?.typed.trim() || preview.company}
       logo={brand.pictures.logo}
       look={brand.look}
       picture={brand.pictures.background ?? standard}
@@ -139,7 +142,7 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
       onSubmit={() => void save()}
       side={
         <S.Side>
-          <Preview {...{ brand, preview, standard, busy }} />
+          <Preview {...{ brand, name, preview, standard, busy }} />
         </S.Side>
       }
     >

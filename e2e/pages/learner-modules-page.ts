@@ -1,11 +1,20 @@
-import type { Locator } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import { PackagePage } from './package-page';
 
 /** Page object for a course made of modules: its overview, and one item with the list beside it. */
 export class LearnerModulesPage extends PackagePage {
   /** The list on an item's page. */
   get outline(): Locator {
-    return this.main.getByRole('navigation', { name: 'In this course' });
+    return this.main.getByRole('navigation', { name: 'Course progress' });
+  }
+
+  /** Opens the list where it starts closed under its heading: on a phone. */
+  async showItems(): Promise<void> {
+    await this.outline.getByRole('heading', { name: 'Course progress' }).waitFor();
+    const all = this.outline.getByRole('button', { name: 'All items' });
+    if ((await all.isVisible()) && (await all.getAttribute('aria-expanded')) === 'false') {
+      await all.click();
+    }
   }
 
   get current(): Locator {
@@ -32,8 +41,15 @@ export class LearnerModulesPage extends PackagePage {
     return this.main.getByRole('status').filter({ hasText: 'Item completed' });
   }
 
-  /** The facts beside, or above, the modules of a course. */
+  /** Opens a module on the page of the course, where each starts closed. */
+  async openModule(title: string): Promise<void> {
+    const module = this.main.getByRole('button', { name: new RegExp(`^${title}`) });
+    await module.click();
+    await expect(module).toHaveAttribute('aria-expanded', 'true');
+  }
+
+  /** The picture with the facts, above the modules of a course. */
   get details(): Locator {
-    return this.main.getByRole('complementary', { name: 'Course details' });
+    return this.main.getByRole('region', { name: 'Course details' });
   }
 }

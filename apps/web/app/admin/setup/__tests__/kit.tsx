@@ -17,6 +17,7 @@ export const FRESH: Setup = {
 export const DONE: Setup = { ...FRESH, version: 1, completedAt: '2026-12-22T10:00:00Z' };
 export const PLAIN: BrandView = {
   look: null,
+  theme: null,
   logo: null,
   background: null,
   signIn: null,
@@ -42,6 +43,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       initial={FRESH}
       product={{ name: 'Your LMS', picture: null }}
       brand={PLAIN}
+      fallback="paper"
       standard={null}
       person="Ria Shah"
       firstName="Ria"

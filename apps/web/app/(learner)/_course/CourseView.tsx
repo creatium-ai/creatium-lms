@@ -1,15 +1,16 @@
 'use client';
 
-import { ArrowRightIcon, CheckCircleIcon, Notice, PageHeader } from '@open-lms/maker-ui';
+import { ArrowRightIcon, CheckCircleIcon, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyCourse } from '../../_api/my-course';
-import { ActionLink, PageStack } from '../../admin/_ui/parts';
+import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
-import { Description, DoneBanner } from './CourseView.styles';
+import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
+import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type Playable } from './use-course';
 
@@ -29,7 +30,7 @@ const facts = ({ course }: Playable): string =>
 function Completed({ course }: { course: Playable }): JSX.Element {
   const done = course.state === 'completed';
   return (
-    <>
+    <Outcome>
       <div role="status">
         {done ? (
           <DoneBanner>
@@ -49,7 +50,7 @@ function Completed({ course }: { course: Playable }): JSX.Element {
           <ArrowRightIcon />
         </ActionLink>
       ) : null}
-    </>
+    </Outcome>
   );
 }
 
@@ -64,20 +65,24 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
   const { kind } = course.course;
   const Player = course.available && kind !== null ? PLAYERS[kind] : null;
   return (
-    <PageStack>
-      <PageHeader
-        breadcrumbs={<BackLink />}
-        title={course.course.title}
-        description={facts(course)}
-      />
-      {course.course.description ? <Description>{course.course.description}</Description> : null}
-      <Completed course={course} />
-      {openFailed && course === source ? <OpenFailed /> : null}
-      {Player ? (
-        <Player live={live} paths={paths} />
-      ) : (
-        <Notice tone="neutral">This course is no longer available.</Notice>
-      )}
-    </PageStack>
+    <Split>
+      <Column>
+        <BackLink />
+        {openFailed && course === source ? <OpenFailed /> : null}
+        {Player ? (
+          <Player live={live} paths={paths} />
+        ) : (
+          <Notice tone="neutral">This course is no longer available.</Notice>
+        )}
+        <TitleRow>
+          <Title>
+            <h1>{course.course.title}</h1>
+            <p>{facts(course)}</p>
+          </Title>
+        </TitleRow>
+        <Completed course={course} />
+        {course.course.description ? <Description>{course.course.description}</Description> : null}
+      </Column>
+    </Split>
   );
 }

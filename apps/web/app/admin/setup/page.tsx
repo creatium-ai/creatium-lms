@@ -1,4 +1,5 @@
-import { currentTheme } from '../../(learner)/_themes';
+import { installTheme } from '../../(learner)/_themes';
+import { currentTheme } from '../../(learner)/_themes/current';
 import type { ApiFailure } from '../../_api/admin-call';
 import { loadBrand } from '../../_api/brand';
 import { companyAddresses } from '../../_api/company';
@@ -69,7 +70,12 @@ export default async function Setup() {
   if (!permissions.includes('platform.manage')) {
     return noAccess();
   }
-  const [result, brand, mail] = await Promise.all([fetchSetup(), loadBrand(), fetchMailStatus()]);
+  const [result, brand, theme, mail] = await Promise.all([
+    fetchSetup(),
+    loadBrand(),
+    currentTheme(),
+    fetchMailStatus(),
+  ]);
   if (!result.ok) {
     return readProblem(result);
   }
@@ -80,7 +86,8 @@ export default async function Setup() {
       initial={result.data}
       product={entryBrand()}
       brand={brand}
-      standard={currentTheme().picture}
+      fallback={installTheme().id}
+      standard={theme.picture}
       person={displayName?.trim() || email}
       firstName={displayName?.trim().split(/\s+/)[0] || null}
       address={addressOf(result.data.slug)}

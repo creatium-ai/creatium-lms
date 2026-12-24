@@ -1,22 +1,28 @@
+import { ACTIVE_COURSE } from '../_courses/active-course';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadLearnerHome } from '../_home/load';
-import { currentTheme } from '../_themes';
+import { currentTheme } from '../_themes/current';
 import { RememberEmpty } from '../_themes/known-empty';
 
-export const generateMetadata = learnerTitle('Home');
+interface Props {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
 
-export default learnerPage(async () => {
-  const home = await loadLearnerHome();
+export const generateMetadata = learnerTitle<Props>('Home');
+
+export default learnerPage<Props>(async (_context, { searchParams }) => {
+  const course = (await searchParams)?.[ACTIVE_COURSE];
+  const home = await loadLearnerHome(typeof course === 'string' && course ? course : undefined);
   if (!home.ok) {
     return learnerFailure(home.failure);
   }
-  const { Home } = currentTheme();
-  const { skills, courses } = home.data;
-  const cards = skills.length > 0 ? skills : courses;
+  const { Home } = await currentTheme();
+  const { skills, courses, active } = home.data;
+  const isEmpty = skills.length === 0 && active === null;
   return (
     <>
       <Home home={home.data} />
-      {cards ? <RememberEmpty screen="home" isEmpty={cards.length === 0} /> : null}
+      {courses === null ? null : <RememberEmpty screen="home" isEmpty={isEmpty} />}
     </>
   );
 });

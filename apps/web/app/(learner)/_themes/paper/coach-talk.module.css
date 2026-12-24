@@ -1,0 +1,155 @@
+.picture {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--teal);
+  background: var(--cream);
+  border-radius: 50%;
+}
+
+.picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 12%;
+}
+
+/* On a phone only the picture shows, and the words stay for a screen reader. */
+.ask {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  margin-left: auto;
+  margin-right: 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--teal);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: 99px;
+}
+
+.ask:hover,
+.ask[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+.ask > span:last-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sheet {
+  position: fixed;
+  /* Below the bar at the top, so the account menu stays in reach. */
+  inset: calc(72px + env(safe-area-inset-top)) 12px calc(var(--covered-bottom, 0px) + 12px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: rgb(255 250 242 / 94%);
+  backdrop-filter: blur(22px) saturate(1.35);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--corner);
+}
+
+.head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 8px 8px 14px;
+}
+
+.head b {
+  flex: 1;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--teal);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.head a,
+.head button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--teal);
+  background: none;
+  border: 0;
+  border-radius: 99px;
+}
+
+.head a:hover,
+.head button:hover {
+  background: var(--cream);
+}
+
+.head svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.sheet iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+@media (width >= 700px) {
+  .ask {
+    position: absolute;
+    top: 20px;
+    right: 52px;
+    padding: 5px;
+  }
+
+  .sheet {
+    inset: 92px max(28px, env(safe-area-inset-right)) 24px auto;
+    width: min(420px, calc(100vw - 56px));
+  }
+}
+
+/* Beside the menu there is room for the words from here on. */
+@media (width >= 1024px) {
+  .ask {
+    padding: 5px 16px 5px 6px;
+  }
+
+  .ask > span:last-child {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+
+/* In the place of the button, for as long as nothing would open. */
+.notYet {
+  position: relative;
+  flex: 1;
+  padding: 12px;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ink-soft);
+  text-align: center;
+}
