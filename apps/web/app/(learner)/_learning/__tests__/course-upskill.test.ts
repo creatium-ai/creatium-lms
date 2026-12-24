@@ -25,6 +25,21 @@ it('puts each item of a course under its type, in order, with where it opens', (
   });
 });
 
+it('puts a linked lesson under what its author called it', () => {
+  const linked = changed(outline(), (item) =>
+    item.id === ITEMS.pricing ? ({ ...item, activity: 'assessment' } as MyItem) : item,
+  );
+  const { assessments, courses } = upskillOf(myCourse(), linked);
+  expect(assessments).toMatchObject([
+    {
+      title: 'Our pricing page',
+      text: expect.stringContaining('Assessment'),
+      href: `/courses/${COURSE_ID}/items/${ITEMS.pricing}`,
+    },
+  ]);
+  expect(titles(courses)).not.toContain('Our pricing page');
+});
+
 it('lists a course that was never divided as its one item', () => {
   const { courses, coaches } = upskillOf(launchedCourse('coach', { state: 'in_progress' }), null);
   expect(courses).toEqual([]);

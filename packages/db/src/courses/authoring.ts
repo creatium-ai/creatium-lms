@@ -10,13 +10,14 @@ import {
   type CourseContentValues,
   type CourseKindName,
   type CourseRow,
+  type LinkShown,
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules } from './modules/publish.js';
 import { type NamedItem } from './modules/values.js';
 import { isCourseStarted } from './started.js';
 
-export { type CourseContentValues, type CourseKindName, type CourseRow };
+export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
 
 const { courses } = schema;
 

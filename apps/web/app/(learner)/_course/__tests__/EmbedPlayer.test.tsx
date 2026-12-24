@@ -1,0 +1,210 @@
+import type { CourseContent, LinkActivity } from '@open-lms/contracts';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
+import { resetNavigation } from '../../../../test/next-navigation';
+import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
+import { renderInTheme } from '../../../../test/render';
+import type { MyItem } from '../../../_api/my-outline';
+import { confirmFinished, launchItem, readOutline } from '../../_client/learner-api';
+import { ItemView } from '../ItemView';
+
+vi.mock('next/navigation', async () => {
+  const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
+  return { ...navigationMock, useRouter: () => one };
+});
+vi.mock('../../_client/learner-api', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../_client/learner-api')),
+  readOutline: vi.fn(),
+  confirmFinished: vi.fn(),
+  launchItem: vi.fn(),
+}));
+
+const URL_OF_IT = 'https://lessons.example.org/1?embed=true';
+const FINISHED = 'I have finished';
+const PLAYS = 'autoplay; fullscreen';
+const RECORDS = 'microphone; camera; autoplay; fullscreen; display-capture';
+const PATHS = { signInPath: null, signOutPath: null };
+const DONE = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
+type Link = Extract<CourseContent, { kind: 'link' }>;
+
+function show(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
+  const shown = { activity, openIn: 'frame', completion: { rule }, ...over };
+  const source = changed(outline(), (item) =>
+    item.id === ITEMS.pricing ? ({ ...item, ...shown } as MyItem) : item,
+  );
+  return renderInTheme(<ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />);
+}
+const answers = (over: Partial<Link> = {}, attempt = attemptProgress()) => {
+  const link = { kind: 'link', url: URL_OF_IT, completionRule: 'on_confirm', openIn: 'frame' };
+  const content = { ...link, ...over } as Link;
+  vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer({ content, attempt }) });
+};
+const refuses = (code: string, status: number) =>
+  vi
+    .mocked(launchItem)
+    .mockResolvedValue({ ok: false, failure: { code, status, requestId: null } });
+const press = (name: string) =>
+  act(async () => void fireEvent.click(screen.getByRole('button', { name })));
+const frame = () => document.querySelector('iframe');
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => new EventTarget());
+  resetNavigation('/');
+  [launchItem, confirmFinished].forEach((call) => vi.mocked(call).mockReset());
+  vi.mocked(readOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
+  answers();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('a lesson shown inside the page, before it is started', () => {
+  it.each([
+    ['video', 'Start the video'],
+    ['assessment', 'Start the assessment'],
+    ['roleplay', 'Start the roleplay'],
+    ['coach', 'Start coaching'],
+    ['simulation', 'Start the simulation'],
+    [undefined, 'Open the page'],
+  ] as const)('of the type %s, says how it starts and starts nothing', (activity, name) => {
+    show(activity);
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+    expect(frame()).toBeNull();
+    expect(launchItem).not.toHaveBeenCalled();
+  });
+
+  it('is named by its label, on the page and in the list', () => {
+    show('assessment');
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.nextElementSibling?.textContent).toBe('Assessment');
+    expect(screen.getByRole('link', { name: /^Our pricing page Assessment/ })).toBeTruthy();
+  });
+});
+
+describe('a lesson shown inside the page, once started', () => {
+  it('is a frame that cannot leave this page, and may use what a lesson needs', async () => {
+    show('video');
+    await press('Start the video');
+    expect(frame()?.getAttribute('src')).toBe(URL_OF_IT);
+    expect(frame()?.title).toBe('Our pricing page');
+    expect(frame()?.getAttribute('sandbox')).toBe(
+      'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-presentation',
+    );
+    expect(frame()?.getAttribute('allow')).toBe(PLAYS);
+    expect(frame()?.hasAttribute('allowfullscreen')).toBe(true);
+    expect(frame()?.hasAttribute('data-wide')).toBe(true);
+    expect(document.activeElement).toBe(frame());
+  });
+
+  it.each([
+    ['video', PLAYS],
+    ['assessment', PLAYS],
+    [undefined, PLAYS],
+    ['roleplay', RECORDS],
+    ['coach', RECORDS],
+    ['simulation', RECORDS],
+  ] as const)(
+    'as a %s, is given "%s" at most, and only when its author says so',
+    async (activity, most) => {
+      const begin = async (mayRecord?: boolean) => {
+        answers({ activity, mayRecord });
+        show(activity);
+        await act(
+          async () => void fireEvent.click(screen.getByRole('button', { name: /^(Start|Open)/ })),
+        );
+        const allow = frame()?.getAttribute('allow');
+        cleanup();
+        return allow;
+      };
+      expect(await begin()).toBe(PLAYS);
+      expect(await begin(true)).toBe(most);
+    },
+  );
+
+  it('is tall when it is not a video', async () => {
+    show('assessment');
+    await press('Start the assessment');
+    expect(frame()?.hasAttribute('data-wide')).toBe(false);
+  });
+
+  it('can be opened in a new tab, for a site that refuses to be framed', async () => {
+    show('video');
+    await press('Start the video');
+    const link = screen.getByRole('link', { name: 'Open in a new tab' });
+    expect(link.getAttribute('href')).toBe(URL_OF_IT);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('is done when the learner says so, and stays on screen', async () => {
+    vi.mocked(confirmFinished).mockResolvedValue({ ok: true, data: DONE });
+    show('video');
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+    await press('Start the video');
+    screen.getByRole('button', { name: FINISHED }).focus();
+    await press(FINISHED);
+    expect(confirmFinished).toHaveBeenCalledWith(ATTEMPT_ID);
+    expect(screen.getByText('Item completed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+    expect(frame()).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open in a new tab' }));
+  });
+
+  it('is done at once when opening it is enough', async () => {
+    answers({ completionRule: 'on_open' }, DONE);
+    show('video', 'on_open');
+    await press('Start the video');
+    expect(screen.getByText('Item completed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
+  });
+
+  it('says so when the finish was not saved', async () => {
+    const failure = { code: 'offline', status: 0, requestId: null };
+    vi.mocked(confirmFinished).mockResolvedValue({ ok: false, failure });
+    show('video');
+    await press('Start the video');
+    await press(FINISHED);
+    expect(screen.getByText('That did not save. Try again.')).toBeTruthy();
+  });
+});
+
+describe('a lesson that cannot be shown inside the page', () => {
+  it('never frames a page of this site, which would run with the learner signed in', async () => {
+    answers({ url: `${window.location.origin}/admin` });
+    show('video');
+    await press('Start the video');
+    expect(frame()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open in a new tab' })).toBeTruthy();
+  });
+
+  it('starts nothing for a page of this site, and offers the new tab instead', async () => {
+    show('video', 'on_open', { linkHost: window.location.hostname });
+    await press('Start the video');
+    expect(launchItem).not.toHaveBeenCalled();
+    expect(screen.queryByText('Item completed')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+  });
+
+  it('is started only as a frame, and drawn anew when its author chose a new tab', async () => {
+    refuses('conflict', 409);
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: outline() });
+    show('video', 'on_open');
+    await press('Start the video');
+    expect(launchItem).toHaveBeenCalledWith(expect.any(String), ITEMS.pricing, 'frame');
+    expect(frame()).toBeNull();
+    expect(screen.queryByText('Item completed')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
+  });
+
+  it('can be tried again when the server was busy, and says when it is gone', async () => {
+    refuses('internal', 500);
+    show('video');
+    await press('Start the video');
+    expect(screen.getByText('It could not start. Try again.')).toBeTruthy();
+    refuses('not_enrolled', 403);
+    await press('Start the video');
+    expect(screen.queryByRole('button', { name: 'Start the video' })).toBeNull();
+  });
+});

@@ -24,6 +24,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
        content_type codecs duration_seconds created_at expires_at ready_at`,
     ),
     leaves: columns('storage_upload_id'),
+    // A course points at its video, and a video at the course it was uploaded for.
+    later: columns('course_id'),
     // An upload that is not finished has no file yet. It is started again on the new LMS.
     whose: (organisationId) =>
       sql`videos.organisation_id = ${organisationId} and videos.state = 'ready'`,
@@ -49,15 +51,16 @@ export const COURSE_TABLES: readonly MovedTable[] = [
     table: schema.libraryItems,
     moves: columns(
       `id organisation_id kind title description content_url duration_seconds completion_rule
-       completion_percent launch_target_id thumbnail_url added_by archived_at created_at updated_at`,
+       completion_percent launch_target_id activity open_in may_record thumbnail_url added_by
+       archived_at created_at updated_at`,
     ),
   },
   {
     table: schema.courseItems,
     moves: columns(
       `id organisation_id course_id module_id kind title description position content_url
-       duration_seconds completion_rule completion_percent launch_target_id library_item_id
-       removed_at created_at updated_at`,
+       duration_seconds completion_rule completion_percent launch_target_id activity open_in
+       may_record library_item_id removed_at created_at updated_at`,
     ),
   },
   {

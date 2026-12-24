@@ -1,6 +1,6 @@
 'use client';
 
-import type { AttemptProgress } from '@open-lms/contracts';
+import type { AttemptProgress, LinkOpening } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
@@ -36,7 +36,10 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
   const { now, change, refresh, fail } = live;
   const { courseId } = now;
   const itemId = item.id;
-  const launch = useCallback(() => launchItem(courseId, itemId), [courseId, itemId]);
+  const launch = useCallback(
+    (openIn?: LinkOpening) => launchItem(courseId, itemId, openIn),
+    [courseId, itemId],
+  );
   const read = useCallback(
     async () => itemOf(await readOutline(courseId), itemId),
     [courseId, itemId],

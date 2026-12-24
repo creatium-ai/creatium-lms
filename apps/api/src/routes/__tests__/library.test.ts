@@ -31,6 +31,7 @@ const list = async (query = '') =>
   LibraryList.parse((await author.call('get', `/library-items${query}`)).body);
 
 const LINK = { kind: 'link', url: 'https://example.test/guide', completionRule: 'on_confirm' };
+const EMBED = { ...LINK, activity: 'video', openIn: 'frame' };
 const VIDEO = {
   kind: 'video',
   url: 'https://example.test/talk.mp4',
@@ -60,6 +61,7 @@ describe('who may use the library', () => {
 describe('POST /library-items', () => {
   it.each([
     ['a web page', LINK],
+    ['a lesson shown in the course page', EMBED],
     ['a video', VIDEO],
     ['a coach', COACH],
     ['a roleplay', { ...COACH, kind: 'roleplay' }],
@@ -82,6 +84,9 @@ describe('POST /library-items', () => {
   it.each([
     ['a package', { title: 'P', content: { kind: 'scorm' } }],
     ['a script address', { title: 'S', content: { ...LINK, url: 'javascript:alert(1)' } }],
+    ['a label it does not know', { title: 'L', content: { ...LINK, activity: 'game' } }],
+    ['a frame without https', { title: 'F', content: { ...EMBED, url: 'http://example.test/' } }],
+    ['a label on a video file', { title: 'V', content: { ...VIDEO, activity: 'video' } }],
     ['no title', { content: LINK }],
   ])('refuses %s', async (_, body) => {
     const res = await add(body);
@@ -106,15 +111,20 @@ describe('GET /library-items', () => {
   });
 
   it('leaves out what a course cannot hold yet, when asked for a course', async () => {
-    for (const [title, content] of Object.entries({ page: LINK, film: VIDEO, coach: COACH })) {
+    for (const [title, content] of Object.entries({
+      page: LINK,
+      film: VIDEO,
+      coach: COACH,
+      embed: EMBED,
+    })) {
       await add({ title: `Fits ${title}`, content });
     }
     const titles = async (query: string) =>
       (await list(`?search=fits&${query}`)).items.map((item: { title: string }) => item.title);
-    expect(await titles('forCourse=true')).toEqual(['Fits film', 'Fits page']);
-    expect(await titles('forCourse=true&kind=video')).toEqual(['Fits film']);
+    expect(await titles('forCourse=true')).toEqual(['Fits embed', 'Fits film', 'Fits page']);
+    expect(await titles('forCourse=true&kind=video')).toEqual(['Fits embed', 'Fits film']);
     expect(await titles('forCourse=true&kind=coach')).toEqual([]);
-    expect(await titles('forCourse=false')).toHaveLength(3);
+    expect(await titles('forCourse=false')).toHaveLength(4);
   });
 
   it.each(['?cursor=AAAA', '?kind=scorm', '?archived=maybe', '?forCourse=1'])(

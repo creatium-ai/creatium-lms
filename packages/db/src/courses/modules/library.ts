@@ -52,6 +52,9 @@ const contentOf = (row: LibraryRow): ItemContentValues => ({
   completionPercent: row.completionPercent,
   durationSeconds: row.durationSeconds,
   launchTargetId: row.launchTargetId,
+  activity: row.activity,
+  openIn: row.openIn,
+  mayRecord: row.mayRecord,
 });
 
 const copyOf = (row: LibraryRow, { title, description }: SentCopy): CopiedItem => ({

@@ -161,7 +161,7 @@ describe('a course made of modules', () => {
 
   it('launches one item of it', async () => {
     const { context, sent } = api(itemAnswer());
-    expect(await launchItem(COURSE_ID, ITEMS.game, context)).toMatchObject({ ok: true });
+    expect(await launchItem(COURSE_ID, ITEMS.game, {}, context)).toMatchObject({ ok: true });
     expect(sent()).toEqual({
       url: `${BASE}/me/courses/${COURSE_ID}/items/${ITEMS.game}/launch`,
       method: 'POST',
@@ -169,12 +169,20 @@ describe('a course made of modules', () => {
     });
   });
 
+  it('says where it is about to open the item', async () => {
+    const { context, sent } = api(itemAnswer());
+    await launchItem(COURSE_ID, ITEMS.game, { openIn: 'frame' }, context);
+    expect(sent().url).toBe(
+      `${BASE}/me/courses/${COURSE_ID}/items/${ITEMS.game}/launch?openIn=frame`,
+    );
+  });
+
   it.each([
     ['../x', ITEMS.game],
     [COURSE_ID, '../x'],
   ])('calls nothing for the ids %j and %j', async (courseId, itemId) => {
     const { context, send } = api(itemAnswer());
-    expect(await launchItem(courseId, itemId, context)).toMatchObject({
+    expect(await launchItem(courseId, itemId, {}, context)).toMatchObject({
       failure: { code: 'not_found' },
     });
     expect(send).not.toHaveBeenCalled();

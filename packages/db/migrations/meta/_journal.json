@@ -353,6 +353,13 @@
       "breakpoints": true
     },
     {
+      "idx": 50,
+      "version": "7",
+      "when": 1798120623887,
+      "tag": "0050_embedded_lessons",
+      "breakpoints": true
+    },
+    {
       "idx": 52,
       "version": "7",
       "when": 1798122663154,
