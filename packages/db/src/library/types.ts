@@ -1,4 +1,5 @@
 import { type CourseContentValues } from '../courses/authoring.js';
+import { type LinkShown } from '../courses/content-values.js';
 import { type libraryItems } from '../schema.js';
 
 export type LibraryItemRow = typeof libraryItems.$inferSelect;
@@ -9,7 +10,7 @@ export interface LibraryItemRecord extends LibraryItemRow {
   usedInCourses: number;
 }
 
-export interface LibraryContentValues extends CourseContentValues {
+export interface LibraryContentValues extends CourseContentValues, LinkShown {
   kind: LibraryKindName;
   contentUrl: string;
 }

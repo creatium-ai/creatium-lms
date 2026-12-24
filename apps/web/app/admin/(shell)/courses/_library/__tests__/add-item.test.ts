@@ -37,6 +37,11 @@ describe('adding to the library', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
   });
 
+  it('sends what a link is and that it shows inside the course page', async () => {
+    await addItem({ ...PAGE, activity: 'assessment', openIn: 'frame' });
+    expect(sent()?.content).toMatchObject({ activity: 'assessment', openIn: 'frame' });
+  });
+
   it('sends a video with its length, or without one', async () => {
     await addItem({ ...VIDEO, minutes: '2', seconds: '5' });
     expect(sent()?.content).toMatchObject({ kind: 'video', durationSeconds: 125 });

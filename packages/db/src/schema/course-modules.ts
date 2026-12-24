@@ -10,7 +10,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { contentChecks } from './content-checks.js';
+import { contentChecks, linkShownColumns } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses } from './courses.js';
 import { libraryItems } from './library-items.js';
@@ -91,6 +91,7 @@ export const courseItems = pgTable(
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
     completionPercent: integer('completion_percent'),
     launchTargetId: text('launch_target_id'),
+    ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
     removedAt: timestamp('removed_at', { withTimezone: true }),

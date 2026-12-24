@@ -1,8 +1,7 @@
 'use client';
 
 import type { JSX, ReactNode } from 'react';
-import type { ShownKind } from '../../../../_api/course-shape';
-import { kindLabel } from '../_copy/courses';
+import { itemLabel } from '../_copy/courses';
 import type { Pictured } from '../_cover/picture';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import type { CurriculumModule } from './course-modules';
@@ -28,13 +27,12 @@ export interface DetailsCardProps {
   edit?: ReactNode;
 }
 
-const kindsIn = (modules: readonly CurriculumModule[]): ShownKind[] => [
-  ...new Set(modules.flatMap(({ items }) => items.map(({ kind }) => kind))),
+const labelsIn = (modules: readonly CurriculumModule[]): string[] => [
+  ...new Set(modules.flatMap(({ items }) => items.map(itemLabel))),
 ];
 
 /** "Video, roleplay, coach": each kind once, in the order the course has them. */
-function includes(kinds: readonly ShownKind[]): string {
-  const [first, ...rest] = kinds.map((kind) => kindLabel(kind));
+function includes([first, ...rest]: readonly string[]): string {
   return [first, ...rest.map((label) => (label.startsWith('SCORM') ? label : label.toLowerCase()))]
     .filter(Boolean)
     .join(', ');
@@ -51,7 +49,7 @@ export function factsOf({
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
     ['Lessons', String(counts?.items ?? items)],
-    ['Includes', includes(kindsIn(modules))],
+    ['Includes', includes(labelsIn(modules))],
     ['Status', status],
   ] as const;
   return all.filter(([, value]) => value !== '');
