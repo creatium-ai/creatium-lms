@@ -22,6 +22,7 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'maker-icon.svg',
   'play',
   'settings',
+  'sitemap.xml',
   'skills',
   // Routes served by the HTTPS proxy.
   '.well-known',

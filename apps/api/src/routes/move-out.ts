@@ -46,6 +46,10 @@ const forbidden = () => new ApiError('forbidden', 'You are not allowed to do thi
 const wrongCode = () =>
   new ApiError('not_found', 'This code does not work. Make a new one in your old LMS.');
 
+/** Nobody may take this for a canceled move: the new LMS has the only copy in use. */
+const alreadyFinished = () =>
+  new ApiError('conflict', 'This move is finished. The old LMS stays closed, so keep the new one.');
+
 function statusOf(move: MoveOut | undefined): MoveOutStatus {
   if (!move) {
     return { state: 'none', expiresAt: null };
@@ -131,7 +135,13 @@ function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): vo
   byKey('/move/finish', async (key, requestId) =>
     sentOr(await finishMoveOut(db(), key, { requestId, policy })),
   );
-  byKey('/move/cancel', ({ keyHash }, requestId) => cancelMoveByKey(db(), keyHash, requestId));
+  byKey('/move/cancel', async ({ keyHash }, requestId) => {
+    const answer = await cancelMoveByKey(db(), keyHash, requestId);
+    if (answer === 'finished') {
+      throw alreadyFinished();
+    }
+    return answer;
+  });
 }
 
 /** For the new LMS. It has no account here: the code, and then the key, say what it may do. */

@@ -1,6 +1,6 @@
 {
-  "id": "eb4052f7-8707-450a-8bed-9663ce10718b",
-  "prevId": "213ebda3-c02b-4cc2-acf4-51888eeb4a4c",
+  "id": "f2bad101-98c7-4b09-8362-bc7f3b7e197b",
+  "prevId": "5bb6b0e4-2f00-4778-804c-267d20aa16c8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1040,6 +1040,21 @@
         }
       },
       "indexes": {
+        "company_sign_ups_email": {
+          "name": "company_sign_ups_email",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "company_sign_ups_expiry": {
           "name": "company_sign_ups_expiry",
           "columns": [
@@ -1074,15 +1089,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "company_sign_ups_email_unique": {
-          "name": "company_sign_ups_email_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "company_sign_ups_email_lower_case": {

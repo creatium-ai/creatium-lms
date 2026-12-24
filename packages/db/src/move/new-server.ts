@@ -5,7 +5,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { byKey, byWorkingKey, companyOfKey, type MoveKey } from './key.js';
+import { byWorkingKey, companyOfKey, type MoveKey } from './key.js';
 import {
   current,
   endMove,
@@ -147,29 +147,43 @@ export async function finishMoveOut(
       .update(moves)
       .set({ finishedAt: sql`clock_timestamp()` })
       .where(eq(moves.id, move.id));
+    // No longer the moment of the pause. An API from before `finished_at` takes this move for one
+    // that goes on, and it opens only a company that was closed at that moment.
+    await tx
+      .update(organisations)
+      .set({ closedAt: sql`clock_timestamp()` })
+      .where(eq(organisations.id, move.organisationId));
     await recordMove(tx, maker, 'move_finished');
     return 'finished';
   });
 }
 
-/** The new LMS gives up. The company opens again, with everything as it was. */
+/**
+ * The new LMS gives up. The company opens again, with everything as it was. Only `canceled` says
+ * that the move can never finish, so only then may the new LMS throw its copy away. Asking again
+ * says the same, whoever ended the move.
+ */
 export function cancelMoveByKey(
   db: Database,
   keyHash: string,
   requestId: string,
-): Promise<'canceled' | 'unknown'> {
+): Promise<'canceled' | 'finished' | 'unknown'> {
+  const its = eq(moves.keyHash, keyHash);
   return db.transaction(async (tx) => {
-    const [seen] = await tx
-      .select({ organisationId: moves.organisationId })
-      .from(moves)
-      .where(byKey(keyHash));
+    const [seen] = await tx.select({ organisationId: moves.organisationId }).from(moves).where(its);
     if (!seen) {
       return 'unknown';
     }
     await holdCompany(tx, seen.organisationId);
-    const [move] = await tx.select().from(moves).where(byKey(keyHash)).for('update');
+    const [move] = await tx.select().from(moves).where(its).for('update');
     if (!move) {
       return 'unknown';
+    }
+    if (move.canceledAt) {
+      return 'canceled';
+    }
+    if (move.finishedAt) {
+      return 'finished';
     }
     await endMove(tx, move);
     await recordMove(tx, makerOf(move, requestId), 'move_canceled');

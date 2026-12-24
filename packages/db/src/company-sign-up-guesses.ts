@@ -9,7 +9,7 @@ const MOST_WRONG = 10;
 const aDayAgo = sql`clock_timestamp() - interval '1 day'`;
 const digestOf = (email: string): string => createHash('sha256').update(email).digest('hex');
 
-/** Call it while the email's sign-up is held, so codes typed at the same moment are all counted. */
+/** Hold the email lock until commit so guesses on different requests are counted in order. */
 export async function countWrongCode(tx: Transaction, email: string): Promise<void> {
   await tx.insert(wrongCodes).values({ emailHash: digestOf(email) });
 }

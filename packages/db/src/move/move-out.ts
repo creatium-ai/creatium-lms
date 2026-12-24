@@ -68,15 +68,16 @@ export const recordMoveGivenUp = (tx: Transaction, organisationId: string): Prom
 
 /**
  * Ends the move for the operator, who decides about the company themselves. Only they can open a
- * company again whose move was finished.
+ * company again whose move was finished. True: it was, so people may work in the new LMS.
  */
-export async function giveUpMove(tx: Transaction, organisationId: string): Promise<void> {
+export async function giveUpMove(tx: Transaction, organisationId: string): Promise<boolean> {
   const ended = await tx
     .update(moves)
     .set({ canceledAt: sql`clock_timestamp()` })
     .where(and(eq(moves.organisationId, organisationId), current))
-    .returning({ id: moves.id });
+    .returning({ finishedAt: moves.finishedAt });
   if (ended.length > 0) {
     await recordMoveGivenUp(tx, organisationId);
   }
+  return ended.some(({ finishedAt }) => finishedAt !== null);
 }

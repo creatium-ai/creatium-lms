@@ -1,9 +1,19 @@
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const siteFiles = (folder) =>
+  readdirSync(join(import.meta.dirname, 'public/assets/site', folder)).map(
+    (file) => `/assets/site/${folder}/${file}`,
+  );
+
 /** @type {import('next').NextConfig} */
 export default {
   output: 'standalone',
   // `next dev` prints what a server action is given, and one of them is given an API key.
   logging: { serverFunctions: false },
   transpilePackages: ['@open-lms/ui', '@open-lms/maker-ui'],
+  // The text of the front page is read when it is asked for.
+  outputFileTracingIncludes: { '/': ['./app/_site/landing.html'] },
   // Links from before this page moved to the course it is about.
   redirects: async () => [
     {
@@ -43,5 +53,10 @@ export default {
         { key: 'Permissions-Policy', value: 'unload=*' },
       ],
     },
+    // File by file: a rule for the whole folder would also keep the 404 of a missing file for a week.
+    ...['img', 'fonts'].flatMap(siteFiles).map((source) => ({
+      source,
+      headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
+    })),
   ],
 };

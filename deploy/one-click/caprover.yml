@@ -46,6 +46,7 @@ services:
       OIDC_JWKS_URL: http://srv-captain--$$cap_appname-auth:8080/realms/lms/protocol/openid-connect/certs
       OIDC_AUDIENCE: lms-web
       LMS_WEB_URL: https://$$cap_appname-web.$$cap_root_domain
+      LMS_NAME: ''
       BOOTSTRAP_ADMIN_EMAIL: $$cap_bootstrap_admin_email
       SIGN_IN_ACCOUNTS_URL: http://srv-captain--$$cap_appname-auth:8080
       SIGN_IN_ACCOUNTS_CLIENT_ID: lms-accounts
@@ -76,6 +77,7 @@ services:
       KC_WAIT_FOR: srv-captain--$$cap_appname-api:4000
       KC_HOSTNAME: https://$$cap_appname-auth.$$cap_root_domain
       LMS_WEB_URL: https://$$cap_appname-web.$$cap_root_domain
+      LMS_NAME: ''
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: $$cap_keycloak_password
       BOOTSTRAP_ADMIN_EMAIL: $$cap_bootstrap_admin_email
@@ -101,6 +103,7 @@ services:
       KEYCLOAK_PUBLIC_URL: https://$$cap_appname-auth.$$cap_root_domain
       OIDC_INTERNAL_ISSUER: http://srv-captain--$$cap_appname-auth:8080/realms/lms
       LMS_WEB_URL: https://$$cap_appname-web.$$cap_root_domain
+      LMS_NAME: ''
     caproverExtra:
       containerHttpPort: '3000'
 

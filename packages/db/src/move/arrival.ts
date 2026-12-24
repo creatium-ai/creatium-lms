@@ -135,12 +135,8 @@ export async function letGoOfArrival(
   await db.update(arrivals).set({ worker: null, workerUntil: null, trouble }).where(mine(who));
 }
 
-/** `too_late`: the old LMS may have closed for good, so the company has to open here. */
+/** `too_late`: the old LMS may have closed for good, so this could be the only copy in use. */
 export type ArrivalEnded = Arrival | 'nothing' | 'too_late';
-
-/** The old LMS said itself that the move had ended there before it could finish. */
-const endedThere = ({ step, trouble }: Arrival): boolean =>
-  step === 'finishing' && trouble === 'gone';
 
 /**
  * Holds what a copy, a start and an opening hold, in the same order: the admin's own company, the
@@ -162,15 +158,23 @@ async function holdArrival(tx: Transaction, organisationId: string): Promise<Arr
   return found;
 }
 
-/** Takes away what has arrived so far. The old LMS is told afterwards, with what this returns. */
-export function cancelArrival(db: Database, organisationId: string): Promise<ArrivalEnded> {
+/**
+ * Takes away what has arrived so far. Until the old LMS was asked to close for good, it is told
+ * afterwards, with what this returns. From then on it has to say first that the move is canceled
+ * there: that it does not know the move is not enough, for it may have closed all the same.
+ */
+export function cancelArrival(
+  db: Database,
+  organisationId: string,
+  { canceledThere = false } = {},
+): Promise<ArrivalEnded> {
   return db.transaction(async (tx) => {
     const found = await holdArrival(tx, organisationId);
     if (!found) {
       return 'nothing';
     }
     const early = found.step === 'connected' || found.step === 'copying';
-    if (!early && !endedThere(found)) {
+    if (!early && !(canceledThere && found.step === 'finishing')) {
       return 'too_late';
     }
     await tx.delete(arrivals).where(of(organisationId));
