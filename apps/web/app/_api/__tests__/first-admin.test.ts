@@ -91,6 +91,7 @@ describe('creating the first admin', () => {
 
   it.each([
     [409, 'conflict', 'too_late'],
+    [403, 'forbidden', 'no_code'],
     [429, 'too_many_requests', 'wait'],
     [503, 'auth_unavailable', 'unavailable'],
     [500, 'internal', 'unavailable'],

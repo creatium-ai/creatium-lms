@@ -4,6 +4,7 @@ import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
@@ -14,6 +15,7 @@ import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
 import { registerProgressReportRoutes } from './progress-report.js';
 import { registerProgressSummaryRoutes } from './progress-summary.js';
+import { registerSampleCourseRoute, type SampleOptions } from './sample-course.js';
 import { registerScormPackageRoutes } from './scorm-packages.js';
 
 /** Courses, enrolments, learning, progress and learning paths. */
@@ -21,9 +23,11 @@ export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  scorm?: ScormContent,
+  { scorm, ...sample }: { scorm?: ScormContent } & SampleOptions,
 ): void {
+  registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti);
+  registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);
   registerEnrolmentRoutes(api, db);
   registerScormPackageRoutes(api, db, scorm?.store);

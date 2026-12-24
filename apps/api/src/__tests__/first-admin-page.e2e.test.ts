@@ -202,6 +202,46 @@ describe('the page that lets the first visitor create the admin account', () => 
     expect(last).toBe(429);
   });
 
+  describe('on an install that prints a link with a code', () => {
+    const CODE = ['harbour', 'link', '4f2a91c7'].join('-');
+    const withCode = () => start({ FIRST_ADMIN_CODE: ` ${CODE} ` });
+
+    it('makes the account only for who has the link', async () => {
+      const own = withCode();
+      for (const body of [ADA, { ...ADA, code: '' }, { ...ADA, code: `${CODE}x` }]) {
+        const res = await create(body, own);
+        expect([res.status, res.body.error.code]).toEqual([403, 'forbidden']);
+      }
+      expect(await people()).toEqual([]);
+      expect(keycloak.users).toEqual([]);
+      expect((await create({ ...ADA, code: CODE }, own)).status).toBe(200);
+    });
+
+    it('lets nobody without the link use up the tries', async () => {
+      const own = withCode();
+      for (let i = 0; i < 21; i += 1) {
+        await create(ADA, own);
+      }
+      expect((await create({ ...ADA, code: CODE }, own)).status).toBe(200);
+    });
+
+    it('keeps the code out of the log', async () => {
+      await create({ ...ADA, code: CODE }, withCode());
+      expect(logged.map(({ msg }) => msg)).toContain(
+        'FIRST_ADMIN_PAGE: whoever has the link of this install can create the admin account',
+      );
+      expect(JSON.stringify(logged)).not.toContain(CODE);
+    });
+
+    it('does not start with a code that is easy to guess', () => {
+      expect(() => start({ FIRST_ADMIN_CODE: 'short' })).toThrow(/FIRST_ADMIN_CODE needs 16 to/);
+    });
+  });
+
+  it('takes no notice of a code on an install without one', async () => {
+    expect((await create({ ...ADA, code: 'left over' })).status).toBe(200);
+  });
+
   it('keeps the password and the address out of the log', async () => {
     await create();
     expect(logged.map(({ msg }) => msg)).toContain(

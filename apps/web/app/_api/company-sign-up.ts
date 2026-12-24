@@ -22,7 +22,7 @@ async function requestHeaders(): Promise<Headers> {
 
 /** Public calls carry no session. Neither a redirect nor a log may receive a code or password. */
 export async function askSignUp<T>(
-  suffix: '' | `/address?slug=${string}` | '/confirm',
+  suffix: '' | `/address?slug=${string}` | '/check' | '/confirm',
   shape: ZodType<T>,
   body?: unknown,
 ): Promise<ApiResult<T>> {

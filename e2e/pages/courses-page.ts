@@ -25,9 +25,16 @@ export class CoursesPage {
     return this.open(`${COURSES_PATH}/${id}`);
   }
 
-  /** Opens a part of a course's own page, which starts at what the course is made of. */
+  /**
+   * Opens a part of a course's own page, which starts at what the course is made of. The page starts
+   * to react a moment after the shell around it, and a press before that does nothing.
+   */
   async openTab(name: 'Course' | 'People' | 'Details'): Promise<void> {
-    await this.main.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+    const tab = this.main.getByRole('tab', { name: new RegExp(`^${name}`) });
+    await expect(async () => {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
+    }).toPass();
   }
 
   /** Drops the unfinished course this tab keeps, so the next one starts from an empty form. */
@@ -91,6 +98,27 @@ export class CoursesPage {
   /** The card with a course's facts: beside its last step, and on its own page under Details. */
   get details(): Locator {
     return this.main.getByRole('group', { name: 'Course details' });
+  }
+
+  /** The pictures a course can be given. */
+  get covers(): Locator {
+    return this.main.getByRole('group', { name: 'Cover picture' });
+  }
+
+  /** The address of the first picture in a part of the page, once it is drawn. */
+  async pictureIn(part: Locator): Promise<string> {
+    const picture = part.locator('img').first();
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
+    return (await picture.getAttribute('src')) ?? '';
+  }
+
+  /** Uploads a PNG as the picture of the course. */
+  async uploadCover(buffer: Buffer): Promise<void> {
+    const chooser = this.page.waitForEvent('filechooser');
+    await this.button(/^(Upload your own|Change)$/).click();
+    await (await chooser).setFiles({ name: 'cover.png', mimeType: 'image/png', buffer });
   }
 
   heading(name: string): Locator {

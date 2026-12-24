@@ -1,0 +1,94 @@
+import type { Setup } from '@open-lms/contracts';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { personWith, signedInAs } from '../../../../../../test/me';
+import { resetNavigation } from '../../../../../../test/next-navigation';
+import { renderInTheme } from '../../../../../../test/render';
+import { loadMe } from '../../../../../_api/me';
+import { fetchSetup } from '../../../../../_api/setup';
+import { saveSetup } from '../../../../setup/actions';
+import GeneralPage from '../page';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
+vi.mock('../../../../setup/actions', () => ({ saveSetup: vi.fn() }));
+
+const { organisationId } = personWith();
+const setup: Setup = {
+  name: 'North School',
+  choices: null,
+  completedAt: '2026-12-22T10:00:00Z',
+  version: 3,
+  slug: null,
+};
+const field = () => screen.getByRole<HTMLInputElement>('textbox', { name: /Company name/ });
+const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Save' });
+const type = (value: string) => fireEvent.change(field(), { target: { value } });
+
+beforeEach(() => {
+  resetNavigation('/admin/settings/general');
+  vi.resetAllMocks();
+  vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: setup });
+});
+afterEach(cleanup);
+
+it('saves a new name without finishing setup, and then uses the new version', async () => {
+  vi.mocked(saveSetup).mockResolvedValue({
+    kind: 'saved',
+    setup: { ...setup, name: 'West School', version: 4 },
+  });
+  renderInTheme(await GeneralPage());
+  expect(field().value).toBe('North School');
+  expect(save().disabled).toBe(true);
+  type(' West School ');
+  fireEvent.click(save());
+  expect(await screen.findByText('Saved.')).toBeTruthy();
+  expect(field().value).toBe('West School');
+  type('East School');
+  fireEvent.click(save());
+  await waitFor(() => expect(saveSetup).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(saveSetup).mock.calls).toEqual([
+    [organisationId, { name: ' West School ', version: 3, finish: false }],
+    [organisationId, { name: 'East School', version: 4, finish: false }],
+  ]);
+});
+
+it.each([
+  ['conflict', /Someone else changed this/],
+  ['refused', /may not change this/],
+  ['failed', /could not be saved/],
+] as const)('says why it was not saved, and keeps what was typed (%s)', async (kind, words) => {
+  vi.mocked(saveSetup).mockResolvedValue({ kind });
+  renderInTheme(await GeneralPage());
+  type('West School');
+  fireEvent.click(save());
+  expect((await screen.findByText(words)).closest('[role="alert"]')).toBeTruthy();
+  expect(field().value).toBe('West School');
+});
+
+it('does not send an empty name', async () => {
+  renderInTheme(await GeneralPage());
+  type('  ');
+  fireEvent.click(save());
+  expect(screen.getByText(/Enter a name on one line/)).toBeTruthy();
+  expect(saveSetup).not.toHaveBeenCalled();
+});
+
+it('asks nothing for a person who may not set up the platform', async () => {
+  vi.mocked(loadMe).mockResolvedValue(signedInAs('manager'));
+  renderInTheme(await GeneralPage());
+  expect(screen.getByText('Company is not part of your account')).toBeTruthy();
+  expect(fetchSetup).not.toHaveBeenCalled();
+});
+
+it('offers a retry when the saved name could not be read', async () => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: false, kind: 'unreadable', requestId: 'req-7' });
+  renderInTheme(await GeneralPage());
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.getByText('req-7')).toBeTruthy();
+});

@@ -6,6 +6,7 @@ import {
   type InvitedPerson,
   type SignInAccounts,
 } from '../invites/accounts.js';
+import { inviteSetup, type InviteSetup } from '../invites/setup.js';
 
 /** What the sign-in server is asked for a person who may be somebody in another LMS too. */
 class SharedAccount extends Error {}
@@ -49,4 +50,13 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
     ...(byCode && { byCode: code(byCode) }),
     ...(codeLater && { codeLater: later(codeLater) }),
   };
+}
+
+/** How invites go out, with accounts that one company's admins cannot use against another. */
+export function invitesOf(
+  db: () => Database,
+  { invites }: { invites?: Partial<InviteSetup> },
+): InviteSetup {
+  const given = inviteSetup(invites);
+  return { ...given, accounts: accountsOfOneCompany(db, given.accounts) };
 }

@@ -1,12 +1,19 @@
 'use client';
 
-import { useEffect, useRef, type CSSProperties, type JSX, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type JSX,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { AdminTheme } from '../_look/AdminTheme';
 import { takeStateFocus } from '../_ui/state-focus';
 import { BrandName, type EntryBrand } from './BrandName';
 import { ENTRY_COPY as C } from './copy';
-import { SIGN_IN_PHOTO } from './photo';
 import * as S from './entry-styles';
+import { SIGN_IN_PHOTO } from './photo';
 
 export interface EntryPageProps {
   brand: EntryBrand;
@@ -14,7 +21,9 @@ export interface EntryPageProps {
   label: string;
   /** The heading, when it is not the usual welcome. */
   title?: ReactNode;
-  lead?: string;
+  lead?: ReactNode;
+  /** Set to put the focus on the heading, where one page has several screens. */
+  heading?: RefObject<HTMLHeadingElement | null>;
   children: ReactNode;
 }
 
@@ -37,11 +46,13 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
       <S.Page ref={main} tabIndex={-1} style={photoOf(brand)}>
         <S.Card aria-label={label}>
           <S.Logo>
-            <BrandName {...brand} />
+            <BrandName {...brand} markSize={26} />
             {brand.picture && brand.showName ? <span aria-hidden="true">{brand.name}</span> : null}
           </S.Logo>
           <S.Head>
-            <S.Title>{title}</S.Title>
+            <S.Title ref={props.heading} tabIndex={props.heading ? -1 : undefined}>
+              {title}
+            </S.Title>
             {lead === '' ? null : <S.Lead>{lead}</S.Lead>}
           </S.Head>
           {children}

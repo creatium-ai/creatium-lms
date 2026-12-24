@@ -4,8 +4,9 @@ import {
   type LinkCompletionRule,
 } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
-import { FIELD_ERRORS, type Field } from './form-copy';
+import { FIELD_ERRORS, objectiveError, type Field } from './form-copy';
 import { lengthOf, WHOLE } from './length';
+import { linesOf, textOf } from './objectives';
 
 export type { Field };
 
@@ -17,7 +18,11 @@ export type FormKind = (typeof FORM_KINDS)[number];
 export interface FormValues {
   title: string;
   description: string;
+  /** One learning objective a line. */
+  objectives: string;
   category: string;
+  /** The photo chosen for its picture. Empty: none was chosen here. */
+  coverPhoto: string;
   url: string;
   /** What the form can make. Anything else a course opens is left alone. */
   kind: FormKind;
@@ -33,7 +38,9 @@ export type FormCheck = { ok: true; body: CreateCourseBody } | { ok: false; erro
 export const EMPTY_FORM: FormValues = {
   title: '',
   description: '',
+  objectives: '',
   category: '',
+  coverPhoto: '',
   url: '',
   kind: 'link',
   completionRule: 'on_confirm',
@@ -55,11 +62,14 @@ function contentOf(values: FormValues, seconds: number | null, keepsFile: boolea
     : { kind: 'video', url, durationSeconds: seconds, completionPercent };
 }
 
+const DETAILS = ['title', 'description', 'objectives', 'category'] as const;
+
 // Zod names the place an issue is in; the form names its fields.
 function fieldOf(path: readonly PropertyKey[]): Field {
   const [top, inner] = path;
-  if (top === 'title' || top === 'description' || top === 'category') {
-    return top;
+  const detail = DETAILS.find((field) => field === top);
+  if (detail) {
+    return detail;
   }
   if (inner === 'durationSeconds') {
     return 'length';
@@ -67,11 +77,17 @@ function fieldOf(path: readonly PropertyKey[]): Field {
   return inner === 'completionPercent' ? 'percent' : 'url';
 }
 
+/** What to say about a field. Too long an objective is told by its line. */
+const errorAt = (field: Field, line: PropertyKey | undefined): string =>
+  field === 'objectives' && line !== undefined
+    ? objectiveError(Number(line) + 1)
+    : FIELD_ERRORS[field];
+
 function firstPerField(paths: readonly (readonly PropertyKey[])[]): FieldErrors {
   const errors: FieldErrors = {};
   for (const path of paths) {
     const field = fieldOf(path);
-    errors[field] ??= FIELD_ERRORS[field];
+    errors[field] ??= errorAt(field, path[1]);
   }
   return errors;
 }
@@ -139,6 +155,7 @@ function checkBody(values: FormValues, content: unknown): FormCheck {
   const parsed = CreateCourseBody.safeParse({
     title: values.title,
     description: description === '' ? null : description,
+    objectives: linesOf(values.objectives),
     category: values.category.trim() || null,
     content,
   });
@@ -180,14 +197,16 @@ const typedLength = (total: number | null): Pick<FormValues, 'minutes' | 'second
     : { minutes: String(Math.floor(total / 60)), seconds: String(total % 60) };
 
 /** Something with a name that opens something: a course, or an item of one. */
-type Named = Pick<Course, 'title' | 'description' | 'content'> & Partial<Pick<Course, 'category'>>;
+type Named = Pick<Course, 'title' | 'description' | 'content'> &
+  Partial<Pick<Course, 'category' | 'objectives'>>;
 
 /** What is saved as the form shows it, to change it. One with no address starts as a link. */
-export function valuesOf({ title, description, category, content }: Named): FormValues {
+export function valuesOf({ title, description, objectives, category, content }: Named): FormValues {
   const base = {
     ...EMPTY_FORM,
     title,
     description: description ?? '',
+    objectives: textOf(objectives),
     category: category ?? '',
   };
   if (content?.kind === 'link') {

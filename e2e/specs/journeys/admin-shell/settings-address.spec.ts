@@ -8,12 +8,14 @@ import { AdminShellPage } from '../../../pages/admin-shell-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const SETTINGS = '/admin/settings';
-const REFUSED = 'You do not have access to this page';
 
 // Who types the address, and the first Settings page they may open.
 const LED: readonly [Persona, string, string | RegExp][] = [
-  ['it-admin', '/admin/settings/connectors', 'Connectors'],
-  ['admin', '/admin/settings/connectors', 'Connectors'],
+  ['it-admin', '/admin/settings/account', 'Your account'],
+  ['manager', '/admin/settings/account', 'Your account'],
+  ['author', '/admin/settings/account', 'Your account'],
+  ['unit-manager', '/admin/settings/account', 'Your account'],
+  ['auditor', '/admin/settings/account', 'Your account'],
 ];
 
 for (const [persona, path, heading] of LED) {
@@ -23,19 +25,13 @@ for (const [persona, path, heading] of LED) {
     await shell.open(SETTINGS);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(shell.heading(heading)).toBeVisible();
-    await expect(shell.settingsTabs).toBeVisible();
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
   });
 }
 
 // Who may open no Settings page, and what they are told instead.
-const NOT_LED: readonly [Persona, string][] = [
-  ['manager', REFUSED],
-  ['author', REFUSED],
-  ['unit-manager', REFUSED],
-  ['learner', 'You do not have admin access'],
-];
+const NOT_LED: readonly [Persona, string][] = [['learner', 'You do not have admin access']];
 
 for (const [persona, heading] of NOT_LED) {
   test(`${persona}: the Settings address says "${heading}"`, async ({ page, signInAs }) => {

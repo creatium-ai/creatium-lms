@@ -59,6 +59,8 @@ config:
   # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
+  # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
+  # COMPANY_SIGN_UP_MAILS_TOTAL: '100' # Most sign-up emails every 15 minutes, for each API process.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.
   # CONNECTOR_RETURN_URL: https://lms.example.com/connections/return # Lets people connect their own accounts.
   # SCORM_CONTENT_ORIGIN: https://*.lms-content.example.net # Turns SCORM courses on. See docs/deploy.md.
@@ -86,7 +88,7 @@ config:
 # What learners see. These reach the web pods as LMS_NAME, LMS_LOGO*, LMS_SIGN_IN_*,
 # LEARNER_THEME and LMS_COACH_*. The API gets LMS_NAME too, to name the MCP connector.
 learner:
-  name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows Open LMS.
+  name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows Your LMS.
   logo: '' # The https address of a logo picture, shown in place of the name.
   logoOnLight: '' # The same logo for light pages: the admin's sign-in and setup.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.

@@ -194,6 +194,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
 
+  'POST /courses/sample': at(() => '/courses/sample'),
   'POST /courses': [
     at(
       () => '/courses',
@@ -220,6 +221,12 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
+  'PUT /courses/:courseId/picture': at(
+    (a) => `/courses/${a.course}/picture`,
+    () => PICTURE,
+  ),
+  'DELETE /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'PUT /courses/:courseId/modules': [
     at(
@@ -369,6 +376,7 @@ const requests: Record<string, With | With[]> = {
 
   'GET /me/courses': at(() => '/me/courses'),
   'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
+  'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
   'POST /me/courses/:courseId/items/:itemId/launch': at(

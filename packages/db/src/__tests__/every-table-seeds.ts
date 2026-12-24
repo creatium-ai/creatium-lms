@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { recordConsent } from '../consents.js';
 import { type PeoplePolicy } from '../people/index.js';
@@ -44,6 +45,21 @@ async function someoneWatching(db: TestDb, org: string): Promise<void> {
   });
 }
 
+async function seedCoursePicture(db: TestDb, organisationId: string, courseId: string) {
+  const version = randomUUID();
+  await db.insert(schema.coursePictures).values({
+    organisationId,
+    courseId,
+    version,
+    contentType: 'image/png',
+    bytes: Buffer.from('x'),
+  });
+  await db
+    .update(schema.courses)
+    .set({ coverVersion: version })
+    .where(eq(schema.courses.id, courseId));
+}
+
 /** An organisation with at least one row in every table that belongs to one. */
 export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
@@ -60,6 +76,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course', published: true, ...LINK_CONTENT })
     .returning();
+  await seedCoursePicture(db, org, course.id);
   const [enrolment] = await db
     .insert(schema.enrolments)
     .values({ organisationId: org, userId: lead, courseId: course.id })

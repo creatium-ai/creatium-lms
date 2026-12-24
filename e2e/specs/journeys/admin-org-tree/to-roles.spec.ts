@@ -7,7 +7,7 @@ import { OrgTreePage } from '../../../pages/org-tree-page';
 
 test.skip(noMockApi, 'signing in needs the mock API');
 
-test('an admin goes from a unit to where its managers are changed', async ({
+test('an admin goes from a team to where its managers are changed', async ({
   page,
   signInAs,
   isMobile,
@@ -15,6 +15,8 @@ test('an admin goes from a unit to where its managers are changed', async ({
   const org = new OrgTreePage(page);
   await signInAs('admin');
   await org.open(UNITS.operations);
+  await expect(org.managers).toHaveCount(0);
+  await org.managersLine.click();
   await expect(org.managers).toHaveCount(2);
   if (isMobile) {
     await expectTouchTarget(org.toRoles, 'to the roles page');

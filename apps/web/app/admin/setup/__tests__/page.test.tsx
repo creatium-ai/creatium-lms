@@ -4,8 +4,11 @@ import { personWith, signedInAs } from '../../../../test/me';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { loadMe, type MeResult } from '../../../_api/me';
+import { loadBrand } from '../../../_api/brand';
+import { fetchMailStatus } from '../../../_api/invites';
 import { fetchSetup } from '../../../_api/setup';
 import Setup, { generateMetadata } from '../page';
+import { DONE, FRESH, PLAIN } from './kit';
 
 vi.mock(
   'next/navigation',
@@ -13,12 +16,22 @@ vi.mock(
 );
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/setup', () => ({ fetchSetup: vi.fn() }));
-vi.mock('../actions', () => ({ saveSetup: vi.fn() }));
+vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../../../_api/invites', () => ({ fetchMailStatus: vi.fn() }));
+vi.mock('../actions', () => ({
+  saveSetup: vi.fn(),
+  finishSetup: vi.fn(),
+  addSampleAction: vi.fn(),
+  inviteTeamAction: vi.fn(),
+}));
+vi.mock('../../(shell)/brand/_screen/actions', () => ({}));
 
 beforeEach(() => {
   resetNavigation('/admin/setup');
   vi.resetAllMocks();
   vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
+  vi.mocked(loadBrand).mockResolvedValue(PLAIN);
+  vi.mocked(fetchMailStatus).mockResolvedValue({ ok: false, kind: 'forbidden' });
 });
 afterEach(cleanup);
 
@@ -33,7 +46,7 @@ it.each<[MeResult, string]>([
   renderInTheme(await Setup());
   expect(screen.getByRole('heading', { level: 1, name: heading })).toBeTruthy();
   const title = heading.includes('this page') ? 'No access' : heading;
-  expect(await generateMetadata()).toEqual({ title: `${title} · Open LMS admin` });
+  expect(await generateMetadata()).toEqual({ title: `${title} · Your LMS admin` });
   expect(fetchSetup).not.toHaveBeenCalled();
 });
 
@@ -51,19 +64,11 @@ it('reads setup before rendering for a person with just platform.manage', async 
     kind: 'ok',
     me: { ...personWith(), permissions: ['platform.manage'] },
   });
-  vi.mocked(fetchSetup).mockResolvedValue({
-    ok: true,
-    data: {
-      name: 'School',
-      choices: { signIn: 'google', people: 'csv', content: 'upload' },
-      version: 4,
-      completedAt: '2026-12-22T10:00:00Z',
-    },
-  });
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
   const page = await Setup();
   expect(fetchSetup).toHaveBeenCalledOnce();
   renderInTheme(page);
-  expect(screen.getByRole('radio', { name: 'Google', checked: true })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 
 it('offers a retry and the safe reference if saved answers could not be read', async () => {
@@ -81,21 +86,12 @@ it('shows the signed-out screen if the session ends between the checks', async (
 });
 
 it('focuses Ready when the server revalidates setup with a new version after saving', async () => {
-  const before = { name: 'School', choices: null, version: 0, completedAt: null };
-  const after = {
-    name: 'School',
-    choices: { signIn: 'company', people: 'sync', content: 'bring' },
-    version: 1,
-    completedAt: '2026-12-22T10:00:00Z',
-  } as const;
   vi.mocked(fetchSetup)
-    .mockResolvedValueOnce({ ok: true, data: before })
-    .mockResolvedValueOnce({ ok: true, data: after });
-  navigation.search = '?step=content';
+    .mockResolvedValueOnce({ ok: true, data: FRESH })
+    .mockResolvedValueOnce({ ok: true, data: DONE });
+  navigation.search = '?step=people';
   const { rerender } = renderInTheme(await Setup());
   navigation.search = '?step=ready';
   rerender(await Setup());
-  expect(screen.getByRole('heading', { name: 'Setup saved for School' })).toBe(
-    document.activeElement,
-  );
+  expect(screen.getByRole('heading', { name: 'Your LMS is ready' })).toBe(document.activeElement);
 });

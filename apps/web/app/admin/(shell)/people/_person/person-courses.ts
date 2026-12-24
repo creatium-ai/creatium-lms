@@ -1,5 +1,6 @@
 import 'server-only';
 import {
+  type CourseCover,
   PersonCourseList,
   PersonParams,
   type Permission,
@@ -8,7 +9,7 @@ import {
 import { callAdminApi, type ApiResult } from '../../../../_api/admin-call';
 
 /** One course on the person's page. */
-export interface PersonCourseRow {
+export interface PersonCourseRow extends CourseCover {
   id: string;
   title: string;
   state: 'not_started' | 'in_progress' | 'completed';
@@ -37,13 +38,14 @@ const readsProgress = ({ permissions, unitRoles = [] }: CoursesViewer): boolean 
   permissions.includes(READ_PROGRESS) ||
   unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 
-function toRow({ course: { id, title }, attempt, completedAt }: PersonCourse): PersonCourseRow {
+function toRow({ course, attempt, completedAt }: PersonCourse): PersonCourseRow {
+  const { published: _published, ...about } = course;
   if (completedAt !== null) {
-    return { id, title, state: 'completed', share: 1 };
+    return { ...about, state: 'completed', share: 1 };
   }
   return attempt === null
-    ? { id, title, state: 'not_started', share: 0 }
-    : { id, title, state: 'in_progress', share: attempt.progress };
+    ? { ...about, state: 'not_started', share: 0 }
+    : { ...about, state: 'in_progress', share: attempt.progress };
 }
 
 interface Found {

@@ -15,6 +15,7 @@ import {
   addToolCourse,
   changeCourse,
   publishCourse,
+  sendPicture,
   type PublishResult,
   type SaveResult,
 } from './change';
@@ -47,6 +48,10 @@ export async function addToolCourseAction(values: unknown, toolId: unknown): Pro
 
 export async function changeCourseAction(id: string, input: unknown): Promise<SaveResult> {
   return changeCourse(id, input);
+}
+
+export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
+  return sendPicture(id, picture);
 }
 
 export async function publishCourseAction(id: string, published: boolean): Promise<PublishResult> {

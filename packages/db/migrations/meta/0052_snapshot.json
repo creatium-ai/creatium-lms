@@ -1,6 +1,6 @@
 {
-  "id": "de01f81f-0cb6-4c56-8920-ed8e31f64bb9",
-  "prevId": "3c39b182-ef6d-4dc4-a8c6-0bf06aa5cb58",
+  "id": "d6bb31a7-464b-4c8f-a010-c1361b091506",
+  "prevId": "3de29e33-38f2-4ea1-9d2f-b03992ecb7c5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1898,6 +1898,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "objectives": {
+          "name": "objectives",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "category": {
           "name": "category",
           "type": "text",
@@ -1962,6 +1969,18 @@
         "thumbnail_url": {
           "name": "thumbnail_url",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cover_photo": {
+          "name": "cover_photo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cover_version": {
+          "name": "cover_version",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
@@ -2120,6 +2139,18 @@
         "courses_title_length": {
           "name": "courses_title_length",
           "value": "char_length(\"courses\".\"title\") between 1 and 200"
+        },
+        "courses_objectives_count": {
+          "name": "courses_objectives_count",
+          "value": "cardinality(\"courses\".\"objectives\") <= 8"
+        },
+        "courses_cover_photo_name": {
+          "name": "courses_cover_photo_name",
+          "value": "\"courses\".\"cover_photo\" ~ '^[a-z]+(-[a-z]+)*$'"
+        },
+        "courses_one_picture": {
+          "name": "courses_one_picture",
+          "value": "num_nonnulls(\"courses\".\"thumbnail_url\", \"courses\".\"cover_photo\", \"courses\".\"cover_version\") <= 1"
         },
         "courses_category_length": {
           "name": "courses_category_length",
@@ -8411,6 +8442,97 @@
         "sign_in_pictures_size": {
           "name": "sign_in_pictures_size",
           "value": "octet_length(\"sign_in_pictures\".\"bytes\") between 1 and 614400"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course_pictures": {
+      "name": "course_pictures",
+      "schema": "",
+      "columns": {
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "course_pictures_organisation": {
+          "name": "course_pictures_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "course_pictures_course_organisation_fk": {
+          "name": "course_pictures_course_organisation_fk",
+          "tableFrom": "course_pictures",
+          "tableTo": "courses",
+          "columnsFrom": [
+            "course_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "course_pictures_content_type_known": {
+          "name": "course_pictures_content_type_known",
+          "value": "\"course_pictures\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
+        },
+        "course_pictures_size": {
+          "name": "course_pictures_size",
+          "value": "octet_length(\"course_pictures\".\"bytes\") between 1 and 614400"
         }
       },
       "isRLSEnabled": false

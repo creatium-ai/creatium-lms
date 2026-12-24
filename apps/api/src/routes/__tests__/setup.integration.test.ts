@@ -11,6 +11,7 @@ import { type Principal } from '../../auth/principal.js';
 
 const PATH = '/admin/setup';
 const choices = { signIn: 'company', people: 'sync', content: 'bring' };
+const unfinished = { choices: null, completedAt: null, version: 0, slug: null };
 const first = { name: 'North', choices, version: 0 };
 let t: OpenTestDb;
 let org: string;
@@ -38,11 +39,16 @@ describe('organisation setup', () => {
       .select()
       .from(schema.organisations)
       .where(eq(schema.organisations.id, org));
-    expect(await read()).toEqual({ name: row.name, choices: null, completedAt: null, version: 0 });
+    expect(await read()).toEqual({ ...unfinished, name: row.name });
 
     const answer = await save({ ...first, name: '  North  ' }).expect(200);
     const saved = Setup.parse(answer.body);
-    expect(saved).toEqual({ ...first, version: 1, completedAt: expect.any(String) });
+    expect(saved).toEqual({
+      ...first,
+      version: 1,
+      completedAt: expect.any(String),
+      slug: null,
+    });
     expect(await read()).toEqual(saved);
     expect(await read(other)).toEqual(untouched);
     expect(await auditAbout(t, other.organisationId)).toEqual([]);
@@ -115,13 +121,32 @@ describe('organisation setup', () => {
     const { completedAt } = (await save(first).expect(200)).body;
     const change = { ...first, choices: { ...choices, signIn: 'google' }, version: 1 };
     await save(change).expect(200);
-    expect(await read()).toEqual({ ...change, completedAt, version: 2 });
+    expect(await read()).toEqual({
+      ...change,
+      completedAt,
+      version: 2,
+      slug: null,
+    });
     await save({ ...change, name: 'West', version: 2 }).expect(200);
-    expect(await read()).toEqual({ ...change, name: 'West', completedAt, version: 3 });
+    expect(await read()).toEqual({
+      ...change,
+      name: 'West',
+      completedAt,
+      version: 3,
+      slug: null,
+    });
     const details = (await auditAbout(t, org)).map((event) => event.details);
     expect(details).toHaveLength(3);
     expect(details).toContainEqual({ changed: ['signIn'] });
     expect(details).toContainEqual({ changed: ['name'] });
+  });
+
+  it('finishes with only the name, and can rename without finishing', async () => {
+    const rename = { name: 'North', finish: false, version: 0 };
+    expect((await save(rename).expect(200)).body).toEqual({ ...unfinished, name: 'North' });
+    const { body } = await save({ name: 'North', version: 0 }).expect(200);
+    expect(body).toMatchObject({ choices: null, completedAt: expect.any(String), version: 1 });
+    await save({ name: 'North', version: 0 }).expect(409);
   });
 
   it('rejects extra, missing or invalid fields before writing anything', async () => {
@@ -132,7 +157,8 @@ describe('organisation setup', () => {
       { name: '  ' },
       { name: 'x'.repeat(81) },
       { name: 'a\0b' },
-      { choices: undefined },
+      { finish: false },
+      { finish: true },
       { choices: null },
       { choices: { ...choices, signIn: 'code' } },
       { choices: { ...choices, people: 'other' } },

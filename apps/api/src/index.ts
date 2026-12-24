@@ -22,6 +22,7 @@ import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { storageAnswers } from './readiness.js';
+import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
 import { ensureBucket, prepareBucket } from './storage/bucket.js';
@@ -114,6 +115,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
+  sampleCourses: await loadSampleCourses(process.env, logTo(logger)),
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 

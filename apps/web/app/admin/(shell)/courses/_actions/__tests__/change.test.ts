@@ -17,9 +17,11 @@ import {
   setCoursePublished,
   updateCourse,
 } from '../../../../../_api/courses';
+import { saveCoursePicture } from '../../../../../_api/course-pictures';
+import { defaultPhotoOf } from '../../_cover/picture';
 import { EMPTY_FORM } from '../../_form/course-form';
 import { FIELD_ERRORS } from '../../_form/form-copy';
-import { addCourse, addToolCourse, changeCourse, publishCourse } from '../change';
+import { addCourse, addToolCourse, changeCourse, publishCourse, sendPicture } from '../change';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/courses', () => ({
@@ -29,7 +31,11 @@ vi.mock('../../../../../_api/courses', () => ({
   updateCourse: vi.fn(),
 }));
 
+vi.mock('../../../../../_api/course-pictures', () => ({ saveCoursePicture: vi.fn() }));
+
 const VALUES = { ...EMPTY_FORM, title: 'Price talk', url: 'https://learn.example.org/p' };
+// The photo that goes with this name when nobody chose one.
+const PHOTO = defaultPhotoOf(VALUES.title)?.name;
 const VIDEO = { ...VALUES, kind: 'video' as const, url: 'https://media.example.org/a.mp4' };
 
 beforeEach(() => {
@@ -46,8 +52,10 @@ describe('adding a course that opens an outside tool', () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aToolCourse() });
     expect(await addToolCourse(VALUES, TOOL_ID)).toEqual({ kind: 'saved', id: aToolCourse().id });
     expect(createCourse).toHaveBeenCalledWith({
+      coverPhoto: PHOTO,
       title: 'Price talk',
       description: null,
+      objectives: [],
       category: null,
       content: { kind: 'lti', toolId: TOOL_ID },
     });
@@ -79,8 +87,10 @@ describe('adding a course', () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
     expect(await addCourse(VALUES)).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(createCourse).toHaveBeenCalledWith({
+      coverPhoto: PHOTO,
       title: 'Price talk',
       description: null,
+      objectives: [],
       category: null,
       content: { kind: 'link', url: 'https://learn.example.org/p', completionRule: 'on_confirm' },
     });
@@ -99,8 +109,10 @@ describe('adding a course', () => {
     vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse({ content: null }) });
     expect(await addCourse({ ...VALUES, url: '' })).toEqual({ kind: 'saved', id: COURSE_ID });
     expect(createCourse).toHaveBeenCalledWith({
+      coverPhoto: PHOTO,
       title: 'Price talk',
       description: null,
+      objectives: [],
       category: null,
     });
   });
@@ -134,6 +146,59 @@ describe('adding a course', () => {
   });
 });
 
+describe('the picture of a course', () => {
+  const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
+
+  it('is stored for a new course, as chosen or as it goes with the name', async () => {
+    vi.mocked(createCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    await addCourse({ ...VALUES, coverPhoto: 'team-table' });
+    await addCourse(VALUES);
+    const sent = vi.mocked(createCourse).mock.calls.map(([body]) => body.coverPhoto);
+    expect(sent).toEqual(['team-table', PHOTO]);
+  });
+
+  it('is changed only when one was chosen', async () => {
+    vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    await changeCourse(COURSE_ID, { values: VALUES, rules: {} });
+    await changeCourse(COURSE_ID, { values: { ...VALUES, coverPhoto: 'team-table' }, rules: {} });
+    const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.coverPhoto);
+    expect(sent).toEqual([undefined, 'team-table']);
+  });
+
+  it('keeps the photo that was shown only while the course has no picture', async () => {
+    vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+    const renamed = { values: VALUES, rules: { contentFixed: true }, shownPhoto: 'team-table' };
+    await changeCourse(COURSE_ID, renamed);
+    // Somebody uploaded a picture after the page was opened.
+    const data = { ...aCourse(), coverPhoto: null, coverVersion: 'v1' };
+    vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data });
+    await changeCourse(COURSE_ID, renamed);
+    const sent = vi.mocked(updateCourse).mock.calls.map(([, body]) => body.coverPhoto);
+    expect(sent).toEqual(['team-table', undefined]);
+  });
+
+  it('cannot be a photo there is not', async () => {
+    expect(await addCourse({ ...VALUES, coverPhoto: 'no-such' })).toMatchObject({ kind: 'failed' });
+    expect(createCourse).not.toHaveBeenCalled();
+  });
+
+  it('says why when the company has no room for it', async () => {
+    const companyLimit = { kind: 'company_limit', message: 'Full.' } as const;
+    vi.mocked(saveCoursePicture).mockResolvedValue({ ok: false, kind: 'conflict', companyLimit });
+    expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'no_picture', why: 'Full.' });
+  });
+
+  it('is sent as a file, unless it is not a picture', async () => {
+    vi.mocked(saveCoursePicture).mockResolvedValue({ ok: true, data: aCourse() });
+    expect(await sendPicture(COURSE_ID, PICTURE)).toEqual({ kind: 'saved', id: COURSE_ID });
+    expect(saveCoursePicture).toHaveBeenCalledExactlyOnceWith(COURSE_ID, PICTURE);
+    const svg = { ...PICTURE, contentType: 'image/svg+xml' };
+    expect(await sendPicture(COURSE_ID, svg)).toMatchObject({ kind: 'failed' });
+    expect(await sendPicture('../x', PICTURE)).toMatchObject({ kind: 'failed' });
+    expect(saveCoursePicture).toHaveBeenCalledOnce();
+  });
+});
+
 describe('changing a course', () => {
   it('sends the title, description and content as a whole', async () => {
     vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
@@ -141,6 +206,7 @@ describe('changing a course', () => {
     expect(updateCourse).toHaveBeenCalledWith(COURSE_ID, {
       title: 'Price talk',
       description: null,
+      objectives: [],
       category: null,
       content: { kind: 'link', url: 'https://learn.example.org/p', completionRule: 'on_confirm' },
     });
@@ -199,6 +265,7 @@ describe('a form opened before the course became something else', () => {
     expect(updateCourse).toHaveBeenCalledWith(COURSE_ID, {
       title: 'Price talk',
       description: null,
+      objectives: [],
       category: null,
       content: undefined,
     });

@@ -1,4 +1,4 @@
-/* Colors, sizes and shadows are copied from packages/maker-ui/src/theme/tokens/maker-tokens.json. */
+/* The web app's own sign-in card: apps/web/app/admin/_entry/entry-styles.ts, in Keycloak's markup. */
 @font-face {
   font-family: 'Inter Variable';
   src: url('../fonts/inter-latin.woff2') format('woff2');
@@ -9,13 +9,13 @@
 
 :root {
   --lms-font: 'Inter Variable', Inter, system-ui, sans-serif;
-  --lms-ink: #1a1d1c;
-  --lms-ink-soft: #5b605e;
+  --lms-ink: #1d2424;
+  --lms-ink-soft: #565f5e;
   --lms-line: #e4ded2;
-  --lms-line-input: #948b78;
-  --lms-teal: #10515a;
-  --lms-teal-hover: #0b3e45;
-  --lms-teal-pressed: #0a363c;
+  --lms-line-input: #c4b59b;
+  --lms-teal: #10454b;
+  --lms-teal-hover: #1c6469;
+  --lms-teal-pressed: #0b3e45;
   --lms-danger: #a4361f;
 
   --pf-v5-global--FontFamily--text: var(--lms-font);
@@ -40,22 +40,28 @@
 }
 
 .pf-v5-c-login {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   min-height: 100dvh;
-  padding: 24px 16px;
+  padding: 120px 14px 14px;
 }
 
-/* PatternFly makes this a grid from 1200px only; narrower windows stretched the card. */
+/* The one card: Keycloak's header and main are only its two parts. */
 .pf-v5-c-login__container {
   display: grid;
-  grid-template-columns: minmax(0, 28rem);
-  justify-content: center;
-  align-content: center;
-  gap: 24px;
-  max-width: none;
-  padding: 0;
+  grid-template-areas: 'header' 'main';
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  width: 100%;
+  max-width: 480px;
+  padding: 30px 26px 24px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 28px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.4));
+  backdrop-filter: blur(26px) saturate(1.35);
 }
 
-/* The name or logo, the heading and the line under it: the head of the web app's sign-in page. */
 #kc-header.pf-v5-c-login__header {
   margin: 0;
   padding: 0;
@@ -65,83 +71,140 @@
   display: block;
   margin: 0;
   color: var(--lms-teal) !important;
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 28px;
+  line-height: 26px;
   letter-spacing: -0.02em;
   text-align: start;
   text-transform: none;
 }
 
 #kc-header-wrapper b {
+  display: block;
   font-weight: inherit;
+}
+
+/* The standard logo, for an install without a logo picture: BookMark.tsx of the web app. It is only
+   drawn, so a screen reader says the name alone, and it takes the color of the name. */
+#kc-header-wrapper b:not(:has(img)) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+#kc-header-wrapper b:not(:has(img))::before {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  background: currentColor;
+  mask: url('../img/book-mark.svg') center / contain no-repeat;
+  content: '';
 }
 
 #kc-header-wrapper img {
   display: inline-block;
   max-width: 220px;
-  height: 28px;
+  height: 26px;
   vertical-align: top;
   object-fit: contain;
 }
 
+/* The first page has the welcome for its title. Every other page has its own, in the same place. */
 #kc-header-wrapper p {
+  display: none;
   margin: 0;
 }
 
-#kc-header-wrapper p:first-of-type {
-  font-size: 34px;
-  font-weight: 500;
-  line-height: 1.08;
-  letter-spacing: -0.045em;
+body:has(#kc-form-login) #kc-header-wrapper p {
+  display: block;
 }
 
-#kc-header-wrapper p:last-of-type {
-  color: var(--lms-ink);
-  font-size: 17px;
-  font-weight: 400;
-  line-height: 1.5;
+:is(#kc-header-wrapper p:first-of-type, #kc-page-title) {
+  margin: 22px 0 0;
+  color: var(--lms-teal);
+  font-size: 25px;
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+
+:is(#kc-header-wrapper p:last-of-type, #lms-code-sent, #kc-info-wrapper, .instruction) {
+  margin: 6px 0 0;
+  color: var(--lms-ink-soft);
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.45;
   letter-spacing: normal;
+  text-wrap: balance;
+}
+
+body:has(#kc-form-login) .pf-v5-c-login__main-header {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .pf-v5-c-login__main {
+  align-self: start;
   margin: 0;
-  border: 1px solid #d3e3e6;
-  border-radius: 16px;
-  background: #fdfbf7;
-  box-shadow:
-    0 2px 6px -2px rgba(101, 76, 35, 0.16),
-    0 12px 24px -12px rgba(169, 128, 62, 0.32);
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .pf-v5-c-login__main-header {
-  padding: 32px 32px 8px;
+  padding: 0;
   border-top: 0;
 }
 
 .pf-v5-c-login__main-body {
-  padding: 16px 32px 32px;
+  padding: 18px 0 0;
 }
 
-#kc-page-title {
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.48px;
-  line-height: 1.2;
+.pf-v5-c-login__main-body:has(#lms-code-sent, #kc-reset-password-form, .instruction) {
+  padding-top: 0;
+}
+
+.pf-v5-c-login__main-footer {
+  margin: 0;
+  padding: 0;
+}
+
+.pf-v5-c-form {
+  gap: 20px;
+}
+
+/* PatternFly's own spaces here are set with !important too. */
+.pf-v5-c-form__group-label {
+  padding-bottom: 5px !important;
+}
+
+.pf-v5-c-form__label {
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.pf-v5-c-form__actions {
+  padding-top: 0 !important;
 }
 
 .pf-v5-c-form__label-text {
   font-size: 14px;
   font-weight: 500;
+  line-height: 1.3;
 }
 
 /* Fields. PatternFly draws its border on two pseudo-elements. */
 .pf-v5-c-form-control {
   --pf-v5-c-form-control--BackgroundColor: #fff;
-  min-height: 44px;
+  min-height: 48px;
   align-items: center;
   border: 1px solid var(--lms-line-input);
-  border-radius: 10px;
+  border-radius: 14px;
 }
 
 .pf-v5-c-form-control::before,
@@ -152,8 +215,9 @@
 }
 
 .pf-v5-c-form-control > :is(input, select, textarea) {
-  min-height: 42px;
-  border-radius: 9px;
+  min-height: 46px;
+  padding-inline: 16px;
+  border-radius: 13px;
   color: var(--lms-ink);
   font-size: 16px;
   outline: 0;
@@ -173,26 +237,31 @@
   border-color: var(--lms-danger);
 }
 
-/* A field with a button beside it, such as the password with its eye. */
+/* The password and its eye read as one box. */
 .pf-v5-c-input-group {
-  gap: 8px;
+  gap: 0;
+}
+
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
 }
 
 .pf-v5-c-button.pf-m-control {
-  min-width: 44px;
-  min-height: 44px;
+  min-width: 48px;
+  min-height: 48px;
   border: 1px solid var(--lms-line-input);
-  border-radius: 10px;
+  border-left: 0;
+  border-radius: 0 14px 14px 0;
   background: #fff;
-  color: var(--lms-ink-soft);
+  color: var(--lms-teal);
 }
 
 .pf-v5-c-button:is(.pf-m-primary, .pf-m-secondary, .pf-m-tertiary) {
   min-height: 44px;
-  border-radius: 10px;
+  border-radius: 99px;
   font-size: 15px;
   font-weight: 500;
-  letter-spacing: -0.15px;
 }
 
 /* The minimum height leaves a link's text at the top; a real button centers its own. */
@@ -203,16 +272,14 @@ a.pf-v5-c-button.pf-m-secondary {
 }
 
 .pf-v5-c-button::after {
-  border-radius: 10px;
+  border-radius: 99px;
 }
 
 .pf-v5-c-button.pf-m-primary,
 .instruction ~ p:not(.instruction) > a {
-  background: linear-gradient(180deg, #2a666e, var(--lms-teal));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 6px 14px -6px rgba(16, 81, 90, 0.5);
-  color: #fdfbf7;
+  background: var(--lms-teal);
+  box-shadow: none;
+  color: #fff;
 }
 
 .pf-v5-c-button.pf-m-primary:hover,
@@ -234,8 +301,9 @@ a.pf-v5-c-button.pf-m-secondary {
    own 18px leaves whole pixels above it: a browser rounds half a pixel up or down as the page falls. */
 .pf-v5-c-alert {
   --lms-note-line: 1.375rem;
+  margin-bottom: 18px;
   border: 1px solid #1e7c8a;
-  border-radius: 10px;
+  border-radius: 14px;
   background: #edf3f2;
   box-shadow: none;
 }
@@ -279,19 +347,10 @@ a.pf-v5-c-button.pf-m-secondary {
   min-height: 44px;
   margin-top: 20px;
   padding: 6px 16px;
-  border-radius: 10px;
+  border-radius: 99px;
   font-size: 15px;
   font-weight: 500;
-  letter-spacing: -0.15px;
   text-decoration: none;
-}
-
-@media (max-width: 859.95px) {
-  .instruction ~ p:not(.instruction) > a {
-    min-height: 52px;
-    border-radius: 14px;
-    font-size: 16px;
-  }
 }
 
 /* A white frame keeps the code easy to scan. */
@@ -318,7 +377,7 @@ a.pf-v5-c-button.pf-m-secondary {
 }
 
 .pf-v5-c-login__main-body:has(> #kc-reset-password-form) #kc-info {
-  margin: 0 0 20px;
+  margin: 0 0 18px;
   padding: 0;
   border: 0;
   text-align: start;
@@ -326,33 +385,97 @@ a.pf-v5-c-button.pf-m-secondary {
 
 /* Signing in with an emailed code (deploy/keycloak/email-code). */
 #lms-code-sent {
-  margin: 0 0 20px;
   overflow-wrap: anywhere;
 }
 
-#lms-code-form #code {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.2em;
+/* The address in that line is a button that looks like bold text. */
+#lms-change-email {
+  position: relative;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lms-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
+#lms-change-email:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+/* Room for a finger, which moves nothing. */
+#lms-change-email::after {
+  position: absolute;
+  inset: -12px -4px;
+  content: '';
+}
+
+#lms-code-form {
+  margin-top: 18px;
+}
+
+.pf-v5-c-form-control > input::placeholder {
+  color: #6b6457;
+  font-weight: 400;
+  opacity: 1;
+}
+
+/* The web app's own code box: six wide digits in the middle. */
+#lms-code-form .pf-v5-c-form-control:has(> #code) {
+  min-height: 58px;
+}
+
+#lms-code-form #code {
+  min-height: 56px;
+  padding: 0 0 0 0.42em;
+  color: var(--lms-teal);
+  font-size: 25px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.42em;
+  text-align: center;
+}
+
+/* The other ways on, under the button. */
 :is(#lms-code-more, #lms-code-password) {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-top: 12px;
+  justify-content: center;
+  gap: 0 18px;
+  margin-top: 18px;
 }
 
 :is(#lms-code-more, #lms-code-password) .pf-v5-c-button {
+  position: relative;
   width: auto;
-  min-height: 32px;
-  padding: 4px 0;
+  min-height: 0;
+  padding: 6px 0;
+  color: var(--lms-teal);
   font-size: 14px;
+  font-weight: 450;
+  line-height: 1.45;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Room for a finger, which moves nothing. */
+:is(#lms-code-more, #lms-code-password) .pf-v5-c-button::before {
+  position: absolute;
+  inset: -6px -4px;
+  content: '';
 }
 
 #lms-code-nothing {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   color: var(--lms-ink-soft);
   font-size: 13px;
+  text-align: center;
   line-height: 1.45;
 }
 
@@ -420,17 +543,7 @@ a.pf-v5-c-button.pf-m-secondary {
   }
 }
 
-@media (max-width: 575px) {
-  .pf-v5-c-login__main-header {
-    padding: 24px 20px 8px;
-  }
-
-  .pf-v5-c-login__main-body {
-    padding: 12px 20px 24px;
-  }
-}
-
-/* The photo, in the same place as on the web app's sign-in page. */
+/* The photo behind the card. On a phone it stands above the card and runs on behind it. */
 .login-pf body {
   position: relative;
   isolation: isolate;
@@ -440,22 +553,15 @@ a.pf-v5-c-button.pf-m-secondary {
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: 340px;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(252, 246, 236, 0.55),
-      rgba(252, 246, 236, 0) 34%,
-      rgba(252, 246, 236, 0.75) 76%,
-      #fcf6ec
-    ),
-    url('../img/desk.webp') 58% 30% / cover no-repeat;
+  height: min(74dvh, 640px);
+  background: url('../img/team.webp') 74% 50% / cover no-repeat;
+  mask-image: linear-gradient(#000 78%, transparent);
   content: '';
 }
 
 /* The password, the code and the QR code start at one height, so nothing jumps between these steps.
-   448px is what the password page takes up on a phone, and 298px is half of it on a wide screen:
-   that page stays where it was. A taller page would lose its button off a phone, so it is left out. */
+   The numbers put the password page where it would be anyway: low on a phone, and in the middle of a
+   wide screen. A taller page would lose its button off a phone, so it is left out. */
 .pf-v5-c-login:has(#kc-form:first-child, #kc-otp-login-form, #kc-totp-settings):not(
     :has(#kc-social-providers)
   ) {
@@ -463,112 +569,64 @@ a.pf-v5-c-button.pf-m-secondary {
   padding-top: var(--lms-start);
 }
 
-/* A phone has no card: the photo with the logo on it, then the page itself. */
-@media (max-width: 859.95px) {
-  .pf-v5-c-login {
-    --lms-start: max(216px, 100dvh - 448px);
+.pf-v5-c-login {
+  --lms-start: max(120px, 100dvh - 511px);
+}
 
-    position: relative;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    padding: 216px 20px 28px;
-  }
-
+/* A small phone: less air, so the button stays in view. */
+@media (max-width: 859.95px) and (max-height: 720px) {
   .pf-v5-c-login__container {
-    width: 100%;
-    gap: 20px;
+    padding: 18px 20px 12px;
   }
 
-  #kc-header-wrapper b {
-    position: absolute;
-    top: 24px;
-    left: 20px;
+  .pf-v5-c-form {
+    gap: 11px;
   }
 
-  #kc-header-wrapper p:last-of-type {
-    display: none;
+  .pf-v5-c-form-control:not(:has(> #code)) {
+    height: 44px;
+    min-height: 44px;
   }
 
-  .pf-v5-c-login__main {
-    border: 0;
-    background: none;
-    box-shadow: none;
+  .pf-v5-c-button.pf-m-control {
+    min-height: 44px;
   }
 
-  .pf-v5-c-login__main-header,
-  .pf-v5-c-login__main-body {
-    padding-inline: 0;
-  }
-
-  .pf-v5-c-login__main-header {
-    padding-top: 0;
-  }
-
-  .pf-v5-c-login__main-body {
-    padding-bottom: 0;
-  }
-
-  .pf-v5-c-button:is(.pf-m-primary, .pf-m-secondary, .pf-m-tertiary) {
-    min-height: 52px;
-    border-radius: 14px;
-    font-size: 16px;
+  .pf-v5-c-login__main-body:not(:has(#lms-code-sent, #kc-reset-password-form, .instruction)) {
+    padding-top: 12px;
   }
 }
 
 @media (min-width: 860px) {
   .login-pf body::before {
     position: fixed;
-    inset: 0 0 0 100px;
-    height: auto;
-    background: url('../img/desk.webp') 70% 0 / cover no-repeat;
-  }
-
-  .login-pf body::after {
-    position: fixed;
-    z-index: -1;
-    inset: 0;
-    background: linear-gradient(
+    height: 100%;
+    background-position: 70% 50%;
+    mask-image: linear-gradient(
       90deg,
-      #fcf6ec 200px,
-      rgba(252, 246, 236, 0.96) calc(14% + 200px),
-      rgba(252, 246, 236, 0.78) calc(26% + 200px),
-      rgba(252, 246, 236, 0.34) calc(40% + 200px),
-      rgba(252, 246, 236, 0) calc(54% + 200px)
+      #0000001f,
+      #0000003d 16%,
+      #00000066 28%,
+      #0000009e 42%,
+      #000000d6 54%,
+      #000 66%
     );
-    content: '';
   }
 
   .pf-v5-c-login {
-    --lms-start: max(40px, 50dvh - 298px);
+    --lms-start: max(40px, 50dvh - 263px);
 
-    padding: 40px clamp(20px, 7vw, 100px);
+    align-items: center;
+    justify-content: flex-start;
+    padding: 40px clamp(24px, 6vw, 120px);
   }
 
   .pf-v5-c-login__container {
-    grid-template-columns: minmax(0, 27.5rem);
-    justify-content: start;
-    gap: 30px;
+    max-width: 410px;
+    padding: 36px;
   }
 
-  #kc-header-wrapper p:first-of-type {
-    margin: 32px 0 16px;
-    font-size: 48px;
-  }
-
-  .pf-v5-c-login__main {
-    max-width: 400px;
-    border-color: var(--lms-line);
-    background: rgba(250, 247, 242, 0.86);
-    box-shadow: none;
-    backdrop-filter: blur(24px);
-  }
-
-  .pf-v5-c-login__main-header {
-    padding: 24px 24px 4px;
-  }
-
-  .pf-v5-c-login__main-body {
-    padding: 12px 24px 24px;
+  :is(#kc-header-wrapper p:first-of-type, #kc-page-title) {
+    font-size: 34px;
   }
 }

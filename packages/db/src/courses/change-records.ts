@@ -5,10 +5,18 @@ import { CONTENT_COLUMNS, type CourseRow } from './content-values.js';
 const COLUMNS: Record<CourseField, readonly (keyof CourseRow)[]> = {
   title: ['title'],
   description: ['description'],
+  objectives: ['objectives'],
   category: ['category'],
-  thumbnailUrl: ['thumbnailUrl'],
+  // Its picture, wherever that comes from: an address, a photo of ours or an upload.
+  thumbnailUrl: ['thumbnailUrl', 'coverPhoto', 'coverVersion'],
   content: CONTENT_COLUMNS,
 };
+
+// A list is read anew each time, so two of them are the same when their lines are.
+const isSame = (before: CourseRow, after: CourseRow, column: keyof CourseRow): boolean =>
+  column === 'objectives'
+    ? JSON.stringify(before.objectives) === JSON.stringify(after.objectives)
+    : before[column] === after[column];
 
 /** Keeps a record of the fields a save changed. One that leaves the course as it was has none. */
 export async function recordChange(
@@ -18,7 +26,7 @@ export async function recordChange(
   after: CourseRow,
 ): Promise<void> {
   const changed = COURSE_FIELDS.filter((field) =>
-    COLUMNS[field].some((column) => before[column] !== after[column]),
+    COLUMNS[field].some((column) => !isSame(before, after, column)),
   );
   if (changed.length > 0) {
     const details = { changed };

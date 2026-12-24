@@ -8,7 +8,8 @@ import { loadPersonCourses } from '../person-courses';
 vi.mock('../../../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
 
 const answer = (result: object) => vi.mocked(callAdminApi).mockResolvedValue(result as never);
-const course = (id: string) => ({ id, title: `Course ${id}`, published: true });
+const NO_COVER = { coverPhoto: null, coverVersion: null };
+const course = (id: string) => ({ id, title: `Course ${id}`, published: true, ...NO_COVER });
 const NEW = { course: course('a'), attempt: null, completedAt: null, removedAt: null };
 const BEGUN = { ...NEW, course: course('b'), attempt: { progress: 0.4 } };
 const DONE = { ...BEGUN, course: course('c'), completedAt: '2026-12-01T10:00:00.000Z' };
@@ -24,9 +25,9 @@ describe('the courses of a person', () => {
     expect(await load()).toEqual({
       kind: 'given',
       courses: [
-        { id: 'a', title: 'Course a', state: 'not_started', share: 0 },
-        { id: 'b', title: 'Course b', state: 'in_progress', share: 0.4 },
-        { id: 'c', title: 'Course c', state: 'completed', share: 1 },
+        { id: 'a', title: 'Course a', ...NO_COVER, state: 'not_started', share: 0 },
+        { id: 'b', title: 'Course b', ...NO_COVER, state: 'in_progress', share: 0.4 },
+        { id: 'c', title: 'Course c', ...NO_COVER, state: 'completed', share: 1 },
       ],
       more: false,
     });

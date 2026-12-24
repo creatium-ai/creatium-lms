@@ -20,6 +20,8 @@ const HARBOUR = aChild(NORTH, { name: 'Harbour', childCount: 1 });
 const MILL = aChild(NORTH, { name: 'Mill' });
 const DOCK = aChild(HARBOUR, { name: 'Dock' });
 const UNITS = [NORTH, SOUTH, HARBOUR, MILL, DOCK];
+// More teams than can be seen at a glance, so there is a search box.
+const MANY = [...UNITS, aUnit({ name: 'West', childCount: 6 })];
 
 const many = (count: number, make: (name: string) => OrgUnit): OrgUnit[] =>
   Array.from({ length: count }, (_, index) => make(`Unit ${String(index + 1).padStart(2, '0')}`));
@@ -74,7 +76,7 @@ describe('the tree: opening units', () => {
     await user.keyboard('{End}{Enter}');
     await waitFor(() => expect(names()).toContain('Unit 30'));
     expect(document.activeElement).toBe(row('Unit 26'));
-    expect(screen.getByText('5 units loaded').closest('[role="status"]')).toBeTruthy();
+    expect(screen.getByText('5 teams loaded').closest('[role="status"]')).toBeTruthy();
   });
 });
 
@@ -150,17 +152,16 @@ describe('the tree: a unit chosen by its address', () => {
 
   it('says it was not found when it is gone or out of reach', () => {
     show(UNITS, { unit: aUnit() });
-    expect(screen.getByText('This unit was not found')).toBeTruthy();
+    expect(screen.getByText('This team was not found')).toBeTruthy();
     expect(names()).toEqual(['North', 'South']);
   });
 });
 
 describe('searching the tree', () => {
-  const search = () =>
-    screen.getByRole('searchbox', { name: 'Search divisions and teams', hidden: true });
+  const search = () => screen.getByRole('searchbox', { name: 'Search teams', hidden: true });
 
   it('lists what it finds with where each unit sits, and opens the one chosen', async () => {
-    const { user } = show(UNITS);
+    const { user } = show(MANY);
     await user.type(search(), 'dock');
     const found = await screen.findByRole('button', { name: /Dock/ });
     expect(found.textContent).toContain('North / Harbour');
@@ -171,7 +172,7 @@ describe('searching the tree', () => {
   });
 
   it('leaves the keyboard in the search box when it is cleared', async () => {
-    const { user } = show(UNITS);
+    const { user } = show(MANY);
     await user.type(search(), 'dock');
     await user.click(await screen.findByRole('button', { name: /Dock/ }));
     await user.click(await screen.findByRole('button', { name: 'Back to teams' }));
@@ -184,24 +185,30 @@ describe('searching the tree', () => {
   });
 
   it('says what was not found, and clears the search from there', async () => {
-    const { user } = show(UNITS);
+    const { user } = show(MANY);
     await user.type(search(), 'zebra');
     const said = await screen.findByText('Nothing found for "zebra"');
     const block = said.closest('[data-empty-state]') as HTMLElement;
     await user.click(within(block).getByRole('button', { name: 'Clear search' }));
-    expect(names()).toEqual(['North', 'South']);
+    expect(names()).toEqual(['North', 'South', 'West']);
     expect((search() as HTMLInputElement).value).toBe('');
     expect(document.activeElement).toBe(search());
   });
 
+  it('has no search box for a few teams, which are seen at a glance', () => {
+    show([SOUTH]);
+    expect(names()).toEqual(['South']);
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
   it('has no search box while there is nothing to search', () => {
     show([]);
-    expect(screen.getByText('No divisions or teams yet')).toBeTruthy();
+    expect(screen.getByText('No teams yet')).toBeTruthy();
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
   it('says when the search failed, and tries again', async () => {
-    const { user, api } = show(UNITS);
+    const { user, api } = show(MANY);
     api.down = true;
     await user.type(search(), 'mill');
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -223,8 +230,8 @@ describe('what each person can do', () => {
 
   it('starts an empty organisation with a way to add the first unit', () => {
     show([]);
-    expect(screen.getByText('No divisions or teams yet')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add division' })).toBeTruthy();
+    expect(screen.getByText('No teams yet')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add team' })).toBeTruthy();
   });
 
   it('tells a reader of an empty organisation where units come from', () => {
@@ -236,21 +243,26 @@ describe('what each person can do', () => {
 describe('the people of a unit', () => {
   it('searches them, and lists the units below when asked', async () => {
     const members = [
-      aMember(),
+      ...Array.from({ length: 8 }, (_, n) => aMember({ email: `p${n}@example.org` })),
       aMember({ displayName: 'Imani Achebe', email: 'imani@example.org' }),
     ];
     const { user, api } = show(UNITS, { unit: NORTH, members });
-    const list = screen.getByRole('list', { name: 'People in this unit' });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    await user.type(screen.getByRole('searchbox', { name: 'Search people in this unit' }), 'imani');
+    const list = screen.getByRole('list', { name: 'People in this team' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(9);
+    await user.type(screen.getByRole('searchbox', { name: 'Search people in this team' }), 'imani');
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
-    await user.click(screen.getByRole('switch', { name: 'Include units below' }));
+    await user.click(screen.getByRole('switch', { name: 'Include teams inside' }));
     await waitFor(() => expect(api.asked.at(-1)?.get('below')).toBe('true'));
+  });
+
+  it('has no search box for a few people, who are seen at a glance', () => {
+    show(UNITS, { unit: NORTH, members: [aMember()] });
+    expect(screen.queryByRole('searchbox', { name: 'Search people in this team' })).toBeNull();
   });
 
   it('says when no one is there', () => {
     show(UNITS, { unit: SOUTH });
-    expect(screen.getByText('No one is in this unit yet.')).toBeTruthy();
+    expect(screen.getByText('No one is in this team yet.')).toBeTruthy();
     expect(screen.queryByRole('switch')).toBeNull();
   });
 });

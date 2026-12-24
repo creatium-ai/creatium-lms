@@ -76,9 +76,9 @@ describe('the admin menu config', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('leaves only the overview open to anyone with admin access', () => {
+  it('leaves only the overview and their own account open to anyone with admin access', () => {
     const open = ENTRIES.filter((entry) => entry.permission === null).map((entry) => entry.key);
-    expect(open).toEqual(['overview']);
+    expect(open).toEqual(['overview', 'account']);
   });
 
   it('throws for a key no entry has', () => {

@@ -322,6 +322,14 @@ describe('making another LMS', () => {
     expect((await call(learner, 'POST /me/lms', {}, lms())).code).toBe('forbidden');
   });
 
+  it('is not for a person who only reads an LMS', async () => {
+    const org = await seedOrganisation(t.db);
+    const auditor = { sub: `auditor-${++serial}`, email: `auditor${serial}@example.test` };
+    const person = await seedPerson(t.db, org, { externalId: auditor.sub, email: auditor.email });
+    await give(org, person, 'auditor');
+    expect((await call(auditor, 'POST /me/lms', { page: org }, lms())).code).toBe('forbidden');
+  });
+
   it('needs the one-time code wherever admins need one', async () => {
     vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
     const { claims, first } = await twoCompanies();

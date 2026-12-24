@@ -10,22 +10,36 @@ import {
   type Typed,
 } from './fields';
 
-export type Create = (typed: Typed) => Promise<FirstAdminAnswer>;
+export type Create = (typed: Typed & { code?: string }) => Promise<FirstAdminAnswer>;
+type Problem = 'noCode' | 'wait' | 'unavailable';
 export type Ending = 'created' | 'too_late';
 
 export interface FirstAdminForm {
   typed: Typed;
   errors: FieldErrors;
   /** A problem that is no field's fault. */
-  problem: 'wait' | 'unavailable' | null;
+  problem: Problem | null;
   sending: boolean;
   type: (name: FieldName, value: string) => void;
   submit: (event: FormEvent<HTMLFormElement>) => void;
 }
 
+/** The install's link ends in `#setup=...`: a browser keeps that part out of every request and log. */
+function codeInLink(): { code?: string } {
+  const code = new URLSearchParams(window.location.hash.slice(1)).get('setup');
+  return code ? { code } : {};
+}
+
+function problemOf({ kind }: FirstAdminAnswer): Problem {
+  if (kind === 'no_code') {
+    return 'noCode';
+  }
+  return kind === 'wait' ? 'wait' : 'unavailable';
+}
+
 // A call that throws never reached the server, or its answer was lost on the way back.
 const ask = (create: Create, typed: Typed): Promise<FirstAdminAnswer> =>
-  create(typed).catch(() => ({ kind: 'unavailable' }) as const);
+  create({ ...typed, ...codeInLink() }).catch(() => ({ kind: 'unavailable' }) as const);
 
 /** Moves the focus to the first field that is wrong. False when none is. */
 function focusFirst(form: HTMLFormElement, errors: FieldErrors): boolean {
@@ -69,7 +83,7 @@ export function useFirstAdminForm(
     if (answer.kind === 'refused' && say(form, errorsFrom(answer.fields))) {
       return;
     }
-    setProblem(answer.kind === 'wait' ? 'wait' : 'unavailable');
+    setProblem(problemOf(answer));
   };
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {

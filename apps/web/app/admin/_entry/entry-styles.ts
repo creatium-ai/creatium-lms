@@ -1,10 +1,23 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type CSSObject } from '@mui/material/styles';
+import { INK, SOFT } from '../_look/words';
 import { ShellLink } from '../_ui/parts';
 
 const WIDE = '@media (min-width: 860px)';
 const PHONE = '@media (max-width: 859.95px)';
+/** Room for a finger around small words. It lies over the page and moves nothing. */
+export const reach = (block: number): CSSObject => ({
+  position: 'relative',
+  '&::after': { content: '""', position: 'absolute', inset: `-${block}px -4px` },
+});
+
+/** The line under a word that is a link but not the next thing to do. */
+export const QUIET_LINE: CSSObject = {
+  textUnderlineOffset: 4,
+  textDecorationColor: 'color-mix(in srgb, currentColor 40%, transparent)',
+};
+
 /** From the white page on the left into the warm photo on the right, with no visible edge. */
 const FADE =
   'linear-gradient(90deg, #0000001f, #0000003d 16%, #00000066 28%, #0000009e 42%, #000000d6 54%, #000 66%)';
@@ -17,20 +30,20 @@ export const Page = styled('main')(({ theme: { maker } }) => ({
   alignItems: 'flex-end',
   minHeight: '100dvh',
   boxSizing: 'border-box',
-  padding: '260px 14px 14px',
+  padding: '120px 14px 14px',
   background: maker.surface.page,
-  color: maker.text.primary,
+  color: INK,
   '&:focus': { outline: 'none' },
   '&::before': {
     content: '""',
     position: 'absolute',
     zIndex: -1,
     inset: '0 0 auto',
-    height: 'min(52dvh, 460px)',
-    background: `var(--entry-photo) 78% 50% / cover no-repeat`,
-    maskImage: 'linear-gradient(#000 70%, transparent)',
+    // Tall enough to run on behind the card, which is what makes its glass show.
+    height: 'min(74dvh, 640px)',
+    background: `var(--entry-photo) 74% 50% / cover no-repeat`,
+    maskImage: 'linear-gradient(#000 78%, transparent)',
   },
-  '@media (max-width: 859.95px) and (max-height: 619.95px)': { paddingTop: 120 },
   [WIDE]: {
     alignItems: 'center',
     padding: '40px clamp(24px, 6vw, 120px)',
@@ -42,6 +55,13 @@ export const OnWide = styled('span')({ [PHONE]: { display: 'none' } });
 
 export const OnPhone = styled('span')({ display: 'none', [PHONE]: { display: 'inline' } });
 
+const FIELDS: CSSObject = {
+  '& input': { fontSize: 16, fontWeight: 400, color: INK },
+  '& label': { color: INK, fontSize: 14, lineHeight: 1.3, fontWeight: 500 },
+  '& div:has(> label)': { gap: 5 },
+  '& button': { letterSpacing: 0 },
+};
+
 export const Card = styled('section')(({ theme }) => {
   const { maker, typography } = theme;
   return {
@@ -51,49 +71,79 @@ export const Card = styled('section')(({ theme }) => {
     maxWidth: 480,
     marginInline: 'auto',
     boxSizing: 'border-box',
-    padding: '26px 22px',
+    padding: '30px 26px 24px',
     borderRadius: 28,
     border: `1px solid color-mix(in srgb, ${maker.scale.paper.white} 80%, transparent)`,
     background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
     backdropFilter: 'blur(26px) saturate(1.35)',
-    '& form': { display: 'grid', gap: 16 },
-    '& input': { fontSize: 16 },
-    '& p': { ...typography.bodySm, margin: 0, color: maker.text.secondary },
+    '& form': { display: 'grid', gap: 20 },
+    ...FIELDS,
+    '& [data-field-frame]': {
+      padding: '0 17px',
+      borderRadius: 14,
+      '&:not(:hover, :focus-within, [data-invalid="true"])': {
+        boxShadow: `inset 0 0 0 1px ${maker.border.input}`,
+      },
+    },
+    '& p': { ...typography.bodySm, margin: 0, color: SOFT },
+    '& button[data-variant="primary"]': { color: maker.scale.paper.white },
+    // What is said under a field.
+    '& p[id$="-hint"]': { marginTop: 2, fontSize: 13, lineHeight: 1.55, fontWeight: 400 },
     [WIDE]: { maxWidth: 410, margin: 0, padding: 36 },
+    // A small phone: less air, so the button stays in view.
+    '@media (max-width: 859.95px) and (max-height: 720px)': {
+      gap: 12,
+      padding: '18px 20px 12px',
+      '& form': { display: 'grid', gap: 11 },
+      '& [data-field-frame]': { height: 44 },
+    },
   };
 });
 
 export const Logo = styled('div')(({ theme: { maker } }) => ({
   fontSize: 20,
-  lineHeight: '26px',
+  lineHeight: '31px',
   fontWeight: 600,
   letterSpacing: '-0.02em',
-  color: maker.scale.teal['700'],
+  color: maker.surface.action,
   display: 'flex',
   flexWrap: 'wrap',
-  gap: 8,
+  alignItems: 'center',
+  gap: 9,
+  // The name stays beside the book, and wraps there.
+  '&:has(> svg)': { flexWrap: 'nowrap' },
+  '& > svg + span': { marginBlock: -2.5 },
   overflowWrap: 'anywhere',
   '& img': { display: 'block', height: 24, maxWidth: 200, objectFit: 'contain' },
 }));
 
-export const Head = styled('div')({ display: 'grid', gap: 6, marginTop: 4 });
+export const Head = styled('div')({
+  display: 'grid',
+  gap: 6,
+  marginTop: 4,
+  '@media (max-width: 859.95px) and (max-height: 720px)': { marginTop: 0 },
+});
 
 export const Title = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
-  color: theme.maker.scale.teal['700'],
+  fontSize: 34,
+  lineHeight: 1.12,
+  letterSpacing: '-0.04em',
+  color: theme.maker.surface.action,
   textWrap: 'balance',
+  '&:focus': { outline: 'none' },
   [PHONE]: { fontSize: 25 },
 }));
 
-export const Lead = styled('p')({});
+export const Lead = styled('p')({ textWrap: 'balance' });
 
 export const Or = styled('div')(({ theme: { maker } }) => ({
   display: 'flex',
   alignItems: 'center',
   gap: 16,
   fontSize: 14,
-  color: maker.text.secondary,
+  color: SOFT,
   '&::before, &::after': { content: '""', flex: 1, height: 1, background: maker.border.default },
 }));
 
@@ -107,6 +157,7 @@ export const Ways = styled('div')({
 export const Foot = styled('p')({ textAlign: 'center' });
 
 export const FootLink = styled(ShellLink)(({ theme: { maker } }) => ({
+  ...reach(6),
   display: 'inline-block',
   paddingBlock: 6,
   color: maker.text.link,

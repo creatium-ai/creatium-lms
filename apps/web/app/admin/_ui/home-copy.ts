@@ -1,8 +1,8 @@
 export const HOME_COPY = {
-  setup: 'Your organisation’s setup is unfinished.',
-  changePicture: 'Change picture',
+  setup: 'Finish setting up your LMS.',
   openSetup: 'Open setup',
   newCourse: 'New course',
+  changePicture: 'Change picture',
   courses: 'Your courses',
   results: 'How learning is going',
   seeAll: 'See all',

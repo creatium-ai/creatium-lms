@@ -95,7 +95,7 @@ The install administrator registers each client once. Every learner grants acces
    Without a token, `POST /mcp` should return 401 with a discovery challenge. Fetch the
    metadata URL and verify that `resource` matches the public MCP URL and
    `authorization_servers` includes the issuer. Stop on a mismatch.
-6. An admin opens **Settings → MCP** in the LMS. **Organisation access**, **ChatGPT** and
+6. An admin opens **Settings → MCP** in the LMS. **Assistants**, **ChatGPT** and
    **Claude** start on. Switch off what the organisation does not allow.
 
 ## Tools
@@ -262,7 +262,7 @@ not host a sign-in page, accept passwords or issue tokens.
 3. Route the MCP endpoint and its discovery URL to the API. Set `MCP_ENABLED=true`.
    A request without credentials receives a 401 Bearer challenge pointing at
    `/.well-known/oauth-protected-resource/mcp`. The metadata gives the install's name
-   (`LMS_NAME` with "LMS" after it, else "Open LMS", which an assistant can show for the connector), resource, issuer and scope. The assistant discovers the issuer, sends the learner to sign in
+   (`LMS_NAME` with "LMS" after it, else "Your LMS", which an assistant can show for the connector), resource, issuer and scope. The assistant discovers the issuer, sends the learner to sign in
    and asks for consent. The client exchanges the authorization code using its verifier.
    Assistants look for the sign-in server's details at
    `/.well-known/oauth-authorization-server/realms/lms` on the sign-in host first. Keycloak has

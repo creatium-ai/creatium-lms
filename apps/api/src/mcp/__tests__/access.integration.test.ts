@@ -79,7 +79,7 @@ describe('assistant sign-in boundary', () => {
     const r = await request(app).get(metadata).set('Host', 'other.example.test').expect(200);
     expect(r.body).toMatchObject({
       resource,
-      resource_name: 'Open LMS',
+      resource_name: 'Your LMS',
       authorization_servers: [ISSUER],
       scopes_supported: ['mcp:read'],
     });

@@ -1,0 +1,124 @@
+import { randomUUID } from 'node:crypto';
+import { and, eq, sql } from 'drizzle-orm';
+import { type AuditActor, type Transaction } from '../audit.js';
+import { holdCompanyStorage } from '../company-storage.js';
+import * as schema from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { type UnitScope } from '../unit-scope.js';
+import { recordChange } from './change-records.js';
+import { type CourseRow } from './content-values.js';
+import { courseInScope } from './course-scope.js';
+
+const { coursePictures, courses } = schema;
+
+/** Which picture was chosen for a course, for a read of `courses`. */
+export const coverColumns = { coverPhoto: courses.coverPhoto, coverVersion: courses.coverVersion };
+export type CoverRow = Pick<CourseRow, 'coverPhoto' | 'coverVersion'>;
+
+export type CoursePictureRow = Pick<
+  typeof coursePictures.$inferSelect,
+  'version' | 'contentType' | 'bytes'
+>;
+export type NewCoursePicture = Pick<CoursePictureRow, 'contentType' | 'bytes'>;
+
+type Chosen = Partial<Pick<CourseRow, 'thumbnailUrl' | 'coverPhoto'>>;
+
+/** A course has one picture, so a chosen one takes the place of any other. */
+export function inPlaceOfOthers({ thumbnailUrl, coverPhoto }: Chosen): Partial<CourseRow> {
+  if (coverPhoto) {
+    return { thumbnailUrl: null, coverPhoto, coverVersion: null };
+  }
+  return thumbnailUrl ? { thumbnailUrl, coverPhoto: null, coverVersion: null } : {};
+}
+
+const pictureOf = (organisationId: string, courseId: string) =>
+  and(eq(coursePictures.courseId, courseId), eq(coursePictures.organisationId, organisationId));
+
+/** Deletes the uploaded file of a course that no longer points at one. */
+export async function dropPicture(tx: Transaction, course: CourseRow): Promise<void> {
+  if (course.coverVersion === null) {
+    await tx.delete(coursePictures).where(pictureOf(course.organisationId, course.id));
+  }
+}
+
+/**
+ * The uploaded picture of a course. Undefined without one, for a course of another organisation,
+ * and for one that `scope` does not cover.
+ */
+export async function findCoursePicture(
+  db: Database,
+  organisationId: string,
+  courseId: string,
+  scope?: UnitScope,
+): Promise<CoursePictureRow | undefined> {
+  const { version, contentType, bytes } = coursePictures;
+  const [row] = await db
+    .select({ version, contentType, bytes })
+    .from(coursePictures)
+    .where(
+      and(
+        pictureOf(organisationId, courseId),
+        scope && courseInScope(scope, coursePictures.courseId),
+      ),
+    );
+  return row;
+}
+
+/** Points the course at another picture and records it. Undefined when there is no such course. */
+function changeCover(
+  db: Database,
+  actor: AuditActor,
+  courseId: string,
+  write: (tx: Transaction, course: CourseRow) => Promise<Partial<CourseRow>>,
+): Promise<CourseRow | undefined> {
+  const mine = and(eq(courses.id, courseId), eq(courses.organisationId, actor.organisationId));
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select().from(courses).where(mine).for('update');
+    if (!before) {
+      return undefined;
+    }
+    const change = await write(tx, before);
+    if (Object.keys(change).length === 0) {
+      return before;
+    }
+    const [after] = await tx
+      .update(courses)
+      .set({ ...change, updatedAt: sql`now()` })
+      .where(mine)
+      .returning();
+    await recordChange(tx, actor, before, after);
+    return after;
+  });
+}
+
+/** Sets or replaces it, under a new version so no browser keeps showing the old one. */
+export const saveCoursePicture = (
+  db: Database,
+  actor: AuditActor,
+  courseId: string,
+  picture: NewCoursePicture,
+): Promise<CourseRow | undefined> =>
+  changeCover(db, actor, courseId, async (tx) => {
+    const { organisationId } = actor;
+    await holdCompanyStorage(tx, organisationId, picture.bytes.length, { courseId });
+    const row = { ...picture, version: randomUUID() };
+    await tx
+      .insert(coursePictures)
+      .values({ courseId, organisationId, ...row })
+      .onConflictDoUpdate({
+        target: coursePictures.courseId,
+        set: { ...row, updatedAt: sql`now()` },
+      });
+    return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
+  });
+
+/** Goes back to the default picture. Nothing changes when none was uploaded. */
+export const removeCoursePicture = (
+  db: Database,
+  actor: AuditActor,
+  courseId: string,
+): Promise<CourseRow | undefined> =>
+  changeCover(db, actor, courseId, async (tx, course) => {
+    await tx.delete(coursePictures).where(pictureOf(actor.organisationId, courseId));
+    return course.coverVersion === null ? {} : { coverVersion: null };
+  });

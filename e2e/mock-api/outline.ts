@@ -5,8 +5,10 @@ import {
   attemptOf,
   completionOf,
   courseRefusal,
+  coverOf,
   launchFound,
   NOT_FOUND,
+  objectivesOf,
   stateOf,
   type Answer,
 } from './learning.ts';
@@ -49,6 +51,8 @@ export function readOutline(session: Session, courseId: string): Answer {
   const body: MyOutline = {
     courseId,
     title: found.course.title,
+    objectives: objectivesOf(found.course),
+    ...coverOf(found.course),
     state,
     completedAt: found.completedAt,
     dueAt: found.dueAt,
