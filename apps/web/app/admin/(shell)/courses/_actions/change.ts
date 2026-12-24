@@ -16,7 +16,7 @@ import {
 } from '../../../../_api/courses';
 import { saveCoursePicture } from '../../../../_api/course-pictures';
 import { coursePath, stateOf, type CourseState } from '../_course/model';
-import { defaultPhotoOf } from '../_cover/picture';
+import { defaultPhotoOf, loadedPictureOf } from '../_cover/picture';
 import {
   checkForm,
   errorsOfPaths,
@@ -54,7 +54,11 @@ const Rules = z.strictObject({
   keepsFile: z.boolean().optional(),
   contentFixed: z.boolean().optional(),
 });
-const SaveInput = z.strictObject({ values: Values, rules: Rules });
+const SaveInput = z.strictObject({
+  values: Values,
+  rules: Rules,
+  shownPhoto: CoverPhoto.optional(),
+});
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
 /**
@@ -130,6 +134,23 @@ async function contentRefused(id: string): Promise<Failure | null> {
 }
 
 /**
+ * The photo to store: the chosen one, else the one the page showed. That one is stored only while
+ * the course has no picture: somebody may have added one since the page was opened, and storing a
+ * photo deletes it.
+ */
+async function photoToSave(
+  id: string,
+  { values, shownPhoto }: z.infer<typeof SaveInput>,
+): Promise<CoverPhoto | undefined> {
+  if (values.coverPhoto || !shownPhoto) {
+    return values.coverPhoto || undefined;
+  }
+  const now = await fetchCourse(id);
+  const isBare = now.ok && !now.data.coverPhoto && loadedPictureOf(now.data) === null;
+  return isBare ? shownPhoto : undefined;
+}
+
+/**
  * Changes a course's details and content. A refusal (409) means people started it, so
  * its kind is fixed, or that it was published meanwhile and now needs its video's length.
  */
@@ -154,7 +175,7 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
     objectives,
     category,
     content,
-    coverPhoto: given.data.values.coverPhoto || undefined,
+    coverPhoto: await photoToSave(params.data.courseId, given.data),
   });
   if (answer.ok) {
     return done(answer.data.id);

@@ -63,6 +63,7 @@ describe('changing a course', () => {
     expect(changeCourseAction).toHaveBeenCalledWith(ID, {
       values: expect.objectContaining({ title: 'Price talks', kind: 'video' }) as unknown,
       rules: { needsLength: false, contentFixed: true },
+      shownPhoto: expect.any(String) as unknown,
     });
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
   });
@@ -290,7 +291,10 @@ describe('changing the picture of a course', () => {
     show();
     fill(field('Course name'), 'A quite different name');
     await save();
-    expect(sentPhotos()).toEqual([defaultPhotoOf('Price talk')?.name]);
+    // Apart from a chosen one, so that it never takes the place of a picture added meanwhile.
+    const shownPhoto = defaultPhotoOf('Price talk')?.name;
+    expect(changeCourseAction).toHaveBeenCalledWith(ID, expect.objectContaining({ shownPhoto }));
+    expect(sentPhotos()).toEqual(['']);
   });
 
   it('is not touched by a new name when the course has its own', async () => {
