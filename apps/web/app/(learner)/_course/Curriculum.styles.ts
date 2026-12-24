@@ -5,7 +5,6 @@ import { ShellLink } from '../../admin/_ui/parts';
 import {
   BELOW_TABLET,
   besidePlayer,
-  CURRICULUM_BESIDE,
   FROM_TABLET,
   GLASS,
   More as OutlineMore,
@@ -46,7 +45,7 @@ export const Sheet = styled('nav')(({ theme }) => ({
   ...GLASS,
   borderRadius: 18,
   [FROM_TABLET]: { padding: '26px 18px 14px', borderRadius: 32 },
-  ...besidePlayer(theme, CURRICULUM_BESIDE),
+  ...besidePlayer(theme),
 }));
 
 export const Head = styled('div')(({ theme }) => ({
