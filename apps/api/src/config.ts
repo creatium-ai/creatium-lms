@@ -172,3 +172,11 @@ export function extraSchemas(env: Env = process.env): string[] {
   }
   return names;
 }
+
+/**
+ * DB_ONE_SCHEMA=true keeps everything in `public`, for a database that allows no other schema.
+ * Set it before the first start: the record of applied migrations is kept there too.
+ */
+export function onlyPublicSchema(env: Env = process.env): boolean {
+  return env.DB_ONE_SCHEMA === 'true';
+}

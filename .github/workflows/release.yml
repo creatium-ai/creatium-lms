@@ -64,7 +64,7 @@ jobs:
           names=(api web keycloak)
           digests=()
           for name in "${names[@]}"; do
-            image=ghcr.io/profjim-inc/open-lms-$name
+            image=ghcr.io/creatium-ai/open-lms-$name
             digest=$(digest_of "$image:$GITHUB_SHA")
             [[ -n $digest ]] || fail "No $name image for $GITHUB_SHA. Wait for 'Publish images to GHCR', then run this again."
             taken=$(digest_of "$image:$GITHUB_REF_NAME")
@@ -78,7 +78,7 @@ jobs:
           | Image | Digest |
           | --- | --- |"
           for i in "${!names[@]}"; do
-            image=ghcr.io/profjim-inc/open-lms-${names[i]}
+            image=ghcr.io/creatium-ai/open-lms-${names[i]}
             # A plain copy, so the number and the commit keep the same digest.
             docker buildx imagetools create --prefer-index=false --tag "$image:$GITHUB_REF_NAME" "$image@${digests[i]}"
             notes+=$'\n'"| \`$image:$GITHUB_REF_NAME\` | \`${digests[i]}\` |"
