@@ -21,6 +21,7 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
   const saved = async (): Promise<number> =>
     (await courseRequests(request, token)).filter((line) => /^POST .*-rules$/.test(line)).length;
   await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
   await expect(courses.assigned.getByText('No group or team has this course yet.')).toBeVisible();
 
   await test.step('the popup says how many people get it before anything is saved', async () => {
@@ -36,7 +37,9 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await expect(courses.assigned.getByText('Book club now has this course.')).toBeVisible();
     await expect(courses.dialog).toHaveCount(0);
     expect(await saved()).toBe(1);
+    await courses.openTab('People');
     await expect(courses.learners.getByText('Farid Haddad')).toBeVisible();
+    await courses.openTab('Details');
   });
 
   await test.step('a team counts with or without the teams below it', async () => {
@@ -60,7 +63,9 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await expectSound(page);
     await courses.dialogButton('Save').click();
     await expect(courses.assigned.getByText('Group • Due 12 Jan 2999')).toBeVisible();
+    await courses.openTab('People');
     await expect(courses.learners.getByText(/Due 12 Jan 2999/).first()).toBeVisible();
+    await courses.openTab('Details');
   });
 
   await test.step('it is taken from the group only after a question', async () => {

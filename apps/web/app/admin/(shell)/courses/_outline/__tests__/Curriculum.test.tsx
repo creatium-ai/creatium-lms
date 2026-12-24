@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Course } from '../../../../../_api/course-shape';
 import {
@@ -56,5 +56,37 @@ describe('one item of the curriculum', () => {
     const row = rowOf(aCourse());
     expect(within(row).getByText('Web page')).toBeTruthy();
     expect(within(row).getByText(/Done when the learner says they have finished$/)).toBeTruthy();
+  });
+});
+
+describe('the modules of a course', () => {
+  const moduleOf = (title: string) => ({
+    key: title,
+    title,
+    items: curriculumOf(aCourse()).flatMap(({ items }) => items),
+  });
+  const show = (...titles: string[]) =>
+    renderInTheme(
+      <>
+        <h2 id="curriculum">Curriculum</h2>
+        <Curriculum modules={titles.map(moduleOf)} labelledBy="curriculum" />
+      </>,
+    );
+
+  it('start closed, and open one at a time as they are asked for', () => {
+    show('The basics', 'Practice');
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    const basics = screen.getByRole('button', { name: /The basics/ });
+    expect(basics.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(basics);
+    expect(basics.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(basics);
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('start open when there is only one', () => {
+    show('The basics');
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 });

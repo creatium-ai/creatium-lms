@@ -99,6 +99,7 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
 
   await test.step('an author sees who enrols people, not who is enrolled', async () => {
     await courses.button('Open the course page').click();
+    await courses.openTab('People');
     await expect(courses.main.getByText(/Admins enroll people/)).toBeVisible();
     await expect(courses.button('Enroll people')).toHaveCount(0);
   });

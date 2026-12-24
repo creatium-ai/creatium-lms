@@ -5,21 +5,19 @@ import { fetchReportCourses } from '../../../../_api/courses';
 import type { LearnerCounts } from './model';
 
 const PAGE_SIZE = '100';
-/** Enough for a thousand drafts. A draft beyond that is shown without its numbers. */
+/** Enough for a thousand courses. One beyond that is shown without its numbers. */
 const MOST_PAGES = 10;
 
 /**
- * How many learners each of these drafts has, by id. `query` narrows the list they are looked up
- * in, as the API is asked. A draft whose numbers could not be read is left out.
+ * How many learners each of these courses has, by id, in the list that `asked` narrows. A course
+ * whose numbers could not be read is left out.
  */
-export async function loadDraftCounts(
+async function loadCounts(
   ids: readonly string[],
-  query: string,
+  asked: URLSearchParams,
 ): Promise<ReadonlyMap<string, LearnerCounts>> {
   const wanted = new Set(ids);
   const found = new Map<string, LearnerCounts>();
-  const asked = new URLSearchParams(query);
-  asked.set('published', 'false');
   asked.set('limit', PAGE_SIZE);
   for (let page = 0; page < MOST_PAGES && found.size < wanted.size; page += 1) {
     const answer = await fetchReportCourses(asked.toString());
@@ -39,15 +37,23 @@ export async function loadDraftCounts(
   return found;
 }
 
-/** The same for one course, which the API lists by its title. Null for a published one. */
-export async function loadCountsOf({
-  id,
-  title,
-  published,
-}: Course): Promise<LearnerCounts | null> {
-  if (published) {
-    return null;
-  }
-  const query = new URLSearchParams({ search: title.slice(0, MAX_SEARCH_LENGTH) });
-  return (await loadDraftCounts([id], query.toString())).get(id) ?? null;
+/** The numbers of these drafts. `query` narrows the list they are looked up in, as the API is asked. */
+export function loadDraftCounts(
+  ids: readonly string[],
+  query: string,
+): Promise<ReadonlyMap<string, LearnerCounts>> {
+  const asked = new URLSearchParams(query);
+  asked.set('published', 'false');
+  return loadCounts(ids, asked);
+}
+
+/** The numbers of one course, which the API lists by its title. Null when they are not known. */
+export async function loadCountsOf(
+  course: Pick<Course, 'id' | 'title' | 'published'>,
+): Promise<LearnerCounts | null> {
+  const asked = new URLSearchParams({
+    search: course.title.slice(0, MAX_SEARCH_LENGTH),
+    published: String(course.published),
+  });
+  return (await loadCounts([course.id], asked)).get(course.id) ?? null;
 }

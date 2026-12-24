@@ -5,32 +5,26 @@ import { PageStack } from '../../../_ui/parts';
 
 export const Wrap = styled('span')({ overflowWrap: 'anywhere' });
 
-/** As wide as the last step of a new course, which shows the same thing. */
-export const CoursePage = styled(PageStack)({
+export const CoursePage = styled(PageStack)(({ theme }) => ({
   width: '100%',
   maxWidth: 1100,
   marginInline: 'auto',
   // One long word in a title breaks, in the trail too, and does not make the page wider.
   gridTemplateColumns: 'minmax(0, 1fr)',
   '& > nav': { overflowWrap: 'anywhere' },
-});
-
-/** The way back, and what can be done, in one row. */
-export const TopRow = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.maker.space.sm,
-  minWidth: 0,
-  '& > nav': { minWidth: 0 },
+  [theme.breakpoints.down('sm')]: { rowGap: 14 },
 }));
 
-export const HeaderActions = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: theme.maker.space.sm,
+/** The way back. A phone has the page's name right under it, so only "Courses" is left there. */
+export const Top = styled('div')(({ theme }) => ({
+  minWidth: 0,
+  [theme.breakpoints.down('sm')]: {
+    margin: '-20px 0 -8px',
+    '& > nav li + li': { display: 'none' },
+    '& > nav a': { paddingInline: 0, fontSize: 13 },
+    // The empty second part keeps the arrow out of the link's name.
+    '& > nav a::before': { content: ['"\u2039"', '"\u2039" / ""'], marginRight: 6 },
+  },
 }));
 
 export const Standing = styled('div')(({ theme }) => ({
@@ -45,5 +39,5 @@ export const Standing = styled('div')(({ theme }) => ({
 /** What is in the way and what came of a change. An empty message takes no room. */
 export const Messages = styled('div')(({ theme }) => ({
   minWidth: 0,
-  '& > :not(:first-of-type):not(:empty)': { marginTop: theme.maker.space.md },
+  '& > :not(:empty)': { marginTop: theme.maker.space.md },
 }));
