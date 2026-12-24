@@ -23,7 +23,7 @@ export function RenameDialog({
       onClose();
     }
   }, onClose);
-  const { name, check, field } = useName(unit.name, change.clear);
+  const { name, check, field } = useName(unit.name, change);
   const submit = (): void => {
     if (name.trim() === unit.name) {
       onClose();
