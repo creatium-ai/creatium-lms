@@ -1,0 +1,77 @@
+import { z } from 'zod';
+import { Brand } from './brand.js';
+
+/** A company address shares the first part of its path with the rest of the site. */
+export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
+  // Web routes and public files.
+  '_next',
+  'admin',
+  'admin-api',
+  'analytics',
+  'api',
+  'auth',
+  'coach',
+  'connections',
+  'connectors',
+  'courses',
+  'entry',
+  'health',
+  'invite',
+  'learner',
+  'learner-api',
+  'maker-icon.svg',
+  'play',
+  'settings',
+  'skills',
+  // Routes served by the HTTPS proxy.
+  '.well-known',
+  'cmi5',
+  'lti',
+  'mcp',
+  'realms',
+  'resources',
+  'robots.txt',
+  's',
+  'scim',
+  'xapi',
+  // Public API paths.
+  'companies',
+  'media',
+  'ready',
+  // Names kept for the site.
+  'about',
+  'account',
+  'app',
+  'assets',
+  'billing',
+  'contact',
+  'docs',
+  'help',
+  'login',
+  'pricing',
+  'privacy',
+  'public',
+  'security',
+  'sign-in',
+  'sign-up',
+  'signin',
+  'signup',
+  'start',
+  'static',
+  'status',
+  'support',
+  'terms',
+  'www',
+]);
+
+export const CompanySlug = z
+  .string()
+  .min(3)
+  .max(40)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .refine((slug) => !RESERVED_COMPANY_SLUGS.has(slug), 'The site already uses this address');
+export type CompanySlug = z.infer<typeof CompanySlug>;
+
+/** Only the details a visitor can see before signing in. */
+export const CompanySignIn = Brand.pick({ look: true, logo: true }).extend({ name: z.string() });
+export type CompanySignIn = z.infer<typeof CompanySignIn>;

@@ -46,6 +46,10 @@ These need no sign-in. A test compares this list with the routes themselves.
   token is the proof, and a password that is there already is never replaced
 - `/media/videos/{token}`, where the token in the address is the credential
 
+With [company addresses](deploy.md#company-addresses) turned on, two more public routes
+serve the sign-in page. `/companies/{slug}` gives the name, colours and logo version.
+`/companies/{slug}/logo` gives the logo itself.
+
 ## Reading it
 
 No viewer is shipped with the install. A viewer would be one more dependency served to every

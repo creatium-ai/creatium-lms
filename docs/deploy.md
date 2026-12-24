@@ -788,6 +788,21 @@ If the log says `failed to apply LMS_WEB_URL`, check the [credentials](#apply-ch
 To manage multiple origins by hand, unset `LMS_WEB_URL` on Keycloak only after import.
 Keep the web app's value. On Compose this requires a service override.
 
+### Company addresses
+
+Set `COMPANY_ADDRESSES=true` on both the API and the web app. With Compose, set it in
+`.env` and recreate both services. The default is off. Existing organisations have no
+address until you set their `organisations.slug` in the database.
+
+For example, a slug of `north-school` gives `https://lms.example.org/north-school`.
+Each slug must be unique and 3 to 40 characters long. Use lower-case letters (`a` to `z`),
+digits and single hyphens. Start and end with a letter or digit.
+[Names the site uses](../packages/contracts/src/company-sign-in.ts) such as `admin` and
+`courses` are reserved.
+
+Anyone with the address can see the organisation's name, logo and colours. After sign-in,
+people go to their usual home and keep access to their own organisation.
+
 ## Uploaded videos
 
 Authors upload video files through the API, which keeps them in the S3 bucket. The bucket stays

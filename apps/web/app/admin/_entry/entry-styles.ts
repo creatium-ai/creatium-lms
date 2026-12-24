@@ -63,7 +63,10 @@ export const Logo = styled('div')(({ theme: { maker } }) => ({
   letterSpacing: '-0.02em',
   color: maker.scale.teal['700'],
   display: 'flex',
+  flexWrap: 'wrap',
+  overflowWrap: 'anywhere',
   gap: 8,
+  [PHONE]: { right: 20 },
   '& img': { display: 'block', height: 28, maxWidth: 220, objectFit: 'contain' },
   [WIDE]: { position: 'static' },
 }));

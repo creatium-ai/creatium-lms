@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite, type Extensions } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+import { sql } from 'drizzle-orm';
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite';
 import { migrate } from 'drizzle-orm/pglite/migrator';
 import * as schema from '../schema.js';
@@ -117,11 +118,11 @@ let counter = 0;
 const next = (): number => ++counter;
 
 export async function seedOrganisation(db: TestDb): Promise<string> {
-  const [org] = await db
-    .insert(schema.organisations)
-    .values({ name: `org ${next()}` })
-    .returning();
-  return org.id;
+  // Migration tests also seed databases from before organisations had a slug.
+  const { rows } = await db.execute<{ id: string }>(
+    sql`insert into organisations (name) values (${`org ${next()}`}) returning id`,
+  );
+  return rows[0].id;
 }
 
 type NewPerson = typeof schema.users.$inferInsert;
