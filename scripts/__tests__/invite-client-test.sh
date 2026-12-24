@@ -74,8 +74,9 @@ call 200 GET "/users/$user/federated-identity"
 call 200 GET "/users/$user/role-mappings/realm"
 call 200 GET "/users/$user/role-mappings/realm/available"
 admin_role=$(jq -ec '[.[] | select(.name == "lms-admin")] | select(length == 1)' "$out") || fail 'no lms-admin role to give'
-call 204 POST "/users/$user/role-mappings/realm" "$admin_role"
+# Read both before giving one: the next call writes its own answer over this list.
 code_role=$(jq -ec '[.[] | select(.name == "lms-signs-in-by-code")] | select(length == 1)' "$out") || fail 'no role that marks a sign-in by code'
+call 204 POST "/users/$user/role-mappings/realm" "$admin_role"
 call 204 POST "/users/$user/role-mappings/realm" "$code_role"
 call 204 PUT "/users/$user/reset-password" '{"type":"password","value":"a-test-password","temporary":false}'
 
