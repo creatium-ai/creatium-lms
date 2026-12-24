@@ -11,22 +11,18 @@ function update(
   return { emailCode, password, google, sso, adminMfa, version, [key]: value };
 }
 type Failure = { key: Option; reason: keyof typeof ERRORS };
-export function usePolicy(settings: SignInSettings) {
-  const [current, setCurrent] = useState(settings);
+function useSave(settings: SignInSettings) {
+  const [saved, setCurrent] = useState(settings);
+  const current = settings.version > saved.version ? settings : saved;
+  const [confirmation, setConfirmation] = useState<{
+    key: 'password' | 'adminMfa';
+    input: UpdateSignInSettings;
+  } | null>(null);
   const [pending, setPending] = useState<Option | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
   const busy = useRef(false);
-  async function change(key: Option, value: boolean) {
+  async function save(key: Option, input: UpdateSignInSettings) {
     if (busy.current) {
-      return;
-    }
-    const input = update(current, key, value);
-    if (!input.password && (current.mfaRequired || input.adminMfa)) {
-      setFailure({ key, reason: 'password' });
-      return;
-    }
-    if (!METHODS.some((k) => input[k] && (k === 'password' || current.available[k]))) {
-      setFailure({ key, reason: 'last' });
       return;
     }
     busy.current = true;
@@ -42,9 +38,46 @@ export function usePolicy(settings: SignInSettings) {
     } catch {
       setFailure({ key, reason: 'failed' });
     } finally {
+      setConfirmation(null);
       busy.current = false;
       setPending(null);
     }
   }
-  return { current, change, pending, failure };
+  return { current, confirmation, setConfirmation, pending, failure, setFailure, save };
+}
+export function usePolicy(settings: SignInSettings) {
+  const { current, confirmation, setConfirmation, pending, failure, setFailure, save } =
+    useSave(settings);
+  const blocked = pending !== null || confirmation !== null;
+  async function change(key: Option, value: boolean) {
+    if (blocked) {
+      return;
+    }
+    const input = update(current, key, value);
+    if (!input.password && (current.mfaRequired || input.adminMfa)) {
+      setFailure({ key, reason: 'password' });
+      return;
+    }
+    if (!METHODS.some((k) => input[k] && (k === 'password' || current.available[k]))) {
+      setFailure({ key, reason: 'last' });
+      return;
+    }
+    if ((key === 'password' && !value) || (key === 'adminMfa' && value)) {
+      setFailure(null);
+      setConfirmation({ key, input });
+      return;
+    }
+    await save(key, input);
+  }
+  function confirm() {
+    if (confirmation) {
+      void save(confirmation.key, confirmation.input);
+    }
+  }
+  function cancel() {
+    if (!pending) {
+      setConfirmation(null);
+    }
+  }
+  return { current, change, pending, failure, confirmation, confirm, cancel };
 }

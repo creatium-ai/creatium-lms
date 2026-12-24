@@ -2,6 +2,7 @@
 import { styled } from '@mui/material/styles';
 import type { SignInSettings } from '@open-lms/contracts';
 import {
+  ConfirmDialog,
   InboxIcon,
   KeyIcon,
   UsersIcon,
@@ -12,7 +13,7 @@ import {
 } from '@open-lms/maker-ui';
 import { useId } from 'react';
 import { GoogleMark } from '../../../../_entry/GoogleMark';
-import { LABELS, NOTES, METHODS, ERRORS, type Option } from '../_copy/options';
+import { confirmationCopy, LABELS, NOTES, METHODS, ERRORS, type Option } from '../_copy/options';
 import { ConnectionHelp } from './ConnectionHelp';
 import * as S from './styles';
 import { usePolicy } from './usePolicy';
@@ -114,7 +115,8 @@ function OptionRow({ method, state }: RowProps) {
           aria-label={LABELS[method]}
           aria-describedby={id}
           checked={checked}
-          disabled={!ready || required || pending !== null || !current.editable}
+          disabled={!ready || required || !current.editable}
+          aria-disabled={pending !== null || undefined}
           onChange={(next) => void change(method, next)}
         />
       </Actions>
@@ -141,6 +143,16 @@ export function LoginOptions({ settings }: { settings: SignInSettings }) {
           <OptionRow method="adminMfa" state={state} />
         </S.WideRows>
       </SectionCard>
+      {state.confirmation ? (
+        <ConfirmDialog
+          open
+          tone="danger"
+          loading={state.pending !== null}
+          onClose={state.cancel}
+          onConfirm={state.confirm}
+          {...confirmationCopy(state.confirmation.key, state.current)}
+        />
+      ) : null}
     </>
   );
 }

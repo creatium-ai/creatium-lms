@@ -1,3 +1,5 @@
+import type { SignInSettings } from '@open-lms/contracts';
+
 export const METHODS = ['emailCode', 'password', 'google', 'sso'] as const;
 export const LABELS = {
   emailCode: 'Email code',
@@ -52,3 +54,25 @@ export const GUIDES = {
     ],
   },
 };
+
+export function confirmationCopy(key: 'password' | 'adminMfa', current: SignInSettings) {
+  if (key === 'adminMfa') {
+    return {
+      title: 'Require an authenticator app?',
+      message:
+        'Admins, IT admins and auditors may lose access. First assign the lms-admin role in Keycloak to everyone affected and check that they can sign in with an authenticator code.',
+      confirmLabel: 'Require authenticator',
+    };
+  }
+  const methods = METHODS.filter((k) => k !== 'password' && current[k] && current.available[k]).map(
+    (k) => LABELS[k],
+  );
+  return {
+    title: 'Turn off passwords for everyone?',
+    message:
+      'Test ' +
+      methods.join(', ') +
+      ' in a private window first. Anyone without a working alternative will lose access.',
+    confirmLabel: 'Turn off passwords',
+  };
+}

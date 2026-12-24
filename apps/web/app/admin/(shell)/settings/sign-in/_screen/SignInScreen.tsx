@@ -29,7 +29,7 @@ export function SignInScreen({ title, view }: SignInScreenProps): JSX.Element {
       />
       <S.Cards>
         {view.settings?.editable ? (
-          <LoginOptions key={view.settings.version} settings={view.settings} />
+          <LoginOptions settings={view.settings} />
         ) : (
           <ProvidersCard ways={view.ways} />
         )}

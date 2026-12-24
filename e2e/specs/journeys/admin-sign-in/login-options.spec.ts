@@ -26,10 +26,21 @@ test('an IT admin changes login options and checks setup help', async ({ page, s
   }
   await password.click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('at least one');
-  await emailCode.click();
+  await emailCode.focus();
+  await emailCode.press('Space');
   await expect(emailCode).toBeChecked();
-  await password.click();
+  await expect(emailCode).toBeFocused();
+  await password.focus();
+  await password.press('Space');
+  const confirm = page.getByRole('alertdialog');
+  await expect(confirm).toContainText('private window');
+  await page.keyboard.press('Escape');
+  await expect(password).toBeFocused();
+  await expect(password).toBeChecked();
+  await password.press('Space');
+  await confirm.getByRole('button', { name: 'Turn off passwords' }).click();
   await expect(password).not.toBeChecked();
+  await expect(password).toBeFocused();
   await page.reload();
   await expect(mfa).not.toBeChecked();
   await expect(emailCode).toBeChecked();

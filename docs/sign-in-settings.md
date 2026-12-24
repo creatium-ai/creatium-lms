@@ -37,6 +37,11 @@ mailbox receives codes or that the external provider accepts its credentials.
 Hidden and link-only providers are unavailable. Other broker aliases remain under
 Keycloak control. Keep unrelated brokers disabled in this dedicated realm.
 
+Email codes alone require invitation codes on both services and the
+`lms-email-invite` realm role. Before disabling passwords, check older pending
+invitations. Accounts without a credential or the invitation role need a working
+sign-in method first. Test the remaining methods in a private window.
+
 ## Saving and recovery
 
 The API reads and updates the realm through `/admin/sign-in-settings`. Each save
@@ -45,6 +50,11 @@ stores the method settings in realm attributes and changes the two assigned
 brokers directly. Password reset is suspended when password login is off.
 New requests to Keycloak use the updated policy. The web entry page can cache
 the list for up to one minute. Existing sessions are not signed out.
+
+The audit log records the administrator and the names of changed settings under
+`sign_in.settings_updated`. The realm update and the audit write are separate.
+If the database fails after Keycloak accepts a change, reload the settings and
+check the audit log before retrying.
 
 Production starts with admin MFA on. An explicit `REQUIRE_ADMIN_MFA=true` locks it
 on. Keep the password option available while MFA is required. To turn MFA back on,

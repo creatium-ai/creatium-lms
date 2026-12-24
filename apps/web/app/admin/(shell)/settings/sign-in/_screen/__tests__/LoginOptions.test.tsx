@@ -73,6 +73,9 @@ it('uses the version returned by the server on the next save', async () => {
   fireEvent.click(toggle('Google'));
   await waitFor(() => expect(toggle('Google').getAttribute('aria-checked')).toBe('true'));
   fireEvent.click(toggle('Email and password'));
+  const modal = screen.getByRole('alertdialog');
+  expect(modal.textContent).toMatch(/Google.*private window/i);
+  fireEvent.click(within(modal).getByRole('button', { name: 'Turn off passwords' }));
   expect(saveSettings).toHaveBeenLastCalledWith({
     ...update,
     google: true,
@@ -92,3 +95,32 @@ it.each([
   expect(screen.getByRole('alert').textContent).toMatch(/password.*authenticator/i);
   expect(saveSettings).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['Authenticator app', /admins, IT admins and auditors/i, 'Require authenticator', 'adminMfa'],
+  ['Email and password', /Email code.*private window/i, 'Turn off passwords', 'password'],
+] as const)(
+  'confirms %s before saving and supports cancellation',
+  async (name, warning, action, key) => {
+    const settings = { ...initial, emailCode: true };
+    vi.mocked(saveSettings).mockResolvedValue({
+      kind: 'saved',
+      settings: { ...settings, [key]: !settings[key], version: 4 },
+    });
+    renderInTheme(<LoginOptions settings={settings} />);
+    fireEvent.click(toggle(name));
+    const modal = screen.getByRole('alertdialog');
+    expect(modal.textContent).toMatch(warning);
+    fireEvent.click(within(modal).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(saveSettings).not.toHaveBeenCalled();
+    fireEvent.click(toggle(name));
+    fireEvent.click(screen.getByRole('button', { name: action }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(saveSettings).toHaveBeenCalledExactlyOnceWith({
+      ...update,
+      emailCode: true,
+      [key]: !settings[key],
+    });
+  },
+);
