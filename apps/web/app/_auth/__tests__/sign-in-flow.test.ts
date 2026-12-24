@@ -508,3 +508,24 @@ describe('signing out', () => {
     expect(keycloak).not.toHaveBeenCalled();
   });
 });
+
+describe('signing in again for a change to the account', () => {
+  it.each([
+    ['?again=1', 'login', null],
+    ['?setup=two-step', 'login', 'CONFIGURE_TOTP'],
+    ['?setup=UPDATE_PASSWORD', null, null],
+    ['?again=0', null, null],
+    ['', null, null],
+  ])('%s asks Keycloak for prompt %s and action %s', (query, prompt, action) => {
+    const { url } = begin(query);
+    expect(url.searchParams.get('prompt')).toBe(prompt);
+    expect(url.searchParams.get('kc_action')).toBe(action);
+  });
+
+  it('comes back to the settings page when the set-up is canceled', async () => {
+    const { state, attempt } = begin('?setup=two-step&returnTo=/admin/settings/account');
+    keycloak.mockResolvedValueOnce(Response.json(TOKENS));
+    const done = await callback(state, attempt, 'code=c&kc_action_status=cancelled');
+    expect(target(done)).toBe('/admin/settings/account');
+  });
+});

@@ -26,6 +26,8 @@ export interface TokenClaims {
   otpVerified?: boolean;
   /** Set when another sign-in service, such as a school's, vouched for this session. */
   throughSchool?: true;
+  /** When the person last proved who they are, in seconds. A renewed token keeps it. */
+  authTime?: number;
 }
 
 export type VerifyToken = (token: string) => Promise<TokenClaims>;
@@ -97,7 +99,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
   if (typeof payload.sub !== 'string' || payload.sub === '') {
     throw refused(new Error('the token has no subject'));
   }
-  const { email, email_verified: verified } = payload;
+  const { email, email_verified: verified, auth_time: authTime } = payload;
   const groups = groupClaims(payload);
   const name = NewPersonBody.shape.displayName.safeParse(payload.name).data;
   return {
@@ -109,6 +111,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
     emailVerified: verified === true,
     otpVerified: Array.isArray(payload.amr) && payload.amr.includes('otp'),
     throughSchool: throughSchool(payload),
+    ...(typeof authTime === 'number' && { authTime }),
   };
 }
 

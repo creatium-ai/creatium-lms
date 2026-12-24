@@ -6,6 +6,8 @@ export interface OwnSignInAudit {
   'person.two_step_off': Record<string, never>;
 }
 
+export type OwnSignInAction = keyof OwnSignInAudit;
+
 const none = (): Record<string, never> => ({});
 
 export const OWN_SIGN_IN_DETAILS = {

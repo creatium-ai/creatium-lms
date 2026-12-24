@@ -36,6 +36,7 @@ import { type Database } from './sign-in.js';
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 export { type AuditActor, type ScimActor };
+export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
 
 export const SETUP_FIELDS = ['name', 'signIn', 'people', 'content'] as const;

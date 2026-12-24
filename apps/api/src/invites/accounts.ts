@@ -50,6 +50,25 @@ export interface ByCode {
   open(person: InvitedPerson): Promise<PasswordChosen>;
 }
 
+/** The signed-in person's own account, as far as they may change it themselves. */
+export interface OwnAccount {
+  password: boolean;
+  /** False when a school, a company or a directory looks after it. */
+  managedHere: boolean;
+  /** When their authenticator was set up, in milliseconds. Left out when there is none. */
+  twoStepSince?: number;
+}
+
+/** By the id a sign-in carries, never by an address. Everything throws when it cannot tell. */
+export interface OwnAccounts {
+  look(signInId: string): Promise<OwnAccount | undefined>;
+  setPassword(
+    signInId: string,
+    password: string,
+  ): Promise<{ ok: true } | { ok: false; rule?: string }>;
+  turnOffTwoStep(signInId: string): Promise<void>;
+}
+
 /** Whose account it is. `signInId` is the one their sign-in carries, null before the first. */
 export interface PersonLater extends Pick<InvitedPerson, 'personId' | 'email'> {
   signInId: string | null;
@@ -78,6 +97,8 @@ export interface SignInAccounts {
   readonly firstPassword?: FirstPassword;
   /** There only when accounts can be made that need no password. */
   readonly byCode?: ByCode;
+  /** There only when people can change their own password and authenticator through the LMS. */
+  readonly own?: OwnAccounts;
   /** There only when the sign-in server can be told to ask someone for a one-time code. */
   readonly codeLater?: CodeLater;
 }

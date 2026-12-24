@@ -1492,6 +1492,12 @@ Turning it on in the LMS needs [accounts made by an invite](#accounts-made-by-an
 account with its password or emailed code in Keycloak. Anyone else [enrols by hand](#enrol-an-authenticator).
 An account that already has an authenticator is always asked for it.
 
+**What counts as a fresh sign-in:** for five minutes after it, people can create or change their password
+and turn two-step sign-in off, at most five times in a quarter of an hour. A renewed session does not
+count. The API reads the time from `auth_time` in the access token, which the `basic` client scope of
+`lms-web` adds. Someone whose account a school, a company, Google or a directory looks after changes
+nothing here. Changing a password does not end other sessions: end those in Keycloak under **Sessions**.
+
 ### Require it of every admin
 
 Set `REQUIRE_ADMIN_MFA` to `true`, best before the first sign-in. It is off when missing, empty or

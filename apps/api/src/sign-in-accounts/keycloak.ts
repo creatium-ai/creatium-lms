@@ -14,6 +14,7 @@ import { isInUse } from './by-code-role.js';
 import { codeIsOffered } from './code-page.js';
 import { AccountsFault } from './fault.js';
 import { type Http } from './http.js';
+import { ownAccounts } from './own.js';
 import { ruleToShow } from './password-words.js';
 import { type AccountSettings } from './settings.js';
 import { signInPass } from './sign-in-pass.js';
@@ -137,6 +138,7 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
       offered: (webOrigin) => codeIsOffered(settings, webOrigin, deps.fetch),
       open: (person) => openByCode(giver, settings, person),
     },
+    own: ownAccounts(call, settings.adminRole),
     firstPassword: firstPassword(giver),
     codeLater: { serverRole: giver.role, turnOn: (person) => roleLater(giver, person) },
   };
