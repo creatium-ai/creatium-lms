@@ -1,6 +1,6 @@
 import type { LibraryKind } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { checkItem, EMPTY_ITEM, itemValues } from '../../_modules/item-form';
+import { checkItem, EMPTY_ITEM, itemValues, type ItemValues } from '../../_modules/item-form';
 import { checkItem as checkLibraryItem, EMPTY_ITEM as EMPTY } from '../../_library/item-form';
 import {
   asksToRecord,
@@ -46,7 +46,9 @@ describe('a pasted embed code', () => {
     const url = '<iframe src="javascript:alert(1)"></iframe>';
     const bad = after(form(), { url });
     expect(bad).toEqual(form({ url }).values);
-    expect(checkItem({ ...EMPTY_ITEM, ...bad }, null, 'new-2')).toMatchObject({ ok: false });
+    expect(checkItem({ ...EMPTY_ITEM, ...bad } as ItemValues, null, 'new-2')).toMatchObject({
+      ok: false,
+    });
   });
 });
 
@@ -62,7 +64,8 @@ describe('an embed code that is taken out again', () => {
   ] as const)('leaves the video that was asked for: %s', (_name, changes) => {
     const values = after(form({ kind: 'video' }), { url: CODE }, ...changes);
     expect(values).toMatchObject({ kind: 'video', url: FILE, openIn: 'tab' });
-    const sent = checkItem({ ...EMPTY_ITEM, ...values, minutes: '2' }, null, 'new-2');
+    const typed = { ...EMPTY_ITEM, ...values, minutes: '2' } as ItemValues;
+    const sent = checkItem(typed, null, 'new-2');
     expect(sent).toMatchObject({ ok: true, item: { content: { kind: 'video', url: FILE } } });
   });
 

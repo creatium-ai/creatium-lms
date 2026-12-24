@@ -101,7 +101,7 @@ describe('what a link is, and where it opens', () => {
     const id = (await itemOf(courseId))?.id as string;
     await save(courseId, [{ id, ...lesson() }], 1);
     expect(await used()).toBe(1);
-    await save(courseId, [{ id, ...lesson({ ...SHOWN, ...change }) }], 1);
+    await save(courseId, [{ id, ...lesson({ ...SHOWN, ...change }) }], 2);
     expect(await used()).toBe(0);
   });
 
