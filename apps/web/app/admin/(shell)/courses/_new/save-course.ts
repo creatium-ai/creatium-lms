@@ -1,3 +1,4 @@
+import type { PictureBody } from '@open-lms/contracts';
 import type { CourseModules } from '../../../../_api/course-shape';
 import {
   addCourseAction,
@@ -5,12 +6,14 @@ import {
   findUnansweredAction,
   readModulesAction,
   saveModulesAction,
+  sendPictureAction,
 } from '../_actions/actions';
 import type { SaveResult } from '../_actions/change';
 import type { FoundResult } from '../_actions/modules';
 import type { Failure } from '../_actions/outcome';
+import { withPhoto } from '../_cover/picture';
 import type { FieldErrors, FormValues } from '../_form/course-form';
-import { asNew, isStored, type Edit } from '../_modules/edit';
+import { asNew, editOf, isStored, type Edit } from '../_modules/edit';
 import type { Clashes } from '../_modules/merge';
 import { saveEdit } from '../_modules/save-edit';
 import type { KeptCourseState } from './useKeptCourse';
@@ -18,6 +21,8 @@ import type { KeptCourseState } from './useKeptCourse';
 export interface CourseToSave extends Omit<KeptCourseState, 'restored' | 'startAgain' | 'forget'> {
   values: FormValues;
   edit: Edit;
+  /** The person's own picture. Null: a photo of ours, which goes with the details. */
+  picture: PictureBody | null;
 }
 
 export type CourseEnd =
@@ -71,7 +76,7 @@ async function makeCourse(course: CourseToSave): Promise<Made> {
 
 /** The name and the description may have changed since the course was made. */
 async function saveDetails(id: string, course: CourseToSave): Promise<CourseEnd | null> {
-  const input = { values: course.values, rules: RULES };
+  const input = { values: withPhoto(course.values, course.values.title), rules: RULES };
   const result = await changeCourseAction(id, input).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     return null;
@@ -104,6 +109,24 @@ async function saveContent(id: string, course: CourseToSave): Promise<CourseEnd>
     : { kind: 'refused', failure: end.failure, made: true };
 }
 
+type Saved = Extract<CourseEnd, { kind: 'saved' }>;
+
+/** Last, so that everything else is there if only the picture is refused. */
+async function savePicture(end: Saved, course: CourseToSave): Promise<CourseEnd> {
+  if (course.picture === null) {
+    return end;
+  }
+  const result = await sendPictureAction(end.id, course.picture).catch((): SaveResult => LOST);
+  if (result.kind === 'saved') {
+    return end;
+  }
+  if (end.modules) {
+    course.markEdit(editOf(end.modules));
+  }
+  const failure = result.kind === 'no_picture' ? result : ({ kind: 'no_picture' } as const);
+  return { kind: 'refused', failure, made: true };
+}
+
 /**
  * Makes the course, then puts its modules in. After a failure it goes on where it stopped, with
  * the same course: trying again never makes a second one.
@@ -117,7 +140,9 @@ export async function saveCourse(course: CourseToSave, hasContent: boolean): Pro
   if (refused) {
     return refused;
   }
-  return hasContent && !isStored(course.edit)
-    ? saveContent(made.id, course)
-    : { kind: 'saved', id: made.id, modules: null };
+  const end: CourseEnd =
+    hasContent && !isStored(course.edit)
+      ? await saveContent(made.id, course)
+      : { kind: 'saved', id: made.id, modules: null };
+  return end.kind === 'saved' ? savePicture(end, course) : end;
 }

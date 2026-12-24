@@ -8,7 +8,17 @@ const listed = (id: string, title: string) =>
   vi.mocked(fetchReportCourses).mockResolvedValue({
     ok: true,
     data: {
-      items: [{ id, title, published: true, learners: 3, completed: 1 }],
+      items: [
+        {
+          id,
+          title,
+          published: true,
+          coverPhoto: null,
+          coverVersion: null,
+          learners: 3,
+          completed: 1,
+        },
+      ],
       nextCursor: null,
     },
   });

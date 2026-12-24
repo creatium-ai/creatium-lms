@@ -127,6 +127,33 @@ describe('createAccount', () => {
     expect(body).not.toHaveProperty('requiredActions');
   });
 
+  it.each(["o'neil", 'a&b', 'a/b', '!#$%*=?^`{|}~'])(
+    'gives %s a username the server takes, and keeps the address',
+    async (name) => {
+      const email = `${name}@example.org`;
+      const w = world(ok(undefined, 201));
+
+      await createAccount(w.call, email);
+
+      const body = JSON.parse(w.asked()[0].body ?? '') as { username: string; email: string };
+      expect(body.email).toBe(email);
+      expect(body.username).toMatch(/^[\w.]+\.[0-9a-f]{12}@example\.org$/);
+    },
+  );
+
+  it('gives two addresses that differ only in such a character two usernames', async () => {
+    const usernames = ["o'neil", 'o&neil', 'o_neil', 'o+neil'].map(async (name) => {
+      const w = world(ok(undefined, 201));
+      await createAccount(w.call, `${name}@example.org`);
+      return (JSON.parse(w.asked()[0].body ?? '') as { username: string }).username;
+    });
+
+    const given = await Promise.all(usernames);
+
+    expect(new Set(given).size).toBe(4);
+    expect(given.slice(2)).toEqual(['o_neil@example.org', 'o+neil@example.org']);
+  });
+
   it('reads a clash as an account that is there already', async () => {
     const clash = {
       ...ok({ errorMessage: 'User exists with same email' }, 409),

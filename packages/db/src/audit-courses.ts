@@ -70,6 +70,7 @@ export const countsToRecord = (counts: ModuleCounts): ModulesChanged =>
 export const COURSE_FIELDS = [
   'title',
   'description',
+  'objectives',
   'category',
   'thumbnailUrl',
   'content',

@@ -1,10 +1,13 @@
 'use client';
 
+import type { PictureBody } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { STATE_COPY } from '../_copy/courses';
 import { stateOfContents, type CourseState } from '../_course/model';
+import { addressOf } from '../_cover/own-picture';
 import type { FormValues } from '../_form/course-form';
+import { linesOf } from '../_form/objectives';
 import { nameOf, type Draft } from '../_modules/draft';
 import { curriculumOfModules } from '../_outline/course-modules';
 import { CourseOutline } from '../_outline/CourseOutline';
@@ -16,6 +19,8 @@ import type { SaveProblem } from './useSaveCourse';
 
 export interface PreviewStepProps {
   values: FormValues;
+  /** The person's own picture, when that is the chosen one. */
+  upload: PictureBody | null;
   draft: Draft;
   failed: SaveProblem | null;
   go: (step: Step) => void;
@@ -29,7 +34,7 @@ export const stateOfDraft = (draft: Draft): Exclude<CourseState, 'published'> =>
 const MISSING = { no_content: C.needsContent, needs_length: C.needsLength, ready: null } as const;
 
 /** The last step: the course as it will be saved. */
-export function PreviewStep({ values, draft, failed, go }: PreviewStepProps): JSX.Element {
+export function PreviewStep({ values, upload, draft, failed, go }: PreviewStepProps): JSX.Element {
   const reason = MISSING[stateOfDraft(draft)];
   const isEmpty = draft.every(({ items }) => items.length === 0);
   const modules = draft.map((module) => ({ ...module, title: nameOf(module) }));
@@ -40,9 +45,9 @@ export function PreviewStep({ values, draft, failed, go }: PreviewStepProps): JS
       <CourseOutline
         title={values.title.trim()}
         description={values.description}
+        objectives={linesOf(values.objectives).filter(Boolean)}
         category={values.category.trim() || null}
-        // A new course has no picture of its own yet: this is the one the list will draw.
-        thumbnailUrl={null}
+        cover={{ thumbnailUrl: addressOf(upload), coverPhoto: values.coverPhoto }}
         status={STATE_COPY.ready.label}
         modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(modules)}
         editContent={

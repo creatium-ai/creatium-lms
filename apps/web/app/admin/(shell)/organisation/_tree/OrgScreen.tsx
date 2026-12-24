@@ -51,7 +51,7 @@ export function OrgScreen({ title, first, canManage, children }: OrgScreenProps)
             <PageHeader
               title={title}
               description={INTRO}
-              actions={canManage ? <AddUnit parent={null} /> : undefined}
+              actions={canManage ? <AddUnit /> : undefined}
             />
           }
         >

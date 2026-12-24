@@ -71,10 +71,9 @@ describe('the courses API: reading', () => {
   });
 
   it('asks the progress routes for the courses to report on and their learners', async () => {
-    const page = {
-      items: [{ id: COURSE_ID, title: 'A', published: true, learners: 3, completed: 1 }],
-      nextCursor: null,
-    };
+    const cover = { coverPhoto: 'team-table', coverVersion: null };
+    const course = { id: COURSE_ID, title: 'A', published: true, ...cover };
+    const page = { items: [{ ...course, learners: 3, completed: 1 }], nextCursor: null };
     const list = answering(200, page);
     const listed = await fetchReportCourses('limit=24', session(list));
     expect(listed).toEqual({ ok: true, data: page });

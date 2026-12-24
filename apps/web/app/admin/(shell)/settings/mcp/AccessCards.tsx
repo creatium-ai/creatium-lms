@@ -1,8 +1,9 @@
 'use client';
 
 import type { McpSettings } from '@open-lms/contracts';
-import { Lozenge, SectionCard, Switch } from '@open-lms/maker-ui';
-import { useId, useState } from 'react';
+import { SectionCard, Switch } from '@open-lms/maker-ui';
+import { useId, useState, type JSX } from 'react';
+import { Fold, Folds, Lead } from '../../../_ui/Fold';
 import { ProviderLogo } from '../ai/_provider/ProviderLogo';
 import { Copyable } from '../sign-in/_screen/Copyable';
 import * as S from './AccessCards.styles';
@@ -13,98 +14,85 @@ const TOOLS = [
   { tool: 'chatgpt', maker: 'openai' },
   { tool: 'claude', maker: 'anthropic' },
 ] as const;
-type ToolProps = (typeof TOOLS)[number] & { state: Preferences };
 
-function ConnectionUrl({ url }: { url: string }) {
+const isActive = ({ serverEnabled, enabled }: McpSettings): boolean => serverEnabled && enabled;
+
+function ConnectionLink({ url }: { url: string }): JSX.Element {
   const [failed, setFailed] = useState(false);
   return (
-    <div>
-      <Copyable
-        label="MCP connection URL"
-        value={url}
-        copy="Copy URL"
-        onError={() => setFailed(true)}
-        onCopied={() => setFailed(false)}
-      />
-      {failed ? <S.Small role="alert">Select the URL and copy it manually.</S.Small> : null}
-    </div>
+    <Folds>
+      <Fold title="Connection link">
+        <Lead>Give this to learners. Assistants can read their learning, never change it.</Lead>
+        <div>
+          <Copyable
+            label="Link"
+            value={url}
+            copy="Copy link"
+            onError={() => setFailed(true)}
+            onCopied={() => setFailed(false)}
+          />
+          {failed ? <S.Small role="alert">Select the link and copy it manually.</S.Small> : null}
+        </div>
+      </Fold>
+    </Folds>
   );
 }
 
-/** Why nobody can switch a tool now, whatever its own choice is. */
+/** Why the switches cannot be used now. Nothing is said while they can. */
 function blockedBy({ serverEnabled, enabled }: McpSettings): string | null {
   if (!serverEnabled) {
-    return 'Turned off on this server.';
+    return 'Turned off on this server. Ask the person who runs it.';
   }
-  return enabled ? null : 'Turn on Organisation access first.';
+  return enabled ? null : 'Turn this on to use ChatGPT or Claude.';
 }
 
-function switchFor({ current, busy, error, setAsked }: Preferences) {
-  const active = current.serverEnabled && current.enabled;
-  return (key: Setting, reasonId?: string) => {
-    const on = active && current[key];
-    return (
-      <S.Toggle>
-        <span aria-hidden="true">{on ? 'On' : 'Off'}</span>
-        <Switch
-          aria-label={LABELS[key]}
-          aria-describedby={reasonId}
-          checked={on}
-          disabled={busy || !!error || !current.serverEnabled || (!active && key !== 'enabled')}
-          onChange={() => setAsked(key)}
-        />
-      </S.Toggle>
-    );
-  };
+interface ToggleProps {
+  state: Preferences;
+  setting: Setting;
+  /** The line that says why the switch is blocked. */
+  reasonId?: string;
 }
 
-function ToolCard({ tool, maker, state }: ToolProps) {
-  const reasonId = useId();
-  const reason = blockedBy(state.current);
+function Toggle({ state, setting, reasonId }: ToggleProps): JSX.Element {
+  const { current, busy, error, setAsked } = state;
+  const active = isActive(current);
+  const blocked = setting === 'enabled' ? !current.serverEnabled : !active;
   return (
-    <S.ToolCard>
-      <S.Tile>
-        <ProviderLogo provider={maker} />
-      </S.Tile>
-      <S.Text>
-        <S.Name>{LABELS[tool]}</S.Name>
-        <S.Small>
-          Allow learners to connect {LABELS[tool]}.{reason ? ' ' : null}
-          {reason ? <span id={reasonId}>{reason}</span> : null}
-        </S.Small>
-      </S.Text>
-      {switchFor(state)(tool, reason ? reasonId : undefined)}
-    </S.ToolCard>
+    <Switch
+      aria-label={LABELS[setting]}
+      aria-describedby={blocked ? reasonId : undefined}
+      checked={active && current[setting]}
+      disabled={busy || !!error || blocked}
+      onChange={() => setAsked(setting)}
+    />
   );
 }
 
-/** Access for everyone with the address to connect, then a card for each assistant. */
-export function AccessCards(state: Preferences) {
-  const { current } = state;
-  const active = current.serverEnabled && current.enabled;
-  const button = switchFor(state);
+/** One switch for all assistants and one for each, then the link that connects them. */
+export function AccessCards(state: Preferences): JSX.Element {
+  const { current, error } = state;
+  const reasonId = useId();
+  const reason = blockedBy(current);
   return (
     <S.Access>
       <SectionCard
-        title={
-          <>
-            Organisation access <Lozenge tone="neutral">Read only</Lozenge>
-          </>
-        }
-        actions={button('enabled')}
-        description={
-          current.serverEnabled
-            ? 'Allow learners to connect external tools to their LMS account.'
-            : 'MCP is unavailable on this server. Contact the deployment administrator.'
-        }
+        title={LABELS.enabled}
+        actions={<Toggle state={state} setting="enabled" reasonId={reasonId} />}
+        description={reason ? <span id={reasonId}>{reason}</span> : null}
       >
-        {active && !state.error && current.url ? <ConnectionUrl url={current.url} /> : null}
+        <S.Tools>
+          {TOOLS.map(({ tool, maker }) => (
+            <S.Tool key={tool}>
+              <S.Tile>
+                <ProviderLogo provider={maker} />
+              </S.Tile>
+              <S.Name>{LABELS[tool]}</S.Name>
+              <Toggle state={state} setting={tool} reasonId={reasonId} />
+            </S.Tool>
+          ))}
+        </S.Tools>
       </SectionCard>
-      <S.Tools>
-        {TOOLS.map((tool) => (
-          <ToolCard key={tool.tool} {...tool} state={state} />
-        ))}
-      </S.Tools>
+      {isActive(current) && !error && current.url ? <ConnectionLink url={current.url} /> : null}
     </S.Access>
   );
 }

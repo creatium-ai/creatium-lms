@@ -75,14 +75,24 @@ const enrolled = (held: MockCourse, completedAt: string | null): MockEnrolment =
 
 function made(
   key: keyof typeof NUMBER,
-  about: { title: string; description?: string; completedAt?: string; dueAt?: string },
+  about: {
+    title: string;
+    description?: string;
+    objectives?: string[];
+    coverPhoto?: string;
+    completedAt?: string;
+    dueAt?: string;
+  },
   modules: readonly { title: string; items: readonly Item[] }[],
 ): MockEnrolment {
-  const { title, description = null, completedAt = null } = about;
+  const { title, description = null, objectives = [], coverPhoto, completedAt = null } = about;
   const base = { published: true, content: null };
   let place = 0;
   return {
-    ...enrolled({ ...base, id: MODULE_COURSES[key], title, description }, completedAt),
+    ...enrolled(
+      { ...base, id: MODULE_COURSES[key], title, description, objectives, coverPhoto },
+      completedAt,
+    ),
     dueAt: about.dueAt ?? null,
     modules: modules.map((module, index) => ({
       id: id('a', NUMBER[key], index + 1),
@@ -105,6 +115,13 @@ const onboarding = (): MockEnrolment =>
       title: 'Sales onboarding',
       description: 'Handle price push-back and close renewals with confidence.',
       dueAt: new Date(Date.now() + 19 * 86_400_000).toISOString(),
+      coverPhoto: 'phone-notes',
+      objectives: [
+        'Answer a price objection without a discount',
+        'Explain our pricing in plain words',
+        'Hold a renewal call from start to finish',
+        'Leave every call with a clear next step',
+      ],
     },
     [
       {
@@ -151,12 +168,27 @@ const biggest = (): MockEnrolment =>
   );
 
 const single = (): MockEnrolment =>
-  made('single', { title: 'Your first day', description: 'Where to go and who to ask.' }, [
-    { title: 'Start here', items: [{ title: 'The first day page', content: page('first-day') }] },
-  ]);
+  made(
+    'single',
+    {
+      title: 'Your first day',
+      description: 'Where to go and who to ask.',
+      objectives: [
+        'Find your desk, your team and your tools',
+        'Know who to ask for what',
+        'Finish your first day with a plan for the week',
+      ],
+    },
+    [{ title: 'Start here', items: [{ title: 'The first day page', content: page('first-day') }] }],
+  );
 
+const PRIVACY = [
+  'Tell what counts as personal data',
+  'Share files without sharing too much',
+  'Know the rules for photos of people',
+];
 const grown = (): MockEnrolment =>
-  made('grown', { title: 'Data privacy basics', completedAt: FINISHED }, [
+  made('grown', { title: 'Data privacy basics', objectives: PRIVACY, completedAt: FINISHED }, [
     {
       title: 'What to know',
       items: [

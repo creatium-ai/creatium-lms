@@ -30,7 +30,7 @@ describe('GET /progress/courses', () => {
     expect(ReportCourseList.parse(res.body).items.map((c) => c.title)).toEqual(['Theirs']);
   });
 
-  it('names each course without what its author edits', async () => {
+  it('names each course, and its picture, without the rest its author edits', async () => {
     const org = await seedOrganisation(w.db);
     const manager = await w.actor(['manager'], org);
     const id = await seedCourse(w.db, org, { title: 'Plain', description: 'For authors' });
@@ -38,7 +38,15 @@ describe('GET /progress/courses', () => {
     const res = await manager.call('get', '/progress/courses');
 
     expect(res.body.items).toEqual([
-      { id, title: 'Plain', published: true, learners: 0, completed: 0 },
+      {
+        id,
+        title: 'Plain',
+        published: true,
+        coverPhoto: null,
+        coverVersion: null,
+        learners: 0,
+        completed: 0,
+      },
     ]);
   });
 

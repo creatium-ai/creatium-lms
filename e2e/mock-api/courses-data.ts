@@ -48,10 +48,13 @@ const video = (slug: string, durationSeconds: number | null): Course['content'] 
 function course(given: Partial<Course> & Pick<Course, 'id' | 'title'>): Course {
   return {
     description: null,
+    objectives: [],
     category: null,
     published: true,
     content: link('course'),
     thumbnailUrl: null,
+    coverPhoto: null,
+    coverVersion: null,
     createdAt: ADDED,
     updatedAt: ADDED,
     ...given,
@@ -69,6 +72,12 @@ const NAMED: Course[] = [
     id: COURSES.link,
     title: 'Handling price objections',
     description: 'What to say when a customer pushes back on price.',
+    objectives: [
+      'Hear the worry behind a price objection',
+      'Explain what the price includes in one sentence',
+      'Offer a choice instead of a discount',
+      'Agree on a clear next step before the call ends',
+    ],
     content: link('price-objections'),
   }),
   course({
@@ -110,6 +119,11 @@ const NAMED: Course[] = [
     id: COURSES.coach,
     title: 'Giving feedback with a coach',
     description: 'Practise a difficult conversation with a coach.',
+    objectives: [
+      'Open a hard conversation without blame',
+      'Describe what you saw, not what you assume',
+      'Agree on one change and when to look at it again',
+    ],
     content: { kind: 'coach', url: 'https://coach.example.org/', targetId: 'giving-feedback' },
   }),
   course({ id: COURSES.packaged, title: 'Working at height', content: { kind: 'scorm' } }),
@@ -125,7 +139,17 @@ const NAMED: Course[] = [
     content: { kind: 'coach', url: 'https://coach.example.org/', targetId: 'planning' },
   }),
   // What these two are made of is in modules-data.ts.
-  course({ id: COURSES.divided, title: 'Joining the team', published: false, content: null }),
+  course({
+    id: COURSES.divided,
+    title: 'Joining the team',
+    objectives: [
+      'Know who does what in the team',
+      'Find your way around the product',
+      'Set up everything you need for week one',
+    ],
+    published: false,
+    content: null,
+  }),
   course({ id: COURSES.manyModules, title: 'Everything about the product', content: null }),
 ];
 

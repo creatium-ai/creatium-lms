@@ -99,6 +99,21 @@ describe('creating the first admin account', () => {
     expect(document.activeElement).toBe(passwordField());
   });
 
+  it("sends the code of the install's link along", async () => {
+    window.location.hash = '#setup=abc123';
+    const create = open();
+    await fill();
+    window.location.hash = '';
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ code: 'abc123' }));
+  });
+
+  it('says that the link is needed when the install wants its code', async () => {
+    open({ kind: 'no_code' });
+    await fill();
+    expect(screen.getByRole('alert').textContent).toBe(C.noCode);
+    expect(field('Work email').value).toBe('ada@example.test');
+  });
+
   it.each(['wait', 'unavailable'] as const)('can be sent again after "%s"', async (kind) => {
     const create = open({ kind });
     await fill();

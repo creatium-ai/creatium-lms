@@ -1,4 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
+import { coverOf } from '../_courses/cover';
 import { durationText, ITEM_KIND_LABEL, percentOf } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
@@ -31,6 +32,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     title,
     summary,
     duration: totalOf(modules.flatMap(({ items }) => items)),
+    cover: coverOf({ ...outline, id: courseId }),
     due: dueAt,
     certificateAt: null,
     finishedOn: completedAt,

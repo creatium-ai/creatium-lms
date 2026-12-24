@@ -180,6 +180,7 @@ describe('loading', () => {
       sign_in_pictures: 0,
       admin_home_pictures: 0,
       brand_logos: 0,
+      course_pictures: 0,
       ai_coaches: 0,
       brand_looks: 0,
       learning_paths: 0,

@@ -1,15 +1,20 @@
 'use client';
 
 import type { OrgUnit } from '@open-lms/contracts';
-import { Button, PencilIcon } from '@open-lms/maker-ui';
-import { useState, type JSX } from 'react';
+import type { JSX } from 'react';
 import { DONE_COPY } from '../_copy/changes';
 import { ChangeDialog } from '../_parts/ChangeDialog';
 import { useOrgTree } from '../_tree/TreeProvider';
 import { useName } from './useName';
 import { useUnitChange } from './useUnitChange';
 
-function RenameDialog({ unit, onClose }: { unit: OrgUnit; onClose: () => void }): JSX.Element {
+export function RenameDialog({
+  unit,
+  onClose,
+}: {
+  unit: OrgUnit;
+  onClose: () => void;
+}): JSX.Element {
   const tree = useOrgTree();
   const { name, check, field } = useName(unit.name);
   const change = useUnitChange((renamed) => {
@@ -36,18 +41,5 @@ function RenameDialog({ unit, onClose }: { unit: OrgUnit; onClose: () => void })
     >
       {field}
     </ChangeDialog>
-  );
-}
-
-/** The button and dialog that rename a unit. */
-export function RenameUnit({ unit }: { unit: OrgUnit }): JSX.Element {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button variant="secondary" startIcon={<PencilIcon />} onClick={() => setOpen(true)}>
-        Rename
-      </Button>
-      {open ? <RenameDialog unit={unit} onClose={() => setOpen(false)} /> : null}
-    </>
   );
 }

@@ -69,7 +69,7 @@ export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
 }
 
 /** Found also while the page of the chosen unit has taken its place. */
-export const tree = () => screen.getByRole('tree', { name: 'Organization tree', hidden: true });
+export const tree = () => screen.getByRole('tree', { name: 'All teams', hidden: true });
 export const rows = () => within(tree()).getAllByRole('treeitem', { hidden: true });
 /** The names the rows show: after the arrow, and the picture of a unit that is closed. */
 export const names = () =>

@@ -1,5 +1,5 @@
 {
-  "id": "fcca5015-4bef-4b18-b800-80202fcf5a0b",
+  "id": "5c2f044f-6169-4ad3-875c-fd2af9997169",
   "prevId": "3c39b182-ef6d-4dc4-a8c6-0bf06aa5cb58",
   "version": "7",
   "dialect": "postgresql",
@@ -32,13 +32,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "ready_courses": {
-          "name": "ready_courses",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         },
         "learner_theme": {
           "name": "learner_theme",
@@ -1871,6 +1864,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "objectives": {
+          "name": "objectives",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "category": {
           "name": "category",
           "type": "text",
@@ -2093,6 +2093,10 @@
         "courses_title_length": {
           "name": "courses_title_length",
           "value": "char_length(\"courses\".\"title\") between 1 and 200"
+        },
+        "courses_objectives_count": {
+          "name": "courses_objectives_count",
+          "value": "cardinality(\"courses\".\"objectives\") <= 8"
         },
         "courses_category_length": {
           "name": "courses_category_length",

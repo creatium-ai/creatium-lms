@@ -10,6 +10,8 @@ const VIDEO: Omit<HomeCourse, 'counts'> = {
   state: 'published',
   changed: '2 Nov 2026',
   thumbnailUrl: null,
+  coverPhoto: null,
+  coverVersion: null,
 };
 const course = (counts: HomeCourse['counts'], state: HomeCourse['state'] = 'published') => {
   const line = courseLine({ ...VIDEO, state, counts });

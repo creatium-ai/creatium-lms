@@ -1,5 +1,5 @@
 import { ROLES, type Role } from '@open-lms/contracts';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import { aMapping, UNIT_ID } from '../../../../../../../test/sign-in';
@@ -20,18 +20,34 @@ const row = (changes: Partial<MappingRow> = {}): MappingRow => ({
   ...changes,
 });
 const listOf = (...items: MappingRow[]): Loaded<MappingRow> => ({ kind: 'list', items });
-const show = (rows: Loaded<MappingRow>, roles: Role[] = [...ROLES]) =>
+/** Opens the row, as a person does before anything in it can be used. */
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: /^Roles from groups/ }));
+const show = (rows: Loaded<MappingRow>, roles: Role[] = [...ROLES]) => {
   renderInTheme(<MappingsCard view={{ roles, rows }} />);
+  // A list that could not be read has opened the row already.
+  if (rows.kind === 'list') {
+    unfold();
+  }
+};
 const rows = () =>
   within(screen.getByRole('list', { name: 'Groups that give a role' })).getAllByRole('listitem');
 
 beforeEach(() => Object.values(router).forEach((mock) => mock.mockReset()));
 afterEach(cleanup);
 
-describe('the groups to roles card', () => {
+describe('the row for roles from groups', () => {
   it('is a section named for what it holds', () => {
     show(listOf());
-    expect(screen.getByRole('region', { name: 'Groups to roles' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Roles from groups' })).toBeTruthy();
+  });
+
+  it('starts closed, with how many groups give a role beside its name', () => {
+    const two = [row(), row({ id: '6a1f0c52-8f0e-4d5e-9a57-2f1f8f0c0a02', role: 'author' })];
+    show(listOf(...two, row({ id: '6a1f0c52-8f0e-4d5e-9a57-2f1f8f0c0a03', groupPath: '/IT' })));
+    unfold();
+    const toggle = screen.getByRole('button', { name: 'Roles from groups 2 groups' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('list')).toBeNull();
   });
 
   it('lists each group with the role it gives', () => {
@@ -83,6 +99,11 @@ describe('the groups to roles card', () => {
 
   it('says why the mappings could not be read, with a way to try again', () => {
     show({ kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } });
+    expect(
+      screen
+        .getByRole('button', { name: 'Roles from groups Not loaded' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
     expect(screen.getByText('We could not reach the server')).toBeTruthy();
     expect(screen.getByText(/The group mappings could not be loaded/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
