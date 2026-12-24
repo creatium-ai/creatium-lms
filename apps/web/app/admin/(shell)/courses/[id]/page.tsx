@@ -1,3 +1,4 @@
+import type { Course } from '../../../../_api/course-shape';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { loadAssigned } from '../_assigned/load';
 import { abilitiesOf, type Abilities } from '../_course/abilities';
@@ -30,6 +31,20 @@ function loadPeople(id: string, abilities: Abilities, after: AddressParams[strin
   ]);
 }
 
+/**
+ * How many learners the course has. Only a draft is waited for: it says on the page who does not see
+ * it. A published course has the number on a tab, where it may come later.
+ */
+async function loadNumbers(course: Course, abilities: Abilities) {
+  if (!abilities.readProgress) {
+    return {};
+  }
+  const counting = loadCountsOf(course);
+  return course.published
+    ? { learnerCount: counting.then((found) => found?.learners) }
+    : { counts: await counting };
+}
+
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);
   const view = await loadCourseView(params?.id);
@@ -39,12 +54,10 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  // Only a draft waits for its numbers: it says on the page who does not see it.
-  const counting = abilities.readProgress ? loadCountsOf(course) : null;
-  const [[assigned, learners], content, counts, mayRead] = await Promise.all([
+  const [[assigned, learners], content, numbers, mayRead] = await Promise.all([
     loadPeople(view.course.id, abilities, query?.after),
     loadModules(view.course),
-    course.published ? null : counting,
+    loadNumbers(course, abilities),
     loadMayRead(view.course, me.permissions),
   ]);
   return (
@@ -55,8 +68,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       assigned={assigned}
       learners={learners}
       content={content}
-      counts={counts}
-      learnerCount={course.published ? counting?.then((found) => found?.learners) : undefined}
+      {...numbers}
       laterLearners={typeof query?.after === 'string'}
       mayRead={mayRead}
     />
