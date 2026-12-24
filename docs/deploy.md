@@ -15,7 +15,8 @@
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. Google Cloud, CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
+signed in. So was Google Cloud on 25 December. CapRover, Heroku, Koyeb and Fly.io have not been
+tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -353,8 +354,8 @@ nothing to fill in before it starts and no setting to look up.
 
 **No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
 **Settings**: an [AI provider](ai-provider.md), learning tools and a staff directory. The install has
-already made the addresses and encryption keys they need. Email is off until you add a
-[mail server](#email-invites). Until then an invite shows a link to pass on.
+already made the addresses and encryption keys they need. Setup asks for your
+[email account](#email-invites), and you can skip it. Until then an invite shows a link to pass on.
 
 **What it makes.** One `e2-medium` server with a 30 GB disk, a fixed address, and a network that is
 open on ports 80 and 443 only. Google charges your project for them, about 30 US dollars a month. The server
@@ -1464,14 +1465,43 @@ If the settings don't fit, the API still starts with `/mcp` off and logs which o
 
 ## Email (invites)
 
-The API sends invites through an SMTP server you choose. Keycloak can use the same server for
-[forgotten passwords](#forgotten-passwords). Both kinds of email are off until you set them up.
+You can skip email. Until you set it up, each invite gives you a link to copy and pass on.
+Setup asks for it once, with a **Skip** button. You can add or change it later.
+
+On an install with one organization and company sign-up off, an admin with `platform.manage`
+can open **Settings → Company → Email**. Choose **Google Workspace or Gmail**, **Microsoft 365** or
+**Another provider**. Enter the account details and the name and address people should see
+on the email. Choose **Send me a test email** to try the settings without saving them. The test
+goes only to you, up to five times in 15 minutes. Choose **Save** to start sending invites or
+**Remove** to go back to sharing links.
+
+The API needs [`CONNECTOR_SECRETS_KEY`](#encryption-keys) to save the settings. It encrypts the
+password with that key. Leave the password blank to keep it for the same server and user name.
+If either changes, enter the password again. Without the key setup leaves the step out and the page
+says what is missing.
+
+The mail server can be on the internet or on your own network, such as 10.x or 192.168.x. The page
+refuses this server itself and the addresses where a cloud keeps a server's credentials. To send
+through a mail server on the same machine, [set it on the server](#set-email-on-the-server).
+
+**An install that several companies share** never uses an account saved here. Once company sign-up
+is on or a second company exists, set `SMTP_*` and `MAIL_FROM` on the server.
+
+**Settings on the server take precedence.** When the API has `SMTP_*` and `MAIL_FROM` in its
+environment, the page says email is set up on the server. To manage email in the LMS again,
+clear those variables on the API and restart it. Any settings saved in the LMS apply again.
+
+**Forgot password?** and [emailed sign-in codes](#sign-in-with-an-emailed-code) come from
+Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
+[Forgotten passwords](#forgotten-passwords).
 
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
 (school or company) already knows them, an administrator of the bundled sign-in server
 [creates their account first](#accounts-for-other-people), with the same email address and without
 the `lms-admin` role, which is only for admins and auditors who must use a one-time code.
+
+### Set email on the server
 
 | Variable on the API | What it is                                                                     | Default                          | Example                                 |
 | ------------------- | ------------------------------------------------------------------------------ | -------------------------------- | --------------------------------------- |
@@ -1486,8 +1516,8 @@ the `lms-admin` role, which is only for admins and auditors who must use a one-t
 The API reads these once, at start, so restart it after a change. An empty value counts as not
 set.
 
-- **None of the first six set.** Email is off. Inviting still works: the admin gets a link to copy
-  for each invite and passes it on by hand.
+- **None of the first six set.** The API uses the settings saved in **Settings → Email**.
+  Without any saved settings, the admin gets a link to pass on for each invite.
 - **`SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and `LMS_WEB_URL` set.** Invites are emailed. Add
   `SMTP_USER` and `SMTP_PASSWORD` when the server needs a login.
 - **Anything in between.** The API stops at start and names what is missing, for example
@@ -1568,7 +1598,8 @@ server's own answer.
 | `EDNS`, `ESOCKET`, `ECONNECTION`, `ETIMEDOUT` | `SMTP_HOST`, `SMTP_PORT` and the network between the API and the server              |
 | `ETLS`                                        | The [encryption](#encryption) settings and the server's certificate                  |
 | `EAUTH`                                       | `SMTP_USER` and `SMTP_PASSWORD`                                                      |
-| `EENVELOPE`                                   | The server refused the sender or the recipient. Check `MAIL_FROM`                    |
+| `ESENDER`                                     | The server refused the sender. Check the sender address or `MAIL_FROM`               |
+| `EENVELOPE`                                   | The server refused the recipient. Check the address on the invite                    |
 | `DEADLINE`                                    | The mail server did not finish within 10 seconds                                     |
 | `SKIPPED`                                     | Not tried: an earlier email of the same request did not get through, or time ran out |
 
@@ -1769,10 +1800,10 @@ stays.
 An install has two keys of its own, apart from its passwords. Each is needed only for what it
 protects, and each is made with `openssl rand -base64 32`. Use a different value for each.
 
-| Variable on the API      | What it encrypts in the database               | Needed for                                                    |
-| ------------------------ | ---------------------------------------------- | ------------------------------------------------------------- |
-| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with       | [Learning tools](#learning-tools-lti)                         |
-| `CONNECTOR_SECRETS_KEY`  | The keys saved for AI providers and connectors | [An AI provider](ai-provider.md), [connectors](connectors.md) |
+| Variable on the API      | What it encrypts in the database                    | Needed for                                                                             |
+| ------------------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `LTI_KEY_ENCRYPTION_KEY` | The keys the LMS signs LTI launches with            | [Learning tools](#learning-tools-lti)                                                  |
+| `CONNECTOR_SECRETS_KEY`  | Saved mail password, AI provider and connector keys | [Email](#email-invites), [an AI provider](ai-provider.md), [connectors](connectors.md) |
 
 A new install on Render, Railway, CapRover, Coolify or Dokploy makes `CONNECTOR_SECRETS_KEY` itself.
 Read it in the environment variables of `api`. On Coolify and Dokploy it is
