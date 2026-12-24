@@ -27,6 +27,7 @@ cleanup() {
 trap cleanup EXIT
 
 pebble=ghcr.io/letsencrypt/pebble:2.10.3
+: >"$work/pebble-config.json" # or Docker makes a folder of that name
 docker create --name pebble --network host -e PEBBLE_VA_NOSLEEP=1 \
   -v "$work/pebble-config.json:/pebble-config.json:ro" "$pebble" -config /pebble-config.json >/dev/null
 docker cp pebble:/test/certs/pebble.minica.pem "$work/pebble-ca.pem"
@@ -38,7 +39,6 @@ docker start pebble >/dev/null
 curl -fsSk --retry 20 --retry-delay 1 --retry-all-errors https://localhost:15000/roots/0 >"$work/root.pem"
 
 # The proxy reaches Pebble on the host, whose certificate is for "pebble" and "localhost".
-gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
 export PUBLIC_IP=${ip//-/.} CURL_CA="$work/root.pem"
 SETUP_CODE=$(openssl rand -hex 16)
 export SETUP_CODE OPEN_LMS_SOURCE="file://$PWD"
@@ -46,7 +46,9 @@ mkdir -p "$dir"
 cat >"$dir/own.yml" <<YAML
 services:
   proxy:
-    extra_hosts: ['pebble:$gateway']
+    extra_hosts: ['pebble:host-gateway']
+    # Some GitHub runners use port 443 on another local address.
+    ports: !override ['127.0.0.1:80:80', '127.0.0.1:443:443']
     volumes: ['$work/pebble-ca.pem:/pebble-ca.pem:ro']
     environment:
       CADDY_GLOBAL_OPTIONS: |
@@ -58,18 +60,21 @@ bash deploy/one-click/server.sh | tee "$work/said"
 echo "== It ends with the address, and a second run changes nothing"
 grep -q "ready: https://$web$" "$work/said" || fail "no address at the end"
 before=$(sha256sum "$dir/.env")
-bash deploy/one-click/server.sh | grep -q "ready: https://$web$" || fail "a second run did not finish"
+bash deploy/one-click/server.sh >"$work/said"
+grep -q "ready: https://$web$" "$work/said" || fail "a second run did not finish"
 [ "$(sha256sum "$dir/.env")" = "$before" ] || fail "a second run changed the settings"
 
 get() { curl -q -sS --max-time 20 --cacert "$work/root.pem" "$@"; }
 echo "== The first visitor is asked to create the admin account, over HTTPS"
-get "https://$web/admin" | grep -q 'Create your admin account' || fail "the page is not there"
+# Saved first: grep -q stops reading at its match, and under pipefail curl would then fail the check.
+get "https://$web/admin" >"$work/page"
+grep -q 'Create your admin account' "$work/page" || fail "the page is not there"
 [ "$(get "https://$auth/realms/lms" | jq -r .realm)" = lms ] || fail "sign-in does not answer"
 [ "$(get -o /dev/null -w '%{http_code}' "https://$auth/admin/master/console/")" = 404 ] || fail "the Keycloak console is open"
 [ "$(get -o /dev/null -w '%{http_code}' "https://$content/me")" = 404 ] || fail "the course address does not answer"
 
-echo "== Only the proxy listens to the outside, and only root can read the secrets"
-open=$(docker ps --filter label=com.docker.compose.project=open-lms --format '{{.Ports}}' | grep -oE '0\.0\.0\.0:[0-9]+' | sort -u | tr '\n' ' ')
-[ "$open" = '0.0.0.0:443 0.0.0.0:80 ' ] || fail "open ports: $open"
+echo "== Only the proxy has ports on the server, and only root can read the secrets"
+open=$(docker ps --filter label=com.docker.compose.project=open-lms --format '{{.Ports}}' | grep -oE ':[0-9]+->' | sort -u | tr '\n' ' ')
+[ "$open" = ':443-> :80-> ' ] || fail "open ports: $open"
 [ "$(stat -c '%a %U' "$dir/.env")" = '600 root' ] || fail "others can read .env"
 echo "Server install test passed."
