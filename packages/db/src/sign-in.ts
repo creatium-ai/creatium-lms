@@ -81,8 +81,13 @@ export type WhichOrganisation =
   | 'only'
   /** The one the browser last opened. Taken only when the account may use it, else the first it may. */
   | { opened: string | undefined }
-  /** This one and no other, for a sign-in service that speaks for one organisation. */
-  | { in: string };
+  /**
+   * This one and no other, for a sign-in service that speaks for one organisation. With `alone`
+   * only when the account has no other.
+   */
+  | { in: string; alone?: true };
+
+const isOne = (rows: Rows): boolean => rows.every((row) => row.id === rows[0].id);
 
 const usable = ({ closedAt, status }: Rows[number]): boolean =>
   closedAt === null && status !== 'deactivated';
@@ -93,7 +98,10 @@ function chosenRow(rows: Rows, which: WhichOrganisation): Rows[number] | undefin
     return rows[0];
   }
   if (which === 'only') {
-    return rows.every((row) => row.id === rows[0].id) ? rows[0] : undefined;
+    return isOne(rows) ? rows[0] : undefined;
+  }
+  if ('in' in which && which.alone && !isOne(rows)) {
+    return undefined;
   }
   const mine = 'in' in which ? rows.filter((row) => row.organisationId === which.in) : rows;
   const open = mine.filter(usable);

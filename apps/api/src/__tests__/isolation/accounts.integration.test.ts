@@ -412,6 +412,27 @@ describe('an account that a company could sign in before', () => {
     expect((await call(claims, 'GET /people', { opened: first })).code).toBe('forbidden');
   });
 
+  it.each(['given to a company', 'trusted for all'])(
+    'opens nothing when the alias of its old service is %s later',
+    async (later) => {
+      const { claims, first, second } = await twoCompanies();
+      const alias = `again-${++serial}`;
+      const seen = async () => (await call(claims, 'GET /me', { opened: first })).code;
+      tied.set(claims.sub, [alias]);
+      expect(await seen()).toBe('not_registered');
+      tied.set(claims.sub, []);
+      if (later === 'trusted for all') {
+        vi.stubEnv('COMPANY_SIGN_UP_PROVIDERS', `google,${alias}`);
+      } else {
+        await t.db.insert(schema.signInServices).values({ alias, organisationId: second });
+      }
+      expect(await seen()).toBe('not_registered');
+      // Linked to it now, so it is the service of today that counts.
+      tied.set(claims.sub, [alias]);
+      expect(await seen()).toBeUndefined();
+    },
+  );
+
   it('counts for an assistant, and opens nothing while nobody can tell who signed in', async () => {
     const { claims, first, second } = await twoCompanies();
     await allowAssistants(first);
@@ -459,6 +480,108 @@ describe('an account that a company could sign in before', () => {
     broken.mockRestore();
     expect(status).toBe(500);
     expect(body).not.toHaveProperty('organisationId');
+  });
+});
+
+describe.each([
+  ['COMPANY_SHARED_ACCOUNTS', 'false'],
+  ['COMPANY_SHARED_ACCOUNTS', undefined],
+  ['COMPANY_SIGN_UP', 'false'],
+  ['COMPANY_ADDRESSES', 'false'],
+])('with accounts not shared, by %s=%s', (setting, value) => {
+  const turnOff = () => vi.stubEnv(setting, value);
+  beforeEach(turnOff);
+  const SILENT = { sign_in_service_reported: undefined };
+  const keptFor = (subject: string, ...companies: (string | null)[]) =>
+    t.db.insert(schema.vouchedAccounts).values(
+      companies.map((organisationId) => ({
+        subject,
+        alias: `kept-${++serial}`,
+        organisationId,
+      })),
+    );
+  const by = ({ sub }: JWTPayload, more: object = { serviceReported: true }) =>
+    loadAssistantPrincipal(
+      t.db,
+      { subject: sub ?? '', emailVerified: true, assistantClient: 'claude', ...more },
+      askedNobody,
+    );
+  const askedNobody = vi.fn(TIED_TO_NOBODY);
+  const seen = async (claims: JWTPayload, opened?: string) => {
+    const { body, code } = await call(claims, 'GET /me', { opened });
+    return (body.organisationId ?? code) as string;
+  };
+
+  it('an account kept for one company opens that one alone', async () => {
+    const { claims, first, second } = await twoCompanies();
+    await allowAssistants(first);
+    await allowAssistants(second);
+    await keptFor(claims.sub, second);
+    for (const way of [claims, { ...claims, saml_idp: 'google' }]) {
+      expect(await seen(way, first)).toBe(second);
+    }
+    expect((await by(claims)).organisationId).toBe(second);
+    // Nobody can tell who signed it in, and it has two.
+    expect(await seen({ ...claims, ...SILENT }, second)).toBe('not_registered');
+    await expect(by(claims, {})).rejects.toMatchObject({ code: 'not_registered' });
+  });
+
+  it.each([true, false])('it stays so when the setting was on before, linked: %s', async (link) => {
+    vi.stubEnv(setting, 'true');
+    const { claims, first, second } = await twoCompanies();
+    tied.set(claims.sub, [(await serviceOf(second)).saml_idp]);
+    expect(await seen(claims, first)).toBe(second);
+    if (!link) {
+      tied.set(claims.sub, []);
+    }
+    turnOff();
+    expect(await seen(claims, first)).toBe(second);
+    const asked = { opened: first, page: first };
+    expect((await call(claims, 'GET /people', asked)).code).toBe('company_changed');
+  });
+
+  it('an account kept for several opens none, but for the sign-in of one of them', async () => {
+    const { claims, first, second } = await twoCompanies();
+    await allowAssistants(first);
+    await keptFor(claims.sub, first, second);
+    expect(await seen(claims, first)).toBe('not_registered');
+    expect(await seen({ ...claims, ...SILENT }, first)).toBe('not_registered');
+    await expect(by(claims)).rejects.toMatchObject({ code: 'not_registered' });
+    expect(await seen({ ...claims, ...(await serviceOf(second)) }, first)).toBe(second);
+  });
+
+  it('nothing changes for one LMS, also when its service never had a company', async () => {
+    for (const kept of ['nothing', 'without a company', 'for its own']) {
+      const { claims, first } = await oneCompany();
+      await allowAssistants(first);
+      if (kept !== 'nothing') {
+        await keptFor(claims.sub, kept === 'for its own' ? first : null);
+      }
+      const ways = [claims, { ...claims, ...SILENT }, { ...claims, saml_idp: 'google' }];
+      for (const way of [...ways, { ...claims, saml_idp: 'nobody-knows' }]) {
+        expect(await seen(way)).toBe(first);
+      }
+      expect((await by(claims)).organisationId).toBe(first);
+      expect((await by(claims, {})).organisationId).toBe(first);
+    }
+  });
+
+  it('an account kept without a company still opens the LMS asked for', async () => {
+    const { claims, first, second } = await twoCompanies();
+    await keptFor(claims.sub, null);
+    expect(await seen(claims, second)).toBe(second);
+    expect(await seen(claims, first)).toBe(first);
+  });
+
+  it('the sign-in server is not asked', async () => {
+    const { claims, first } = await twoCompanies();
+    await keptFor(claims.sub, first);
+    askedNobody.mockClear();
+    const token = { subject: claims.sub, emailVerified: true, serviceReported: true as const };
+    await loadPrincipal(t.db, token, undefined, { writes: false }, askedNobody);
+    await allowAssistants(first);
+    await by(claims);
+    expect(askedNobody).not.toHaveBeenCalled();
   });
 });
 
