@@ -73,10 +73,20 @@ describe('the analytics page', () => {
   it('says what a figure counts to a screen reader, and on the card when pointed at', async () => {
     show();
     const card = screen.getByText('Completion rate').closest('div');
-    expect(card?.textContent).toContain('60 of 122 enrollments');
+    expect(card?.textContent).toContain('60 of 122 current enrollments');
     expect(screen.queryByRole('tooltip')).toBeNull();
     await userEvent.hover(screen.getByText('Completion rate'));
-    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 enrollments');
+    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 current enrollments');
+  });
+
+  it('says once what the figures count, so that Enrolled and the total of the rate can differ', () => {
+    show();
+    expect(screen.getByText(/^Enrolled and Completed include/).textContent).toBe(
+      'Enrolled and Completed include enrollments removed since. Completion rate leaves out removed enrollments, deactivated people and unpublished courses.',
+    );
+    cleanup();
+    show({ figures: DOWN });
+    expect(screen.queryByText(/^Enrolled and Completed include/)).toBeNull();
   });
 
   it('leads to the whole list only when there is more than it shows', () => {

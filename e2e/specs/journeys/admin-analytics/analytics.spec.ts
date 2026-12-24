@@ -39,7 +39,11 @@ test('an admin reads the figures for a period and opens the learners of a course
   await signInAs('admin');
   await courses.open(REPORT_PATH);
   await expect(figure(page, 'Enrolled')).toContainText('on the 30 days before');
+  await expect(figure(page, 'Completion rate')).toContainText('current enrollments');
   await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
+  // One line of explanation, which a phone has no room for.
+  const whatCounts = courses.main.getByText(/^Enrolled and Completed include/);
+  await expect(whatCounts).toBeVisible({ visible: !isMobile });
 
   await test.step('it fits every size', () =>
     atEverySize(page, async () => {
@@ -135,7 +139,7 @@ test('an admin narrows the page to one team and takes its numbers along', async 
     const file = await saved;
     expect(file.suggestedFilename()).toMatch(/^learning-30-days-\d{4}-\d\d-\d\d\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
-    expect(text).toContain('"Last 30 days","Site reliability",');
+    expect(text).toContain('"Last 30 days, including enrollments removed since","Site reliability",');
     expect(text).toContain('"Now, by course",');
   });
 });

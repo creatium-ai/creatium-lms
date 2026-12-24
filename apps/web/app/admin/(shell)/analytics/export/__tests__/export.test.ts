@@ -53,9 +53,9 @@ describe('the exported file', () => {
     );
     expect(await linesOf(response)).toEqual([
       '"Counted","Name","Enrolled","Completed","Completion rate (%)"',
-      '"Last 30 days","All teams",3912,97,',
-      '"The 30 days before","All teams",3000,100,',
-      '"Now","All teams",122,60,49',
+      '"Last 30 days, including enrollments removed since","All teams",3912,97,',
+      '"The 30 days before, including enrollments removed since","All teams",3000,100,',
+      '"Now, without removed enrollments, deactivated people and unpublished courses","All teams",122,60,49',
       `"Now, by team at the top","'=HYPERLINK(""x"")",40,30,75`,
       '"Now, by course","Handling price objections",50,42,84',
       '"By day","24 hours to 2026-12-21 10:00 UTC",3900,90,',
