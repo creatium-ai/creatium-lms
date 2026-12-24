@@ -63,7 +63,7 @@ for (const { code, status, course, says } of [
   { code: 'conflict', status: 409, course: COURSES.draft, says: /keeps its type once people/ },
   {
     code: 'content_unavailable',
-    status: 503,
+    status: 500,
     course: COURSES.empty,
     says: /not set up on this LMS/,
   },

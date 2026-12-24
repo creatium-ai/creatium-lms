@@ -8,11 +8,13 @@
 | [Railway](#railway)                         | Trial stack from a dashboard template or in an existing project                        |
 | [CapRover](#caprover)                       | Trial stack from a one-click app                                                       |
 | [Coolify and Dokploy](#coolify-and-dokploy) | Trial stack from one file with ready images                                            |
+| [One container](#one-container)             | Trial on DigitalOcean App Platform, Heroku, Koyeb or Fly.io                            |
 | [Vercel](#vercel)                           | Web app only. Requires an existing backend                                             |
 
 **All one-click installs are for trials only.** For production, use infrastructure you control.
-Render, Railway, Coolify and Dokploy were each installed on a live account or server on 23 and
-24 December 2026, and the first admin signed in. CapRover has not been tested live yet.
+Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
+were each installed on a live account or server on 23 and 24 December 2026, and the first admin
+signed in. CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -160,7 +162,7 @@ storage may be full, and the API's log says `a file was not stored, check the fr
 Files stored before stay, and learners can still open them. Make room until more than 6 GB are
 free, wait a minute and try again. No restart is needed.
 
-The one-click platforms give the file store a disk of its own, 10 GB on Render. There it takes
+Render gives the file store a 10 GB disk of its own. There it takes
 files until that disk is full. A store on a completely full disk can fail to start again, with its
 files intact. Make the disk larger, then start it again.
 
@@ -175,24 +177,17 @@ Learner records are stored in the Render account that deploys it. For production
 infrastructure you control. On an existing install, redeploy `auth` from the updated
 Dockerfile to get the fix for CVE-2026-127227.
 
-1. [Open the Render deployment](https://render.com/deploy?repo=https://github.com/ProfJim-Inc/open-lms)
+1. [Open the Render deployment](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms)
    with access to the repository.
-2. Enter the first admin's real email address. It is the only thing Render asks for, as
-   `BOOTSTRAP_ADMIN_EMAIL`. An invalid address stops the API before `auth` can start.
-3. Deploy the Blueprint and wait until every service is live. The services take their public
-   addresses from each other, and Render generates the secrets.
-4. In the Render dashboard, open `auth` > **Environment** and copy `FIRST_ADMIN_PASSWORD`. It works
-   for the first sign-in only.
-5. Open `<web URL>/admin` and follow the [first sign-in](#first-sign-in) with the email address and
-   that password. Have an authenticator app ready on your phone.
-6. Remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL` from `auth`, and `BOOTSTRAP_ADMIN_EMAIL`
-   from `api`. They have done their work: `auth` makes this account once, and a restart does not
-   bring back one you deleted.
-7. [Check the installation](#check-the-installation), including the private `files` bucket.
+2. Deploy the Blueprint. Render asks for no values. The services take their public addresses from
+   each other, and Render generates the secrets.
+3. When every service is live, open the web URL and [create the admin account](#create-it-in-the-browser)
+   there. Do it right away: until then, anyone who finds the address can. Have an authenticator app
+   ready on your phone.
+4. [Check the installation](#check-the-installation), including the private `files` bucket.
 
-If you cannot sign in, look for `First admin account applied.` and `applied LMS_WEB_URL to lms-web`
-in the `auth` log. If the first line is missing, [create the account](#create-the-account) from a
-shell instead.
+If the page says the sign-in service did not answer, look for `LMS invite client applied.` in the
+`auth` log. If you cannot sign in, look for `applied LMS_WEB_URL to lms-web` there.
 
 **Inviting people works at once.** An invite makes the person's
 [sign-in account](#accounts-made-by-an-invite). Email is off until you add the
@@ -210,7 +205,9 @@ too for [forgotten passwords](#forgotten-passwords).
 Redeploy the three services. A later sync of the Blueprint keeps these values. It only sets
 `LMS_WEB_DEFAULT_URL`, which counts while `LMS_WEB_URL` is not set.
 
-**An install from the older Blueprint** keeps its own `OIDC_ISSUER`, which wins over the new
+**An install from an older Blueprint** may still have `BOOTSTRAP_ADMIN_EMAIL` and
+`FIRST_ADMIN_PASSWORD`. The page then stays off. Remove them once your admin has signed in. It also
+keeps its own `OIDC_ISSUER`, which wins over the new
 `KEYCLOAK_PUBLIC_URL`. Render does not ask for anything again.
 
 Schedule [backups](backup.md#take-a-backup) on the private network with PostgreSQL 17
@@ -218,10 +215,112 @@ clients and AWS CLI v2. The API image lacks `pg_dump`.
 Set `PGHOST` to the private `lms-db` host and `S3_ANONYMOUS=false` for signed access.
 The [nightly recovery test](../.github/workflows/backup.yml) uses a disposable stack.
 
+## One container
+
+**Trials only. Of these four platforms, only DigitalOcean has been tested live.** Check the
+cost of the app, database and storage first. Run one copy of the
+[image](../deploy/one-container/Dockerfile) and allow 2 GB of memory. PostgreSQL runs separately. The database user needs permission to
+create schemas and the `pg_trgm` extension. If it may not create schemas, set
+`DB_ONE_SCHEMA=true`, as the DigitalOcean template does. No Valkey service is needed.
+
+Use the PostgreSQL connection URL from your provider, including its `sslmode`. With
+`sslmode=require`, both clients require encryption. Use `verify-full` to check the server's
+certificate and name as well.
+
+The platform handles HTTPS. Send HTTP to `PORT` (default `8080`). Caddy answers `/health` as
+soon as it starts. Allow a few minutes for migrations, sign-in at `/auth` and the web app at
+`/`. `/up` answers 200 only once the web app is there, and DigitalOcean waits for it before it
+says the app is live. For a custom domain, set `PUBLIC_URL` to the exact HTTPS origin, such as
+`https://learn.example.org`, and redeploy. Set `LMS_NAME`, `LMS_LOGO` and `LMS_LOGO_ON_LIGHT`
+on the app to change the [name and logos](learner-themes.md#name-the-install).
+
+**Without a persistent disk at `/data`, uploaded files are lost on restart or redeploy.**
+PostgreSQL keeps the records. To use an outside bucket instead of SeaweedFS,
+set `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and, if needed,
+`AWS_REGION`. Use a private bucket just for this trial.
+
+Set `BOOTSTRAP_ADMIN_EMAIL` to an address you control. Unless generated for you, make
+`APP_SECRET` with `openssl rand -hex 32` in a private terminal and save it in a password manager.
+Keep it unchanged. It sets the passwords for Keycloak administration, invites and local storage.
+Keycloak takes its administrator password only at the first start, so after a change new invites
+fail, and there is no console here to repair it.
+Keep it and `DATABASE_URL` in the platform's secret settings.
+
+To email invites and enable [forgotten passwords](#forgotten-passwords), set the
+[SMTP settings](#email-invites) once on the app and redeploy. The API and Keycloak share them.
+Without mail, copy each invite link and pass it on yourself. The Keycloak admin console is disabled.
+
+### DigitalOcean App Platform
+
+[Deploy to DigitalOcean](https://cloud.digitalocean.com/apps/new?repo=https://github.com/creatium-ai/creatium-lms/tree/main).
+Enter `BOOTSTRAP_ADMIN_EMAIL` and select **Create App**. The
+[template](../.do/deploy.template.yaml) includes a development database and sets `PUBLIC_URL`
+from the app address. The install takes about ten minutes. DigitalOcean showed $32 a month for the
+app and database in December 2026.
+
+**Uploaded files are lost after every restart or new deploy,** because App Platform has no disk to
+keep them on. Courses, people and results stay. Use outside storage for uploads you want to keep.
+
+For the first sign-in, open the app's **Console** tab and run this. It prints the temporary
+password. The email is the `BOOTSTRAP_ADMIN_EMAIL` you entered.
+
+```bash
+node /app/start.mjs --first-admin-password
+```
+
+If the right-click menu and Ctrl+C don't copy from the Console, type the password by hand. You
+choose a new one right after signing in. SCORM and cmi5 packages stay off until
+`SCORM_CONTENT_ORIGIN` has [an address of its own](#scorm-and-cmi5-courses).
+
+You can leave `APP_SECRET` out for a short trial: the database's random password stands in. If that
+password changes, for example when you move to a managed database, new invites fail and saved AI
+provider keys have to be entered again. **If you may keep the install, set your own `APP_SECRET`
+before the first start.**
+
+### Heroku
+
+[Deploy to Heroku](https://www.heroku.com/deploy?template=https://github.com/creatium-ai/creatium-lms)
+and enter `BOOTSTRAP_ADMIN_EMAIL`. [app.json](../app.json) requests Postgres, generates
+`APP_SECRET` and `FIRST_ADMIN_PASSWORD`, and starts with zero web dynos. Under **Settings →
+Config Vars**, set `PUBLIC_URL` to the app's full HTTPS address and copy `FIRST_ADMIN_PASSWORD`.
+Scale **web** to one dyno. Use outside storage to keep uploads.
+
+### Koyeb
+
+[Deploy to Koyeb](https://app.koyeb.com/deploy?type=git&name=open-lms&repository=github.com/creatium-ai/creatium-lms&branch=main&builder=dockerfile&dockerfile=deploy/one-container/Dockerfile&instance_type=medium&ports=8080%3Bhttp%3B%2F&env%5BDATABASE_URL%5D=&env%5BBOOTSTRAP_ADMIN_EMAIL%5D=&env%5BAPP_SECRET%5D=).
+Set `BOOTSTRAP_ADMIN_EMAIL`, `APP_SECRET` and your PostgreSQL `DATABASE_URL` on the service.
+The image uses `KOYEB_PUBLIC_DOMAIN` for its address. Mount a disk at `/data` or use outside
+storage to keep uploads.
+
+### Fly.io
+
+Run `fly apps create <app>` with a unique name. Supply `DATABASE_URL`, `BOOTSTRAP_ADMIN_EMAIL`
+and `APP_SECRET` as `KEY=value` lines on standard input to `fly secrets import --stage -a <app>`.
+Run `fly deploy -a <app> --ha=false` from the repository root. [fly.toml](../fly.toml) requests
+a 10 GB volume at `/data`. The default address is `https://<app>.fly.dev`.
+
+### First sign-in on all four platforms
+
+Use `FIRST_ADMIN_PASSWORD` if set. On DigitalOcean, use the command above. Otherwise
+run this in a private Bash terminal with Node 26 from the repository root. Paste `APP_SECRET` at the prompt. Only the temporary password is shown.
+
+```bash
+set +x
+read -rs -p 'APP_SECRET: ' APP_SECRET
+printf '\n'
+APP_SECRET="$APP_SECRET" node deploy/one-container/start.mjs --first-admin-password
+unset APP_SECRET
+```
+
+Wait for `First admin account applied.` in the log. Open `/admin` and follow
+[the first sign-in](#first-sign-in) through the IT admin check. Then set
+`BOOTSTRAP_ADMIN_EMAIL=off`, remove `FIRST_ADMIN_PASSWORD` if set and restart. Inviting someone
+also creates their sign-in account.
+
 ## Railway
 
 Follow the [Railway recipe](../deploy/one-click/railway.md) once to create a template in
-the dashboard. To deploy a trial from its link, enter only `BOOTSTRAP_ADMIN_EMAIL`.
+the dashboard. Whoever deploys a trial from its link has nothing to fill in.
 
 **In an existing project**, use the recipe's images, network settings, volumes and variable
 blocks. Keep existing credentials, data paths and private database and Redis URLs. Before
@@ -230,10 +329,9 @@ pasting, replace each `${{secret(32)}}` with the existing value or a fresh resul
 reaches both ends. Adjust service names to match your project. If you set `OIDC_ISSUER`
 on an older install, it still takes precedence over `KEYCLOAK_PUBLIC_URL`.
 
-If the project already has an admin, leave out `BOOTSTRAP_ADMIN_EMAIL` and `FIRST_ADMIN_PASSWORD`.
-Otherwise, enter the first admin's email on `api`. Start the data services and `files`,
-then `api`, then `auth` and `web`. For a new admin, follow the recipe's
-[first sign-in steps](../deploy/one-click/railway.md#deploy-a-trial).
+Start the data services and `files`, then `api`, then `auth` and `web`. If the project has no admin
+yet, [create the account in the browser](#create-it-in-the-browser). With an admin,
+`FIRST_ADMIN_PAGE` does nothing.
 
 The recipe uses the public domain of `api` for [SCORM and cmi5 courses](#scorm-and-cmi5-courses).
 To email invites, add the [SMTP settings](#email-invites) to `api` after deployment.
@@ -337,7 +435,7 @@ on the web project. Register its public URL on `lms-web` before you
 2. Check the bucket. The API creates it at startup if it is missing. On the Compose host,
    run `curl -fsS http://127.0.0.1:8333/lms`.
    For signed access, follow the [private storage steps](#private-storage).
-3. Open `<web URL>/admin` in a signed-out browser. You should see **Sign in**.
+3. Open `<web URL>/admin` in a signed-out browser. You should see **Work email** and **Continue**.
    On upgrades, sign back in and verify your admin role in the **Account** menu.
 
 ### Private storage
@@ -369,6 +467,24 @@ Self-registration is off. The Keycloak `master` administrator manages sign-in. I
 Use the full Keycloak and web URLs, including the scheme. On local Compose these are
 `http://localhost:8080` and `http://localhost:3000`.
 
+### Create it in the browser
+
+Set `FIRST_ADMIN_PAGE=true` on the API and leave `BOOTSTRAP_ADMIN_EMAIL` empty. The Render and
+Railway installs do. Whoever opens the web address first then gets **Create your admin account** in
+place of sign-in. They choose their own password and go on to setup, so there is nothing to read
+from a log or to remove afterwards.
+
+**Anyone who can reach the address can be first,** so open it as soon as the install is live. The
+page is there only while all of this is true:
+
+- Nobody has been added to the LMS, and setup was never finished.
+- The account it made has no password yet.
+- The API started less than four hours ago. To open the page again, restart the API.
+
+It needs [accounts made by an invite](#accounts-made-by-an-invite), which the one-click installs turn
+on. The address typed counts as verified, as with every way here to create the first admin. If someone
+else got in first, delete the install and deploy it again.
+
 ### Create the account
 
 Only do this for an address you know belongs to the first admin. The command marks it as verified.
@@ -376,8 +492,7 @@ Only do this for an address you know belongs to the first admin. The command mar
 - **Compose:** run `bash scripts/first-admin.sh` from the repository root on the Docker host. It uses
   the address the running API has.
 
-- **[Render](#render), [Railway](#railway), [CapRover](#caprover) and
-  [Coolify and Dokploy](#coolify-and-dokploy)** make the account at the first start. Each section
+- **[CapRover](#caprover) and [Coolify and Dokploy](#coolify-and-dokploy)** make the account at the first start. Each section
   says where to read its password. If that fails, run the command below in a shell of the `auth`
   service, with the address the API has.
 
@@ -411,12 +526,13 @@ With [the one-time code off](#turn-it-off-for-admins), skip the QR code and step
    the API's `GET /me` response). If missing, keep the settings and check
    [two-step sign-in](#two-step-sign-in-for-admins).
 6. Only after that check, remove the first admin settings.
-   - On Render, Railway and CapRover, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
+   - On CapRover, and on a Render or Railway install that has them, remove `FIRST_ADMIN_PASSWORD` and `BOOTSTRAP_ADMIN_EMAIL`
      from `auth` and redeploy it. Then remove `BOOTSTRAP_ADMIN_EMAIL` from `api` and redeploy it.
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear
      `SERVICE_PASSWORD_FIRSTADMIN` and `BOOTSTRAP_ADMIN_EMAIL` in the project and redeploy.
    - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](../README.md#run-it-on-one-server-development-setup).
+   - For one container, [turn off the first login](#first-sign-in-on-all-four-platforms).
    - For Helm, [update the Secret and restart the API](../deploy/helm/README.md#remove-the-bootstrap-email).
 7. [Replace the temporary Keycloak administrator](#replace-the-temporary-administrator)
    if you used one.
@@ -589,9 +705,9 @@ Use this for your own Keycloak, or when the command does not fit.
 
 1. Sign in at `<Keycloak URL>/admin` as an administrator.
    - On Compose, use `admin` and `KEYCLOAK_ADMIN_PASSWORD`.
-   - On one-click installs, first set `KC_ADMIN_CONSOLE=on` on `auth`. On Coolify and Dokploy,
-     add it to the `auth` environment in the Compose file. Redeploy and use `admin` and
-     `KC_BOOTSTRAP_ADMIN_PASSWORD`.
+   - On one-click installs with a separate `auth` service, set `KC_ADMIN_CONSOLE=on` on `auth`.
+     On Coolify and Dokploy, add it to the `auth` environment in the Compose file. Redeploy and
+     use `admin` and `KC_BOOTSTRAP_ADMIN_PASSWORD`.
 2. Select the `lms` realm.
 3. Under **Users → Add user**, enter the person's first and last names. Use the exact
    `BOOTSTRAP_ADMIN_EMAIL` as both username and email.
@@ -645,8 +761,9 @@ The web server keeps tokens in HTTP-only cookies and renews them during use.
 | `OIDC_INTERNAL_ISSUER` | Optional private realm URL for token requests, for example `http://keycloak:8080/realms/lms` on Compose |
 
 Use HTTPS outside localhost. Allow 8 KB of headers in both directions at the proxy.
-If sign-in is unavailable, check the web log for a missing setting. The `/auth/sign-in`
-route accepts `returnTo` (a local path), `email` and `provider` (a school's alias).
+If sign-in is unavailable, check the web log for a missing setting. A GET to `/auth/sign-in`
+accepts `returnTo` (a local path) and `provider` (a school's alias). To prefill the email address,
+send `email` and `returnTo` in a same-origin POST form so the address stays out of the URL.
 
 Two limits to know:
 
@@ -691,6 +808,10 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
 `/start`. Existing startup checks for malformed or incomplete mail settings still apply.
+
+**Create the install's own admin first**, and turn sign-up on after that person has signed in.
+A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
+your admin.
 
 Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
 Requesting a new code ends the old one. An address already in use gets a sign-in link
@@ -1000,6 +1121,7 @@ and sending an invite again answer that the web address is not set, and at start
 | Coolify, Dokploy          | The project's environment variables. The one-click file passes them to `api` and `auth`               |
 | Helm                      | `config`, and the password in the API Secret. See [the chart](../deploy/helm/README.md#email-invites) |
 | Render, Railway, CapRover | The environment of `api`. For [forgotten passwords](#forgotten-passwords), set them on `auth` too     |
+| One container             | The app's environment. The API and Keycloak share these settings. Keep `SMTP_PASSWORD` in a secret    |
 
 ### Encryption
 
@@ -1094,7 +1216,7 @@ one click away. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
-   `KEYCLOAK_IMAGE=ghcr.io/profjim-inc/open-lms-keycloak:main`, because this needs a small add-on that
+   `KEYCLOAK_IMAGE=ghcr.io/creatium-ai/open-lms-keycloak:main`, because this needs a small add-on that
    Keycloak's own image does not have. Render and Railway use our image already.
 3. Restart Keycloak. The sign-in page then says **Send code** within a minute.
 
@@ -1124,10 +1246,11 @@ restart Keycloak. [Company sign-up passes](#let-a-company-sign-itself-up) still 
 
 ## Forgotten passwords
 
-With a mail server set, the sign-in page has a **Forgot password?** link. The person enters their
+With a mail server set, Keycloak's password page has a **Forgot password?** link. The person enters their
 email address, opens the link in the email and creates a new password. Keycloak does all of this,
 so the mail settings go on Keycloak too. Without them there is no such link, and an administrator
-resets passwords in the [Keycloak console](#create-the-account-by-hand).
+can reset passwords in the [Keycloak console](#create-the-account-by-hand) where available.
+The [one-container trial](#one-container) has no admin console.
 
 ### Turn it on
 
@@ -1140,6 +1263,7 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
 | Coolify, Dokploy          | The project's environment variables. The [one-click file](../deploy/one-click/docker-compose.yml) passes them to `api` and `auth` |
 | Helm                      | Your own Keycloak: the chart does not run it. See [the chart's guide](../deploy/helm/README.md#forgotten-passwords)               |
 | Render, Railway, CapRover | The environment of `auth` as well as `api`. Add `SMTP_PASSWORD` as a secret value                                                 |
+| One container             | Set the mail settings once on the app for both the API and Keycloak, then redeploy                                                |
 
 1. Restart Keycloak with the new settings. On Compose, run the
    [start command](../README.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
@@ -1147,7 +1271,7 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
    Wait for `LMS password reset turned on.` in the Keycloak log. Keycloak adds the steps one by
    one. The first start takes a minute or more, longer on a small server. People can sign in
    meanwhile. Later starts take seconds.
-2. Open the sign-in page, select **Forgot password?** and enter your own address.
+2. On Keycloak's password page, select **Forgot password?** and enter your own address.
 3. Open the link in the email and create a new password.
 
 A setting that does not fit is named in the log, without its value, and nothing changes. The
@@ -1175,6 +1299,7 @@ password here only after they open the link.
 Keycloak sends one account at most one such email every 30 seconds, and says nothing when it skips
 one. It does not limit how many different addresses one visitor enters. If your sign-in page is open
 to the internet, limit requests to `/realms/lms/login-actions/reset-credentials` at your proxy.
+For one container, the public path is `/auth/realms/lms/login-actions/reset-credentials`.
 
 | Person                                                   | What happens                                                |
 | -------------------------------------------------------- | ----------------------------------------------------------- |
@@ -1234,8 +1359,8 @@ meantime, restart Keycloak after that.
 
 Taking the mail settings away from Keycloak and restarting it turns the reset off as well. The log
 says `LMS password reset turned off.`, and it comes back with the settings. This way needs the
-Keycloak administrator. On Compose, Coolify and Dokploy, removing the shared settings also stops
-invite emails.
+Keycloak administrator. On Compose, Coolify, Dokploy and one-container installs, removing the
+shared settings also stops invite emails.
 
 Either way the link leaves the sign-in page, and links already sent stop working. The password rule
 stays.

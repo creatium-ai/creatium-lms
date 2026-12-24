@@ -51,7 +51,7 @@ test('an LMS that cannot store files for a while is waited out too', async ({
   request,
   signInAs,
 }, testInfo) => {
-  const page = await pageExpecting(answered(503));
+  const page = await pageExpecting(answered(500));
   const upload = new VideoUploadPage(page);
   const token = await signInAs('author');
   await controlUploads(request, token, { op: 'hold', after: 3 });

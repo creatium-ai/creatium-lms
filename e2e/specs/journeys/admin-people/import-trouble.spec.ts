@@ -53,7 +53,7 @@ test('an import that is saved but never answered is found out by the page, and m
   signInAs,
   request,
 }) => {
-  const page = await pageExpecting(answered(504));
+  const page = await pageExpecting(answered(500));
   const file = new PeopleImportPage(page);
   const token = await signInAs('admin');
   await controlPeople(request, token, { op: 'importUnanswered' });

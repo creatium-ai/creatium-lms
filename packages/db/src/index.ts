@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { sql } from 'drizzle-orm';
+import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import * as schema from './schema.js';
@@ -64,6 +65,34 @@ export const migrationsFolder = fileURLToPath(new URL('../migrations', import.me
 /** Applies every migration that has not run yet. Safe to call on each start. */
 export async function runMigrations(db: Db): Promise<void> {
   await migrate(db, { migrationsFolder });
+}
+
+/**
+ * The same, for a database that allows no schema besides `public`. Drizzle's own function always
+ * runs CREATE SCHEMA, which Postgres then refuses even for a schema that exists.
+ */
+export async function runMigrationsInPublic(db: Db): Promise<void> {
+  const history = sql`public.__drizzle_migrations`;
+  await db.execute(
+    sql`create table if not exists ${history} (id serial primary key, hash text not null, created_at bigint)`,
+  );
+  const last = await db.execute<{ created_at: string }>(
+    sql`select created_at from ${history} order by created_at desc limit 1`,
+  );
+  const lastRun = Number(last.rows[0]?.created_at ?? 0);
+  await db.transaction(async (tx) => {
+    for (const migration of readMigrationFiles({ migrationsFolder })) {
+      if (migration.folderMillis <= lastRun) {
+        continue;
+      }
+      for (const statement of migration.sql) {
+        await tx.execute(sql.raw(statement));
+      }
+      await tx.execute(
+        sql`insert into ${history} (hash, created_at) values (${migration.hash}, ${migration.folderMillis})`,
+      );
+    }
+  });
 }
 
 /** Creates each schema if missing, e.g. one for Keycloak in the same database. */
