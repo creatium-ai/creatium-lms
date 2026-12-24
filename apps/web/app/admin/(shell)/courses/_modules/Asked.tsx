@@ -93,45 +93,52 @@ function AboutItem(props: ItemProps): JSX.Element {
   }
 }
 
+type ModuleProps = AskedProps & { module: DraftModule };
+
+function AboutModule({ draft, editor, packages, module }: ModuleProps): JSX.Element {
+  const { asking, close, back } = editor;
+  switch (asking?.kind) {
+    case 'write':
+      return <WritePage {...{ draft, editor, module }} itemKey={asking.key} />;
+    case 'add':
+      return (
+        <ItemDialog
+          {...{ draft, module, packages }}
+          item={null}
+          onSave={editor.addItem}
+          onInto={editor.addInto}
+          onUploaded={editor.uploaded}
+          onWrite={() => editor.write(module.key)}
+          onClose={close}
+          returnFocus={back}
+        />
+      );
+    default:
+      return (
+        <ConfirmDialog
+          open
+          tone="danger"
+          title={C.removeModuleTitle(module.title)}
+          message={C.removeModule(module.items.length)}
+          confirmLabel={C.remove}
+          onClose={close}
+          onConfirm={() => editor.removeModule(module)}
+        />
+      );
+  }
+}
+
 /** The dialog that is open over the list, if one is. */
 export function Asked(props: AskedProps): JSX.Element | null {
-  const { draft, editor, packages } = props;
-  const { asking, close, back } = editor;
+  const { draft, editor } = props;
+  const { asking } = editor;
   if (asking === null) {
     return null;
   }
-  if (asking.kind === 'write') {
-    const module = draft.find(({ key }) => key === asking.moduleKey);
-    return module ? <WritePage {...{ draft, editor, module }} itemKey={asking.key} /> : null;
-  }
-  if (asking.kind === 'add' || asking.kind === 'remove_module') {
-    const key = asking.kind === 'add' ? asking.moduleKey : asking.key;
-    const module = draft.find((one) => one.key === key);
-    if (!module) {
-      return null;
-    }
-    return asking.kind === 'add' ? (
-      <ItemDialog
-        {...{ draft, module, packages }}
-        item={null}
-        onSave={editor.addItem}
-        onInto={editor.addInto}
-        onUploaded={editor.uploaded}
-        onWrite={() => editor.write(module.key)}
-        onClose={close}
-        returnFocus={back}
-      />
-    ) : (
-      <ConfirmDialog
-        open
-        tone="danger"
-        title={C.removeModuleTitle(module.title)}
-        message={C.removeModule(module.items.length)}
-        confirmLabel={C.remove}
-        onClose={close}
-        onConfirm={() => editor.removeModule(module)}
-      />
-    );
+  if (asking.kind === 'write' || asking.kind === 'add' || asking.kind === 'remove_module') {
+    const key = asking.kind === 'remove_module' ? asking.key : asking.moduleKey;
+    const about = draft.find((one) => one.key === key);
+    return about ? <AboutModule {...props} module={about} /> : null;
   }
   const item = itemAt(draft, asking.key);
   const module = draft.find(({ key }) => key === placeOf(draft, asking.key)?.moduleKey);

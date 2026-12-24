@@ -24,7 +24,7 @@ import {
 } from './library-state';
 import { LibraryGrid } from './LibraryGrid';
 import { LibraryToolbar } from './LibraryToolbar';
-import type { LibraryCard, LibraryView } from './load';
+import type { LibraryView } from './load';
 import * as S from './styles';
 
 type Items = Extract<LibraryView, { kind: 'rows' }>;

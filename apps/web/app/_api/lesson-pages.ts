@@ -1,11 +1,11 @@
 import 'server-only';
 import {
-  AddPageBody,
+  type AddPageBody,
   BrandPicture,
   LessonPage,
   LessonPicture,
   SavedPage,
-  SavePageBody,
+  type SavePageBody,
   type ItemPictureParams,
   type PictureBody,
 } from '@open-lms/contracts';

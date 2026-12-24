@@ -41,9 +41,8 @@ export interface AddressPanelProps {
   onClose: () => void;
 }
 
-/** Asks for one address, under the toolbar, with the page still in sight. */
-export function AddressPanel({ editor, panel, onClose }: AddressPanelProps): JSX.Element {
-  const errorId = useId();
+/** What is typed in the panel, and what its buttons do with it. */
+function useAddress({ editor, panel, onClose }: AddressPanelProps) {
   const kind = KINDS[panel];
   const isLinked = panel === 'link' && editor.isActive('link');
   const [typed, setTyped] = useState(isLinked ? String(editor.getAttributes('link').href) : '');
@@ -63,6 +62,14 @@ export function AddressPanel({ editor, panel, onClose }: AddressPanelProps): JSX
     editor.chain().focus().extendMarkRange('link').unsetLink().run();
     onClose();
   };
+  return { kind, isLinked, typed, setTyped, isBad, submit, unlink };
+}
+
+/** Asks for one address, under the toolbar, with the page still in sight. */
+export function AddressPanel(props: AddressPanelProps): JSX.Element {
+  const { onClose } = props;
+  const errorId = useId();
+  const { kind, isLinked, typed, setTyped, isBad, submit, unlink } = useAddress(props);
   return (
     <S.Panel
       noValidate

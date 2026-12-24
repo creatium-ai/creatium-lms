@@ -43,11 +43,9 @@ function useLeaveWarning(saver: Saver): void {
   }, [saver]);
 }
 
-/** The title and the words while they are written, and keeping them. */
-export function useWriting(options: WritingOptions) {
-  const [title, setTitle] = useState(options.title);
-  const [state, setState] = useState<SaveState>('quiet');
-  const { page, isCopy } = options;
+/** What is written now, and telling what holds the lesson of it, once for each change. */
+function useTelling(options: WritingOptions, title: string) {
+  const { page } = options;
   const now = useRef({ title, doc: page?.doc ?? EMPTY_DOC, pageId: page?.id ?? null, options });
   useEffect(() => {
     now.current = { ...now.current, title, options };
@@ -61,6 +59,15 @@ export function useWriting(options: WritingOptions) {
       latest.onWritten(written);
     }
   }, []);
+  return { now, tell };
+}
+
+/** The title and the words while they are written, and keeping them. */
+export function useWriting(options: WritingOptions) {
+  const [title, setTitle] = useState(options.title);
+  const [state, setState] = useState<SaveState>('quiet');
+  const { page, isCopy } = options;
+  const { now, tell } = useTelling(options, title);
   const [saver] = useState(
     () =>
       new Saver({
@@ -83,7 +90,7 @@ export function useWriting(options: WritingOptions) {
         saver.write(doc);
       }
     },
-    [saver],
+    [saver, now],
   );
   /** Keeps everything. False when something could not be: then the screen stays. */
   const finish = useCallback(async () => {
@@ -95,7 +102,7 @@ export function useWriting(options: WritingOptions) {
     const isKept = await saver.flush();
     tell();
     return isKept;
-  }, [saver, tell]);
+  }, [saver, now, tell]);
   return { title, setTitle, state, saver, write, finish, start: page?.doc ?? EMPTY_DOC };
 }
 

@@ -88,21 +88,32 @@ function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
     : [];
 }
 
+const headingOf = (node: EditorNode): PageBlock => ({
+  type: 'heading',
+  attrs: { level: node.attrs?.level === 3 ? 3 : 2 },
+  ...wordsOf(node),
+});
+
+/** A list or a quote. One with nothing in it is left out. */
+function groupOf(node: EditorNode): PageBlock[] {
+  if (!node.content?.length) {
+    return [];
+  }
+  return isList(node)
+    ? [listOf(node, MAX_LIST_DEPTH)]
+    : [{ type: 'blockquote', content: node.content.map(paragraphOf) }];
+}
+
 function blockOf(node: EditorNode): PageBlock[] {
   switch (node.type) {
     case 'paragraph':
       return [paragraphOf(node)];
     case 'heading':
-      return [
-        { type: 'heading', attrs: { level: node.attrs?.level === 3 ? 3 : 2 }, ...wordsOf(node) },
-      ];
+      return [headingOf(node)];
     case 'bulletList':
     case 'orderedList':
-      return node.content?.length ? [listOf(node, MAX_LIST_DEPTH)] : [];
     case 'blockquote':
-      return node.content?.length
-        ? [{ type: 'blockquote', content: node.content.map(paragraphOf) }]
-        : [];
+      return groupOf(node);
     case 'horizontalRule':
       return [{ type: 'horizontalRule' }];
     default:
