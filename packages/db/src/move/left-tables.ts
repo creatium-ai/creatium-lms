@@ -3,6 +3,7 @@ import { type LeftTable } from './types.js';
 
 const SEALED = "locked with this server's key, which the new server does not have";
 const OPENS = 'opens something here for a while, and nothing on the new server';
+const MADE_AGAIN = 'made again';
 
 export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.aiProviderKeys, is: 'stays', why: SEALED },
@@ -24,7 +25,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
     is: 'stays',
     why: 'a directory is connected again, with a new token',
   },
-  { table: schema.orgUnitAncestors, is: 'made again', why: 'the database works it out from units' },
-  { table: schema.orgUnitTreeVersions, is: 'made again', why: 'counts changes made on one server' },
-  { table: schema.enrolmentRuleVersions, is: 'made again', why: 'counts changes on one server' },
+  { table: schema.orgUnitAncestors, is: MADE_AGAIN, why: 'the database works it out from units' },
+  { table: schema.orgUnitTreeVersions, is: MADE_AGAIN, why: 'counts changes made on one server' },
+  { table: schema.enrolmentRuleVersions, is: MADE_AGAIN, why: 'counts changes on one server' },
 ];
