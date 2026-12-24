@@ -15,7 +15,13 @@ vi.mock('next/navigation', () => ({
 }));
 
 vi.mock('../../_cover/defaults', () => ({
-  DEFAULT_PICTURES: ['/one.webp', '/two.webp', '/three.webp', '/four.webp', '/five.webp'],
+  DEFAULT_PICTURES: [
+    { name: 'two-people-plans', src: '/one.webp', shows: 'Photo one' },
+    { name: 'desk-forest', src: '/two.webp', shows: 'Photo two' },
+    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
+    { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
+    { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
+  ],
 }));
 
 const OWN_PICTURE = 'https://images.example.org/price.webp';
@@ -34,6 +40,8 @@ const PRICE: CourseCard = {
   state: 'published',
   changed: '2 Nov 2026',
   thumbnailUrl: OWN_PICTURE,
+  coverPhoto: null,
+  coverVersion: null,
 };
 const OLD: CourseCard = {
   ...PRICE,

@@ -1,6 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { TextArea } from '@open-lms/maker-ui';
 import { Card, PageStack } from '../../../_ui/parts';
 
 /** A form is easier to read narrow, so it sits in the middle of a wide page. */
@@ -20,6 +21,9 @@ export const Form = styled('form')(({ theme }) => ({
   // A dialog has room around its body already.
   '&[data-in-dialog]': { padding: 0 },
 }));
+
+/** As tall as its rows, so the whole form fits a laptop's screen. It can be dragged taller. */
+export const Lines = styled(TextArea)({ '& textarea': { minHeight: 0 } });
 
 export const Length = styled('fieldset')(({ theme }) => ({
   display: 'grid',

@@ -11,6 +11,8 @@ const row = (id: string, learners: number) => ({
   id,
   title: 'Any',
   published: false,
+  coverPhoto: null,
+  coverVersion: null,
   learners,
   completed: 1,
 });

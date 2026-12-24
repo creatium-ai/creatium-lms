@@ -88,6 +88,27 @@ export class CoursesPage {
     return this.main.getByRole('group', { name: 'Course details' });
   }
 
+  /** The pictures a course can be given. */
+  get covers(): Locator {
+    return this.main.getByRole('group', { name: 'Cover picture' });
+  }
+
+  /** The address of the first picture in a part of the page, once it is drawn. */
+  async pictureIn(part: Locator): Promise<string> {
+    const picture = part.locator('img').first();
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
+    return (await picture.getAttribute('src')) ?? '';
+  }
+
+  /** Uploads a PNG as the picture of the course. */
+  async uploadCover(buffer: Buffer): Promise<void> {
+    const chooser = this.page.waitForEvent('filechooser');
+    await this.button(/^(Upload your own|Change)$/).click();
+    await (await chooser).setFiles({ name: 'cover.png', mimeType: 'image/png', buffer });
+  }
+
   heading(name: string): Locator {
     return this.main.getByRole('heading', { level: 1, name, exact: true });
   }

@@ -7,9 +7,11 @@ import type { JSX, ReactNode, RefObject } from 'react';
 import * as F from './frame-styles';
 import { NEW_COPY as C } from './new-copy';
 import type { KeptCourseState } from './useKeptCourse';
+import type { NewCourseState } from './useNewCourse';
 
 interface RestoredNoticeProps {
-  course: Pick<KeptCourseState, 'restored' | 'sent' | 'courseId' | 'startAgain'>;
+  course: Pick<KeptCourseState, 'restored' | 'sent' | 'courseId' | 'startAgain'> &
+    Pick<NewCourseState, 'isPictureLost'>;
   /** The step's heading: focus goes there when the button it was on is gone. */
   heading: RefObject<HTMLElement | null>;
   /** While the course is being saved, what was sent stays as it is. */
@@ -44,6 +46,7 @@ function RestoredNotice(props: RestoredNoticeProps): JSX.Element | null {
       ) : (
         C.restored
       )}
+      {course.isPictureLost ? ` ${C.pictureLost}` : null}
     </Notice>
   );
 }

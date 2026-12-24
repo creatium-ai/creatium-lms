@@ -37,6 +37,7 @@ const TYPED: KeptCourse = {
     ...EMPTY_FORM,
     title: 'Price talk',
     description: 'How to talk about price.',
+    objectives: 'Ask first\nListen',
     category: 'Sales',
     url: 'https://media.example.org/price-talk.mp4',
     kind: 'video',

@@ -28,6 +28,13 @@ export const Outline = styled('div')(({ theme }) => ({
     gridTemplateRows: 'auto',
     gridTemplateAreas: '"title" "modules"',
   },
+  '&[data-alone][data-learned]': {
+    gridTemplateAreas: '"title" "modules" "learned"',
+    [theme.breakpoints.up('md')]: {
+      gridTemplateColumns: 'minmax(0, 1fr) clamp(260px, 30%, 320px)',
+      gridTemplateAreas: '"title ." "modules learned"',
+    },
+  },
 }));
 
 export const Title = styled('h2')(({ theme }) => ({

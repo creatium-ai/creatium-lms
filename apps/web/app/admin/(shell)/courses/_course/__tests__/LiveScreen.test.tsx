@@ -8,7 +8,13 @@ import { toCard } from '../model';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../../_cover/defaults', () => ({
-  DEFAULT_PICTURES: ['/one.webp', '/two.webp', '/three.webp', '/four.webp', '/five.webp'],
+  DEFAULT_PICTURES: [
+    { name: 'two-people-plans', src: '/one.webp', shows: 'Photo one' },
+    { name: 'desk-forest', src: '/two.webp', shows: 'Photo two' },
+    { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
+    { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
+    { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
+  ],
 }));
 
 const OWN_PICTURE = 'https://images.example.org/price.webp';

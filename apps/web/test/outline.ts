@@ -47,6 +47,9 @@ export function outline(over: Partial<MyOutline> = {}): MyOutline {
   return {
     courseId: COURSE_ID,
     title: 'Sales onboarding',
+    objectives: [],
+    coverPhoto: null,
+    coverVersion: null,
     state: 'in_progress',
     completedAt: null,
     dueAt: null,

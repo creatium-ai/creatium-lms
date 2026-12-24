@@ -44,8 +44,8 @@ async function placeOf({ id }: Saved, how: Finishing): Promise<string> {
   return result.kind === 'done' ? publishedPath(id) : `${publishPath(id)}?kept=1`;
 }
 
-const isAboutDetails = ({ title, description, category }: FieldErrors): boolean =>
-  Boolean(title ?? description ?? category);
+const isAboutDetails = ({ title, description, objectives, category }: FieldErrors): boolean =>
+  Boolean(title ?? description ?? objectives ?? category);
 
 const problemOf = (end: Exclude<CourseEnd, Saved>): SaveProblem => {
   if (end.kind === 'merged') {
@@ -77,7 +77,9 @@ function useSaving(course: NewCourseState) {
     setSaving(how);
     setFailed(null);
     const hasContent = how === 'package' || isChanged(course.edit) || course.edit.sent.length > 0;
-    const end = await saveCourse(course, hasContent);
+    // Before a package only the draft is needed: the picture goes with the last save.
+    const picture = how === 'package' ? null : course.picture;
+    const end = await saveCourse({ ...course, picture }, hasContent);
     if (end.kind === 'saved') {
       return { ok: true, end };
     }

@@ -3,6 +3,7 @@
 import { useId, type JSX, type ReactNode } from 'react';
 import { Curriculum, type CurriculumProps } from './Curriculum';
 import { DetailsCard, type DetailsCardProps } from './DetailsCard';
+import { Objectives } from './Objectives';
 import { TitleRow } from './module-styles';
 import * as S from './outline-styles';
 
@@ -19,14 +20,16 @@ export interface CourseOutlineProps extends DetailsCardProps, Pick<CurriculumPro
  */
 export function CourseOutline(props: CourseOutlineProps): JSX.Element {
   const id = useId();
+  const { alone, objectives = [] } = props;
   return (
-    <S.Outline data-alone={props.alone || undefined}>
-      {props.alone ? null : <DetailsCard {...props} />}
+    <S.Outline data-alone={alone || undefined} data-learned={objectives.length > 0 || undefined}>
+      {alone ? null : <DetailsCard {...props} />}
       <TitleRow>
         <S.Title id={id}>Curriculum</S.Title>
         {props.editContent}
       </TitleRow>
       <Curriculum modules={props.modules} labelledBy={id} problem={props.problem} />
+      {alone ? <Objectives objectives={objectives} /> : null}
     </S.Outline>
   );
 }

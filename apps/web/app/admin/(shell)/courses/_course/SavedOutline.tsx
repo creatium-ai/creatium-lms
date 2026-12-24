@@ -50,8 +50,9 @@ export function SavedOutline(props: SavedOutlineProps): JSX.Element {
       heading={heading}
       alone={alone}
       description={course.description}
+      objectives={course.objectives}
       category={course.category}
-      thumbnailUrl={course.thumbnailUrl}
+      cover={course}
       status={STATE_COPY[stateOf(course)].label}
       {...partsOf(course, content)}
       edit={edit}

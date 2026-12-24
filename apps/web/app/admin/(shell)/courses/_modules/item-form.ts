@@ -66,7 +66,7 @@ export function checkItem(values: FormValues, was: DraftItem | null, key: string
   const isFixed = was !== null && !hasAddress(was);
   const description = oneLine(values.description);
   const title = titleOf(values, isFixed);
-  const course = { ...values, title, description: '', category: '' };
+  const course = { ...values, title, description: '', objectives: '', category: '' };
   const checked = checkForm(course, { contentFixed: isFixed });
   const errors = errorsOf(checked, description);
   const content = checked.ok ? (typedIn(checked.body) ?? was?.content) : null;

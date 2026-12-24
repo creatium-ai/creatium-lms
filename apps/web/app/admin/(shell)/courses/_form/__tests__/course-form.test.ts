@@ -36,10 +36,10 @@ describe('a course of a type the form cannot make', () => {
     ['a roleplay', aRoleplay()],
     ['a type it does not know', anOtherCourse()],
   ])('sends no content for %s, so what it opens stays', (_name, course) => {
-    const { title, description, category } = course;
+    const { title, description, objectives, category } = course;
     expect(checkForm(valuesOf(course), rulesOf(course))).toEqual({
       ok: true,
-      body: { title, description, category, content: undefined },
+      body: { title, description, objectives, category, content: undefined },
     });
   });
 
@@ -70,6 +70,7 @@ describe('the course form as the API body', () => {
       body: {
         title: 'Handling price objections',
         description: null,
+        objectives: [],
         category: null,
         content: {
           kind: 'link',

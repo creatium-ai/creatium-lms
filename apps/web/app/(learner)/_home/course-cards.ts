@@ -34,6 +34,7 @@ export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
     .map(({ row, id }) => ({
       id,
       title: row.title,
+      cover: row.cover,
       state: row.state,
       percent: shownPercent(row),
       href: homeCoursePath(id),

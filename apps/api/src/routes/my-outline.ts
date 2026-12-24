@@ -24,6 +24,9 @@ export function registerMyOutline(api: Api, db: () => Database): void {
       return {
         courseId: course.course.id,
         title: course.course.title,
+        objectives: course.course.objectives,
+        coverPhoto: course.course.coverPhoto,
+        coverVersion: course.course.coverVersion,
         state: course.state,
         completedAt: isoOrNull(course.completedAt),
         dueAt: isoOrNull(course.dueAt),

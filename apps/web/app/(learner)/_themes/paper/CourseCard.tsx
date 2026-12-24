@@ -55,7 +55,7 @@ export function CourseCard(props: CourseCardProps): JSX.Element {
   const isActive = row !== null && row.key === active?.key;
   return (
     <li className={styles.card} data-course={row?.key} aria-current={isActive || undefined}>
-      <Cover title={title} />
+      <Cover title={title} picture={row?.cover} />
       {place ? <span className={styles.place}>{place}</span> : null}
       <div className={styles.text}>
         {href === null ? (

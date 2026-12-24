@@ -3,11 +3,14 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
+  BrandPicture,
   Course,
+  CourseCover,
   DueDate,
   Enrolment,
   EnrolmentRule,
   Permission,
+  PictureBody,
   Person,
   ReportCourse,
 } from '@open-lms/contracts';
@@ -60,6 +63,8 @@ export type CoursesControl =
   | { op: 'add_module'; id: string; title: string }
   | { op: 'file' };
 
+type CoursePicture = BrandPicture;
+
 interface State {
   courses: Course[];
   enrolments: Enrolled[];
@@ -67,6 +72,8 @@ interface State {
   /** See RuleBook. */
   byRule: Set<string>;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
+  /** The uploaded pictures, by course. */
+  pictures: Map<string, CoursePicture>;
   /** Every request served, as "METHOD path?query". */
   log: string[];
 }
@@ -134,6 +141,7 @@ function stateFor(token: string): State {
     rules: [],
     byRule: new Set(),
     failure: null,
+    pictures: new Map(),
     log: [],
   };
   states.set(token, fresh);
@@ -198,11 +206,44 @@ export const courseNow = (token: string, id: string): Course | undefined =>
 const isStarted = ({ state }: Call, { id }: Course): boolean =>
   state.enrolments.some((row) => row.courseId === id && row.attempt !== null);
 
+/** A chosen photo or address takes the place of any other picture, as in the real API. */
+function onePicture({ thumbnailUrl, coverPhoto }: Partial<Course>): Partial<Course> {
+  const none = { thumbnailUrl: null, coverPhoto: null, coverVersion: null };
+  if (coverPhoto) {
+    return { ...none, coverPhoto };
+  }
+  return thumbnailUrl ? { ...none, thumbnailUrl } : {};
+}
+
+export const coverOf = ({ coverPhoto, coverVersion }: Course): CourseCover => ({
+  coverPhoto,
+  coverVersion,
+});
+
+function readPicture({ state }: Call, { id, coverVersion }: Course): Answer {
+  const picture = state.pictures.get(id);
+  return picture && coverVersion !== null ? ok(picture) : failure('not_found');
+}
+
+function savePicture({ token, state, body }: Call, course: Course): Answer {
+  const { contentType, data } = body as unknown as PictureBody;
+  const version = randomUUID();
+  state.pictures.set(course.id, { version, contentType, data });
+  const cover = { thumbnailUrl: null, coverPhoto: null, coverVersion: version };
+  return ok(counted(token, Object.assign(course, cover)));
+}
+
 function change(call: Call, course: Course): Answer {
   const { body } = call;
   const content =
     body.content === undefined ? course.content : stored(body.content, course.content);
-  const next = { ...course, ...body, content, updatedAt: new Date().toISOString() };
+  const next = {
+    ...course,
+    ...body,
+    ...onePicture(body),
+    content,
+    updatedAt: new Date().toISOString(),
+  };
   const kindFixed = isStarted(call, course) && next.content?.kind !== course.content?.kind;
   if (kindFixed || (course.published && !canOpen(call.token, next))) {
     return failure('conflict');
@@ -280,10 +321,13 @@ function create({ state, body }: Call): Answer {
     id: randomUUID(),
     title: body.title ?? '',
     description: body.description ?? null,
+    objectives: body.objectives ?? [],
     category: body.category ?? null,
     published: false,
     content: stored(body.content),
     thumbnailUrl: body.thumbnailUrl ?? null,
+    coverPhoto: body.coverPhoto ?? null,
+    coverVersion: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -332,12 +376,23 @@ function coursesOf(call: Call, personId: string | undefined) {
       const course = call.state.courses.find(({ id }) => id === courseId);
       return course === undefined
         ? []
-        : [{ ...row, course: { id: course.id, title: course.title, published: course.published } }];
+        : [
+            {
+              ...row,
+              course: {
+                id: course.id,
+                title: course.title,
+                published: course.published,
+                ...coverOf(course),
+              },
+            },
+          ];
     });
 }
 
 /** A course as the report lists it: who is enrolled now, without deactivated people. */
-function reported({ token, state, query }: Call, { id, title, published }: Course): ReportCourse {
+function reported({ token, state, query }: Call, course: Course): ReportCourse {
+  const { id, title, published } = course;
   const people = peopleNow(token);
   const isGone = (userId: string) =>
     people.some((person) => person.id === userId && person.status === 'deactivated');
@@ -347,7 +402,7 @@ function reported({ token, state, query }: Call, { id, title, published }: Cours
   // Which people are in a unit is not kept here: one unit has every third of them.
   const here = query.has('unit') ? rows.filter((_, at) => at % 3 === 0) : rows;
   const completed = here.filter((row) => row.completedAt !== null).length;
-  return { id, title, published, learners: here.length, completed };
+  return { id, title, published, ...coverOf(course), learners: here.length, completed };
 }
 
 const ROUTES: readonly Route[] = [
@@ -374,6 +429,18 @@ const ROUTES: readonly Route[] = [
     pattern: at(ONE),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => change(call, course)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}\\/picture`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => readPicture(call, course)),
+  },
+  {
+    method: 'PUT',
+    pattern: at(`${ONE}\\/picture`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => savePicture(call, course)),
   },
   {
     method: 'GET',

@@ -23,12 +23,12 @@ interface CourseHeroProps {
 
 /** The top of a course's page: what it is, what is in it and what to do with it, beside its picture. */
 export function CourseHero({ course, content, children }: CourseHeroProps): JSX.Element {
-  const { title, description, category, thumbnailUrl } = course;
+  const { title, description, category } = course;
   const state = STATE_COPY[stateOf(course)];
   const facts = factsOf({ ...partsOf(course, content), status: '' });
   return (
     <S.Hero role="group" aria-label={DETAILS}>
-      <S.Picture src={useCoursePicture({ title, thumbnailUrl })} alt="" />
+      <S.Picture src={useCoursePicture(course)} alt="" />
       <S.About>
         <S.Tags>
           <Lozenge tone={state.tone}>{state.label}</Lozenge>

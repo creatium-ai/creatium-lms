@@ -1,6 +1,7 @@
 import { type AuditActor } from '../audit.js';
+import { type CoverRow } from '../courses/cover.js';
 
-export interface PathCourseRecord {
+export interface PathCourseRecord extends CoverRow {
   id: string;
   title: string;
   published: boolean;

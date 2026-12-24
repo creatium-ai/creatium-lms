@@ -3,18 +3,19 @@
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
-import { changeCourseAction } from '../_actions/actions';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import { coursePath } from '../_course/model';
+import { CoverPicker } from '../_cover/CoverPicker';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
-import { rulesToSave, type FormRules, type FormValues } from './course-form';
+import type { FormRules, FormValues } from './course-form';
 import { CourseFields } from './CourseFields';
 import * as S from './styles';
 import { SUBMIT_ID, useCourseForm } from './useCourseForm';
+import { useSavedCover, type SavedCourse } from './useSavedCover';
 
 export interface CourseFormProps {
-  course: { id: string; title: string };
+  course: SavedCourse;
   rules: FormRules;
   initial: FormValues;
   categories?: readonly string[];
@@ -42,14 +43,35 @@ export function Problem({ text }: { text: string | null }): JSX.Element {
   return <div role="alert">{text ? <Notice tone="warning">{text}</Notice> : null}</div>;
 }
 
+interface SavedCoverProps {
+  /** The name it has now: the default picture stays with it while another is typed. */
+  title: string;
+  cover: ReturnType<typeof useSavedCover>;
+  form: Pick<ReturnType<typeof useCourseForm>, 'values' | 'busy' | 'set'>;
+}
+
+function SavedCover({ title, cover, form }: SavedCoverProps): JSX.Element {
+  return (
+    <CoverPicker
+      wide
+      title={title}
+      photo={cover.photoOf(form.values)}
+      own={cover.own}
+      disabled={form.busy}
+      onPhoto={(coverPhoto) => form.set({ coverPhoto })}
+      onUpload={(picture) => {
+        cover.setUpload(picture);
+        form.set({ coverPhoto: '' });
+      }}
+    />
+  );
+}
+
 /** The form that changes a course. */
 export function CourseForm({ course, rules, initial, categories }: CourseFormProps): JSX.Element {
-  const form = useCourseForm({
-    initial,
-    rules,
-    save: (values) =>
-      changeCourseAction(course.id, { values, rules: rulesToSave(rules, initial, values) }),
-  });
+  const cover = useSavedCover(course, rules, initial);
+  const { save, hasUpload } = cover;
+  const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
   return (
     <S.Page>
       <FormHeader course={course} />
@@ -70,6 +92,7 @@ export function CourseForm({ course, rules, initial, categories }: CourseFormPro
             categories={categories}
             rules={rules}
           />
+          <SavedCover title={course.title} cover={cover} form={form} />
           <Problem text={form.problem ? failureText(form.problem, CONFLICTS.change) : null} />
           <S.Buttons>
             <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>

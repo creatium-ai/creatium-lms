@@ -1,11 +1,20 @@
 /** The fields of the course form, in the order they are shown. */
-export const FIELDS = ['title', 'description', 'category', 'url', 'length', 'percent'] as const;
+export const FIELDS = [
+  'title',
+  'description',
+  'objectives',
+  'category',
+  'url',
+  'length',
+  'percent',
+] as const;
 export type Field = (typeof FIELDS)[number];
 
 export const FIELD_ERRORS = {
   title: 'Give the course a name of up to 200 characters, on one line.',
   titleNeeded: 'Give the course a name.',
   description: 'Keep the description to 5,000 characters or fewer.',
+  objectives: 'There are more than 8 lines. Keep the 8 that matter most.',
   category: 'Keep the category to 60 characters or fewer, on one line.',
   url: 'Give a full address that starts with https:// or http://, without a name or password.',
   length: 'Give the length in whole minutes and seconds, up to 24 hours.',
@@ -13,10 +22,19 @@ export const FIELD_ERRORS = {
   percent: 'Give a whole number from 1 to 100.',
 } as const;
 
+/** Said about one line, counted as it is typed. */
+export const objectiveError = (line: number): string =>
+  `Line ${line} is too long. Keep each line to 160 characters or fewer.`;
+
 export const FORM_COPY = {
   title: 'Course name',
+  titleExample: 'Handling price objections',
   description: 'Description',
+  descriptionExample: 'What this course is about, in a sentence or two',
   descriptionHint: 'Optional. Learners see it before they open the course.',
+  objectives: 'What will people learn?',
+  objectivesExample: 'Answer a price objection calmly\nAgree on the next step',
+  objectivesHint: 'Optional. One per line, up to 8.',
   category: 'Category',
   categoryHint: 'Optional. A subject or a department, such as Sales.',
   newCategory: '+ New category',
