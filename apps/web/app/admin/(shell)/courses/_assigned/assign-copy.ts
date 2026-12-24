@@ -28,7 +28,7 @@ export const ASSIGN_COPY = {
   teamBelow: 'Team, with the teams below it',
   teamAlone: 'Team, without the teams below it',
   everyone: 'Everyone',
-  everyoneCaption: 'All people in your organisation',
+  everyoneCaption: 'All people in your organization',
   more: 'There are more than can be shown here.',
 } as const;
 

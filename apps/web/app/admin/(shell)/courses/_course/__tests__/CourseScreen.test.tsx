@@ -67,9 +67,9 @@ describe('one course', () => {
   it('shows an author the course but not who is enrolled', () => {
     show({ assigned: null, learners: null, abilities: AUTHOR });
     expect(button('Unpublish')).toBeTruthy();
-    expect(button('Enrol people')).toBeNull();
+    expect(button('Enroll people')).toBeNull();
     expect(screen.queryByText('Assigned to')).toBeNull();
-    expect(screen.getByText(/Admins enrol people/)).toBeTruthy();
+    expect(screen.getByText(/Admins enroll people/)).toBeTruthy();
   });
 
   it('is said to be missing when it was deleted between the two reads', () => {
@@ -93,7 +93,7 @@ describe('one course', () => {
 
   it('opens the enrol dialog when that is why the page was opened', () => {
     show({ mark: 'enrol' });
-    expect(screen.getByRole('dialog', { name: /Enrol people in/ })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: /Enroll people in/ })).toBeTruthy();
   });
 });
 

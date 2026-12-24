@@ -4,19 +4,11 @@ import { styled } from '@mui/material/styles';
 import { LineChartCard } from '@open-lms/maker-ui';
 import { Card, ShellLink } from '../../../_ui/parts';
 
-const WIDE = '@container page (min-width: 880px)';
+export const WIDE = '@container page (min-width: 880px)';
 const ROOMY = '@container page (min-width: 560px)';
-const FADED = { opacity: 0.55 };
-// Large on a phone too, yet a narrow one still fits six characters in a card.
-const FIGURE_SIZE = 'clamp(32px, 11cqi, 44px)';
-
-export const Eyebrow = styled('span')(({ theme }) => ({
-  ...theme.typography.eyebrow,
-  display: 'block',
-  // The tabs come right under it.
-  marginBottom: theme.maker.space.sm,
-  color: theme.maker.scale.gold['700'],
-}));
+// A card of bars may have half the page, so its rows ask how wide the card is.
+const ROOMY_CARD = '@container bars (min-width: 400px)';
+export const FADED = { opacity: 0.55 };
 
 /** The page under its heading. The parts inside ask how wide it is, not the window. */
 export const Page = styled('div')(({ theme }) => ({
@@ -27,81 +19,37 @@ export const Page = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
-/** The figures and the chart under them, as far apart as the page's own blocks. */
-export const Learning = styled('section')({ display: 'grid', gap: 'inherit', minWidth: 0 });
-
-export const Figures = styled('dl')(({ theme }) => ({
+/** The teams beside the courses where both fit; one of them alone has the whole row. */
+export const Parts = styled('div')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  gap: theme.maker.space.sm,
-  margin: 0,
-  '&[data-busy="true"]': FADED,
-  [ROOMY]: { gap: theme.maker.space.lg },
-  [WIDE]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
-}));
-
-export const FigureCard = styled(Card)(({ theme }) => {
-  const { scale, space, border, text } = theme.maker;
-  return {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: space.sm,
-    padding: space.md,
-    color: text.primary,
-    [ROOMY]: { padding: space.lg },
-    // The design leads with one dark card. It starts one teal darker than drawn, so the gold label
-    // has 4.5:1 in its lightest corner.
-    '&:first-of-type': {
-      borderColor: border.onDark,
-      backgroundImage: `linear-gradient(150deg, ${scale.teal['600']} 0%, ${scale.teal['800']} 50%, ${scale.teal['900']} 100%)`,
-      color: scale.paper['50'],
-      '& > dt': { color: scale.gold['300'] },
-      '& > dd': { color: 'inherit' },
-    },
-  };
-});
-
-export const Label = styled('dt')(({ theme }) => ({
-  ...theme.typography.eyebrow,
-  color: theme.maker.text.secondary,
-}));
-
-export const Value = styled('dd')(({ theme }) => ({
-  ...theme.typography.statValue,
-  margin: 0,
-  fontSize: FIGURE_SIZE,
-  lineHeight: 1.1,
-  fontVariantNumeric: 'tabular-nums',
-  // Maker's figure shrinks on a small screen; the design keeps it large.
-  [theme.breakpoints.down('md')]: { fontSize: FIGURE_SIZE },
-  [ROOMY]: { fontSize: 44 },
-}));
-
-export const Note = styled('dd')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: 0,
-  color: theme.maker.text.secondary,
-}));
-
-export const CoursesCard = styled(Card)(({ theme }) => ({
-  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 430px), 1fr))',
+  alignItems: 'start',
   gap: theme.maker.space.lg,
-  padding: theme.maker.space.md + theme.maker.space.xxs,
-  [ROOMY]: { padding: theme.maker.space.xl },
+  minWidth: 0,
+  '&:empty': { display: 'none' },
+}));
+
+export const BarsCard = styled(Card)(({ theme }) => ({
+  container: 'bars / inline-size',
+  display: 'grid',
+  gap: theme.maker.space.sm,
+  padding: '18px 20px',
+  [ROOMY]: { padding: '20px 24px' },
 }));
 
 export const CardHead = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'baseline',
+  alignItems: 'center',
   justifyContent: 'space-between',
   gap: theme.maker.space.xs,
+  minHeight: 44,
 }));
 
 export const CardTitle = styled('h2')(({ theme }) => ({
-  ...theme.typography.eyebrow,
+  ...theme.typography.sectionTitle,
   margin: 0,
-  color: theme.maker.scale.gold['700'],
+  color: theme.maker.scale.teal['700'],
 }));
 
 export const Small = styled('span')(({ theme }) => ({
@@ -114,7 +62,7 @@ export const Bars = styled('ul')(({ theme }) => ({
   margin: 0,
   padding: 0,
   display: 'grid',
-  gap: theme.maker.space.xs,
+  '& > li + li': { borderTop: `1px solid ${theme.maker.border.default}` },
   '&[aria-busy="true"]': FADED,
 }));
 
@@ -128,14 +76,14 @@ export const Bar = styled('li')(({ theme }) => ({
   rowGap: theme.maker.space.xs,
   minHeight: 56,
   paddingBlock: theme.maker.space.xs,
-  [ROOMY]: { gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 3fr) 48px' },
+  [ROOMY_CARD]: { gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr) 48px' },
 }));
 
 export const BarText = styled('div')({
   gridColumn: '1 / -1',
   display: 'grid',
   minWidth: 0,
-  [ROOMY]: { gridColumn: 'auto' },
+  [ROOMY_CARD]: { gridColumn: 'auto' },
 });
 
 export const BarLink = styled(ShellLink)(({ theme }) => ({
@@ -156,7 +104,7 @@ export const BarLink = styled(ShellLink)(({ theme }) => ({
 
 export const Track = styled('span')(({ theme }) => ({
   display: 'block',
-  height: 10,
+  height: 6,
   overflow: 'hidden',
   borderRadius: theme.maker.corner.pill,
   background: theme.maker.scale.paper['400'],
@@ -164,7 +112,7 @@ export const Track = styled('span')(({ theme }) => ({
     display: 'block',
     height: '100%',
     borderRadius: 'inherit',
-    background: theme.maker.scale.teal['300'],
+    background: theme.maker.scale.teal['600'],
   },
   '& > span[data-low="true"]': { background: theme.maker.scale.gold['400'] },
 }));
@@ -184,6 +132,6 @@ export const ActivityCard = styled(LineChartCard)(({ theme }) => ({
     background: 'transparent',
     backgroundImage: theme.maker.additive.card.surface,
   },
-  '& h3': { ...theme.typography.eyebrow, color: theme.maker.scale.gold['700'] },
+  '& h3': { ...theme.typography.sectionTitle, color: theme.maker.scale.teal['700'] },
   '&.is-busy': FADED,
 }));

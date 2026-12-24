@@ -3,7 +3,7 @@ import type { MakerIconName } from '@open-lms/maker-ui';
 import { MODULE_ENTRIES } from './extensions';
 
 /** A design-system glyph, or one of the few the admin area draws itself (see `_ui/AdminIcon`). */
-export type AdminOwnIconName = 'orgTree' | 'cog' | 'bars' | 'bookOpen' | 'shieldCheck';
+export type AdminOwnIconName = 'orgTree' | 'cog' | 'bars' | 'bookOpen' | 'books' | 'shieldCheck';
 export type AdminIconName = MakerIconName | AdminOwnIconName;
 
 export interface AdminMenuEntry {
@@ -64,6 +64,22 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'Where the admin area starts.',
   },
   {
+    key: 'courses',
+    label: 'Courses',
+    path: '/admin/courses',
+    icon: 'bookOpen',
+    permission: 'courses.manage',
+    summary: 'Courses and learning paths, and what is inside them.',
+  },
+  {
+    key: 'library',
+    label: 'Library',
+    path: '/admin/courses/library',
+    icon: 'books',
+    permission: 'courses.manage',
+    summary: 'The videos, web pages, coaches and roleplays courses are made from.',
+  },
+  {
     key: 'people',
     label: 'People',
     path: '/admin/people',
@@ -80,14 +96,6 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     permission: 'people.read',
     over: 'unit',
     summary: 'The tree of divisions and teams, who is in each and who manages it.',
-  },
-  {
-    key: 'courses',
-    label: 'Courses',
-    path: '/admin/courses',
-    icon: 'bookOpen',
-    permission: 'courses.manage',
-    summary: 'Courses and learning paths, and what is inside them.',
   },
   {
     key: 'analytics',

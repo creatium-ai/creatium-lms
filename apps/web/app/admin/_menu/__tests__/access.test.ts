@@ -15,9 +15,10 @@ const LEARNER: Access = { roles: [], permissions: [] };
 const keys = (menu: AdminMenuGroup[]): string[] => entriesOf(menu).map((entry) => entry.key);
 const ALL = [
   'overview',
+  'courses',
+  'library',
   'people',
   'organisation',
-  'courses',
   'analytics',
   'roles',
   'brand',
@@ -35,8 +36,8 @@ describe('the menu each role sees', () => {
     expect(keys(menuFor(person(role)))).toEqual(ALL);
   });
 
-  it('shows an author home and courses', () => {
-    expect(keys(menuFor(person('author')))).toEqual(['overview', 'courses']);
+  it('shows an author home, courses and the library', () => {
+    expect(keys(menuFor(person('author')))).toEqual(['overview', 'courses', 'library']);
   });
 
   it('shows a manager home, people, the organisation tree and analytics', () => {
@@ -61,9 +62,10 @@ describe('the menu each role sees', () => {
   it('shows a person with two roles what either one opens', () => {
     expect(keys(menuFor(person('author', 'manager')))).toEqual([
       'overview',
+      'courses',
+      'library',
       'people',
       'organisation',
-      'courses',
       'analytics',
     ]);
   });

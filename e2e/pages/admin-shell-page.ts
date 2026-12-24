@@ -6,8 +6,11 @@ const LAYOUT_COOKIE = 'lms_shell_layout';
 /** Matched by shape: the time of day, then a first name when it is known, never an email. */
 export const HOME_HEADING = /^Good (morning|afternoon|evening)(, [^\s@]+)?$/;
 
-/** The admin's sign-in page. A phone has a shorter heading; sign-up keeps the first one. */
-export const ADMIN_SIGN_IN = /^(Run interactive learning that sticks|Sign in to keep learning)$/;
+/** The heading of the page that leads the first admin to the setup. */
+export const ADMIN_SIGN_UP = 'Set up your LMS';
+
+/** The heading of the admin sign-in page. */
+export const ADMIN_SIGN_IN = /^Welcome back$/;
 
 /** Page object for the admin shell: its rail, settings tabs and phone drawer, by role and name. */
 export class AdminShellPage {
@@ -44,7 +47,7 @@ export class AdminShellPage {
   }
 
   get menu(): Locator {
-    return this.page.getByRole('navigation', { name: 'Admin' });
+    return this.page.getByRole('navigation', { name: 'Admin', exact: true });
   }
 
   menuLink(name: string): Locator {

@@ -22,12 +22,21 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
   kind: 'rows',
   state: FIRST,
   rows: [
-    { id: '1', title: 'Our pricing page', kind: 'link', thumbnailUrl: null },
+    {
+      id: '1',
+      title: 'Our pricing page',
+      description: 'What each plan holds.',
+      kind: 'link',
+      thumbnailUrl: null,
+      usedInCourses: 1,
+    },
     {
       id: '2',
       title: 'Sales coach',
+      description: null,
       kind: 'coach',
       thumbnailUrl: 'https://img.example.org/a.webp',
+      usedInCourses: 0,
     },
   ],
   next: null,
@@ -52,22 +61,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the library', () => {
-  it('is the Library part of the Courses section', () => {
+  it('has a place of its own in the menu, so no tabs', () => {
     show(rows());
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Library');
-    const tabs = within(
-      screen.getByRole('tablist', { name: 'Courses, library and learning paths' }),
-    );
-    expect(tabs.getByRole('tab', { selected: true }).textContent).toBe('Library');
-    expect(tabs.getByRole('tab', { name: 'Courses' }).getAttribute('href')).toBe('/admin/courses');
+    expect(screen.queryByRole('tablist')).toBeNull();
   });
 
   it('shows each item with a picture, its title and its type', () => {
     show(rows());
     const cards = within(screen.getByRole('list', { name: 'Library' })).getAllByRole('listitem');
     expect(cards.map((card) => card.textContent)).toEqual([
-      'Our pricing pageWeb page',
-      'Sales coachCoach',
+      'Our pricing pageWhat each plan holds.Web page, in 1 course',
+      'Sales coachCoach, not in a course yet',
     ]);
     expect(cards[1]?.querySelector('img')?.getAttribute('src')).toBe(
       'https://img.example.org/a.webp',
@@ -91,10 +96,10 @@ describe('the library', () => {
     });
   });
 
-  it('shows, not only to screen readers, that a short search needs Enter', () => {
+  it('says with the search box that a short search needs Enter', () => {
     show(rows());
     const hint = screen.getByText(/Press Enter to search with fewer/);
-    expect(getComputedStyle(hint).position).not.toBe('absolute');
+    expect(screen.getByRole('searchbox').getAttribute('aria-describedby')).toBe(hint.id);
   });
 
   it('searches as you type and filters by type', async () => {
@@ -103,8 +108,7 @@ describe('the library', () => {
     await waitFor(() =>
       expect(navigation.replace).toHaveBeenCalledWith(`${HOME}?q=price`, { scroll: false }),
     );
-    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Roleplay' }));
+    await userEvent.click(button('Roleplays'));
     expect(navigation.push).toHaveBeenCalledWith(`${HOME}?q=price&type=roleplay`, {
       scroll: false,
     });
@@ -117,7 +121,7 @@ describe('the library', () => {
     cleanup();
     show(rows({ rows: [], total: 0, state: { ...FIRST, type: 'video' } }));
     expect(screen.getByText('Nothing matches that search')).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: 'Type' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Type' })).toBeTruthy();
     expect(
       screen.getByRole('link', { name: 'Clear search and filters' }).getAttribute('href'),
     ).toBe(HOME);

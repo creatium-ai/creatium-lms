@@ -59,7 +59,7 @@ test('an IT admin adds AI provider keys and chooses one', async ({
   });
 
   await test.step('a second provider can be put in use', async () => {
-    await main(page).getByText('Azure OpenAI', { exact: true }).click();
+    await main(page).getByRole('radio', { name: 'Azure OpenAI', exact: true }).click();
     await main(page).getByLabel('Azure endpoint').fill('https://example.test');
     await main(page).getByLabel('Deployment name').fill('team-model');
     await keyField(page).fill('test-key-0002');
@@ -89,7 +89,7 @@ test('an IT admin adds AI provider keys and chooses one', async ({
     await expect(main(page).getByText(/set CONNECTOR_SECRETS_KEY/)).toBeVisible();
     await expect(button(page, 'Save')).toHaveCount(0);
     // The OpenAI key saved above can still be taken away.
-    await main(page).getByText('OpenAI', { exact: true }).click();
+    await main(page).getByRole('radio', { name: 'OpenAI', exact: true }).click();
     await expect(button(page, 'Remove key')).toBeVisible();
     await atEverySize(page, async () => {
       await expect(button(page, 'Remove key')).toBeVisible();

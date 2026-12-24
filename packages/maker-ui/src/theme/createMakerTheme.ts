@@ -17,10 +17,10 @@ import { makerAdditiveTokens, makerTokens } from './tokens';
 import { makerTypography } from './typography';
 import { makerAdditiveTypography } from './additiveTypography';
 
-/** Base MUI options built from the Maker tokens. */
-export function makerThemeOptions(): ThemeOptions {
+/** Base MUI options built from the Maker tokens, with `overrides` deep-merged into them. */
+export function makerThemeOptions(...overrides: readonly object[]): ThemeOptions {
   const t = { ...makerTokens, fontFamily: withBundledFont(makerTokens.fontFamily) };
-  return {
+  const options: ThemeOptions = {
     palette: makerPalette(t),
     typography: { ...makerTypography(t), ...makerAdditiveTypography(makerAdditiveTokens, t) },
     shape: makerShape(t),
@@ -31,6 +31,7 @@ export function makerThemeOptions(): ThemeOptions {
     maker: makerThemeTokens(t, makerAdditiveTokens),
     components: makerCardComponents(t, makerAdditiveTokens),
   };
+  return mergeOptions(options, ...overrides);
 }
 
 /**
@@ -38,5 +39,5 @@ export function makerThemeOptions(): ThemeOptions {
  * builds the theme, so spacing and breakpoint overrides keep working helpers.
  */
 export function createMakerTheme(...overrides: ThemeOptions[]): Theme {
-  return createTheme(mergeOptions(makerThemeOptions(), ...overrides));
+  return createTheme(makerThemeOptions(...overrides));
 }

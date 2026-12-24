@@ -4,7 +4,7 @@ import { MediaCard } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import { Grid } from '../_list/styles';
-import { LIBRARY_COPY, libraryKindLabel } from './copy';
+import { kindAndUse, LIBRARY_COPY } from './copy';
 import type { LibraryCard } from './load';
 
 function Tile({ item }: { item: LibraryCard }): JSX.Element {
@@ -12,7 +12,8 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
     <MediaCard
       image={useCoursePicture(item)}
       title={item.title}
-      meta={libraryKindLabel(item.kind)}
+      meta={item.description ?? undefined}
+      note={kindAndUse(item.kind, item.usedInCourses)}
     />
   );
 }

@@ -88,14 +88,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-// jsdom knows no container widths, so it sees the narrow page and the table is not drawn.
+// jsdom knows no container widths, so it sees the narrow page, where the table is not drawn.
 const HIDDEN = { hidden: true } as const;
 const wideTable = () => screen.getByRole('table', { ...HIDDEN, name: 'Who can do what' });
 
 describe('the roles page', () => {
   it('heads the page as designed', () => {
     show('author', people(AUTHOR));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Who can do what');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Roles');
   });
 
   it('shows how many hold each role under its name, and how many can learn', () => {
@@ -139,15 +139,15 @@ describe('the roles page', () => {
     expect(said).toEqual(['People, teams and roles', '-No', 'Read', '-No', 'Yes', 'Read']);
   });
 
-  it('turns round for a narrow page: a closed card per role, with how much it may do', () => {
+  it('has a closed card per role: what it is for, how many hold it and how much it may do', () => {
     show('author', people(AUTHOR));
     const cards = within(screen.getByRole('list', { name: 'Who can do what' }));
     expect(cards.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      `Learner1,284 people, can do 1 of ${MATRIX.length}`,
-      `Manager1 person, can do 3 of ${MATRIX.length}`,
-      `Creator2 people, can do 2 of ${MATRIX.length}`,
-      `Admin1 person, can do ${MATRIX.length} of ${MATRIX.length}`,
-      `Auditor1 person, can do 4 of ${MATRIX.length}`,
+      `AdminRuns the whole LMS: people, courses and settings.1 person, can do ${MATRIX.length} of ${MATRIX.length}`,
+      `CreatorMakes and publishes courses.2 people, can do 2 of ${MATRIX.length}`,
+      `ManagerSees how their own teams are doing.1 person, can do 3 of ${MATRIX.length}`,
+      `LearnerTakes the courses they are given.1,284 people, can do 1 of ${MATRIX.length}`,
+      `AuditorReads people, progress and the audit log. Changes nothing.1 person, can do 4 of ${MATRIX.length}`,
     ]);
     expect(cards.queryByRole('list')).toBeNull();
   });

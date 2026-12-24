@@ -40,9 +40,10 @@ test('an admin finds a course by paging, searching and filtering', async ({
       );
     await expect.poll(loaded).toBe(PAGE_SIZE);
     await expect(courses.course(PICTURED.title).locator('img')).toHaveAttribute('src', OWN_PICTURE);
-    const defaults = await pictures.evaluateAll((all: HTMLImageElement[]) =>
-      all.map((one) => one.getAttribute('src') ?? '').filter((src) => src.endsWith('.webp')),
+    const sources = await pictures.evaluateAll((all: HTMLImageElement[]) =>
+      all.map((one) => one.getAttribute('src') ?? ''),
     );
+    const defaults = sources.filter((src) => src !== OWN_PICTURE && src.endsWith('.webp'));
     expect(defaults).toHaveLength(PAGE_SIZE - 1);
     expect(new Set(defaults).size, 'more than one default picture is in use').toBeGreaterThan(1);
   });
@@ -65,11 +66,8 @@ test('an admin finds a course by paging, searching and filtering', async ({
   });
 
   await test.step('nothing found says so and offers a way out', async () => {
-    await courses.button('Filters').click();
     await courses.filter('Status').click();
     await courses.option('Draft').click();
-    await expectSound(page);
-    await courses.dialogButton('Done').click();
     await expect(courses.main.getByText('No courses match')).toBeVisible();
     await expectSound(page);
     await courses.link('Clear search and filters').click();

@@ -56,14 +56,24 @@ const PAGES: Record<string, PageUnderTest> = {
   audit: { module: audit, title: 'Audit log' },
 };
 const KEYS = Object.keys(PAGES);
-const FULL_RAIL = ['Home', 'People', 'Teams', 'Courses', 'Analytics', 'Roles', 'Brand', 'Settings'];
+const FULL_RAIL = [
+  'Home',
+  'Courses',
+  'Library',
+  'People',
+  'Teams',
+  'Analytics',
+  'Roles',
+  'Brand',
+  'Settings',
+];
 // These pages have a heading of their own; every other page is headed by its title.
 const HEADINGS: Record<string, string | RegExp> = {
-  brand: 'Your logo, your colors',
+  brand: 'Brand',
   overview: /^Good (morning|afternoon|evening), Someone$/,
-  people: 'Your people',
-  roles: 'Who can do what',
-  audit: 'Every change, newest first',
+  people: 'People',
+  roles: 'Roles',
+  audit: 'Audit log',
   courses: 'Your courses',
 };
 const headingOf = (key: string): string | RegExp | undefined => HEADINGS[key] ?? PAGES[key]?.title;
@@ -154,7 +164,7 @@ describe('the shell around the pages', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], FULL_RAIL],
     ['an admin', ['admin'], FULL_RAIL],
-    ['an author', ['author'], ['Home', 'Courses']],
+    ['an author', ['author'], ['Home', 'Courses', 'Library']],
     ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics']],
   ])('lists only what %s can open', async (_name, roles, expected) => {
     answer(signedInAs(...roles));
@@ -163,7 +173,7 @@ describe('the shell around the pages', () => {
   });
 
   it.each<[string, MeResult, string]>([
-    ['a signed-out person', { kind: 'signed_out' }, 'Run interactive learning that sticks'],
+    ['a signed-out person', { kind: 'signed_out' }, 'Welcome back'],
     ['a person with no admin permission', signedInAs(), NO_ACCESS],
     ['a person the API refuses', { kind: 'forbidden' }, NO_ACCESS],
     ['a person whose account is turned off', { kind: 'deactivated' }, 'Your account is turned off'],

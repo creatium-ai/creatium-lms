@@ -47,7 +47,7 @@ export class CoursesPage {
    * moment of the last one counts as a double tap and does nothing, unless one elsewhere is between.
    */
   async toPreview(name: string): Promise<void> {
-    await this.button('Next: preview').click();
+    await this.button('Next: review').click();
     await this.details.getByText(name, { exact: true }).click();
   }
 
@@ -62,8 +62,8 @@ export class CoursesPage {
    * It touches the page there first, for the reason `toPreview` gives.
    */
   async publishDraft(): Promise<void> {
-    await this.button('Next: preview').click();
-    await this.heading('Preview and publish').waitFor();
+    await this.button('Next: review').click();
+    await this.heading('Review and publish').waitFor();
     await this.main.getByRole('heading', { name: 'Curriculum' }).click();
     await this.button(/^Publish/).click();
   }
@@ -94,8 +94,9 @@ export class CoursesPage {
     return this.main.getByRole('searchbox', { name: 'Search courses by title' });
   }
 
+  /** The status is on the page itself, the type in the dialog behind Filters. */
   filter(name: 'Status' | 'Type'): Locator {
-    return this.dialog.getByRole('combobox', { name });
+    return (name === 'Status' ? this.main : this.dialog).getByRole('combobox', { name });
   }
 
   option(name: string): Locator {

@@ -25,10 +25,14 @@ export async function addPerson(page: Page, who: Someone): Promise<void> {
 /** With the switch on the person's own page, which is open. */
 export async function giveRole(page: Page, who: Someone, role: string): Promise<void> {
   const people = new PeoplePage(page);
+  await people.openRoles();
   await people.role(role).click();
   await people.dialogButton('Give role').click();
-  await expect(people.main.getByText(`${nameOf(who)} now has the ${role} role.`)).toBeVisible();
+  await expect(
+    people.rolesDialog.getByText(`${nameOf(who)} now has the ${role} role.`),
+  ).toBeVisible();
   await expect(people.role(role)).toBeChecked();
+  await people.closeRoles();
 }
 
 const openRoles = (page: Page, query: string): Promise<void> =>

@@ -101,15 +101,11 @@ function Head({ view }: { view: AuditView }): JSX.Element {
   return (
     <>
       <PageHeader
-        breadcrumbs={<SettingsTabs current="audit" />}
-        title={
-          <>
-            {C.TITLE} <S.Stress>{C.TITLE_STRESS}</S.Stress>
-          </>
-        }
+        tabs={<SettingsTabs current="audit" />}
+        title={C.TITLE}
         description={C.INTRO}
         actions={
-          <Button onClick={run} loading={busy} disabled={nothing}>
+          <Button variant="secondary" onClick={run} loading={busy} disabled={nothing}>
             {C.EXPORT}
           </Button>
         }

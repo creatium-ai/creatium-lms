@@ -33,9 +33,8 @@ const view = (state: ListState = FIRST): ListView => ({
   recovered: false,
 });
 const show = (state?: ListState) =>
-  renderInTheme(<PeopleScreen title="Your people" view={view(state)} invite={null} />);
-const HIDDEN = { hidden: true };
-const roleChoices = () => within(screen.getByRole('group', { name: 'Role', ...HIDDEN }));
+  renderInTheme(<PeopleScreen title="People" view={view(state)} invite={null} />);
+const roleChoices = () => within(screen.getByRole('group', { name: 'Role' }));
 
 beforeEach(() => Object.values(router).forEach((mock) => mock.mockReset()));
 afterEach(cleanup);
@@ -58,7 +57,7 @@ describe('filtering to learners', () => {
   it('is the last choice, after every role, where the choices sit side by side', () => {
     show();
     const labels = roleChoices()
-      .getAllByRole('button', HIDDEN)
+      .getAllByRole('button')
       .map((option) => option.textContent);
     expect(labels.at(-1)).toBe('Learners');
     expect(labels).toHaveLength(5);
@@ -66,20 +65,13 @@ describe('filtering to learners', () => {
 
   it('asks for people who hold no role', async () => {
     show();
-    await userEvent.click(roleChoices().getByRole('button', { name: 'Learners', ...HIDDEN }));
-    expect(router.push).toHaveBeenCalledWith('/admin/people?role=none', { scroll: false });
-  });
-
-  it('is a choice in the list a narrow screen shows, too', async () => {
-    show();
-    await userEvent.click(screen.getByRole('combobox', { name: 'Role' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Learner' }));
+    await userEvent.click(roleChoices().getByRole('button', { name: 'Learners' }));
     expect(router.push).toHaveBeenCalledWith('/admin/people?role=none', { scroll: false });
   });
 
   it('is marked as chosen when the address asks for it', () => {
     show({ ...FIRST, role: 'none' });
-    const chosen = roleChoices().getByRole('button', { name: 'Learners', ...HIDDEN });
+    const chosen = roleChoices().getByRole('button', { name: 'Learners' });
     expect(chosen.getAttribute('aria-pressed')).toBe('true');
   });
 });

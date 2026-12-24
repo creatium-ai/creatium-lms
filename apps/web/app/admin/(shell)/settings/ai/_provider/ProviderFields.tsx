@@ -4,7 +4,7 @@ import { Button, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { AiField } from './change';
 import * as C from './copy';
-import { Fields, Row, SavedKey, SavedRow } from './styles';
+import { Row, SavedKey, Stack } from './styles';
 import type { ProviderForm } from './useProviderForm';
 
 const errorOf = ({ answer }: ProviderForm, field: AiField): string | undefined =>
@@ -45,7 +45,7 @@ export function SavedKeyRow({
     return null;
   }
   return (
-    <SavedRow>
+    <Row>
       <SavedKey>
         <strong>{C.savedText(key)}</strong>
         <span>{key.unreadable ? C.LOST_KEY : C.changedText(key)}</span>
@@ -60,7 +60,7 @@ export function SavedKeyRow({
           Remove key
         </Button>
       </Row>
-    </SavedRow>
+    </Row>
   );
 }
 
@@ -69,7 +69,7 @@ export function ProviderFields({ form }: { form: ProviderForm }): JSX.Element {
   const { shown, values } = form;
   const azure = shown.provider === 'azure_openai';
   return (
-    <Fields>
+    <Stack>
       {azure ? (
         <TextField
           type="url"
@@ -93,6 +93,6 @@ export function ProviderFields({ form }: { form: ProviderForm }): JSX.Element {
         value={values.model}
         onChange={(event) => form.type('model', event.target.value)}
       />
-    </Fields>
+    </Stack>
   );
 }

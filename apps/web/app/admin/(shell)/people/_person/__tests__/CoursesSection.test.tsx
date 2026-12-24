@@ -1,0 +1,30 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import { CoursesSection } from '../CoursesSection';
+import type { PersonCourseRow } from '../person-courses';
+
+const HALF: PersonCourseRow = { id: 'c1', title: 'Safety', state: 'in_progress', share: 0.5 };
+const card = () => within(screen.getByRole('region', { name: 'Courses' }));
+
+afterEach(cleanup);
+
+describe('the courses on a person\u2019s page', () => {
+  it('say how far the person is in each', () => {
+    renderInTheme(<CoursesSection view={{ kind: 'given', courses: [HALF], more: false }} />);
+    const item = within(card().getByRole('list', { name: 'Courses' })).getByRole('listitem');
+    expect(item.textContent).toBe('SafetyIn progress50%');
+    expect(card().queryByText(/Only the newest/)).toBeNull();
+  });
+
+  it('say so when there are none, when there are more, and when they could not be read', () => {
+    const { rerender } = renderInTheme(
+      <CoursesSection view={{ kind: 'given', courses: [], more: false }} />,
+    );
+    expect(card().getByText('No courses yet.')).toBeTruthy();
+    rerender(<CoursesSection view={{ kind: 'given', courses: [HALF], more: true }} />);
+    expect(card().getByText('Only the newest courses are shown.')).toBeTruthy();
+    rerender(<CoursesSection view={{ kind: 'problem' }} />);
+    expect(card().getByRole('status').textContent).toMatch(/could not be loaded/);
+  });
+});

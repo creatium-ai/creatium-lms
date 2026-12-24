@@ -26,6 +26,7 @@ export const percentText = (percent: number | null): string =>
 export interface Figure {
   label: string;
   value: string;
+  /** What it counts or how it changed: shown on the card when asked for, and always read out. */
   note: string;
 }
 
@@ -61,24 +62,24 @@ export function figuresOf(counts: Counts, days: PeriodDays): Figure[] {
   const { completed, enrolments } = figures.completion;
   return [
     {
-      label: 'Enrolled',
-      value: countText(figures.enrolled),
-      note: changeText(figures.enrolled, previous.enrolled, days),
+      label: 'Completion rate',
+      value: percentText(percentOf(completed, enrolments)),
+      note:
+        enrolments === 0
+          ? 'no one is enrolled in a published course'
+          : `${countText(completed)} of ${countText(enrolments)} enrollments`,
     },
+    activeLearners(counts, days),
     {
       label: 'Completed',
       value: countText(figures.completed),
       note: changeText(figures.completed, previous.completed, days),
     },
     {
-      label: 'Completion rate',
-      value: percentText(percentOf(completed, enrolments)),
-      note:
-        enrolments === 0
-          ? 'no one is enrolled in a published course'
-          : `${countText(completed)} of ${countText(enrolments)} enrolments`,
+      label: 'Enrolled',
+      value: countText(figures.enrolled),
+      note: changeText(figures.enrolled, previous.enrolled, days),
     },
-    activeLearners(counts, days),
   ];
 }
 
@@ -103,7 +104,7 @@ export const teamBarOf = ({ id, name, enrolments, completed }: UnitProgress): Pr
   caption:
     enrolments === 0
       ? 'No one enrolled'
-      : `${countText(completed)} of ${countText(enrolments)} enrolments finished`,
+      : `${countText(completed)} of ${countText(enrolments)} enrollments finished`,
 });
 
 /** One course's bar: how many of the people enrolled in it now have finished it. */

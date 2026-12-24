@@ -34,15 +34,7 @@ function ProviderButton({ alias, label, short }: SignInProvider & { short: boole
   );
 }
 
-const companyName = (short: boolean, name: string): ReactNode =>
-  short ? <ByWidth wide={C.sso} phone={C.phoneSso} /> : name;
-
-const KEEP_LEARNING = (
-  <>
-    {C.phoneTitleTop} <br />
-    {C.phoneTitleEnd}
-  </>
-);
+const companyName = (short: boolean, name: string): ReactNode => (short ? C.sso : name);
 
 /**
  * A form of their own, so an email typed above is not sent along. With one company sign-in,
@@ -120,11 +112,7 @@ const SetupInstead = (): JSX.Element => (
 export function SignIn(props: SignInProps): JSX.Element {
   const { brand, path, learner = false, own = {}, ways } = props;
   const returnTo = usePathname();
-  const words = {
-    ...(learner && { title: KEEP_LEARNING, lead: C.learnerLead }),
-    phoneTitle: own.title ?? KEEP_LEARNING,
-    ...own,
-  };
+  const words = { ...(learner && { lead: C.learnerLead }), ...own };
   return (
     <EntryPage brand={brand} label={C.signIn} {...words}>
       <form action={path} method="post" onSubmit={keepQuery}>

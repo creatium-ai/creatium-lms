@@ -32,6 +32,7 @@ async function giveAdmin(state: SignInCode['state']): Promise<string> {
       added={false}
     />,
   );
+  await userEvent.click(screen.getByRole('button', { name: 'Change roles' }));
   await userEvent.click(screen.getByRole('switch', { name: /^Admin/ }));
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Give role' }));

@@ -1,12 +1,7 @@
 export const ENTRY_COPY = {
-  titleTop: 'Run interactive',
-  titleEnd: 'learning that sticks',
-  /** Beside the install's own logo. */
-  product: 'LMS',
+  title: 'Welcome back',
   lead: 'Courses, people and results in one place',
   learnerLead: 'Your courses and practice in one place',
-  phoneTitleTop: 'Sign in to',
-  phoneTitleEnd: 'keep learning',
   signIn: 'Sign in',
   /** The password is asked on the next page. */
   next: 'Continue',
@@ -18,7 +13,6 @@ export const ENTRY_COPY = {
   or: 'or',
   google: 'Google',
   sso: 'SSO',
-  phoneSso: 'Company SSO',
   noAccount: 'Don’t have an account?',
   signUp: 'Sign up',
   phoneNoAccount: 'Setting up for the first time?',

@@ -1,9 +1,8 @@
-import type { LozengeTone } from '@open-lms/maker-ui';
 import type { FindProblem } from '../_group/find';
 import type { Keeper } from '../_group/rules';
 
-export const GROUPS_HEADING = 'Your groups';
-export const GROUPS_INTRO = 'People you put together, or that a sync keeps together for you.';
+export const GROUPS_HEADING = 'People';
+export const GROUPS_INTRO = 'Give a course to people from any team.';
 export const NEW_GROUP = {
   title: 'New group',
   lead: 'You add people once the group is made.',
@@ -14,15 +13,14 @@ export const NEW_GROUP = {
 export interface KeeperCopy {
   /** On the group: who keeps it. */
   label: string;
-  tone: LozengeTone;
   /** On a member: how they are in the group. */
   member: string;
 }
 
 export const KEEPER_COPY: Readonly<Record<Keeper, KeeperCopy>> = {
-  hand: { label: 'Made by hand', tone: 'neutral', member: 'Added by hand' },
-  sync: { label: 'Kept by sync', tone: 'info', member: 'From the sync' },
-  other: { label: 'Kept elsewhere', tone: 'info', member: 'From another system' },
+  hand: { label: 'Made by hand', member: 'Added by hand' },
+  sync: { label: 'Kept by sync', member: 'From the sync' },
+  other: { label: 'Kept elsewhere', member: 'From another system' },
 };
 
 export const SYNCED_NOTE =

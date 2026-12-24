@@ -149,10 +149,10 @@ describe('the courses list', () => {
 
   it('filters by status and type', async () => {
     show(view());
-    await openFilters();
     await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
     await userEvent.click(screen.getByRole('option', { name: 'Draft' }));
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses?status=draft', { scroll: false });
+    await openFilters();
     await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
     await userEvent.click(screen.getByRole('option', { name: 'Video' }));
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses?status=draft&type=video', {
@@ -169,9 +169,9 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses?type=link', { scroll: false });
   });
 
-  it('says how many filters are on while they are out of sight', () => {
+  it('says that a filter is on while it is out of sight', () => {
     show(view({ state: { ...FIRST, status: 'draft', type: 'video' } }));
-    expect(screen.getByRole('button', { name: 'Filters (2)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
   });
 
   it('groups the courses by category, each with the way to the rest', () => {

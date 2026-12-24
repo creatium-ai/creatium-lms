@@ -59,7 +59,7 @@ test('an author makes a course from a SCORM package and publishes it', async ({
     await expect(courses.details.getByText('SCORM package')).toBeVisible();
     await expect(courses.main.getByText(/reports that the learner has finished/)).toBeVisible();
     await expectSound(page);
-    await courses.button('Publish course').click();
+    await courses.button('Publish').click();
     await expect(courses.heading('Your course is live')).toBeVisible();
   });
 });

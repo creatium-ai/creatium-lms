@@ -1,5 +1,6 @@
 import MuiCard from '@mui/material/Card';
 import { styled } from '@mui/material/styles';
+import { skin } from '../../internal/skin';
 
 const DANGER = '[data-tone="danger"] &';
 
@@ -30,13 +31,16 @@ export const CardHead = styled('div')(({ theme }) => ({
 export const CardHeadText = styled('div')({ flex: '1 1 240px', minWidth: 0 });
 
 // v14 `.card h3`: card title 17/500.
-export const CardTitle = styled('h2')(({ theme }) => ({
-  ...theme.typography.cardTitle,
-  margin: 0,
-  color: theme.maker.text.primary,
-  overflowWrap: 'anywhere',
-  [DANGER]: { color: theme.maker.status.error.fg },
-}));
+export const CardTitle = styled('h2')(
+  ({ theme }) => ({
+    ...theme.typography.cardTitle,
+    margin: 0,
+    color: theme.maker.text.primary,
+    overflowWrap: 'anywhere',
+    [DANGER]: { color: theme.maker.status.error.fg },
+  }),
+  skin('sectionCardTitle'),
+);
 
 // v14 `.card .cs`.
 export const CardDescription = styled('p')(({ theme }) => ({

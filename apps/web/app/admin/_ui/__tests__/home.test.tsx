@@ -7,7 +7,7 @@ import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import type { ActivityResult } from '../activity';
 import { Home, HomeInShell, type HomeProps } from '../home';
-import { dateLine, firstNameOf, greetingAt } from '../home-copy';
+import { firstNameOf, greetingAt } from '../home-copy';
 
 vi.mock(
   'next/navigation',
@@ -34,7 +34,6 @@ describe('the greeting', () => {
   it('greets the person by first name, under the date', () => {
     open();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Priya');
-    expect(screen.getByText('Tuesday, 22 December')).toBeTruthy();
   });
 
   it('greets without a name when only an email is known', () => {
@@ -51,10 +50,6 @@ describe('the greeting', () => {
     [23, 'Good evening'],
   ])('at %i:00 is "%s"', (hour, expected) => {
     expect(greetingAt(hour)).toBe(expected);
-  });
-
-  it('writes the date as weekday, day and month', () => {
-    expect(dateLine(new Date(2027, 0, 1))).toBe('Friday, 1 January');
   });
 
   it.each([

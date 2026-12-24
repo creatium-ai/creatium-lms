@@ -3,8 +3,7 @@
 import { Button, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { BrandView } from '../../../../_api/brand';
-import { Eyebrow } from '../../../_ui/home-styles';
-import { PageStack } from '../../../_ui/parts';
+import { Fact, PageStack } from '../../../_ui/parts';
 import { BrandFields } from './BrandFields';
 import { COPY } from './copy';
 import { Outcome } from './Outcome';
@@ -32,9 +31,8 @@ export function BrandScreen({ current, standard }: BrandScreenProps): JSX.Elemen
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<Eyebrow>{COPY.eyebrow}</Eyebrow>}
         title={COPY.title}
-        description={brand.changed ? COPY.unpublished : COPY.current}
+        description={brand.changed ? <Fact>{COPY.unpublished}</Fact> : COPY.current}
         actions={publish}
       />
       <Outcome message={brand.message} />

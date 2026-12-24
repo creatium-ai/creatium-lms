@@ -22,7 +22,7 @@ describe('the groups and teams a course is assigned to', () => {
       kind: 'assigned',
       more: false,
       rows: [
-        { id: 'all', name: 'Everyone', caption: 'All people in your organisation' },
+        { id: 'all', name: 'Everyone', caption: 'All people in your organization' },
         { id: 'u2', name: 'Sales', caption: 'Team, without the teams below it' },
         { id: 'u1', name: 'Sales', caption: 'Team, with the teams below it' },
         { id: RULE_ID, name: 'Field sales', caption: 'Group' },

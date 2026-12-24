@@ -1,10 +1,9 @@
 'use client';
 
-import { Button, Notice, PageHeader, PlusIcon } from '@open-lms/maker-ui';
+import { Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
 import { PageStack } from '../../../_ui/parts';
-import { SectionNav } from '../_sections/SectionNav';
 import { AddItemDialog } from './AddItemDialog';
 import { addedText, LIBRARY_COPY as C } from './copy';
 import { LIBRARY_PATH, libraryHref } from './library-state';
@@ -36,14 +35,9 @@ export function LibraryScreen({ view, refusedSearch = false }: LibraryScreenProp
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SectionNav current="library" />}
         title={C.title}
         description={C.intro}
-        actions={
-          <Button startIcon={<PlusIcon />} onClick={open}>
-            {C.add}
-          </Button>
-        }
+        actions={<Button onClick={open}>{C.add}</Button>}
       />
       {added === null ? null : (
         <Notice tone="info" role="status">

@@ -21,15 +21,13 @@ export interface SignInScreenProps {
 export function SignInScreen({ title, view }: SignInScreenProps): JSX.Element {
   return (
     <PageStack>
-      <PageHeader
-        breadcrumbs={<SettingsTabs current="sign-in" />}
-        title={title}
-        description={INTRO}
-      />
+      <PageHeader tabs={<SettingsTabs current="sign-in" />} title={title} description={INTRO} />
       <S.Cards>
         <ProvidersCard ways={view.ways} />
-        {view.mappings ? <MappingsCard view={view.mappings} /> : null}
-        {view.sync ? <SyncCard view={view.sync} /> : null}
+        <S.Pair>
+          {view.mappings ? <MappingsCard view={view.mappings} /> : null}
+          {view.sync ? <SyncCard view={view.sync} /> : null}
+        </S.Pair>
       </S.Cards>
     </PageStack>
   );

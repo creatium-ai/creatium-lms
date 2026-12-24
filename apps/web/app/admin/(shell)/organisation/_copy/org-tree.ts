@@ -2,13 +2,14 @@ import type { OrgUnit, OrgUnitKind } from '@open-lms/contracts';
 import type { Problem } from '../_data/answer';
 
 export const INTRO = 'Divisions and teams, who is in each, and who manages it.';
-export const TREE_TITLE = 'Divisions and teams';
-export const TREE_HINT = 'Each number is the people placed directly there.';
-export const TREE_LABEL = 'Organisation tree';
+export const TREE_HINT = 'People are counted where they are placed, not in the teams inside.';
+export const TREE_LABEL = 'Organization tree';
 export const SEARCH_LABEL = 'Search divisions and teams';
 export const SEARCH_HINT = 'Search by name';
 export const RESULTS_LABEL = 'Divisions and teams found';
-export const BACK = 'Back to the tree';
+/** The page's name, for the heading of one that shows no unit. */
+export const TEAMS = 'Teams';
+export const BACK = 'Back to teams';
 export const CHOOSE = {
   title: 'Choose a division or team',
   body: 'Its people and managers show here.',
@@ -23,7 +24,7 @@ export const nothingFoundFor = (search: string): string => `Nothing found for "$
 export const CLEAR_SEARCH = 'Clear search';
 export const GONE = {
   title: 'This unit was not found',
-  body: 'It may have been deleted, or it may be outside the part of the organisation you can see.',
+  body: 'It may have been deleted, or it may be outside the part of the organization you can see.',
 };
 
 export const KIND_LABELS: Readonly<Record<OrgUnitKind, string>> = {
@@ -46,6 +47,10 @@ export const rowWords = (unit: OrgUnit): { kind: string; people: string } => ({
   kind: ` ${KIND_LABELS[unit.kind].toLowerCase()}, `,
   people: unit.memberCount === 1 ? ' person' : ' people',
 });
+
+/** How many units are right under it, after the people. */
+export const insideCount = (unit: OrgUnit): string =>
+  `, ${unit.childCount.toLocaleString('en-US')} inside`;
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
   scim: 'your identity provider',

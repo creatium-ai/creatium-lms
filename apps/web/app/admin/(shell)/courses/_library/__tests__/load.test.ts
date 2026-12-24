@@ -20,7 +20,16 @@ describe('loading the library', () => {
     expect(await loadLibrary(FIRST)).toEqual({
       kind: 'rows',
       state: FIRST,
-      rows: [{ id: LIBRARY_ITEM_ID, title: 'Our pricing page', kind: 'link', thumbnailUrl: null }],
+      rows: [
+        {
+          id: LIBRARY_ITEM_ID,
+          title: 'Our pricing page',
+          description: null,
+          kind: 'link',
+          thumbnailUrl: null,
+          usedInCourses: 0,
+        },
+      ],
       next: 'next-1',
       recovered: false,
       total: 16,

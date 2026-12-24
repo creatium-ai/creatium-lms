@@ -2,6 +2,7 @@ import { styled } from '@mui/material/styles';
 import { focusRing, quick, resetButton } from '../../internal';
 import { Meter } from '../Meter';
 import { toneRules } from '../shared/toneRules';
+import { skin } from '../../internal/skin';
 
 // v14 `.rows`: a plain list; rows are split by a hairline that hides around the hovered row.
 export const ListRoot = styled('ul')({ display: 'grid', margin: 0, padding: 0, listStyle: 'none' });
@@ -37,16 +38,19 @@ export const Row = styled('div')(({ theme }) => {
   };
 });
 
-export const IconTile = styled('span')(({ theme }) => ({
-  display: 'grid',
-  placeItems: 'center',
-  flex: 'none',
-  width: 32,
-  height: 32,
-  borderRadius: theme.maker.corner.controlSm,
-  '& svg': { width: theme.maker.iconSize.sm, height: theme.maker.iconSize.sm },
-  ...toneRules(theme.maker.lozenge),
-}));
+export const IconTile = styled('span')(
+  ({ theme }) => ({
+    display: 'grid',
+    placeItems: 'center',
+    flex: 'none',
+    width: 32,
+    height: 32,
+    borderRadius: theme.maker.corner.controlSm,
+    '& svg': { width: theme.maker.iconSize.sm, height: theme.maker.iconSize.sm },
+    ...toneRules(theme.maker.lozenge),
+  }),
+  skin('rowTile'),
+);
 
 // Wraps, so the badge and value drop under a name they no longer fit beside.
 export const RowMain = styled('span')(({ theme }) => ({

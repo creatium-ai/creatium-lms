@@ -35,7 +35,7 @@ test.describe('an auditor', () => {
     await test.step('the audit log is their only settings page, so it needs no tabs', async () => {
       await shell.openShell('/admin/settings');
       await expect(page).toHaveURL(/\/admin\/settings\/audit-log$/);
-      await expect(shell.heading('Every change, newest first')).toBeVisible();
+      await expect(shell.heading('Audit log')).toBeVisible();
       await expect(shell.settingsTabs).toHaveCount(0);
       await expect(
         shell.main.getByText('Gave a role').filter({ visible: true }).first(),
@@ -84,10 +84,10 @@ test('the roles page says what an auditor may do, and offers the role to nobody 
   await signInAs('admin');
   await new AdminShellPage(page).openShell('/admin/roles?role=auditor');
   const main = page.getByRole('main');
-  if (isMobile) {
-    const auditor = main.getByRole('list', { name: 'Who can do what' });
-    await expect(auditor.getByRole('button', { name: /^Auditor.*can do 4 of 7/ })).toBeVisible();
-  } else {
+  const cards = main.getByRole('list', { name: 'Who can do what' });
+  await expect(cards.getByRole('button', { name: /^Auditor.*can do 4 of 7/ })).toBeVisible();
+  if (!isMobile) {
+    await main.getByText('More about roles').click();
     const heads = main.getByRole('table', { name: 'Who can do what' }).getByRole('columnheader');
     await expect(heads.last()).toContainText('Auditor');
   }

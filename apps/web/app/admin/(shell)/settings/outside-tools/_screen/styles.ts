@@ -1,13 +1,9 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { PHONE_CONTENT } from '../../../../_list/styles';
-import { WideRows } from '../../sign-in/_screen/styles';
 
-/** One small menu ends each row, so it stays beside the text on a phone too. */
-export const ToolRows = styled(WideRows)({
-  [PHONE_CONTENT]: { gridTemplateColumns: 'minmax(0, 1fr) auto' },
-});
+/** One small menu ends each row. */
+export { ShortRows as ToolRows } from '../../sign-in/_screen/styles';
 
 export const Privacy = styled('fieldset')(({ theme }) => ({
   display: 'grid',

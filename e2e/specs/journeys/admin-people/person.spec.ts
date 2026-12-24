@@ -40,7 +40,7 @@ test.describe('one person', () => {
       await people.person('Grace Mbeki').click();
       await expect(page).toHaveURL(new RegExp(`/admin/people/${FIXTURES.plain}$`));
       await expect(people.heading('Grace Mbeki')).toBeVisible();
-      await expect(people.section('Details').getByText('Can sign in.')).toBeVisible();
+      await expect(people.section('Status').getByText('Active. Can sign in.')).toBeVisible();
       await expect(people.section('Groups').getByRole('listitem')).toHaveText([
         /Book club.*Added by hand/,
         /Engineering.*From the sync/,
@@ -52,14 +52,17 @@ test.describe('one person', () => {
       if (!isMobile) {
         return;
       }
-      await expectTouchTarget(people.button('Edit'), 'edit');
-      await expectTouchTarget(people.role('Creator'), 'a role switch');
+      await expectTouchTarget(people.button('Edit details'), 'edit');
       await expectTouchTarget(people.button('Deactivate'), 'deactivate');
       await expectTouchTarget(people.link('People'), 'back to the list');
+      await expectTouchTarget(people.button('Change roles'), 'change roles');
+      await people.openRoles();
+      await expectTouchTarget(people.role('Creator'), 'a role switch');
+      await people.closeRoles();
     });
 
     await test.step('an email is fixed once the person has signed in, with the reason', async () => {
-      await people.button('Edit').click();
+      await people.button('Edit details').click();
       await expect(people.field('Email')).toHaveAttribute('readonly', '');
       await expect(people.main.getByText(/Fixed after the first sign-in/)).toBeVisible();
       await expectSound(people, page);
@@ -77,7 +80,7 @@ test.describe('one person', () => {
       await people.button('Save').click();
       await expect(people.heading('Grace Mbeki-Ndlovu')).toBeVisible();
       await expect(people.main.getByRole('status').getByText('Saved.')).toBeVisible();
-      await expect(people.button('Edit')).toBeFocused();
+      await expect(people.button('Edit details')).toBeFocused();
     });
 
     await test.step('the list shows the new name without a reload', async () => {
@@ -94,8 +97,8 @@ test.describe('one person', () => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.invited);
-    await expect(people.section('Details').getByText('Has not signed in yet.')).toBeVisible();
-    await people.button('Edit').click();
+    await expect(people.section('Status').getByText('Added. Has not signed in yet.')).toBeVisible();
+    await people.button('Edit details').click();
 
     await test.step('an email another person uses is refused on the field', async () => {
       await people.field('Email').fill('grace.mbeki@example.org');
@@ -109,7 +112,7 @@ test.describe('one person', () => {
     await test.step('a free one is saved', async () => {
       await people.field('Email').fill('Ben.Carter@Example.com');
       await people.button('Save').click();
-      await expect(people.section('Details').getByText('ben.carter@example.com')).toBeVisible();
+      await expect(people.main.getByText('ben.carter@example.com')).toBeVisible();
     });
   });
 
@@ -137,9 +140,7 @@ test.describe('one person', () => {
       await page.keyboard.press('Escape');
       await expect(people.dialog).toHaveCount(0);
       await expect(people.button('Deactivate')).toBeFocused();
-      await expect(
-        people.section('Account').getByText('Can sign in.', { exact: true }),
-      ).toBeVisible();
+      await expect(people.section('Status').getByText('Active. Can sign in.')).toBeVisible();
     });
 
     await test.step('confirming deactivates, and the same button now reactivates', async () => {
@@ -148,7 +149,7 @@ test.describe('one person', () => {
       await expect(
         people.main.getByText('Grace Mbeki is deactivated and cannot sign in.'),
       ).toBeVisible();
-      await expect(people.section('Account').getByText(/Cannot sign in/)).toBeVisible();
+      await expect(people.section('Status').getByText(/Cannot sign in/)).toBeVisible();
       await expect(people.button('Reactivate')).toBeVisible();
       await expectSound(people, page);
     });
@@ -169,7 +170,8 @@ test.describe('one person', () => {
     await people.openPerson(FIXTURES.plain);
 
     await test.step('each role says in one line what it allows', async () => {
-      const roles = people.section('Roles');
+      await people.openRoles();
+      const roles = people.rolesDialog;
       await expect(roles.getByText('Can do everything in the admin area.')).toBeVisible();
       await expect(roles.getByText('Can manage courses.')).toBeVisible();
     });
@@ -192,7 +194,9 @@ test.describe('one person', () => {
       await page.keyboard.press('Space');
       await expect(people.dialogButton('Give role')).toBeFocused();
       await page.keyboard.press('Enter');
-      await expect(people.main.getByText('Grace Mbeki now has the Manager role.')).toBeVisible();
+      await expect(
+        people.rolesDialog.getByText('Grace Mbeki now has the Manager role.'),
+      ).toBeVisible();
       await expect(people.role('Manager')).toHaveAttribute('aria-checked', 'true');
       await expectSound(people, page);
     });
@@ -201,7 +205,7 @@ test.describe('one person', () => {
       await people.role('Manager').click();
       await expect(people.dialog).toHaveCount(0);
       await expect(
-        people.main.getByText('Grace Mbeki no longer has the Manager role.'),
+        people.rolesDialog.getByText('Grace Mbeki no longer has the Manager role.'),
       ).toBeVisible();
       await expect(people.role('Manager')).toHaveAttribute('aria-checked', 'false');
     });
@@ -214,12 +218,13 @@ test.describe('one person', () => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.twoSources);
+    await people.openRoles();
     await expect(
-      people.main.getByText(/Also given by your directory sync. Removing it here will not/),
+      people.rolesDialog.getByText(/Also given by your directory sync. Removing it here will not/),
     ).toBeVisible();
     await people.role('Creator').click();
     await expect(
-      people.main.getByText(
+      people.rolesDialog.getByText(
         'Removed here, but Farid Haddad still has the Creator role from your directory sync.',
       ),
     ).toBeVisible();
@@ -239,7 +244,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await people.openPerson(PEOPLE['it-admin'].id);
     await expect(people.button('Deactivate')).toBeDisabled();
     await expect(
-      people.section('Account').getByText('You cannot deactivate your own account.'),
+      people.section('Status').getByText('You cannot deactivate your own account.'),
     ).toBeVisible();
     await expectSound(people, page);
   });
@@ -251,14 +256,13 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     const people = new PeoplePage(page);
     await signInAs('admin');
     await people.openPerson(PEOPLE.admin.id);
+    await people.openRoles();
     await expect(people.role('Admin')).toBeDisabled();
     await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
     await expect(
-      people
-        .section('Roles')
-        .getByText(
-          'This is your last role that lets you manage roles, so you cannot remove it. Ask another admin.',
-        ),
+      people.rolesDialog.getByText(
+        'This is your last role that lets you manage roles, so you cannot remove it. Ask another admin.',
+      ),
     ).toBeVisible();
     await expectSound(people, page);
   });
@@ -270,10 +274,10 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.deactivated);
+    await people.openRoles();
     await expect(people.role('Creator')).toBeDisabled();
     await expect(
-      people
-        .section('Roles')
+      people.rolesDialog
         .getByText('This person is deactivated, so they cannot be given this role.')
         .first(),
     ).toBeVisible();
@@ -284,10 +288,11 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(PEOPLE['it-admin'].id);
+    await people.openRoles();
     await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
     await expect(people.role('Admin')).toBeDisabled();
     await expect(
-      people.section('Roles').getByText(/This is your last role that lets you manage roles/),
+      people.rolesDialog.getByText(/This is your last role that lets you manage roles/),
     ).toBeVisible();
     await expectSound(people, page);
   });
@@ -312,6 +317,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await people.dialogButton('Deactivate').click();
 
     await expect(people.main.getByText(STALE)).toBeVisible();
+    await people.openRoles();
     await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
     await expectSound(people, page);
   });
@@ -324,6 +330,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     const people = new PeoplePage(page);
     const token = await signInAs('admin');
     await people.openPerson(FIXTURES.twoSources);
+    await people.openRoles();
     // Another admin takes the viewer's admin role away while the page is open.
     await controlPeople(request, token, {
       op: 'edit',
@@ -335,7 +342,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
       'You no longer have permission to do this. Your access changed while this page was open.',
     );
     await expect(people.main.getByText(READ_ONLY)).toBeVisible();
-    await expect(people.main.getByRole('switch')).toHaveCount(0);
+    await expect(page.getByRole('switch')).toHaveCount(0);
     await expectSound(people, page);
   });
 
@@ -348,12 +355,13 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     const token = await signInAs('it-admin');
     await people.openPerson(FIXTURES.plain);
     await controlPeople(request, token, { op: 'remove', id: FIXTURES.plain });
+    await people.openRoles();
     await people.role('Creator').click();
     await people.dialogButton('Give role').click();
     await expect(people.heading('This person no longer exists')).toBeVisible();
     await expectSound(people, page);
     await people.link('Back to people').click();
-    await expect(people.heading('Your people')).toBeVisible();
+    await expect(people.heading('People')).toBeVisible();
   });
 
   for (const id of ['99999999-9999-4999-8999-999999999999', 'not-an-id']) {
@@ -376,7 +384,8 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     const people = new PeoplePage(page);
     const token = await signInAs('it-admin');
     await people.openPerson(FIXTURES.twoSources);
-    const roles = people.section('Roles');
+    await people.openRoles();
+    const roles = people.rolesDialog;
 
     await test.step('no answer: it may or may not be saved, with a reload', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'down' });
@@ -388,7 +397,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
         (await peopleRequests(request, token)).filter((line) => line.startsWith('GET /people/'))
           .length;
       const before = await reads();
-      await people.button('Reload').click();
+      await roles.getByRole('button', { name: 'Reload' }).click();
       await expect(roles.getByRole('alert')).toHaveCount(0);
       // The reload reads the person again; breaking the API before that would break the page.
       await expect.poll(reads).toBeGreaterThan(before);
@@ -476,7 +485,7 @@ test('the longest name and email fit the narrowest phone', async ({ page, signIn
   const people = new PeoplePage(page);
   await signInAs('it-admin');
   await people.openPerson(FIXTURES.longName);
-  await expect(people.section('Details')).toBeVisible();
+  await expect(people.section('Status')).toBeVisible();
   await expectSound(people, page);
   await page.setViewportSize(NARROWEST);
   await expectNoHorizontalOverflow(page);

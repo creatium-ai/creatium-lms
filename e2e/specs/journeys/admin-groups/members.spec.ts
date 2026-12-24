@@ -13,31 +13,33 @@ test.describe('the people in a group', () => {
     await expect(groups.members).toHaveCount(3);
 
     await test.step('adding nobody asks for a person', async () => {
-      await groups.button('Add to group').click();
-      await expect(groups.main.getByText('Choose a person to add.')).toBeVisible();
+      await groups.openAdd();
+      await groups.addButton.click();
+      await expect(groups.addDialog.getByText('Choose a person to add.')).toBeVisible();
     });
 
     await test.step('the picker finds a person and adding shows them in the list', async () => {
       await groups.pick('li.wei', /Li Wei/);
       await expectSound(page);
-      await groups.button('Add to group').click();
-      await expect(groups.main.getByText('Li Wei was added.')).toBeVisible();
-      await expect(groups.member('Li Wei')).toBeVisible();
-      await expect(groups.section('Details').getByText('4 people')).toBeVisible();
+      await groups.addButton.click();
+      await expect(groups.addDialog.getByText('Li Wei was added.')).toBeVisible();
+      await expect(groups.main.getByText('Li Wei', { exact: true })).toBeVisible();
+      await expect(groups.main.getByText('4 people · Made by hand')).toBeVisible();
     });
 
     await test.step('a person already in the group is said to be', async () => {
       await groups.pick('li.wei', /Li Wei/);
-      await groups.button('Add to group').click();
-      await expect(groups.main.getByText('Li Wei was already in this group.')).toBeVisible();
-      await expect(groups.members).toHaveCount(4);
+      await groups.addButton.click();
+      await expect(groups.addDialog.getByText('Li Wei was already in this group.')).toBeVisible();
     });
 
     await test.step('a deactivated person is listed but cannot be chosen', async () => {
-      await groups.picker.click();
+      await groups.openPicker();
       await groups.pickerSearch.fill('petrova');
       await expect(groups.option(/Elena Petrova/)).toHaveAttribute('aria-disabled', 'true');
       await page.keyboard.press('Escape');
+      await groups.closeAdd();
+      await expect(groups.members).toHaveCount(4);
     });
 
     await test.step('Cancel keeps the person, and focus returns to their button', async () => {
@@ -61,7 +63,7 @@ test.describe('the people in a group', () => {
     const groups = new GroupsPage(page);
     await signInAs('it-admin');
     await groups.openGroup(GROUP_FIXTURES.large);
-    await expect(groups.section('Details').getByText('120 people')).toBeVisible();
+    await expect(groups.main.getByText('120 people · Made by hand')).toBeVisible();
     await expect(groups.members).toHaveCount(PAGE_SIZE);
     const first = (await groups.members.first().textContent()) ?? '';
 
@@ -93,10 +95,10 @@ test.describe('the people in a group', () => {
 
     await test.step('it says who keeps it, and offers no edit, add or delete', async () => {
       await expect(groups.main.getByText(/Your identity provider keeps this group/)).toBeVisible();
-      await expect(groups.section('Details').getByText('Kept by sync')).toBeVisible();
-      await expect(groups.button('Edit')).toHaveCount(0);
-      await expect(groups.picker).toHaveCount(0);
-      await expect(groups.section('Delete group')).toHaveCount(0);
+      await expect(groups.main.getByText(/people · Kept by sync/)).toBeVisible();
+      await expect(groups.button('Edit group')).toHaveCount(0);
+      await expect(groups.button('Add people')).toHaveCount(0);
+      await expect(groups.button('Delete group')).toHaveCount(0);
       await expectSound(page);
     });
 

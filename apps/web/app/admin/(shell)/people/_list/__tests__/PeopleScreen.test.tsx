@@ -55,17 +55,19 @@ const people = (changes: Partial<People> = {}): People => ({
 });
 const SETUP: InviteSetup = { roles: [], teams: 'unknown', mailReady: true };
 const show = (view: ListView, canInvite = true) =>
-  renderInTheme(<PeopleScreen title="Your people" view={view} invite={canInvite ? SETUP : null} />);
-const table = () => within(screen.getByRole('table', { name: 'People' }));
-// The phone list is in the page at every width; a wide screen hides it with CSS.
-const cards = () => within(screen.getByRole('list', { name: 'People', hidden: true }));
+  renderInTheme(<PeopleScreen title="People" view={view} invite={canInvite ? SETUP : null} />);
+const list = () => within(screen.getByRole('list', { name: 'People' }));
+const row = (name: RegExp) =>
+  within(
+    list()
+      .getAllByRole('listitem')
+      .find((item) => name.test(item.textContent ?? ''))!,
+  );
 const search = () => screen.getByRole('searchbox', { name: 'Search people by name or email' });
 const typeSearch = async (text: string) => userEvent.type(search(), text);
 const button = (name: string) => screen.getByRole('button', { name });
-// The choices side by side are in the page at every width; a narrow one hides them with CSS.
-const HIDDEN = { hidden: true };
-const roleChoices = () => within(screen.getByRole('group', { name: 'Role', ...HIDDEN }));
-const role = (name: string) => roleChoices().getByRole('button', { name, ...HIDDEN });
+const roleChoices = () => within(screen.getByRole('group', { name: 'Role' }));
+const role = (name: string) => roleChoices().getByRole('button', { name });
 const choose = async (filter: string, option: string) => {
   await userEvent.click(screen.getByRole('combobox', { name: filter }));
   await userEvent.click(screen.getByRole('option', { name: option }));
@@ -92,62 +94,35 @@ describe('the people on a page', () => {
 
   it('names the page in its one heading', () => {
     show(people());
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your people');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('People');
   });
 
-  it('links each name to that person, in the table', () => {
+  it('links each name to that person', () => {
     show(people());
-    expect(table().getByRole('link', { name: 'Asha Rao' }).getAttribute('href')).toBe(
-      `/admin/people/${ASHA.id}`,
-    );
+    const hrefs = list()
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual([`/admin/people/${ASHA.id}`, `/admin/people/${BEN.id}`]);
   });
 
-  it('links each person in the phone list too', () => {
+  it('shows a person\u2019s email, then how they are doing, then a pill for each role', () => {
     show(people());
-    expect(
-      cards()
-        .getAllByRole('link', { hidden: true })
-        .map((link) => link.getAttribute('href')),
-    ).toEqual([`/admin/people/${ASHA.id}`, `/admin/people/${BEN.id}`]);
+    const said = list().getAllByRole('listitem')[0]?.textContent;
+    expect(said).toBe('ARAsha Raoasha.rao@example.orgNo coursesAdminCreator');
   });
 
-  it('shows a person\u2019s email, activity, roles and courses in the phone list', () => {
+  it('cuts a long email where its room ends, not in the middle of a word', () => {
     show(people());
-    const [asha] = cards().getAllByRole('link', { hidden: true });
-    expect(asha?.textContent).toBe(
-      'ARAsha RaoNot startedasha.rao@example.orgAdmin, CreatorNo courses',
-    );
-  });
-
-  it('lists a person without a name by their email', () => {
-    show(people());
-    expect(table().getByRole('link', { name: BEN.email })).toBeTruthy();
-  });
-
-  it('shows the email under the name, then their team, role, courses and activity in plain words', () => {
-    show(people());
-    const [who, ...rest] = within(table().getByRole('row', { name: /Asha Rao/ })).getAllByRole(
-      'cell',
-    );
-    const email = within(who as HTMLElement).getByText('asha.rao@example.org');
-    // Cut where the column ends, not broken in the middle of a word.
-    expect(getComputedStyle(email)).toMatchObject({
+    expect(getComputedStyle(row(/Asha Rao/).getByText(ASHA.email))).toMatchObject({
       whiteSpace: 'nowrap',
       textOverflow: 'ellipsis',
     });
-    // The last cell is for the invite menu, which only a person who holds an invite has.
-    expect(rest.map((cell) => cell.textContent)).toEqual([
-      'No team',
-      'Admin, CreatorNo team',
-      'No courses',
-      'Not started',
-      '',
-    ]);
   });
 
-  it('says the email once for a person without a name', () => {
+  it('lists a person without a name by their email, said once', () => {
     show(people());
-    expect(table().getAllByText(BEN.email)).toHaveLength(1);
+    expect(list().getByRole('link', { name: BEN.email })).toBeTruthy();
+    expect(list().getAllByText(BEN.email)).toHaveLength(1);
   });
 
   it('is the People half of the section, with the groups one step away', () => {
@@ -159,19 +134,16 @@ describe('the people on a page', () => {
     );
   });
 
-  it('calls a person with no role a learner, in the table and on a phone', () => {
+  it('calls a person with no role a learner', () => {
     show(people());
-    const row = within(table().getByRole('row', { name: /ben\.carter/ }));
-    expect(row.getByText('Learner')).toBeTruthy();
-    expect(row.queryByText('No roles')).toBeNull();
-    expect(cards().getByRole('link', { name: /ben\.carter.*Learner/, hidden: true })).toBeTruthy();
+    expect(row(/ben\.carter/).getByText('Learner')).toBeTruthy();
+    expect(row(/ben\.carter/).queryByText('No roles')).toBeNull();
   });
 
   it('does not add learner to a person who holds a role', () => {
     show(people());
-    const row = within(table().getByRole('row', { name: /Asha Rao/ }));
-    expect(row.getByText('Admin, Creator')).toBeTruthy();
-    expect(row.queryByText(/Learner/)).toBeNull();
+    expect(row(/Asha Rao/).getByText('Admin')).toBeTruthy();
+    expect(row(/Asha Rao/).queryByText(/Learner/)).toBeNull();
   });
 
   it('says how many people the page shows, never a total', () => {
@@ -239,7 +211,7 @@ describe('searching', () => {
 
   it('shows a search that changed from outside, such as with Back', () => {
     const { rerender } = show(people({ state: { ...FIRST, q: 'rao' } }));
-    rerender(<PeopleScreen title="Your people" view={people({ state: FIRST })} invite={SETUP} />);
+    rerender(<PeopleScreen title="People" view={people({ state: FIRST })} invite={SETUP} />);
     expect((search() as HTMLInputElement).value).toBe('');
   });
 
@@ -250,7 +222,7 @@ describe('searching', () => {
     await typeSearch('u');
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, q: 'rao' } })}
         invite={SETUP}
       />,
@@ -261,7 +233,7 @@ describe('searching', () => {
   it('follows Back even while the field has focus, and keeps focus there', () => {
     const { rerender } = show(people({ state: { ...FIRST, q: 'rao' } }));
     search().focus();
-    rerender(<PeopleScreen title="Your people" view={people({ state: FIRST })} invite={SETUP} />);
+    rerender(<PeopleScreen title="People" view={people({ state: FIRST })} invite={SETUP} />);
     expect((search() as HTMLInputElement).value).toBe('');
     expect(document.activeElement).toBe(search());
   });
@@ -276,9 +248,7 @@ describe('searching', () => {
   });
 
   it('says when the search in the address could not be run, and shows everyone', () => {
-    renderInTheme(
-      <PeopleScreen title="Your people" view={people()} invite={SETUP} refusedSearch />,
-    );
+    renderInTheme(<PeopleScreen title="People" view={people()} invite={SETUP} refusedSearch />);
     expect(
       screen.getByText(
         'That search could not be run, so everyone is shown. A search can be up to 100 characters.',
@@ -309,7 +279,7 @@ describe('filtering', () => {
     show(people());
     expect(
       roleChoices()
-        .getAllByRole('button', HIDDEN)
+        .getAllByRole('button')
         .map((option) => option.textContent),
     ).toEqual(['All', 'Admins', 'Creators', 'Managers', 'Learners']);
   });
@@ -317,12 +287,6 @@ describe('filtering', () => {
   it('still names the auditors when the address asks for them', () => {
     show(people({ state: { ...FIRST, role: 'auditor' } }));
     expect(role('Auditors').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('by role from the list a narrow screen shows, too', async () => {
-    show(people());
-    await choose('Role', 'Creator');
-    expect(router.push).toHaveBeenCalledWith('/admin/people?role=author', NO_SCROLL);
   });
 
   it('marks the role in the address as chosen', () => {
@@ -404,7 +368,7 @@ describe('moving between pages', () => {
     await userEvent.click(button('Next'));
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, after: 'A' } })}
         invite={SETUP}
       />,
@@ -417,7 +381,7 @@ describe('moving between pages', () => {
     await typeSearch('rao{Enter}');
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, q: 'rao' }, next: 'A' })}
         invite={SETUP}
       />,
@@ -426,7 +390,7 @@ describe('moving between pages', () => {
     await userEvent.click(button('Next'));
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, q: 'rao', after: 'A' } })}
         invite={SETUP}
       />,
@@ -448,7 +412,7 @@ describe('moving between pages', () => {
     await userEvent.click(button('Next'));
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, after: 'A' }, next: 'B' })}
         invite={SETUP}
       />,
@@ -466,7 +430,7 @@ describe('moving between pages', () => {
     await typeSearch('rao{Enter}');
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, q: 'rao' } })}
         invite={SETUP}
       />,
@@ -479,7 +443,7 @@ describe('moving between pages', () => {
     await typeSearch('rao{Enter}');
     rerender(
       <PeopleScreen
-        title="Your people"
+        title="People"
         view={people({ state: { ...FIRST, q: 'rao' } })}
         invite={SETUP}
       />,
@@ -586,7 +550,7 @@ describe('the list could not be loaded', () => {
   ])('%s: says so, keeps the page heading, and offers to try again', async (_name, kind, title) => {
     show(problem(kind));
     expect(screen.getByText(title)).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your people');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('People');
     fireEvent.click(button('Try again'));
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
@@ -620,7 +584,7 @@ describe('the list could not be loaded', () => {
       ...problem({ kind: 'unavailable', reason: 'network' }),
       state: { ...FIRST, q: 'rao' },
     };
-    rerender(<PeopleScreen title="Your people" view={failed} invite={SETUP} />);
+    rerender(<PeopleScreen title="People" view={failed} invite={SETUP} />);
     expect((search() as HTMLInputElement).value).toBe('raoul');
     expect(document.activeElement).toBe(search());
   });
@@ -632,7 +596,7 @@ describe('the list could not be loaded', () => {
 
   it('draws no people and no search once access is gone', () => {
     show(problem({ kind: 'forbidden' }));
-    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'People' })).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
   });
 });

@@ -4,7 +4,7 @@ import { Menu, type MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { kindLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
-import { KindIcon } from '../_outline/KindIcon';
+import { defaultPictureOf } from '../_cover/picture';
 import { isPackage, type DraftItem, type DraftModule } from './draft';
 import type { Drag, Mark } from './drop';
 import { EDITOR_COPY as C } from './editor-copy';
@@ -99,17 +99,14 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
   return (
     <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
       <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
-      <S.ItemIcon>
-        <KindIcon kind={item.content.kind} />
-      </S.ItemIcon>
+      <S.Thumb src={defaultPictureOf(item.title)} alt="" />
       <S.ItemText>
         <S.ItemName>{item.title}</S.ItemName>
         <S.Soft>
-          <S.TypeInLine>{about ? `${type} · ` : type}</S.TypeInLine>
+          <span>{about ? `${type} · ` : type}</span>
           {about}
         </S.Soft>
       </S.ItemText>
-      <S.TypeColumn>{type}</S.TypeColumn>
       <span data-menu={item.key}>
         <Menu label={C.itemActions(item.title)} items={entriesOf(props)} disabled={busy} />
       </span>

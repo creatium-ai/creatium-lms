@@ -9,21 +9,21 @@ export const LEARNERS_COPY = {
   table: 'Learners of this course',
   pages: 'Pages of learners',
   emptyTitle: 'Nobody is enrolled yet',
-  emptyCanEnrol: 'Enrol people, and their progress shows here.',
+  emptyCanEnrol: 'Enroll people, and their progress shows here.',
   emptyReadOnly: 'Progress shows here once people are enrolled.',
   hidden:
-    'Your role manages courses. Admins enrol people, and admins and managers see who is enrolled and how far they are.',
+    'Your role manages courses. Admins enroll people, and admins and managers see who is enrolled and how far they are.',
   remove: 'Remove',
-  enrolAgain: 'Enrol again',
+  enrolAgain: 'Enroll again',
   removed: 'Removed',
   alreadyRemoved: 'This person was no longer enrolled, or the course was deleted.',
   keptByRule:
-    'An enrolment rule or a learning path gives them this course. To remove them, change the rule, who has the path, or the group or team they are in.',
+    'An enrollment rule or a learning path gives them this course. To remove them, change the rule, who has the path, or the group or team they are in.',
   // The API gives one code for both.
   notRemoved:
-    'Either an enrolment rule or a learning path gives them this course, or another change was being made at that moment. Try again, and if they stay, change the rule, who has the path, or the group or team they are in.',
+    'Either an enrollment rule or a learning path gives them this course, or another change was being made at that moment. Try again, and if they stay, change the rule, who has the path, or the group or team they are in.',
   removeBody:
-    'They can no longer open the course. What they did so far is kept, and comes back if you enrol them again.',
+    'They can no longer open the course. What they did so far is kept, and comes back if you enroll them again.',
 } as const;
 
 export const STATUS_TONE: Readonly<Record<LearnerStatus, LozengeTone>> = {

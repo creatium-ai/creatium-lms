@@ -3,11 +3,14 @@
 import { styled } from '@mui/material/styles';
 import { ShellLink } from './parts';
 
-export const Eyebrow = styled('span')(({ theme }) => ({
-  ...theme.typography.eyebrow,
-  display: 'block',
-  minHeight: '1lh',
-  color: theme.maker.scale.gold['700'],
+/** The rows of a list on one card; on a phone the rows sit on the page itself. */
+export const RowsCard = styled('div')(({ theme }) => ({
+  padding: '6px 22px',
+  minWidth: 0,
+  border: `1px solid ${theme.maker.additive.card.edge}`,
+  borderRadius: theme.maker.additive.card.corner,
+  background: theme.maker.surface.card,
+  [theme.breakpoints.down('md')]: { padding: 0, border: 0, borderRadius: 0, background: 'none' },
 }));
 
 export const Section = styled('section')(({ theme }) => ({
@@ -33,7 +36,7 @@ export const SectionTitle = styled('h2')(({ theme }) => ({
 export const SeeAll = styled(ShellLink)(({ theme }) => {
   const { space, text, corner, focusRing, border } = theme.maker;
   return {
-    ...theme.typography.bodyLg,
+    ...theme.typography.bodySm,
     display: 'inline-flex',
     alignItems: 'center',
     gap: space.xxs,

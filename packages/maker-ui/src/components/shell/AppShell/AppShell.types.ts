@@ -84,6 +84,13 @@ export interface AppShellProps extends Omit<HTMLAttributes<HTMLDivElement>, 'tit
    * Paints the DS `.cs-ground-pattern` behind the page; without it the page is plain cream.
    */
   ground?: 'wash' | (string & {});
+  /**
+   * Phone: these items as a bar along the bottom, with `more` for the rest of the menu, in place of
+   * the menu button at the top. A short screen keeps that button: a bar would take too much of it.
+   */
+  phoneTabs?: { keys: readonly string[]; more: string };
+  /** The page alone, without the menu or the bars: for a task that fills the screen. */
+  chrome?: 'all' | 'none';
   /** Height the sidebar fills; defaults to `100dvh`. Set it when the shell sits in a frame. */
   height?: CSSProperties['height'];
   /** Translated strings; missing keys use the English defaults. */

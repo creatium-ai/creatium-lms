@@ -5,116 +5,85 @@ import { ShellLink } from '../_ui/parts';
 
 const WIDE = '@media (min-width: 860px)';
 const PHONE = '@media (max-width: 859.95px)';
-const PHOTO = '/entry/desk.webp';
+const PHOTO = '/entry/team.webp';
+/** From the white page on the left into the warm photo on the right, with no visible edge. */
+const FADE =
+  'linear-gradient(90deg, #0000001f, #0000003d 16%, #00000066 28%, #0000009e 42%, #000000d6 54%, #000 66%)';
 
-export const Page = styled('main')(({ theme: { maker } }) => {
-  const page = maker.surface.page;
-  const veil = (percent: number) => `color-mix(in srgb, ${page} ${percent}%, transparent)`;
-  return {
-    position: 'relative',
-    isolation: 'isolate',
-    display: 'flex',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    minHeight: '100dvh',
-    boxSizing: 'border-box',
-    padding: '240px 20px 28px',
-    background: page,
-    color: maker.text.primary,
-    '&:focus': { outline: 'none' },
-    '&::before, &::after': {
-      content: '""',
-      position: 'absolute',
-      zIndex: -1,
-      insetInline: 0,
-      top: 0,
-      height: 340,
-    },
-    '&::before': { background: `url(${PHOTO}) 58% 30% / cover no-repeat` },
-    '&::after': {
-      background: `linear-gradient(180deg, ${veil(55)}, ${veil(0)} 34%, ${veil(75)} 76%, ${page})`,
-    },
-    [WIDE]: {
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      padding: '40px clamp(20px, 7vw, 100px)',
-      '&::before, &::after': { height: '100%' },
-      '&::before': { left: 100, backgroundPosition: '70% 0' },
-      '&::after': {
-        background: `linear-gradient(90deg, ${page} 200px, ${veil(96)} calc(14% + 200px), ${veil(78)} calc(26% + 200px), ${veil(34)} calc(40% + 200px), ${veil(0)} calc(54% + 200px))`,
-      },
-    },
-  };
-});
+/** The photo fills the page. On a phone it stands above the card and fades into the page. */
+export const Page = styled('main')(({ theme: { maker } }) => ({
+  position: 'relative',
+  isolation: 'isolate',
+  display: 'flex',
+  alignItems: 'flex-end',
+  minHeight: '100dvh',
+  boxSizing: 'border-box',
+  padding: '260px 14px 14px',
+  background: maker.surface.page,
+  color: maker.text.primary,
+  '&:focus': { outline: 'none' },
+  '&::before': {
+    content: '""',
+    position: 'absolute',
+    zIndex: -1,
+    inset: '0 0 auto',
+    height: 'min(52dvh, 460px)',
+    background: `url(${PHOTO}) 78% 50% / cover no-repeat`,
+    maskImage: 'linear-gradient(#000 70%, transparent)',
+  },
+  '@media (max-width: 859.95px) and (max-height: 619.95px)': { paddingTop: 120 },
+  [WIDE]: {
+    alignItems: 'center',
+    padding: '40px clamp(24px, 6vw, 120px)',
+    '&::before': { height: '100%', maskImage: FADE, backgroundPosition: '70% 50%' },
+  },
+}));
 
 export const OnWide = styled('span')({ [PHONE]: { display: 'none' } });
 
 export const OnPhone = styled('span')({ display: 'none', [PHONE]: { display: 'inline' } });
 
-export const Column = styled('div')({ width: '100%', maxWidth: 440 });
+export const Card = styled('section')(({ theme }) => {
+  const { maker, typography } = theme;
+  return {
+    display: 'grid',
+    gap: 18,
+    width: '100%',
+    maxWidth: 480,
+    marginInline: 'auto',
+    boxSizing: 'border-box',
+    padding: '26px 22px',
+    borderRadius: 28,
+    border: `1px solid color-mix(in srgb, ${maker.scale.paper.white} 80%, transparent)`,
+    background: `linear-gradient(145deg, color-mix(in srgb, ${maker.scale.paper.white} 72%, transparent), color-mix(in srgb, ${maker.scale.paper.white} 40%, transparent))`,
+    backdropFilter: 'blur(26px) saturate(1.35)',
+    '& form': { display: 'grid', gap: 16 },
+    '& input': { fontSize: 16 },
+    '& p': { ...typography.bodySm, margin: 0, color: maker.text.secondary },
+    [WIDE]: { maxWidth: 410, margin: 0, padding: 36 },
+  };
+});
 
 export const Logo = styled('div')(({ theme: { maker } }) => ({
-  position: 'absolute',
-  top: 24,
-  left: 20,
-  fontSize: 22,
-  lineHeight: '28px',
+  fontSize: 20,
+  lineHeight: '26px',
   fontWeight: 600,
   letterSpacing: '-0.02em',
   color: maker.scale.teal['700'],
-  display: 'flex',
-  gap: 8,
-  '& img': { display: 'block', height: 28, maxWidth: 220, objectFit: 'contain' },
-  [WIDE]: { position: 'static' },
+  '& img': { display: 'block', height: 24, maxWidth: 200, objectFit: 'contain' },
 }));
 
-/** Reads as one with the logo, so it only stands beside one. */
-export const Product = styled('span')(({ theme: { maker } }) => ({
-  fontSize: 22.5,
-  fontWeight: 500,
-  letterSpacing: '0.01em',
-  color: maker.scale.gold['600'],
-  [PHONE]: { display: 'none' },
-}));
+export const Head = styled('div')({ display: 'grid', gap: 6, marginTop: 4 });
 
 export const Title = styled('h1')(({ theme }) => ({
-  margin: '0 0 24px',
-  fontSize: 34,
-  lineHeight: 1.08,
-  fontWeight: theme.typography.fontWeightMedium,
-  letterSpacing: '-0.045em',
-  color: theme.maker.surface.action,
-  [WIDE]: { margin: '32px 0 16px', fontSize: 48 },
+  ...theme.typography.pageTitle,
+  margin: 0,
+  color: theme.maker.scale.teal['700'],
+  textWrap: 'balance',
+  [PHONE]: { fontSize: 25 },
 }));
 
-export const Lead = styled('p')(({ theme: { maker } }) => ({
-  margin: '0 0 30px',
-  fontSize: 17,
-  lineHeight: 1.5,
-  color: maker.text.primary,
-  [PHONE]: { display: 'none' },
-}));
-
-export const Card = styled('section')(({ theme: { maker } }) => ({
-  display: 'grid',
-  gap: 16,
-  '& form': { display: 'grid', gap: 16 },
-  '& input': { fontSize: 16 },
-  '& h2, & p': { margin: 0 },
-  '& h2': { fontSize: 20, lineHeight: 1.3, fontWeight: 500 },
-  '& p': { fontSize: 14, lineHeight: 1.45, color: maker.text.secondary },
-  // On a phone there is no card, only bigger controls straight on the page.
-  [PHONE]: { '& button': { height: 52, paddingInline: 12, borderRadius: 14, fontSize: 16 } },
-  [WIDE]: {
-    maxWidth: 400,
-    padding: 24,
-    boxSizing: 'border-box',
-    borderRadius: 16,
-    border: `1px solid ${maker.border.default}`,
-    background: maker.surface.cardFrost,
-    backdropFilter: 'blur(24px)',
-  },
-}));
+export const Lead = styled('p')({});
 
 export const Or = styled('div')(({ theme: { maker } }) => ({
   display: 'flex',
@@ -129,7 +98,7 @@ export const Ways = styled('div')({
   display: 'grid',
   gap: 8,
   // Two side by side, unless the phone is too narrow for "Company SSO" in half of it.
-  '&[data-short]': { gridTemplateColumns: 'repeat(auto-fit, minmax(162px, 1fr))' },
+  '&[data-short]': { gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' },
 });
 
 export const Foot = styled('p')({ textAlign: 'center' });

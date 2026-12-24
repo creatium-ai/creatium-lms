@@ -2,6 +2,7 @@
 
 import type { JSX, ReactNode } from 'react';
 import { kindLabel } from '../_copy/courses';
+import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
 import { EmptyModule } from './module-styles';
@@ -20,7 +21,7 @@ function Item({ item }: { item: CurriculumItem }): JSX.Element {
   const type = kindLabel(item.kind);
   return (
     <S.Item>
-      <KindIcon kind={item.kind} />
+      <S.Thumb src={defaultPictureOf(item.name)} alt="" />
       <S.ItemText>
         {item.href ? (
           <S.ItemLink
@@ -40,7 +41,10 @@ function Item({ item }: { item: CurriculumItem }): JSX.Element {
           {item.about}
         </S.Soft>
       </S.ItemText>
-      <S.TypeColumn>{type}</S.TypeColumn>
+      <S.TypeColumn>
+        <KindIcon kind={item.kind} />
+        {type}
+      </S.TypeColumn>
     </S.Item>
   );
 }
@@ -49,7 +53,7 @@ function ModuleHead({ title, place, count }: { title: string; place: number; cou
   return (
     <S.ModuleHead>
       <S.ModuleName>
-        <S.ModulePlace>Module {place}</S.ModulePlace>
+        <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
         {title}
       </S.ModuleName>
       <S.Soft>{itemsText(count)}</S.Soft>

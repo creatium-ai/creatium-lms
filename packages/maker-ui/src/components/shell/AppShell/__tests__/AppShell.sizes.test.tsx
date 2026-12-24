@@ -86,7 +86,7 @@ describe('the rail on a low window', () => {
     });
     const panel = container.querySelector('[data-layout="rail"] div[data-layout="rail"]');
     expect(declarationsFor(panel as Element)['--maker-rail-room']).toMatch(
-      /^clamp\(0px, calc\(\(var\(--maker-shell-height, 100dvh\) - 540px\) \/ 33\.75\), 8px\)$/,
+      /^clamp\(0px, calc\(\(var\(--maker-shell-height, 100dvh\) - 584px\) \/ 37\), 8px\)$/,
     );
   });
 });

@@ -5,7 +5,7 @@ import type { SaveProblem } from './useSaveCourse';
 export const STEP_NAME: Readonly<Record<Step, string>> = {
   details: 'Details',
   content: 'Content',
-  preview: 'Preview and publish',
+  preview: 'Review and publish',
 };
 
 export const stepCount = (at: number, of: number): string => `Step ${at} of ${of}`;
@@ -15,14 +15,19 @@ export const NEW_COPY = {
   steps: 'Steps',
   detailsTitle: 'Name your course',
   detailsLead: 'You can change all of this later.',
+  contentLead: 'Drag to change the order.',
+  untitled: 'Untitled course',
+  coverTitle: 'Cover picture',
+  coverLead: 'Picked to go with the name.',
   cancel: 'Cancel',
   back: 'Back',
   toContent: 'Next: add content',
-  toPreview: 'Next: preview',
+  toPreview: 'Next: review',
   editDetails: 'Edit details',
   editContent: 'Edit content',
   draft: { full: 'Save as draft', short: 'Save draft' },
-  publish: { full: 'Publish course', short: 'Publish' },
+  publish: 'Publish',
+  close: 'Leave this course',
   leaveTitle: 'Leave without saving?',
   leaveBody: 'What you typed for this course is not saved yet, and it will be lost.',
   leaveMadeBody:

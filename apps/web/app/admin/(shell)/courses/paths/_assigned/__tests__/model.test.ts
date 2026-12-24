@@ -46,7 +46,7 @@ describe('who has the path, as a row', () => {
   it('says who and by when', () => {
     expect(row({ kind: 'organisation' })).toMatchObject({
       name: 'Everyone',
-      caption: 'All people in your organisation • Due 1 day after each person gets it',
+      caption: 'All people in your organization • Due 1 day after each person gets it',
     });
     expect(
       row({ kind: 'unit', orgUnitId: PATH_ID, includeDescendants: false, name: 'Sales' }).caption,

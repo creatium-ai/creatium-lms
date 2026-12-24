@@ -47,8 +47,13 @@ test('the whole tree is usable with a keyboard alone', async ({ page, signInAs }
     await expect(page).not.toHaveURL(/unit=/);
     await press('Enter');
     await expect(org.card('Finance')).toBeVisible();
-    await expect(org.row('Finance')).toHaveAttribute('aria-selected', 'true');
+    await expect(org.chosen).toHaveCount(1);
+    await press('Tab');
+    await expect(org.back).toBeFocused();
+    await press('Enter');
     await expect(org.row('Finance')).toBeFocused();
+    await press('Enter');
+    await expect(org.card('Finance')).toBeVisible();
   });
 
   await test.step('a dialog gives focus back to the button that opened it', async () => {

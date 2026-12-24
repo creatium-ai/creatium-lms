@@ -8,7 +8,7 @@ import { anItem, itemId, moduleId, savedModules, theModules } from '../../../../
 import { renderInTheme } from '../../../../../../test/render';
 import { readModulesAction, saveModulesAction } from '../../_actions/actions';
 import type { ModulesAnswer } from '../../_actions/modules';
-import { NEW_COPY, STEP_NAME } from '../../_new/new-copy';
+import { NEW_COPY } from '../../_new/new-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
@@ -186,7 +186,7 @@ describe('the content of a draft', () => {
 
   it('is the second step of making it, and goes on to the preview', async () => {
     show({ course: DRAFT });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(STEP_NAME.content);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DRAFT.title);
     await press(NEW_COPY.toPreview);
     expect(saveModulesAction).not.toHaveBeenCalled();
     expect(router.push).toHaveBeenCalledWith(`${PAGE}/publish`);

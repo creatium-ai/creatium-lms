@@ -25,7 +25,7 @@ export function GroupsScreen(props: GroupsScreenProps): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SectionNav current="groups" />}
+        tabs={<SectionNav current="groups" />}
         title={GROUPS_HEADING}
         description={GROUPS_INTRO}
         actions={canManage ? <NewGroupButton /> : undefined}

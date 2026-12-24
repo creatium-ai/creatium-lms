@@ -15,14 +15,29 @@ export const Toolbar = styled('div')({
 
 export const Find = styled('div')({
   display: 'flex',
-  flex: '1 1 320px',
+  flex: '1 1 400px',
+  justifyContent: 'flex-end',
   gap: 12,
-  maxWidth: 460,
+  maxWidth: 480,
   minWidth: 0,
-  '* + &': { marginLeft: 'auto' },
-  '& > :not(button)': { flex: 1, minWidth: 0 },
+  marginLeft: 'auto',
+  '& > :not(button)': { flex: '0 1 260px', minWidth: 0 },
+  '&[data-alone]': { flexBasis: 240, maxWidth: 260 },
   '& > button': { flex: 'none', minHeight: 44 },
-  '@media (max-width: 759.95px)': { flexBasis: '100%', maxWidth: 'none' },
+  '@media (max-width: 759.95px)': {
+    '&, &[data-alone]': { flexBasis: '100%', maxWidth: 'none' },
+    flexWrap: 'wrap',
+    '& > :not(button)': { flex: '1 1 100%' },
+  },
+});
+
+export const Status = styled('div')({
+  '&&': { flex: '0 0 140px' },
+  '& button': { borderRadius: 999 },
+  '@media (max-width: 759.95px)': {
+    '&&': { order: 1, flex: '1 1 140px' },
+    '& ~ button': { order: 1 },
+  },
 });
 
 export const Choices = styled('div')({ display: 'grid', gap: 20, justifyItems: 'stretch' });
@@ -40,7 +55,7 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     whiteSpace: 'normal',
     color: theme.maker.text.primary,
     background: theme.maker.surface.card,
-    border: `1px solid ${theme.maker.border.bold}`,
+    border: `1px solid ${theme.maker.border.default}`,
     borderRadius: 999,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
   },
@@ -78,7 +93,7 @@ export const Count = styled('span')(({ theme }) => ({
 }));
 
 /** The state of a course in its row, with who does not see it under that. */
-export const Status = styled('span')({
+export const State = styled('span')({
   display: 'grid',
   justifyItems: 'start',
   gap: 4,
@@ -87,33 +102,38 @@ export const Status = styled('span')({
 
 /** Cards beside each other on a wide screen: few enough to leave air around each. */
 export const WIDE_COLUMNS = 3;
+const PHONE = '@media (max-width: 559.95px)';
 const WIDE = '@media (min-width: 880px)';
 const SMALL_CARDS = '@media (min-width: 1080px)';
 
 /** The courses. It takes focus after a page change, so it has no outline of its own. */
-export const Grid = styled('ul')({
+export const Grid = styled('ul')(({ theme }) => ({
   listStyle: 'none',
   margin: 0,
   padding: 0,
   display: 'grid',
-  // Two across on a phone, so six courses show where one across would show two.
-  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-  gap: '20px 14px',
-  '@media (min-width: 600px)': { gap: 24 },
+  // Rows with a small picture on a phone, two cards across from a tablet.
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  [PHONE]: { '& > li + li': { borderTop: `1px solid ${theme.maker.border.default}` } },
+  '@media (min-width: 560px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 24 },
   [WIDE]: {
     gridTemplateColumns: `repeat(${WIDE_COLUMNS}, minmax(0, 1fr))`,
-    gap: '40px 32px',
+    gap: 24,
     [`&[data-row] > li:nth-of-type(n + ${WIDE_COLUMNS + 1})`]: { display: 'none' },
   },
   [SMALL_CARDS]: {
     '&[data-small]': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 24 },
+  },
+  // A big screen has room for a fourth.
+  '@media (min-width: 1900px)': {
+    '&:not([data-row])': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
   },
   [SHORT_SCREEN]: { gap: 16 },
   '& > li': { ...MEDIA_CARD_CELL, minWidth: 0 },
   minWidth: 0,
   '&:focus': { outline: 'none' },
   '&[aria-busy="true"]': { opacity: 0.55 },
-});
+}));
 
 /** The courses as rows. It takes focus after a page change, like the cards. */
 export const TableBox = styled('div')({ minWidth: 0, '&:focus': { outline: 'none' } });

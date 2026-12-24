@@ -3,6 +3,7 @@ import {
   ANALYTICS_PATH,
   analyticsHref,
   analyticsSearchRefused,
+  listOf,
   coursesApiQuery,
   parseAnalyticsState,
   summaryApiQuery,
@@ -10,7 +11,7 @@ import {
 } from '../address';
 
 const TEAM = 'aaaaaaaa-0000-4000-8000-000000000001';
-const USUAL = { days: '30', team: null, q: null, after: null } as const;
+const USUAL = { days: '30', team: null, show: null, q: null, after: null } as const;
 
 describe('the address of the analytics page', () => {
   it('shows the last 30 days and the first page of courses when it says nothing', () => {
@@ -19,7 +20,13 @@ describe('the address of the analytics page', () => {
   });
 
   it('gives back the state it was made from', () => {
-    const state = { days: '90', team: TEAM, q: 'price & value', after: 'abc' } as const;
+    const state = {
+      days: '90',
+      team: TEAM,
+      show: 'teams',
+      q: 'price & value',
+      after: 'abc',
+    } as const;
     const params = new URL(analyticsHref(state), 'http://lms.test').searchParams;
     expect(parseAnalyticsState(Object.fromEntries(params))).toEqual(state);
   });
@@ -36,9 +43,9 @@ describe('the address of the analytics page', () => {
   });
 
   it('asks the API for one page of courses in its own words', () => {
-    expect(coursesApiQuery(USUAL)).toBe('limit=8');
+    expect(coursesApiQuery(USUAL)).toBe('limit=20');
     expect(coursesApiQuery({ q: 'price', team: TEAM, after: 'abc' })).toBe(
-      `search=price&unit=${TEAM}&cursor=abc&limit=8`,
+      `search=price&unit=${TEAM}&cursor=abc&limit=20`,
     );
   });
 
@@ -46,6 +53,24 @@ describe('the address of the analytics page', () => {
     expect(summaryApiQuery({ days: '7', team: TEAM })).toBe(`days=7&unit=${TEAM}`);
     expect(teamsApiQuery(TEAM, { after: null, limit: 8 })).toBe(`parentId=${TEAM}&limit=8`);
     expect(teamsApiQuery(null, { after: 'x', limit: 100 })).toBe('cursor=x&limit=100');
+  });
+
+  it('opens a whole list from its first page, for the same team and period', () => {
+    const state = { days: '7', team: TEAM, show: null, q: 'price', after: 'abc' } as const;
+    expect(analyticsHref(listOf(state, 'courses'))).toBe(
+      `${ANALYTICS_PATH}?days=7&team=${TEAM}&show=courses`,
+    );
+    expect(parseAnalyticsState({ show: 'people' }).show).toBeNull();
+  });
+
+  it('still opens the courses for a search saved before the lists had their own pages', () => {
+    expect(parseAnalyticsState({ q: 'price' })).toMatchObject({ show: 'courses', q: 'price' });
+  });
+
+  it('searches the teams inside the one chosen', () => {
+    expect(teamsApiQuery(TEAM, { q: 'north', after: null, limit: 20 })).toBe(
+      `parentId=${TEAM}&q=north&limit=20`,
+    );
   });
 
   it('drops a team that is not an id', () => {

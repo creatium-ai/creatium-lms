@@ -148,8 +148,10 @@ export function InviteFields({ form, setup, field }: InviteFieldsProps): JSX.Ele
     <>
       {setup.mailReady ? null : <Notice tone="info">{C.NO_MAIL}</Notice>}
       <EmailsField form={form} field={field} />
-      <RoleField form={form} setup={setup} />
-      <TeamField form={form} setup={setup} />
+      <S.Pair>
+        <RoleField form={form} setup={setup} />
+        <TeamField form={form} setup={setup} />
+      </S.Pair>
       {form.state.problem ? <Problem text={form.state.problem} /> : null}
     </>
   );

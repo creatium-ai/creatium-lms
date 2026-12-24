@@ -9,7 +9,6 @@ import * as S from '../../_list/styles';
 import { changedText, coursesText, PATHS_COPY as C } from '../_copy/paths';
 import { pathHref, pathReportHref } from './list-state';
 import type { PathCard } from './load';
-import { WideText } from './styles';
 
 function Tile({ path }: { path: PathCard }): JSX.Element {
   const { id, title, courseCount, updatedAt } = path;
@@ -18,7 +17,7 @@ function Tile({ path }: { path: PathCard }): JSX.Element {
       image={useCoursePicture({ title, thumbnailUrl: null })}
       title={title}
       label={courseCount === undefined ? undefined : coursesText(courseCount)}
-      meta={updatedAt === undefined ? undefined : <WideText>{changedText(updatedAt)}</WideText>}
+      meta={updatedAt === undefined ? undefined : changedText(updatedAt)}
       href={pathHref(id)}
       linkComponent={ShellLink}
     />

@@ -63,7 +63,6 @@ test('a move into its own part of the tree is refused, and a sound one lands', a
   page,
   request,
   signInAs,
-  isMobile,
 }) => {
   const org = new OrgTreePage(page);
   const token = await signInAs('it-admin');
@@ -100,9 +99,7 @@ test('a move into its own part of the tree is refused, and a sound one lands', a
     await expect(org.dialog()).toHaveCount(0);
     await expect(org.said('Sales moved. It is now here: Engineering.')).toHaveCount(1);
     await expect(org.card('Sales')).toContainText('Engineering');
-    if (isMobile) {
-      await org.back.click();
-    }
+    await org.back.click();
     await expect(org.row('Sales')).toHaveAttribute('aria-level', '2');
   });
 });
@@ -111,9 +108,7 @@ test('a unit someone else moved is drawn once, where it is now', async ({
   page,
   request,
   signInAs,
-  isMobile,
 }) => {
-  test.skip(isMobile, 'the tree is the same; the wide layout keeps it on screen');
   const org = new OrgTreePage(page);
   const token = await signInAs('it-admin');
   await org.open();

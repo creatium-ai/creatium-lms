@@ -2,6 +2,7 @@ import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { focusRing, quick, visuallyHidden } from '../../internal';
 import { railSpace } from './railRoom';
+import { skin } from '../../internal/skin';
 
 const RAIL = '[data-layout="rail"] &';
 const DRAWER = '[data-drawer] &';
@@ -44,7 +45,7 @@ export function navRowStyles({ theme }: { theme: Theme }): CSSObject {
   };
 }
 
-export const LinkRoot = styled('a')(navRowStyles);
+export const LinkRoot = styled('a')(navRowStyles, skin('navLink'));
 
 export const LinkTile = styled('span')(({ theme }) => {
   const { rail, corner, iconSize } = theme.maker;
@@ -66,7 +67,7 @@ export const LinkTile = styled('span')(({ theme }) => {
     [CURRENT]: { background: rail.tileSelected, boxShadow: rail.tileSelectedShadow },
     '[aria-current="page"]:hover > &': { background: rail.tileSelectedHover },
   };
-});
+}, skin('navTile'));
 
 export const LinkLabel = styled('span')({
   flex: '1 1 auto',

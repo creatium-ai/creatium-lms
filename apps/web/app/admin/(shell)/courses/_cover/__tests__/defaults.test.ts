@@ -4,14 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const FOLDER = fileURLToPath(new URL('../photos/', import.meta.url));
-const FILES = readdirSync(FOLDER);
+const FILES = readdirSync(FOLDER).filter((file) => file !== 'README.md');
 const SOURCE = readFileSync(fileURLToPath(new URL('../defaults.ts', import.meta.url)), 'utf8');
 // A list page draws up to 24 of them, so each has to stay light.
 const MOST_BYTES = 100_000;
 
 describe('the default pictures of a course', () => {
-  it('are five', () => {
-    expect(FILES).toHaveLength(5);
+  it('are eight', () => {
+    expect(FILES).toHaveLength(8);
   });
 
   it.each(FILES)('%s is used, and light enough to draw many of', (file) => {

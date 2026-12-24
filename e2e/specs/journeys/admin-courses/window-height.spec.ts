@@ -66,7 +66,7 @@ test('the last step of a short course fits a laptop, new or saved as a draft', a
   signInAs,
 }) => {
   const courses = new CoursesPage(page);
-  const publish = courses.button('Publish course');
+  const publish = courses.button('Publish');
   await page.setViewportSize(DESK);
   await signInAs('admin');
   await startShortCourse(courses);
@@ -82,8 +82,8 @@ test('the last step of a short course fits a laptop, new or saved as a draft', a
   await test.step('as a saved draft', async () => {
     await page.setViewportSize(DESK);
     await courses.button('Save as draft').click();
-    await courses.button('Next: preview').click();
-    await expect(courses.heading('Preview and publish')).toBeAttached();
+    await courses.button('Next: review').click();
+    await expect(courses.heading('Review and publish')).toBeAttached();
     await expect(page).toHaveURL(new RegExp(`${COURSES_PATH}/[^/]+/publish`));
     expect(await hiddenBelow(page)).toBeLessThanOrEqual(0);
     await page.setViewportSize(LOW);
@@ -103,7 +103,7 @@ test('Publish stays at hand below ten items on a low window', async ({ page, sig
   await courses.toPreview('Price talk');
   await page.evaluate(() => window.scrollTo(0, 0));
   expect(await hiddenBelow(page)).toBeGreaterThan(0);
-  await expectAtHand(page, courses.button('Publish course'));
+  await expectAtHand(page, courses.button('Publish'));
   await expectAtHand(page, courses.button('Back'));
   await expectFocusInSight(page, courses);
 });

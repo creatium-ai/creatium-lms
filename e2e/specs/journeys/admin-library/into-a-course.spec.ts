@@ -55,7 +55,7 @@ test('an author puts an item in the library, and from there in a course', async 
 
   await test.step('the course is published with both', async () => {
     await courses.toPreview('Selling by phone');
-    await courses.button('Publish course').click();
+    await courses.button('Publish').click();
     await expect(courses.heading('Your course is live')).toBeVisible();
     await courses.button('Open the course page').click();
     await expect(courses.main.getByText(TITLE)).toBeVisible();

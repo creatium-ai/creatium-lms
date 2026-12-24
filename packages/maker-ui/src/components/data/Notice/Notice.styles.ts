@@ -1,5 +1,6 @@
 import { styled } from '@mui/material/styles';
 import type { NoticeTone } from './Notice.types';
+import { skin } from '../../internal/skin';
 
 const BAR_WIDTH = 3;
 
@@ -32,7 +33,7 @@ export const NoticeRoot = styled('div', {
     },
     '& b': { color: text.primary, fontWeight: theme.typography.fontWeightMedium },
   };
-});
+}, skin('notice'));
 
 export const NoticeIcon = styled('span', {
   shouldForwardProp: (prop) => prop !== 'tone',

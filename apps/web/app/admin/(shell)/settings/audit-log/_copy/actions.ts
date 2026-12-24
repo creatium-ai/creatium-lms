@@ -92,6 +92,12 @@ export function actionLabel(action: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** The same after a name: "Priya Shah gave a role". */
+export function actionSaid(action: string): string {
+  const label = actionLabel(action);
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 const startingWith = (...prefixes: string[]): AuditAction[] =>
   AuditAction.options.filter((action) => prefixes.some((prefix) => action.startsWith(prefix)));
 

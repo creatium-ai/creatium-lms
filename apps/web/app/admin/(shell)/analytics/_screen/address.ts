@@ -11,7 +11,9 @@ import {
 export const ANALYTICS_PATH = '/admin/analytics';
 export const TEAMS_PATH = `${ANALYTICS_PATH}/teams`;
 export const EXPORT_PATH = `${ANALYTICS_PATH}/export`;
-export const PAGE_SIZE = 8;
+/** How many teams and courses the overview shows, and how many a page of the whole list. */
+export const PREVIEW_SIZE = 5;
+export const PAGE_SIZE = 20;
 
 export type PeriodDays = (typeof OVERVIEW_PERIODS)[number];
 export const USUAL_PERIOD: PeriodDays = '30';
@@ -26,8 +28,24 @@ export interface Counted {
   team: string | null;
 }
 
-/** What the page shows: what is counted, and one page of courses. It lives in the address. */
-export interface AnalyticsState extends SearchState, Counted {}
+const Shown = z.enum(['teams', 'courses']);
+export type ShownList = z.infer<typeof Shown>;
+
+/** What the page shows: what is counted, and the list opened with "See all". It lives in the address. */
+export interface AnalyticsState extends SearchState, Counted {
+  /** Null for the overview, which has the first few of both. */
+  show: ShownList | null;
+}
+
+/** Laid over a state: the overview, which has no search and no pages. */
+export const OVERVIEW = { show: null, q: null, after: null } as const;
+
+/** The whole list from its first page, for the same team and period. */
+export const listOf = (state: AnalyticsState, show: ShownList): AnalyticsState => ({
+  ...state,
+  ...OVERVIEW,
+  show,
+});
 
 /** The period a value names, or the usual one, so a mistyped address still shows the figures. */
 export const periodOf = (raw: string | string[] | undefined): PeriodDays =>
@@ -38,10 +56,12 @@ export const countedOf = (params: AddressParams): Counted => ({
   team: readParam(TeamId, params.team),
 });
 
-export const parseAnalyticsState = (params: AddressParams): AnalyticsState => ({
-  ...parseSearchState(params, { q: search, cursor }),
-  ...countedOf(params),
-});
+export function parseAnalyticsState(params: AddressParams): AnalyticsState {
+  const asked = parseSearchState(params, { q: search, cursor });
+  // A saved address from before the lists had pages of their own searched the courses.
+  const searched = asked.q !== null || asked.after !== null ? 'courses' : null;
+  return { ...asked, ...countedOf(params), show: readParam(Shown, params.show) ?? searched };
+}
 
 export const analyticsSearchRefused = (params: AddressParams): boolean =>
   refusedSearch(search, params);
@@ -51,10 +71,11 @@ const queryOf = (all: [string, string | null][]): string =>
     all.filter((entry): entry is [string, string] => entry[1] !== null),
   ).toString();
 
-export function analyticsHref({ days, team, q, after }: AnalyticsState): string {
+export function analyticsHref({ days, team, show, q, after }: AnalyticsState): string {
   const query = queryOf([
     ['days', days === USUAL_PERIOD ? null : days],
     ['team', team],
+    ['show', show],
     ['q', q],
     ['after', after],
   ]);
@@ -69,19 +90,21 @@ export const summaryApiQuery = ({ days, team }: Counted): string =>
   ]);
 
 export interface PageAsked {
+  q?: string | null;
   after: string | null;
   limit: number;
 }
 
-export const teamsApiQuery = (team: string | null, { after, limit }: PageAsked): string =>
+export const teamsApiQuery = (team: string | null, { q = null, after, limit }: PageAsked): string =>
   queryOf([
     ['parentId', team],
+    ['q', q],
     ['cursor', after],
     ['limit', String(limit)],
   ]);
 
 export const coursesApiQuery = (
-  { q, team, after }: Omit<AnalyticsState, 'days'>,
+  { q, team, after }: Omit<AnalyticsState, 'days' | 'show'>,
   limit = PAGE_SIZE,
 ): string =>
   queryOf([

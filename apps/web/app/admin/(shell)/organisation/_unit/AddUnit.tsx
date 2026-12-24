@@ -1,7 +1,7 @@
 'use client';
 
 import type { OrgUnit, OrgUnitKind } from '@open-lms/contracts';
-import { Button, PlusIcon, RadioGroup, type RadioOption } from '@open-lms/maker-ui';
+import { Button, RadioGroup, type RadioOption } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { DONE_COPY } from '../_copy/changes';
 import { KIND_LABELS } from '../_copy/org-tree';
@@ -77,7 +77,7 @@ export function AddUnit({ parent }: { parent: OrgUnit | null }): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" startIcon={<PlusIcon />} onClick={() => setOpen(true)}>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
         {parent ? 'Add under it' : 'Add division'}
       </Button>
       {open ? <AddDialog parent={parent} onClose={() => setOpen(false)} /> : null}

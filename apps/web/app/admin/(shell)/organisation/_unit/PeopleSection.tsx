@@ -1,8 +1,9 @@
 'use client';
 
 import type { OrgUnit, OrgUnitMember, OrgUnitMemberList } from '@open-lms/contracts';
-import { SearchField, SectionCard, Spinner, Switch } from '@open-lms/maker-ui';
+import { SearchField, Spinner, Switch } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
+import { RowsCard, Section, SectionHead, SectionTitle } from '../../../_ui/home-styles';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { peopleCount } from '../_copy/org-tree';
 import { givenBy, memberPlaces, PEOPLE_COPY } from '../_copy/people';
@@ -11,12 +12,12 @@ import type { DataQuery } from '../_data/client';
 import { usePages, type Pages } from '../_data/usePages';
 import { ListEnd } from '../_parts/ListEnd';
 import { MemberNote } from '../_parts/MemberNote';
-import { Quiet, Stack } from '../_tree/styles';
+import { Quiet } from '../_tree/styles';
 import { useOrgTree } from '../_tree/TreeProvider';
 import { AddMember } from './AddMember';
 import { PersonRow } from './PersonRow';
 import { RemoveButton, RemoveDialog, useRemoveMember, type Removal } from './RemoveMember';
-import { People } from './styles';
+import { People, PeopleTop } from './styles';
 import { useMemberChange } from './useMemberChange';
 
 interface Asked {
@@ -85,6 +86,23 @@ function MemberList(props: MemberListProps): JSX.Element {
   );
 }
 
+/** The section's name, and the choice to count the units below, where there are any. */
+function PeopleHead(props: {
+  unit: OrgUnit;
+  below: boolean;
+  onBelow: (below: boolean) => void;
+}): JSX.Element {
+  const { unit, below, onBelow } = props;
+  return (
+    <SectionHead>
+      <SectionTitle>{PEOPLE_COPY.title}</SectionTitle>
+      {unit.childCount > 0 ? (
+        <Switch label={PEOPLE_COPY.below} checked={below} onChange={onBelow} />
+      ) : null}
+    </SectionHead>
+  );
+}
+
 interface PeopleSectionProps {
   unit: OrgUnit;
   first: Answer<OrgUnitMemberList>;
@@ -103,10 +121,9 @@ export function PeopleSection(props: PeopleSectionProps): JSX.Element {
   const changes = useMemberChange(unit.id, members.again);
   const removal = useRemoveMember(changes, members.items);
   return (
-    <SectionCard title={PEOPLE_COPY.title} headingLevel={3}>
-      <Stack>
-        {canManage ? <AddMember unit={unit} changes={changes} /> : null}
-        <MemberNote changes={changes} />
+    <Section aria-label={PEOPLE_COPY.title}>
+      <PeopleHead unit={unit} below={below} onBelow={setBelow} />
+      <PeopleTop>
         <SearchField
           size="md"
           aria-label={PEOPLE_COPY.search}
@@ -116,9 +133,10 @@ export function PeopleSection(props: PeopleSectionProps): JSX.Element {
           debounceMs={300}
           onChange={setText}
         />
-        {unit.childCount > 0 ? (
-          <Switch label={PEOPLE_COPY.below} checked={below} onChange={setBelow} />
-        ) : null}
+        {canManage ? <AddMember unit={unit} changes={changes} /> : null}
+      </PeopleTop>
+      <MemberNote changes={changes} />
+      <RowsCard>
         <VisuallyHidden role="status">{status(members)}</VisuallyHidden>
         <MemberList
           unit={unit}
@@ -128,8 +146,8 @@ export function PeopleSection(props: PeopleSectionProps): JSX.Element {
           list={removal.list}
           removal={canManage ? removal : null}
         />
-        <RemoveDialog unit={unit} removal={removal} busy={changes.busy} />
-      </Stack>
-    </SectionCard>
+      </RowsCard>
+      <RemoveDialog unit={unit} removal={removal} busy={changes.busy} />
+    </Section>
   );
 }

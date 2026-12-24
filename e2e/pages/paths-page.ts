@@ -37,14 +37,9 @@ export class PathsPage {
     return this.courses.main.getByRole('group', { name: 'Learning path details' });
   }
 
-  /** The path's picture across the top of its details. */
+  /** The path's picture, beside or over its name. */
   get cover(): Locator {
     return this.details.locator('img').first();
-  }
-
-  /** The same picture, small beside the name, where the page has no room for the big one. */
-  get thumb(): Locator {
-    return this.details.locator('img').nth(1);
   }
 
   get rows(): Locator {

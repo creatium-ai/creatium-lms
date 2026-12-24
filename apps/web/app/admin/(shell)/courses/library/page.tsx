@@ -8,9 +8,9 @@ interface PageProps {
   searchParams?: Promise<AddressParams>;
 }
 
-export const generateMetadata = adminTitle('courses');
+export const generateMetadata = adminTitle('library');
 
-export default adminPage('courses', async (_, props: PageProps | undefined) => {
+export default adminPage('library', async (_, props: PageProps | undefined) => {
   const params = (await props?.searchParams) ?? {};
   const view = await loadLibrary(parseLibraryState(params));
   return <LibraryScreen view={view} refusedSearch={librarySearchRefused(params)} />;

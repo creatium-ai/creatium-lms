@@ -1,29 +1,19 @@
 'use client';
 
-import { styled, type Theme } from '@mui/material/styles';
+import { styled } from '@mui/material/styles';
+import { GROUND_SIZE } from '../_look/ground';
+import makerGround from '../_ui/maker-ground.webp';
 import { ShellLink } from '../_ui/parts';
 
 export const DESKTOP = '@media (min-width: 860px)';
 const PHONE = '@media (max-width: 859.95px) and (min-height: 500px)';
 const SIDE = 'max(20px, (100% - 560px) / 2)';
 
-/** Three soft pools of color behind the cards, on the page's own color. */
-function pools({ scale, surface }: Theme['maker']): string {
-  const pool = (size: string, at: string, color: string, percent: number) =>
-    `radial-gradient(${size} at ${at}, color-mix(in srgb, ${color} ${percent}%, transparent), transparent 100%)`;
-  return [
-    pool('620px 520px', '30% 300px', scale.teal['500'], 17),
-    pool('680px 480px', '62% 620px', scale.gold['400'], 17),
-    pool('560px 560px', '94% 360px', scale.teal['500'], 15),
-    surface.page,
-  ].join(', ');
-}
-
 export const Page = styled('div')(({ theme: { maker } }) => ({
   display: 'flex',
   flexDirection: 'column',
   minHeight: '100dvh',
-  background: `linear-gradient(${maker.surface.page}, ${maker.scale.paper['400']})`,
+  background: `${maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE}`,
   color: maker.text.primary,
   overflowWrap: 'anywhere',
   '& a:focus-visible, & [role="alert"]:focus': {
@@ -35,42 +25,22 @@ export const Page = styled('div')(({ theme: { maker } }) => ({
   },
   // On a short screen let the whole page scroll instead of pinning the buttons.
   [PHONE]: { height: '100dvh' },
-  [DESKTOP]: { gap: 36, background: pools(maker) },
+  [DESKTOP]: { gap: 26 },
 }));
 
 export const Top = styled('header')({
   display: 'grid',
-  gap: 18,
-  padding: `20px ${SIDE} 0`,
+  gap: 26,
+  padding: `22px ${SIDE} 0`,
   // The steps then stand right above the question, and share the middle of the page with it.
   [DESKTOP]: { display: 'contents' },
 });
 
-export const Bar = styled('div')(({ theme: { maker } }) => ({
+export const Bar = styled('div')({
   display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  color: maker.text.secondary,
-  fontSize: 14,
-  [DESKTOP]: { padding: '32px clamp(32px, 4vw, 56px) 0' },
-}));
-
-export const HowLong = styled('span')({ display: 'none', [DESKTOP]: { display: 'inline' } });
-
-/** Which step this is: in the corner on a phone, above the question on a wide screen. */
-export const Corner = styled('span')({ [DESKTOP]: { display: 'none' } });
-
-export const Eyebrow = styled('small')(({ theme: { maker } }) => ({
-  display: 'none',
-  fontSize: 12,
-  lineHeight: 1,
-  fontWeight: 600,
-  letterSpacing: '0.14em',
-  textAlign: 'center',
-  textTransform: 'uppercase',
-  color: maker.scale.gold['700'],
-  [DESKTOP]: { display: 'block', marginBottom: -24 },
-}));
+  justifyContent: 'center',
+  [DESKTOP]: { paddingTop: 34 },
+});
 
 export const Product = styled('span')(({ theme }) => ({
   fontSize: 19,
@@ -89,10 +59,10 @@ export const Form = styled('form')({
   [PHONE]: { flex: 1 },
   [DESKTOP]: {
     flex: 'none',
-    maxWidth: 1144,
+    maxWidth: 724,
     margin: '0 auto auto',
     padding: '0 32px 48px',
-    '&[data-step="name"]': { maxWidth: 624 },
+    '&:not([data-step="content"])': { maxWidth: 624 },
   },
 });
 
@@ -102,73 +72,60 @@ export const Main = styled('main')({
   alignContent: 'start',
   gap: 24,
   flex: 1,
-  padding: `32px ${SIDE} 24px`,
+  padding: `22px ${SIDE} 24px`,
   [PHONE]: { overflowY: 'auto', minHeight: 0 },
-  [DESKTOP]: { flex: 'none', padding: 0, gap: 36 },
+  [DESKTOP]: { flex: 'none', padding: 0, gap: 28 },
 });
 
 export const Title = styled('h1')(({ theme }) => ({
+  ...theme.typography.pageTitle,
   margin: 0,
-  fontSize: 30,
-  lineHeight: 1.12,
-  fontWeight: theme.typography.fontWeightMedium,
+  fontSize: 24,
+  textAlign: 'center',
   textWrap: 'balance',
-  letterSpacing: '-0.035em',
   color: theme.maker.scale.teal['700'],
   '&:focus': { outline: 'none' },
-  [DESKTOP]: { fontSize: 40, textAlign: 'center' },
+  [DESKTOP]: { fontSize: 32 },
 }));
 
-export const Field = styled('div')(({ theme: { maker } }) => ({
-  minWidth: 0,
-  '& input': { fontSize: 16 },
-  [DESKTOP]: {
-    padding: 28,
-    borderRadius: 20,
-    border: `1px solid ${maker.scale.teal['100']}`,
-    background: `linear-gradient(150deg, ${maker.surface.field}, ${maker.surface.cardFrost})`,
-  },
-}));
+export const Field = styled('div')({ minWidth: 0, '& input': { fontSize: 16 } });
 
 export const Lead = styled('p')(({ theme }) => ({
   ...theme.typography.body,
   color: theme.maker.text.secondary,
-  margin: 0,
-  [DESKTOP]: { maxWidth: 680, marginInline: 'auto', textAlign: 'center' },
+  margin: '0 auto',
+  maxWidth: 560,
+  textAlign: 'center',
 }));
 
 export const Footer = styled('footer')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'auto minmax(0, 1fr)',
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
   gap: theme.maker.space.sm,
   padding: `14px ${SIDE} max(20px, env(safe-area-inset-bottom))`,
-  background: theme.maker.surface.card,
-  borderTop: `1px solid ${theme.maker.border.default}`,
-  '& > button': { minHeight: 52, borderRadius: 14 },
+  '& > button': { minHeight: 46 },
   [DESKTOP]: {
     display: 'flex',
     justifyContent: 'space-between',
-    padding: '36px 0 0',
-    background: 'none',
-    border: 0,
+    padding: '30px 0 0',
   },
 }));
 
 const Action = styled(ShellLink)(({ theme }) => ({
-  ...theme.typography.buttonLg,
+  ...theme.typography.buttonMd,
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
-  minHeight: 52,
-  paddingInline: 22,
-  borderRadius: 14,
+  minHeight: 46,
+  paddingInline: 24,
+  borderRadius: 999,
   textDecoration: 'none',
 }));
 
 export const Back = styled(Action)(({ theme: { maker } }) => ({
-  background: `linear-gradient(${maker.scale.paper.white}, ${maker.surface.card})`,
-  border: `1px solid ${maker.border.bold}`,
-  color: maker.text.primary,
+  background: maker.surface.overlay,
+  border: `1px solid ${maker.border.default}`,
+  color: maker.scale.teal['700'],
   '&:hover': { background: maker.surface.inset },
   '&[aria-disabled]': { opacity: 0.6, cursor: 'default' },
 }));
@@ -200,9 +157,9 @@ export const Tasks = styled('ul')(({ theme: { maker } }) => ({
   margin: 0,
   padding: '0 20px',
   textAlign: 'start',
-  background: maker.surface.field,
+  background: maker.surface.card,
   border: `1px solid ${maker.border.default}`,
-  borderRadius: 18,
+  borderRadius: 22,
   '& li': {
     display: 'grid',
     justifyItems: 'start',
@@ -218,9 +175,3 @@ export const Home = styled(Action)(({ theme: { maker } }) => ({
   color: maker.text.onAction,
   '&:hover': { background: maker.surface.actionHover },
 }));
-
-/** Only a wide screen has room for it beside the word. */
-export const Arrow = styled('span')({
-  display: 'none',
-  [DESKTOP]: { display: 'inline-flex' },
-});

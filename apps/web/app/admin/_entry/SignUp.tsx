@@ -19,9 +19,7 @@ export interface SignUpProps {
  */
 export function SignUp({ brand, path }: SignUpProps): JSX.Element {
   return (
-    <EntryPage brand={brand} label={C.signUp}>
-      <h2>{C.signUpTitle}</h2>
-      <p>{C.signUpBody}</p>
+    <EntryPage brand={brand} label={C.signUp} title={C.signUpTitle} lead={C.signUpBody}>
       <form action={path} method="get">
         <input type="hidden" name="returnTo" value={SETUP_PATH} />
         <Button type="submit" size="lg" fullWidth>

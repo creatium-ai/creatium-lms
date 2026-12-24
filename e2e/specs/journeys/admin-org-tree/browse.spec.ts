@@ -16,7 +16,6 @@ test('an IT admin opens the tree piece by piece, and one unit in it', async ({
   page,
   request,
   signInAs,
-  isMobile,
 }) => {
   const org = new OrgTreePage(page);
   const token = await signInAs('it-admin');
@@ -64,16 +63,9 @@ test('an IT admin opens the tree piece by piece, and one unit in it', async ({
   });
 
   await test.step('Back returns to the tree as it was left', async () => {
-    if (isMobile) {
-      await expect(org.tree).toBeHidden();
-      await org.back.click();
-      await expect(org.row('Engineering')).toBeFocused();
-    } else {
-      await page.goBack();
-    }
-    await expect(org.main.getByText('Choose a division or team')).toBeVisible({
-      visible: !isMobile,
-    });
+    await expect(org.tree).toBeHidden();
+    await org.back.click();
+    await expect(org.row('Engineering')).toBeFocused();
     await expect(org.rows).toHaveCount(TOP);
   });
 });
@@ -86,11 +78,7 @@ test('a link to a unit deep in the tree opens everything above it', async ({ pag
   await expect(org.chosen).toHaveAttribute('aria-level', '3');
 });
 
-test('search finds a unit anywhere and says where it sits', async ({
-  page,
-  signInAs,
-  isMobile,
-}) => {
+test('search finds a unit anywhere and says where it sits', async ({ page, signInAs }) => {
   const org = new OrgTreePage(page);
   await signInAs('it-admin');
   await org.open();
@@ -100,9 +88,7 @@ test('search finds a unit anywhere and says where it sits', async ({
   await expectNoA11yViolations(page);
   await org.result('Region 07, site 71').click();
   await expect(org.card('Region 07, site 71')).toBeVisible();
-  if (isMobile) {
-    await org.back.click();
-  }
+  await org.back.click();
   await expect(org.row('Region 07, site 71')).toBeFocused();
   await expect(org.search).toHaveValue('');
 

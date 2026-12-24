@@ -5,7 +5,7 @@ import type { ShownKind } from '../../../../_api/course-shape';
 import { kindLabel } from '../_copy/courses';
 import { useCoursePicture } from '../_cover/useCoursePicture';
 import type { CurriculumModule } from './course-modules';
-import * as S from './outline-styles';
+import * as S from './details-styles';
 
 const COPY = { label: 'Course details', none: 'No description.' } as const;
 
@@ -39,7 +39,11 @@ function includes(kinds: readonly ShownKind[]): string {
 }
 
 /** The facts under the description. Modules only when the course is divided. */
-function rowsOf({ modules, counts, status }: DetailsCardProps): (readonly [string, string])[] {
+export function factsOf({
+  modules,
+  counts,
+  status,
+}: Pick<DetailsCardProps, 'modules' | 'counts' | 'status'>): (readonly [string, string])[] {
   const divided = counts !== undefined || modules.some(({ title }) => title !== null);
   const items = modules.reduce((sum, module) => sum + module.items.length, 0);
   const all = [
@@ -65,7 +69,7 @@ export function DetailsCard(props: DetailsCardProps): JSX.Element {
         </div>
         {category === null ? null : <S.Category>{category}</S.Category>}
         <S.Rows>
-          {rowsOf(props).map(([term, value]) => (
+          {factsOf(props).map(([term, value]) => (
             <div key={term}>
               <dt>{term}</dt>
               <dd>{value}</dd>

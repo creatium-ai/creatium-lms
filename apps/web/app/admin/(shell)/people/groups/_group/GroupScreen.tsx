@@ -1,20 +1,14 @@
 'use client';
 
 import type { Group } from '@open-lms/contracts';
-import {
-  Breadcrumbs,
-  EmptyState,
-  Notice,
-  PageHeader,
-  SearchIcon,
-  SectionCard,
-} from '@open-lms/maker-ui';
+import { EmptyState, Notice, PageHeader, SearchIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { useCleanAddress } from '../../../../_list/paging';
 import { ProblemCard } from '../../../../_list/ProblemCard';
-import { ActionLink, Card, PageStack, ShellLink } from '../../../../_ui/parts';
-import { Stack, Title } from '../../_person/styles';
-import { CREATED, READ_ONLY_NOTE, SYNCED_NOTE } from '../_copy/groups';
+import { ActionLink, Card, PageStack } from '../../../../_ui/parts';
+import { BackTo } from '../../_person/BackTo';
+import * as L from '../../_person/layout';
+import { CREATED, KEEPER_COPY, memberCount, READ_ONLY_NOTE, SYNCED_NOTE } from '../_copy/groups';
 import { GROUPS_PATH, membersHref } from '../_list/list-state';
 import { AddPeople } from './AddPeople';
 import { PageMessage } from './ChangeMessage';
@@ -22,26 +16,19 @@ import { DeleteSection } from './DeleteSection';
 import { DetailsSection } from './DetailsSection';
 import type { GroupView, MembersView } from './load';
 import { MembersList } from './MembersList';
-import { groupAbilities, type GroupAbilities } from './rules';
-import { AddBlock } from './styles';
+import { groupAbilities, keptBy } from './rules';
+import { QuietActions } from './styles';
 import { useGroupChanges, type GroupChanges } from './useGroupChanges';
 
 const NOTES = { read_only: READ_ONLY_NOTE, synced: SYNCED_NOTE } as const;
 
-function Trail({ current }: { current: string }): JSX.Element {
-  return (
-    <Breadcrumbs
-      linkComponent={ShellLink}
-      items={[{ label: 'Groups', href: GROUPS_PATH }, { label: current }]}
-    />
-  );
-}
+const BACK = <BackTo href={GROUPS_PATH} label="Groups" />;
 
 /** No group at this address, or it was deleted while the page was open. */
 function Missing({ title }: { title: string }): JSX.Element {
   return (
     <PageStack>
-      <PageHeader title={title} breadcrumbs={<Trail current="Group" />} />
+      <PageHeader title={title} breadcrumbs={BACK} />
       <Card>
         <EmptyState
           icon={<SearchIcon />}
@@ -54,27 +41,30 @@ function Missing({ title }: { title: string }): JSX.Element {
   );
 }
 
-interface MembersSectionProps {
+interface GroupHeadProps {
   group: Group;
-  members: MembersView;
-  abilities: GroupAbilities;
+  canAdd: boolean;
   changes: GroupChanges;
-  refusedSearch: boolean;
 }
 
-function MembersSection({ members, ...rest }: MembersSectionProps): JSX.Element {
-  const { group, abilities, changes } = rest;
+/** The group's name, how many are in it, who keeps it and what it is for. */
+function GroupHead({ group, canAdd, changes }: GroupHeadProps): JSX.Element {
   return (
-    <SectionCard title="Members">
-      <Stack>
-        {abilities.add ? (
-          <AddBlock>
-            <AddPeople groupId={group.id} changes={changes} />
-          </AddBlock>
-        ) : null}
-        <MembersList view={members} {...rest} />
-      </Stack>
-    </SectionCard>
+    <L.Top>
+      {BACK}
+      <L.Head>
+        <L.HeadText>
+          <L.HeadName>{group.name}</L.HeadName>
+          <L.HeadLine>
+            {memberCount(group.memberCount)} · {KEEPER_COPY[keptBy(group.source)].label}
+          </L.HeadLine>
+          {group.description === null ? null : (
+            <L.HeadLine style={{ whiteSpace: 'pre-line' }}>{group.description}</L.HeadLine>
+          )}
+        </L.HeadText>
+        {canAdd ? <AddPeople groupId={group.id} changes={changes} /> : null}
+      </L.Head>
+    </L.Top>
   );
 }
 
@@ -94,26 +84,21 @@ function OneGroup(props: OneGroupProps): JSX.Element {
   const recovered = members.kind === 'rows' && members.recovered;
   useCleanAddress(created || recovered || refusedSearch, membersHref(group.id, members.state));
   return (
-    <PageStack>
-      <PageHeader
-        title={<Title>{group.name}</Title>}
-        breadcrumbs={<Trail current={group.name} />}
-      />
+    <L.Page>
+      <GroupHead group={group} canAdd={abilities.add} changes={changes} />
       {created ? <Notice tone="info">{CREATED}</Notice> : null}
       {abilities.limit ? <Notice tone="neutral">{NOTES[abilities.limit]}</Notice> : null}
       <PageMessage changes={changes} shown={group} />
-      <DetailsSection group={group} canEdit={abilities.edit} changes={changes} />
-      <MembersSection
-        group={group}
-        members={members}
-        abilities={abilities}
-        changes={changes}
-        refusedSearch={refusedSearch}
-      />
-      {abilities.delete ? (
-        <DeleteSection group={group} changes={changes} onLeaving={onLeaving} />
-      ) : null}
-    </PageStack>
+      <section aria-label="Members">
+        <MembersList view={members} {...{ group, abilities, changes, refusedSearch }} />
+      </section>
+      <QuietActions>
+        <DetailsSection group={group} canEdit={abilities.edit} changes={changes} />
+        {abilities.delete ? (
+          <DeleteSection group={group} changes={changes} onLeaving={onLeaving} />
+        ) : null}
+      </QuietActions>
+    </L.Page>
   );
 }
 
@@ -143,7 +128,7 @@ export function GroupScreen(props: GroupScreenProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <PageStack>
-        <PageHeader title="Group" breadcrumbs={<Trail current="Group" />} />
+        <PageHeader title="Group" breadcrumbs={BACK} />
         <ProblemCard problem={view.problem} rows="groups" clearHref={GROUPS_PATH} />
       </PageStack>
     );

@@ -2,7 +2,7 @@ import type { Failure } from '../_actions/outcome';
 import type { EnrolOutcome } from './rounds';
 
 export const ENROL_COPY = {
-  open: 'Enrol people',
+  open: 'Enroll people',
   search: 'Search people by name or email',
   intro: 'Choose as many people as you like. Your choices stay while you search.',
   same: 'People who are already enrolled keep their place and their progress.',
@@ -21,11 +21,11 @@ export const ENROL_COPY = {
 
 export const people = (count: number): string => (count === 1 ? '1 person' : `${count} people`);
 
-export const enrolTitle = (course: string): string => `Enrol people in ${course}`;
+export const enrolTitle = (course: string): string => `Enroll people in ${course}`;
 export const chosenText = (count: number): string =>
   count === 0 ? 'Nobody chosen yet' : `${people(count)} chosen`;
 export const enrolLabel = (count: number): string =>
-  count === 0 ? 'Enrol' : `Enrol ${people(count)}`;
+  count === 0 ? 'Enroll' : `Enroll ${people(count)}`;
 export const runningText = (done: number, total: number): string =>
   `Enrolling: ${done} of ${total} done. Keep this window open.`;
 export const doneText = (enrolled: number, total: number): string =>
@@ -51,7 +51,7 @@ const OUTCOME_TEXT: Readonly<Record<EnrolOutcome, string>> = {
   enrolled: 'enrolled.',
   deactivated: 'their account may be deactivated, or another change was being made. Try again.',
   gone: 'the person or the course no longer exists.',
-  forbidden: 'you can no longer enrol people. Your roles may have changed.',
+  forbidden: 'you can no longer enroll people. Your roles may have changed.',
   signed_out: 'your session has ended. Reload the page to sign in again.',
   unreachable: 'the LMS could not be reached, so this may not have been saved.',
   failed: 'something went wrong on our side.',

@@ -1,22 +1,23 @@
 'use client';
 
 import type { Person } from '@open-lms/contracts';
-import { Breadcrumbs, EmptyState, Notice, PageHeader, SearchIcon } from '@open-lms/maker-ui';
+import { EmptyState, Notice, PageHeader, SearchIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
-import { nameOf, PEOPLE_TITLE } from '../_copy/people';
+import { ActionLink, Card, PageStack } from '../../../_ui/parts';
+import { PEOPLE_TITLE } from '../_copy/people';
 import { READ_ONLY, REASON_COPY, STALE } from '../_copy/reasons';
 import { ProblemCard } from '../_list/ListProblem';
 import { InviteSection } from '../_invite/InviteSection';
 import { PEOPLE_PATH } from '../_list/list-state';
-import { AccountSection } from './AccountSection';
+import { BackTo } from './BackTo';
+import { CoursesSection } from './CoursesSection';
 import { DetailsSection } from './DetailsSection';
-import { GroupsSection } from './GroupsSection';
+import * as L from './layout';
 import type { PersonView } from './load';
+import type { PersonCoursesView } from './person-courses';
 import type { PersonGroupsView } from './person-groups';
-import { RolesSection } from './RolesSection';
-import { abilitiesFor, canChangeInvite, type Abilities, type Viewer } from './rules';
-import * as S from './styles';
+import { abilitiesFor, canChangeInvite, isWaiting, type Abilities, type Viewer } from './rules';
+import { SideCard } from './SideCard';
 import type { TeamRolesView } from './team-roles';
 import { useAddedMark } from './useAddedMark';
 import { usePersonChanges } from './usePersonChanges';
@@ -25,20 +26,13 @@ const GONE = 'This person no longer exists';
 const ADDED =
   'Added. No invite has been sent yet: send one from the Invite card below. They sign in with this email address, and their account is matched to it the first time they sign in.';
 
-function Trail({ current }: { current: string }): JSX.Element {
-  return (
-    <Breadcrumbs
-      linkComponent={ShellLink}
-      items={[{ label: PEOPLE_TITLE, href: PEOPLE_PATH }, { label: current }]}
-    />
-  );
-}
+const BACK = <BackTo href={PEOPLE_PATH} label={PEOPLE_TITLE} />;
 
 /** Nobody at this address, or the person was removed while the page was open. */
 function Missing({ title }: { title: string }): JSX.Element {
   return (
     <PageStack>
-      <PageHeader title={title} breadcrumbs={<Trail current="Person" />} />
+      <PageHeader title={title} breadcrumbs={BACK} />
       <Card>
         <EmptyState
           icon={<SearchIcon />}
@@ -58,50 +52,62 @@ function accessNote({ canEdit, canManageRoles, locked }: Abilities): string | nu
   return canEdit || canManageRoles ? null : READ_ONLY;
 }
 
+interface NotesProps {
+  added: boolean;
+  stale: boolean;
+  note: string | null;
+}
+
+function Notes({ added, stale, note }: NotesProps): JSX.Element {
+  return (
+    <>
+      {added ? <Notice tone="info">{ADDED}</Notice> : null}
+      {stale ? (
+        <Notice tone="warning" role="alert">
+          {STALE}
+        </Notice>
+      ) : null}
+      {note ? <Notice tone="neutral">{note}</Notice> : null}
+    </>
+  );
+}
+
 interface OnePersonProps {
   person: Person;
   viewer: Viewer;
   added: boolean;
   teamRoles?: TeamRolesView | null;
   groups?: PersonGroupsView | null;
+  courses?: PersonCoursesView | null;
 }
 
 function OnePerson(props: OnePersonProps): JSX.Element {
-  const { person, viewer, added, teamRoles, groups } = props;
+  const { person, viewer, added, teamRoles, groups, courses } = props;
   const changes = usePersonChanges(person);
   const abilities = abilitiesFor(viewer, person);
-  const name = nameOf({ name: person.displayName, email: person.email });
   const note = accessNote(abilities);
   useAddedMark(added);
   if (changes.outcome?.result.kind === 'gone') {
     return <Missing title={GONE} />;
   }
+  const waiting = isWaiting(person);
   return (
-    <PageStack>
-      <PageHeader
-        title={<S.Title>{name}</S.Title>}
-        description={person.displayName === null ? undefined : <S.Title>{person.email}</S.Title>}
-        breadcrumbs={<Trail current={name} />}
-      />
-      {added ? <Notice tone="info">{ADDED}</Notice> : null}
-      {changes.stale ? (
-        <Notice tone="warning" role="alert">
-          {STALE}
-        </Notice>
-      ) : null}
-      {note ? <Notice tone="neutral">{note}</Notice> : null}
-      <DetailsSection person={person} canEdit={abilities.canEdit} changes={changes} />
-      <RolesSection
+    <L.Page>
+      <DetailsSection
         person={person}
-        viewer={viewer}
-        canManage={abilities.canManageRoles}
+        canEdit={abilities.canEdit}
         changes={changes}
-        teamRoles={teamRoles}
+        back={BACK}
+        notes={<Notes added={added} stale={changes.stale} note={note} />}
       />
-      {groups ? <GroupsSection view={groups} /> : null}
-      <InviteSection person={person} canManage={canChangeInvite(viewer, person)} />
-      <AccountSection person={person} abilities={abilities} changes={changes} />
-    </PageStack>
+      <L.Columns data-single={(!courses && !waiting) || undefined}>
+        <L.Main>
+          {courses ? <CoursesSection view={courses} /> : null}
+          <InviteSection person={person} canManage={canChangeInvite(viewer, person)} />
+        </L.Main>
+        <SideCard {...{ person, viewer, abilities, changes, teamRoles, groups }} />
+      </L.Columns>
+    </L.Page>
   );
 }
 
@@ -115,11 +121,13 @@ export interface PersonScreenProps {
   teamRoles?: TeamRolesView | null;
   /** The groups the person is in; null or left out when groups are closed to the viewer. */
   groups?: PersonGroupsView | null;
+  /** The courses the person has; null or left out when the viewer may not see them. */
+  courses?: PersonCoursesView | null;
 }
 
 /** One person's page: the person, or why there is none to show. */
 export function PersonScreen(props: PersonScreenProps): JSX.Element {
-  const { view, viewer, added, teamRoles, groups } = props;
+  const { view, viewer, added, teamRoles, groups, courses } = props;
   // A person this page has shown and now cannot find was removed while it was open.
   const [shown, setShown] = useState(view.kind === 'person');
   if (view.kind === 'person' && !shown) {
@@ -131,11 +139,11 @@ export function PersonScreen(props: PersonScreenProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <PageStack>
-        <PageHeader title="Person" breadcrumbs={<Trail current="Person" />} />
+        <PageHeader title="Person" breadcrumbs={BACK} />
         <ProblemCard problem={view.problem} />
       </PageStack>
     );
   }
-  const shared = { viewer, added, teamRoles, groups };
+  const shared = { viewer, added, teamRoles, groups, courses };
   return <OnePerson person={view.person} {...shared} />;
 }

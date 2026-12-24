@@ -2,7 +2,7 @@
 
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { ActionLink, ShellLink } from '../../../_ui/parts';
+import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { changeCourseAction } from '../_actions/actions';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import { coursePath } from '../_course/model';
@@ -29,7 +29,9 @@ function FormHeader({ course }: Pick<CourseFormProps, 'course'>): JSX.Element {
   return (
     <PageHeader
       title={`Change ${course.title}`}
-      description="Changes reach learners the next time they open the course. Progress is kept."
+      description={
+        <Fact>Changes reach learners the next time they open the course. Progress is kept.</Fact>
+      }
       breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
     />
   );

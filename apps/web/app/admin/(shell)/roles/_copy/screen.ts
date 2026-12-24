@@ -5,13 +5,17 @@ import type { HolderBlock } from '../_rules/holders';
 import type { RoleCount } from '../_state/load';
 
 export const EYEBROW = 'Roles';
-export const TITLE = 'Who can do what';
+export const TITLE = 'Roles';
+export const DESCRIPTION = 'What each person can see and do.';
+export const TABLE_TITLE = 'Who can do what';
 export const HOLDERS_TITLE = 'Who holds each role';
 export const HOLDERS_DESCRIPTION = 'Roles that apply across the whole organisation.';
 export const UNITS_TITLE = 'Managers over a unit';
 export const UNITS_DESCRIPTION =
   'A manager over a unit sees the people of that unit and every unit below it, and how they are doing.';
 
+/** The table and where roles come from, a click away. */
+export const MORE_TITLE = 'More about roles';
 export const SCOPE_TITLE = 'Scope';
 /** Where a role can apply, from widest to narrowest. */
 export const SCOPE_CHAIN = ['Whole organisation', 'Division', 'Team'] as const;
@@ -50,6 +54,16 @@ export function countText(entry: RoleCount | undefined): string {
   const count = tabCount(entry);
   return count === undefined ? '' : `${count} ${countUnit(count)}`;
 }
+
+/** What a role is for, in one line on its card. */
+const LINES: Readonly<Partial<Record<Role, string>>> = {
+  admin: 'Runs the whole LMS: people, courses and settings.',
+  author: 'Makes and publishes courses.',
+  manager: 'Sees how their own teams are doing.',
+  auditor: 'Reads people, progress and the audit log. Changes nothing.',
+};
+export const LEARNER_LINE = 'Takes the courses they are given.';
+export const roleLine = (role: Role): string => LINES[role] ?? '';
 
 export const canDo = (can: number, all: number): string => `can do ${can} of ${all}`;
 export const allowedLabel = (name: string): string => `What ${name} may do`;

@@ -6,7 +6,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 test('a signed-out learner gets the sign-in page, at every size', async ({ page }) => {
   await page.goto('/courses');
   await expect(page).toHaveURL('/courses');
-  const title = page.getByRole('heading', { level: 1, name: 'Sign in to keep learning' });
+  const title = page.getByRole('heading', { level: 1, name: 'Welcome back' });
   const next = page.getByRole('button', { name: 'Continue' });
   await expect(title).toBeVisible();
   await expect(page.getByRole('navigation')).toHaveCount(0);

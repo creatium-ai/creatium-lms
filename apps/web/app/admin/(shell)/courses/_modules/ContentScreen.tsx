@@ -6,6 +6,7 @@ import type { CourseModules } from '../../../../_api/course-shape';
 import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
 import type { ListProblem } from '../../../_list/problem';
 import { coursePath } from '../_course/model';
+import { ExitLink } from '../_new/ExitLink';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { CoursesProblem } from '../_list/CoursesProblem';
 import { COURSES_PATH } from '../_list/list-state';
@@ -104,6 +105,7 @@ function Editing({ course, owner, modules }: EditingProps): JSX.Element {
   };
   return (
     <S.Page>
+      <ExitLink href={coursePath(course.id)} />
       {course.published ? (
         <Header course={course} at={title} />
       ) : (

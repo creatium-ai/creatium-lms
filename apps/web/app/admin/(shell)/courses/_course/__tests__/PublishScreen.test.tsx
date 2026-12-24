@@ -45,7 +45,7 @@ describe('the last step of a saved draft', () => {
   it('shows what learners get, and publishes it', async () => {
     vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'published' });
     show();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Preview and publish');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Review and publish');
     expect(screen.getByRole('region', { name: 'Curriculum' })).toBeTruthy();
     press(/^Publish/);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`${PATH}/published`));

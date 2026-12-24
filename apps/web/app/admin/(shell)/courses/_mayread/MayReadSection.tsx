@@ -3,7 +3,7 @@
 import { SectionCard } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { mayReadPath } from '../_course/model';
-import { EditLink } from '../_outline/outline-styles';
+import { EditLink } from '../_outline/details-styles';
 import { CHANGE, TITLE, UNREAD } from './copy';
 import { sharedText } from './fields';
 import type { MayReadView } from './load';

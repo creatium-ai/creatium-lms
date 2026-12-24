@@ -9,7 +9,7 @@ import { PeoplePage } from '../../../pages/people-page';
 
 // Engineering and the three teams below it, in the mock organisation.
 const MY_PEOPLE = 22;
-const TITLE = 'Your people';
+const TITLE = 'People';
 const MINE = 'The people in the teams you manage.';
 const REFUSED = 'You do not have access to this page';
 // The mock API puts this in every error message; the page must never show an API's words.
@@ -117,16 +117,11 @@ test('an admin reads the teams a person manages, and where to change them', asyn
   await expect(people.section('Roles').getByText('No roles over a team.')).toBeVisible();
 });
 
-test('the list can be narrowed to learners', async ({ page, signInAs, isMobile }) => {
+test('the list can be narrowed to learners', async ({ page, signInAs }) => {
   const people = new PeoplePage(page);
   await signInAs('it-admin');
   await people.openList();
-  if (isMobile) {
-    await people.roleSelect.click();
-    await people.option('Learner').click();
-  } else {
-    await people.roleChoice('Learners').click();
-  }
+  await people.roleChoice('Learners').click();
   await expect(page).toHaveURL(/role=none/);
   await expect(people.person('Ben Carter')).toBeVisible();
   // Holds manager over Operations and no other role: not only a learner.

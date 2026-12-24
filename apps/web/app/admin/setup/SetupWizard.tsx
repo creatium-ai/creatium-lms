@@ -1,16 +1,17 @@
 'use client';
 
 import type { Permission, Setup } from '@open-lms/contracts';
-import { ArrowRightIcon, Button, Notice, TextField } from '@open-lms/maker-ui';
+import { Button, Notice, TextField } from '@open-lms/maker-ui';
 import { useEffect, useRef, type RefObject } from 'react';
 import type { EntryBrand } from '../_entry/BrandName';
+import { AdminTheme } from '../_look/AdminTheme';
 import { ADMIN_HOME } from '../_menu/menu';
 import { BAR, useDoubleTapGuard } from '../_ui/useDoubleTapGuard';
 import { CHOICES, COPY as C, STEP_COPY } from './copy';
 import { rememberVisit } from './first-visit';
 import { Ready } from './Ready';
 import * as S from './setup-styles';
-import { SetupTop, stepOf } from './SetupTop';
+import { SetupTop } from './SetupTop';
 import { Choice, Choices, Words } from './choice-styles';
 import { addressOf, goTo, STEPS, type Screen, type Step } from './steps';
 import { advance, useWizard, type Wizard } from './useWizard';
@@ -122,13 +123,6 @@ function Buttons({ step, wizard }: { step: Step; wizard: Wizard }) {
         disabled={busy || (last && problem === 'conflict')}
         loading={busy}
         busyLabel={C.saving}
-        endIcon={
-          last ? undefined : (
-            <S.Arrow>
-              <ArrowRightIcon />
-            </S.Arrow>
-          )
-        }
       >
         {last ? C.finish : C.continue}
       </Button>
@@ -167,30 +161,31 @@ export function SetupWizard({ organisationId, initial, permissions, brand }: Wiz
   useEffect(() => rememberVisit(organisationId), [organisationId]);
   const heading = useHeadingFocus(screen, screen === 'name' && problem === 'name');
   return (
-    <S.Page onClickCapture={guard}>
-      <SetupTop screen={screen} brand={brand} />
-      {screen === 'ready' ? (
-        <Ready saved={saved} permissions={permissions} heading={heading} />
-      ) : (
-        <S.Form
-          data-step={screen}
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            advance(wizard);
-          }}
-        >
-          <S.Main>
-            <S.Eyebrow aria-hidden="true">{stepOf(screen)}</S.Eyebrow>
-            <S.Title ref={heading} id="setup-question" tabIndex={-1}>
-              {STEP_COPY[screen].title}
-            </S.Title>
-            <Answers step={screen} wizard={wizard} />
-            {screen === 'content' ? <SaveMessage problem={problem} /> : null}
-          </S.Main>
-          <Buttons step={screen} wizard={wizard} />
-        </S.Form>
-      )}
-    </S.Page>
+    <AdminTheme look={null}>
+      <S.Page onClickCapture={guard}>
+        <SetupTop screen={screen} brand={brand} />
+        {screen === 'ready' ? (
+          <Ready saved={saved} permissions={permissions} heading={heading} />
+        ) : (
+          <S.Form
+            data-step={screen}
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              advance(wizard);
+            }}
+          >
+            <S.Main>
+              <S.Title ref={heading} id="setup-question" tabIndex={-1}>
+                {STEP_COPY[screen].title}
+              </S.Title>
+              <Answers step={screen} wizard={wizard} />
+              {screen === 'content' ? <SaveMessage problem={problem} /> : null}
+            </S.Main>
+            <Buttons step={screen} wizard={wizard} />
+          </S.Form>
+        )}
+      </S.Page>
+    </AdminTheme>
   );
 }

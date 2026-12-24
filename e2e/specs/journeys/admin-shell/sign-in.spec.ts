@@ -3,7 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
-import { ADMIN_SIGN_IN, AdminShellPage } from '../../../pages/admin-shell-page';
+import { ADMIN_SIGN_IN, ADMIN_SIGN_UP, AdminShellPage } from '../../../pages/admin-shell-page';
 
 test.skip(noMockApi, 'reads the ways to sign in from the mock sign-in server');
 
@@ -50,7 +50,7 @@ test('sign-up leads the first admin through sign-in, and back to sign-in', async
   await shell.open('/admin');
   await page.getByRole('link', { name: /^(Sign up|Start setup)$/ }).click();
   await expect(page).toHaveURL('/admin/sign-up');
-  await expect(shell.heading(ADMIN_SIGN_IN)).toBeVisible();
+  await expect(shell.heading(ADMIN_SIGN_UP)).toBeVisible();
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: 'Sign in' }).click();

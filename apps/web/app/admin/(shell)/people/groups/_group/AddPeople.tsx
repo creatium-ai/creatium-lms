@@ -1,8 +1,8 @@
 'use client';
 
 import type { GroupMembersAdded } from '@open-lms/contracts';
-import { RemoteSearchSelect, type SelectOption } from '@open-lms/maker-ui';
-import { useState, type FormEvent, type JSX } from 'react';
+import { Button, Dialog, RemoteSearchSelect, type SelectOption } from '@open-lms/maker-ui';
+import { useId, useState, type FormEvent, type JSX } from 'react';
 import { TouchButton } from '../../../../_ui/TouchButton';
 import * as S from '../../_person/styles';
 import { addMembersAction } from '../_actions/actions';
@@ -52,14 +52,19 @@ function useAddPerson(groupId: string, changes: GroupChanges) {
   return { picked, pick, error, submit };
 }
 
-/** Finds one person in the organisation and adds them by hand. */
-export function AddPeople(props: { groupId: string; changes: GroupChanges }): JSX.Element {
-  const { groupId, changes } = props;
+interface AddFormProps {
+  id: string;
+  groupId: string;
+  changes: GroupChanges;
+}
+
+/** Finds one person in the organization and adds them by hand. */
+function AddForm({ id, groupId, changes }: AddFormProps): JSX.Element {
   const loadPage = usePeoplePages();
   const { picked, pick, error, submit } = useAddPerson(groupId, changes);
   return (
     <S.Stack>
-      <S.Form aria-label="Add a person to this group" onSubmit={submit}>
+      <S.Form id={id} aria-label="Add a person to this group" onSubmit={submit}>
         <RemoteSearchSelect
           label="Add a person"
           placeholder="Choose a person"
@@ -73,18 +78,47 @@ export function AddPeople(props: { groupId: string; changes: GroupChanges }): JS
           errorText={searchProblem}
           onChange={(_value, option) => pick(option)}
         />
-        <S.Buttons>
-          <TouchButton
-            type="submit"
-            loading={changes.pending === 'add'}
-            busyLabel="Adding"
-            aria-disabled={busyElsewhere(changes, 'add') || undefined}
-          >
-            Add to group
-          </TouchButton>
-        </S.Buttons>
       </S.Form>
       <ChangeMessage changes={changes} place="add" />
     </S.Stack>
+  );
+}
+
+/** The way to bring people into the group. It stays open, so several can be added in a row. */
+export function AddPeople(props: { groupId: string; changes: GroupChanges }): JSX.Element {
+  const { groupId, changes } = props;
+  const [open, setOpen] = useState(false);
+  const formId = useId();
+  const adding = changes.pending === 'add';
+  const close = (): void => setOpen(false);
+  return (
+    <>
+      <TouchButton onClick={() => setOpen(true)}>Add people</TouchButton>
+      <Dialog
+        // A refusal that takes this away is said on the page, under the dialog.
+        open={open && changes.message?.place !== 'page'}
+        onClose={close}
+        title="Add people"
+        busy={adding}
+        actions={
+          <>
+            <Button variant="tertiary" disabled={adding} onClick={close}>
+              Done
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              loading={adding}
+              busyLabel="Adding"
+              aria-disabled={busyElsewhere(changes, 'add') || undefined}
+            >
+              Add to group
+            </Button>
+          </>
+        }
+      >
+        <AddForm id={formId} groupId={groupId} changes={changes} />
+      </Dialog>
+    </>
   );
 }

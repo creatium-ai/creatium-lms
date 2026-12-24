@@ -10,6 +10,7 @@ import {
   touchTarget,
 } from '../../internal';
 import type { SelectSize } from './option.types';
+import { skin } from '../../internal/skin';
 
 const STYLE_PROPS: readonly string[] = ['size'];
 
@@ -44,27 +45,30 @@ function openLook(theme: Theme): CSSObject {
 // v14 `.msel`: the Maker field surface as a button, value left, chevron right.
 export const TriggerButton = styled('button', {
   shouldForwardProp: (prop) => !STYLE_PROPS.includes(String(prop)),
-})<{ size: SelectSize }>(({ theme, size }) => ({
-  ...resetButton,
-  ...fieldSurface(theme, '&:focus-visible'),
-  ...openLook(theme),
-  ...activeFilterLook(theme),
-  ...theme.typography.fieldValue,
-  ...touchTarget(triggerHeight(theme, size)),
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.maker.space.xs,
-  width: '100%',
-  minWidth: 0,
-  height: triggerHeight(theme, size),
-  padding: `0 ${theme.maker.space.xs + 2}px 0 ${theme.maker.input.spacing.paddingX}px`,
-  boxSizing: 'border-box',
-  outline: 'none',
-  textAlign: 'left',
-  ...(size === 'xs' ? compact(theme) : {}),
-  '&:disabled': { cursor: 'not-allowed' },
-}));
+})<{ size: SelectSize }>(
+  ({ theme, size }) => ({
+    ...resetButton,
+    ...fieldSurface(theme, '&:focus-visible'),
+    ...openLook(theme),
+    ...activeFilterLook(theme),
+    ...theme.typography.fieldValue,
+    ...touchTarget(triggerHeight(theme, size)),
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: theme.maker.space.xs,
+    width: '100%',
+    minWidth: 0,
+    height: triggerHeight(theme, size),
+    padding: `0 ${theme.maker.space.xs + 2}px 0 ${theme.maker.input.spacing.paddingX}px`,
+    boxSizing: 'border-box',
+    outline: 'none',
+    textAlign: 'left',
+    ...(size === 'xs' ? compact(theme) : {}),
+    '&:disabled': { cursor: 'not-allowed' },
+  }),
+  skin('select'),
+);
 
 export const TriggerValue = styled('span')(({ theme }) => ({
   flex: 1,

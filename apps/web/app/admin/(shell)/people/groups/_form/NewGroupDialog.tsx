@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog, PlusIcon } from '@open-lms/maker-ui';
+import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import * as S from '../../_person/styles';
 import { NEW_GROUP } from '../_copy/groups';
@@ -52,9 +52,7 @@ export function NewGroupButton(): JSX.Element {
   };
   return (
     <>
-      <Button startIcon={<PlusIcon />} onClick={show}>
-        {NEW_GROUP.title}
-      </Button>
+      <Button onClick={show}>{NEW_GROUP.title}</Button>
       {/* A new form each time, so nothing typed before is left in it. */}
       <NewGroupDialog key={times} open={open} onClose={() => setOpen(false)} />
     </>

@@ -44,15 +44,10 @@ const answer = (first: Partial<ConnectorAppState> = {}, second: typeof first = {
     },
   });
 const open = async () => renderInTheme(await ConnectorsPage());
-// The table and the cards are both in the page; without a layout only the cards are shown.
-const shown = () => within(screen.getByRole('list'));
+const card = (name: string) => within(screen.getByText(name).closest('li') as HTMLElement);
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const pick = (name: RegExp) => {
-  click('Add a source');
-  click(name);
-};
 const choose = (source: string, action: string) => {
   click(`Actions for ${source}`);
   fireEvent.click(screen.getByRole('menuitem', { name: action }));
@@ -67,33 +62,28 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('what the page shows', () => {
-  it('lists only what was added, with no button to connect in the row', async () => {
+  it('has a card per app: how a connected one is doing, or a button to connect it', async () => {
     answer(added);
     await open();
-    expect(screen.getByRole('list').textContent).toContain('Google Drive');
-    expect(shown().getByText('3 people')).toBeTruthy();
-    expect(screen.queryByText('Jira')).toBeNull();
-    expect(screen.queryByRole('button', { name: /connect/i })).toBeNull();
+    expect(card('Google Drive').getByText('Open to learners')).toBeTruthy();
+    expect(card('Google Drive').getByText('3 people')).toBeTruthy();
+    expect(card('Google Drive').queryByRole('button', { name: /^Connect/ })).toBeNull();
+    expect(card('Jira').getByRole('button', { name: 'Connect Jira' })).toBeTruthy();
+    expect(card('Jira').queryByRole('button', { name: /^Actions/ })).toBeNull();
   });
 
-  it('counts what was added in its heading', async () => {
+  it('is named after its tab, and says the sources only read', async () => {
     answer(added);
     await open();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      '1 of 2 added, all read-only',
-    );
-    cleanup();
-    answer(added, added);
-    await open();
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      '2 of 2 added, all read-only',
-    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Connectors');
+    expect(screen.getByText(/All of them only read\.$/)).toBeTruthy();
   });
 
-  it('says so when nothing was added', async () => {
-    answer();
+  it('says what the server still needs when nobody could sign in', async () => {
+    vi.mocked(fetchConnectorApps).mockResolvedValue({ ok: true, data: { items: [] } });
     await open();
-    expect(screen.getByText('No sources yet')).toBeTruthy();
+    expect(screen.getByText('No apps yet')).toBeTruthy();
+    expect(screen.getByText(/needs a return address on the server first/)).toBeTruthy();
   });
 
   it.each<[ApiFailure, string]>([
@@ -106,32 +96,17 @@ describe('what the page shows', () => {
   });
 });
 
-describe('adding a source', () => {
-  it('offers the ones this system has that were not added yet', async () => {
-    answer(added);
-    await open();
-    click('Add a source');
-    const rows = within(screen.getByRole('dialog')).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Jira')]);
-  });
-
-  it('says so when every one is added', async () => {
-    answer(added, added);
-    await open();
-    click('Add a source');
-    expect(screen.getByText('Every connector this system has is added.')).toBeTruthy();
-  });
-
+describe('connecting an app', () => {
   it('shows the return address, sends the app and says learners can connect it', async () => {
     answer();
     vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
     await open();
-    pick(/Google Drive/);
+    click('Connect Google Drive');
     expect(screen.getByLabelText<HTMLInputElement>('Return address').value).toBe(RETURN_URL);
     expect(screen.getByLabelText<HTMLInputElement>('Client secret').type).toBe('password');
     type('Client ID', 'client');
     type('Client secret', 'word');
-    click('Add');
+    click('Connect');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(turnOnAction).toHaveBeenCalledWith('google_drive', null, {
       clientId: 'client',
@@ -140,14 +115,8 @@ describe('adding a source', () => {
     expect(screen.getByRole('status').textContent).toBe(
       'Google Drive is added. Learners can connect it.',
     );
-  });
-
-  it('says what the server still needs when nobody could sign in', async () => {
-    vi.mocked(fetchConnectorApps).mockResolvedValue({ ok: true, data: { items: [] } });
-    await open();
-    click('Add a source');
-    expect(screen.getByText(/needs a return address on the server first/)).toBeTruthy();
-    expect(screen.queryByText('Every connector this system has is added.')).toBeNull();
+    // The button that opened the form is gone, so the keyboard goes on from the message.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('status')));
   });
 
   it('keeps what was typed and says why it was not saved', async () => {

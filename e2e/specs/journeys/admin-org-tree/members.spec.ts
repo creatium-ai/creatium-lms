@@ -65,19 +65,14 @@ test('an admin adds a person to a team, then removes them', async ({
   });
 });
 
-test('the tree counts a team again after its people change', async ({
-  page,
-  signInAs,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'on a phone the card takes the place of the tree');
+test('the tree counts a team again after its people change', async ({ page, signInAs }) => {
   const org = new OrgTreePage(page);
   await signInAs('it-admin');
   await org.open(UNITS.web);
-  await expect(org.row('Web')).toContainText('8 people');
+  await expect(org.chosen).toContainText('8 people');
   await org.pickPerson('mbeki', 'Grace Mbeki');
   await org.dialogButton('Add to unit', ALERT).click();
-  await expect(org.row('Web')).toContainText('9 people');
+  await expect(org.chosen).toContainText('9 people');
 });
 
 test('a place a sync made stays: no way to remove it, and a place made both ways stays listed', async ({

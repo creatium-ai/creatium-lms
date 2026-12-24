@@ -6,7 +6,10 @@ export interface ShellProps {
   slots: TopbarSlots;
   nav: { groups: readonly ShellNavGroup[]; activeKey?: string; linkComponent: ElementType };
   drawerAccount: AppShellProps['drawerAccount'];
-  options: Pick<AppShellProps, 'height' | 'ground' | 'labels' | 'children' | 'style'> & {
+  options: Pick<
+    AppShellProps,
+    'height' | 'ground' | 'labels' | 'children' | 'style' | 'phoneTabs' | 'chrome'
+  > & {
     navMode: ShellNavMode;
     accountPlacement: 'topbar' | 'rail';
     mainId: string;
@@ -18,8 +21,9 @@ export interface ShellProps {
 export function splitShellProps(props: AppShellProps): ShellProps {
   const { brand, title, phoneTitle, search, actions, account, nav, ...others } = props;
   const { activeKey, linkComponent, drawerAccount, ...rest } = others;
-  const { navMode, accountPlacement, mainId, height, ground, labels, children, style, ...root } =
+  const { navMode, accountPlacement, mainId, height, ground, labels, children, style, ...more } =
     rest;
+  const { phoneTabs, chrome, ...root } = more;
   return {
     slots: { brand, title, phoneTitle, search, actions, account },
     drawerAccount,
@@ -33,6 +37,8 @@ export function splitShellProps(props: AppShellProps): ShellProps {
       labels,
       children,
       style,
+      phoneTabs,
+      chrome,
     },
     root,
   };

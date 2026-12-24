@@ -1,7 +1,7 @@
 'use client';
 
 import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { Button, Dialog, Notice, PlusIcon, TextArea, TextField } from '@open-lms/maker-ui';
+import { Button, Dialog, Notice, TextArea, TextField } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent, type JSX } from 'react';
 import * as F from '../../_form/styles';
@@ -176,9 +176,7 @@ export function NewPathButton(): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button startIcon={<PlusIcon />} onClick={() => setOpen(true)}>
-        {PATHS_COPY.create}
-      </Button>
+      <Button onClick={() => setOpen(true)}>{PATHS_COPY.create}</Button>
       {open ? (
         <PathDialog
           path={null}

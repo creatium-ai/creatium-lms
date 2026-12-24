@@ -1,6 +1,7 @@
 // What the mock's courses point at: a silent audio clip the browser's player can play, a page
 // that is not a video, plain pages for link courses, and a picture for a course that has its own.
 // Nothing here comes from the internet.
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 const SAMPLE_RATE = 8000;
@@ -9,10 +10,13 @@ const SILENCE = 128;
 const MAX_CLIP_SECONDS = 600;
 const RANGE = /^bytes=(\d+)-(\d*)$/;
 const clips = new Map<number, Buffer>();
-export const PICTURE_PATH = '/__media/picture.svg';
-const PICTURE =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 16 9"><rect width="16" height="9" fill="#27566b"/>' +
-  '<circle cx="12" cy="3" r="1.5" fill="#f2c14e"/><path d="M0 9l5-5 4 3 3-2 4 4z" fill="#3f8f7b"/></svg>';
+export const PICTURE_PATH = '/__media/picture.webp';
+const PICTURE = readFileSync(
+  new URL(
+    '../../apps/web/app/admin/(shell)/courses/_cover/photos/two-people-plans.webp',
+    import.meta.url,
+  ),
+);
 
 /** A mono, 8-bit, silent WAV file of the given length. */
 function wav(seconds: number): Buffer {
@@ -88,7 +92,7 @@ export function answerMedia(req: IncomingMessage, res: ServerResponse, url: URL)
     return true;
   }
   if (url.pathname === PICTURE_PATH) {
-    res.writeHead(200, { 'content-type': 'image/svg+xml' });
+    res.writeHead(200, { 'content-type': 'image/webp' });
     res.end(PICTURE);
     return true;
   }

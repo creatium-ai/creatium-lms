@@ -3,6 +3,7 @@ import type { CSSObject, Theme } from '@mui/material/styles';
 import { focusRing, quick, resetButton, touchTarget } from '../../internal';
 import { actionPaints, actionStates, ghostDisabled } from './Button.paint';
 import type { ButtonEdge, ButtonSize, ButtonVariant } from './Button.types';
+import { skin } from '../../internal/skin';
 
 interface RootProps {
   variant: ButtonVariant;
@@ -67,16 +68,19 @@ export function actionBase(theme: Theme): CSSObject {
 
 export const ButtonRoot = styled('button', {
   shouldForwardProp: (prop) => !STYLE_PROPS.includes(String(prop)),
-})<RootProps>(({ theme, variant, size, fullWidth, edge }) => ({
-  ...actionBase(theme),
-  ...sizeStyles(theme, size),
-  ...actionStates(theme, actionPaints(theme, variant)),
-  ...(variant === 'tertiary'
-    ? { paddingInline: theme.maker.space.sm - 2, ...ghostDisabled(theme) }
-    : {}),
-  ...(fullWidth ? { width: '100%' } : {}),
-  ...edgeStyles(theme, variant, size, edge),
-}));
+})<RootProps>(
+  ({ theme, variant, size, fullWidth, edge }) => ({
+    ...actionBase(theme),
+    ...sizeStyles(theme, size),
+    ...actionStates(theme, actionPaints(theme, variant)),
+    ...(variant === 'tertiary'
+      ? { paddingInline: theme.maker.space.sm - 2, ...ghostDisabled(theme) }
+      : {}),
+    ...(fullWidth ? { width: '100%' } : {}),
+    ...edgeStyles(theme, variant, size, edge),
+  }),
+  skin('button'),
+);
 
 // The label hides what is too long, so it needs room for letters that hang below the line.
 export const ButtonLabel = styled('span')({
