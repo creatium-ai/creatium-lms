@@ -330,6 +330,13 @@
       "when": 1798100404592,
       "tag": "0046_company_pictures",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798109283372,
+      "tag": "0047_ready_courses",
+      "breakpoints": true
     }
   ]
 }

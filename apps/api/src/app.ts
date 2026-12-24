@@ -92,7 +92,7 @@ export interface AppOptions {
   scorm?: ScormContent;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
-  /** The operator's own courses behind "Try a sample course". Unset: the built-in sample. */
+  /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
@@ -129,9 +129,10 @@ function registerDataRoutes(
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
-    registerFirstAdminRoutes(api, db, options.firstAdminPage);
+    registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
-  registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
+  const log = options.logger ? logTo(options.logger) : silentLog;
+  registerCompanySignUpRoutes(api, db, { invites, sampleCourses, log });
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
   registerContextPolicyRoutes(api, db);

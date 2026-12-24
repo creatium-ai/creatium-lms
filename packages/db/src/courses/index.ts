@@ -29,6 +29,7 @@ export * from './person-courses.js';
 export * from './progress-counts.js';
 export * from './progress.js';
 export { type KeptResult, listKeptResults } from './scores.js';
+export * from './give-ready-courses.js';
 export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
 export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';

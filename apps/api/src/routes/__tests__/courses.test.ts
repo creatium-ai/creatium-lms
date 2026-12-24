@@ -16,6 +16,7 @@ import {
   stored as rows,
   VIDEO_CONTENT,
 } from '@open-lms/db/testing';
+import { readyCourse } from '../../sample-courses/__tests__/ready-course.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const LINK = { kind: 'link', url: 'https://example.test/page' };
@@ -82,30 +83,31 @@ describe('POST /courses/sample', () => {
     expect((await stored(theirs.id)).organisationId).toBe(w.otherOrg);
   });
 
-  it('adds the operator’s own courses instead, and answers the first', async () => {
-    const item = { type: 'video', title: 'The alarm', description: null };
-    const course = (title: string) => ({
-      title,
-      description: null,
-      category: null,
-      objectives: [],
-      modules: [{ title: 'Lessons', items: [{ ...item, url: `https://example.org/${title}` }] }],
-    });
+  it('opens the first ready course that is left, and brings none of them back', async () => {
     // The built-in page is not needed, so neither is the web address.
     const own = await openWorld({
       invites: { webOrigin: undefined },
-      sampleCourses: [course('Fire'), course('Water')],
+      sampleCourses: [readyCourse('Fire'), readyCourse('Water')],
     });
     const person = await own.actor(['author']);
-    const first = await add(person);
-    expect(Course.parse(first.body)).toMatchObject({
+    // This company was not given them yet, so that happens first, once for two clicks.
+    const [first, again] = await Promise.all([add(person), add(person)]);
+    const fire = Course.parse(first.body);
+    expect(fire).toMatchObject({
       title: 'Fire',
       published: true,
       content: null,
       moduleCounts: { modules: 1, items: 1 },
     });
-    expect((await add(person)).body).toEqual(first.body);
+    expect(again.body).toEqual(first.body);
     expect((await person.call('get', '/courses')).body.items).toHaveLength(2);
+
+    await person.call('delete', `/courses/${fire.id}`);
+    const water = Course.parse((await add(person)).body);
+    expect(water.title).toBe('Water');
+    await person.call('delete', `/courses/${water.id}`);
+    expect((await add(person)).status).toBe(409);
+    expect((await person.call('get', '/courses')).body.items).toEqual([]);
     await own.close();
   });
 

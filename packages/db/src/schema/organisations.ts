@@ -8,6 +8,8 @@ export const organisations = pgTable(
     name: text('name').notNull(),
     slug: text('slug').unique(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** When the install's ready courses were given. They are given once, whatever becomes of them. */
+    readyCoursesAt: timestamp('ready_courses_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

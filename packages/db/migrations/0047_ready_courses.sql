@@ -1,0 +1,1 @@
+ALTER TABLE "organisations" ADD COLUMN "ready_courses_at" timestamp with time zone;

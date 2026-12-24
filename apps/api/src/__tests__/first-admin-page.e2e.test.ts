@@ -11,6 +11,7 @@ import { startFirstAdminPage } from '../first-admin-page.js';
 import { type LogEntry } from '../http/request-context.js';
 import { noAccounts } from '../invites/accounts.js';
 import { startInvites } from '../invites/start.js';
+import { readyCourse } from '../sample-courses/__tests__/ready-course.js';
 import { startFakeKeycloak, type FakeKeycloak } from '../sign-in-accounts/__tests__/fake-server.js';
 import { AUDIENCE, ISSUER, startIdentityProvider } from './identity-provider.js';
 
@@ -43,7 +44,11 @@ describe('the page that lets the first visitor create the admin account', () => 
       log,
     );
     const page = startFirstAdminPage({ FIRST_ADMIN_PAGE: 'true', ...env }, accounts, log);
-    return createApp({ db: t.db, firstAdminPage: page });
+    return createApp({
+      db: t.db,
+      firstAdminPage: page,
+      sampleCourses: [readyCourse('Fire')],
+    });
   };
   const state = async (of = server) => (await request(of).get('/first-admin')).body.state;
   const create = (body: object = ADA, of = server) => request(of).post('/first-admin').send(body);
@@ -74,6 +79,9 @@ describe('the page that lets the first visitor create the admin account', () => 
     expect(res.body).toEqual({ state: 'done' });
     expect(await people()).toMatchObject([{ email: 'ada@example.test', status: 'invited' }]);
     expect(await roles()).toMatchObject([{ role: 'it_admin', orgUnitId: null }]);
+    expect(await t.db.select().from(schema.courses)).toMatchObject([
+      { organisationId: (await people())[0].organisationId, title: 'Fire' },
+    ]);
     expect(keycloak.userOf('ada@example.test')?.credentials).toEqual([
       { type: 'password', value: PASSWORD, temporary: false },
     ]);

@@ -751,9 +751,9 @@ Repeating the current answers changes nothing. If the API returns
 
 ### Your own sample courses
 
-"Try a sample course" in setup adds one small built-in course. To offer your own instead, write them
-in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With Compose, also
-mount the file into the API container. The Helm chart has no setting for it yet.
+"Try a sample course" in setup adds one small built-in course. To give every company your own courses
+instead, write them in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With
+Compose, also mount the file into the API container. The Helm chart has no setting for it yet.
 
 ```json
 {
@@ -785,10 +785,18 @@ mount the file into the API container. The Helm chart has no setting for it yet.
   tab, and is done when the learner says so. Only `https` addresses are taken.
 - `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
 - Give each course a title of its own, and at most 20 courses.
-- All courses are added at once, published, and each link is also put in the Library. Setup then
-  offers to open the first course. Choosing it again adds nothing twice.
-- A course that is there already is not changed when the file changes. A new title in the file makes
-  a new course.
+- All courses are added at once, published, and each link is also put in the Library. Admins see
+  them in **Courses**. Nobody is enrolled.
+- "Try a sample course" in setup opens the first of them.
+
+**Each company gets the courses once.** A new company has them when its first admin signs in.
+Companies that already exist get them in the background after the API starts, so there is no command
+to run. Every 15 minutes the API looks for a company that was missed, for example after an error,
+which the log shows. Several API servers can do this at once. A closed company gets them
+after it opens again, and the organisation of the sample data does not get them.
+
+After that the courses belong to the company. One that an admin renames or deletes stays that way.
+A change to the file reaches only companies that have not had their courses yet.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.

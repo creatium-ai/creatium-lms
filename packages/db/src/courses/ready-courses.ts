@@ -32,7 +32,7 @@ export interface ReadyCourse {
 const contentOf = ({ url }: ReadyItem) =>
   ({ kind: 'link', contentUrl: url, completionRule: 'on_confirm' }) as const;
 
-const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
+export const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
   sameId('ready-course', organisationId, title);
 
 /** Puts each link in the library once. Answers the library's id for each address it still has. */
@@ -112,7 +112,8 @@ async function addOne(tx: Transaction, actor: AuditActor, ready: ReadyCourse): P
 
 /**
  * Adds every course the operator wrote down, published: all of them, or none. One that is there
- * stays as its authors left it. Answers the first. Nobody is enrolled, so each can be deleted.
+ * stays as its authors left it, and one that was deleted comes back: `giveReadyCourses` is what
+ * gives them only once. Answers the first. Nobody is enrolled, so each can be deleted.
  */
 export async function addReadyCourses(
   db: Database,
