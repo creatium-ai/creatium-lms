@@ -10,7 +10,10 @@ Open LMS is a self-hosted learning management system for courses, enrolments and
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms)
 
-The button sets up a trial on Render. Read [the Render steps](docs/deploy.md#render) first.
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&cloudshell_git_branch=main&cloudshell_tutorial=deploy/google-cloud/tutorial.md&show=terminal)
+
+The first button sets up a trial on Render, the second one on Google Cloud. Read
+[the Render steps](docs/deploy.md#render) or [the Google Cloud steps](docs/deploy.md#google-cloud) first.
 
 - [Docker Compose](#run-it-on-one-server-development-setup) runs the full stack locally for development.
 - [Helm](deploy/helm/README.md) installs the API and web app on Kubernetes. Provide PostgreSQL,
@@ -19,7 +22,8 @@ The button sets up a trial on Render. Read [the Render steps](docs/deploy.md#ren
   [render.yaml](render.yaml), [Railway](docs/deploy.md#railway) uses a dashboard template,
   [CapRover](docs/deploy.md#caprover) uses a one-click app, and
   [Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) take one file with ready images.
-  Render and Railway ask for nothing. The others need only the first admin's email.
+  [Google Cloud](docs/deploy.md#google-cloud) uses a guide that opens in your browser.
+  Render, Railway and Google Cloud ask for nothing. The others need only the first admin's email.
 
 ## Run it on one server (development setup)
 

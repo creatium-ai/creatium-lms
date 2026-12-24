@@ -6,6 +6,7 @@
 | [Helm](../deploy/helm/README.md)            | API and web on Kubernetes. Supply PostgreSQL, Valkey or Redis, S3 storage and Keycloak |
 | [Render](#render)                           | Trial stack from `render.yaml`                                                         |
 | [Railway](#railway)                         | Trial stack from a dashboard template or in an existing project                        |
+| [Google Cloud](#google-cloud)               | Trial stack on one server in your own project                                          |
 | [CapRover](#caprover)                       | Trial stack from a one-click app                                                       |
 | [Coolify and Dokploy](#coolify-and-dokploy) | Trial stack from one file with ready images                                            |
 | [One container](#one-container)             | Trial on DigitalOcean App Platform, Heroku, Koyeb or Fly.io                            |
@@ -14,7 +15,7 @@
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
+signed in. Google Cloud, CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -336,6 +337,39 @@ The recipe uses the public domain of `api` for [SCORM and cmi5 courses](#scorm-a
 To email invites, add the [SMTP settings](#email-invites) to `api` after deployment.
 Set them on `auth` too for [forgotten passwords](#forgotten-passwords).
 
+## Google Cloud
+
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&cloudshell_git_branch=main&cloudshell_tutorial=deploy/google-cloud/tutorial.md&show=terminal)
+
+The button installs a trial on one server in your own Google Cloud project, with HTTPS. There is
+nothing to fill in before it starts and no setting to look up.
+
+1. Click the button, tick **Trust repo** and confirm. Google opens a black window with a short guide
+   next to it.
+2. Follow the guide: choose a project, then copy one line into the black window with a click and
+   press **Enter**.
+3. After about 5 minutes a link appears. Open it and
+   [create your admin account](#create-it-in-the-browser).
+
+**No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
+**Settings**: an [AI provider](ai-provider.md), learning tools and a staff directory. The install has
+already made the addresses and encryption keys they need. Email is off until you add a
+[mail server](#email-invites). Until then an invite shows a link to pass on.
+
+**What it makes.** One `e2-medium` server with a 30 GB disk, a fixed address, and a network that is
+open on ports 80 and 443 only. Google charges your project for them, about 30 US dollars a month. The server
+has no rights in the project. Nobody can create the admin account without the link, because it ends
+in a code of this install.
+
+**The addresses** come from sslip.io and nip.io, two free services that turn an IP address into names.
+They are for trials. The LMS stops opening if such a service stops.
+
+**To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
+window. It deletes every course, person and file, and nothing that it did not make itself.
+
+**On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
+Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where.
+
 ## CapRover
 
 Use a Linux amd64 server with pull access to the four Open LMS images. Open
@@ -473,8 +507,12 @@ Railway installs do. Whoever opens the web address first then gets **Create your
 place of sign-in. They choose their own password and go on to setup, so there is nothing to read
 from a log or to remove afterwards.
 
-**Anyone who can reach the address can be first,** so open it as soon as the install is live. The
-page is there only while all of this is true:
+**Anyone who can reach the address can be first,** so open it as soon as the install is live. To close
+it to everyone else, set `FIRST_ADMIN_CODE` on the API to 16 or more characters that nobody can guess,
+and open `<web URL>/admin#setup=<the code>`. The page then makes no account without that link. The
+[Google Cloud](#google-cloud) install does this for you.
+
+The page is there only while all of this is true:
 
 - Nobody has been added to the LMS, and setup was never finished.
 - The account it made has no password yet.
