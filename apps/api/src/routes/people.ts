@@ -86,6 +86,7 @@ function registerEditing(api: Api, db: () => Database): void {
     path: '/people',
     access: MANAGE_PEOPLE,
     body: NewPersonBody,
+    errors: ['company_people_limit'],
     response: Person,
     status: 201,
     handler: async ({ principal, requestId, body }) =>

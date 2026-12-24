@@ -1,5 +1,6 @@
 'use client';
 
+import { companyLimitMessage } from '@open-lms/contracts';
 import { ArrowRightIcon, CopyButton, InlineCode, MakerIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import { ActionLink } from '../../admin/_ui/parts';
@@ -28,6 +29,7 @@ export interface LearnerMessageProps extends AuthPaths {
   kind: MessageKind;
   /** A reference support can look up, shown with a copy button. */
   requestId?: string | null;
+  limit?: number;
   /** What "Try again" does. Left out, it asks the server for the page again. */
   onRetry?: () => void;
   /** The course to go back to, when it can still be opened. */
@@ -77,10 +79,11 @@ function Actions({ children }: { children: ReactNode[] }): JSX.Element | null {
 
 /** Why something in the learner area cannot be shown, in plain words, with what to do next. */
 export function LearnerMessage(props: LearnerMessageProps): JSX.Element {
-  const { kind, requestId, ...rest } = props;
+  const { kind, requestId, limit, ...rest } = props;
   const copy = LEARNER_COPY[kind];
   // This one's own words already say who to give the reference to.
-  const body = requestId && kind !== 'not_configured' ? ERROR_BODY_WITH_REFERENCE : copy.body;
+  const detail = limit ? companyLimitMessage('people', limit) : copy.body;
+  const body = requestId && kind !== 'not_configured' ? ERROR_BODY_WITH_REFERENCE : detail;
   return (
     <StateRoot data-message>
       <StateTile aria-hidden="true">

@@ -1,6 +1,6 @@
 import { type ErrorRequestHandler, type RequestHandler } from 'express';
-import { type ErrorBody } from '@open-lms/contracts';
-import { faultOf } from '@open-lms/db';
+import { companyLimitMessage, type ErrorBody } from '@open-lms/contracts';
+import { CompanyClosedError, CompanyLimitError, faultOf } from '@open-lms/db';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
 import { requestIdOf, type Log } from './request-context.js';
 
@@ -27,6 +27,13 @@ const GAVE_WAY = new Set(['55P03', '40P01', '40001']);
 export const gaveWay = (err: unknown): boolean => GAVE_WAY.has(faultOf(err).code ?? '');
 
 function fromDatabase(err: unknown): ApiError | undefined {
+  if (err instanceof CompanyClosedError) {
+    return new ApiError('company_closed', err.message);
+  }
+  if (err instanceof CompanyLimitError) {
+    const { kind, limit, refused } = err;
+    return new ApiError(`company_${kind}_limit`, companyLimitMessage(kind, limit, refused));
+  }
   if (!gaveWay(err)) {
     return undefined;
   }
@@ -45,6 +52,9 @@ export function toApiError(err: unknown): ApiError {
     new ApiError('internal', 'Something went wrong', undefined, { cause: err })
   );
 }
+
+const limitDetails = (err: unknown) =>
+  err instanceof CompanyLimitError ? { limit: err.limit, refused: err.refused } : {};
 
 /** Answers every failure in one shape. Only what an `ApiError` says reaches the caller. */
 export function errorHandler(log: Log): ErrorRequestHandler {
@@ -72,7 +82,13 @@ export function errorHandler(log: Log): ErrorRequestHandler {
       res.set('WWW-Authenticate', res.locals.mcpChallenge ?? 'Bearer');
     }
     const body: ErrorBody = {
-      error: { code: known.code, message: known.message, details: known.details, requestId },
+      error: {
+        code: known.code,
+        message: known.message,
+        details: known.details,
+        requestId,
+        ...limitDetails(err),
+      },
     };
     res.status(known.status).json(body);
   };

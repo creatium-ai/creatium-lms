@@ -1,12 +1,17 @@
 import { z } from 'zod';
 import { ADMIN_ROLES, type Role } from '@open-lms/contracts';
-import { bootstrapFirstAdmin, type Database, type FirstAdminResult } from '@open-lms/db';
+import {
+  bootstrapFirstAdmin,
+  CompanyLimitError,
+  type Database,
+  type FirstAdminResult,
+} from '@open-lms/db';
 import { reasonOf } from './errors.js';
 import { type Log } from './http/request-context.js';
 
 type Env = Record<string, string | undefined>;
 
-const FIRST_ADMIN_ROLE: Role = 'it_admin';
+export const FIRST_ADMIN_ROLE: Role = 'it_admin';
 const Email = z.email();
 const SETTING = 'BOOTSTRAP_ADMIN_EMAIL';
 
@@ -26,6 +31,10 @@ const OUTCOME: Record<FirstAdminResult, { level: 'info' | 'error'; msg: string }
   ambiguous: {
     level: 'error',
     msg: `${SETTING} belongs to more than one person, so nobody can sign in with it. Use another address.`,
+  },
+  closed: {
+    level: 'error',
+    msg: `${SETTING} ignored because the organisation is closed. No account was changed.`,
   },
   sample: {
     level: 'error',
@@ -53,7 +62,13 @@ export async function ensureFirstAdmin(db: Database, env: Env, log: Log): Promis
     role: FIRST_ADMIN_ROLE,
     adminRoles: ADMIN_ROLES,
   }).catch((err: unknown) => {
+    if (err instanceof CompanyLimitError) {
+      log({ level: 'error', msg: `${SETTING} ignored because the people limit is ${err.limit}.` });
+      return undefined;
+    }
     throw new Error(`Could not set up the first admin: ${reasonOf(err)}`);
   });
-  log(OUTCOME[result]);
+  if (result) {
+    log(OUTCOME[result]);
+  }
 }

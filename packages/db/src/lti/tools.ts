@@ -1,3 +1,4 @@
+import { openOrganisation } from '../company-access.js';
 import { isDeepStrictEqual } from 'node:util';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { type LtiToolField } from '../audit-lti.js';
@@ -82,7 +83,13 @@ export async function findLtiToolByClientId(
   const [tool] = await db
     .select()
     .from(ltiTools)
-    .where(and(eq(ltiTools.clientId, clientId), isNull(ltiTools.removedAt)));
+    .where(
+      and(
+        eq(ltiTools.clientId, clientId),
+        isNull(ltiTools.removedAt),
+        openOrganisation(ltiTools.organisationId),
+      ),
+    );
   return tool;
 }
 

@@ -1,16 +1,27 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { POST } from '../../auth/sign-in/route';
+import { GET, POST } from '../../auth/sign-in/route';
 import { ATTEMPT_COOKIE, unpackAttempts } from '../attempt';
+import { keptSignInWays } from '../kept-sign-in-ways';
+import type { SignInWays } from '../sign-in-ways';
+
+vi.mock('../kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 
 const WEB = 'https://lms.example.test';
 const KEYCLOAK = 'https://id.example.test/realms/lms/protocol/openid-connect/auth';
+const PASS = ['YWRh', '1900000000', 'A'.repeat(22), 'B'.repeat(42) + 'A'].join('.');
 
 beforeEach(() => {
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('LMS_WEB_URL', WEB);
   vi.stubEnv('OIDC_ISSUER', 'https://id.example.test/realms/lms');
+  vi.mocked(keptSignInWays).mockReset().mockResolvedValue({
+    kind: 'known',
+    password: true,
+    providers: [],
+    signInPass: true,
+  });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -23,11 +34,12 @@ const send = (fields: Record<string, string>, site = 'same-origin') =>
     }),
   );
 
+const attemptCookie = (response: Response) =>
+  new RegExp(`${ATTEMPT_COOKIE}=([^;]+)`).exec(response.headers.getSetCookie().join())?.[1];
+
 /** The attempt in the cookie, as the way back from Keycloak will read it. */
 const attemptIn = (response: Response) =>
-  unpackAttempts(
-    new RegExp(`${ATTEMPT_COOKIE}=([^;]+)`).exec(response.headers.getSetCookie().join())?.[1],
-  ).find((entry) => 'state' in entry);
+  unpackAttempts(attemptCookie(response)).find((entry) => 'state' in entry);
 
 it('hands a typed email to Keycloak in the body, never in an address', async () => {
   const response = await send({ email: ' ada@example.test ', returnTo: '/admin/people?a=1' });
@@ -36,11 +48,70 @@ it('hands a typed email to Keycloak in the body, never in an address', async () 
   expect(response.headers.get('cache-control')).toBe('no-store');
   expect(page).toContain(`<form method="post" action="${KEYCLOAK}">`);
   expect(page).toContain('name="login_hint" value="ada@example.test"');
+  expect(page).not.toContain('name="lms_sign_in_pass"');
+  expect(page).not.toContain('name="prompt"');
+  expect(keptSignInWays).not.toHaveBeenCalled();
   const attempt = attemptIn(response);
   expect(attempt?.returnTo).toBe('/admin/people?a=1');
   expect(page).toContain(`name="state" value="${attempt?.state}"`);
   expect(page).toContain('name="code_challenge_method" value="S256"');
 });
+
+it('posts a sign-up pass to Keycloak without reusing an existing sign-in', async () => {
+  const response = await send({ email: 'ada@example.test', returnTo: '/admin', signInPass: PASS });
+  const page = await response.text();
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+  expect(response.headers.get('location')).toBeNull();
+  expect(response.headers.getSetCookie().join()).not.toContain(PASS);
+  expect(Buffer.from(attemptCookie(response) ?? '', 'base64url').toString()).not.toContain(PASS);
+  expect(page).toContain(`<form method="post" action="${KEYCLOAK}">`);
+  expect(page).toContain('name="login_hint" value="ada@example.test"');
+  expect(page).toContain(`name="lms_sign_in_pass" value="${PASS}"`);
+  expect(page).toContain('name="prompt" value="login"');
+  const attempt = attemptIn(response);
+  expect(attempt?.returnTo).toBe('/admin');
+  expect(page).toContain(`name="state" value="${attempt?.state}"`);
+  expect(page).toContain('name="code_challenge_method" value="S256"');
+});
+
+it('never accepts a pass from a query string or sends it without an email', async () => {
+  const query = new URLSearchParams({ email: 'ada@example.test', signInPass: PASS });
+  for (const response of [
+    GET(new NextRequest(`${WEB}/auth/sign-in?${query}`)),
+    await send({ signInPass: PASS }),
+  ]) {
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).not.toContain(PASS);
+    expect(await response.text()).not.toContain(PASS);
+  }
+});
+
+it('falls back to a plain email hint for a malformed pass', async () => {
+  const page = await (await send({ email: 'ada@example.test', signInPass: 'invalid' })).text();
+  expect(page).toContain('name="login_hint" value="ada@example.test"');
+  expect(page).not.toContain('name="lms_sign_in_pass"');
+  expect(page).not.toContain('name="prompt"');
+  expect(keptSignInWays).not.toHaveBeenCalled();
+});
+
+it.each<SignInWays>([{ kind: 'unknown' }, { kind: 'known', password: true, providers: [] }])(
+  'keeps the pass away from a server without advertised support (%s)',
+  async (ways) => {
+    vi.mocked(keptSignInWays).mockResolvedValue(ways);
+    const response = await send({
+      email: 'ada@example.test',
+      signInPass: PASS,
+      returnTo: '/admin',
+    });
+    const page = await response.text();
+    expect(page).toContain('name="login_hint" value="ada@example.test"');
+    expect(page).not.toContain(PASS);
+    expect(page).not.toContain('name="prompt"');
+    expect(attemptIn(response)?.returnTo).toBe('/admin');
+  },
+);
 
 it('writes whatever was typed as text, not as part of the page', async () => {
   const page = await (await send({ email: `"><script>alert('x')</script>&` })).text();

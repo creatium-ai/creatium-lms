@@ -13,6 +13,7 @@ const ERRORS: ErrorCode[] = [
   'not_found',
   'conflict',
   'payload_too_large',
+  'company_storage_limit',
   'package_refused',
   'too_many_requests',
   'content_unavailable',

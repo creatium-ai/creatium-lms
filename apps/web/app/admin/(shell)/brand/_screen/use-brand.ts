@@ -80,7 +80,10 @@ function usePublish(parts: readonly Part[], onSaved: OnSaved) {
     if (result?.kind === 'done') {
       setMessage({ tone: 'done', text: COPY.published });
     } else if (result) {
-      setMessage({ tone: 'failed', text: failureOf(result.kind) });
+      setMessage({
+        tone: 'failed',
+        text: result.kind === 'company_limit' ? result.message : failureOf(result.kind),
+      });
     }
   };
   return { busy, message, setMessage, publish };

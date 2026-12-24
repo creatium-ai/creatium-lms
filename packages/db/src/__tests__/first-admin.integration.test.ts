@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
 import { bootstrapFirstAdmin } from '../first-admin.js';
 import * as schema from '../schema.js';
@@ -16,6 +17,7 @@ describe('bootstrapFirstAdmin', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await t.close();
   });
 
@@ -30,6 +32,48 @@ describe('bootstrapFirstAdmin', () => {
   };
   const signIn = (email: string, subject = `sub-${email}`) =>
     linkPersonToSubject(t.db, { subject, email });
+
+  it('leaves closed companies alone, including a previous bootstrap address', async () => {
+    await bootstrapFirstAdmin(t.db, first);
+    const [old] = (await everything()).organisations;
+    await t.db
+      .update(schema.organisations)
+      .set({ closedAt: new Date() })
+      .where(eq(schema.organisations.id, old.id));
+    const before = await everything();
+    const next = { ...first, email: 'next@example.test' };
+    expect(await bootstrapFirstAdmin(t.db, first)).toBe('closed');
+    expect(await bootstrapFirstAdmin(t.db, next)).toBe('closed');
+    expect(await everything()).toEqual(before);
+    const other = await seedOrganisation(t.db);
+    expect(await bootstrapFirstAdmin(t.db, next)).toBe('granted');
+    expect((await everything()).people).toEqual(
+      expect.arrayContaining([
+        ...before.people,
+        expect.objectContaining({ organisationId: other, email: next.email }),
+      ]),
+    );
+    expect((await holders()).sort()).toEqual(['next@example.test', 'owner@example.test']);
+  });
+
+  it('never starts a new admin above the limit, but still corrects a typo in place', async () => {
+    vi.stubEnv('COMPANY_MAX_PEOPLE', '1');
+    const org = await seedOrganisation(t.db);
+    await seedPerson(t.db, org);
+    await seedOrganisation(t.db);
+    const before = await everything();
+    await expect(bootstrapFirstAdmin(t.db, first)).rejects.toMatchObject({
+      kind: 'people',
+      limit: 1,
+    });
+    expect(await everything()).toEqual(before);
+    vi.stubEnv('COMPANY_MAX_PEOPLE', '2');
+    await bootstrapFirstAdmin(t.db, first);
+    expect(await bootstrapFirstAdmin(t.db, { ...first, email: 'next@example.test' })).toBe(
+      'granted',
+    );
+    expect(await holders()).toEqual(['next@example.test']);
+  });
 
   it('on an empty database creates the organisation and invites the first admin', async () => {
     expect(await bootstrapFirstAdmin(t.db, first)).toBe('granted');

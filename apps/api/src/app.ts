@@ -2,7 +2,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { httpLogger, type Logger } from '@open-lms/logger';
-import { signInNotWired } from './auth/authenticate.js';
+import { checkCompany, signInNotWired } from './auth/authenticate.js';
 import { ApiError } from './errors.js';
 import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
@@ -26,6 +26,7 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
+import { registerCompanySignUpRoutes } from './routes/company-sign-up.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
@@ -129,6 +130,7 @@ function registerDataRoutes(
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage);
   }
+  registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
   registerProfileRoutes(api, db);
   registerMyNameRoutes(api, db);
   registerContextPolicyRoutes(api, db);
@@ -205,7 +207,7 @@ export function createApp(options: AppOptions = {}): Express {
   }
   app.use(helmet());
 
-  const authenticate = options.authenticate ?? signInNotWired;
+  const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
   const log = logger ? logTo(logger) : silentLog;
   const api = createApi(app, authenticate, log);
   registerStatusRoutes(api, options.readiness, notWorking(options));
@@ -216,9 +218,7 @@ export function createApp(options: AppOptions = {}): Express {
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
-  if (process.env.COMPANY_ADDRESSES === 'true') {
-    registerCompanyRoutes(api, databaseOf(options), app);
-  }
+  registerCompanyRoutes(api, databaseOf(options), app);
   registerConnectors(api, options);
   registerVideoRoutes(api, options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);

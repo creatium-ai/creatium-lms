@@ -1,4 +1,4 @@
-import { ConnectorError, type ConnectorFailure } from './types.js';
+import { ConnectorError, type BeforeRequest, type ConnectorFailure } from './types.js';
 
 export const REQUEST_MS = 15_000;
 const MAX_BYTES = 5_000_000;
@@ -8,6 +8,7 @@ const MAX_WAIT_MS = 60_000;
 export interface ReadOptions {
   key: string;
   signal: AbortSignal;
+  beforeRequest?: BeforeRequest;
   /** How often a busy or failing provider is asked before giving up. */
   attempts?: number;
   /** A search too long for an address. It is sent as a body, to a provider's search only. */
@@ -81,6 +82,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export async function readJson(url: URL, options: ReadOptions): Promise<unknown> {
   const attempts = options.attempts ?? ATTEMPTS;
   for (let attempt = 1; ; attempt += 1) {
+    await options.beforeRequest?.();
     const answer = await askOnce(url, options);
     if ('json' in answer) {
       return answer.json;

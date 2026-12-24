@@ -78,6 +78,11 @@ something was merged, and by hand from the Actions tab. Its pictures, each page 
 a phone, are kept with the run for 7 days, with every server's log in `servers.log`. These tests run
 in order, file by file, and need an empty install, so they are not part of `test:e2e`.
 
+The workflow adds `real-install/company-sign-up.yml` to Compose to build the Keycloak add-on
+and catch mail in Mailpit. The last test creates a company at `/start`, reads the emailed code,
+sets up the required authenticator and checks the new company's admin area. It disables screenshots
+and traces to keep the sign-up code, pass and authenticator setup out of the artifacts.
+
 ## Signing in
 
 The admin area asks the API who is signed in from the web server, not from the browser, so a

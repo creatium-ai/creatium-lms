@@ -18,6 +18,10 @@ export const REDACTED = {
     '*.refreshToken',
     'idToken',
     '*.idToken',
+    'signInPass',
+    '*.signInPass',
+    'lms_sign_in_pass',
+    '*.lms_sign_in_pass',
   ],
   passwords: ['password', '*.password'],
   // A learner packet's context holds free text about the person.

@@ -5,7 +5,6 @@ import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
 import { loadMe } from '../_api/me';
-import { BrandTheme } from '../_brand/BrandTheme';
 import { ENTRY_COPY } from '../admin/_entry/copy';
 import { signInPage } from '../admin/_entry/state-screen';
 import { offersAdminArea } from '../admin/_guard/two-step';
@@ -55,6 +54,5 @@ export default async function CompanyPage({ params }: PageProps) {
   }
   const { name, logo, look } = result.data;
   const picture = logo && `/learner-api/companies/${company}/logo?v=${logo.version}`;
-  const signIn = await signInPage(true, { name, picture, showName: true });
-  return <BrandTheme look={look}>{signIn}</BrandTheme>;
+  return signInPage(true, { name, picture, look, showName: true });
 }

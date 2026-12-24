@@ -19,6 +19,13 @@ describe('what became of a part', () => {
   it.each([
     ['taken', answered(200, { partNumber: 2 }), { ok: true, data: null }],
     ['refused by the LMS', answered(401, refusal('unauthenticated')), 'unauthenticated'],
+    [
+      'over the company storage limit',
+      answered(409, {
+        error: { code: 'company_storage_limit', limit: 37, message: 'untrusted words' },
+      }),
+      { ok: false, code: 'company_storage_limit', limit: 37 },
+    ],
     ['too large for a proxy with a page of its own', answered(413, null), 'over_limit'],
     [
       'too large for a proxy behind the web app',

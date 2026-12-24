@@ -91,6 +91,22 @@ describe('choosing a file', () => {
     expect(sent).toEqual([]);
   });
 
+  it.each(['start', 'send', 'complete'])(
+    'shows the storage limit at %s and leaves the other company free to upload',
+    async (step) => {
+      const full = deskWith({
+        [step]: async () => ({ ...no('company_storage_limit'), limit: 62 }),
+      });
+      await full.desk.choose(file());
+      expect(full.desk.state().problem).toMatch(/62 MB.*ask the person who runs/i);
+      expect(full.desk.state().open).toHaveLength(step === 'start' ? 0 : 1);
+      const other = deskWith();
+      await other.desk.choose(file());
+      expect(other.stage().kind).toBe('done');
+      expect(other.desk.state().problem).toBeNull();
+    },
+  );
+
   it('takes a refused file off the list, so it is not offered again', async () => {
     const { desk } = deskWith({ complete: async () => no('video_unreadable') });
     await desk.choose(file());

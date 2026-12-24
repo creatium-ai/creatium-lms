@@ -1,4 +1,4 @@
-import { Brand, BrandLook, BrandPicture, PictureBody, type Permission } from '@open-lms/contracts';
+import { Brand, BrandLook, BrandPicture, type Permission } from '@open-lms/contracts';
 import {
   findBrand,
   findBrandPicture,
@@ -11,7 +11,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { pictureOf } from './picture.js';
+import { pictureOf, pictureUpload } from './picture.js';
 
 const CHANGE: Permission = 'org.manage';
 const KINDS: readonly BrandPictureKind[] = ['logo', 'background'];
@@ -53,7 +53,7 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
     method: 'put',
     path,
     access: CHANGE,
-    body: PictureBody,
+    ...pictureUpload(db, kind),
     response: Brand,
     handler: async ({ principal, requestId, body, log }) => {
       const picture = pictureOf(body);

@@ -38,7 +38,7 @@ describe('the files of a package', () => {
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
       'permissions-policy': 'unload=*',
-      'cache-control': 'private, max-age=3600',
+      'cache-control': 'no-store',
     });
     expect(res.headers).not.toHaveProperty('x-frame-options');
   });

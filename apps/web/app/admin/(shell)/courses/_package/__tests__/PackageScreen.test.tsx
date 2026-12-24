@@ -91,6 +91,20 @@ describe('uploading a package', () => {
     expect(screen.getByText('missing-title').closest('details')?.open).toBe(false);
   });
 
+  it.each(['scorm', 'cmi5'] as const)(
+    'explains a %s upload refused by the company storage limit',
+    async (kind) => {
+      vi.mocked(lookAt).mockResolvedValue({ ok: true, kind });
+      const upload = sending();
+      const { container } = show();
+      choose(container);
+      await screen.findByRole('progressbar');
+      await upload.end({ ok: false, code: 'company_storage_limit', problems: [], limit: 62 });
+      expect(screen.getByText(/62 MB.*ask the person who runs/i)).toBeTruthy();
+      expect(screen.getByRole('button', { name: C.choose })).toBeTruthy();
+    },
+  );
+
   it('says why a package was refused, moves focus there, and lets another be chosen', async () => {
     const upload = sending();
     const { container } = show();

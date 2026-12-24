@@ -1,0 +1,107 @@
+import { eq, sql } from 'drizzle-orm';
+import { type Transaction } from './audit.js';
+import { holdOpenCompany } from './company-access.js';
+import { CompanyLimitError, companyLimits } from './company-limits.js';
+import { organisations, users } from './schema.js';
+import { type Database } from './sign-in.js';
+
+const MIB = 1024 ** 2;
+const LAUNCH_DATA = 'LMS.LaunchData';
+
+const pictures = {
+  logo: sql`(select octet_length(bytes) from brand_logos where organisation_id = organisations.id)`,
+  background: sql`(select octet_length(bytes) from learner_backgrounds where organisation_id = organisations.id)`,
+  coach: sql`(select octet_length(picture_bytes) from ai_coaches where organisation_id = organisations.id)`,
+};
+
+interface Document {
+  userId: string;
+  registrationId: string | null;
+  documentId: string;
+}
+
+type Replacing = keyof typeof pictures | Document;
+
+/**
+ * Select alongside organisations. Each version of a package keeps its files. An open video
+ * reserves its announced bytes until cancellation or expiry. A detached file awaiting the
+ * sweep no longer belongs to the course. LMS-generated launch data is not an uploaded file.
+ */
+export const companyStorageBytes = sql<number>`(
+  coalesce((select sum(total_bytes) from scorm_packages where organisation_id = organisations.id), 0)
+  + coalesce((select sum(total_bytes) from cmi5_packages where organisation_id = organisations.id), 0)
+  + coalesce((select sum(v.byte_size) from videos v join courses c on c.id = v.course_id
+    where v.organisation_id = organisations.id and (
+      (v.state = 'ready' and c.video_id = v.id)
+      or (v.state in ('uploading', 'completing') and v.expires_at > now()))), 0)
+  + coalesce(${pictures.logo}, 0)
+  + coalesce(${pictures.background}, 0)
+  + coalesce(${pictures.coach}, 0)
+  + coalesce((select sum(octet_length(d.content)) from xapi_documents d
+    join users u on u.id = d.user_id where u.organisation_id = organisations.id
+    and (d.registration_id is null or d.document_id <> ${LAUNCH_DATA})), 0)
+)`.mapWith(Number);
+
+function replacedBytes(file: Replacing | undefined) {
+  if (!file) {
+    return sql`0`;
+  }
+  if (typeof file === 'string') {
+    return pictures[file];
+  }
+  return sql`(select octet_length(d.content) from xapi_documents d
+    join users u on u.id = d.user_id where u.organisation_id = organisations.id
+    and d.user_id = ${file.userId} and d.registration_id is not distinct from ${file.registrationId}::uuid
+    and d.document_id = ${file.documentId})`;
+}
+
+/** Before taking an upload. For an unknown size require space for at least one byte. */
+export async function checkCompanyStorage(
+  db: Database,
+  organisationId: string,
+  bytes: number,
+  replacing?: Replacing,
+): Promise<void> {
+  const { maxStorageMb } = companyLimits();
+  if (maxStorageMb === undefined) {
+    return;
+  }
+  const [row] = await db
+    .select({
+      used: companyStorageBytes,
+      old: sql<number>`coalesce(${replacedBytes(replacing)}, 0)`,
+    })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId));
+  if (replacing && bytes <= row.old) {
+    return;
+  }
+  if (row.used + bytes - row.old > maxStorageMb * MIB) {
+    throw new CompanyLimitError('storage', maxStorageMb);
+  }
+}
+
+/** Each writer gets a fresh count after the preceding writer has committed, across API servers. */
+export async function holdCompanyStorage(
+  tx: Transaction,
+  organisationId: string,
+  bytes: number,
+  replacing?: Replacing,
+): Promise<void> {
+  // Unlimited uploads can proceed together but still finish before or after a close.
+  const lock = companyLimits().maxStorageMb === undefined ? 'share' : 'no key update';
+  await holdOpenCompany(tx, organisationId, lock);
+  await checkCompanyStorage(tx, organisationId, bytes, replacing);
+}
+
+/** State and Agent Profile may contain arbitrary binary files. The LMS writes launch data itself. */
+export async function holdDocumentStorage(tx: Transaction, file: Document, bytes: number) {
+  if (file.registrationId !== null && file.documentId === LAUNCH_DATA) {
+    return;
+  }
+  const [owner] = await tx
+    .select({ organisationId: users.organisationId })
+    .from(users)
+    .where(eq(users.id, file.userId));
+  await holdCompanyStorage(tx, owner.organisationId, bytes, file);
+}

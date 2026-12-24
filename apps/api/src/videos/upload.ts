@@ -1,6 +1,7 @@
 import { type Readable } from 'node:stream';
 import { type VideoUpload } from '@open-lms/contracts';
 import {
+  checkCompanyStorage,
   endVideoUpload,
   findCourse,
   findVideoUpload,
@@ -8,6 +9,7 @@ import {
   listVideoUploads,
   partBytes,
   partCountOf,
+  requireOpenCompany,
   setStorageUploadId,
   startVideoUpload,
   type AuditActor,
@@ -47,7 +49,7 @@ const NOT_STARTED: Record<StartRefusal, () => ApiError> = {
 /** The upload with storage's id for it, which it has from the first answer on. */
 export type OpenVideo = VideoRow & { storageUploadId: string };
 export function openVideo(video: VideoRow | undefined): OpenVideo {
-  if (!video?.storageUploadId) {
+  if (!video?.storageUploadId || video.courseId === null) {
     throw noSuchUpload();
   }
   return video as OpenVideo;
@@ -81,6 +83,8 @@ export async function startUpload(
     await endVideoUpload(db, actor, video.id, { cancelled: true });
     throw storageUnavailable(err);
   }
+  // Keep the upload resumable if the company closed while storage was answering.
+  await requireOpenCompany(db, actor.organisationId);
   return toUpload(video, []);
 }
 
@@ -101,9 +105,6 @@ async function receivedParts(store: MediaStore, video: OpenVideo): Promise<numbe
 export async function readUpload(context: UploadContext, uploadId: string): Promise<VideoUpload> {
   const { db, store, actor } = context;
   const video = openVideo(await findVideoUpload(db, actor.organisationId, uploadId));
-  if (video.courseId === null) {
-    throw noSuchUpload();
-  }
   return toUpload(video, await fromStorage(() => receivedParts(store, video)));
 }
 
@@ -141,11 +142,13 @@ export async function receivePart(
 ) {
   const video = openVideo(await leasePart(db, actor.organisationId, uploadId));
   const length = checkedLength(video, partNumber, raw);
+  await checkCompanyStorage(db, actor.organisationId, 0);
   const body: Readable = partNumber === 1 ? raw.open(firstLook()) : raw.open();
   await fromStorage(
     () => store.putPart(video.storageKey, video.storageUploadId, partNumber, { body, length }),
     notStored,
   );
+  await requireOpenCompany(db, actor.organisationId);
   return { partNumber, byteSize: length };
 }
 

@@ -51,6 +51,8 @@ const DID: Readonly<Record<string, string>> = {
   'group_role_mapping.deleted': 'removed the role of',
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
+  'organisation.closed': 'closed',
+  'organisation.reopened': 'reopened',
   'organisation.setup_completed': 'completed setup for',
   'course.created': 'created',
   'course.updated': 'changed',
