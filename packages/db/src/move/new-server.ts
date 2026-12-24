@@ -1,12 +1,19 @@
 import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
-import { holdOpenCompany } from '../company-access.js';
+import { requireOpenCompany } from '../company-access.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { byKey, companyOfKey } from './key.js';
-import { endMove, goingOn, recordMove, type Move } from './move-out.js';
+import { byKey, byWorkingKey, companyOfKey, type MoveKey } from './key.js';
+import {
+  endMove,
+  goingOn,
+  holdCompany,
+  isPausedForMove,
+  recordMove,
+  type Move,
+} from './move-out.js';
 
 // What the new LMS may ask of the old one. It has no person here, only the code and then the key.
 
@@ -38,9 +45,17 @@ async function heldMove(
   if (!(await openScene(tx, maker, policy))) {
     return undefined;
   }
-  await holdOpenCompany(tx, seen.organisationId, 'no key update');
+  await holdCompany(tx, seen.organisationId);
   const [move] = await tx.select().from(moves).where(which).for('update');
-  return move && { move, maker };
+  if (!move) {
+    return undefined;
+  }
+  // Looked at only now that both are held: the same request at the same moment may have paused it.
+  const paused = await isPausedForMove(tx, seen.organisationId);
+  if (!paused) {
+    await requireOpenCompany(tx, seen.organisationId);
+  }
+  return { move, maker, paused };
 }
 
 /** Trades a code for a key. It works once, so of two that try the second gets nothing. */
@@ -77,18 +92,21 @@ export function connectMove(
 /** Closes the company for the copy. Asking again changes nothing, so a lost answer does no harm. */
 export async function pauseForMove(
   db: Database,
-  keyHash: string,
+  key: MoveKey,
   from: FromNewLms,
 ): Promise<'paused' | 'unknown'> {
-  if ((await companyOfKey(db, keyHash))?.paused) {
+  if ((await companyOfKey(db, key))?.paused) {
     return 'paused';
   }
   return db.transaction(async (tx) => {
-    const held = await heldMove(tx, byKey(keyHash), from);
+    const held = await heldMove(tx, byWorkingKey(key), from);
     if (!held) {
       return 'unknown';
     }
-    const { move, maker } = held;
+    const { move, maker, paused } = held;
+    if (paused) {
+      return 'paused';
+    }
     // One statement gives both the same moment.
     await tx.execute(sql`with closed as (
         update organisations set closed_at = clock_timestamp()
@@ -114,11 +132,7 @@ export function cancelMoveByKey(
     if (!seen) {
       return 'unknown';
     }
-    await tx
-      .select({ id: organisations.id })
-      .from(organisations)
-      .where(eq(organisations.id, seen.organisationId))
-      .for('no key update');
+    await holdCompany(tx, seen.organisationId);
     const [move] = await tx.select().from(moves).where(byKey(keyHash)).for('update');
     if (!move) {
       return 'unknown';

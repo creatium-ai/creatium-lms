@@ -11,8 +11,8 @@ import { movedTableNames } from '../tables.js';
 import { seedCompany } from './copy.js';
 
 const { companyMoves, organisations } = schema;
-const KEY = tokenFor('the key').tokenHash;
-const OTHER = tokenFor('another key').tokenHash;
+const KEY = { keyHash: tokenFor('the key').tokenHash, pauseHours: 12 };
+const OTHER = { ...KEY, keyHash: tokenFor('another key').tokenHash };
 const PEOPLE = { table: 'users', after: null };
 
 let t: OpenTestDb;
@@ -22,10 +22,10 @@ let pine: string;
 /** The company as the operator, the admin or the new LMS left it. */
 async function make(closedAt: Date | null, pausedAt: Date | null, canceledAt: Date | null = null) {
   await t.db.update(organisations).set({ closedAt }).where(eq(organisations.id, oak));
-  const move = { keyHash: KEY, connectedAt: new Date(), pausedAt, canceledAt };
+  const move = { keyHash: KEY.keyHash, connectedAt: new Date(), pausedAt, canceledAt };
   await t.db.update(companyMoves).set(move).where(eq(companyMoves.organisationId, oak));
 }
-const NOON = new Date('2026-12-25T12:00:00Z');
+const NOON = new Date();
 
 beforeAll(async () => {
   t = await openTestDb();

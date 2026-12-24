@@ -41,7 +41,7 @@ beforeEach(async () => {
 });
 
 const connect = () => connectMove(t.db, { codeHash, keyHash }, FROM);
-const pause = () => pauseForMove(t.db, keyHash, FROM);
+const pause = () => pauseForMove(t.db, { keyHash: keyHash, pauseHours: 12 }, FROM);
 const cancel = () => cancelMoveByKey(t.db, keyHash, 'new-lms');
 const isClosed = async () => {
   const [row] = await t.db.select().from(organisations).where(eq(organisations.id, oak));

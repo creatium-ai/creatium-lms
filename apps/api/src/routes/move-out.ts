@@ -14,6 +14,7 @@ import {
   pauseForMove,
   readMoveOut,
   type Database,
+  type MoveKey,
   type MoveOut,
 } from '@open-lms/db';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { hashOf, newLinkSecret } from '../invites/link.js';
 import { actorOf } from '../people/answer.js';
-import { fromNewLms, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
+import { fromNewLms, keyOf, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
 import { peoplePolicy } from '../people/policy.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { registerMoveSendRoutes } from './move-send.js';
@@ -102,10 +103,7 @@ function registerAdmin(api: Api, db: () => Database): void {
 }
 
 function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): void {
-  const byKey = (
-    path: string,
-    act: (keyHash: string, requestId: string) => Promise<string>,
-  ): void =>
+  const byKey = (path: string, act: (key: MoveKey, requestId: string) => Promise<string>): void =>
     api.route({
       ...fromNewLms,
       path,
@@ -114,14 +112,14 @@ function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): vo
       status: 204,
       handler: async ({ body, clientAddress, requestId }) => {
         slowDown(clientAddress);
-        if ((await act(hashOf(body.key), requestId)) === 'unknown') {
+        if ((await act(keyOf(body), requestId)) === 'unknown') {
           throw noMove();
         }
         return null;
       },
     });
-  byKey('/move/pause', (hash, requestId) => pauseForMove(db(), hash, { requestId, policy }));
-  byKey('/move/cancel', (hash, requestId) => cancelMoveByKey(db(), hash, requestId));
+  byKey('/move/pause', (key, requestId) => pauseForMove(db(), key, { requestId, policy }));
+  byKey('/move/cancel', ({ keyHash }, requestId) => cancelMoveByKey(db(), keyHash, requestId));
 }
 
 /** For the new LMS. It has no account here: the code, and then the key, say what it may do. */

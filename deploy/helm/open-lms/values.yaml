@@ -58,6 +58,7 @@ config:
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.
   # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
+  # MOVE_PAUSE_HOURS: '12' # Most hours an LMS stays paused while it moves to another server.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
   # COMPANY_SHARED_ACCOUNTS: 'true' # One account, several LMSs. Turn on last. See docs/deploy.md.
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
@@ -92,6 +93,10 @@ learner:
   name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows the company's.
   logo: '' # The https address of a logo picture, shown in place of the name.
   logoOnLight: '' # The same logo for light pages: the admin's sign-in and setup.
+  frontPage: # A page about this LMS at the bare address, for visitors. See docs/learner-themes.md.
+    enabled: false # Off: the bare address leads to sign-in.
+    mark: '' # The https address of a small logo, for the browser tab. Empty shows a book.
+    link: '' # The https address of your own website, for the footer.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
   coach: # The coach on the home, the same for every learner.

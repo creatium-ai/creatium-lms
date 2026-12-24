@@ -43,6 +43,7 @@ import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMoveOutRoutes } from './routes/move-out.js';
+import { registerPausedMoveRoutes } from './routes/paused-move.js';
 import { registerMyAccountRoutes } from './routes/my-account.js';
 import { registerMyConnectorRoutes } from './routes/my-connectors.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
@@ -213,6 +214,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
+  registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
   registerVideoRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
