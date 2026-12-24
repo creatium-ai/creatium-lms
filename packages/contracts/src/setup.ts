@@ -9,6 +9,9 @@ export type SetupChoices = z.infer<typeof SetupChoices>;
 
 const Version = z.int().nonnegative();
 
+/** What an install calls its organisation until someone names it. */
+export const UNNAMED_ORGANISATION = 'My organisation';
+
 /**
  * Saving finishes setup, whatever was skipped. `finish: false` only renames the organisation, so
  * someone who leaves halfway can still come back to the rest.

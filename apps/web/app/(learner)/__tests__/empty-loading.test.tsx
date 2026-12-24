@@ -85,7 +85,14 @@ function shapeIn({ Loading }: LearnerTheme, screen: LoadingScreen, hasCoach = fa
 }
 
 async function visitAll(theme: LearnerTheme): Promise<void> {
-  const plain = { look: null, logo: null, background: null, signIn: null, adminHome: null };
+  const plain = {
+    name: null,
+    look: null,
+    logo: null,
+    background: null,
+    signIn: null,
+    adminHome: null,
+  };
   vi.mocked(loadBrand).mockResolvedValue({ ...plain, theme: theme.id });
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   // With no skills, Home shows the courses.

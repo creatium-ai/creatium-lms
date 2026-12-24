@@ -49,9 +49,8 @@ async function ask(
   const at = { auth_time: Math.floor(Date.now() / 1000), sign_in_service_reported: true };
   const token = await signIn.idp.token({ sub, ...at, ...claims });
   const [method, path] = line.split(' ') as [Method, string];
-  return request(world.app)
-    [method](path)
-    .set({ authorization: `Bearer ${token}`, ...headers });
+  const asked = request(world.app)[method](path);
+  return asked.set({ authorization: `Bearer ${token}`, ...headers });
 }
 
 /** Makes the code, uses it and pauses the company, all through the API. */

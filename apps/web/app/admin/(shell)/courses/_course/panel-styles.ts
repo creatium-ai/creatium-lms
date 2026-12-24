@@ -2,6 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { Card } from '../../../_ui/parts';
+import { TouchButton } from '../../../_ui/TouchButton';
 import { paleGold } from '../_outline/rows-styles';
 
 /** One column, or two where there is something beside the main one and room for it. */
@@ -165,6 +166,12 @@ export const About = styled('p')(({ theme }) => ({
   whiteSpace: 'pre-line',
   [theme.breakpoints.down('sm')]: { margin: '0 0 10px', fontSize: 14, lineHeight: 1.45 },
   overflowWrap: 'anywhere',
+}));
+
+/** Words alone, in line with the row above it on a phone, and brown: it cannot be undone. */
+export const DeleteButton = styled(TouchButton)(({ theme }) => ({
+  '&&': { paddingInline: 0 },
+  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
 }));
 
 export const Changes = styled('div')({

@@ -14,5 +14,12 @@ export default adminPage('library', async ({ me }, props: PageProps | undefined)
   const params = (await props?.searchParams) ?? {};
   const readsProgress = me.permissions.includes('progress.read');
   const view = await loadList(parseListState(params, OWN_PATH), readsProgress, true);
-  return <CoursesScreen area="own" view={view} refusedSearch={searchRefused(params)} />;
+  return (
+    <CoursesScreen
+      area="own"
+      view={view}
+      refusedSearch={searchRefused(params)}
+      deleted={params.deleted === '1'}
+    />
+  );
 });
