@@ -68,6 +68,12 @@ describe('ColorPicker swatches', () => {
     expect(within(recent).getByRole('radio', { name: '#123456' })).toBeInTheDocument();
   });
 
+  it('has no palette group without preset colours', () => {
+    setup({ palette: [] });
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(hex()).toBeInTheDocument();
+  });
+
   it('has no recent group without recent colours', () => {
     setup();
     expect(screen.queryByRole('radiogroup', { name: 'Recent' })).toBeNull();

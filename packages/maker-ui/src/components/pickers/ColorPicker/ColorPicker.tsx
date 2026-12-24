@@ -46,16 +46,14 @@ interface GroupsProps {
 }
 
 function SwatchGroups({ id, props, palette, recentLabel, value, onPick }: GroupsProps) {
+  const presets = toSwatches(props.palette);
   const recent = toSwatches(props.recent ?? []);
   const shared = { value, disabled: props.disabled, onPick };
   return (
     <>
-      <SwatchGroup
-        id={`${id}-palette`}
-        label={palette}
-        swatches={toSwatches(props.palette)}
-        {...shared}
-      />
+      {presets.length > 0 ? (
+        <SwatchGroup id={`${id}-palette`} label={palette} swatches={presets} {...shared} />
+      ) : null}
       {recent.length > 0 ? (
         <SwatchGroup id={`${id}-recent`} label={recentLabel} swatches={recent} {...shared} />
       ) : null}
