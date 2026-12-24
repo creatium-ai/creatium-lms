@@ -118,6 +118,7 @@ function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): vo
       body: MoveKeyBody,
       response: z.null(),
       status: 204,
+      errors: [...fromNewLms.errors, 'conflict'],
       handler: async ({ body, clientAddress, requestId }) => {
         slowDown(clientAddress);
         if ((await act(keyOf(body), requestId)) === 'unknown') {
