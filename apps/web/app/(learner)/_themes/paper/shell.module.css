@@ -171,6 +171,7 @@
   line-height: 44px;
   font-size: 17px;
   font-weight: 600;
+  color: var(--teal);
   white-space: nowrap;
   border-radius: 8px;
 }
