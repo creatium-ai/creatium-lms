@@ -483,6 +483,16 @@ describe('signing out', () => {
     expect(url.searchParams.get('post_logout_redirect_uri')).toBe(`${WEB}/`);
   });
 
+  it("comes back from Keycloak's own page to the page the form names", async () => {
+    const form = new NextRequest(`${WEB}/auth/sign-out`, {
+      method: 'POST',
+      headers: { 'sec-fetch-site': 'same-origin' },
+      body: new URLSearchParams({ returnTo: '/learner' }),
+    });
+    const url = new URL(target(await signOut(form)) ?? '');
+    expect(url.searchParams.get('post_logout_redirect_uri')).toBe(`${WEB}/learner`);
+  });
+
   it("goes to Keycloak's own page when this browser has no refresh token left", async () => {
     const url = new URL(target(await leave()) ?? '');
     expect(url.origin + url.pathname).toBe(`${ISSUER}/protocol/openid-connect/logout`);

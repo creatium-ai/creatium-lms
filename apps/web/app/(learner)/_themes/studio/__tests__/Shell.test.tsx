@@ -21,7 +21,7 @@ const frame = (person: LearnerPerson | null, signOutPath: string | null = null, 
 
 const accountButton = () => screen.getByText('Li Wei, open menu').closest('summary')!;
 
-beforeEach(() => resetNavigation('/'));
+beforeEach(() => resetNavigation('/learner'));
 afterEach(cleanup);
 
 describe('the Studio frame', () => {
@@ -57,7 +57,7 @@ describe('the Studio frame', () => {
   });
 
   it.each([
-    ['/', 'Home', 'page'],
+    ['/learner', 'Home', 'page'],
     ['/skills/abc', 'Home', 'true'],
     ['/courses', 'Courses', 'page'],
     ['/courses/abc', 'Courses', 'true'],
