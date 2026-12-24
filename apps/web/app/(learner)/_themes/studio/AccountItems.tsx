@@ -2,6 +2,7 @@ import { ChartIcon, createIcon, ShieldIcon } from '@open-lms/maker-ui';
 import type { JSX, MouseEvent } from 'react';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { LEARNER_HOME } from '../../_ui/routes';
 import type { LearnerPerson } from '../types';
 import styles from './account-menu.module.css';
 
@@ -41,6 +42,7 @@ export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Elemen
       ) : null}
       {signOutPath === null ? null : (
         <form action={signOutPath} method="post">
+          <input type="hidden" name="returnTo" value={LEARNER_HOME} />
           <button type="submit" className={styles.row}>
             <SignOutIcon {...ICON} />
             Sign out

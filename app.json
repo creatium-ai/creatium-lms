@@ -1,0 +1,20 @@
+{
+  "name": "Open LMS trial",
+  "description": "For trials only. Check the cost of Performance-M and Postgres before deploying.",
+  "repository": "https://github.com/creatium-ai/creatium-lms",
+  "stack": "container",
+  "env": {
+    "PUBLIC_URL": {
+      "description": "Set the app's full HTTPS URL in Config Vars before scaling web to one dyno.",
+      "required": false
+    },
+    "BOOTSTRAP_ADMIN_EMAIL": {
+      "description": "The first admin's email address."
+    },
+    "APP_SECRET": { "generator": "secret" },
+    "FIRST_ADMIN_PASSWORD": { "generator": "secret" },
+    "PGSSLMODE": "require"
+  },
+  "addons": [{ "plan": "heroku-postgresql:essential-0" }],
+  "formation": { "web": { "quantity": 0, "size": "performance-m" } }
+}

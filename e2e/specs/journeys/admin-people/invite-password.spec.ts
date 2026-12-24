@@ -7,7 +7,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { INVITE_TOKENS } from '../../../mock-api/invite-tokens';
 import { InvitePage } from '../../../pages/invite-page';
 
-const PERSON = { email: 'mira.costa@example.org', landing: '/' };
+const PERSON = { email: 'mira.costa@example.org', landing: '/learner' };
 const ORGANISATION = 'Harbour Training';
 // Made at run time: a literal that looks like a secret would trip the secrets scan.
 const GOOD = ['harbour', 'Quay', '2026'].join('-');

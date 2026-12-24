@@ -29,10 +29,10 @@ by hand.
 | ---------- | -------------------------------------------- | ---------------------------- | -------------------------- | --------------------------- |
 | `Postgres` | `postgres:17`                                | Private 5432                 | `/var/lib/postgresql/data` | TCP 5432                    |
 | `Redis`    | `redis:7-alpine`                             | Private 6379                 | None                       | TCP 6379                    |
-| `files`    | `ghcr.io/profjim-inc/open-lms-files:main`    | Private S3 8333, status 9333 | `/data`                    | HTTP 9333 `/cluster/status` |
-| `api`      | `ghcr.io/profjim-inc/open-lms-api:main`      | Public HTTPS to 4000         | None                       | HTTP 4000 `/ready`          |
-| `auth`     | `ghcr.io/profjim-inc/open-lms-keycloak:main` | Public HTTPS to 8080         | None                       | HTTP 8080 `/realms/lms`     |
-| `web`      | `ghcr.io/profjim-inc/open-lms-web:main`      | Public HTTPS to 3000         | None                       | HTTP 3000 `/health`         |
+| `files`    | `ghcr.io/creatium-ai/open-lms-files:main`    | Private S3 8333, status 9333 | `/data`                    | HTTP 9333 `/cluster/status` |
+| `api`      | `ghcr.io/creatium-ai/open-lms-api:main`      | Public HTTPS to 4000         | None                       | HTTP 4000 `/ready`          |
+| `auth`     | `ghcr.io/creatium-ai/open-lms-keycloak:main` | Public HTTPS to 8080         | None                       | HTTP 8080 `/realms/lms`     |
+| `web`      | `ghcr.io/creatium-ai/open-lms-web:main`      | Public HTTPS to 3000         | None                       | HTTP 3000 `/health`         |
 
 On `files`, `PORT` points the health check at the status page. The API still uses 8333 for S3.
 The API creates the `keycloak` schema before it listens. `KC_WAIT_FOR` waits for that port.

@@ -67,5 +67,5 @@ test('otherwise admins are asked for a code and other people are not', (t) => {
 
 test('the first admin is sent to the admin area, anyone else to the start page', (t) => {
   assert.equal(create(t, FIRST).address, 'https://lms.example.org/admin');
-  assert.equal(create(t, PERSON).address, 'https://lms.example.org/');
+  assert.equal(create(t, PERSON).address, 'https://lms.example.org/learner');
 });

@@ -9,7 +9,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref_type == 'branch' && github.repository == 'ProfJim-Inc/open-lms'
+    if: github.ref_type == 'branch' && github.repository == 'creatium-ai/creatium-lms'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -35,8 +35,8 @@ jobs:
 
           # Lexical ordering keeps a retry of an older run behind newer deployments.
           printf -v tag 'staging-%012d-%06d-%s' "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
-          web="ghcr.io/profjim-inc/open-lms-web:$tag"
-          api="ghcr.io/profjim-inc/open-lms-api:$tag"
+          web="ghcr.io/creatium-ai/open-lms-web:$tag"
+          api="ghcr.io/creatium-ai/open-lms-api:$tag"
           flags=(--platform linux/amd64 --label "org.opencontainers.image.revision=$GITHUB_SHA"
                  --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
           docker build "${flags[@]}" -t "$web" -f deploy/docker/next.Dockerfile --build-arg APP=web .

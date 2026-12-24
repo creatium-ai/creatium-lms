@@ -10,7 +10,7 @@ import { listMyCourses, readMyCourse, readMyProfile } from '../../_api/learning'
 import { readMcpConnection, type EnabledConnection } from '../../_api/mcp-connection';
 import { loadMe } from '../../_api/me';
 import { listMyPaths, readMyPath } from '../../_api/my-paths';
-import HomePage from '../(home)/page';
+import HomePage from '../learner/page';
 import { currentTheme } from '../_themes';
 import type { LoadingScreen } from '../_themes/types';
 import CoursesPage from '../courses/(list)/page';

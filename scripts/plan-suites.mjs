@@ -16,6 +16,11 @@ export const SUITES = {
     'scripts/register-mcp-client.mjs',
     'pnpm-lock.yaml',
     'render.yaml',
+    '.do/deploy.template.yaml',
+    'app.json',
+    'Dockerfile.heroku',
+    'heroku.yml',
+    'fly.toml',
     '.github/workflows/smoke.yml',
   ],
   upgrade: [

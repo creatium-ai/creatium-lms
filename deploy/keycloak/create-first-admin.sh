@@ -68,7 +68,7 @@ kc update "users/$id" -s enabled=true </dev/null || fail "Could not turn the acc
 trap - EXIT
 
 url=${LMS_WEB_URL:+${LMS_WEB_URL%/}}
-title="The account is ready." address=$url/
+title="The account is ready." address=$url/learner
 send="Give this person the password by phone or in person, not in the same message as the address.
 It is shown only this once. If it no longer works for them, someone else may have used it: delete
 the account and start again."

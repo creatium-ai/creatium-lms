@@ -80,8 +80,8 @@ def main():
     # Only an install that asks admins for a one-time code has them set one up.
     admin = ["authenticator", *person] if os.environ.get("REQUIRE_ADMIN_MFA") != "false" else person
     check(os.environ["BOOTSTRAP_ADMIN_EMAIL"], [], web + "/admin", admin)
-    check("person@example.org", ["person@example.org"], web + "/", person)
-    check("author@example.org", ["author@example.org", "--admin"], web + "/", admin)
+    check("person@example.org", ["person@example.org"], web + "/learner", person)
+    check("author@example.org", ["author@example.org", "--admin"], web + "/learner", admin)
 
     for args in (
         ["--admin"],

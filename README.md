@@ -8,7 +8,7 @@ Open LMS is a self-hosted learning management system for courses, enrolments and
 
 ## Installation options
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/ProfJim-Inc/open-lms)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms)
 
 The button sets up a trial on Render. Read [the Render steps](docs/deploy.md#render) first.
 

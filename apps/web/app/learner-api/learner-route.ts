@@ -16,8 +16,7 @@ const ANSWER_HEADERS = {
   'cross-origin-resource-policy': SAME_ORIGIN,
   'x-content-type-options': 'nosniff',
 };
-const BAD_GATEWAY = 502;
-const GATEWAY_TIMEOUT = 504;
+const SERVER_ERROR = 500;
 const FIRST_FAILURE_STATUS = 400;
 
 function hostOf(origin: string | null): string | null {
@@ -56,13 +55,13 @@ const refuse = (
   paths?: readonly string[],
 ): Response => answer(status, { error: { code, requestId, ...(paths ? { paths } : {}) } });
 
-function statusOf(failure: ApiFailure): number {
-  if (failure.code === 'unreachable') {
-    return GATEWAY_TIMEOUT;
-  }
-  return failure.code !== 'unexpected' && failure.status >= FIRST_FAILURE_STATUS
-    ? failure.status
-    : BAD_GATEWAY;
+/**
+ * A failure of the server's own is always a 500 here, never a 502, 503 or 504: a host may put its
+ * own page in place of those (DigitalOcean does), and the page would lose the code it explains.
+ */
+function statusOf({ code, status }: ApiFailure): number {
+  const isRefusal = status >= FIRST_FAILURE_STATUS && status < SERVER_ERROR;
+  return isRefusal && code !== 'unexpected' && code !== 'unreachable' ? status : SERVER_ERROR;
 }
 
 async function jsonBody(request: Request): Promise<{ value: unknown } | null> {
@@ -118,7 +117,7 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       return refuse(statusOf(result.failure), code, requestId, options.paths ? paths : undefined);
     } catch (error) {
       logCrash(error);
-      return refuse(500, 'unexpected');
+      return refuse(SERVER_ERROR, 'unexpected');
     }
   };
 }
@@ -143,7 +142,7 @@ export function learnerPicture(read: () => Promise<ApiResult<BrandPicture>>) {
       });
     } catch (error) {
       logCrash(error);
-      return refuse(500, 'unexpected');
+      return refuse(SERVER_ERROR, 'unexpected');
     }
   };
 }

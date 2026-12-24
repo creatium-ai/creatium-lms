@@ -19,7 +19,7 @@ const SIZES = [
   { width: 1920, height: 1080 },
 ];
 const PAGES = [
-  '/',
+  '/learner',
   '/courses',
   `/courses/${COURSE_IDS.fire}`,
   `/skills/${SKILL_IDS.negotiation}`,
@@ -36,7 +36,7 @@ test.describe('the learner frame', () => {
   }) => {
     const learner = new LearnerPage(page);
     await signInAs('learner');
-    await learner.open('/');
+    await learner.open('/learner');
     const menu = page.getByRole('navigation', { name: 'Main' });
     const item = (name: string) => menu.getByRole('link', { name });
     await expect(item('Home')).toHaveAttribute('aria-current', 'page');
@@ -84,7 +84,7 @@ test.describe('the learner frame', () => {
   }) => {
     const learner = new LearnerPage(page);
     await signInAs('manager');
-    await learner.open('/');
+    await learner.open('/learner');
     const account = page.getByRole('banner').locator('summary');
     await expectTouchTarget(account, 'the account menu');
     await account.click();
@@ -98,7 +98,7 @@ test.describe('the learner frame', () => {
   test('a learner is offered no admin area', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('learner');
-    await learner.open('/');
+    await learner.open('/learner');
     await page.getByRole('banner').locator('summary').click();
     await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Admin area' })).toHaveCount(0);

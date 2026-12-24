@@ -57,7 +57,7 @@ test.describe("the learner's own progress", () => {
       await expect(page.getByRole('img', { name: 'Not measured yet' })).toBeVisible();
     });
     await test.step('Home has every skill, and Upskill opens it', async () => {
-      await learner.open('/');
+      await learner.open('/learner');
       const cards = learner.main.getByRole('list', { name: 'Your skills' }).getByRole('listitem');
       await expect(cards).toHaveCount(4);
       const card = cards.filter({ hasText: 'Negotiation' });
@@ -72,7 +72,7 @@ test.describe("the learner's own progress", () => {
   test('says so for someone with no courses and no skills', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
-    await learner.open('/');
+    await learner.open('/learner');
     await expect(learner.main).toContainText('No courses yet');
     await learner.open('/analytics');
     await expect(learner.message('No courses yet')).toBeVisible();
@@ -90,7 +90,7 @@ test.describe("the learner's own progress", () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await change(request, token, { action: 'fail-profiles', count: 100 });
-    for (const path of ['/', '/analytics', `/skills/${SKILL_IDS.negotiation}`]) {
+    for (const path of ['/learner', '/analytics', `/skills/${SKILL_IDS.negotiation}`]) {
       const askedAgain = page.waitForResponse(asksAgainFor(path));
       await learner.open(path);
       await expect(learner.message('Something went wrong')).toBeVisible();
