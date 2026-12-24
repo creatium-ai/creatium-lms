@@ -1,6 +1,12 @@
-import { ROLES, type AuditEvent } from '@open-lms/contracts';
+import { ROLES, type AuditEvent, type Permission } from '@open-lms/contracts';
 import { ROLE_LABELS } from '../_menu/access';
-import { MEMBERSHIP_AFTER, MEMBERSHIP_DID, type AfterName } from './membership-words';
+import { actorName, isAutomatic, markOf, pageOf, type ActivityMark } from './activity-view';
+import {
+  countedPeople,
+  MEMBERSHIP_AFTER,
+  MEMBERSHIP_DID,
+  type AfterName,
+} from './membership-words';
 import { providerLabel } from './providers';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
@@ -12,6 +18,11 @@ export interface ActivityRow {
   did: string;
   to: string;
   after: string;
+  /** The page of `to`, or null when there is none for this reader. */
+  href: string | null;
+  mark: ActivityMark;
+  /** Done by a directory or a sign-in rule, not a person. */
+  automatic: boolean;
 }
 
 export type ActivityResult = { kind: 'ok'; rows: ActivityRow[] } | { kind: 'failed' };
@@ -132,14 +143,6 @@ const ENDS = new Set([
 const providerName = ({ provider }: AuditEvent['details']): string | undefined =>
   typeof provider === 'string' ? providerLabel(provider) : undefined;
 
-// A role that comes or goes with a sign-in group has nobody behind it, only the rule that did it.
-function actorName({ actor, details }: AuditEvent): string {
-  if (!actor && details.mappingId) {
-    return 'Your sign-in groups';
-  }
-  return actor?.name ?? (actor?.type === 'scim_token' ? 'Your directory' : 'Someone');
-}
-
 function roleName(details: AuditEvent['details']): string {
   const role = ROLES.find((known) => known === details.role);
   return role ? `the ${ROLE_LABELS[role]} role` : 'a role';
@@ -185,8 +188,11 @@ function knownName({ subject, details }: AuditEvent): string | undefined {
 
 const joined = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join(' ');
 
-function didWhat({ action, subject }: AuditEvent, named: boolean): string {
-  const did = (Object.hasOwn(DID, action) ? DID[action] : undefined) ?? DID_SOMETHING;
+function didWhat({ action, subject, details }: AuditEvent, named: boolean): string {
+  const did =
+    countedPeople(action, details) ??
+    (Object.hasOwn(DID, action) ? DID[action] : undefined) ??
+    DID_SOMETHING;
   return joined(did, named ? KIND[subject.type] : undefined);
 }
 
@@ -200,8 +206,8 @@ function subjectOf(event: AuditEvent, name: string | undefined): Pick<ActivityRo
   return { to: name ?? NAMELESS[event.subject.type] ?? 'something', after: since(event) };
 }
 
-/** An audit record in plain words. */
-export function toActivity(event: AuditEvent): ActivityRow {
+/** An audit record in plain words, with links to what this reader may open. */
+export function toActivity(event: AuditEvent, permissions: readonly Permission[]): ActivityRow {
   const { id, at } = event;
   const name = knownName(event);
   const { to, after } = subjectOf(event, name);
@@ -212,5 +218,8 @@ export function toActivity(event: AuditEvent): ActivityRow {
     did: didWhat(event, name !== undefined),
     to,
     after: joined(after, afterName(event)),
+    href: pageOf(event.subject, permissions),
+    mark: markOf(event.action),
+    automatic: isAutomatic(event),
   };
 }

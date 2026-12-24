@@ -1,6 +1,7 @@
 // The records in the mock audit log, newest first. Times count back from now, so "Today" and
 // "Last 7 days" always have something in them.
 import type { AuditEvent, AuditParty } from '@open-lms/contracts';
+import { GROUP_FIXTURES } from './groups-data.ts';
 import { UNITS } from './org-tree-data.ts';
 import { PEOPLE, type PersonKey } from './personas.ts';
 
@@ -13,7 +14,7 @@ export const PARTIES = {
   removed: '55555555-5555-4555-8555-000000000001',
   deleted: '55555555-5555-4555-8555-000000000002',
   deactivated: '11111111-1111-4111-8111-111111111102',
-  group: '55555555-5555-4555-8555-000000000003',
+  group: GROUP_FIXTURES.synced,
   token: '55555555-5555-4555-8555-000000000004',
   oldToken: '55555555-5555-4555-8555-000000000005',
   mapping: '55555555-5555-4555-8555-000000000006',
@@ -39,9 +40,9 @@ const DANIEL = signedIn('manager');
 const DIRECTORY = party('scim_token', PARTIES.token, 'Head office directory', 'active');
 const OLD_DIRECTORY = party('scim_token', PARTIES.oldToken, 'Trial directory', 'revoked');
 const REMOVED = party('person', PARTIES.removed, 'Ines Moreau', 'removed');
-const DEACTIVATED = party('person', PARTIES.deactivated, 'Kenji Sato', 'deactivated');
+const DEACTIVATED = party('person', PARTIES.deactivated, 'Elena Petrova', 'deactivated');
 const DELETED = party('person', PARTIES.deleted, null, 'deleted');
-const GROUP = party('group', PARTIES.group, 'Warehouse team', 'active');
+const GROUP = party('group', PARTIES.group, 'Engineering', 'active');
 
 interface Seed {
   ago: number;
@@ -60,7 +61,13 @@ const NOTABLE: Seed[] = [
     details: { role: 'manager' },
   },
   { ago: 20 * MINUTE, action: 'person.removed', actor: DIRECTORY, subject: REMOVED },
-  { ago: 31 * MINUTE, action: 'group.members_added', actor: DIRECTORY, subject: GROUP },
+  {
+    ago: 31 * MINUTE,
+    action: 'group.members_added',
+    actor: DIRECTORY,
+    subject: GROUP,
+    details: { people: '4' },
+  },
   {
     ago: 2 * HOUR,
     action: 'person.updated',

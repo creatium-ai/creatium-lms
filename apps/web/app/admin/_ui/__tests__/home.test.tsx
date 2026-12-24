@@ -182,7 +182,10 @@ describe('recent activity, for a person who may read the audit log', () => {
     did: 'gave',
     to: 'Li Wei',
     after: 'the Manager role',
-  };
+    href: '/admin/people/li',
+    mark: { icon: 'shieldCheck', ends: false },
+    automatic: false,
+  } as const;
   const openWith = async (result: Promise<ActivityResult>) => {
     await act(async () => {
       open({ audit: { path: AUDIT_PATH, result } });
@@ -195,8 +198,22 @@ describe('recent activity, for a person who may read the audit log', () => {
     const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [ROW] }));
     const item = activity.getByRole('listitem');
     expect(item.textContent).toBe('ARAsha Rao gave Li Wei the Manager role12 min ago');
-    expect(activity.getByRole('link', { name: 'Audit log' }).getAttribute('href')).toBe(AUDIT_PATH);
+    const all = activity.getByRole('link', { name: 'See all: Recent activity' });
+    expect(all.getAttribute('href')).toBe(AUDIT_PATH);
     expect(screen.queryByText('No activity to show yet')).toBeNull();
+  });
+
+  it('makes a name a link only when there is a page to open', async () => {
+    const gone = { ...ROW, id: 'b', to: 'Ines Moreau', href: null };
+    const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [ROW, gone] }));
+    expect(activity.getByRole('link', { name: 'Li Wei' }).getAttribute('href')).toBe(ROW.href);
+    expect(activity.getByText('Ines Moreau').closest('a')).toBeNull();
+  });
+
+  it('draws no initials for a directory, which is not a person', async () => {
+    const sync = { ...ROW, who: 'Head office directory', automatic: true };
+    const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [sync] }));
+    expect(activity.getByRole('listitem').textContent).toMatch(/^Head office directory gave/);
   });
 
   it('says so when nothing has changed yet', async () => {
