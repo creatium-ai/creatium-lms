@@ -79,7 +79,7 @@ export const CHOICES: Options = {
       id: 'sync',
       title: 'Sync from HR',
       text: 'Keep your list of people up to date with an HR system that supports SCIM.',
-      next: 'Create a token under Account sync (SCIM) in sign-in settings. Give your HR system the token and the SCIM address.',
+      next: 'Create a token under Account sync in sign-in settings. Give your HR system the token and the SCIM address.',
     },
     {
       id: 'first-sign-in',

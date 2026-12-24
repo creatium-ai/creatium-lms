@@ -4,7 +4,7 @@ import type { McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { saveMcp } from './actions';
 
-export const LABELS = { enabled: 'Organisation access', chatgpt: 'ChatGPT', claude: 'Claude' };
+export const LABELS = { enabled: 'Assistants', chatgpt: 'ChatGPT', claude: 'Claude' };
 export type Setting = keyof typeof LABELS;
 const ERRORS = {
   conflict: 'Another admin changed these settings. Reload to see the latest version.',
