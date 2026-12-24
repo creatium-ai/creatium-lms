@@ -377,6 +377,9 @@ const requests: Record<string, With | With[]> = {
 
   'GET /me/courses': at(() => '/me/courses'),
   'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
+  'GET /me/courses/:courseId/video-preview': at(
+    (a) => `/me/courses/${a.playedCourse}/video-preview`,
+  ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
@@ -508,6 +511,7 @@ export const leftOut: Record<string, string> = {
   'GET /.well-known/jwks.json': 'public keys of the install',
   'GET /openapi.json': 'the API document',
   'GET /mail/status': 'whether the install can send mail',
+  'GET /packages/status': 'whether the install takes packages',
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',

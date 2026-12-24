@@ -19,6 +19,7 @@ import { type Log } from '../http/request-context.js';
 import { type IssueSignInPass, type SignInAccounts } from '../invites/accounts.js';
 import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
+import { connectorName } from '../mcp/settings.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
 import { existingSignIn } from './existing.js';
@@ -77,14 +78,14 @@ export const taken = (slug: string) =>
 // Account lookups and SMTP can take very different lengths of time. Neither is on the path
 // to the public response. Everyone gets a code. Only the mail itself says what it will do.
 async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, code: string) {
-  const { accounts, mailer, webOrigin, limits } = setup;
+  const { accounts, mailer, limits } = setup;
   const known = (await companyEmailKnown(db, body.email)) || (await accounts.canSignIn(body.email));
   const message = companySignUpMessage({
     ...body,
     code,
     known,
     minutes: limits.minutes,
-    webOrigin,
+    lmsName: connectorName(process.env),
   });
   if (await closedCompanyEmail(db, body.email)) {
     return;

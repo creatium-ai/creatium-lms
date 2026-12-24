@@ -114,8 +114,8 @@ test('the learner reads the page and says it is finished', async () => {
 
 test('the learner watches the video until it counts', async () => {
   await L.openFromMyCourses(learner, VIDEO);
-  await learner.getByRole('button', { name: 'Start the video' }).click();
-  const video = learner.locator('video');
+  await learner.getByRole('button', { name: 'Play video' }).click();
+  const video = learner.locator('video[controls]');
   await expect(video).toBeVisible();
   await video.evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined));
   await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });

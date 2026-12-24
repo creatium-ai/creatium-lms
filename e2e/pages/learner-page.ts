@@ -83,8 +83,13 @@ export class LearnerPage {
     return this.main.getByRole('progressbar', { name: 'Your progress' });
   }
 
+  /** The player. The picture on the cover is drawn by a video of its own, which never plays. */
   get video(): Locator {
-    return this.main.locator('video');
+    return this.main.locator('video[controls]');
+  }
+
+  get still(): Locator {
+    return this.main.locator('video[data-still]');
   }
 
   get completed(): Locator {

@@ -4,7 +4,7 @@ import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
-import { Playback } from './video.js';
+import { Playback, VideoBefore } from './video.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -96,6 +96,8 @@ export const MyCourse = z.object({
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: z.string().nullable(),
     completion: LearnerCompletion.nullable(),
+    /** Left out unless the course is a video. */
+    video: VideoBefore.optional(),
   }),
   /** How far the person is, for the course as a whole. */
   attempt: AttemptProgress.nullable(),
