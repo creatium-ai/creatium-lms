@@ -18,6 +18,7 @@ const about = (form: ToolForm, field: ToolField) => ({
   id: form.idOf(field),
   label: C.FIELDS[field].label,
   hint: C.FIELDS[field].hint,
+  placeholder: C.FIELDS[field].placeholder,
   error: form.wrong.includes(field) ? C.FIELDS[field].error : undefined,
   value: form.values[field],
   autoComplete: 'off',

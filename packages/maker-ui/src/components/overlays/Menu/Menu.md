@@ -28,6 +28,7 @@ import { Menu } from '@open-lms/maker-ui';
 | `renderTrigger` | `(props: MenuTriggerProps) => Node` | "more" button  | spread the props onto a Button or IconButton                                                              |
 | `header`        | `{ title, caption? }`               | none           | v14 `.mh`, outside the `role="menu"` list                                                                 |
 | `placement`     | `'bottom-end' \| 'bottom-start'`    | `'bottom-end'` | flips when there is no room; `'right-end'` opens beside a side rail                                       |
+| `distance`      | `number`                            | `4`            | pixels between the trigger and the menu; more clears the edge of a rail                                   |
 | `onOpenChange`  | `(open: boolean) => void`           | none           |                                                                                                           |
 | `disabled`      | `boolean`                           | `false`        | disables the trigger, e.g. while a change from this menu is saving                                        |
 

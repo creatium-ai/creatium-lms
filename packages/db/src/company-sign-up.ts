@@ -1,6 +1,7 @@
 import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
-import { openOrganisation } from './company-access.js';
+import { closedCompanyEmail, openOrganisation } from './company-access.js';
+import { countWrongCode, forgetOldWrongCodes, guessedTooOften } from './company-sign-up-guesses.js';
 import { insertRole } from './people/roles.js';
 import { companySignUps as signUps, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -34,6 +35,14 @@ interface Account {
   provision: (person: NewAdmin) => Promise<void>;
 }
 
+interface RightCode {
+  email: string;
+  /** The email is somebody's here. `confirmCompanySignUp` makes no company for them. */
+  known: boolean;
+  /** Too many wrong codes in the last day, so this one may be a guess. */
+  guessed: boolean;
+}
+
 type Confirmed = 'created' | 'invalid' | { taken: string } | 'full';
 
 /** Sign-in sees the whole install. Even a deactivated person's email is still theirs. */
@@ -50,11 +59,16 @@ export async function companyEmailKnown(
   return found !== undefined;
 }
 
-/** A resend replaces the id as well as the hash. The unique email serialises it with confirmation. */
+/**
+ * A resend replaces the id as well as the hash. The unique email serialises it with confirmation.
+ * After a completed sign-up it takes the row over: the email is known by then, so the new code can
+ * sign that person in, and never makes a second company.
+ */
 export async function saveCompanySignUp(
   db: Database,
   { email, lifetimeMs, ...code }: NewCode,
 ): Promise<void> {
+  await forgetOldWrongCodes(db);
   await db
     .delete(signUps)
     .where(
@@ -72,8 +86,7 @@ export async function saveCompanySignUp(
     .values({ ...fresh, email: sql`lower(${email})` })
     .onConflictDoUpdate({
       target: signUps.email,
-      set: { ...fresh, tries: 0 },
-      setWhere: isNull(signUps.personId),
+      set: { ...fresh, tries: 0, organisationId: null, personId: null },
     });
 }
 
@@ -97,24 +110,35 @@ async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
 
 /**
  * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
- * the same step. A wrong one costs a try, as at confirmation. False when it was not right.
+ * the same step. A wrong one costs a try, as at confirmation. Undefined when it was not right, and
+ * always for a closed company's email. The row is held, so the codes typed for one email are counted
+ * one after the other.
  */
 export function checkCompanySignUp(
   db: Database,
   { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
   verify: (codeHash: string) => boolean,
-): Promise<boolean> {
+): Promise<RightCode | undefined> {
   return db.transaction(async (tx) => {
     const pending = await takeTry(tx, attempt);
-    if (!pending || !verify(pending.codeHash) || (await companyEmailKnown(tx, pending.email))) {
-      return false;
+    if (!pending) {
+      return undefined;
+    }
+    const { id, email } = pending;
+    if (!verify(pending.codeHash)) {
+      await countWrongCode(tx, email);
+      return undefined;
+    }
+    if (await closedCompanyEmail(tx, email)) {
+      return undefined;
     }
     const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
-    await tx
-      .update(signUps)
-      .set({ codeHash, tries: 0, expiresAt })
-      .where(eq(signUps.id, pending.id));
-    return true;
+    await tx.update(signUps).set({ codeHash, tries: 0, expiresAt }).where(eq(signUps.id, id));
+    return {
+      email,
+      known: await companyEmailKnown(tx, email),
+      guessed: await guessedTooOften(tx, email),
+    };
   });
 }
 

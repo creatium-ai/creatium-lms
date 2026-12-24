@@ -40,13 +40,15 @@ export async function holdOpenCompany(
   }
 }
 
-/** A sign-up request must not send a reminder to a closed company's account. */
+/**
+ * A sign-up request must not send a reminder to a closed company's account. Someone who is in an
+ * open company as well still gets one.
+ */
 export async function closedCompanyEmail(db: Database, email: string): Promise<boolean> {
   const [row] = await db
-    .select({ id: users.id })
+    .select({ closed: sql<boolean | null>`bool_and(${organisations.closedAt} is not null)` })
     .from(users)
     .innerJoin(organisations, eq(organisations.id, users.organisationId))
-    .where(sql`${users.email} = lower(${email}) and ${organisations.closedAt} is not null`)
-    .limit(1);
-  return !!row;
+    .where(sql`${users.email} = lower(${email})`);
+  return row.closed === true;
 }

@@ -40,6 +40,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the records', () => {
+  it('promises that nobody can change or delete them', () => {
+    show(recordsView([anAuditEvent()]));
+    expect(screen.getByText('Records cannot be changed or deleted.')).toBeTruthy();
+  });
+
   it('names the team or division a role is in', () => {
     const details = { role: 'manager', unitId: 'u1' };
     show(recordsView([anAuditEvent({ action: 'unit.role_given', details })]));

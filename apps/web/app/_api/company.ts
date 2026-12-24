@@ -10,6 +10,10 @@ const TIMEOUT_MS = 8000;
 /** Off unless the install turns it on: then these addresses are like any other unknown one. */
 export const companyAddresses = (): boolean => process.env.COMPANY_ADDRESSES === 'true';
 
+/** Whether companies may sign up by themselves. Each has its own address then. */
+export const companySignUp = (): boolean =>
+  companyAddresses() && process.env.COMPANY_SIGN_UP === 'true';
+
 /** The pictures of a company's sign-in page. */
 export type CompanyPicture = 'logo' | 'signIn';
 

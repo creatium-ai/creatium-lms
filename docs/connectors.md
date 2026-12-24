@@ -46,7 +46,7 @@ Someone sets up the company's own app at each provider once. The LMS project has
 sign-ins and tokens never pass through it. First set `CONNECTOR_RETURN_URL` to the return page of
 the web app, such as `https://lms.example.com/connections/return`, and restart the API. Then make
 the app at the provider, and add it as an admin of the LMS, in the admin area under
-**Settings > Connectors**: choose **Connect** on the provider's card, and enter the client ID and
+**Settings > Connections > Connectors**: choose **Connect** on the provider's card, and enter the client ID and
 the client secret. The page shows the return address to enter at the provider.
 
 Learners see only the connectors that were added there, and the API refuses every other one.

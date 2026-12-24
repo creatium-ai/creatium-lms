@@ -348,7 +348,7 @@ nothing to fill in before it starts and no setting to look up.
    next to it.
 2. Follow the guide: choose a project, then copy one line into the black window with a click and
    press **Enter**.
-3. After about 5 minutes a link appears. Open it and
+3. After 5 to 10 minutes a link appears. Open it and
    [create your admin account](#create-it-in-the-browser).
 
 **No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
@@ -364,11 +364,22 @@ in a code of this install.
 **The addresses** come from sslip.io and nip.io, two free services that turn an IP address into names.
 They are for trials. The LMS stops opening if such a service stops.
 
+**A backup is made every day by itself:** a copy of the whole disk, with the database, files, settings
+and encryption keys. It stays in your project for 14 days, off the server, so it is still there if
+the server is lost. Google charges for the space the copies take. On an install from before this,
+run `bash deploy/google-cloud/install.sh` once more to turn the backups on.
+
+**To go back to a backup,** run `bash deploy/google-cloud/install.sh --restore` in the same window and
+pick a day. The LMS is closed for a few minutes and keeps its address. How it was just before is kept
+as one more backup, which stays until you delete it.
+
 **To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
-window. It deletes every course, person and file, and nothing that it did not make itself.
+window. It deletes every course, person and file, all the backups, and nothing that it did not make
+itself.
 
 **On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
-Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where.
+Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where. It makes no
+backups there: turn on your provider's daily backups or snapshots of the whole server.
 
 ## CapRover
 
@@ -765,7 +776,7 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 ### Organisation setup
 
 Open `/admin/setup` in the web app to choose your logo and color, add a first course and
-invite people. Each step can be skipped. Change the company name later in Settings.
+invite people. Each step can be skipped. Change the company name later under **Settings → Company**.
 
 An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
@@ -992,19 +1003,23 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 [account creation](#accounts-made-by-an-invite) on the sign-in server and API.
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
-`/start`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
+`/sign-up`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
 Existing startup checks for malformed or incomplete mail settings still apply.
 
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
-Anyone can use **Start free** at `/start`. **Sign up** on the admin sign-in page leads there
-too. The first email contains a six-digit code.
-Requesting a new code ends the old one. An address already in use gets a sign-in link
-instead. The page checks the code at once. A right code is used up by that check, and a long random
+Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
+leads to the first. The old address `/start` still works. The first email contains a six-digit code. Requesting a new code ends the old one.
+
+Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
+second account or company is made. The page looks the same for everyone until the right code is
+typed. A closed company's people get no email.
+
+The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
-an emailed code, and can create a password later under **Settings → Your account**. With one they can
+an emailed code, and can create a password later under **Your account**, in the menu under their picture. With one they can
 use either. The page asks for a password after all when nobody could sign in by code: without our
 Keycloak image, `LMS_EMAIL_CODE` or mail settings on Keycloak. The API reads that from the header
 `X-LMS-Code-Sign-In` on Keycloak's sign-in page, so preserve it between the API and Keycloak.
@@ -1021,11 +1036,23 @@ with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks fo
 The pass works with `LMS_EMAIL_CODE` unset. Nobody is asked to set up an authenticator, unless the install
 [requires it of every admin](#require-it-of-every-admin). This never applies to the master realm.
 
-The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
-and set its first password or its mark for emailed codes. The pass holds the user ID, a 60-second expiry and a random ID,
+The API issues a **one-time sign-in pass** in two cases: it has just created the Keycloak account
+and set its first password or its mark for emailed codes, or someone with an account has just
+typed the right code. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.
+
+Someone with an account goes to that page without a pass when a code from their mailbox must not
+be enough:
+
+- [emailed codes](#sign-in-with-an-emailed-code) are off
+- a school, a company, Google or a directory signs them in
+- they still have to choose their first password
+- they are an admin with a password who still has to set up an authenticator
+- ten wrong codes were typed for their email in the last 24 hours, in all their sign-ups together
+
+Whoever has an authenticator is still asked for its code.
 
 The web server checks for `X-LMS-Sign-In-Pass: 1` on Keycloak's sign-in page before forwarding
 a pass. Preserve this response header on the route from the web server to Keycloak. It tells
@@ -1384,7 +1411,7 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
-4. **Choose what your organisation allows.** An admin opens **Settings → MCP** in the LMS. Once the
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under
    **Connection link**.
@@ -1728,7 +1755,7 @@ an install that requires it, including HTTP 403 after enrolment and 200 with a f
 ## Two-step sign-in for admins
 
 Nobody has to set up an authenticator app. **Each admin can turn on two-step sign-in for their own
-account** in the LMS, under **Settings → Your account**. The LMS asks them to sign in again first.
+account** in the LMS, under **Your account** in the menu under their picture. The LMS asks them to sign in again first.
 From then on Keycloak asks for a code from the app after their password and after an emailed code
 alike, and a forgotten password does not go around it. They can turn it off in the same place, again
 after a fresh sign-in. Each change sends them an email and is kept in the audit log.
@@ -1808,7 +1835,7 @@ says who is left to do by hand. Without it, assign the role yourself.
 
 Set `REQUIRE_ADMIN_MFA` to `false` in the same places, or remove it, and restart. New admins then no
 longer get `lms-admin`. **Admins you have already** are still asked by Keycloak. They can turn it off
-under **Settings → Your account**, which also takes that role off them. By hand, remove the role under
+under **Your account**, in the menu under their picture, which also takes that role off them. By hand, remove the role under
 **Role mapping**, and the authenticator under **Credentials**.
 
 ### Enrol an authenticator
