@@ -1,6 +1,6 @@
 import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
-import { openOrganisation } from './company-access.js';
+import { closedCompanyEmail, openOrganisation } from './company-access.js';
 import { insertRole } from './people/roles.js';
 import { companySignUps as signUps, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -97,24 +97,26 @@ async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
 
 /**
  * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
- * the same step. A wrong one costs a try, as at confirmation. False when it was not right.
+ * the same step. A wrong one costs a try, as at confirmation. Undefined when it was not right, and
+ * for a closed company's email. `known`: the email is somebody's here, and `confirmCompanySignUp`
+ * makes no company for them.
  */
 export function checkCompanySignUp(
   db: Database,
   { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
   verify: (codeHash: string) => boolean,
-): Promise<boolean> {
+): Promise<{ email: string; known: boolean } | undefined> {
   return db.transaction(async (tx) => {
     const pending = await takeTry(tx, attempt);
-    if (!pending || !verify(pending.codeHash) || (await companyEmailKnown(tx, pending.email))) {
-      return false;
+    if (!pending || !verify(pending.codeHash) || (await closedCompanyEmail(tx, pending.email))) {
+      return undefined;
     }
     const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
     await tx
       .update(signUps)
       .set({ codeHash, tries: 0, expiresAt })
       .where(eq(signUps.id, pending.id));
-    return true;
+    return { email: pending.email, known: await companyEmailKnown(tx, pending.email) };
   });
 }
 

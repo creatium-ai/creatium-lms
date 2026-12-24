@@ -235,35 +235,53 @@ it('trades a right code for the proof once, and the old code is gone everywhere'
   await saveCompanySignUp(t.db, signUp);
   const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
 
-  expect((await Promise.all([check(), check()])).sort()).toEqual([false, true]);
+  const both = await Promise.all([check(), check()]);
+  expect(both.filter(Boolean)).toEqual([{ email: 'first@example.test', known: false }]);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
   const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
   expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('created');
-  expect(await check()).toBe(false);
+  expect(await check()).toBeUndefined();
 });
 
 it('counts a wrong check like a wrong confirmation, and gives a right one fresh time', async () => {
   await saveCompanySignUp(t.db, signUp);
   for (let i = 0; i < 4; i++) {
-    expect(await checkCompanySignUp(t.db, swap, () => false)).toBe(false);
+    expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
   }
   expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4 }]);
   const soon = new Date(Date.now() + 60_000);
   await t.db.update(companySignUps).set({ expiresAt: soon });
-  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBe(true);
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBeDefined();
   const [row] = await t.db.select().from(companySignUps);
   expect(row).toMatchObject({ tries: 0, codeHash: PROOF_HASH });
   expect(row.expiresAt.getTime()).toBeGreaterThan(soon.getTime());
 });
 
-it('takes no code that is spent, too old, or for an email that has become known', async () => {
+it('takes no code that is spent, too old, or for an email of a closed company', async () => {
   const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
   await saveCompanySignUp(t.db, signUp);
   await t.db.update(companySignUps).set({ tries: 5 });
-  expect(await check()).toBe(false);
+  expect(await check()).toBeUndefined();
   await t.db.update(companySignUps).set({ tries: 0, expiresAt: new Date(0) });
-  expect(await check()).toBe(false);
+  expect(await check()).toBeUndefined();
+  await saveCompanySignUp(t.db, signUp);
+  const organisationId = await seedOrganisation(t.db);
+  await seedPerson(t.db, organisationId, { email: 'first@example.test' });
+  await t.db.update(organisations).set({ closedAt: new Date() });
+  expect(await check()).toBeUndefined();
+});
+
+it('says that the email is known only for a right code, and makes nothing for them', async () => {
   await saveCompanySignUp(t.db, signUp);
   await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
-  expect(await check()).toBe(false);
+  expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toEqual({
+    email: 'first@example.test',
+    known: true,
+  });
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBeUndefined();
+  const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
+  expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('invalid');
+  expect(provision).not.toHaveBeenCalled();
+  expect(await t.db.select().from(organisations)).toHaveLength(1);
 });

@@ -962,8 +962,9 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
-Requesting a new code ends the old one. An address already in use gets a sign-in link
-instead. The page checks the code at once. A right code is used up by that check, and a long random
+Requesting a new code ends the old one. Someone who already has an account gets a code too:
+it signs them in to the LMS they have, and no second account or company is made. The page looks the
+same for everyone until the right code is typed. A closed company's people get no email. The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
 an emailed code, and can create a password later under **Settings → Your account**. With one they can
 use either. The page asks for a password after all when nobody could sign in by code: without our
@@ -983,7 +984,11 @@ The pass works with `LMS_EMAIL_CODE` unset. Nobody is asked to set up an authent
 [requires it of every admin](#require-it-of-every-admin). This never applies to the master realm.
 
 The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
-and set its first password or its mark for emailed codes. The pass holds the user ID, a 60-second expiry and a random ID,
+and set its first password or its mark for emailed codes, or when someone with an account has just
+typed the right code. The second needs [emailed codes](#sign-in-with-an-emailed-code) turned on and an
+account that could sign in with one: not one that a school, a company, Google or a directory signs in,
+nor an admin with a password who still has to set up an authenticator. They go to the usual sign-in page
+with their email filled in. Whoever has an authenticator is still asked for its code. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.

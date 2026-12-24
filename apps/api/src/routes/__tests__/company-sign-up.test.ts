@@ -175,7 +175,7 @@ it('exposes only public, documented routes and never takes a password in step on
   expect(JSON.stringify(logs.lines())).not.toContain(PASSWORD);
 });
 
-it('answers identically for an existing person in any company, but mails only a sign-in link', async () => {
+it('answers identically for an existing person in any company, and mails them a code too', async () => {
   const app = server();
   const email = 'existing@example.test';
   await seedPerson(t.db, await seedOrganisation(t.db), {
@@ -192,10 +192,12 @@ it('answers identically for an existing person in any company, but mails only a 
   expect(fresh.body).not.toEqual(known.body);
   await vi.waitFor(() => expect(mailer.sent).toHaveLength(2));
   const notice = mailer.sent.find((m) => m.to === email);
-  expect(notice?.text).toContain('https://learn.example.test/auth/sign-in');
-  expect(notice?.text).not.toMatch(/\b\d{6}\b/);
+  expect(notice?.text).toContain('You already have an account');
+  const code = /\b\d{6}\b/.exec(notice?.text ?? '')?.[0];
+  expect(code).toBeDefined();
+  // Even the right code never makes a company or sets a password for them.
   const id = CompanySignUpResponse.parse(known.body).id;
-  expect((await call(app, CONFIRM, { id, code: '123456', password: PASSWORD })).status).toBe(400);
+  expect((await call(app, CONFIRM, { id, code, password: PASSWORD })).status).toBe(400);
   expect(chosen).toHaveLength(0);
 });
 
@@ -217,7 +219,7 @@ it('keeps the same public answer but sends no sign-up mail to a closed company',
   }
   await vi.waitFor(() => expect(mailer.sent.map((mail) => mail.to)).toContain(openEmail));
   expect(mailer.sent.map((mail) => mail.to)).toEqual([openEmail]);
-  expect(mailer.sent[0].text).toContain('/auth/sign-in');
+  expect(mailer.sent[0].text).toMatch(/\b\d{6}\b/);
   expect(chosen).toHaveLength(0);
 });
 
@@ -395,13 +397,13 @@ it('applies a shared mail ceiling only by explicit setting, and logs why mail st
   expect(JSON.stringify(logs.lines())).toContain('COMPANY_SIGN_UP_MAILS_TOTAL');
 });
 
-it('sends a sign-in link if the sign-in server knows a usable account before its first LMS visit', async () => {
+it('says who has an account in the mail if the sign-in server knows a usable account before its first LMS visit', async () => {
   accounts.canSignIn = async (email) => email === company.email;
   const answer = await call(server(), START, company);
   expect(answer.status).toBe(200);
   await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
-  expect(mailer.sent[0].text).toContain('/auth/sign-in');
-  expect(mailer.sent[0].text).not.toMatch(/\b\d{6}\b/);
+  expect(mailer.sent[0].text).toContain('You already have an account');
+  expect(mailer.sent[0].text).toMatch(/\b\d{6}\b/);
 });
 
 it('logs a failed delivery without the mail contents and returns the usual response', async () => {

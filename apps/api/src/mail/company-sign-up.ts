@@ -10,8 +10,9 @@ interface SignUpMail {
   slug: string;
   /** The install's configured public origin. */
   webOrigin: string;
-  /** Absent for an address that already belongs to someone. */
-  code?: string;
+  code: string;
+  /** The address already belongs to someone. The code signs them in. */
+  known: boolean;
   minutes: number;
 }
 
@@ -27,18 +28,24 @@ function wordsFor(input: SignUpMail): MailWords {
     'This is an automated message. Please do not reply.',
     'If you didn’t request this, you can ignore this email.',
   ];
-  if (input.code === undefined) {
+  const lifetime = input.minutes === 1 ? '1 minute' : `${input.minutes} minutes`;
+  const expiry = { before: `This code expires in ${lifetime}. Don’t share it with anyone.` };
+  if (input.known) {
     return {
-      title: 'You already have an account',
-      preheader: 'Sign in to continue learning.',
+      title: 'Your sign-in code',
+      preheader: 'Enter the code on the page where you asked for it.',
       greeting,
-      message: { before: 'You already have an account with this email address.' },
-      details: [{ before: 'Sign in to continue where you left off.' }],
+      message: { before: 'Your sign-in code is ', strong: input.code, after: '.' },
+      details: [
+        {
+          before: 'You already have an account. Enter the code where you asked for it to sign in.',
+        },
+        expiry,
+      ],
       footer,
     };
   }
   const address = `${input.webOrigin}/${encodeURIComponent(oneLine(input.slug))}`;
-  const lifetime = input.minutes === 1 ? '1 minute' : `${input.minutes} minutes`;
   return {
     title: 'Your company sign-up code',
     preheader: 'Enter the code on the sign-up page to confirm your email.',
@@ -51,7 +58,7 @@ function wordsFor(input: SignUpMail): MailWords {
         after: '.',
       },
       { before: `Your company address will be ${address}` },
-      { before: `This code expires in ${lifetime}. Don’t share it with anyone.` },
+      expiry,
     ],
     footer,
   };
@@ -59,20 +66,15 @@ function wordsFor(input: SignUpMail): MailWords {
 
 export function companySignUpMessage(input: SignUpMail): MailMessage {
   const words = wordsFor(input);
-  const action =
-    input.code === undefined
-      ? { label: 'Sign in', url: `${input.webOrigin}/auth/sign-in` }
-      : undefined;
   const text = [
     words.greeting,
     ...[words.message, ...words.details].map(sentenceText),
-    ...(action ? [`${action.label}\n${action.url}`] : []),
     words.footer.join(' '),
   ].join('\n\n');
   return {
     to: oneLine(input.email),
     subject: words.title,
-    html: noticeHtml(words, inviteColours(undefined), action),
+    html: noticeHtml(words, inviteColours(undefined)),
     text,
   };
 }
