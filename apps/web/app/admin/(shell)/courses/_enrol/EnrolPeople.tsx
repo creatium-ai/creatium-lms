@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Dialog, PlusIcon } from '@open-lms/maker-ui';
+import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { ChoosePeople } from './ChoosePeople';
 import { ENROL_COPY as C, enrolLabel, enrolTitle, runningText } from './enrol-copy';
@@ -93,9 +93,7 @@ export function EnrolPeople({ course, startOpen = false }: EnrolPeopleProps): JS
   const [open, setOpen] = useState(startOpen);
   return (
     <>
-      <Button startIcon={<PlusIcon />} onClick={() => setOpen(true)}>
-        {C.open}
-      </Button>
+      <Button onClick={() => setOpen(true)}>{C.open}</Button>
       {open ? <EnrolDialog course={course} onClose={() => setOpen(false)} /> : null}
     </>
   );

@@ -103,13 +103,16 @@ test('turning the phone keeps the dialog and what was typed', async ({ page, sig
   await expect(org.nameField).toHaveValue('Customer care');
 });
 
-test('a phone on its side shows the tree beside the unit', async ({ page, signInAs }) => {
+test('a phone on its side gives a unit the page too, and has room for its name in the tree', async ({
+  page,
+  signInAs,
+}) => {
   const org = new OrgTreePage(page);
   await page.setViewportSize({ width: 844, height: 390 });
   await signInAs('it-admin');
   await org.open(UNITS.deepest);
   await expect(org.card('Ledger level 14')).toBeVisible();
-  await expect(org.back).toBeHidden();
+  await org.back.click();
   const name = await org.row('Ledger level 14').getByText('Ledger level 14').boundingBox();
   expect(name?.width ?? 0).toBeGreaterThan(MIN_NAME_WIDTH_BESIDE);
   await expectNoHorizontalOverflow(page);

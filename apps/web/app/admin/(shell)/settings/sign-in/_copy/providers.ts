@@ -2,6 +2,8 @@ export const TITLE = 'Ways to sign in';
 export const LEAD = 'What people can choose on your sign-in page right now.';
 
 export const LIST_LABEL = 'Ways to sign in';
+/** Beside each way: the list holds only the ones that are switched on. */
+export const ON = 'On';
 export const PASSWORD = 'Email and password';
 export const PASSWORD_NOTE = 'An account made for the person, or one from your directory';
 export const EMAIL_CODE = 'Emailed code';

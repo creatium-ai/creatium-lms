@@ -4,6 +4,7 @@ import { phoneAction } from '../../internal';
 import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
 import { OverlayFoot, OverlayRoot, overlayMotion, panelSurface } from '../shared/overlay.styles';
 import type { DialogPhone, DialogSize } from './Dialog.types';
+import { skin } from '../../internal/skin';
 
 const SHEET_CORNER = 22;
 const SHORT_ROW = 56;
@@ -115,7 +116,7 @@ export const DialogPanel = styled('div', {
     [theme.breakpoints.down('sm')]: phone === 'sheet' ? phoneSheet(theme) : phoneFull(theme),
     ...(phone === 'full' ? { [SHORT_SCREEN]: shortFull(theme) } : {}),
   };
-});
+}, skin('dialog'));
 
 // `dividers`: the panel's children are head, body and foot; each takes its own padding and the
 // hairlines mark where the body scrolls (v15 `.pf-wizard` head, body and footer).
@@ -133,15 +134,18 @@ export const dividedSections = (theme: Theme, inset: number) => {
 
 // Phone, filling in: Cancel keeps its width and the main button takes the rest. Phone, asking:
 // both fill the width, the action over the way out.
-export const DialogFoot = styled(OverlayFoot)(({ theme }) => ({
-  [theme.breakpoints.down('sm')]: {
-    flexWrap: 'nowrap',
-    // `&&`: over the button's own size, whichever of the two styles is added to the page first.
-    '&& > *': phoneAction(theme),
-    '& > :last-child': { flex: '1 1 auto' },
-    '[data-phone="sheet"] &': {
-      flexDirection: 'column-reverse',
-      '& > *': { flex: 'none', width: '100%' },
+export const DialogFoot = styled(OverlayFoot)(
+  ({ theme }) => ({
+    [theme.breakpoints.down('sm')]: {
+      flexWrap: 'nowrap',
+      // `&&`: over the button's own size, whichever of the two styles is added to the page first.
+      '&& > *': phoneAction(theme),
+      '& > :last-child': { flex: '1 1 auto' },
+      '[data-phone="sheet"] &': {
+        flexDirection: 'column-reverse',
+        '& > *': { flex: 'none', width: '100%' },
+      },
     },
-  },
-}));
+  }),
+  skin('dialogFoot'),
+);

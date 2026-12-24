@@ -12,8 +12,8 @@ const REFUSED = 'You do not have access to this page';
 
 // Who types the address, and the first Settings page they may open.
 const LED: readonly [Persona, string, string | RegExp][] = [
-  ['it-admin', '/admin/settings/connectors', /added, all read-only$/],
-  ['admin', '/admin/settings/connectors', /added, all read-only$/],
+  ['it-admin', '/admin/settings/connectors', 'Connectors'],
+  ['admin', '/admin/settings/connectors', 'Connectors'],
 ];
 
 for (const [persona, path, heading] of LED) {

@@ -1,5 +1,5 @@
 import type { Person, Role } from '@open-lms/contracts';
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { personWith } from '../../../../../../test/me';
@@ -24,9 +24,15 @@ const screenOf = (person: Person, viewer: Viewer) => (
   <PersonScreen view={{ kind: 'person', person }} viewer={viewer} added={false} />
 );
 const show = (person: Person, viewer: Viewer) => renderInTheme(screenOf(person, viewer));
-const roles = () => within(screen.getByRole('region', { name: 'Roles' }));
+/** The switches are behind "Change roles", unless they are already open. */
+const roles = () => {
+  if (screen.queryByRole('dialog', { hidden: true }) === null) {
+    fireEvent.click(screen.getByRole('button', { name: 'Change roles' }));
+  }
+  return within(screen.getByRole('dialog', { hidden: true }));
+};
 const roleSwitch = (name: string) =>
-  roles().getByRole<HTMLButtonElement>('switch', { name: new RegExp(`^${name}`) });
+  roles().getByRole<HTMLButtonElement>('switch', { name: new RegExp(`^${name}`), hidden: true });
 
 /** The switch as a screen reader finds it: by its name and by what describes it. */
 const describedSwitch = (name: string, saying: string) =>

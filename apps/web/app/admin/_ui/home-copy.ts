@@ -38,18 +38,6 @@ export function greetingAt(hour: number): string {
   return hour < 18 ? 'Good afternoon' : 'Good evening';
 }
 
-/** "Tuesday, 22 December". */
-export function dateLine(date: Date): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  }).formatToParts(date);
-  const part = (type: Intl.DateTimeFormatPartTypes): string =>
-    parts.find((candidate) => candidate.type === type)?.value ?? '';
-  return `${part('weekday')}, ${part('day')} ${part('month')}`;
-}
-
 /** The first word of a display name. Null for an email, which stands in for a missing name. */
 export const firstNameOf = (name: string): string | null =>
   name.includes('@') ? null : name.trim().split(/\s+/)[0] || null;

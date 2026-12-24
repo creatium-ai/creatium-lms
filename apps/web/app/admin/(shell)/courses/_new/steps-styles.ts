@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
 
-const CIRCLE = 30;
+const CIRCLE = 28;
 
 export const Nav = styled('nav')({ minWidth: 0 });
 
@@ -17,46 +17,59 @@ export const Wide = styled('ol')(({ theme }) => ({
   '& > li': { display: 'flex', alignItems: 'center' },
   '& > li + li::before': {
     content: '""',
-    width: 'clamp(24px, 5vw, 64px)',
-    height: 1.5,
-    marginInline: theme.maker.space.sm,
-    background: theme.maker.border.default,
+    width: 'clamp(8px, 1.6vw, 20px)',
   },
-  [theme.breakpoints.down('md')]: { display: 'none' },
+  [theme.breakpoints.down('md')]: { justifyContent: 'flex-start', paddingRight: 56 },
   [SHORT_SCREEN]: { display: 'none' },
 }));
 
 export const StepButton = styled('button')(({ theme }) => ({
   ...theme.typography.label,
+  position: 'relative',
   display: 'flex',
   alignItems: 'center',
   gap: 10,
-  minHeight: 44,
-  padding: 0,
+  minHeight: 40,
+  padding: '0 6px',
   border: 0,
   background: 'none',
   color: theme.maker.text.secondary,
   whiteSpace: 'nowrap',
   cursor: 'pointer',
-  borderRadius: theme.maker.corner.controlSm,
+  borderRadius: 999,
   '& > span': {
     display: 'grid',
     placeItems: 'center',
     boxSizing: 'border-box',
     width: CIRCLE,
     height: CIRCLE,
-    border: `1.5px solid ${theme.maker.border.bold}`,
-    borderRadius: theme.maker.corner.pill,
-    background: theme.maker.surface.overlay,
+    borderRadius: 999,
+    background: theme.maker.scale.gold['100'],
+    color: theme.maker.scale.gold['800'],
   },
-  '&[data-reached] > span': {
-    borderColor: theme.maker.surface.action,
+  '&[aria-current]': {
+    paddingRight: 16,
     background: theme.maker.surface.action,
     color: theme.maker.scale.paper['50'],
+    fontWeight: 600,
   },
-  '&[aria-current]': { color: theme.maker.scale.teal['700'], fontWeight: 600 },
-  '&:hover': { textDecoration: 'underline', textUnderlineOffset: 3 },
+  '&[aria-current] > span': { background: theme.maker.surface.overlay },
+  '&:not([aria-current]):hover': { color: theme.maker.scale.teal['700'] },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+}));
+
+/** A phone has room for the name of the step someone is on; the others keep theirs unseen. */
+export const StepName = styled('b')(({ theme }) => ({
+  fontWeight: 'inherit',
+  [theme.breakpoints.down('md')]: {
+    '*:not([aria-current]) > &': {
+      position: 'absolute',
+      width: 1,
+      height: 1,
+      overflow: 'hidden',
+      clipPath: 'inset(50%)',
+    },
+  },
 }));
 
 export const Narrow = styled('div')(({ theme }) => ({
@@ -73,7 +86,6 @@ export const Narrow = styled('div')(({ theme }) => ({
   },
   '& > p > span': { flexShrink: 0 },
   '& b': { ...theme.typography.label, minWidth: 0, color: theme.maker.scale.teal['700'] },
-  [theme.breakpoints.down('md')]: { display: 'grid' },
   [SHORT_SCREEN]: { display: 'grid', gap: theme.maker.space.xs },
 }));
 

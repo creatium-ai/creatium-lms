@@ -1,5 +1,6 @@
 'use client';
 
+import { Tooltip } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ActivityChart } from './ActivityChart';
 import { ANALYTICS_PATH, type PeriodDays } from './address';
@@ -8,7 +9,7 @@ import { VisuallyHidden } from '../../../_ui/parts';
 import { FIGURES } from './copy';
 import type { FiguresView } from './load';
 import { figuresOf } from './numbers';
-import * as S from './styles';
+import * as S from './figure-styles';
 
 export interface FiguresRowProps {
   view: FiguresView;
@@ -30,11 +31,13 @@ export function FiguresRow({ view, days, busy }: FiguresRowProps): JSX.Element {
       <VisuallyHidden as="h2">{FIGURES}</VisuallyHidden>
       <S.Figures data-busy={busy}>
         {figuresOf(view.summary, days).map(({ label, value, note }) => (
-          <S.FigureCard key={label}>
-            <S.Label>{label}</S.Label>
-            <S.Value>{value}</S.Value>
-            <S.Note>{note}</S.Note>
-          </S.FigureCard>
+          <Tooltip key={label} title={note}>
+            <S.FigureCard tabIndex={0}>
+              <S.Label>{label}</S.Label>
+              <VisuallyHidden as="dd">{note}</VisuallyHidden>
+              <S.Value>{value}</S.Value>
+            </S.FigureCard>
+          </Tooltip>
         ))}
       </S.Figures>
       <ActivityChart daily={view.summary.daily} busy={busy} />

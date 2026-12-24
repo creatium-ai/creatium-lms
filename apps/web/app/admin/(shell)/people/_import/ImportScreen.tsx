@@ -1,10 +1,11 @@
 'use client';
 
-import { Breadcrumbs, ConfirmDialog, PageHeader } from '@open-lms/maker-ui';
+import { ConfirmDialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, type JSX } from 'react';
-import { ShellLink, VisuallyHidden } from '../../../_ui/parts';
+import { VisuallyHidden } from '../../../_ui/parts';
 import { useCloseWarning, useHeldBack, useHeldLinks } from '../../courses/_upload/browser';
+import { SmallCard } from '../_add/SmallCard';
 import * as C from '../_copy/import';
 import { PEOPLE_TITLE } from '../_copy/people';
 import { PEOPLE_PATH } from '../_list/list-state';
@@ -15,7 +16,7 @@ import * as S from './styles';
 import { useImport, type ImportRun } from './useImport';
 import { Elapsed, Working } from './Working';
 
-const TRAIL = [{ label: PEOPLE_TITLE, href: PEOPLE_PATH }, { label: C.IMPORT_TITLE }];
+const BACK = { href: PEOPLE_PATH, label: PEOPLE_TITLE };
 
 /** Asks before the page is left, until the result is here. */
 function LeaveQuestion({ unsure }: { unsure: boolean }): JSX.Element {
@@ -78,17 +79,14 @@ export function ImportScreen(): JSX.Element {
   const run = useImport();
   const { kind } = run.stage;
   return (
-    <S.Page>
-      <PageHeader
-        title={C.IMPORT_TITLE}
-        description={C.IMPORT_LEAD}
-        breadcrumbs={<Breadcrumbs items={TRAIL} linkComponent={ShellLink} />}
-      />
-      <Stage run={run} />
+    <SmallCard title={C.IMPORT_TITLE} lead={C.IMPORT_LEAD} back={BACK}>
+      <S.Steps>
+        <Stage run={run} />
+      </S.Steps>
       <VisuallyHidden role="status">{saidOf(run)}</VisuallyHidden>
       {kind === 'importing' || kind === 'finding' ? (
         <LeaveQuestion unsure={kind === 'finding'} />
       ) : null}
-    </S.Page>
+    </SmallCard>
   );
 }

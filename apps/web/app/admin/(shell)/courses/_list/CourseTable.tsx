@@ -32,12 +32,12 @@ const columnsFor = (hrefOf: CourseTableProps['hrefOf']): TableColumn<CourseCard>
     key: 'status',
     header: 'Status',
     cell: (course) => (
-      <S.Status>
+      <S.State>
         <Lozenge tone={STATE_COPY[course.state].tone} dot>
           {STATE_COPY[course.state].label}
         </Lozenge>
         <S.Count>{hiddenText(course)}</S.Count>
-      </S.Status>
+      </S.State>
     ),
   },
 ];

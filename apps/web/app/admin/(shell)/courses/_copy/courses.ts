@@ -6,7 +6,7 @@ import { hiddenText } from './hidden';
 
 export const COURSES_TITLE = 'Your courses';
 export const PROGRESS_TITLE = 'How learning is going';
-export const COURSES_INTRO = 'Every course in your organisation, published or not.';
+export const COURSES_INTRO = 'Every course in your organization, published or not.';
 export const PROGRESS_INTRO = 'Choose a course to see who is enrolled and how far they are.';
 export const NEW_COURSE = 'New course';
 export const REPORT_TITLE = 'Progress report';
@@ -184,7 +184,7 @@ export function problemCopy(problem: ListProblem): ProblemCopy {
 
 export const PUBLISH_COPY = {
   /** From a draft's page to its last step, in the words of the steps. */
-  toPublish: 'Next: preview',
+  toPublish: 'Next: review',
   unpublish: 'Unpublish',
   unpublishTitle: 'Unpublish this course?',
   unpublishBody:

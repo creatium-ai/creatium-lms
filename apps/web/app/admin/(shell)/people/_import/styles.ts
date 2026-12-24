@@ -1,24 +1,27 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Card } from '../../../_ui/parts';
 
 const PHONE = '@container import (max-width: 559.95px)';
 
-export const Page = styled('div')(({ theme }) => ({
+/** The step the import is at. Its parts ask how wide it is. */
+export const Steps = styled('div')(({ theme }) => ({
   container: 'import / inline-size',
   display: 'grid',
-  gap: `var(--maker-page-gap, ${theme.maker.space.lg}px)`,
+  gap: theme.maker.space.lg,
   minWidth: 0,
 }));
 
-export const Panel = styled(Card)(({ theme }) => ({
+/** One part of a step, with a line over every part but the first. */
+export const Panel = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
   minWidth: 0,
-  padding: theme.maker.space.lg,
+  '& + &': {
+    paddingTop: theme.maker.space.lg,
+    borderTop: `1px solid ${theme.maker.border.default}`,
+  },
   '&:focus': { outline: 'none' },
-  [PHONE]: { padding: theme.maker.space.md },
 }));
 
 export const Title = styled('h2')(({ theme }) => ({

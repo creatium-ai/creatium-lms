@@ -215,7 +215,7 @@ describe('what the page says before an upload', () => {
   it.each(['scorm', 'cmi5'] as const)('says who gets the new one when it replaces %s', (has) => {
     show({ has, published: true });
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(C.replace);
-    expect(screen.getByText(C.replaceLead)).toBeTruthy();
-    expect(screen.getByText(C.published)).toBeTruthy();
+    expect(screen.getByText(C.replaceLead, { exact: false })).toBeTruthy();
+    expect(screen.getByText(C.published, { exact: false })).toBeTruthy();
   });
 });

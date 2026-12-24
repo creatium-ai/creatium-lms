@@ -119,7 +119,7 @@ test('a course made of modules is changed in its modules', async ({ page, signIn
   const upload = new VideoUploadPage(page);
   await signInAs('author');
   await upload.open(COURSES.divided);
-  await expect(upload.courses.heading('Content')).toBeVisible();
+  await expect(upload.courses.heading('Joining the team')).toBeVisible();
   await upload.courses.openCourse(COURSES.divided);
   await expect(upload.courses.link('Edit content')).toBeVisible();
   await expect(upload.courses.link('Upload a video')).toHaveCount(0);

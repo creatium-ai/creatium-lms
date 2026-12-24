@@ -13,7 +13,7 @@ export function AiCoachProblem(props: { entry: ShellEntry; problem: ListProblem 
   const { entry, problem } = props;
   return (
     <PageStack>
-      <PageHeader title={entry.label} breadcrumbs={<SettingsTabs current={entry.key} />} />
+      <PageHeader title={entry.label} tabs={<SettingsTabs current={entry.key} />} />
       <ProblemCard rows="AI coach settings" clearHref={entry.path} problem={problem} />
     </PageStack>
   );

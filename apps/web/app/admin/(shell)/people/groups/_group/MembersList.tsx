@@ -10,9 +10,10 @@ import { ProblemCard } from '../../../../_list/ProblemCard';
 import { SearchPager } from '../../../../_list/SearchPager';
 import { searchable, type SearchState } from '../../../../_list/search-state';
 import * as L from '../../../../_list/styles';
-import { VisuallyHidden } from '../../../../_ui/parts';
+import { Card, VisuallyHidden } from '../../../../_ui/parts';
 import { memberCount, removeText } from '../_copy/groups';
 import { groupHref, membersHref, membersTrail } from '../_list/list-state';
+import { SmallSearch } from '../_list/styles';
 import { ChangeMessage } from './ChangeMessage';
 import type { MemberRow, MembersView } from './load';
 import { MemberResults } from './MemberResults';
@@ -57,15 +58,16 @@ interface MemberSearchProps {
 
 function MemberSearch({ query, change }: MemberSearchProps): JSX.Element {
   return (
-    <L.SearchOnly role="search" aria-label="Members">
+    <SmallSearch role="search" aria-label="Members">
       <ListSearch
         query={query}
         onQuery={(q) => change((asked) => ({ ...asked, q, after: null }), 'replace')}
         label="Search members by name or email"
-        placeholder="Search by name or email"
+        placeholder="Search members"
         maxLength={GROUP_LIMITS.search}
+        spokenHint
       />
-    </L.SearchOnly>
+    </SmallSearch>
   );
 }
 
@@ -86,7 +88,9 @@ function Shown({ group, view, ...rest }: ShownProps): JSX.Element {
   return view.rows.length > 0 ? (
     <MemberResults members={view.rows} {...rest} />
   ) : (
-    <NoMembers groupId={group.id} state={view.state} />
+    <Card>
+      <NoMembers groupId={group.id} state={view.state} />
+    </Card>
   );
 }
 

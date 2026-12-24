@@ -1,10 +1,9 @@
 'use client';
 
-import { Button, ChevronLeftIcon, ConfirmDialog } from '@open-lms/maker-ui';
-import { useRouter } from 'next/navigation';
-import { useState, type JSX, type ReactNode } from 'react';
-import { COURSES_PATH } from '../_list/list-state';
+import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
+import type { JSX, ReactNode } from 'react';
 import * as F from './frame-styles';
+import { LeaveNew, type Leaving } from './LeaveNew';
 import { NEW_COPY as C } from './new-copy';
 import { BAR } from '../../../_ui/useDoubleTapGuard';
 import type { NewCourseState } from './useNewCourse';
@@ -46,43 +45,9 @@ function Finish({ canPublish, saving, save }: FinishProps): JSX.Element {
           disabled={saving === 'draft'}
           onClick={() => void save('publish')}
         >
-          {words(C.publish)}
+          {C.publish}
         </Button>
       ) : null}
-    </>
-  );
-}
-
-interface Leaving {
-  touched: boolean;
-  /** Set once the course is in the list, from a save that did not get to its end. */
-  courseId: string | null;
-  /** Clears what the tab kept of this course. */
-  forget: () => void;
-}
-
-/** Leaves the new course, after a question when that would lose something. */
-function CancelButton({ touched, courseId, forget }: Leaving): JSX.Element {
-  const router = useRouter();
-  const [asking, setAsking] = useState(false);
-  const leave = () => {
-    forget();
-    router.push(COURSES_PATH);
-  };
-  return (
-    <>
-      <Button size="lg" variant="secondary" onClick={touched ? () => setAsking(true) : leave}>
-        {C.cancel}
-      </Button>
-      <ConfirmDialog
-        open={asking}
-        onClose={() => setAsking(false)}
-        onConfirm={leave}
-        title={C.leaveTitle}
-        message={courseId === null ? C.leaveBody : C.leaveMadeBody}
-        confirmLabel={C.leave}
-        cancelLabel={C.stay}
-      />
     </>
   );
 }
@@ -124,7 +89,7 @@ export function StepButtons(props: StepButtonsProps): JSX.Element {
     <F.Buttons {...{ [BAR]: true }}>
       <F.BackCell>
         {step === 'details' ? (
-          <CancelButton {...{ touched, courseId, forget }} />
+          <LeaveNew {...{ touched, courseId, forget }} />
         ) : (
           <BackButton step={step} go={go} busy={saving !== null} />
         )}

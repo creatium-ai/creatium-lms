@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { personWith } from '../../../../../../test/me';
 import { aPerson } from '../../../../../../test/people';
@@ -48,7 +48,8 @@ describe('a person\u2019s page, for the roles they hold over teams', () => {
 
   it('keeps the switches for the roles across the organisation', () => {
     show(ADMIN, HELD);
-    expect(roles().getByRole('switch', { name: /^Manager/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change roles' }));
+    expect(screen.getByRole('switch', { name: /^Manager/ })).toBeTruthy();
   });
 
   it('shows nothing of them to a viewer the page was given none for', () => {

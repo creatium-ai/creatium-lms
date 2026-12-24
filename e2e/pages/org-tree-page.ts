@@ -4,7 +4,7 @@ import { AdminShellPage } from './admin-shell-page';
 export const ORG_TREE_PATH = '/admin/organisation';
 type DialogRole = 'dialog' | 'alertdialog';
 
-/** Page object for the Teams section: the tree, the card of the chosen unit, and its dialogs. */
+/** Page object for the Teams section: the list of teams, the page of the chosen one, and its dialogs. */
 export class OrgTreePage {
   constructor(private readonly page: Page) {}
 
@@ -21,7 +21,7 @@ export class OrgTreePage {
   // The tree
 
   get tree(): Locator {
-    return this.main.getByRole('tree', { name: 'Organisation tree' });
+    return this.main.getByRole('tree', { name: 'Organization tree' });
   }
 
   get rows(): Locator {
@@ -104,7 +104,7 @@ export class OrgTreePage {
   }
 
   get back(): Locator {
-    return this.button('Back to the tree');
+    return this.button('Back to teams');
   }
 
   // Dialogs
@@ -129,7 +129,7 @@ export class OrgTreePage {
     return this.dialog().getByRole('searchbox', { name: 'Search for the new place' });
   }
 
-  /** Found by its attributes: on a phone the card hides the tree, which roles do not see through. */
+  /** Found by its attributes: the page of a unit hides the tree, which roles do not see through. */
   get chosen(): Locator {
     return this.page.locator('[role="treeitem"][aria-selected="true"]');
   }

@@ -27,7 +27,7 @@ export function PathsScreen(props: PathsScreenProps): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={isLibrary ? <SectionNav current="paths" /> : <AnalyticsNav current="paths" />}
+        tabs={isLibrary ? <SectionNav current="paths" /> : <AnalyticsNav current="paths" />}
         title={C.title}
         description={isLibrary ? C.intro : C.reportIntro}
         actions={isLibrary ? <NewPathButton /> : undefined}

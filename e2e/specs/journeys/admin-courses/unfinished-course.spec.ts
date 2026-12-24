@@ -48,11 +48,13 @@ test('an unfinished course is back after leaving the page, until it is saved', a
     await expect(item).toBeVisible();
   });
 
-  await test.step('a menu link leaves; coming back finds all of it, and says so', async () => {
-    await menuTo('People');
-    await expect(shell.heading('Your people')).toBeVisible();
+  await test.step('another page is opened; coming back finds all of it, and says so', async () => {
+    // The steps have no menu, so it is left by its address.
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.goto('/admin/people');
+    await expect(shell.heading('People')).toBeVisible();
     await startNewCourse();
-    await expect(courses.heading('Content')).toBeVisible();
+    await expect(courses.heading(NAME)).toBeVisible();
     await expect(item).toBeVisible();
     await expect(notice).toBeVisible();
     if (isMobile) {
@@ -90,7 +92,7 @@ test('an unfinished course is back after leaving the page, until it is saved', a
     await courses.button('Next: add content').click();
     // Two quick presses on the step buttons count as a double tap, so one lands elsewhere first.
     await item.click();
-    await courses.button('Next: preview').click();
+    await courses.button('Next: review').click();
     await expect(courses.main.getByText(ABOUT)).toBeVisible();
     await expectSound(page);
     expect(await kept()).toContain(NAME);

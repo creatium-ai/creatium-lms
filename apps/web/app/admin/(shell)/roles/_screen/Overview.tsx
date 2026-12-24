@@ -1,7 +1,7 @@
 'use client';
 
 import type { Role } from '@open-lms/contracts';
-import { SectionCard, Table, type TableColumn } from '@open-lms/maker-ui';
+import { ChevronDownIcon, SectionCard, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { roleLabel } from '../../people/_copy/roles';
@@ -10,7 +10,7 @@ import * as C from '../_copy/screen';
 import { columnRoles } from '../_rules/shown';
 import type { RoleCount } from '../_state/load';
 import { Held } from './Held';
-import { RoleCards, type RoleCardsProps } from './RoleCards';
+import type { RoleCardsProps } from './RoleCards';
 import * as S from './styles';
 import { Tag } from './Tag';
 
@@ -62,27 +62,20 @@ const columnsFor = ({ counts, learners }: RoleCardsProps): TableColumn<MatrixRow
 ];
 
 /** "Who can do what", straight from the contract's table of roles and permissions. */
-export function PermissionTable(props: RoleCardsProps): JSX.Element {
-  return (
-    <>
-      <S.TableOnly>
-        <Table
-          caption={C.TITLE}
-          columns={columnsFor(props)}
-          rows={MATRIX}
-          getRowId={(row) => row.label}
-          minWidth={TABLE_MIN_WIDTH}
-        />
-      </S.TableOnly>
-      <S.CardsOnly>
-        <RoleCards {...props} />
-      </S.CardsOnly>
-    </>
-  );
-}
+const PermissionTable = (props: RoleCardsProps): JSX.Element => (
+  <S.TableOnly>
+    <Table
+      caption={C.TABLE_TITLE}
+      columns={columnsFor(props)}
+      rows={MATRIX}
+      getRowId={(row) => row.label}
+      minWidth={TABLE_MIN_WIDTH}
+    />
+  </S.TableOnly>
+);
 
 /** Where a role can apply, and who gives it. */
-export function RoleFacts(): JSX.Element {
+function RoleFacts(): JSX.Element {
   return (
     <S.Pair>
       <SectionCard title={<S.Eyebrow>{C.SCOPE_TITLE}</S.Eyebrow>}>
@@ -113,3 +106,17 @@ export function RoleFacts(): JSX.Element {
     </S.Pair>
   );
 }
+
+/** The roles side by side, where they apply and who gives them. Closed until it is asked for. */
+export const MoreAboutRoles = (props: RoleCardsProps): JSX.Element => (
+  <S.More>
+    <summary>
+      {C.MORE_TITLE}
+      <ChevronDownIcon size={20} />
+    </summary>
+    <S.MoreBody>
+      <PermissionTable {...props} />
+      <RoleFacts />
+    </S.MoreBody>
+  </S.More>
+);

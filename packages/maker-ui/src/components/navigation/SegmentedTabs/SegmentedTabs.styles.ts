@@ -2,6 +2,7 @@ import { styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { IconButton } from '../../actions/IconButton';
 import { focusRing, quick, resetButton, touchTarget } from '../../internal';
+import { skin } from '../../internal/skin';
 
 /** Room for the focus ring between the scroll box's edge and its pills. */
 function ringPad(theme: Theme): number {
@@ -54,7 +55,7 @@ export const TabList = styled('div')(({ theme }) => {
     '[data-more="both"] > &': edgeFade(theme, true, true),
     '&[data-variant="segmented"]': segmentedTrack(theme),
   };
-});
+}, skin('tabs'));
 
 // Round secondary action (v14 scroll arrow). Raised: the masked row is a stacking context that
 // would otherwise paint over the arrow before it.
@@ -147,7 +148,7 @@ export const TabPill = styled('button')(({ theme }) => {
     '&:focus-visible': focusRing(theme),
     '[data-variant="segmented"] > &': segmentedOption(theme),
   };
-});
+}, skin('tab'));
 
 export const TabCount = styled('span')(({ theme }) => ({
   color: theme.maker.text.secondary,

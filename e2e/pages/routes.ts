@@ -21,7 +21,7 @@ const LEARNER_COURSES: readonly Section[] = [
 ];
 
 const HOME: Section = { name: 'admin home', path: '/admin', heading: HOME_HEADING };
-const PEOPLE: Section = { name: 'admin people', path: '/admin/people', heading: 'Your people' };
+const PEOPLE: Section = { name: 'admin people', path: '/admin/people', heading: 'People' };
 const ANALYTICS: Section = {
   name: 'admin analytics',
   path: '/admin/analytics',
@@ -35,16 +35,16 @@ const ADMIN_SECTIONS: readonly Section[] = [
   { name: 'admin teams', path: '/admin/organisation', heading: 'Teams' },
   { name: 'admin courses', path: '/admin/courses', heading: 'Your courses' },
   ANALYTICS,
-  { name: 'admin roles', path: '/admin/roles', heading: 'Who can do what' },
+  { name: 'admin roles', path: '/admin/roles', heading: 'Roles' },
   {
     name: 'admin connectors',
     path: '/admin/settings/connectors',
-    heading: /added, all read-only$/,
+    heading: 'Connectors',
   },
   {
     name: 'admin audit log',
     path: '/admin/settings/audit-log',
-    heading: 'Every change, newest first',
+    heading: 'Audit log',
   },
 ];
 const PEOPLE_PAGES: readonly Section[] = [
@@ -63,7 +63,7 @@ const as = (persona: Persona, who: string, routes: readonly Section[]) =>
   routes.map((route) => ({ ...route, name: `${route.name} as ${who}`, persona }));
 
 export const APP_ROUTES: readonly AppRoute[] = [
-  { name: 'learner home, signed out', path: '/learner', heading: 'Sign in to keep learning' },
+  { name: 'learner home, signed out', path: '/learner', heading: 'Welcome back' },
   ...as('learner', 'learner', LEARNER_SECTIONS),
   ...as('learner', 'learner', LEARNER_COURSES),
   { name: 'admin, signed out', path: '/admin', heading: ADMIN_SIGN_IN },

@@ -48,7 +48,8 @@ export function makerCardComponents(t: MakerTokens, additive: MakerAdditiveToken
   return {
     MuiCard: {
       defaultProps: { variant: 'outlined' },
-      styleOverrides: { root: cardRoot(t, card) },
+      // Read from the theme in use, so an area's own colors and a brand's reach every card.
+      styleOverrides: { root: ({ theme }) => cardRoot(t, theme.maker.additive.card) },
     },
     MuiCardMedia: {
       styleOverrides: {
@@ -71,6 +72,8 @@ export function makerCardComponents(t: MakerTokens, additive: MakerAdditiveToken
         },
       },
     },
-    MuiCardActionArea: { styleOverrides: { root: actionAreaRoot(card) } },
+    MuiCardActionArea: {
+      styleOverrides: { root: ({ theme }) => actionAreaRoot(theme.maker.additive.card) },
+    },
   };
 }

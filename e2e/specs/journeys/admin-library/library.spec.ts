@@ -6,6 +6,7 @@ import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { LIBRARY_ITEMS } from '../../../mock-api/library-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
+import { AdminShellPage } from '../../../pages/admin-shell-page';
 import { COURSES_PATH } from '../../../pages/courses-page';
 import { LibraryPage, LIBRARY_PATH } from '../../../pages/library-page';
 
@@ -20,18 +21,22 @@ test('an admin adds a coach to the library and finds it again', async ({
   isMobile,
 }) => {
   const library = new LibraryPage(page);
+  const shell = new AdminShellPage(page);
   await signInAs('admin');
 
-  await test.step('the library is one tab away from the courses', async () => {
+  await test.step('the library is in the menu, next to the courses', async () => {
     await library.open(COURSES_PATH);
-    await library.main.getByRole('tab', { name: 'Library', exact: true }).click();
+    if (isMobile) {
+      await shell.openMenuButton.click();
+    }
+    await shell.menuLink('Library').click();
     await expect(page).toHaveURL(new RegExp(`${LIBRARY_PATH}$`));
     await expect(library.heading).toBeVisible();
     await expect(library.cards).toHaveCount(FIRST_ITEMS);
     await expectSound(page);
     if (isMobile) {
       await expectTouchTarget(library.search, 'search');
-      await expectTouchTarget(library.type, 'type');
+      await expectTouchTarget(library.type.getByRole('button').first(), 'type');
       await expectTouchTarget(library.button('Add to library'), 'add to library');
     }
   });
@@ -64,10 +69,10 @@ test('an admin adds a coach to the library and finds it again', async ({
     await library.search.fill('closing');
     await expect(page).toHaveURL(/\?q=closing$/);
     await expect(library.cards).toHaveCount(1);
-    await library.chooseType('Coach');
+    await library.chooseType('Coaches');
     await expect(page).toHaveURL(/type=coach/);
     await expect(library.cards).toHaveText([new RegExp(TITLE)]);
-    await library.chooseType('Video');
+    await library.chooseType('Videos');
     await expect(library.main.getByText('Nothing matches that search')).toBeVisible();
     await expectSound(page);
     await library.main.getByRole('link', { name: 'Clear search and filters' }).click();

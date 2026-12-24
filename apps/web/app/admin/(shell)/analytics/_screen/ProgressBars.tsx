@@ -1,7 +1,6 @@
 'use client';
 
 import type { JSX } from 'react';
-import { LOW_NOTE } from './copy';
 import { percentText, type ProgressBar } from './numbers';
 import * as S from './styles';
 
@@ -34,15 +33,5 @@ export function ProgressBars({ label, bars, hrefOf, busy }: ProgressBarsProps): 
         </S.Bar>
       ))}
     </S.Bars>
-  );
-}
-
-/** The card's name, with what gold means when a bar on it is gold. */
-export function BarsHead({ title, bars }: { title: string; bars: readonly ProgressBar[] }) {
-  return (
-    <S.CardHead>
-      <S.CardTitle>{title}</S.CardTitle>
-      {bars.some(({ low }) => low) ? <S.Small>{LOW_NOTE}</S.Small> : null}
-    </S.CardHead>
   );
 }

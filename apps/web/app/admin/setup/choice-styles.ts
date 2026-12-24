@@ -1,73 +1,20 @@
 'use client';
 
-import { styled, type Theme, type CSSObject } from '@mui/material/styles';
+import { styled, type CSSObject } from '@mui/material/styles';
 import { DESKTOP } from './setup-styles';
 
-function stepNumbers(maker: Theme['maker']): CSSObject {
-  return {
-    '& b': {
-      display: 'grid',
-      placeItems: 'center',
-      width: 26,
-      height: 26,
-      borderRadius: '50%',
-      fontSize: 12,
-      fontWeight: 600,
-      background: maker.surface.inset,
-    },
-    '& [data-done] b': { color: maker.text.onAction, background: maker.surface.action },
-    '& [aria-current] b': { color: maker.scale.teal['900'], background: maker.scale.gold['400'] },
-  };
-}
-
-function wideProgress(maker: Theme['maker']): CSSObject {
-  return {
-    display: 'flex',
-    gap: 60,
-    justifyContent: 'center',
-    marginTop: 'auto',
-    '& li, & li:is([data-done], [aria-current])': {
-      position: 'relative',
-      display: 'flex',
-      alignItems: 'center',
-      gap: 8,
-      height: 'auto',
-      background: 'none',
-    },
-    '& li + li::before': {
-      content: '""',
-      position: 'absolute',
-      right: 'calc(100% + 12px)',
-      width: 36,
-      height: 1,
-      background: maker.scale.stone['300'],
-    },
-    ...stepNumbers(maker),
-    '& span': { fontWeight: 500 },
-    '& :is([data-done], [aria-current]) span': { color: maker.text.primary },
-    '& li span': {
-      position: 'static',
-      width: 'auto',
-      height: 'auto',
-      clipPath: 'none',
-      overflow: 'visible',
-      fontSize: 14,
-    },
-  };
-}
-
+/** One mark for each step: a dot, and a longer gold one where you are. The names are read out. */
 export const Progress = styled('ol')(({ theme: { maker } }) => ({
   position: 'relative',
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, 1fr)',
-  gap: 6,
+  display: 'flex',
+  justifyContent: 'center',
+  gap: 8,
   padding: 0,
   margin: 0,
   listStyle: 'none',
-  color: maker.text.secondary,
-  '& li': { height: 4, background: maker.border.default, borderRadius: 2 },
-  '& li:is([data-done], [aria-current])': { background: maker.surface.action },
-  '& b': { display: 'none' },
+  '& li': { width: 7, height: 7, background: maker.scale.stone['300'], borderRadius: 4 },
+  '& li[data-done]': { background: maker.scale.gold['400'] },
+  '& li[aria-current]': { width: 26, background: maker.scale.gold['400'] },
   '& li span': {
     position: 'absolute',
     clipPath: 'inset(50%)',
@@ -75,33 +22,37 @@ export const Progress = styled('ol')(({ theme: { maker } }) => ({
     height: 1,
     overflow: 'hidden',
   },
-  [DESKTOP]: wideProgress(maker),
+  [DESKTOP]: { marginTop: 'auto' },
 }));
 
 export const Choices = styled('div')({
   display: 'grid',
   gap: 12,
-  [DESKTOP]: { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 20 },
+  [DESKTOP]: { '&:has(img)': { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 16 } },
 });
 
-const wideChoice = (gold: string): CSSObject => ({
+/** Beside each other where each has a picture; without one they stay rows. */
+const pictured = {
   position: 'relative',
   display: 'block',
-  padding: '40px 24px',
-  borderRadius: 20,
+  padding: '10px 10px 22px',
+  borderRadius: 22,
   textAlign: 'center',
-  '&:hover': { borderColor: gold },
-  '&:has(:checked)': { borderColor: gold, outline: `1px solid ${gold}` },
   // The whole card shows the choice, so its circle is only there for the keyboard.
   '& input': { position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0 },
   '& img': {
     width: '100%',
     height: 'auto',
     aspectRatio: '16 / 9',
-    marginBottom: 20,
+    marginBottom: 14,
   },
-  '&:has(img)': { padding: '12px 12px 26px' },
-});
+} satisfies CSSObject;
+
+/** The circle leads where there is no picture. */
+const row: CSSObject = {
+  gridTemplateColumns: '24px minmax(0, 1fr)',
+  '& input': { order: -1 },
+};
 
 export const Choice = styled('label')(({ theme: { maker } }) => ({
   display: 'grid',
@@ -111,8 +62,8 @@ export const Choice = styled('label')(({ theme: { maker } }) => ({
   cursor: 'pointer',
   padding: 18,
   borderRadius: 18,
-  border: `1px solid ${maker.scale.teal['100']}`,
-  background: `linear-gradient(150deg, ${maker.surface.field}, ${maker.surface.cardFrost})`,
+  border: `1px solid ${maker.border.default}`,
+  background: maker.surface.card,
   '&:hover': { borderColor: maker.border.bold },
   '&:has(:checked)': {
     borderColor: maker.border.selected,
@@ -140,33 +91,51 @@ export const Choice = styled('label')(({ theme: { maker } }) => ({
     objectPosition: '50% 25%',
     borderRadius: 12,
   },
-  [DESKTOP]: wideChoice(maker.scale.gold['600']),
+  '&:not(:has(img))': row,
+  [DESKTOP]: { padding: '18px 22px', borderRadius: 22, '&:has(img)': pictured },
 }));
+
+/** "Recommended" on the edge of a card with a picture. */
+const overCard: CSSObject = {
+  position: 'absolute',
+  top: 0,
+  left: '50%',
+  transform: 'translate(-50%, -50%)',
+  padding: '6px 12px',
+  borderRadius: 999,
+  fontSize: 12,
+  lineHeight: 1,
+  whiteSpace: 'nowrap',
+};
 
 export const Words = styled('span')(({ theme: { maker } }) => ({
   display: 'grid',
   alignContent: 'start',
   gap: 5,
-  fontSize: 14.5,
+  fontSize: 14,
   lineHeight: 1.45,
   color: maker.text.secondary,
-  '& strong': { fontWeight: 500, fontSize: 17, color: maker.text.primary },
+  '& strong': { fontWeight: 500, fontSize: 15.5, color: maker.scale.teal['700'] },
   '& em': { fontSize: 13, fontStyle: 'normal', fontWeight: 500, color: maker.scale.gold['700'] },
-  [DESKTOP]: {
-    gap: 12,
-    '& strong': { fontSize: 20, lineHeight: 1.3 },
+  // In a row, "Recommended" is at its end.
+  '&:first-child': {
+    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    columnGap: 12,
+    '& strong, & strong + span': { gridColumn: 1 },
     '& em': {
-      position: 'absolute',
-      top: 0,
-      left: '50%',
-      transform: 'translate(-50%, -50%)',
-      padding: '6px 12px',
+      gridColumn: 2,
+      gridRow: '1 / span 2',
+      alignSelf: 'center',
+      padding: '5px 11px',
       borderRadius: 999,
       fontSize: 12,
-      lineHeight: 1,
-      whiteSpace: 'nowrap',
-      color: maker.text.onAction,
-      background: maker.scale.gold['700'],
+      color: maker.scale.teal['700'],
+      background: maker.scale.teal['100'],
     },
+  },
+  [DESKTOP]: {
+    gap: 4,
+    '& strong': { fontSize: 17, lineHeight: 1.3 },
+    'img + & em': { ...overCard, color: maker.text.onAction, background: maker.scale.gold['700'] },
   },
 }));

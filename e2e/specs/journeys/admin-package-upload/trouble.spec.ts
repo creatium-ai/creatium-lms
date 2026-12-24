@@ -117,7 +117,7 @@ test('leaving asks first, and Cancel stops the sending', async ({
 
   await test.step('Cancel goes back to choosing, and the course stays as it was', async () => {
     await courses.button('Cancel upload').click();
-    await expect(upload.said).toHaveText('Upload cancelled.');
+    await expect(upload.said).toHaveText('Upload canceled.');
     await expect(courses.button('Choose a file')).toBeVisible();
     await controlPackages(request, token, { op: 'hold', at: null });
     await courses.main.getByRole('link', { name: 'Working at height' }).click();

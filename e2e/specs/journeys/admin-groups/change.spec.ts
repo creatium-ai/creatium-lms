@@ -44,13 +44,13 @@ test.describe('making and changing a group', () => {
       await expectSound(page);
     });
 
-    await test.step('a new name is saved, and focus returns to Edit', async () => {
-      await groups.button('Edit').click();
+    await test.step('a new name is saved, and focus returns to its button', async () => {
+      await groups.button('Edit group').click();
       await groups.field('Name').fill('Winter joiners');
       await groups.button('Save').click();
       await expect(groups.heading('Winter joiners')).toBeVisible();
-      await expect(groups.section('Details').getByText('Saved.')).toBeVisible();
-      await expect(groups.button('Edit')).toBeFocused();
+      await expect(groups.main.getByText('Saved.')).toBeVisible();
+      await expect(groups.button('Edit group')).toBeFocused();
     });
 
     await test.step('deleting asks first, and Escape keeps the group', async () => {
@@ -95,7 +95,7 @@ test.describe('making and changing a group', () => {
     await expect(groups.heading('Empty group')).toBeVisible();
     await controlPeople(request, token, { op: 'removeGroup', id: GROUP_FIXTURES.empty });
 
-    await groups.button('Edit').click();
+    await groups.button('Edit group').click();
     await groups.field('Name').fill('Too late');
     await groups.button('Save').click();
     await expect(groups.heading('This group no longer exists')).toBeVisible();
@@ -131,7 +131,7 @@ test.describe('making and changing a group', () => {
     const groups = new GroupsPage(page);
     const token = await signInAs('it-admin');
     await groups.openGroup(GROUP_FIXTURES.empty);
-    await groups.button('Edit').click();
+    await groups.button('Edit group').click();
     await controlPeople(request, token, {
       op: 'editGroup',
       id: GROUP_FIXTURES.empty,
@@ -142,7 +142,7 @@ test.describe('making and changing a group', () => {
     await expect(groups.main.getByText(/Your identity provider keeps this group/)).toBeVisible();
     await expect(groups.alert).toContainText('A sync keeps this group now');
     await expect(groups.heading('Empty group')).toBeVisible();
-    await expect(groups.button('Edit')).toHaveCount(0);
+    await expect(groups.button('Edit group')).toHaveCount(0);
     await expect(groups.button('Delete group')).toHaveCount(0);
   });
 
@@ -165,7 +165,7 @@ test.describe('making and changing a group', () => {
 
     await test.step('a change that got no answer does not claim it failed', async () => {
       await groups.openGroup(GROUP_FIXTURES.empty);
-      await groups.button('Edit').click();
+      await groups.button('Edit group').click();
       await groups.field('Name').fill('Quiet group');
       await controlPeople(request, token, { op: 'fail', mode: 'down' });
       await groups.button('Save').click();
@@ -183,11 +183,13 @@ test.describe('making and changing a group', () => {
     await signInAs('it-admin');
     await groups.openGroup(GROUP_FIXTURES.byHand);
     await expectTouchTarget(groups.link('Groups'), 'back to groups');
-    await expectTouchTarget(groups.button('Edit'), 'edit');
-    await expectTouchTarget(groups.picker, 'the people picker');
-    await expectTouchTarget(groups.button('Add to group'), 'add to group');
-    await expectTouchTarget(groups.member('Grace Mbeki'), 'a member');
+    await expectTouchTarget(groups.button('Edit group'), 'edit');
+    await expectTouchTarget(groups.button('Add people'), 'add people');
+    await expectTouchTarget(groups.memberResults.getByRole('listitem').first(), 'a member');
     await expectTouchTarget(groups.button('Remove Grace Mbeki'), 'remove');
     await expectTouchTarget(groups.button('Delete group'), 'delete group');
+    await groups.openAdd();
+    await expectTouchTarget(groups.picker, 'the people picker');
+    await expectTouchTarget(groups.addButton, 'add to group');
   });
 });

@@ -142,7 +142,7 @@ test.describe('My courses', () => {
   test('a signed-out visitor sees the sign-in page, not the list', async ({ page }) => {
     const learner = new LearnerPage(page);
     await learner.open();
-    await expect(learner.heading('Sign in to keep learning')).toBeVisible();
+    await expect(learner.heading('Welcome back')).toBeVisible();
     await expect(learner.courseList).toHaveCount(0);
   });
 });

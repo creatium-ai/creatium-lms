@@ -1,7 +1,6 @@
 import { AUDIT_LIMITS } from '@open-lms/contracts';
 
-export const TITLE = 'Every change,';
-export const TITLE_STRESS = 'newest first';
+export const TITLE = 'Audit log';
 export const INTRO = 'Who changed what, and when. Records cannot be changed or deleted.';
 export const CAPTION = 'Audit records';
 

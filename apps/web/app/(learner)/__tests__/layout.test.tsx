@@ -55,7 +55,7 @@ it('gives a signed-out learner the sign-in page, and comes back to the page they
   await act(async () => {
     renderInTheme(page);
   });
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign in to keep learning');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back');
   expect(screen.queryByText('A course')).toBeNull();
   for (const name of ['Continue', 'Google']) {
     const { form } = screen.getByRole<HTMLButtonElement>('button', { name });

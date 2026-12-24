@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aReportCourse, aSummary, aTeam, TEAM_ID } from '../../../../../../test/progress';
 import { renderInTheme } from '../../../../../../test/render';
 import { AnalyticsScreen } from '../AnalyticsScreen';
-import type { AnalyticsView, CoursesView } from '../load';
+import type { AnalyticsView, CoursesView, TeamsView } from '../load';
 
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({
@@ -12,7 +12,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/analytics',
 }));
 
-const STATE = { days: '30', team: null, q: null, after: null } as const;
+const STATE = { days: '30', team: null, show: null, q: null, after: null } as const;
 const DOWN = { kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } } as const;
 const rows = (changes: Partial<Extract<CoursesView, { kind: 'rows' }>> = {}): CoursesView => ({
   kind: 'rows',
@@ -22,10 +22,18 @@ const rows = (changes: Partial<Extract<CoursesView, { kind: 'rows' }>> = {}): Co
   recovered: false,
   ...changes,
 });
+const teams = (changes: Partial<Extract<TeamsView, { kind: 'rows' }>> = {}): TeamsView => ({
+  kind: 'rows',
+  state: STATE,
+  rows: [aTeam()],
+  next: null,
+  recovered: false,
+  ...changes,
+});
 const view = (changes: Partial<AnalyticsView> = {}): AnalyticsView => ({
   state: STATE,
   figures: { kind: 'figures', summary: aSummary() },
-  teams: { kind: 'rows', rows: [aTeam()], more: false },
+  teams: teams(),
   courses: rows(),
   teamGone: false,
   ...changes,
@@ -62,29 +70,38 @@ describe('the analytics page', () => {
     );
   });
 
-  it('asks for another period, and keeps the search', async () => {
-    const state = { ...STATE, q: 'price' };
+  it('asks for another period, and keeps the team', async () => {
+    const state = { ...STATE, team: TEAM_ID };
     show({ state, courses: rows({ state }) });
     await userEvent.click(screen.getByRole('tab', { name: '7 days' }));
-    expect(router.push).toHaveBeenCalledWith('/admin/analytics?days=7&q=price', { scroll: false });
+    expect(router.push).toHaveBeenCalledWith(`/admin/analytics?days=7&team=${TEAM_ID}`, {
+      scroll: false,
+    });
   });
 
-  it('offers a search and pages only when there is more than one page', async () => {
+  it('says what a figure counts to a screen reader, and on the card when pointed at', async () => {
     show();
-    expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
-    cleanup();
+    const card = screen.getByText('Completion rate').closest('div');
+    expect(card?.textContent).toContain('60 of 122 enrollments');
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    await userEvent.hover(screen.getByText('Completion rate'));
+    expect((await screen.findByRole('tooltip')).textContent).toBe('60 of 122 enrollments');
+  });
+
+  it('leads to the whole list only when there is more than it shows', () => {
     show({ courses: rows({ next: 'more' }) });
-    expect(screen.getByRole('searchbox')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(router.push).toHaveBeenCalledWith('/admin/analytics?after=more', { scroll: false });
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'See all: By team' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'See all: By course' }).getAttribute('href')).toBe(
+      '/admin/analytics?show=courses',
+    );
   });
 
   it('shows a manager of some teams their figures and no courses', () => {
     const summary = aSummary({ covers: { units: [TEAM_ID] } });
     show({ figures: { kind: 'figures', summary }, courses: null });
     expect(screen.getByText(/in the teams you manage/)).toBeTruthy();
-    expect(screen.queryByText('Completion by course')).toBeNull();
+    expect(screen.queryByText('By course')).toBeNull();
   });
 });
 
@@ -119,9 +136,9 @@ describe('the teams on the analytics page', () => {
   });
 
   it('offers no filter where there are no teams', () => {
-    show({ teams: { kind: 'rows', rows: [], more: false } });
+    show({ teams: teams({ rows: [] }) });
     expect(screen.queryByRole('button', { name: /^Team/ })).toBeNull();
-    expect(screen.queryByText('Completion by team')).toBeNull();
+    expect(screen.queryByText('By team')).toBeNull();
   });
 
   it('says that the team in the address is gone, or that the file could not be made', () => {
@@ -150,15 +167,6 @@ describe('the analytics page with something missing', () => {
     expect(screen.getByText('No courses yet')).toBeTruthy();
   });
 
-  it('says a search found nothing, and clears only the search', () => {
-    const state = { ...STATE, days: '90', q: 'zzz' } as const;
-    show({ state, courses: rows({ state, rows: [] }) });
-    expect(screen.getByText('No courses match')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Clear search' }).getAttribute('href')).toBe(
-      '/admin/analytics?days=90',
-    );
-  });
-
   it('keeps one part when the other could not be read', () => {
     show({ figures: DOWN });
     expect(screen.getByRole('alert').textContent).toContain('We could not reach the server');
@@ -175,7 +183,7 @@ describe('the analytics page with something missing', () => {
   });
 
   it('says it once when neither could be read', () => {
-    show({ figures: DOWN, teams: DOWN, courses: { ...DOWN, state: STATE } });
+    show({ figures: DOWN, teams: { ...DOWN, state: STATE }, courses: { ...DOWN, state: STATE } });
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByRole('tablist', { name: 'Period' })).toBeNull();
     expect(screen.getByRole('tablist', { name: 'Analytics sections' })).toBeTruthy();

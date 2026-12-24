@@ -1,3 +1,4 @@
+import type { MakerSkin } from './skin';
 import type { MakerAdditiveTokens, MakerTokens } from './tokens';
 
 // Semantic token groups components read from `theme.maker`.
@@ -45,6 +46,8 @@ export type MakerThemeTokens = Omit<Pick<MakerTokens, SemanticGroup>, 'gradients
   readonly lozenge: MakerAdditiveTokens['lozenge'];
   readonly scale: Pick<MakerTokens, ScaleGroup>;
   readonly additive: MakerAdditiveTokens;
+  /** An app's own look for the components; none draws them as they are. */
+  readonly skin?: MakerSkin;
 };
 
 function pick<K extends keyof MakerTokens>(

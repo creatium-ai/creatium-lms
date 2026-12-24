@@ -59,13 +59,17 @@ function teal(color: Hsl, path: string, palette: Palette): string {
   return along(ACTION.test(path) ? palette.action : palette.heading, color.l, TEAL);
 }
 
+const WORDS = 4.5;
+
+/** The darkest pale gold that words sit on, such as the circle with a person's initials. */
+const TINT = 0.84;
+const tintOf = ({ line }: Palette): string => toHex({ ...toHsl(line), l: TINT });
+
 function gold(color: Hsl, palette: Palette): string {
   const own = along(palette.accent, color.l, Math.min(GOLD, color.l));
-  // Below this Maker's golds are words, so they must read on the page.
-  return color.l < 0.4 ? palette.accent : own;
+  // Below this Maker's golds are words, so they must read on the page and on a pale gold tint.
+  return color.l < 0.4 ? readable(palette.accent, tintOf(palette), WORDS + 0.1) : own;
 }
-
-const WORDS = 4.5;
 
 /** As light as teal is not as easy to read as teal: a yellow of the same lightness is far paler. */
 function asReadable(own: string, hex: string, page: string): string {

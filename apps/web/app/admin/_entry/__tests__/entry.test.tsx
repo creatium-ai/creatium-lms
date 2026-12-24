@@ -55,14 +55,14 @@ describe("an install's own words", () => {
     });
     expect(page()).toContain('Welcome to <b>North</b>');
     expect(page()).toContain('Training for our stores');
-    expect(page()).not.toMatch(/learning that sticks|keep learning|in one place/);
+    expect(page()).not.toMatch(/Welcome back|keep learning|in one place/);
   });
 
   it('can be only one of the two', async () => {
     vi.stubEnv('LMS_SIGN_IN_TITLE', '  ');
     vi.stubEnv('LMS_SIGN_IN_TEXT', 'Training for our stores');
     await openSignIn(known);
-    expect(page()).toContain('learning that sticks');
+    expect(page()).toContain('Welcome back');
     expect(page()).toContain('Training for our stores');
   });
 });

@@ -2,6 +2,7 @@ import type { CSSObject as KeyframePose } from '@emotion/react';
 import { keyframes, styled } from '@mui/material/styles';
 import type { CSSObject, Theme } from '@mui/material/styles';
 import { focusRing } from '../../internal';
+import { skin } from '../../internal/skin';
 
 /** Enter and exit animation from a hidden pose; exit plays while `data-state="closing"`. */
 export function overlayMotion(theme: Theme, hidden: KeyframePose): CSSObject {
@@ -28,12 +29,15 @@ export const OverlayRoot = styled('div')(({ theme }) => ({
 }));
 
 /** v14 `.scrim` / `dialog::backdrop`: dims the page; clicking it asks to close. */
-export const Scrim = styled('div')(({ theme }) => ({
-  position: 'absolute',
-  inset: 0,
-  background: theme.maker.surface.scrim,
-  ...overlayMotion(theme, { opacity: 0 }),
-}));
+export const Scrim = styled('div')(
+  ({ theme }) => ({
+    position: 'absolute',
+    inset: 0,
+    background: theme.maker.surface.scrim,
+    ...overlayMotion(theme, { opacity: 0 }),
+  }),
+  skin('scrim'),
+);
 
 /** Panel surface: v14 paper-50 fill and overlay shadow. */
 export function panelSurface(theme: Theme): CSSObject {
@@ -79,11 +83,14 @@ export const OverlayEyebrow = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-export const OverlayTitle = styled('h2')(({ theme }) => ({
-  ...theme.typography.sectionTitle,
-  margin: 0,
-  overflowWrap: 'anywhere',
-}));
+export const OverlayTitle = styled('h2')(
+  ({ theme }) => ({
+    ...theme.typography.sectionTitle,
+    margin: 0,
+    overflowWrap: 'anywhere',
+  }),
+  skin('overlayTitle'),
+);
 
 export const OverlayDescription = styled('p')(({ theme }) => ({
   ...theme.typography.bodySm,

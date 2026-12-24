@@ -18,6 +18,15 @@ export const Stack = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
+/** Two short fields beside each other, or under each other where there is no room for both. */
+export const Pair = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
+  alignItems: 'start',
+  gap: theme.maker.space.md,
+  minWidth: 0,
+}));
+
 /** The field and what is said about what was typed in it, read as one. */
 export const FieldGroup = styled('div')(({ theme }) => ({
   display: 'grid',

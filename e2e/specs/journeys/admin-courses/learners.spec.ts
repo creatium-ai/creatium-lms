@@ -6,7 +6,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 
-const FIRST_PAGE_CHOSEN = /^Enrol \d+ people$/;
+const FIRST_PAGE_CHOSEN = /^Enroll \d+ people$/;
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -72,7 +72,7 @@ test('an admin removes a learner and enrols them again, with their progress kept
   await expectSound(page);
   await courses.confirm('Remove').click();
   await expect(courses.main.getByText(/Grace Mbeki was removed/)).toBeVisible();
-  await courses.learners.getByRole('button', { name: 'Enrol again: Grace Mbeki' }).click();
+  await courses.learners.getByRole('button', { name: 'Enroll again: Grace Mbeki' }).click();
   await expect(courses.main.getByText(/Grace Mbeki is enrolled again/)).toBeVisible();
   await expect(courses.learners).toContainText('34% done');
 });

@@ -2,33 +2,18 @@
 
 import { styled } from '@mui/material/styles';
 
-const ONE_COLUMN = 'minmax(0, 1fr)';
-
-/** The colors and logo beside the picture, or one under the other where there is no room. */
-export const Columns = styled('div')(({ theme }) => ({
+/** Two cards across, or one under the other where there is no room. */
+export const Cards = styled('div')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: 40,
-  alignItems: 'start',
-  [theme.breakpoints.down('lg')]: { gridTemplateColumns: ONE_COLUMN, gap: 28 },
+  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+  gap: theme.maker.space.lg,
+  minWidth: 0,
+  [theme.breakpoints.down('md')]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }));
 
-export const Fields = styled('div')({ display: 'grid', gap: 28, minWidth: 0 });
+export const Fields = styled('div')({ display: 'grid', gap: 20, minWidth: 0 });
 
-export const Pair = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: '1fr 1fr',
-  gap: 16,
-  [theme.breakpoints.down('sm')]: { gridTemplateColumns: ONE_COLUMN },
-}));
-
-export const Field = styled('div')({ display: 'grid', gap: 8, minWidth: 0 });
-
-export const Label = styled('span')(({ theme }) => ({
-  ...theme.typography.label,
-  color: theme.maker.text.primary,
-}));
-
+/** Also on the AI coach page, beside the picture chosen there. */
 export const Small = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
@@ -62,29 +47,32 @@ export const Swatch = styled('button')(({ theme }) => {
   };
 });
 
-export const Drop = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
+/** A picture and its buttons. A file can be dropped anywhere on it. */
+export const PictureDrop = styled('div')(({ theme }) => ({
+  display: 'grid',
   gap: 14,
   minWidth: 0,
-  padding: 14,
-  border: `1.5px dashed ${theme.maker.border.bold}`,
   borderRadius: theme.maker.corner.controlLg,
-  '&[data-over="true"]': { background: theme.maker.input.color.dragoverFill },
+  '&[data-over="true"]': {
+    outline: `2px dashed ${theme.maker.border.focused}`,
+    outlineOffset: 6,
+    background: theme.maker.input.color.dragoverFill,
+  },
 }));
 
-/** On the menu's own color, as people will see the logo. */
+/** On the menu's own color, as people will see the logo. Empty, it only holds the place of one. */
 export const LogoPlate = styled('span')(({ theme }) => ({
   display: 'grid',
-  flex: 'none',
   placeItems: 'center',
-  width: 88,
-  height: 52,
-  padding: 8,
+  aspectRatio: '16 / 6',
+  padding: 20,
   background: theme.maker.rail.bg,
-  borderRadius: theme.maker.corner.controlSm,
-  '& img': { maxWidth: '100%', maxHeight: 36, objectFit: 'contain' },
+  borderRadius: 16,
+  '&[data-empty="true"]': {
+    background: 'none',
+    border: `1.5px dashed ${theme.maker.border.bold}`,
+  },
+  '& img': { maxWidth: '70%', maxHeight: 72, objectFit: 'contain' },
 }));
 
 export const Row = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 8 });
@@ -92,8 +80,8 @@ export const Row = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 8 });
 export const Picture = styled('img')(({ theme }) => ({
   display: 'block',
   width: '100%',
-  aspectRatio: '16 / 9',
+  aspectRatio: '16 / 6',
   objectFit: 'cover',
-  borderRadius: theme.maker.corner.controlSm,
+  borderRadius: 16,
   background: theme.maker.surface.inset,
 }));

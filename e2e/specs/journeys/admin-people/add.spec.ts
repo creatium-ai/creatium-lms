@@ -65,16 +65,19 @@ test.describe('adding a person', () => {
       await people.field('Email').press('Enter');
       await expect(people.heading(NAME)).toBeVisible();
       await expect(people.main.getByText(/Added. No invite has been sent yet/)).toBeVisible();
-      await expect(people.section('Details').getByText(EMAIL)).toBeVisible();
-      await expect(people.section('Details').getByText('Has not signed in yet.')).toBeVisible();
+      await expect(people.main.getByText(EMAIL)).toBeVisible();
+      await expect(
+        people.section('Status').getByText('Added. Has not signed in yet.'),
+      ).toBeVisible();
       await expect(page).toHaveURL(/\/admin\/people\/[0-9a-f-]{36}$/);
       await expectSound(people, page);
     });
 
     await test.step('the "added" note is shown once, not again after a change and a reload', async () => {
+      await people.openRoles();
       await people.role('Creator').click();
       await people.dialogButton('Give role').click();
-      await expect(people.main.getByText(`${NAME} now has the Creator role.`)).toBeVisible();
+      await expect(people.rolesDialog.getByText(`${NAME} now has the Creator role.`)).toBeVisible();
       await expect(page).not.toHaveURL(/added=1/);
       await page.reload();
       await expect(people.heading(NAME)).toBeVisible();

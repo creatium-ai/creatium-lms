@@ -36,7 +36,7 @@ export function ToolsScreen(props: ToolsScreenProps): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        tabs={<SettingsTabs current={entry.key} />}
         title={entry.label}
         description={entry.summary}
       />

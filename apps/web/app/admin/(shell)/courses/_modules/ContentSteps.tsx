@@ -3,9 +3,10 @@
 import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, RefObject } from 'react';
-import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
+import { ActionLink } from '../../../_ui/parts';
 import { coursePath, editPath, publishPath } from '../_course/model';
-import { NEW_COPY, STEP_NAME } from '../_new/new-copy';
+import { NEW_COPY } from '../_new/new-copy';
+import { ContentHead } from '../_new/ContentHead';
 import { Steps } from '../_new/StepTrail';
 import { CONTENT_COPY as C } from './content-copy';
 import type { ContentState } from './useContent';
@@ -31,11 +32,7 @@ export function DraftSteps({
   return (
     <>
       <Steps current="content" onGo={(step) => step !== 'content' && void go(path[step])} />
-      <VisuallyHidden>
-        <h1 ref={at} tabIndex={-1}>
-          {STEP_NAME.content}
-        </h1>
-      </VisuallyHidden>
+      <ContentHead title={course.title} at={at} />
     </>
   );
 }

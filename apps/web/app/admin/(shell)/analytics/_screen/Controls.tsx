@@ -17,11 +17,20 @@ export interface ControlsProps {
   go: ListNavigation<AnalyticsState>['go'];
 }
 
-function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JSX.Element {
+/** Which team is counted. A search among the teams was for another place, so it is dropped. */
+export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JSX.Element {
   const loadPage = useTeamPages();
   const choose = (value: string): void => {
     const chosen = value === EVERY_TEAM ? null : value;
-    go((asked) => ({ ...asked, team: chosen, after: null }), 'push');
+    go(
+      (asked) => ({
+        ...asked,
+        team: chosen,
+        after: null,
+        q: asked.show === 'teams' ? null : asked.q,
+      }),
+      'push',
+    );
   };
   return (
     <S.TeamField>
@@ -57,15 +66,16 @@ function ExportForm({ days, team }: Pick<AnalyticsState, 'days' | 'team'>): JSX.
 export function Controls({ state, team, teams, go }: ControlsProps): JSX.Element {
   return (
     <S.Controls>
+      <div data-part="period">
+        <SegmentedTabs
+          aria-label={C.PERIOD}
+          activation="manual"
+          items={C.PERIODS}
+          value={state.days}
+          onChange={(value) => go((asked) => ({ ...asked, days: periodOf(value) }), 'push')}
+        />
+      </div>
       {teams ? <TeamFilter team={team} go={go} /> : null}
-      <SegmentedTabs
-        aria-label={C.PERIOD}
-        variant="segmented"
-        activation="manual"
-        items={C.PERIODS}
-        value={state.days}
-        onChange={(value) => go((asked) => ({ ...asked, days: periodOf(value) }), 'push')}
-      />
       <ExportForm days={state.days} team={state.team} />
     </S.Controls>
   );

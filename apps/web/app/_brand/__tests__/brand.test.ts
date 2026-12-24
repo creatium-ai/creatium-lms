@@ -78,6 +78,7 @@ describe('a look', () => {
       [scale.teal['700'], surface.page],
       [scale.teal['800'], surface.page],
       [scale.ink['700'], surface.page],
+      [scale.gold['800'], scale.gold['100']],
       [additive.card.iconTile.ink, surface.page],
       [additive.shell.onRail, rail.bg],
       [additive.shell.onRail, additive.shell.rail.barTop],

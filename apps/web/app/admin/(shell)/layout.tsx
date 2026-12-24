@@ -3,14 +3,14 @@ import type { ReactNode } from 'react';
 import { loadBrand } from '../../_api/brand';
 import { loadMe } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
-import { BrandTheme } from '../../_brand/BrandTheme';
-import { stateScreen } from '../_entry/state-screen';
+import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
 import { decideShell } from '../_guard/decide';
 import { openSetupFirst } from '../_guard/open-setup';
 import { readPreferences } from '../_guard/preferences';
 import { shellData } from '../_guard/shell-data';
 import { decideTwoStep, twoStepSignInPath } from '../_guard/two-step';
+import { AdminTheme } from '../_look/AdminTheme';
 import { AdminShell } from '../_ui/AdminShell';
 import { ADMIN_TITLE } from '../_ui/brand';
 import { TwoStepNotice } from '../_ui/TwoStepNotice';
@@ -40,14 +40,14 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
   const data = shellData(decision.me, { ...preferences, signOutPath: SIGN_OUT_PATH });
   const { look, logo } = await loadBrand();
   return (
-    <BrandTheme look={look}>
+    <AdminTheme look={look}>
       <OrganizationIcon logo={logo} />
-      <AdminShell data={data} logo={logo}>
+      <AdminShell data={data} logo={logo} brand={entryBrand()}>
         {twoStep === 'notice' ? (
           <TwoStepNotice signInPath={SIGN_IN_PATH} account={decision.me.adminNeedsCode} />
         ) : null}
         {children}
       </AdminShell>
-    </BrandTheme>
+    </AdminTheme>
   );
 }

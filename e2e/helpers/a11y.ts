@@ -28,8 +28,10 @@ const stuckBars = (page: Page): Promise<Edges[]> =>
   page.evaluate(() =>
     [...document.querySelectorAll('header, main div')]
       .filter((bar) => getComputedStyle(bar).position === 'sticky')
-      .map((bar) => {
-        const { top, bottom } = bar.getBoundingClientRect();
+      // Under a bar that fades in, it is the buttons on it that cover a control.
+      .flatMap((bar) => [bar, ...bar.children])
+      .map((part) => {
+        const { top, bottom } = part.getBoundingClientRect();
         return { top, bottom };
       }),
   );

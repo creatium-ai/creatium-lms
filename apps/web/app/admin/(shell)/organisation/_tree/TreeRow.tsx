@@ -10,9 +10,10 @@ import {
 } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { peopleNumber, ROW_COPY, rowWords } from '../_copy/org-tree';
+import { defaultPictureOf } from '../../courses/_cover/picture';
+import { insideCount, peopleNumber, ROW_COPY, rowWords } from '../_copy/org-tree';
 import type { GroupRow, UnitRow } from './rows';
-import { Chevron, RowBox, RowCount, RowName } from './styles';
+import { Chevron, Picture, RowBox, RowCount, RowName } from './card-styles';
 
 interface RowProps {
   /** Whether this row holds the tree's one tab stop. */
@@ -34,7 +35,6 @@ export function UnitTreeRow(props: UnitTreeRowProps): JSX.Element {
   return (
     <RowBox
       role="treeitem"
-      level={row.level}
       data-row={row.key}
       aria-level={row.level}
       aria-posinset={row.posinset}
@@ -57,12 +57,14 @@ export function UnitTreeRow(props: UnitTreeRowProps): JSX.Element {
         {row.expanded === true ? <ChevronDownIcon /> : null}
         {row.expanded === false ? <ChevronRightIcon /> : null}
       </Chevron>
+      {row.expanded === true ? null : <Picture src={defaultPictureOf(unit.name)} alt="" />}
       <RowName>{unit.name}</RowName>
       {/* The row's name is what it shows, with words around it, so asking for it by voice works. */}
       <RowCount>
         <VisuallyHidden>{words.kind}</VisuallyHidden>
         {peopleNumber(unit.memberCount)}
-        <VisuallyHidden>{words.people}</VisuallyHidden>
+        {words.people}
+        {unit.childCount > 0 ? <span aria-hidden>{insideCount(unit)}</span> : null}
       </RowCount>
     </RowBox>
   );
@@ -79,7 +81,6 @@ export function GroupTreeRow({
   return (
     <RowBox
       role="treeitem"
-      level={row.level}
       data-row={row.key}
       aria-level={row.level}
       aria-selected={false}

@@ -15,6 +15,8 @@ import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
 import { DrawerAccount } from './DrawerAccount';
+import type { EntryBrand } from '../_entry/BrandName';
+import { CornerBrand } from './CornerBrand';
 import logoMark from './logo-mark.svg';
 import { ShellLink } from './parts';
 import { ShellMenuProvider } from './shell-menu';
@@ -30,6 +32,10 @@ import makerGround from './maker-ground.webp';
 
 /** A logo of any shape, inside the mark's tile. */
 const OWN_LOGO = { width: 32, height: 32, objectFit: 'contain' } as const;
+/** The places a phone keeps along its bottom edge; the rest are behind "More". */
+const PHONE_TABS = { keys: ['overview', 'courses', 'people'], more: 'More' };
+/** Making a course fills the screen: its steps have their own way back and out. */
+const FULL_SCREEN = /^\/admin\/courses\/(new|[^/]+\/(content|publish))$/;
 const MENU_LABELS = { openMenu: 'Open menu', closeMenu: 'Close menu' };
 
 // One group needs no heading: it would only repeat the menu's own name.
@@ -103,13 +109,21 @@ export interface AdminShellProps {
   data: ShellData;
   /** The organisation's own logo; null shows the standard mark. */
   logo?: string | null;
+  /** The install's name or logo, for a page that has no menu. */
+  brand?: EntryBrand | null;
   children: ReactNode;
 }
 
 /** The admin frame: the rail, the signed-in person at its foot, and the page. */
-export function AdminShell({ data, logo = null, children }: AdminShellProps): JSX.Element {
+export function AdminShell({
+  data,
+  logo = null,
+  brand = null,
+  children,
+}: AdminShellProps): JSX.Element {
   const pathname = usePathname();
   const navMode = useNavMode(data.initialLayout);
+  const isFullScreen = FULL_SCREEN.test(pathname);
   const { person, signOutPath } = data;
   const entries = data.groups.flatMap((group) => [...group.entries]);
   const activeKey = activeKeyFor(pathname, entries);
@@ -125,11 +139,14 @@ export function AdminShell({ data, logo = null, children }: AdminShellProps): JS
       accountPlacement="rail"
       drawerAccount={<DrawerAccount person={person} signOutPath={signOutPath} />}
       navMode={navMode}
+      phoneTabs={PHONE_TABS}
+      chrome={isFullScreen ? 'none' : 'all'}
       mainId={MAIN_ID}
       ground={makerGround.src}
       labels={{ nav: 'Admin', ...MENU_LABELS }}
     >
       <ShellEffects pathname={pathname} />
+      {isFullScreen && brand ? <CornerBrand logo={logo} brand={brand} /> : null}
       <ShellMenuProvider groups={data.groups}>{children}</ShellMenuProvider>
     </AppShell>
   );

@@ -40,9 +40,7 @@ const VIEW: ListView = {
   recovered: false,
 };
 const show = (teamsOnly: boolean) =>
-  renderInTheme(
-    <PeopleScreen title="Your people" view={VIEW} invite={null} teamsOnly={teamsOnly} />,
-  );
+  renderInTheme(<PeopleScreen title="People" view={VIEW} invite={null} teamsOnly={teamsOnly} />);
 
 afterEach(cleanup);
 
@@ -55,8 +53,8 @@ describe('the people list of a person who manages only teams', () => {
 
   it('lists the people, each a link to their page', () => {
     show(true);
-    const table = within(screen.getByRole('table', { name: 'People' }));
-    expect(table.getByRole('link', { name: 'Asha Rao' })).toBeTruthy();
+    const list = within(screen.getByRole('list', { name: 'People' }));
+    expect(list.getByRole('link', { name: 'Asha Rao' })).toBeTruthy();
   });
 
   it('offers no way to groups, which are closed to them', () => {

@@ -30,7 +30,7 @@ test.describe('what the list says about each person', () => {
         expect(text).toContain('Creator');
         expect(text).toContain('Facilities, Finance, Sales and 2 more');
         expect(text).toContain('12 of 12');
-        expect(text).toMatch(/Yesterday/);
+        expect(text).toMatch(/active yesterday/);
       });
     });
 
@@ -58,7 +58,7 @@ test.describe('what the list says about each person', () => {
       await atEverySize(page, async () => {
         const text = await seen(people.row(NAMES.noTeam));
         expect(text).toContain('5 of 6');
-        expect(text).toMatch(/Today/);
+        expect(text).toMatch(/active today/);
         expect(text).not.toContain('Sales');
       });
     });
@@ -67,9 +67,8 @@ test.describe('what the list says about each person', () => {
       await people.openList('?q=wolfe');
       await atEverySize(page, async () => {
         const row = people.row(NAMES.longest);
-        await expect(row.getByText('Not started').filter({ visible: true })).toBeVisible();
-        await expect(row.getByText('0 of 4').filter({ visible: true })).toBeVisible();
-        const name = await row.getByText(NAMES.longest).filter({ visible: true }).boundingBox();
+        await expect(row.getByText('0 of 4 courses done, not started')).toBeVisible();
+        const name = await row.getByText(NAMES.longest).boundingBox();
         expect(name?.width, 'the name is not squeezed by the team').toBeGreaterThan(90);
       });
     });
@@ -94,9 +93,7 @@ test.describe('what the list says about each person', () => {
     await people.openList();
     const mine = people.row(/Amara|Bilal|Chidi/).first();
     expect(await seen(mine)).toMatch(/Engineering|Platform|Site reliability|Web/);
-    await expect(people.results.getByText(/^\d+ of \d+/).filter({ visible: true })).not.toHaveCount(
-      0,
-    );
+    await expect(people.results.getByText(/^\d+ of \d+/)).not.toHaveCount(0);
     await expectNoA11yViolations(page);
   });
 });

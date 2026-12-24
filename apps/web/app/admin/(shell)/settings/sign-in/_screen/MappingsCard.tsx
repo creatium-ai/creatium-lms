@@ -38,34 +38,31 @@ export function MappingsCard({ view }: { view: MappingsView }): JSX.Element {
   const { rows, roles } = view;
   const removing = asked?.kind === 'remove';
   return (
-    <SectionCard
-      title={C.TITLE}
-      description={C.LEAD}
-      actions={
-        rows.kind === 'list' ? (
-          <AddButton label={C.ADD.open} onClick={() => ask({ kind: 'add' })} />
-        ) : null
-      }
-    >
-      <S.Stack>
-        <ChangeNotice changes={changes} shown={rows} />
-        <Body view={view} busy={changes.pending} onAsk={ask} />
-      </S.Stack>
-      {/* A new form each time, so nothing typed before is left in it. */}
-      <MappingFormDialog
-        key={times}
-        open={open && !removing}
-        row={asked?.kind === 'change' ? asked.row : null}
-        roles={roles}
-        changes={changes}
-        onClose={close}
-      />
-      <RemoveMapping
-        open={open && removing}
-        row={removing ? asked.row : null}
-        changes={changes}
-        onClose={close}
-      />
-    </SectionCard>
+    <S.Half>
+      <SectionCard title={C.TITLE} description={C.LEAD}>
+        <S.Tall>
+          <ChangeNotice changes={changes} shown={rows} />
+          <Body view={view} busy={changes.pending} onAsk={ask} />
+          {rows.kind === 'list' ? (
+            <AddButton wide label={C.ADD.open} onClick={() => ask({ kind: 'add' })} />
+          ) : null}
+        </S.Tall>
+        {/* A new form each time, so nothing typed before is left in it. */}
+        <MappingFormDialog
+          key={times}
+          open={open && !removing}
+          row={asked?.kind === 'change' ? asked.row : null}
+          roles={roles}
+          changes={changes}
+          onClose={close}
+        />
+        <RemoveMapping
+          open={open && removing}
+          row={removing ? asked.row : null}
+          changes={changes}
+          onClose={close}
+        />
+      </SectionCard>
+    </S.Half>
   );
 }

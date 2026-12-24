@@ -3,7 +3,7 @@
 import MuiCard from '@mui/material/Card';
 import { styled } from '@mui/material/styles';
 import NextLink from 'next/link';
-import type { ComponentProps, JSX } from 'react';
+import type { ComponentProps, JSX, ReactNode } from 'react';
 
 /**
  * A link inside the admin area. It is not fetched ahead of a click: every fetch of an admin
@@ -22,6 +22,11 @@ export const PageStack = styled('div')(({ theme }) => ({
 
 /** Maker's card, as the theme draws it. */
 export const Card = styled(MuiCard)({ minWidth: 0 });
+
+/** A page's description that a phone shows too: numbers, whose they are, or what is not saved. */
+export const Fact = ({ children }: { children: ReactNode }): JSX.Element => (
+  <span data-fact>{children}</span>
+);
 
 /** Text for screen readers only. */
 export const VisuallyHidden = styled('span')({

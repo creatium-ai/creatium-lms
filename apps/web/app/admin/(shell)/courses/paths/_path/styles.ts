@@ -1,11 +1,11 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
-import { SHORT_SCREEN } from '@open-lms/maker-ui';
-import { Cover as Picture16x10, Empty, Module } from '../../_outline/outline-styles';
+import { Empty } from '../../_outline/outline-styles';
 
 // Steps of the list's own width, as in the modules editor.
 const M = '@container path (min-width: 480px)';
+const BEFORE_M = '@container path (max-width: 479.95px)';
 const L = '@container path (min-width: 560px)';
 const TARGET = 44;
 
@@ -33,50 +33,11 @@ export const CourseList = styled('section')({
 /** What came of a change. An empty message takes no room. */
 export const Messages = styled('div')({ '& > :not(:empty)': { marginBottom: 14 } });
 
-/** SHORT_SCREEN without its "@media", to join to another query: a second "@media" in one list is dropped. */
-const SHORT_QUERY = SHORT_SCREEN.replace(/^@media\s+/, '');
-
-/** Where the details card sits above the courses, or a phone is on its side, a small picture. */
-const compact = (theme: Theme): string => `${theme.breakpoints.down('md')}, ${SHORT_QUERY}`;
-
-export const Cover = styled(Picture16x10)(({ theme }) => ({
-  [compact(theme)]: { display: 'none' },
-}));
-
-export const Head = styled('div')({ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 });
-
-export const Thumb = styled('img')(({ theme }) => ({
-  display: 'none',
-  flex: 'none',
-  width: 64,
-  height: 44,
-  objectFit: 'cover',
-  borderRadius: theme.maker.corner.default,
-  [compact(theme)]: { display: 'block' },
-}));
-
-export const Named = styled('div')({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: '4px 10px',
-  minWidth: 0,
-  '& > h1': { minWidth: 0, maxWidth: '100%', margin: 0 },
+/** What came of what was done with the path. Empty, it takes no room, nor the gap before it. */
+export const Came = styled('div')({
+  display: 'contents',
+  '& > :empty': { position: 'absolute' },
 });
-
-export const What = styled('p')(({ theme }) => ({
-  ...theme.typography.bodySm,
-  margin: 0,
-  color: theme.maker.text.secondary,
-}));
-
-/** The top row and what came of the menu. A long name is cut short, as in the row itself. */
-export const Top = styled('div')({ minWidth: 0 });
-
-/** Why the path was not deleted. Empty, it takes no room. */
-export const Problem = styled('div')(({ theme }) => ({
-  '&:not(:empty)': { marginTop: theme.maker.space.sm },
-}));
 
 /** The three steps of a path that has no courses yet. */
 export const Steps = styled('ol')(({ theme }) => ({
@@ -123,11 +84,6 @@ export const StepText = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { justifyItems: 'stretch' },
 }));
 
-export const ListCard = styled(Module)(({ theme }) => ({
-  paddingBlock: 6,
-  overflow: 'visible',
-  [theme.breakpoints.down('sm')]: { paddingBlock: 6 },
-}));
 export const EmptyCard = styled(Empty)({ paddingBlock: 6 });
 
 /** It takes focus when the row that had it goes, so it has no outline. */
@@ -163,8 +119,8 @@ export const Row = styled('li')(({ theme }) => ({
   alignItems: 'center',
   gap: 12,
   minHeight: 68,
-  padding: '10px 0',
-  '& + &': { borderTop: line(theme) },
+  padding: '11px 0',
+  [BEFORE_M]: { '& + &': { borderTop: line(theme) } },
   '& > :last-child': { marginRight: -8 },
   '&[data-lifted]': {
     zIndex: 2,
@@ -201,14 +157,26 @@ export const Place = styled('span')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }));
 
+/** The pictures hang on one gold line, which says the courses follow each other. */
 export const Picture = styled('span')(({ theme }) => ({
+  position: 'relative',
   display: 'none',
+  '[data-row] + [data-row] > &::before': {
+    content: '""',
+    position: 'absolute',
+    bottom: '100%',
+    left: '50%',
+    width: 1,
+    height: 22,
+    background: theme.maker.scale.gold['300'],
+  },
+  '[data-lifted] > &::before, [data-lifted] + [data-row] > &::before': { display: 'none' },
   '& > img': {
     display: 'block',
-    width: 64,
-    height: 44,
+    width: 112,
+    height: 70,
     objectFit: 'cover',
-    borderRadius: theme.maker.corner.default,
+    borderRadius: 14,
   },
   [M]: { display: 'block' },
 }));

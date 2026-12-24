@@ -1,5 +1,6 @@
 import { styled } from '@mui/material/styles';
 import { focusRing, quick, resetButton } from '../../internal';
+import { skin } from '../../internal/skin';
 
 // Maker `MuiToggleButtonGroup`: card fill, hairline edge, 4px pad. Its corner is the option's 20
 // plus that pad, so one row reads as a pill and options that wrap still sit inside it.
@@ -15,7 +16,7 @@ export const ToggleTrack = styled('div')(({ theme }) => {
     borderRadius: 24,
     background: surface.card,
   };
-});
+}, skin('toggle'));
 
 // Maker `MuiToggleButton`: 16px sides, weight 500, 20 corner; the chosen one is the action fill.
 export const ToggleOptionRoot = styled('button')(({ theme }) => {
@@ -38,4 +39,4 @@ export const ToggleOptionRoot = styled('button')(({ theme }) => {
     // Options sit side by side, so they grow for a finger instead of sharing a wider hit area.
     '@media (pointer: coarse)': { minHeight: 44, minWidth: 44 },
   };
-});
+}, skin('toggleOption'));

@@ -73,7 +73,7 @@ test('an admin gives a path to a person, a group, a team and everyone', async ({
     await courses.dialogButton('Assign').click();
     await expect(paths.given('Grace Mbeki')).toContainText('Person • No due date');
     await assigned.getByRole('button', OPEN).click();
-    await pick('Everyone in the organisation');
+    await pick('Everyone in the organization');
     await courses.dialogButton('Assign').click();
     await expect(paths.given('Everyone')).toBeVisible();
     await expectSound(page);

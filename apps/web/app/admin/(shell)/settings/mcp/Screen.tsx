@@ -16,7 +16,7 @@ export function Screen({ entry, view }: { entry: ShellEntry; view: View }) {
       <PageHeader
         title={entry.label}
         description={entry.summary}
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        tabs={<SettingsTabs current={entry.key} />}
         actions={<Guide />}
       />
       {'settings' in view ? (

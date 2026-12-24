@@ -1,15 +1,16 @@
 'use client';
 
 import type { OrgUnit, UnitRoleHolder, UnitRoleHolderList } from '@open-lms/contracts';
-import { ArrowRightIcon, SectionCard } from '@open-lms/maker-ui';
+import { ArrowRightIcon } from '@open-lms/maker-ui';
 import { useRef, type JSX } from 'react';
+import { RowsCard, Section, SectionHead, SectionTitle } from '../../../_ui/home-styles';
 import { ActionLink } from '../../../_ui/parts';
 import { unitManagersHref } from '../../roles/_state/address';
 import { givenBy, holderRoles, MANAGERS_COPY } from '../_copy/people';
 import type { Answer } from '../_data/answer';
 import { usePages } from '../_data/usePages';
 import { ListEnd } from '../_parts/ListEnd';
-import { Quiet, Stack } from '../_tree/styles';
+import { Quiet } from '../_tree/styles';
 import { PersonRow } from './PersonRow';
 import { People } from './styles';
 
@@ -25,8 +26,12 @@ export function ManagersSection({ unit, first, linked }: ManagersSectionProps): 
   const { items } = holders;
   const list = useRef<HTMLUListElement>(null);
   return (
-    <SectionCard title={MANAGERS_COPY.title} description={MANAGERS_COPY.hint} headingLevel={3}>
-      <Stack>
+    <Section aria-label={MANAGERS_COPY.title}>
+      <SectionHead>
+        <SectionTitle>{MANAGERS_COPY.title}</SectionTitle>
+      </SectionHead>
+      <Quiet>{MANAGERS_COPY.hint}</Quiet>
+      <RowsCard>
         <People ref={list} aria-label={MANAGERS_COPY.list}>
           {items.map((holder) => (
             <PersonRow
@@ -41,13 +46,13 @@ export function ManagersSection({ unit, first, linked }: ManagersSectionProps): 
           <Quiet>{MANAGERS_COPY.empty}</Quiet>
         ) : null}
         <ListEnd pages={holders} moreLabel={MANAGERS_COPY.more} list={list} />
-        <div>
-          <ActionLink href={unitManagersHref(unit.id)}>
-            {MANAGERS_COPY.change}
-            <ArrowRightIcon />
-          </ActionLink>
-        </div>
-      </Stack>
-    </SectionCard>
+      </RowsCard>
+      <div>
+        <ActionLink href={unitManagersHref(unit.id)}>
+          {MANAGERS_COPY.change}
+          <ArrowRightIcon />
+        </ActionLink>
+      </div>
+    </Section>
   );
 }

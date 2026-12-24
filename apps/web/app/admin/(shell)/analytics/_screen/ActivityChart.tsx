@@ -15,7 +15,7 @@ const TIME = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-const PLOT_HEIGHT = 220;
+const PLOT_HEIGHT = 180;
 
 /** A few days named under the chart, evenly apart and ending today; more would crowd it. */
 const LABELS = 4;

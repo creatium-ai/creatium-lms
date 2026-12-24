@@ -1,8 +1,8 @@
 'use client';
 
-import { SectionCard } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useId, type JSX } from 'react';
 import { GROUPS_PATH } from '../groups/_list/list-state';
+import * as L from './layout';
 import type { PersonGroupRow, PersonGroupsView } from './person-groups';
 import * as S from './styles';
 
@@ -17,14 +17,14 @@ function InGroups({ groups, more }: { groups: PersonGroupRow[]; more: boolean })
   }
   return (
     <S.Stack>
-      <S.RoleList aria-label={TITLE}>
+      <S.PlainList aria-label={TITLE}>
         {groups.map(({ id, name, how }) => (
           <S.GroupItem key={id}>
             <S.GroupLink href={`${GROUPS_PATH}/${id}`}>{name}</S.GroupLink>
             <S.Small>{how}</S.Small>
           </S.GroupItem>
         ))}
-      </S.RoleList>
+      </S.PlainList>
       {more ? <S.Small>{MORE}</S.Small> : null}
     </S.Stack>
   );
@@ -32,13 +32,15 @@ function InGroups({ groups, more }: { groups: PersonGroupRow[]; more: boolean })
 
 /** The groups a person is in, each a link to it. People are added and removed on the group. */
 export function GroupsSection({ view }: { view: PersonGroupsView }): JSX.Element {
+  const title = useId();
   return (
-    <SectionCard title={TITLE}>
+    <L.SideBlock aria-labelledby={title}>
+      <L.SideTitle id={title}>{TITLE}</L.SideTitle>
       {view.kind === 'in' ? (
         <InGroups groups={view.groups} more={view.more} />
       ) : (
         <S.Small role="status">{PROBLEM}</S.Small>
       )}
-    </SectionCard>
+    </L.SideBlock>
   );
 }

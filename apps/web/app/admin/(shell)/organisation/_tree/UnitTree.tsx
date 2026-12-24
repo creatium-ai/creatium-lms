@@ -1,9 +1,9 @@
 'use client';
 
-import type { JSX } from 'react';
+import { Fragment, type JSX } from 'react';
 import { TREE_LABEL } from '../_copy/org-tree';
 import { rowsOf, type Row } from './rows';
-import { TreeBox } from './styles';
+import { GroupEnd, TreeBox } from './card-styles';
 import { groupOf, type TreeState } from './tree-state';
 import { useOrgTree } from './TreeProvider';
 import { GroupTreeRow, UnitTreeRow } from './TreeRow';
@@ -42,6 +42,10 @@ function AnyRow({ row, tabStop, run }: AnyRowProps): JSX.Element | null {
   ) : null;
 }
 
+/** Whether the row before this one is deeper: the unit that was open above it ends here. */
+const endsGroup = (rows: readonly Row[], index: number): boolean =>
+  (rows[index - 1]?.level ?? 0) > (rows[index]?.level ?? 0);
+
 /** The organisation as a tree with one tab stop, by the WAI-ARIA tree pattern. */
 export function UnitTree(): JSX.Element {
   const { state, selected } = useOrgTree();
@@ -50,8 +54,11 @@ export function UnitTree(): JSX.Element {
   const { box, run, onKeyDown } = useTreeInput(rows, tabStop);
   return (
     <TreeBox ref={box} role="tree" aria-label={TREE_LABEL} onKeyDown={onKeyDown}>
-      {rows.map((row) => (
-        <AnyRow key={row.key} row={row} tabStop={row.key === tabStop} run={run} />
+      {rows.map((row, index) => (
+        <Fragment key={row.key}>
+          {endsGroup(rows, index) ? <GroupEnd role="presentation" /> : null}
+          <AnyRow row={row} tabStop={row.key === tabStop} run={run} />
+        </Fragment>
       ))}
     </TreeBox>
   );

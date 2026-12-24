@@ -21,6 +21,9 @@ import {
   type LearnerCounts,
 } from './model';
 import { PublishControl, PublishMessage } from './PublishControl';
+import type { ModulesView } from '../_modules/load';
+import { CourseHero } from './CourseHero';
+import { WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
 import { usePublish } from './usePublish';
@@ -87,6 +90,8 @@ export interface CourseHeaderProps {
   hasModules: boolean;
   /** How many learners it has, for a draft. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
+  /** What it is made of, for the facts about it. */
+  content?: ModulesView;
 }
 
 /** What to do next with what the course opens, for as long as something is missing or to replace. */
@@ -101,28 +106,26 @@ function waysOf({ course, state, hasModules }: CourseHeaderProps): Way[] {
   return [...videoInto(course), ...uploadInto(course), ...edit];
 }
 
-/** The way back, and what can be done with the course. Its name is on its details card. */
+/** The way back, then the course and what can be done with it. */
 export function CourseHeader(props: CourseHeaderProps): JSX.Element {
-  const { course, state } = props;
+  const { course, state, content = WHOLE } = props;
   const publishing = usePublish(course.id);
   const { copying, refused } = useCopyLink(course.id);
   const live = state === 'published';
   return (
     <>
-      <S.TopRow>
-        <Trail current={course.title} />
-        <S.HeaderActions>
-          {waysOf(props).map(({ label, href }) => (
-            <ActionLink key={href} href={href}>
-              {label}
-            </ActionLink>
-          ))}
-          {live ? (
-            <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
-          ) : null}
-          <PublishControl id={course.id} state={state} publishing={publishing} />
-        </S.HeaderActions>
-      </S.TopRow>
+      <Trail current={course.title} />
+      <CourseHero course={course} content={content}>
+        {waysOf(props).map(({ label, href }) => (
+          <ActionLink key={href} href={href}>
+            {label}
+          </ActionLink>
+        ))}
+        {live ? (
+          <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
+        ) : null}
+        <PublishControl id={course.id} state={state} publishing={publishing} />
+      </CourseHero>
       <S.Messages>
         <Standing {...props} />
         <PublishMessage outcome={publishing.outcome} />

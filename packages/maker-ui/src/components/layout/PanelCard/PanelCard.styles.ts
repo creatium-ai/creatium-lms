@@ -1,4 +1,5 @@
 import { styled } from '@mui/material/styles';
+import { skin } from '../../internal/skin';
 
 // Maker `PanelCard` outer box: 16px round the card and 24px under it.
 export const PanelOuter = styled('div')(({ theme }) => ({
@@ -23,4 +24,4 @@ export const PanelInner = styled('div')(({ theme }) => {
     borderRadius: card.corner,
     overflow: 'hidden',
   };
-});
+}, skin('panel'));

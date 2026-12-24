@@ -10,7 +10,9 @@ import { UNITS } from '../../../mock-api/org-tree-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 
-const PAGE_SIZE = 8;
+// How many teams and courses the overview shows, and how many a whole list has on a page.
+const PREVIEW_SIZE = 5;
+const PAGE_SIZE = 20;
 // The divisions and teams at the top of the mock organisation.
 const TOP_TEAMS = 7;
 // The filter opens with every team, and typing before that list is in cancels it. Only the list
@@ -18,6 +20,8 @@ const TOP_TEAMS = 7;
 const FIRST_TEAMS_LEFT = /^request failed: \S+\/admin\/analytics\/teams\?q= \(net::ERR_ABORTED\)$/;
 
 test.skip(noMockApi, 'signs in through the mock API');
+
+// The line under the heading is not drawn on a phone, so these tests only ask that it is there.
 
 const figure = (page: Page, label: string) =>
   page.getByRole('region', { name: 'Learning in numbers' }).locator('dl > div', {
@@ -34,7 +38,7 @@ test('an admin reads the figures for a period and opens the learners of a course
   await signInAs('admin');
   await courses.open(REPORT_PATH);
   await expect(figure(page, 'Enrolled')).toContainText('on the 30 days before');
-  await expect(courses.cards).toHaveCount(PAGE_SIZE);
+  await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
 
   await test.step('it fits every size', () =>
     atEverySize(page, async () => {
@@ -52,12 +56,25 @@ test('an admin reads the figures for a period and opens the learners of a course
     await expect(figure(page, 'Active learners')).toContainText('last 30 days');
   });
 
+  await test.step('See all opens every course, for the same period', async () => {
+    const all = courses.main.getByRole('link', { name: 'See all: By course' });
+    if (isMobile) {
+      await expectTouchTarget(all, 'See all');
+    }
+    await all.click();
+    await expect(courses.heading('By course')).toBeVisible();
+    await expect(courses.cards).toHaveCount(PAGE_SIZE);
+    await atEverySize(page, async () => {
+      await expect(courses.search).toBeVisible();
+    });
+  });
+
   await test.step('Next and a search keep the period', async () => {
     await courses.button('Next').click();
-    await expect(page).toHaveURL(/days=90&after=/);
+    await expect(page).toHaveURL(/days=90&show=courses&after=/);
     await courses.search.fill('privacy');
     await expect(courses.cards).toHaveCount(1);
-    await expect(page).toHaveURL(/\?days=90&q=privacy$/);
+    await expect(page).toHaveURL(/\?days=90&show=courses&q=privacy$/);
   });
 
   await test.step('a course opens its learners', async () => {
@@ -78,12 +95,21 @@ test('an admin narrows the page to one team and takes its numbers along', async 
   await signInAs('admin');
   await courses.open(REPORT_PATH);
   const teams = courses.main.getByRole('list', { name: 'Teams' });
-  await expect(teams.getByRole('listitem')).toHaveCount(TOP_TEAMS);
+  await expect(teams.getByRole('listitem')).toHaveCount(PREVIEW_SIZE);
+
+  await test.step('See all lists every team, and finds one by name', async () => {
+    await courses.main.getByRole('link', { name: 'See all: By team' }).click();
+    await expect(teams.getByRole('listitem')).toHaveCount(TOP_TEAMS);
+    await courses.main.getByRole('searchbox', { name: 'Search teams by name' }).fill('sales');
+    await expect(page).toHaveURL(/\?show=teams&q=sales$/);
+    await expect(teams.getByRole('link', { name: 'Sales', exact: true })).toBeVisible();
+    await expectSound(page);
+  });
 
   await test.step('a team opens with the teams under it', async () => {
-    await teams.getByRole('link', { name: 'Sales' }).click();
+    await teams.getByRole('link', { name: 'Sales', exact: true }).click();
     await expect(page).toHaveURL(/\?team=/);
-    await expect(courses.main.getByText('How learning is going in Sales.')).toBeVisible();
+    await expect(courses.main.getByText('How learning is going in Sales.')).toBeAttached();
     await expect(teams.getByRole('link', { name: 'Enterprise' })).toBeVisible();
     await expectSound(page);
   });
@@ -98,7 +124,7 @@ test('an admin narrows the page to one team and takes its numbers along', async 
     await page.getByRole('option', { name: /Site reliability/ }).click();
     await expect(
       courses.main.getByText('How learning is going in Site reliability.'),
-    ).toBeVisible();
+    ).toBeAttached();
     await expect(teams).toHaveCount(0);
   });
 
@@ -120,10 +146,10 @@ test('a manager of one team sees the figures of that team, and no course list', 
   const courses = new CoursesPage(page);
   await signInAs('unit-manager');
   await courses.open(REPORT_PATH);
-  await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
-  await expect(figure(page, 'Completion rate')).toContainText('enrolments');
+  await expect(courses.main.getByText(/in the teams you manage/)).toBeAttached();
+  await expect(figure(page, 'Completion rate')).toContainText('enrollments');
   await expect(courses.main.getByRole('list', { name: 'Teams' })).toContainText('Engineering');
-  await expect(courses.main.getByText('Completion by course')).toHaveCount(0);
+  await expect(courses.main.getByText('By course')).toHaveCount(0);
 
   const saved = page.waitForEvent('download');
   await courses.button('Export').click();

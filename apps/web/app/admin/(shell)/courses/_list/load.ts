@@ -101,7 +101,7 @@ export async function loadList(state: ListState, readsProgress: boolean): Promis
   return readsProgress ? withCounts(view) : view;
 }
 
-const HOME_COURSES = 4;
+const HOME_COURSES = 3;
 
 /** A course on Home, with its numbers when this person may read them and they came. */
 export interface HomeCourse extends CourseCard {

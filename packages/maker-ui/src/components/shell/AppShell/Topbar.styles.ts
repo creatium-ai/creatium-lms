@@ -1,6 +1,7 @@
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
 import { safeSide } from './shellMedia';
+import { skin } from '../../internal/skin';
 
 const PHONE = '&[data-layout="phone"]';
 const ON_PHONE = '[data-layout="phone"] &';
@@ -34,23 +35,26 @@ export const TopbarRoot = styled('header')(({ theme }) => {
       [SHORT_SCREEN]: { position: 'static', minHeight: barHeight(phoneBarHeightShort) },
     },
   };
-});
+}, skin('topbar'));
 
-export const TitleSlot = styled('div')(({ theme }) => ({
-  ...theme.typography.label,
-  flex: '1 1 160px',
-  minWidth: 0,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  color: theme.maker.text.secondary,
-  [ON_PHONE]: {
-    ...theme.typography.body,
-    flexBasis: 'auto',
-    fontWeight: 500,
-    color: theme.maker.additive.shell.onRail,
-  },
-}));
+export const TitleSlot = styled('div')(
+  ({ theme }) => ({
+    ...theme.typography.label,
+    flex: '1 1 160px',
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    color: theme.maker.text.secondary,
+    [ON_PHONE]: {
+      ...theme.typography.body,
+      flexBasis: 'auto',
+      fontWeight: 500,
+      color: theme.maker.additive.shell.onRail,
+    },
+  }),
+  skin('topbarTitle'),
+);
 
 // Wraps under the title before it gets too narrow to type in.
 export const SearchSlot = styled('div')({

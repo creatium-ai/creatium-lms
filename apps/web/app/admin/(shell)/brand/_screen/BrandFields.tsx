@@ -2,7 +2,7 @@
 
 import Popover from '@mui/material/Popover';
 import { Button, ColorPicker, SectionCard } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
 import { COPY } from './copy';
 import { ChooseButton, useDrop } from './PictureButtons';
@@ -16,14 +16,11 @@ function LogoField({ brand }: { brand: BrandDraft }): JSX.Element {
   const take = (file: File) => brand.pick('logo', file);
   const drop = useDrop(take);
   return (
-    <S.Field>
-      <S.Label>{COPY.logo}</S.Label>
-      <S.Drop {...drop}>
-        {logo === null ? null : (
-          <S.LogoPlate>
-            <img src={logo} alt={COPY.logoAlt} />
-          </S.LogoPlate>
-        )}
+    <SectionCard title={COPY.logo} description={COPY.logoHint}>
+      <S.PictureDrop {...drop}>
+        <S.LogoPlate data-empty={logo === null}>
+          {logo === null ? <S.Small>{COPY.noLogo}</S.Small> : <img src={logo} alt={COPY.logoAlt} />}
+        </S.LogoPlate>
         <S.Row>
           <ChooseButton label={COPY.chooseLogo} onFile={take} />
           {logo === null ? null : (
@@ -32,25 +29,23 @@ function LogoField({ brand }: { brand: BrandDraft }): JSX.Element {
             </Button>
           )}
         </S.Row>
-        <S.Small>{COPY.logoHint}</S.Small>
-      </S.Drop>
-    </S.Field>
+      </S.PictureDrop>
+    </SectionCard>
   );
 }
 
 interface ColorFieldProps {
   label: string;
+  hint: string;
   value: string;
   onChange: (color: string) => void;
 }
 
-function ColorField({ label, value, onChange }: ColorFieldProps): JSX.Element {
+function ColorField({ label, hint, value, onChange }: ColorFieldProps): JSX.Element {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const id = useId();
   const close = () => setAnchor(null);
   return (
-    <S.Field>
-      <S.Label id={id}>{label}</S.Label>
+    <SectionCard title={label} description={hint}>
       <S.Swatch
         type="button"
         aria-haspopup="dialog"
@@ -67,7 +62,7 @@ function ColorField({ label, value, onChange }: ColorFieldProps): JSX.Element {
         onClose={close}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slotProps={{
-          paper: { role: 'dialog', 'aria-labelledby': id, sx: { mt: 1, p: 2, borderRadius: 3 } },
+          paper: { role: 'dialog', 'aria-label': label, sx: { mt: 1, p: 2, borderRadius: 3 } },
         }}
       >
         <ColorPicker
@@ -78,34 +73,7 @@ function ColorField({ label, value, onChange }: ColorFieldProps): JSX.Element {
           palette={SUGGESTED}
         />
       </Popover>
-    </S.Field>
-  );
-}
-
-function Colors({ brand }: { brand: BrandDraft }): JSX.Element {
-  const { look, setLook } = brand;
-  return (
-    <S.Field>
-      <S.Pair>
-        <ColorField
-          label={COPY.mainColor}
-          value={look.mainColor}
-          onChange={(mainColor) => setLook({ mainColor })}
-        />
-        <ColorField
-          label={COPY.accentColor}
-          value={look.accentColor}
-          onChange={(accentColor) => setLook({ accentColor })}
-        />
-      </S.Pair>
-      {sameLook(look, STANDARD_LOOK) ? null : (
-        <S.Row>
-          <Button variant="tertiary" size="sm" onClick={() => setLook(STANDARD_LOOK)}>
-            {COPY.standardColors}
-          </Button>
-        </S.Row>
-      )}
-    </S.Field>
+    </SectionCard>
   );
 }
 
@@ -114,9 +82,8 @@ function BackgroundField({ brand, standard }: BrandFieldsProps): JSX.Element {
   const take = (file: File) => brand.pick('background', file);
   const drop = useDrop(take);
   return (
-    <S.Field>
-      <S.Label>{COPY.background}</S.Label>
-      <S.Drop {...drop}>
+    <SectionCard title={COPY.background} description={COPY.backgroundHint}>
+      <S.PictureDrop {...drop}>
         <S.Picture src={background ?? standard ?? undefined} alt={COPY.backgroundAlt} />
         <S.Row>
           <ChooseButton label={COPY.chooseBackground} onFile={take} />
@@ -126,9 +93,8 @@ function BackgroundField({ brand, standard }: BrandFieldsProps): JSX.Element {
             </Button>
           )}
         </S.Row>
-        <S.Small>{COPY.backgroundHint}</S.Small>
-      </S.Drop>
-    </S.Field>
+      </S.PictureDrop>
+    </SectionCard>
   );
 }
 
@@ -138,16 +104,34 @@ export interface BrandFieldsProps {
   standard: string | null;
 }
 
+/** The logo and the picture, then the two colors, each on a card of its own. */
 export function BrandFields({ brand, standard }: BrandFieldsProps): JSX.Element {
+  const { look, setLook } = brand;
   return (
-    <SectionCard title={COPY.brand}>
-      <S.Columns>
-        <S.Fields>
-          <Colors brand={brand} />
-          <LogoField brand={brand} />
-        </S.Fields>
+    <S.Fields>
+      <S.Cards>
+        <LogoField brand={brand} />
         <BackgroundField brand={brand} standard={standard} />
-      </S.Columns>
-    </SectionCard>
+        <ColorField
+          label={COPY.mainColor}
+          hint={COPY.mainHint}
+          value={look.mainColor}
+          onChange={(mainColor) => setLook({ mainColor })}
+        />
+        <ColorField
+          label={COPY.accentColor}
+          hint={COPY.accentHint}
+          value={look.accentColor}
+          onChange={(accentColor) => setLook({ accentColor })}
+        />
+      </S.Cards>
+      {sameLook(look, STANDARD_LOOK) ? null : (
+        <S.Row>
+          <Button variant="tertiary" size="sm" onClick={() => setLook(STANDARD_LOOK)}>
+            {COPY.standardColors}
+          </Button>
+        </S.Row>
+      )}
+    </S.Fields>
   );
 }

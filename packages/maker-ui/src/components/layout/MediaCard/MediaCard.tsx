@@ -3,7 +3,10 @@ import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardMedia from '@mui/material/CardMedia';
 import type { JSX, ReactNode } from 'react';
+import type { SxProps, Theme } from '@mui/material/styles';
 import { hasNode } from '../../internal';
+import { skinSx } from '../../internal/skin';
+import type { SkinPart } from '../../../theme/skin';
 import {
   CARD,
   CardBar,
@@ -18,6 +21,10 @@ import {
 } from './MediaCard.styles';
 import type { MediaCardProps } from './MediaCard.types';
 
+const dressed = (own: object, part: SkinPart): SxProps<Theme> =>
+  [own, (theme: Theme) => skinSx(theme, part)] as SxProps<Theme>;
+const INNER = dressed(FILL_CARD, 'mediaInner');
+
 const percent = (value: number): string => `${Math.min(1, Math.max(0, value)) * 100}%`;
 
 type ActionProps = Pick<MediaCardProps, 'href' | 'onClick' | 'linkComponent'> & {
@@ -28,17 +35,17 @@ type ActionProps = Pick<MediaCardProps, 'href' | 'onClick' | 'linkComponent'> & 
 function CardAction({ href, onClick, linkComponent, children }: ActionProps): JSX.Element {
   if (href !== undefined) {
     return (
-      <CardActionArea sx={FILL_CARD} component={linkComponent ?? 'a'} href={href} onClick={onClick}>
+      <CardActionArea sx={INNER} component={linkComponent ?? 'a'} href={href} onClick={onClick}>
         {children}
       </CardActionArea>
     );
   }
   return onClick ? (
-    <CardActionArea sx={FILL_CARD} onClick={onClick}>
+    <CardActionArea sx={INNER} onClick={onClick}>
       {children}
     </CardActionArea>
   ) : (
-    <Box sx={FILL_CARD}>{children}</Box>
+    <Box sx={INNER}>{children}</Box>
   );
 }
 
@@ -88,9 +95,9 @@ export function MediaCard(props: MediaCardProps): JSX.Element {
   const { image, title, label, meta, note, progress, href, onClick, linkComponent, ...card } =
     props;
   return (
-    <Card sx={CARD} {...card}>
+    <Card sx={dressed(CARD, 'mediaCard')} {...card}>
       <CardAction href={href} onClick={onClick} linkComponent={linkComponent}>
-        <CardMedia component="img" image={image} alt="" sx={PICTURE} />
+        <CardMedia component="img" image={image} alt="" sx={dressed(PICTURE, 'mediaPicture')} />
         <CardName>{title}</CardName>
         <Details label={label} meta={meta} note={note} progress={progress} />
       </CardAction>

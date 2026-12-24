@@ -43,7 +43,7 @@ function Header({ course }: PackageScreenProps): JSX.Element {
   return (
     <PageHeader
       title={title}
-      description={isReplacing ? C.replaceLead : C.lead}
+      description={isReplacing ? undefined : C.lead}
       breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
     />
   );
@@ -52,10 +52,14 @@ function Header({ course }: PackageScreenProps): JSX.Element {
 /** What the upload will change, for as long as that is still ahead. */
 function Ahead({ course }: PackageScreenProps): JSX.Element {
   const replaced = replacedBy(course.has);
+  const effects = [
+    ...(isPackageKind(course.has) ? [C.replaceLead] : []),
+    ...(course.published ? [C.published] : []),
+  ];
   return (
     <>
       {replaced ? <Notice tone="warning">{replaced}</Notice> : null}
-      {course.published ? <Notice tone="info">{C.published}</Notice> : null}
+      {effects.length > 0 ? <Notice tone="info">{effects.join(' ')}</Notice> : null}
     </>
   );
 }

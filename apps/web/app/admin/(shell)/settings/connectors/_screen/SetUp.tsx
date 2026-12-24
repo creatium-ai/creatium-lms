@@ -44,11 +44,11 @@ export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX
         Cancel
       </Button>
       <Button type="submit" form={form} loading={busy}>
-        {added ? 'Save' : 'Add'}
+        {added ? 'Save' : 'Connect'}
       </Button>
     </>
   );
-  const title = `${added ? 'Edit' : 'Add'} ${name}`;
+  const title = `${added ? 'Edit' : 'Connect'} ${name}`;
   const dialog = { onClose, busy, returnFocus, title, description: howTo(name), actions };
   return (
     <Dialog open {...dialog}>

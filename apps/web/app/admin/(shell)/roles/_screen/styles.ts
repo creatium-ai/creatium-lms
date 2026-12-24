@@ -23,8 +23,7 @@ export const Page = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
-// The table and the cards are both in the page; the width decides which one is drawn, so the
-// first paint is right without waiting for JavaScript.
+// Drawn only where it fits. The cards say the same at every width.
 export const TableOnly = styled(Card)(({ theme }) => ({
   display: 'none',
   padding: `${theme.maker.space.lg}px ${theme.maker.space.lg + theme.maker.space.xxs}px`,
@@ -34,10 +33,30 @@ export const TableOnly = styled(Card)(({ theme }) => ({
   '& thead th': { background: 'none', borderBottomColor: theme.maker.scale.stone['300'] },
 }));
 
-export const CardsOnly = styled('div')({
+export const More = styled('details')(({ theme }) => ({
   minWidth: 0,
-  [TABLE_CONTENT]: { display: 'none' },
-});
+  '& > summary': {
+    ...theme.typography.label,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: theme.maker.space.xs,
+    minHeight: 44,
+    borderRadius: theme.maker.corner.controlSm,
+    color: theme.maker.scale.teal['700'],
+    cursor: 'pointer',
+    listStyle: 'none',
+    '&::-webkit-details-marker': { display: 'none' },
+    '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+  },
+  '&[open] > summary > svg': { transform: 'rotate(180deg)' },
+}));
+
+export const MoreBody = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.lg,
+  marginTop: theme.maker.space.sm,
+  minWidth: 0,
+}));
 
 /** Two cards side by side, one above the other on a phone. */
 export const Pair = styled('div')(({ theme }) => ({

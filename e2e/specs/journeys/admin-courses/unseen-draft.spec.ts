@@ -64,7 +64,7 @@ test('a draft with learners says that they do not see it, until it is published'
   await test.step('and no longer once it is published', async () => {
     await courses.openCourse(SALE.id);
     await courses.link('Publish').click();
-    await expect(courses.heading('Preview and publish')).toBeVisible();
+    await expect(courses.heading('Review and publish')).toBeVisible();
     // The page is touched first: Publish may ignore a press that comes just as it opens.
     await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
     await courses.button(/^Publish/).click();

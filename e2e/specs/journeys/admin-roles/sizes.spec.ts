@@ -7,7 +7,7 @@ import { UNITS } from '../../../mock-api/org-tree-data';
 const HEADING = 'Who can do what';
 const SMALL_PHONE = { width: 360, height: 800 };
 const DESKTOP = { width: 1366, height: 768 };
-const SMALL_BUTTON = 32;
+const SMALL_BUTTON = 34;
 // A place in the list of holders, so the page has a way back and the pager is drawn.
 const SECOND_PAGE = Buffer.from(
   JSON.stringify(['b', '00000000-0000-4000-8000-000000000000']),
@@ -19,7 +19,7 @@ async function open(page: Page, query: string): Promise<void> {
 }
 
 test.describe('the roles screen at every size', () => {
-  test('one form of the table, and the controls that give and remove a role', async ({
+  test('the role cards, and the controls that give and remove a role', async ({
     page,
     signInAs,
     isMobile,
@@ -34,19 +34,16 @@ test.describe('the roles screen at every size', () => {
       main.getByRole('button', { name: /^Make someone a manager/ }),
     ];
     await atEverySize(page, async () => {
-      const forms = main
-        .getByRole('table', { name: HEADING })
-        .or(main.getByRole('list', { name: HEADING }))
-        .filter({ visible: true });
-      await expect(forms).toHaveCount(1);
-      const hidden = await forms.evaluate((form) => {
+      const cards = main.getByRole('list', { name: HEADING });
+      await expect(cards).toBeVisible();
+      const hidden = await cards.evaluate((form) => {
         let most = 0;
         for (let box = form.parentElement; box; box = box.parentElement) {
           most = Math.max(most, box.scrollWidth - box.clientWidth);
         }
         return most;
       });
-      expect(hidden, 'what the table hides to its side').toBeLessThanOrEqual(1);
+      expect(hidden, 'what the cards hide to its side').toBeLessThanOrEqual(1);
       for (const control of controls) {
         await control.scrollIntoViewIfNeeded();
         await expect(control).toBeInViewport({ ratio: 1 });

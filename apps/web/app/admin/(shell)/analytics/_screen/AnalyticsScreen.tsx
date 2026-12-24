@@ -1,6 +1,6 @@
 'use client';
 
-import { Notice, PageHeader, useShellLayout } from '@open-lms/maker-ui';
+import { Notice, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
@@ -9,11 +9,11 @@ import { AnalyticsNav } from '../_sections/AnalyticsNav';
 import { analyticsHref } from './address';
 import { Controls } from './Controls';
 import * as C from './copy';
-import { CoursesPart } from './CoursesPart';
 import { FiguresRow } from './FiguresRow';
 import type { AnalyticsView, FiguresView, TeamPick } from './load';
+import { Previews } from './Previews';
 import * as S from './styles';
-import { TeamsPart } from './TeamsPart';
+import { WholeListScreen } from './WholeListScreen';
 
 /** The team chosen. Its name comes with the figures, so without them it has a plain one. */
 function teamOf({ state, figures }: AnalyticsView): TeamPick | null {
@@ -39,7 +39,10 @@ const nothingRead = ({ figures, teams, courses }: AnalyticsView): boolean =>
   [figures, teams, courses].every((part) => part === null || part.kind === 'problem');
 
 const hasTeams = ({ state, teams }: AnalyticsView): boolean =>
-  state.team !== null || teams.kind === 'problem' || teams.rows.length > 0;
+  state.team !== null ||
+  state.show === 'teams' ||
+  teams.kind === 'problem' ||
+  teams.rows.length > 0;
 
 interface NoticesProps {
   view: AnalyticsView;
@@ -71,32 +74,28 @@ export function AnalyticsScreen({
   refusedSearch = false,
   exportFailed = false,
 }: AnalyticsScreenProps): JSX.Element {
-  const { state, figures, teams, courses } = view;
-  const { pending, go } = useListNavigation(state, analyticsHref);
-  // The phone's bar already names the section.
-  const onPhone = useShellLayout() === 'phone';
+  const { state, figures } = view;
+  const nav = useListNavigation(state, analyticsHref);
   const nothing = nothingRead(view);
-  const controls = { state, team: teamOf(view), teams: hasTeams(view), go };
+  const chosen = { team: teamOf(view), hasTeams: hasTeams(view) };
+  if (state.show !== null) {
+    const intro = introOf(figures);
+    return <WholeListScreen {...{ view, intro, refusedSearch, nav }} {...chosen} />;
+  }
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={
-          <>
-            {onPhone ? null : <S.Eyebrow>{C.EYEBROW}</S.Eyebrow>}
-            <AnalyticsNav current="overview" />
-          </>
-        }
+        tabs={<AnalyticsNav current="overview" />}
         title={C.TITLE}
         description={introOf(figures)}
-        actions={nothing ? undefined : <Controls {...controls} />}
       />
+      {nothing ? null : (
+        <Controls state={state} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
+      )}
       <Notices view={view} exportFailed={exportFailed} />
       <S.Page>
-        <FiguresRow view={figures} days={state.days} busy={pending} />
-        {nothing ? null : <TeamsPart view={teams} state={state} busy={pending} />}
-        {courses === null || nothing ? null : (
-          <CoursesPart view={courses} refusedSearch={refusedSearch} nav={{ pending, go }} />
-        )}
+        <FiguresRow view={figures} days={state.days} busy={nav.pending} />
+        {nothing ? null : <Previews view={view} busy={nav.pending} />}
       </S.Page>
     </PageStack>
   );

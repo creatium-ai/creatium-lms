@@ -29,7 +29,7 @@ export class LibraryPage {
   }
 
   get type(): Locator {
-    return this.main.getByRole('combobox', { name: 'Type' });
+    return this.main.getByRole('group', { name: 'Type' });
   }
 
   get cards(): Locator {
@@ -53,7 +53,6 @@ export class LibraryPage {
   }
 
   async chooseType(name: string): Promise<void> {
-    await this.type.click();
-    await this.page.getByRole('option', { name, exact: true }).click();
+    await this.type.getByRole('button', { name, exact: true }).click();
   }
 }

@@ -38,9 +38,8 @@ const rows = (changes: Partial<Rows> = {}): Rows => ({
 const DOWN = { kind: 'unavailable', reason: 'network' } as const;
 const show = (view: GroupsView, canManage = true, more = {}) =>
   renderInTheme(<GroupsScreen view={view} canManage={canManage} {...more} />);
-const table = () => within(screen.getByRole('table', { name: 'Groups' }));
+const list = () => within(screen.getByRole('list', { name: 'Groups' }));
 const name = () => screen.getByRole('textbox', { name: 'Name' });
-const cards = () => within(screen.getByRole('list', { name: 'Groups', hidden: true }));
 
 beforeEach(() => {
   Object.values(router).forEach((mock) => mock.mockReset());
@@ -51,7 +50,7 @@ afterEach(cleanup);
 describe('the groups list', () => {
   it('is the Groups half of the People section', () => {
     show(rows());
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your groups');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('People');
     const sections = within(screen.getByRole('tablist', { name: 'People and groups' }));
     expect(sections.getByRole('tab', { name: 'Groups', selected: true })).toBeTruthy();
     expect(sections.getByRole('tab', { name: 'People' }).getAttribute('href')).toBe(
@@ -61,22 +60,13 @@ describe('the groups list', () => {
 
   it('links each group, says who keeps it and how many people are in it', () => {
     show(rows());
-    expect(table().getByRole('link', { name: 'Field sales' }).getAttribute('href')).toBe(
-      `/admin/people/groups/${SALES.id}`,
-    );
-    expect(table().getByText('Made by hand')).toBeTruthy();
-    expect(table().getByText('Kept by sync')).toBeTruthy();
-    expect(table().getByText('12 people')).toBeTruthy();
-    expect(table().getByText('1 person')).toBeTruthy();
-  });
-
-  it('lists the same groups as cards for a phone', () => {
-    show(rows());
     expect(
-      cards()
-        .getAllByRole('link', { hidden: true })
+      list()
+        .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual([`/admin/people/groups/${SALES.id}`, `/admin/people/groups/${ENGINEERS.id}`]);
+    expect(list().getByText('12 people · Made by hand')).toBeTruthy();
+    expect(list().getByText('1 person · Kept by sync')).toBeTruthy();
   });
 
   it('offers a new group only to someone who may manage people', () => {

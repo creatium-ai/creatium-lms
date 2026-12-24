@@ -44,7 +44,7 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
   await test.step('its content is a video, with a package offered beside it, and the dialog stays for more', async () => {
     await courses.field('Course name').fill('New product tour');
     await courses.button('Next: add content').click();
-    await expect(courses.heading('Content')).toBeFocused();
+    await expect(courses.heading('New product tour')).toBeFocused();
     await expect(courses.main.getByText('Nothing in this module yet')).toBeVisible();
     await expectSound(page);
     await courses.startItem();
@@ -77,12 +77,12 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
   await test.step('a video without its length is saved, but cannot be published', async () => {
     await courses.toPreview('New product tour');
     await expect(courses.main.getByText(/Give each video its length/)).toBeVisible();
-    await expect(courses.button('Publish course')).toHaveCount(0);
+    await expect(courses.button('Publish')).toHaveCount(0);
     await expectSound(page);
     await courses.button('Save as draft').click();
     await expect(courses.heading('New product tour')).toBeVisible();
     await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();
-    await expect(courses.button('Next: preview')).toHaveCount(0);
+    await expect(courses.button('Next: review')).toHaveCount(0);
     await expectSound(page);
   });
 
@@ -99,8 +99,8 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
 
   await test.step('an author sees who enrols people, not who is enrolled', async () => {
     await courses.button('Open the course page').click();
-    await expect(courses.main.getByText(/Admins enrol people/)).toBeVisible();
-    await expect(courses.button('Enrol people')).toHaveCount(0);
+    await expect(courses.main.getByText(/Admins enroll people/)).toBeVisible();
+    await expect(courses.button('Enroll people')).toHaveCount(0);
   });
 });
 
@@ -111,7 +111,7 @@ test('a new course is published from its last step', async ({ page, signInAs }) 
   await courses.addPage('https://learn.example.org/price-talk');
   await courses.toPreview('Price talk');
   await expectSound(page);
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(courses.heading('Your course is live')).toBeVisible();
   await expect(courses.main.getByText('Price talk')).toBeVisible();
   await expectSound(page);
@@ -142,11 +142,11 @@ test('Next and Back stay on a phone screen, upright and on its side', async ({
       await courses.startCourse('Price talk');
       await courses.addPage('https://learn.example.org/price-talk');
       await expectPressable(courses.button('Back'));
-      await expectPressable(courses.button('Next: preview'));
+      await expectPressable(courses.button('Next: review'));
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await expectPressable(courses.button('Back'));
-      await courses.button('Next: preview').click();
-      await expect(courses.heading('Preview and publish')).toBeFocused();
+      await courses.button('Next: review').click();
+      await expect(courses.heading('Review and publish')).toBeFocused();
       await expectNoHorizontalOverflow(page);
       await expectPressable(courses.button(/^Save/));
       await expectPressable(courses.button(/^Publish/));
@@ -154,7 +154,7 @@ test('Next and Back stay on a phone screen, upright and on its side', async ({
       await expectPressable(courses.button(/^Publish/));
       if (width > height) {
         const steps = courses.main.getByRole('navigation', { name: 'Steps' });
-        await expectApart(courses.button('Back'), steps.locator('b'));
+        await expectApart(courses.button('Back'), steps.locator('p b'));
         await expectApart(steps.getByText('Step 3 of 3'), courses.button(/^Save/));
       }
     });
@@ -191,7 +191,7 @@ test('one course and the three steps fit every size', async ({ page, signInAs, i
       await courses.startCourse(LONG_NAME);
       await expectSound(page);
       await courses.addPage(LONG_ADDRESS);
-      await courses.button('Next: preview').click();
+      await courses.button('Next: review').click();
       await expectSound(page);
       await courses.button(/^Publish/).scrollIntoViewIfNeeded();
       await expectPressable(courses.button(/^Publish/));

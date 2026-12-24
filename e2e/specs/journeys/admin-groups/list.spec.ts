@@ -30,8 +30,7 @@ test.describe('the groups list', () => {
     });
 
     await test.step('each group says who keeps it and how many people are in it', async () => {
-      const row = isMobile ? 'listitem' : 'row';
-      const synced = groups.results.getByRole(row).filter({ hasText: 'Engineering' });
+      const synced = groups.results.getByRole('listitem').filter({ hasText: 'Engineering' });
       await expect(synced).toContainText('Kept by sync');
       await expect(synced).toContainText('4 people');
     });
@@ -43,7 +42,7 @@ test.describe('the groups list', () => {
       await expectTouchTarget(groups.tab('People'), 'the people tab');
       await expectTouchTarget(groups.search, 'search');
       await expectTouchTarget(groups.newButton, 'new group');
-      await expectTouchTarget(groups.groups.first(), 'a group');
+      await expectTouchTarget(groups.results.getByRole('listitem').first(), 'a group');
       await expectTouchTarget(groups.button('Next'), 'next page');
     });
 

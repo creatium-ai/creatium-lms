@@ -105,7 +105,7 @@ test('the content of a course is changed with the keyboard alone', async ({ page
     [D.practice, D.lab, D.tour],
   ]);
   await modules.next.press('Enter');
-  await expect(courses.heading('Preview and publish')).toBeVisible();
+  await expect(courses.heading('Review and publish')).toBeVisible();
 });
 
 test('what people have opened keeps its type, and can be renamed', async ({ page, signInAs }) => {
@@ -165,7 +165,7 @@ test('someone else saves first: both changes are kept, and nothing is saved unse
   await expectSound(page);
 
   await modules.next.click();
-  await expect(courses.heading('Preview and publish')).toBeVisible();
+  await expect(courses.heading('Review and publish')).toBeVisible();
   await modules.open(COURSES.divided);
   await modules.expectOutline(both);
 });
@@ -184,7 +184,7 @@ test('a save that fails says so, and the next one works', async ({ page, request
   await expectSound(page);
   await controlCourses(request, token, { op: 'fail', mode: null });
   await modules.next.click();
-  await expect(courses.heading('Preview and publish')).toBeVisible();
+  await expect(courses.heading('Review and publish')).toBeVisible();
   const saves = (await courseRequests(request, token)).filter((line) => line.startsWith('PUT'));
   expect(saves).toHaveLength(2);
 });

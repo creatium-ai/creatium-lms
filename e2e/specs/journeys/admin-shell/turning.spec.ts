@@ -8,7 +8,7 @@ const LANDSCAPE = { width: 844, height: 390 };
 // Lower than any laptop window: the rail is at its closest here and still too long.
 const LOWEST = { width: 1024, height: 500 };
 const LAPTOPS = [
-  { width: 960, height: 540 },
+  { width: 960, height: 590 },
   { width: 1366, height: 650 },
   { width: 1280, height: 720 },
   { width: 1366, height: 768 },

@@ -41,12 +41,13 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
     await signInAs('it-admin');
     await people.openPerson(INVITE_FIXTURES.sent);
     await expectAllDrawnForTouch({
-      Edit: people.button('Edit'),
+      'Edit details': people.button('Edit details'),
       'Resend invite': people.button('Resend invite'),
       'Cancel invite': people.button('Cancel invite'),
+      'Change roles': people.button('Change roles'),
       Deactivate: people.button('Deactivate'),
     });
-    await people.button('Edit').click();
+    await people.button('Edit details').click();
     await expectAllDrawnForTouch({
       Save: people.button('Save'),
       Cancel: people.button('Cancel'),
@@ -86,17 +87,19 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
     await signInAs('it-admin');
     await groups.openGroup(GROUP_FIXTURES.large);
     await expectAllDrawnForTouch({
-      Edit: groups.button('Edit'),
-      'Add to group': groups.button('Add to group'),
+      'Edit group': groups.button('Edit group'),
+      'Add people': groups.button('Add people'),
       Remove: groups.memberResults.getByRole('button', { name: /^Remove / }).first(),
       Previous: groups.button('Previous'),
       Next: groups.button('Next'),
       'Delete group': groups.button('Delete group'),
     });
-    await groups.button('Edit').click();
+    await groups.button('Edit group').click();
     await expectAllDrawnForTouch({
       Save: groups.button('Save'),
       Cancel: groups.button('Cancel'),
     });
+    await groups.openAdd();
+    await expectAllDrawnForTouch({ 'Add to group': groups.addButton });
   });
 });

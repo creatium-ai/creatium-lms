@@ -31,7 +31,7 @@ export function SettingsPage({ entry }: { entry: ShellEntry }): JSX.Element {
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={<SettingsTabs current={entry.key} />}
+        tabs={<SettingsTabs current={entry.key} />}
         title={entry.label}
         description={entry.summary}
       />

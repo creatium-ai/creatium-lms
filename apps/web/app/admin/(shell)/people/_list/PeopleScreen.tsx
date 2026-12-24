@@ -1,5 +1,6 @@
 'use client';
 
+import { styled } from '@mui/material/styles';
 import { Button, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX } from 'react';
@@ -27,6 +28,9 @@ export interface PeopleScreenProps {
   refusedSearch?: boolean;
 }
 
+/** A phone leaves out the line under a title, but whose people these are must be said there too. */
+const TeamsHead = styled('div')({ '&& p': { display: 'block' } });
+
 /** The two ways to bring people in, for a person who may. */
 function AddingPeople({ setup }: { setup: InviteSetup }): JSX.Element {
   const router = useRouter();
@@ -43,14 +47,17 @@ function AddingPeople({ setup }: { setup: InviteSetup }): JSX.Element {
 /** The People page: its heading, then the list. */
 export function PeopleScreen(props: PeopleScreenProps): JSX.Element {
   const { title, view, invite, teamsOnly = false, refusedSearch } = props;
+  const head = (
+    <PageHeader
+      tabs={<SectionNav current="people" everyone={!teamsOnly} />}
+      title={title}
+      description={teamsOnly ? TEAMS_PEOPLE_INTRO : PEOPLE_INTRO}
+      actions={invite ? <AddingPeople setup={invite} /> : undefined}
+    />
+  );
   return (
     <PageStack>
-      <PageHeader
-        breadcrumbs={<SectionNav current="people" everyone={!teamsOnly} />}
-        title={title}
-        description={teamsOnly ? TEAMS_PEOPLE_INTRO : PEOPLE_INTRO}
-        actions={invite ? <AddingPeople setup={invite} /> : undefined}
-      />
+      {teamsOnly ? <TeamsHead>{head}</TeamsHead> : head}
       <PeopleList view={view} refusedSearch={refusedSearch} canInvite={invite !== null} />
     </PageStack>
   );

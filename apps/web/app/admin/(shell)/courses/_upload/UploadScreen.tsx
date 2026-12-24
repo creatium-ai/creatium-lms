@@ -45,7 +45,7 @@ function Header({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
   return (
     <PageHeader
       title={title}
-      description={has === 'video' ? C.replaceLead : C.lead}
+      description={has === 'video' ? undefined : C.lead}
       breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
     />
   );
@@ -143,10 +143,14 @@ function useQuestions(desk: UploadDesk, stage: Stage) {
 
 /** What the upload will change, for as long as that is still ahead. */
 function Ahead({ course, has }: Omit<UploadScreenProps, 'open'>): JSX.Element {
+  const effects = [
+    ...(has === 'video' ? [C.replaceLead] : []),
+    ...(course.published ? [C.published] : []),
+  ];
   return (
     <>
       {has === 'link' ? <Notice tone="warning">{C.overLink}</Notice> : null}
-      {course.published ? <Notice tone="info">{C.published}</Notice> : null}
+      {effects.length > 0 ? <Notice tone="info">{effects.join(' ')}</Notice> : null}
     </>
   );
 }

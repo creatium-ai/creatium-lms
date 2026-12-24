@@ -3,6 +3,7 @@ import { focusRing, visuallyHidden } from '../../internal';
 import { SHORT_SCREEN } from '../../../theme/tokens/additive/breakpoints';
 import { safeSide } from './shellMedia';
 import { SHELL_HEIGHT } from './Sidebar.styles';
+import { skin } from '../../internal/skin';
 
 const light = (size: string, at: string, color: string, share: number): string =>
   `radial-gradient(${size} at ${at}, color-mix(in srgb, ${color} ${share}%, transparent), transparent 100%)`;
@@ -69,7 +70,7 @@ export const ShellRoot = styled('div')(({ theme }) => {
       gridTemplateAreas: '"top" "tools" "main"',
     },
   };
-});
+}, skin('shell'));
 
 /** The gap between a page's blocks, set under the phone bar; elsewhere the page keeps its own. */
 export const PAGE_GAP = '--maker-page-gap';
@@ -114,7 +115,7 @@ export const ShellMain = styled('main')(({ theme }) => {
       },
     },
   };
-});
+}, skin('shellMain'));
 
 // Visually hidden until focused, then pinned top-left of the shell above everything.
 export const SkipLinkRoot = styled('a')(({ theme }) => {

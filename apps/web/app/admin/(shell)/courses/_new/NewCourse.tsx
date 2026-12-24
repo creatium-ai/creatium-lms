@@ -3,8 +3,11 @@
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { DetailFields } from '../_form/CourseFields';
+import { ContentHead } from './ContentHead';
 import { ContentStep } from './ContentStep';
+import { CoverCard } from './CoverCard';
 import * as F from './frame-styles';
+import { LeaveNew } from './LeaveNew';
 import { NEW_COPY as C, STEP_NAME } from './new-copy';
 import * as S from './new-styles';
 import { PreviewStep, stateOfDraft } from './PreviewStep';
@@ -33,7 +36,7 @@ interface TitleProps {
 
 type DetailsProps = TitleProps & CategoryProps & { course: NewCourseState };
 
-function DetailsStep({ at, course, categories }: DetailsProps): JSX.Element {
+function DetailsForm({ at, course, categories }: DetailsProps): JSX.Element {
   const { values, errors, set, go } = course;
   return (
     <S.FormCard>
@@ -60,6 +63,15 @@ function DetailsStep({ at, course, categories }: DetailsProps): JSX.Element {
   );
 }
 
+function DetailsStep(props: DetailsProps): JSX.Element {
+  return (
+    <S.Details>
+      <DetailsForm {...props} />
+      <CoverCard title={props.course.values.title} />
+    </S.Details>
+  );
+}
+
 /** Moves focus to the new step's heading, so nobody is left on a button that is gone. */
 function useFocusOnStep(step: Step): RefObject<HTMLHeadingElement | null> {
   const title = useRef<HTMLHeadingElement>(null);
@@ -73,9 +85,16 @@ function useFocusOnStep(step: Step): RefObject<HTMLHeadingElement | null> {
   return title;
 }
 
-/** The later steps have no heading in the design, so theirs is for screen readers only. */
-function StepTitle({ at, step }: TitleProps & { step: Step }): JSX.Element {
-  return (
+interface HeadingProps extends TitleProps {
+  step: Step;
+  title: string;
+}
+
+/** The second step is named after the course. The last has no heading in sight. */
+function StepTitle({ at, step, title }: HeadingProps): JSX.Element {
+  return step === 'content' ? (
+    <ContentHead at={at} title={title} />
+  ) : (
     <VisuallyHidden>
       <h1 ref={at} tabIndex={-1}>
         {STEP_NAME[step]}
@@ -101,6 +120,7 @@ export function NewCourse({ owner, categories, hasTools = false }: NewCourseProp
   };
   return (
     <F.Frame data-step={step} onClickCapture={guard}>
+      <LeaveNew {...course} corner disabled={saving !== null} />
       <F.StepsCell>
         <Steps current={step} onGo={go} />
       </F.StepsCell>
@@ -108,7 +128,7 @@ export function NewCourse({ owner, categories, hasTools = false }: NewCourseProp
         {step === 'details' ? (
           <DetailsStep at={title} course={course} categories={categories} />
         ) : (
-          <StepTitle at={title} step={step} />
+          <StepTitle at={title} step={step} title={values.title} />
         )}
         {step === 'content' ? <ContentStep {...{ course, saved, hasTools }} /> : null}
         {step === 'preview' ? <PreviewStep {...{ values, draft, failed, go }} /> : null}

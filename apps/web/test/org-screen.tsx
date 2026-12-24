@@ -68,9 +68,11 @@ export function show(units: OrgUnit[], options: ShowOptions = {}): Shown {
   return { user: userEvent.setup(), api };
 }
 
-export const tree = () => screen.getByRole('tree', { name: 'Organisation tree' });
-export const rows = () => within(tree()).getAllByRole('treeitem');
-/** The names the rows show; the first thing in a row is its arrow. */
-export const names = () => rows().map((row) => row.children[1]?.textContent);
+/** Found also while the page of the chosen unit has taken its place. */
+export const tree = () => screen.getByRole('tree', { name: 'Organization tree', hidden: true });
+export const rows = () => within(tree()).getAllByRole('treeitem', { hidden: true });
+/** The names the rows show: after the arrow, and the picture of a unit that is closed. */
+export const names = () =>
+  rows().map((row) => [...row.children].filter((part) => part.tagName !== 'IMG')[1]?.textContent);
 export const row = (name: string) =>
-  within(tree()).getByRole('treeitem', { name: new RegExp(`^${name}`) });
+  within(tree()).getByRole('treeitem', { name: new RegExp(`^${name}`), hidden: true });

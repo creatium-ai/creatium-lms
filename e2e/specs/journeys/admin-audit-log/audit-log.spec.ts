@@ -5,7 +5,7 @@ import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { expectTouchTarget } from '../../../helpers/targets';
 
 const AUDIT_PATH = '/admin/settings/audit-log';
-const HEADING = 'Every change, newest first';
+const HEADING = 'Audit log';
 const PAGE_SIZE = 50;
 const ALL_RECORDS = 85;
 // The mock API puts this in every error message; the page must never show an API's words.
@@ -17,11 +17,9 @@ async function open(page: Page, query = ''): Promise<void> {
 }
 const main = (page: Page): Locator => page.getByRole('main');
 
-/** The records on screen: table rows on a desktop, cards on a phone. */
-const records = (page: Page, isMobile: boolean): Locator =>
-  isMobile
-    ? main(page).getByRole('list', { name: 'Audit records' }).getByRole('listitem')
-    : main(page).getByRole('table', { name: 'Audit records' }).locator('tbody').getByRole('row');
+/** The records on screen. */
+const records = (page: Page): Locator =>
+  main(page).getByRole('list', { name: 'Audit records' }).getByRole('listitem');
 
 async function expectSound(page: Page): Promise<void> {
   await expectNoA11yViolations(page);
@@ -30,15 +28,15 @@ async function expectSound(page: Page): Promise<void> {
 }
 
 test.describe('the audit log', () => {
-  test('says who changed what, and how they stand today', async ({ page, signInAs, isMobile }) => {
+  test('says who changed what, and how they stand today', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
-    const rows = records(page, isMobile);
+    const rows = records(page);
 
     await test.step('the newest record is first', async () => {
       await expect(main(page).getByRole('heading', { level: 1, name: HEADING })).toBeVisible();
       await expect(rows).toHaveCount(PAGE_SIZE);
-      await expect(rows.first()).toContainText('Gave a role');
+      await expect(rows.first()).toContainText('gave a role');
       await expect(rows.first()).toContainText('Priya Shah');
       await expect(rows.first()).toContainText('Role: Manager');
       await expectSound(page);
@@ -56,7 +54,7 @@ test.describe('the audit log', () => {
     });
 
     await test.step('a record this version does not know is still shown', async () => {
-      await expect(rows.nth(8)).toContainText('Certificate issued');
+      await expect(rows.nth(8)).toContainText('certificate issued');
     });
 
     await test.step('a team or division is named, also once it is deleted', async () => {
@@ -75,17 +73,17 @@ test.describe('the audit log', () => {
     }
     await older.click();
     await expect(page).toHaveURL(/after=/);
-    await expect(records(page, isMobile)).toHaveCount(ALL_RECORDS - PAGE_SIZE);
+    await expect(records(page)).toHaveCount(ALL_RECORDS - PAGE_SIZE);
     await expect(main(page).getByRole('region', { name: 'Audit records' })).toBeFocused();
     await expect(older).toBeDisabled();
     await main(page).getByRole('button', { name: 'Previous' }).click();
-    await expect(records(page, isMobile)).toHaveCount(PAGE_SIZE);
+    await expect(records(page)).toHaveCount(PAGE_SIZE);
   });
 
-  test('narrows the log, and the view can be shared', async ({ page, signInAs, isMobile }) => {
+  test('narrows the log, and the view can be shared', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
-    const rows = records(page, isMobile);
+    const rows = records(page);
 
     await test.step('by kind of action', async () => {
       await main(page)
@@ -121,7 +119,7 @@ test.describe('the audit log', () => {
     });
   });
 
-  test('shows what a coach may read, before and after', async ({ page, signInAs, isMobile }) => {
+  test('shows what a coach may read, before and after', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
     await main(page)
@@ -129,16 +127,16 @@ test.describe('the audit log', () => {
       .click();
     await page.getByRole('option', { name: 'AI and data' }).click();
     await expect(page).toHaveURL(/group=ai/);
-    const rows = records(page, isMobile);
+    const rows = records(page);
     await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText('Changed what a coach or roleplay may read');
+    await expect(rows.first()).toContainText('changed what a coach or roleplay may read');
     await expect(rows.first()).toContainText('Discovery call coach');
     await expect(rows.first()).toContainText('May read: job role, teams, skills to work on');
     await expect(rows.first()).toContainText('Could read before: job role');
     await expectSound(page);
   });
 
-  test('shows what the directory sync did', async ({ page, signInAs, isMobile }) => {
+  test('shows what the directory sync did', async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await open(page);
     await main(page)
@@ -146,20 +144,16 @@ test.describe('the audit log', () => {
       .click();
     await page.getByRole('option', { name: 'Directory sync' }).click();
     await expect(page).toHaveURL(/who=directory/);
-    await expect(records(page, isMobile).first()).toContainText('Head office directory');
+    await expect(records(page).first()).toContainText('Head office directory');
   });
 
-  test('a search that takes too long offers a shorter one', async ({
-    page,
-    signInAs,
-    isMobile,
-  }) => {
+  test('a search that takes too long offers a shorter one', async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await open(page, '?from=2000-01-01T00:00:00.000Z');
     await expect(main(page).getByText('That search takes too long')).toBeVisible();
     await expectSound(page);
     await main(page).getByRole('button', { name: 'Show the last 7 days' }).click();
-    await expect(records(page, isMobile).first()).toContainText('Gave a role');
+    await expect(records(page).first()).toContainText('gave a role');
     await expect(main(page).getByText('That search takes too long')).toHaveCount(0);
   });
 

@@ -9,8 +9,11 @@ export type ShownLibraryKind = LibraryItem['content']['kind'];
 export interface LibraryCard {
   id: string;
   title: string;
+  description: string | null;
   kind: ShownLibraryKind;
   thumbnailUrl: string | null;
+  /** How many courses have it now. */
+  usedInCourses: number;
 }
 
 export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
@@ -18,11 +21,13 @@ export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
   total: number;
 };
 
-export const toLibraryCard = ({ id, title, content, thumbnailUrl }: LibraryItem): LibraryCard => ({
-  id,
-  title,
-  kind: content.kind,
-  thumbnailUrl,
+export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
+  id: item.id,
+  title: item.title,
+  description: item.description?.trim() || null,
+  kind: item.content.kind,
+  thumbnailUrl: item.thumbnailUrl,
+  usedInCourses: item.usedInCourses,
 });
 
 /** The items for the state in the address, or the reason there are none. */

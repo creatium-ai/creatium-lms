@@ -6,12 +6,29 @@ import { PHONE_CONTENT } from '../../../../_list/styles';
 const WRAP = 'anywhere';
 
 /** The cards, one under the other. The rows inside ask how wide this is, not the window. */
-export const Cards = styled('div')(({ theme }) => ({
+export const Cards = styled('div')({
   container: 'page / inline-size',
   display: 'grid',
-  gap: `var(--maker-page-gap, ${theme.maker.space.lg}px)`,
+  gap: 20,
   minWidth: 0,
-}));
+});
+
+/** Two cards side by side where both fit, each as tall as the other. */
+export const Pair = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))',
+  gap: 20,
+  minWidth: 0,
+});
+
+/** A card of a pair. Its rows ask how wide the card is, not the page. */
+export const Half = styled('div')({
+  container: 'page / inline-size',
+  display: 'grid',
+  minWidth: 0,
+  '& > section': { display: 'flex', flexDirection: 'column' },
+  '& > section > :last-child': { flex: '1 1 auto', display: 'grid' },
+});
 
 export const Stack = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -19,7 +36,16 @@ export const Stack = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
+/** The same in a card as tall as the one beside it: the button that ends it is at the bottom. */
+export const Tall = styled(Stack)({
+  display: 'flex',
+  flexDirection: 'column',
+  '& > button:last-child': { marginTop: 'auto' },
+});
+
 const ONE_COLUMN = 'minmax(0, 1fr)';
+// Half a page: too narrow for three columns, wide enough for the buttons beside the text.
+const HALF_CONTENT = '@container page (min-width: 440px) and (max-width: 559.95px)';
 
 /**
  * Rows that share their columns, so what is in one row lines up with the next whatever each
@@ -34,6 +60,12 @@ export const Rows = styled('ul')(({ theme }) => ({
   listStyle: 'none',
   minWidth: 0,
   [PHONE_CONTENT]: { gridTemplateColumns: ONE_COLUMN },
+  [HALF_CONTENT]: {
+    gridTemplateColumns: `${ONE_COLUMN} auto`,
+    '& > li': { rowGap: 0 },
+    '& > li > span': { gridColumn: 1 },
+    '& > li > span + span + div': { gridColumn: 2, gridRow: '1 / span 2' },
+  },
   '&[aria-busy="true"]': { opacity: 0.55 },
 }));
 
@@ -41,6 +73,13 @@ export const Rows = styled('ul')(({ theme }) => ({
 export const WideRows = styled(Rows)({
   gridTemplateColumns: `${ONE_COLUMN} auto`,
   [PHONE_CONTENT]: { gridTemplateColumns: ONE_COLUMN },
+  [HALF_CONTENT]: { gridTemplateColumns: `${ONE_COLUMN} auto` },
+});
+
+/** Rows that end in something small, which stays beside the text on a phone too. */
+export const ShortRows = styled(Rows)({
+  gridTemplateColumns: `${ONE_COLUMN} auto`,
+  [PHONE_CONTENT]: { gridTemplateColumns: `${ONE_COLUMN} auto` },
 });
 
 export const Row = styled('li')(({ theme }) => ({
@@ -63,6 +102,7 @@ export const RowActions = styled('div')(({ theme }) => ({
   justifyContent: 'flex-end',
   gap: theme.maker.space.xs,
   [PHONE_CONTENT]: { justifyContent: 'flex-start' },
+  [HALF_CONTENT]: { justifyContent: 'flex-end' },
 }));
 
 export const Name = styled('span')(({ theme }) => ({
@@ -85,26 +125,6 @@ export const Said = styled('div')({ minWidth: 0, '&:focus': { outline: 'none' } 
 export const Form = styled('form')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.md,
-  minWidth: 0,
-}));
-
-/** A value to copy, on the inset ground: its name and the value, then the button. */
-export const CopyBox = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: `${theme.maker.space.xs}px ${theme.maker.space.md}px`,
-  minWidth: 0,
-  padding: theme.maker.space.sm,
-  borderRadius: theme.maker.corner.controlLg,
-  background: theme.maker.surface.inset,
-}));
-
-export const CopyText = styled('div')(({ theme }) => ({
-  flex: '1 1 240px',
-  display: 'grid',
-  gap: theme.maker.space.xxs,
   minWidth: 0,
 }));
 
@@ -149,7 +169,7 @@ export const Prose = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,
   maxWidth: 680,
-  color: theme.maker.text.primary,
+  color: theme.maker.text.secondary,
   '& p': { margin: 0 },
   '& a': { color: theme.maker.text.link, textUnderlineOffset: 3 },
 }));

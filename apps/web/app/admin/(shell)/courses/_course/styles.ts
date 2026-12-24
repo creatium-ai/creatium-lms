@@ -10,8 +10,12 @@ export const CoursePage = styled(PageStack)({
   width: '100%',
   maxWidth: 1100,
   marginInline: 'auto',
+  // One long word in a title breaks, in the trail too, and does not make the page wider.
+  gridTemplateColumns: 'minmax(0, 1fr)',
+  '& > nav': { overflowWrap: 'anywhere' },
 });
 
+/** The way back, and what can be done, in one row. */
 export const TopRow = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
@@ -19,7 +23,6 @@ export const TopRow = styled('div')(({ theme }) => ({
   justifyContent: 'space-between',
   gap: theme.maker.space.sm,
   minWidth: 0,
-  // A long name is cut short instead of making the page wider than a phone.
   '& > nav': { minWidth: 0 },
 }));
 
