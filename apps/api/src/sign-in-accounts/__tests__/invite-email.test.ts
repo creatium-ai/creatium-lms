@@ -62,6 +62,22 @@ it('honours the current method restrictions on both invite creation and link ope
   });
   expect(w.asked).toHaveLength(before);
 });
+it.each([false, true])(
+  'refuses an unmarked pending invite with codes only (flag %s)',
+  async (on) => {
+    const w = setup(on);
+    const pending = { ...person, methods: { emailCode: true, password: false } };
+    for (let i = 0; i < 2; i++) {
+      w.next(ok([user]), ...empty, ...(on ? [ok([])] : []));
+    }
+    expect(await w.accounts.firstPassword.stateOf(pending)).toBe('none');
+    expect(await w.accounts.firstPassword.choose(pending, 'unused')).toEqual({
+      ok: false,
+      refused: 'none',
+    });
+    expect(w.asked.some((r) => r.method === 'PUT')).toBe(false);
+  },
+);
 it('only opts in on an explicit true', () => {
   const env = {
     SIGN_IN_ACCOUNTS_URL: SETTINGS.baseUrl,

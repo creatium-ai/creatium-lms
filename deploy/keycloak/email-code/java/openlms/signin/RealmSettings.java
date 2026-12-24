@@ -62,6 +62,7 @@ final class RealmSettings {
   }
 
   boolean apply(Settings change) {
+    if (change.requiresInviteCodes() && !LocalInvite.configured(realm)) return false;
     if (!change.allowed(available, required, version())) return false;
     boolean password = realm.getAttribute(PREFIX + "password", true);
     if (password && !change.password()) {

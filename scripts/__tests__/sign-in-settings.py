@@ -35,7 +35,7 @@ def client(admin, name):
     secret = secrets.token_urlsafe(32)
     admin("/lms/clients", {
         "clientId": name, "secret": secret, "serviceAccountsEnabled": True,
-        "standardFlowEnabled": False, "protocol": "openid-connect",
+        "publicClient": False, "standardFlowEnabled": False, "protocol": "openid-connect",
     })
     return access_token(REALM + "/protocol/openid-connect", client_id=name,
                         client_secret=secret, grant_type="client_credentials")

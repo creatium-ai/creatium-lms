@@ -70,11 +70,10 @@ async function waiting(
   if (!account) {
     return 'none';
   }
-  return person.methods?.password === false ||
-    (await hasWayIn(call, account)) ||
-    (await emailReady(call, settings, person, account))
-    ? 'ready'
-    : account;
+  if ((await hasWayIn(call, account)) || (await emailReady(call, settings, person, account))) {
+    return 'ready';
+  }
+  return person.methods?.password === false ? 'none' : account;
 }
 
 async function setFirst(call: AdminCall, id: string, password: string): Promise<PasswordChosen> {

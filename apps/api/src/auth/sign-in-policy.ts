@@ -2,7 +2,7 @@ import { SignInSettings, type UpdateSignInSettings } from '@open-lms/contracts';
 import { issuerSetting, validateIssuer } from '../config.js';
 import { ApiError } from '../errors.js';
 import { fetchHttp, type Http } from '../sign-in-accounts/http.js';
-import type { AccountSettings } from '../sign-in-accounts/settings.js';
+import { accountSettings, type AccountSettings } from '../sign-in-accounts/settings.js';
 import { tokenSource, type Tokens } from '../sign-in-accounts/token.js';
 import { adminMfaRequired } from './settings.js';
 
@@ -122,7 +122,17 @@ export async function readSignInSettings(org: string): Promise<SignInSettings> {
   }
 }
 
+function requireInviteCodes(change: UpdateSignInSettings) {
+  if (change.emailCode && !change.password && !change.google && !change.sso) {
+    const accounts = accountSettings(process.env);
+    if (!accounts.on || !accounts.settings.inviteEmailCode) {
+      throw new ApiError('conflict', 'Configure invitation codes before using email codes alone.');
+    }
+  }
+}
+
 function validateChange(current: SignInSettings, change: UpdateSignInSettings) {
+  requireInviteCodes(change);
   if (
     change.version !== current.version ||
     (change.adminMfa && !change.password) ||
@@ -140,7 +150,7 @@ export async function writeSignInSettings(
   org: string,
   change: UpdateSignInSettings,
   verified = false,
-): Promise<SignInSettings> {
+): Promise<{ before: SignInSettings; settings: SignInSettings }> {
   if (!bound(org)) {
     throw new ApiError('forbidden', 'This installation manages sign-in separately.');
   }
@@ -153,7 +163,7 @@ export async function writeSignInSettings(
     );
   }
   try {
-    return await requestPolicy(process.env, change);
+    return { before: current, settings: await requestPolicy(process.env, change) };
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;

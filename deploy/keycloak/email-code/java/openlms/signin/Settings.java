@@ -18,6 +18,10 @@ record Settings(boolean password, boolean emailCode, boolean google, boolean sso
     return new Settings(password, emailCode, google, sso, mfa, version);
   }
 
+  boolean requiresInviteCodes() {
+    return emailCode && !password && !google && !sso;
+  }
+
   boolean allowed(Available available, boolean required, int current) {
     return version == current && (!required || adminMfa)
         && (!adminMfa || password)

@@ -13,6 +13,7 @@ public final class SettingsTest {
           "sso", (i & 8) > 0, "adminMfa", false, "version", 1);
       var change = Settings.parse(input);
       assert change.allowed(all, false, 1) == (i != 0);
+      assert change.requiresInviteCodes() == (i == 2);
       assert change.allowed(none, false, 1) == (i == 1);
       assert !change.allowed(all, true, 1);
       assert !change.allowed(all, false, 2);

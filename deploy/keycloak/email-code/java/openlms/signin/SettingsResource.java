@@ -10,9 +10,9 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.Provider;
 import java.util.Map;
 import org.keycloak.Config;
-import org.keycloak.models.AbstractKeycloakTransaction;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
+import org.keycloak.models.utils.KeycloakModelUtils;
 import org.keycloak.services.managers.AppAuthManager;
 import org.keycloak.services.resource.RealmResourceProvider;
 
@@ -68,12 +68,19 @@ public final class SettingsResource implements RealmResourceProvider {
     // Coordinate writers across nodes until the realm transaction finishes.
     var locks = session.singleUseObjects();
     if (!locks.putIfAbsent(key, 60)) return refused(409);
-    session.getTransactionManager().enlistAfterCompletion(new AbstractKeycloakTransaction() {
-      @Override protected void commitImpl() { locks.remove(key); }
-      @Override protected void rollbackImpl() { locks.remove(key); }
-    });
-    var settings = new RealmSettings(session, realm);
-    if (!settings.apply(change)) return refused(409);
-    return snapshot(settings);
+    try {
+      // Authorization already loaded a realm snapshot. Read again inside the lock so
+      // a competing request cannot apply the version it saw before the last commit.
+      String realmId = realm.getId();
+      return KeycloakModelUtils.runJobInTransactionWithResult(session.getKeycloakSessionFactory(), tx -> {
+        var current = tx.realms().getRealm(realmId);
+        if (current == null) return refused(409);
+        tx.getContext().setRealm(current);
+        var settings = new RealmSettings(tx, current);
+        return settings.apply(change) ? snapshot(settings) : refused(409);
+      });
+    } finally {
+      locks.remove(key);
+    }
   }
 }

@@ -64,6 +64,14 @@ describe('sign-in policy bridge', () => {
     const unsafe = { ...change, password: false, emailCode: true, adminMfa: true };
     await expect(writeSignInSettings(org, unsafe)).rejects.toMatchObject({ status: 409 });
   });
+  it('rejects code-only login without invite provisioning before writing', async () => {
+    vi.stubEnv('LMS_EMAIL_CODE', 'true');
+    vi.stubEnv('LMS_INVITE_EMAIL_CODE', 'false');
+    const send = serve({ ...live, available: { ...live.available, emailCode: true } });
+    const unsafe = { ...change, password: false, emailCode: true };
+    await expect(writeSignInSettings(org, unsafe)).rejects.toMatchObject({ status: 409 });
+    expect(send.mock.calls.some(([, init]) => init.method === 'PATCH')).toBe(false);
+  });
   it('enforces both realm and installation floors', async () => {
     serve({ ...live, version: 1, mfaRequired: true });
     expect(await effectiveAdminMfa(org)).toBe(true);
