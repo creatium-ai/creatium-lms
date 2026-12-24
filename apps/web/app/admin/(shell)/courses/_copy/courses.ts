@@ -4,6 +4,7 @@ import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
 import type { ListProblem } from '../_list/load';
 import { hiddenText } from './hidden';
+import { KIND_LABEL } from './kinds';
 
 export const COURSES_TITLE = 'Your courses';
 export const PROGRESS_TITLE = 'How learning is going';
@@ -17,16 +18,6 @@ export const PROGRESS_INTRO_ONE = 'How far each person is in this course.';
 export const PROGRESS_INTRO_TEAMS =
   'How far each person in the teams you manage is in this course.';
 
-const KIND_LABEL: Readonly<Partial<Record<ShownKind, string>>> = {
-  link: 'Web page',
-  page: 'Page',
-  video: 'Video',
-  coach: 'Coach',
-  roleplay: 'Roleplay',
-  lti: 'Outside tool',
-  scorm: 'SCORM package',
-  cmi5: 'cmi5 package',
-};
 export const NO_CONTENT_LABEL = 'No content yet';
 
 /** A type newer than this page is only told apart from the ones it knows. */
