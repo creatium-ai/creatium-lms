@@ -1,7 +1,7 @@
 'use client';
 
 import { SegmentedTabs } from '@open-lms/maker-ui';
-import { useId, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useId, useState, type JSX, type ReactNode } from 'react';
 import * as S from './tab-styles';
 
 export type CourseTab = 'course' | 'people' | 'details';
@@ -17,7 +17,26 @@ export interface CourseTabsProps extends Readonly<Record<CourseTab, ReactNode>> 
   /** The one that is open when the page opens. */
   first: CourseTab;
   /** How many people have the course, said when it is known and there are any. */
-  learners?: number;
+  learners?: number | Promise<number | undefined>;
+}
+
+/** The number once it is there. A page that asks again keeps the last one meanwhile. */
+function useCount(given: CourseTabsProps['learners']): number | undefined {
+  const [count, setCount] = useState(typeof given === 'number' ? given : undefined);
+  useEffect(() => {
+    let isWanted = true;
+    void Promise.resolve(given)
+      .catch(() => undefined)
+      .then((found) => {
+        if (isWanted) {
+          setCount(found);
+        }
+      });
+    return () => {
+      isWanted = false;
+    };
+  }, [given]);
+  return count;
 }
 
 /**
@@ -27,12 +46,13 @@ export interface CourseTabsProps extends Readonly<Record<CourseTab, ReactNode>> 
 export function CourseTabs({ first, learners, ...parts }: CourseTabsProps): JSX.Element {
   const id = useId();
   const [open, setOpen] = useState<CourseTab>(first);
+  const count = useCount(learners);
   const items = TABS.map(([value, label]) => ({
     value,
     label,
     id: `${id}-${value}`,
     controls: `${id}-${value}-panel`,
-    count: value === 'people' && learners ? learners : undefined,
+    count: value === 'people' && count ? count : undefined,
   }));
   return (
     <div>

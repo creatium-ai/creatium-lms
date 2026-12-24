@@ -193,6 +193,7 @@ test('a creator makes and publishes a course, and cannot enrol anyone', async ()
   await bothSizes(creator, 'creator-course-is-live');
   await courses.button('Open the course page').click();
   await expect(courses.heading(BY_CREATOR)).toBeVisible();
+  await courses.openTab('People');
   await expect(courses.main.getByText(/^Your role manages courses/)).toBeVisible();
   await expect(courses.button('Enroll people')).toHaveCount(0);
   await bothSizes(creator, 'creator-course');

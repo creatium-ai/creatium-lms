@@ -2,6 +2,7 @@
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
+import { VisuallyHidden } from '../../../_ui/parts';
 import { kindLabel } from '../_copy/courses';
 import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
@@ -89,7 +90,10 @@ function ModuleHead({ module, place, look, isOpen, controls, onToggle }: ToggleP
     <S.ModuleName>
       <Toggle type="button" aria-expanded={isOpen} aria-controls={controls} onClick={onToggle}>
         {rows ? (
-          <R.Number aria-hidden>{place}</R.Number>
+          <>
+            <R.Number aria-hidden>{place}</R.Number>
+            <VisuallyHidden>{`Module ${place}. `}</VisuallyHidden>
+          </>
         ) : (
           <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
         )}

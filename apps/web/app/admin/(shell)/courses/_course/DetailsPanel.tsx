@@ -8,8 +8,9 @@ import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
 import { editPath, type CourseState } from './model';
 import * as S from './panel-styles';
-import { PublishControl } from './PublishControl';
+import { PublishControl, PublishMessage } from './PublishControl';
 import { partsOf } from './SavedOutline';
+import { Messages } from './styles';
 import type { Publishing } from './usePublish';
 
 export interface DetailsPanelProps {
@@ -50,6 +51,10 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
               <PublishControl id={course.id} state={state} publishing={publishing} />
             ) : null}
           </S.Changes>
+          {/* Beside the button that was pressed: the top of the page can be out of sight. */}
+          <Messages>
+            <PublishMessage outcome={publishing.outcome} />
+          </Messages>
         </S.PanelCard>
         {mayRead}
       </S.Stack>

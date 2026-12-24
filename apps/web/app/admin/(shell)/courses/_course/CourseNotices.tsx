@@ -8,9 +8,7 @@ import { STATE_COPY } from '../_copy/courses';
 import { HIDDEN_COPY, hiddenText } from '../_copy/hidden';
 import { COURSES_PATH } from '../_list/list-state';
 import { canPublish, publishPath, type CourseState, type LearnerCounts } from './model';
-import { PublishMessage } from './PublishControl';
 import * as S from './styles';
-import type { Publishing } from './usePublish';
 
 export const Trail = ({ current }: { current: string }): JSX.Element => (
   <Breadcrumbs
@@ -24,7 +22,6 @@ export interface CourseNoticesProps {
   state: CourseState;
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
-  publishing: Publishing;
   /** The link for learners, where the browser would not copy it. */
   refused: string | null;
   /** What was just done. */
@@ -49,13 +46,12 @@ function Standing({ course, state, counts }: CourseNoticesProps): JSX.Element | 
   );
 }
 
-/** What is in the way, and what came of the last change. */
+/** What is in the way, and what was just done. */
 export function CourseNotices(props: CourseNoticesProps): JSX.Element {
-  const { state, publishing, refused, children } = props;
+  const { state, refused, children } = props;
   return (
     <S.Messages>
       <Standing {...props} />
-      <PublishMessage outcome={publishing.outcome} />
       {state === 'published' && refused ? (
         <div role="alert">
           <Notice tone="warning">{refused}</Notice>

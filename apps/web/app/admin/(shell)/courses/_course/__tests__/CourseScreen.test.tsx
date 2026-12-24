@@ -133,10 +133,7 @@ describe('the parts of the page', () => {
 
   it.each([
     ['to enroll people', { mark: 'enrol' }],
-    [
-      'at a later page of the learners',
-      { learners: { kind: 'learners', rows, after: 'c', next: null } },
-    ],
+    ['at a later page of the learners', { laterLearners: true }],
   ] as const)('open at the people when the page was opened %s', (_why, changes) => {
     show(changes);
     // The dialog hides the page behind it from a screen reader.
@@ -297,8 +294,33 @@ describe('publishing', () => {
     expect(publishCourseAction).not.toHaveBeenCalled();
     const dialog = within(screen.getByRole('alertdialog'));
     fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
-    await waitFor(() => expect(screen.getByText(/^Unpublished\. /)).toBeTruthy());
+    const details = within(screen.getByRole('group', { name: 'Course details' }));
+    await waitFor(() => expect(details.getByText(/^Unpublished\. /)).toBeTruthy());
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
+  });
+});
+
+describe('what the page does not wait for', () => {
+  it('says how many learners there are once that is known', async () => {
+    show({ learnerCount: Promise.resolve(24) });
+    expect(tab(/^People/).textContent).toBe('People');
+    await waitFor(() => expect(tab(/^People/).textContent).toContain('24'));
+  });
+
+  it('goes without the number when it could not be read', async () => {
+    show({ learnerCount: Promise.reject(new Error('down')) });
+    await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
+  });
+
+  it('says beside the button why a course could not be unpublished', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'unreachable' });
+    show();
+    openTab(/^Details/);
+    fireEvent.click(button('Unpublish') as HTMLElement);
+    const dialog = within(screen.getByRole('alertdialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Unpublish' }));
+    const details = within(screen.getByRole('group', { name: 'Course details' }));
+    await waitFor(() => expect(details.getByRole('alert').textContent).not.toBe(''));
   });
 });
 
@@ -378,8 +400,8 @@ describe('a course made of modules', () => {
     showDivided();
     const curriculum = within(screen.getByRole('region', { name: 'Curriculum' }));
     expect(curriculum.getAllByRole('heading').map((one) => one.textContent)).toEqual([
-      expect.stringMatching(/^1The basics.*2 lessons$/),
-      expect.stringMatching(/^2Practice0 lessons$/),
+      expect.stringMatching(/^1Module 1\. The basics.*2 lessons$/),
+      expect.stringMatching(/^2Module 2\. Practice0 lessons$/),
     ]);
     expect(curriculum.queryAllByRole('listitem')).toHaveLength(0);
     fireEvent.click(curriculum.getByRole('button', { name: /The basics/ }));

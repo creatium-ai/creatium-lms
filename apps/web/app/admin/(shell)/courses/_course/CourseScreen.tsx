@@ -70,6 +70,10 @@ export interface CourseScreenProps {
   objectives?: readonly string[];
   /** How many learners it has. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
+  /** The same number for a published course, which the page does not wait for. */
+  learnerCount?: Promise<number | undefined>;
+  /** The address asks for a later page of the learners, whether or not it could be read. */
+  laterLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
 }
@@ -99,10 +103,8 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
 }
 
 /** Enrolling and a later page of the learners both open the page at its people. */
-const firstTab = ({ mark, learners }: OneCourseProps): CourseTab =>
-  mark === 'enrol' || (learners?.kind === 'learners' && learners.after !== null)
-    ? 'people'
-    : 'course';
+const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
+  mark === 'enrol' || laterLearners ? 'people' : 'course';
 
 function Details(props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned'>) {
   const { course, state, content, publishing, abilities, assigned } = props;
@@ -133,14 +135,14 @@ function OneCourse(props: OneCourseProps): JSX.Element {
     <S.CoursePage>
       <S.Top>
         <Trail current={course.title} />
-        <CourseNotices {...shared} counts={counts} refused={refused}>
+        <CourseNotices course={course} state={state} counts={counts} refused={refused}>
           <MarkNotice mark={mark} />
         </CourseNotices>
       </S.Top>
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}
-        learners={counts?.learners}
+        learners={props.learnerCount ?? counts?.learners}
         course={<CoursePanel {...shared} objectives={props.objectives} />}
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}

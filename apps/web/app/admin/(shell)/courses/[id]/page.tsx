@@ -38,10 +38,13 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   if (view.kind !== 'course') {
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
+  const { course } = view;
+  // Only a draft waits for its numbers: it says on the page who does not see it.
+  const counting = abilities.readProgress ? loadCountsOf(course) : null;
   const [[assigned, learners], content, counts, mayRead] = await Promise.all([
     loadPeople(view.course.id, abilities, query?.after),
     loadModules(view.course),
-    abilities.readProgress ? loadCountsOf(view.course) : null,
+    course.published ? null : counting,
     loadMayRead(view.course, me.permissions),
   ]);
   return (
@@ -53,6 +56,8 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       learners={learners}
       content={content}
       counts={counts}
+      learnerCount={course.published ? counting?.then((found) => found?.learners) : undefined}
+      laterLearners={typeof query?.after === 'string'}
       mayRead={mayRead}
     />
   );
