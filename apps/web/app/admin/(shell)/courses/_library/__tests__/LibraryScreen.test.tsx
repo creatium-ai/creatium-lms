@@ -9,6 +9,7 @@ import type { LibraryView } from '../load';
 
 const actions = vi.hoisted(() => ({ addItemAction: vi.fn() }));
 vi.mock('../actions', () => actions);
+vi.mock('../change/actions', () => ({ changeItemAction: vi.fn(), archiveItemAction: vi.fn() }));
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
@@ -21,7 +22,7 @@ vi.mock('../../_cover/defaults', () => ({
 }));
 
 const HOME = '/admin/courses/library';
-const FIRST = { q: null, type: null, after: null, all: false };
+const FIRST = { q: null, type: null, after: null, all: false, archived: false };
 type Rows = Extract<LibraryView, { kind: 'rows' }>;
 const rows = (changes: Partial<Rows> = {}): LibraryView => ({
   kind: 'rows',
@@ -66,6 +67,8 @@ const type = (name: RegExp, value: string) =>
 const send = () => userEvent.click(dialog().getByRole('button', { name: 'Add to library' }));
 
 beforeEach(() => {
+  // jsdom has no layout, so nothing to scroll.
+  Element.prototype.scrollIntoView = vi.fn();
   resetNavigation(HOME);
   actions.addItemAction.mockReset();
   window.sessionStorage.clear();

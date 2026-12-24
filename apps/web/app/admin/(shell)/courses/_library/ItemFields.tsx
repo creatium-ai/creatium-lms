@@ -89,7 +89,7 @@ function ContentFields(props: FieldsProps): JSX.Element {
   );
 }
 
-/** Every field of a new library item. */
+/** Every field of a library item. */
 export function ItemFields(props: FieldsProps): JSX.Element {
   const { values, errors, set, busy } = props;
   return (
