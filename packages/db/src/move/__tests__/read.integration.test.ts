@@ -74,7 +74,7 @@ describe('reading one company', () => {
     let looked = 0;
     for (const table of await everyTable(t.db)) {
       const secret = (await columnsOf(t.db, table)).filter((name) =>
-        /hash$|^sealed_|^grant(_id)?$|^external_id$|^client_secret|upload_id$/.test(name),
+        /hash$|^sealed_|^grant(_id)?$|^external_id$|_subject$|^client_secret|upload_id$/.test(name),
       );
       for (const column of secret) {
         const values = (await valuesOf(table, column)).filter((value) => value.length > 1);

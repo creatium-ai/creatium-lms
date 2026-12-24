@@ -13,7 +13,8 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     table: schema.organisations,
     moves: columns('id name slug ready_courses learner_theme created_at'),
     // The old LMS is closed during a move. The new one must not start closed because of it.
-    leaves: columns('closed_at'),
+    // Who made it is the id of an account on the old sign-in server.
+    leaves: columns('closed_at created_by_subject'),
     whose: (organisationId) => sql`organisations.id = ${organisationId}`,
   },
   {
@@ -42,7 +43,7 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
        scim_name scim_deleted_at created_at updated_at`,
     ),
     // The id of an account on the old sign-in server. People get a new account on the new one.
-    leaves: columns('external_id'),
+    leaves: columns('external_id linked_at'),
   },
   {
     table: schema.learnerActivity,

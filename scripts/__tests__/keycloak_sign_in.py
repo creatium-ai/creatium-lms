@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import secrets
+import time
 from html.parser import HTMLParser
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from io import BytesIO
@@ -52,6 +53,10 @@ def access_token(endpoint, **fields):
 
 class KeycloakAdmin:
     def __init__(self):
+        self.sign_in()
+
+    def sign_in(self):
+        self.signed_in_at = time.monotonic()
         self.token = access_token(
             KC + "/realms/master/protocol/openid-connect",
             client_id="admin-cli",
@@ -61,6 +66,9 @@ class KeycloakAdmin:
         )
 
     def request(self, path, data=None, method=None):
+        # The token lasts one minute, and a test can wait half of that for a new one-time code.
+        if time.monotonic() - self.signed_in_at > 30:
+            self.sign_in()
         request = Request(
             KC + "/admin/realms" + path,
             method=method,

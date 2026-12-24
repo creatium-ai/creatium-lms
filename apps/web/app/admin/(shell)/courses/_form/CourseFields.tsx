@@ -35,6 +35,8 @@ const RULES = [
   { value: 'on_confirm', label: C.onConfirm },
   { value: 'on_open', label: C.onOpen },
 ] as const;
+/** All that is asked of a lesson inside the course page. */
+const CONFIRMED = RULES.slice(0, 1);
 
 function LengthFields({ values, errors, set, disabled }: FieldsProps): JSX.Element {
   return (
@@ -117,15 +119,15 @@ export function UrlField(props: UrlFieldProps): JSX.Element {
 }
 
 /** When it is done: how much of a video, or what a page asks for. */
-export function DoneFields(props: FieldsProps): JSX.Element {
-  const { values, set, disabled } = props;
+export function DoneFields(props: FieldsProps & { isFramed?: boolean }): JSX.Element {
+  const { values, set, disabled, isFramed } = props;
   return values.kind === 'video' ? (
     <VideoFields {...props} />
   ) : (
     <RadioGroup
       label={C.rule}
-      options={RULES}
-      value={values.completionRule}
+      options={isFramed ? CONFIRMED : RULES}
+      value={isFramed ? 'on_confirm' : values.completionRule}
       disabled={disabled}
       onChange={(rule) => set({ completionRule: rule === 'on_open' ? 'on_open' : 'on_confirm' })}
     />

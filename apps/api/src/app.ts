@@ -16,7 +16,10 @@ import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
-import { inviteSetup, type InviteSetup } from './invites/setup.js';
+import { type InviteSetup } from './invites/setup.js';
+import { registerManyLms } from './my-lms/register.js';
+import { registerVideoRoutes } from './videos/register.js';
+import { invitesOf } from './my-lms/shared-accounts.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
@@ -24,7 +27,6 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
-import { registerCompanySignUpRoutes } from './routes/company-sign-up.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
@@ -37,7 +39,6 @@ import { registerInviteRoutes } from './routes/invites.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
-import { registerMeRoutes } from './routes/me.js';
 import { registerMyAccountRoutes } from './routes/my-account.js';
 import { registerMyConnectorRoutes } from './routes/my-connectors.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
@@ -47,15 +48,11 @@ import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
-import { registerPlaybackRoutes } from './routes/playback.js';
 import { registerStatusRoutes } from './routes/status.js';
-import { registerVideoUploadRoutes } from './routes/video-uploads.js';
 import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
 import { type MediaStore } from './storage/media-store.js';
-import { videoLimits } from './videos/settings.js';
-import { storageUnavailable } from './videos/storage-errors.js';
 
 export interface AppOptions {
   db?: Database;
@@ -125,14 +122,12 @@ function registerDataRoutes(
   options: AppOptions,
 ): void {
   const { scorm, sampleCourses } = options;
-  const invites = inviteSetup(options.invites);
+  const invites = invitesOf(db, options);
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
-  const log = options.logger ? logTo(options.logger) : silentLog;
-  registerCompanySignUpRoutes(api, db, { invites, sampleCourses, log });
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
   registerContextPolicyRoutes(api, db);
@@ -176,22 +171,6 @@ function registerConnectors(api: Api, options: AppOptions): void {
   registerMyConnectorRoutes(api, db, connectors);
 }
 
-function mediaOf(options: AppOptions): () => MediaStore {
-  return () => {
-    if (!options.media) {
-      throw storageUnavailable();
-    }
-    return options.media;
-  };
-}
-
-function registerVideoRoutes(api: Api, options: AppOptions): void {
-  const limits = options.videoLimits ?? videoLimits();
-  const video = { db: databaseOf(options), store: mediaOf(options), limits };
-  registerVideoUploadRoutes(api, video);
-  registerPlaybackRoutes(api, video);
-}
-
 export function createApp(options: AppOptions = {}): Express {
   const { logger } = options;
   const app = express();
@@ -209,7 +188,7 @@ export function createApp(options: AppOptions = {}): Express {
   const api = createApi(app, authenticate, log);
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
-  registerMeRoutes(api);
+  registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
   registerOpenApiRoutes(api);
@@ -217,7 +196,7 @@ export function createApp(options: AppOptions = {}): Express {
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
   registerConnectors(api, options);
-  registerVideoRoutes(api, options);
+  registerVideoRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);
   app.locals.routes = api.routes;

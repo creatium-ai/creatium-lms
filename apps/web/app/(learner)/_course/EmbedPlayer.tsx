@@ -7,6 +7,7 @@ import { Stage } from '../_practice/Practice.styles';
 import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeStage';
 import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Under } from './EmbedPlayer.styles';
+import { frameAddress, tabAddress } from './embed-address';
 import { LinkPlayer, useFinish } from './LinkPlayer';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
@@ -90,9 +91,12 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
           </Button>
         ) : null}
         {/* For a site that refuses to be framed: nothing tells this page that one did. */}
-        <NewTabLink ref={next} href={url} target="_blank" rel="noopener noreferrer">
-          Open in a new tab
-        </NewTabLink>
+        <span>
+          Nothing showing?{' '}
+          <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
+            Open it in a new tab.
+          </NewTabLink>
+        </span>
       </Under>
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>
@@ -111,7 +115,7 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
       {opened.framed ? (
         <EmbedFrame
           ref={frame}
-          src={opened.url}
+          src={frameAddress(opened.url)}
           title={title}
           data-wide={activity === 'video' ? '' : undefined}
           allow={opened.mayRecord ? FRAME_NEEDS : FRAME_PLAYS}
