@@ -10,6 +10,7 @@ import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
 import { SettingsTabs } from '../../../../_ui/settings';
 import AdminShellLayout from '../../../layout';
 import { InviteButton } from '../../../people/_invite/InviteDialog';
+import { loadInviteSetup } from '../../../people/_invite/setup';
 
 vi.mock(
   'next/navigation',
@@ -22,7 +23,7 @@ vi.mock(
 
 const PATH = '/admin/settings/email';
 const tab = () => screen.queryByRole('tab', { name: 'Email' });
-const link = () => screen.queryByRole('link', { name: 'Settings > Email' });
+const link = () => screen.queryByRole('link', { name: 'Set up email' });
 
 function answer(me = personWith('admin'), status = 200) {
   const send = vi.fn(async (url: string) => {
@@ -40,11 +41,12 @@ function answer(me = personWith('admin'), status = 200) {
   return send;
 }
 
-async function open(mailReady = false) {
+async function open(me = personWith('admin'), mailReady = false) {
+  const setup = await loadInviteSetup(me);
   const children = (
     <>
       <SettingsTabs current="ai" />
-      <InviteButton setup={{ roles: [], teams: 'none', mailReady }} />
+      <InviteButton setup={{ ...setup, mailReady }} />
     </>
   );
   renderInTheme(await AdminShellLayout({ children }));
@@ -81,7 +83,7 @@ it('hides both entries when the API refuses this install', async () => {
 
 it('does not ask about email settings for a person without platform.manage', async () => {
   const send = answer(lesserAdmin());
-  await open();
+  await open(lesserAdmin());
   expect(tab()).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()).toBeNull();
@@ -90,7 +92,7 @@ it('does not ask about email settings for a person without platform.manage', asy
 
 it('leaves the invite form alone once mail works', async () => {
   answer();
-  await open(true);
+  await open(undefined, true);
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()).toBeNull();
 });
@@ -131,7 +133,10 @@ it('bounds the mail lookup while drawing the shell', async () => {
 
 it('keeps other settings and invites usable when reading mail settings throws', async () => {
   answer();
-  vi.spyOn(adminApi, 'callAdminApi').mockRejectedValue(new Error('no answer'));
+  const call = adminApi.callAdminApi;
+  vi.spyOn(adminApi, 'callAdminApi').mockImplementation((request) =>
+    request.path === '/admin/mail' ? Promise.reject(new Error('no answer')) : call(request),
+  );
   await open();
   expect(tab()).toBeNull();
   expect(screen.getByRole('tab', { name: 'AI provider' })).toBeTruthy();

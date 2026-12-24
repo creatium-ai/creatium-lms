@@ -25,7 +25,7 @@ test('an admin can skip email, try it, save it and return to invite links', asyn
 
   await people.openList();
   await invite.openButton.click();
-  await invite.dialog.getByRole('link', { name: 'Settings > Email' }).click();
+  await invite.dialog.getByRole('link', { name: 'Set up email' }).click();
   await expect(page).toHaveURL(PATH);
   await expect(main.getByText(/link to pass on/i)).toBeVisible();
   await main.getByRole('radio', { name: 'Microsoft 365' }).click();
@@ -54,5 +54,5 @@ test('an admin can skip email, try it, save it and return to invite links', asyn
   await expect(main.getByRole('status')).toContainText('Removed.');
   await people.openList();
   await invite.openButton.click();
-  await expect(invite.dialog.getByRole('link', { name: 'Settings > Email' })).toBeVisible();
+  await expect(invite.dialog.getByRole('link', { name: 'Set up email' })).toBeVisible();
 });

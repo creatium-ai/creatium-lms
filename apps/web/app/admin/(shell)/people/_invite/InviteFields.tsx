@@ -12,7 +12,6 @@ import {
 } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
-import { useSettingsTabs } from '../../../_ui/settings';
 import { useUnitPages } from '../../roles/_units/useUnitPages';
 import * as C from '../_copy/invites';
 import { giveRoleMessage, LEARNER, LEARNER_ALLOWS, roleLabel } from '../_copy/roles';
@@ -143,9 +142,8 @@ export interface InviteFieldsProps extends FieldProps {
   field: RefObject<HTMLTextAreaElement | null>;
 }
 
-function NoMail(): JSX.Element {
-  const email = useSettingsTabs().find((tab) => tab.key === 'email');
-  const link = email && <ActionLink href={email.path}>Settings &gt; Email</ActionLink>;
+function NoMail({ path }: { path?: string }): JSX.Element {
+  const link = path && <ActionLink href={path}>{C.SET_UP_MAIL}</ActionLink>;
   return (
     <Notice tone="info" action={link}>
       {C.NO_MAIL}
@@ -157,7 +155,7 @@ function NoMail(): JSX.Element {
 export function InviteFields({ form, setup, field }: InviteFieldsProps): JSX.Element {
   return (
     <>
-      {setup.mailReady ? null : <NoMail />}
+      {setup.mailReady ? null : <NoMail path={setup.mailPath} />}
       <EmailsField form={form} field={field} />
       <S.Pair>
         <RoleField form={form} setup={setup} />
