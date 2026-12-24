@@ -48,7 +48,7 @@ const WHERE = {
 } as const;
 const ELSEWHERE = ['roles', 'rules', 'paths', 'mappings'] as const;
 const UNNAMED =
-  'Something this page cannot name still uses this unit, so it cannot be deleted yet.';
+  'Something this page cannot name still uses this team, so it cannot be deleted yet.';
 const UNNAMED_TOO = 'Something else that this page cannot name uses it as well.';
 
 /** Why a unit cannot be deleted yet, naming what is in it, or null when nothing known is. */

@@ -227,7 +227,7 @@ describe('deleting a unit', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('someone who manages it');
     expect(within(dialog).queryByRole('button', { name: 'Delete team' })).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(dialog.textContent?.match(/This unit still has/g)).toHaveLength(1);
+    expect(dialog.textContent?.match(/This team still has/g)).toHaveLength(1);
     expect(names()).toEqual(['North', 'South']);
   });
 
@@ -252,7 +252,7 @@ describe('deleting a unit', () => {
     ['a course', { rules: true }, /courses assigned to it.*under "Assigned to"/],
     ['a learning path', { paths: true }, /learning paths assigned to it.*Whoever runs your LMS/],
     ['a sign-in group', { mappings: true }, /sign-in groups that.*under "Groups to roles"/],
-    ['something unknown', { other: true }, /this page cannot name still uses this unit/],
+    ['something unknown', { other: true }, /this page cannot name still uses this team/],
   ])('names %s in the way, and does not ask to try again', async (_what, held, words) => {
     answer({ kind: 'refused', refusal: { reason: 'in_use', inUse: { ...NOTHING, ...held } } });
     const { user } = show(UNITS, { unit: SOUTH });
