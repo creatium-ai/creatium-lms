@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
@@ -100,14 +100,49 @@ async function covers(db: Database, scope: UnitScope, courseId: string): Promise
   return course !== undefined;
 }
 
+const oldestFirst = [asc(enrolments.createdAt), asc(enrolments.id)];
+
+/**
+ * Which enrolments are on the page, before anything is looked up about them. In one step with the
+ * rest, Postgres looks up everyone in the course first when it has no figures about the table yet,
+ * such as right after many people were added.
+ */
+const pageOfCourse = (db: Database, { scope, courseId, after, limit }: CourseLearnersRequest) =>
+  db
+    .select({ id: enrolments.id })
+    .from(enrolments)
+    .where(
+      and(
+        eq(enrolments.courseId, courseId),
+        eq(enrolments.organisationId, scope.organisationId),
+        personInScope(scope, enrolments.userId),
+        beyond(after, '>'),
+      ),
+    )
+    .orderBy(...oldestFirst)
+    .limit(limit + 1)
+    .as('page');
+
+/** `currentAttempt`, looked up for one enrolment at a time and never by reading every attempt. */
+const newestAttempt = (db: Database) =>
+  db
+    .select({ id: attempts.id })
+    .from(attempts)
+    .where(and(eq(attempts.enrolmentId, enrolments.id), isNull(attempts.itemId)))
+    .orderBy(desc(attempts.number))
+    .limit(1)
+    .as('newest');
+
 /** Everyone in scope ever enrolled, oldest first. Undefined when the scope has no such course. */
 export async function listCourseLearners(
   db: Database,
-  { scope, courseId, after, limit }: CourseLearnersRequest,
+  request: CourseLearnersRequest,
 ): Promise<Page<LearnerProgress, EnrolmentKey> | undefined> {
-  if (!(await covers(db, scope, courseId))) {
+  if (!(await covers(db, request.scope, request.courseId))) {
     return undefined;
   }
+  const onPage = pageOfCourse(db, request);
+  const newest = newestAttempt(db);
   const rows = await db
     .select({
       enrolment: enrolments,
@@ -117,20 +152,13 @@ export async function listCourseLearners(
       due: dueOfEnrolment,
       at: enrolledAtText,
     })
-    .from(enrolments)
+    .from(onPage)
+    .innerJoin(enrolments, eq(enrolments.id, onPage.id))
     .innerJoin(users, eq(users.id, enrolments.userId))
-    .leftJoin(attempts, currentAttempt)
-    .where(
-      and(
-        eq(enrolments.courseId, courseId),
-        eq(enrolments.organisationId, scope.organisationId),
-        personInScope(scope, enrolments.userId),
-        beyond(after, '>'),
-      ),
-    )
-    .orderBy(asc(enrolments.createdAt), asc(enrolments.id))
-    .limit(limit + 1);
-  const page = toPage(rows, limit, (row) => ({ at: row.at, id: row.enrolment.id }));
+    .leftJoinLateral(newest, sql`true`)
+    .leftJoin(attempts, eq(attempts.id, newest.id))
+    .orderBy(...oldestFirst);
+  const page = toPage(rows, request.limit, (row) => ({ at: row.at, id: row.enrolment.id }));
   const items = page.items.map((row) => ({
     ...progressOf(row),
     userId: row.enrolment.userId,

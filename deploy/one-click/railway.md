@@ -146,5 +146,8 @@ Open the template link and deploy. When every service is live, open the web doma
 until then, anyone who finds the address can. To require a one-time code of every admin, set
 `REQUIRE_ADMIN_MFA` to `true` on `api` before you deploy. `auth` takes it from there. Then [check the installation](../../docs/deploy.md#check-the-installation).
 
+To [name the install](../../docs/learner-themes.md#name-the-install) after deployment, set `LMS_NAME`
+on `api`. Set `LMS_NAME=${{api.LMS_NAME}}` on `web` and `auth` and redeploy all three.
+
 If the page says the sign-in service did not answer, wait for `LMS invite client applied.` in the
 `auth` log and try again.

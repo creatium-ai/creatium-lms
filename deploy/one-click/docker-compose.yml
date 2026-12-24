@@ -58,6 +58,7 @@ services:
       OIDC_JWKS_URL: http://auth:8080/realms/lms/protocol/openid-connect/certs
       OIDC_AUDIENCE: lms-web
       LMS_WEB_URL: ${SERVICE_URL_WEB}
+      LMS_NAME: ${LMS_NAME:-}
       # No message after :? because Coolify would fill it in as the address.
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:?}
       SIGN_IN_ACCOUNTS_URL: http://auth:8080
@@ -101,6 +102,7 @@ services:
       - KC_WAIT_FOR=api:4000 # the API creates that schema before it starts listening
       - KC_HOSTNAME=${SERVICE_URL_AUTH:?}
       - LMS_WEB_URL=${SERVICE_URL_WEB}
+      - LMS_NAME=${LMS_NAME:-}
       - KC_BOOTSTRAP_ADMIN_USERNAME=admin
       - KC_BOOTSTRAP_ADMIN_PASSWORD=${SERVICE_PASSWORD_KEYCLOAK:?}
       - BOOTSTRAP_ADMIN_EMAIL=${BOOTSTRAP_ADMIN_EMAIL}
@@ -140,6 +142,7 @@ services:
       - KEYCLOAK_PUBLIC_URL=${SERVICE_URL_AUTH}
       - OIDC_INTERNAL_ISSUER=http://auth:8080/realms/lms
       - LMS_WEB_URL=${SERVICE_URL_WEB:?}
+      - LMS_NAME=${LMS_NAME:-}
     expose: ['3000']
     depends_on:
       api: { condition: service_healthy }

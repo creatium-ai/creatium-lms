@@ -4,13 +4,19 @@ import { config } from '../proxy';
 
 const renews = (url: string) => doesProxyMatch({ config, nextConfig: {}, url });
 
-it.each(['/', '/courses/1', '/learner-api/me/courses/1/launch'])('renews for %s', (url) => {
-  expect(renews(url)).toBe(true);
-});
-
-it.each(['/learner-api/media/videos/a-token', '/auth/sign-in', '/health', '/_next/static/a.js'])(
-  'leaves %s alone',
+it.each(['/', '/courses/1', '/assets/unknown', '/learner-api/me/courses/1/launch'])(
+  'renews for %s',
   (url) => {
-    expect(renews(url)).toBe(false);
+    expect(renews(url)).toBe(true);
   },
 );
+
+it.each([
+  '/learner-api/media/videos/a-token',
+  '/auth/sign-in',
+  '/health',
+  '/_next/static/a.js',
+  '/assets/site/missing.svg',
+])('leaves %s alone', (url) => {
+  expect(renews(url)).toBe(false);
+});
