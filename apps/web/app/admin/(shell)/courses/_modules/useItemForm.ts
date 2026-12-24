@@ -56,7 +56,7 @@ function changed(
 const startOf = (item: DraftItem | null): Filled<ItemValues> => ({ values: itemValues(item) });
 
 const nextAfter = (added: Filled<ItemValues>): Filled<ItemValues> => ({
-  values: { ...EMPTY_ITEM, kind: askedKind(added) },
+  values: { ...EMPTY_ITEM, kind: askedKind(added) === 'video' ? 'video' : 'link' },
 });
 
 /** What is typed about an item, what is wrong with it, and handing it over. */
