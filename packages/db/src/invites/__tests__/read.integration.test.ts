@@ -44,7 +44,10 @@ describe('findOpenInvite', () => {
       personId: invited.personId,
       organisationId: s.org,
       organisationName: 'Harbour School',
+      organisationSlug: null,
       email: invited.email,
+      displayName: null,
+      takesName: true,
       roles: [],
     });
   });

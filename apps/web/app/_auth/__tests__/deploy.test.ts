@@ -28,6 +28,10 @@ describe('the Compose install of the web app', () => {
     expect(compose.services[name]?.environment?.COMPANY_SIGN_UP).toBe('${COMPANY_SIGN_UP:-false}');
   });
 
+  it('keeps the front page off by default', () => {
+    expect(web?.environment?.LMS_FRONT_PAGE).toBe('${LMS_FRONT_PAGE:-false}');
+  });
+
   it('points the web app at the API service, on the port the API listens on', () => {
     const address = new URL(web?.environment?.API_BASE_URL ?? 'http://missing');
     const api = compose.services[address.hostname];

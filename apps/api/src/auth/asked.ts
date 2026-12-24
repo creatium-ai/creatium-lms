@@ -11,6 +11,7 @@ import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { hashOf } from '../invites/link.js';
 import { accountsShareLms, companiesSignUp } from '../my-lms/settings.js';
+import { isForPausedCompany } from './paused-company.js';
 import { type Principal } from './principal.js';
 import { type Reach } from './reach.js';
 import { type TokenClaims } from './token.js';
@@ -21,6 +22,8 @@ export interface Asked {
   page?: string;
   invite?: string;
   writes: boolean;
+  /** Only for someone whose company is paused for a move. The route says so, not the caller. */
+  paused?: boolean;
 }
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -33,6 +36,7 @@ export function askedBy(req: Request): Asked {
     // A link's token keeps its case.
     invite: req.get(COMPANY_HEADERS.invite),
     writes: !READS.has(req.method),
+    ...(isForPausedCompany(req) && { paused: true }),
   };
 }
 

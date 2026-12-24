@@ -25,6 +25,8 @@ import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
+import { startMoveLimit } from './move/overdue.js';
+import { movePauseHours } from './move/settings.js';
 import { storageAnswers } from './readiness.js';
 import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
@@ -63,6 +65,8 @@ const invites = ((): StartedInvites => {
 const { mailer } = invites;
 const tiedTo = askTiedTo(invites.accounts.own);
 
+// A wrong value stops the start before anything is written.
+const pauseHours = movePauseHours(process.env);
 const db = createDb(process.env.DATABASE_URL, (reason) =>
   logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
 );
@@ -151,6 +155,7 @@ if (sampleCourses) {
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
+startMoveLimit(db, pauseHours, logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 

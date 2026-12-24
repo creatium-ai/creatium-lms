@@ -99,7 +99,8 @@ export default async function Setup() {
         product={entryBrand()}
         brand={brand}
         fallback={installTheme().id}
-        standard={theme.picture}
+        // A light theme's picture is plain paper, which would leave this one empty.
+        standard={theme.ground === 'dark' ? theme.picture : null}
         person={displayName?.trim() || email}
         firstName={displayName?.trim().split(/\s+/)[0] || null}
         address={addressOf(result.data.slug)}

@@ -11,7 +11,10 @@ import InvitePage, { dynamic, metadata } from '../page';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../../_api/open-invite', () => ({ openInvite: vi.fn() }));
-vi.mock('../../../_api/company', () => ({ readCompany: vi.fn() }));
+vi.mock('../../../_api/company', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../../_api/company')),
+  readCompany: vi.fn(),
+}));
 vi.mock('../../_actions/password-action', () => ({ joinInviteAction: vi.fn() }));
 
 const open = vi.mocked(openInvite);
