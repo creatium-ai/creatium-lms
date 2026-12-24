@@ -268,10 +268,17 @@ describe('changing the picture of a course', () => {
     );
   };
 
-  beforeEach(() => vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID }));
+  const change = () =>
+    fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+  });
 
   it('starts from the one it has, and sends another photo with the rest', async () => {
     show({ ...NONE, coverPhoto: 'desk-sunset' });
+    change();
     const [chosen] = screen.getAllByRole<HTMLInputElement>('radio').filter((one) => one.checked);
     expect(chosen?.getAttribute('aria-label')).toContain('city at sunset');
     const other = choicesOf(NONE.title, 'desk-sunset').find(({ name }) => name !== 'desk-sunset');
@@ -301,6 +308,7 @@ describe('changing the picture of a course', () => {
   it('sends an uploaded one after the rest, and offers it again when only that failed', async () => {
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
     const { container } = show();
+    change();
     await upload(container);
     expect(screen.getByRole<HTMLInputElement>('radio', { name: COVER_COPY.own }).checked).toBe(
       true,
@@ -313,5 +321,45 @@ describe('changing the picture of a course', () => {
     await save();
     expect(sendPictureAction).toHaveBeenLastCalledWith(ID, PICTURE);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?changed=1`));
+  });
+
+  it('is waited for while it is made smaller, then saved with the rest', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const { container } = show();
+    change();
+    let answer: (picture: typeof PICTURE | null) => void = () => undefined;
+    const slow = () =>
+      vi.mocked(shrink).mockReturnValueOnce(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+    const choose = () =>
+      fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
+        target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+      });
+    const isBusy = () =>
+      screen.getByRole('button', { name: 'Save changes' }).getAttribute('aria-busy') === 'true';
+    const submit = () =>
+      fireEvent.submit(screen.getByRole('form', { name: `Change ${NONE.title}` }));
+
+    slow();
+    choose();
+    expect(isBusy()).toBe(true);
+    await save();
+    submit();
+    expect(changeCourseAction).not.toHaveBeenCalled();
+    // The press on "Save changes" closed the pictures; what is wrong is still said.
+    await act(async () => answer(null));
+    expect(screen.getByText(COVER_COPY.unreadable)).toBeTruthy();
+    expect(isBusy()).toBe(false);
+
+    change();
+    slow();
+    choose();
+    await act(async () => answer(PICTURE));
+    expect(isBusy()).toBe(false);
+    await save();
+    await waitFor(() => expect(sendPictureAction).toHaveBeenCalledWith(ID, PICTURE));
   });
 });

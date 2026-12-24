@@ -43,6 +43,21 @@ const show = (course: MyCourse = packageCourse('scorm')) =>
 const launches = (data: LaunchResponse) => vi.mocked(launch).mockResolvedValue({ ok: true, data });
 const reads = (over: Partial<MyCourse>) =>
   vi.mocked(readCourse).mockResolvedValue({ ok: true, data: packageCourse('scorm', over) });
+/** Reads that answer, each with how far the learner is, only when the test says so. */
+function slowReads(): ((progress: number) => Promise<void>)[] {
+  const answers: ((progress: number) => Promise<void>)[] = [];
+  vi.mocked(readCourse).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answers.push(async (progress) => {
+          const attempt = attemptProgress({ progress });
+          resolve({ ok: true, data: packageCourse('cmi5', { state: 'in_progress', attempt }) });
+          await pass();
+        });
+      }),
+  );
+  return answers;
+}
 const refusal = (code: string, status: number) => ({
   ok: false as const,
   failure: { code, status, requestId: null },
@@ -355,18 +370,72 @@ describe('leaving the content', () => {
 describe('a cmi5 course', () => {
   beforeEach(() => void launches(cmi5Answer()));
 
-  it('plays in the frame, and is read every half minute and on the way back', async () => {
+  it('plays in the frame, and is read every five seconds and on the way back', async () => {
     show(packageCourse('cmi5'));
     await start();
     fireEvent.load(frame() as HTMLIFrameElement);
     expect(frame()?.src).toContain(`${CONTENT_ORIGIN}/cmi5/play/launch/index.html`);
-    await pass(30_001);
+    await pass(5001);
     expect(readCourse).toHaveBeenCalledTimes(1);
     expect(percent()).toBe('40');
     act(() => void window.dispatchEvent(new Event('focus')));
     await pass(500);
     expect(readCourse).toHaveBeenCalledTimes(2);
     expect(screen.queryByText(STAGE_NOTE.slow)).toBeNull();
+  });
+
+  it('shows the completion soon after it was saved, and is then read every half minute', async () => {
+    show(packageCourse('cmi5'));
+    await start();
+    const attempt = attemptProgress({ progress: 1, completedAt: DONE });
+    reads({ state: 'completed', completedAt: DONE, attempt });
+    await pass(5001);
+    expect(percent()).toBe('100');
+    expect(screen.getByText('Course completed')).toBeTruthy();
+    expect(frame()).not.toBeNull();
+    await pass(29_000);
+    expect(readCourse).toHaveBeenCalledTimes(1);
+    await pass(1001);
+    expect(readCourse).toHaveBeenCalledTimes(2);
+  });
+
+  it('is not read while the page is out of view', async () => {
+    show(packageCourse('cmi5'));
+    await start();
+    const inView = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await pass(20_000);
+    expect(readCourse).not.toHaveBeenCalled();
+    inView.mockReturnValue('visible');
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await pass(500);
+    expect(readCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('has one read on its way at a time when the server is slow', async () => {
+    const answers = slowReads();
+    show(packageCourse('cmi5'));
+    await start();
+    await pass(12_000);
+    expect(readCourse).toHaveBeenCalledTimes(1);
+    await answers[0]?.(0.4);
+    expect(percent()).toBe('40');
+    await pass(5000);
+    expect(readCourse).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what a new launch said when a read from before it answers late', async () => {
+    const answers = slowReads();
+    show(packageCourse('cmi5'));
+    await start();
+    await pass(5001);
+    fireEvent.click(button('Close the course'));
+    await pass(CLOSING);
+    const again = cmi5Answer();
+    launches({ ...again, attempt: attemptProgress({ progress: 0.8 }) });
+    await start(CONTINUE);
+    expect(percent()).toBe('80');
+    await answers[0]?.(0.4);
+    expect(percent()).toBe('80');
   });
 
   it('is loading until the frame has its page, as this content says nothing itself', async () => {
@@ -385,7 +454,7 @@ describe('a cmi5 course', () => {
     vi.mocked(readCourse).mockResolvedValue(refusal('unauthenticated', 401));
     show(packageCourse('cmi5'));
     await start();
-    await pass(30_001);
+    await pass(5001);
     expect(readCourse).toHaveBeenCalledTimes(1);
     expect(frame()).not.toBeNull();
     fireEvent.click(button('Close the course'));

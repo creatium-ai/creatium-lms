@@ -22,7 +22,7 @@ export const FormCard = styled(Card)(({ theme }) => ({
 /** The form, and the picture of the course beside it where there is room for both. */
 export const Details = styled('div')(({ theme }) => ({
   display: 'grid',
-  gridTemplateColumns: 'minmax(0, 1fr) 320px',
+  gridTemplateColumns: 'minmax(0, 1fr) 340px',
   gap: theme.maker.space.lg,
   alignItems: 'start',
   minWidth: 0,
@@ -30,7 +30,19 @@ export const Details = styled('div')(({ theme }) => ({
   [SHORT_SCREEN]: { gridTemplateColumns: 'minmax(0, 1fr)' },
 }));
 
-export const Cover = styled(Card)(({ theme }) => ({ padding: theme.maker.space.lg }));
+/** On a phone the picture stands on the page itself, as the form does. */
+export const Cover = styled(Card)(({ theme }) => ({
+  padding: 12,
+  borderRadius: 24,
+  // The pictures to choose from hang out of it.
+  overflow: 'visible',
+  [theme.breakpoints.down('sm')]: {
+    padding: 0,
+    background: 'none',
+    border: 0,
+    boxShadow: 'none',
+  },
+}));
 
 export const Title = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
