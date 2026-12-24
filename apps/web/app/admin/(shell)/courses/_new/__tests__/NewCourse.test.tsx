@@ -709,6 +709,44 @@ describe('the cover picture of a new course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
+  const chooseLarge = (container: HTMLElement) => {
+    let answer: (picture: typeof PICTURE | null) => void = () => undefined;
+    vi.mocked(shrink).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+    });
+    return (picture: typeof PICTURE | null) => act(async () => answer(picture));
+  };
+  const isBusy = () =>
+    screen.getByRole('button', { name: NEW_COPY.draft.full }).getAttribute('aria-busy') === 'true';
+
+  it('is waited for at the last step while it is made smaller', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const { container } = start();
+    const finish = chooseLarge(container);
+    await saveDraft();
+    expect(isBusy()).toBe(true);
+    expect(addCourseAction).not.toHaveBeenCalled();
+
+    await finish(PICTURE);
+    expect(isBusy()).toBe(false);
+    await press(NEW_COPY.draft.full);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+  });
+
+  it('is said to be unreadable at the last step too', async () => {
+    const { container } = start();
+    const finish = chooseLarge(container);
+    await saveDraft();
+    await finish(null);
+    expect(screen.getByText(COVER_COPY.unreadable)).toBeTruthy();
+    expect(isBusy()).toBe(false);
+  });
+
   it('is kept by the tab as a photo, and an upload is said to be lost', async () => {
     const [, second] = choicesOf('', '');
     start();

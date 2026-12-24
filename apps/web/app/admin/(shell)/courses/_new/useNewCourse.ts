@@ -10,6 +10,7 @@ import {
   type FormCheck,
   type FormValues,
 } from '../_form/course-form';
+import type { Reading } from '../_cover/useReading';
 import { focusFirst } from '../_form/useCourseForm';
 import type { Change } from '../_modules/changes';
 import { NEW_EDIT, withChange, type Edit } from '../_modules/edit';
@@ -60,7 +61,8 @@ export interface NewCourseState extends KeptCourseState {
   /** The same when it is the chosen one: to be sent once the course is there. */
   picture: PictureBody | null;
   isPictureLost: boolean;
-  setUpload: (picture: PictureBody) => void;
+  /** Their file while it is made smaller. The last step waits for it. */
+  reading: Reading;
   set: (change: Partial<FormValues>) => void;
   apply: (change: Change) => void;
   go: (step: Step) => void;
@@ -90,7 +92,9 @@ function useTyped() {
 export function useNewCourse(owner: string): NewCourseState {
   const { typed, setValues, setEdit, setErrors } = useTyped();
   const { values, edit, set } = typed;
-  const { hold, setNoUpload, hasOwnPicture, ...own } = useUpload(values.coverPhoto);
+  const { setNoUpload, hasOwnPicture, ...own } = useUpload(values.coverPhoto, () =>
+    set({ coverPhoto: '' }),
+  );
   const step = useStep(checkDetails(values).ok);
   const touched = values !== EMPTY_FORM || edit !== NEW_EDIT || hasOwnPicture;
   useLeaveWarning(touched);
@@ -115,9 +119,5 @@ export function useNewCourse(owner: string): NewCourseState {
     setErrors({});
     show(next);
   };
-  const setUpload = (picture: PictureBody) => {
-    hold(picture);
-    set({ coverPhoto: '' });
-  };
-  return { step, touched, ...typed, ...own, setUpload, go, refuseDetails, ...kept };
+  return { step, touched, ...typed, ...own, go, refuseDetails, ...kept };
 }

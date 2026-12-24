@@ -6,6 +6,7 @@ import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY as C } from '../cover-copy';
 import { CoverPicker, type CoverPickerProps } from '../CoverPicker';
 import { choicesOf, defaultPictureOf } from '../picture';
+import { useReading } from '../useReading';
 
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 
@@ -25,12 +26,22 @@ const OWN = 'data:image/png;base64,AAAA';
 const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
 const onPhoto = vi.fn();
 const onUpload = vi.fn();
-const PROPS: CoverPickerProps = { title: TITLE, photo: '', own: null, onPhoto, onUpload };
+type PickerProps = Omit<CoverPickerProps, 'reading'>;
+const PROPS: PickerProps = { title: TITLE, photo: '', own: null, onPhoto };
 
-const show = (props: Partial<CoverPickerProps> = {}) =>
-  renderInTheme(<CoverPicker {...PROPS} {...props} />);
+function Picker(props: PickerProps) {
+  const reading = useReading(onUpload);
+  return (
+    <>
+      <CoverPicker {...props} reading={reading} />
+      <output>{reading.isReading ? 'reading' : 'idle'}</output>
+    </>
+  );
+}
+
+const show = (props: Partial<PickerProps> = {}) => renderInTheme(<Picker {...PROPS} {...props} />);
 const change = () => screen.getByRole('button', { name: C.changeLabel });
-const showOpen = (props?: Partial<CoverPickerProps>) => {
+const showOpen = (props?: Partial<PickerProps>) => {
   const shown = show(props);
   fireEvent.click(change());
   return shown;
@@ -111,7 +122,7 @@ describe('choosing the picture of a course', () => {
     const [, second] = choicesOf(TITLE, '');
     const { container, rerender } = showOpen({ photo: second?.name });
     const before = radios().map((radio) => radio.getAttribute('aria-label'));
-    rerender(<CoverPicker {...PROPS} photo={second?.name ?? ''} title="Something else" />);
+    rerender(<Picker {...PROPS} photo={second?.name ?? ''} title="Something else" />);
     act(() => vi.runAllTimers());
     expect(big(container)).toBe(second?.src);
     expect(radios().map((radio) => radio.getAttribute('aria-label'))).toEqual(before);
@@ -122,7 +133,7 @@ describe('choosing the picture of a course', () => {
     const { container, rerender } = show();
     const other = 'Fire safety, part 3';
     expect(defaultPictureOf(other)).not.toBe(defaultPictureOf(TITLE));
-    rerender(<CoverPicker {...PROPS} title={other} />);
+    rerender(<Picker {...PROPS} title={other} />);
     expect(big(container)).toBe(defaultPictureOf(TITLE));
     act(() => vi.runAllTimers());
     expect(big(container)).toBe(defaultPictureOf(other));
@@ -172,14 +183,14 @@ describe('a file that is still being read', () => {
         answer = resolve;
       }),
     );
-    const onReading = vi.fn();
-    const { container } = showOpen({ onReading });
+    const { container } = showOpen();
+    const state = () => container.querySelector('output')?.textContent;
     fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
       target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
     });
-    expect(onReading).toHaveBeenLastCalledWith(true);
+    expect(state()).toBe('reading');
     fireEvent.click(radios()[1] as HTMLInputElement);
-    expect(onReading).toHaveBeenLastCalledWith(false);
+    expect(state()).toBe('idle');
     await act(async () => answer(PICTURE));
     expect(onUpload).not.toHaveBeenCalled();
     expect(onPhoto).toHaveBeenCalledOnce();
