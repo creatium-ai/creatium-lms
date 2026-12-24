@@ -1,5 +1,7 @@
 export const MY_LMS_PATH = '/account/lms';
 export const MY_LMS_TITLE = 'My LMSs';
+/** Where the sign-up page sends someone with an account, to open their company or make it. */
+export const WANTED_LMS_PATH = '/sign-up/open';
 /** Shown once, right after sign-in, to those with more than one. */
 export const CHOOSE_LMS_PATH = `${MY_LMS_PATH}/choose`;
 export const CHOOSE_LMS_TITLE = 'Choose your LMS';
@@ -9,7 +11,8 @@ export const NEW_LMS_TITLE = 'New LMS';
 
 /**
  * Opens one of the account's LMSs. Always a link the browser follows itself, never a page Next.js
- * reads ahead or puts in place: everything on the screen belongs to the LMS before it.
+ * reads ahead or puts in place: everything on the screen belongs to the LMS before it. `to` is
+ * the home they signed in at, the admin area or the learner's.
  */
-export const openLmsPath = (which: { id: string } | { address: string }): string =>
+export const openLmsPath = (which: { id: string; to?: string } | { address: string }): string =>
   `${MY_LMS_PATH}/open?${new URLSearchParams(which).toString()}`;

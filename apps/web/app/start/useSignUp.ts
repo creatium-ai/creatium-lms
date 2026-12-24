@@ -18,7 +18,7 @@ interface Fields {
   proof?: string;
   /** Another code was sent. */
   again?: boolean;
-  /** Nothing left to type. `existing`: they had an account, and no company was made. */
+  /** Nothing left to type. `existing`: they had an account, and the company waits for their sign-in. */
   created?: { signInPass?: string; existing?: true };
   problem?: Problem;
   busy?: Job;
@@ -49,7 +49,7 @@ async function submit(job: Job, fields: Fields, slug: string): Promise<Changes> 
       : refused(problemOf(result.failure), job);
   }
   if (job === 'check') {
-    const result = await checkCode({ id, code });
+    const result = await checkCode({ id, code }, { name, email, slug });
     if (!result.ok) {
       return refused(problemOf(result.failure), job);
     }

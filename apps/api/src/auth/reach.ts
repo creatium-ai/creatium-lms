@@ -16,9 +16,9 @@ import { type TokenClaims } from './token.js';
  * How far one sign-in goes among the account's LMSs. `every`: nobody but the person, or a service
  * trusted for all, can sign the account in. `in`: a company's or school's own service or directory
  * can, and whoever runs it could be any of its people, so it opens that one. `only`: who can is not
- * certain, so it works for an account that has a single LMS.
+ * certain, so it works for an account that has a single LMS. `alone` is both of these.
  */
-export type Reach = 'every' | 'only' | { in: string };
+export type Reach = 'every' | 'only' | { in: string; alone?: true };
 
 const refused = (message: string, why: string): ApiError =>
   new ApiError('not_registered', message, undefined, { cause: new Error(why) });
@@ -53,14 +53,39 @@ async function everTied(db: Database, subject: string, services: string[]): Prom
     }
   }
   const kept = await rememberVouched(db, subject, now);
-  // Kept before the service got its company, or after it was taken off. The company is known.
-  const known = new Set(kept.flatMap((one) => (one.organisationId ? one.alias : [])));
+  // What was kept without a company tells nothing more once its company is known, or while the
+  // account is linked to that service: then it is as it is now. Else nobody knows whose it was, and
+  // whoever has the alias today need not be the same.
+  const known = new Set([
+    ...services,
+    ...kept.flatMap((one) => (one.organisationId ? one.alias : [])),
+  ]);
   return [...now, ...kept.filter((one) => one.organisationId || !known.has(one.alias))];
 }
 
-/** The company of a service that had none when it was kept may be known by now. */
-const reachOfVouched = (db: Database, { alias, organisationId }: Vouched) =>
-  organisationId ? Promise.resolve({ in: organisationId }) : reachOfService(db, alias);
+const severalCompanies = (subject: string): ApiError =>
+  refused(
+    'More than one company signs you in here. Use the sign-in page of the one you want to open.',
+    `subject ${subject} is tied to the sign-in services of several companies`,
+  );
+
+/**
+ * While accounts are not shared. An account may still have several LMSs from when they were, so the
+ * company it was kept for counts. A service that had none changes nothing here, and the sign-in
+ * server is not asked.
+ */
+async function reachWhileOff(db: Database, subject: string, reported: boolean): Promise<Reach> {
+  const kept = await rememberVouched(db, subject, []);
+  const companies = new Set(kept.flatMap(({ organisationId }) => organisationId ?? []));
+  if (companies.size > 1) {
+    throw severalCompanies(subject);
+  }
+  const [company] = companies;
+  if (company === undefined) {
+    return reported ? 'every' : 'only';
+  }
+  return reported ? { in: company } : { in: company, alone: true };
+}
 
 /**
  * For a sign-in that no company vouched for. It still opens one company alone when that company
@@ -71,20 +96,14 @@ const reachOfVouched = (db: Database, { alias, organisationId }: Vouched) =>
 async function reachOfAccount(db: Database, claims: TokenClaims, tiedTo: TiedTo): Promise<Reach> {
   const services = await tiedTo(claims);
   const companies = new Set<string>();
-  for (const one of await everTied(db, claims.subject, services ?? [])) {
-    const reach = await reachOfVouched(db, one);
-    if (reach === undefined) {
-      throw noCompany(one.alias);
+  for (const { alias, organisationId } of await everTied(db, claims.subject, services ?? [])) {
+    if (organisationId === null) {
+      throw noCompany(alias);
     }
-    if (typeof reach === 'object') {
-      companies.add(reach.in);
-    }
+    companies.add(organisationId);
   }
   if (companies.size > 1) {
-    throw refused(
-      'More than one company signs you in here. Use the sign-in page of the one you want to open.',
-      `subject ${claims.subject} is tied to the sign-in services of several companies`,
-    );
+    throw severalCompanies(claims.subject);
   }
   const [company] = companies;
   if (company === undefined) {
@@ -125,9 +144,9 @@ export async function reachOf(db: Database, claims: TokenClaims, tiedTo: TiedTo)
   if (through) {
     return through;
   }
-  const reported = provider !== undefined || serviceReported;
+  const reported = provider !== undefined || serviceReported === true;
   if (!accountsShareLms(process.env)) {
-    return reported ? 'every' : 'only';
+    return reachWhileOff(db, claims.subject, reported);
   }
   return reachOfAccount(db, claims, reported ? tiedTo : cannotTell);
 }

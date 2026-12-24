@@ -86,6 +86,8 @@ const DID: Readonly<Record<string, string>> = {
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
   'lti_key.rotated': 'replaced',
+  'mail_settings.saved': 'changed the mail server for',
+  'mail_settings.removed': 'removed the mail server for',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',

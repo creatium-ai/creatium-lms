@@ -7,6 +7,7 @@ import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
 import { LmsTab } from '../../_lms/LmsTab';
 import { decideShell } from '../_guard/decide';
+import { mayOpenEmail } from '../_guard/mail';
 import { openSetupFirst } from '../_guard/open-setup';
 import { readPreferences } from '../_guard/preferences';
 import { shellData } from '../_guard/shell-data';
@@ -37,9 +38,16 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     return stateScreen(decision.state);
   }
   await openSetupFirst(decision.me);
-  const preferences = await readPreferences();
-  const data = shellData(decision.me, { ...preferences, signOutPath: SIGN_OUT_PATH });
-  const { look, logo } = await loadBrand();
+  const [preferences, { look, logo }, mailAvailable] = await Promise.all([
+    readPreferences(),
+    loadBrand(),
+    mayOpenEmail(decision.me),
+  ]);
+  const data = shellData(decision.me, {
+    ...preferences,
+    mailAvailable,
+    signOutPath: SIGN_OUT_PATH,
+  });
   return (
     <AdminTheme look={look}>
       <LmsTab id={decision.me.organisationId} />

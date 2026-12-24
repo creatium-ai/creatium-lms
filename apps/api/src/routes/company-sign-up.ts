@@ -27,7 +27,6 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
   api.route({
     ...post,
     path: path + '/check',
-    errors: ['too_many_requests'],
     body: CheckCompanySignUpBody,
     response: CheckCompanySignUpResponse,
     handler: ({ clientAddress, body, log }) => {

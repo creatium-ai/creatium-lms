@@ -149,6 +149,20 @@ describe('an admin whose company is paused for a move', () => {
     expect((await ask(`delete ${PATH}`, subject, page, through)).status).toBe(404);
   });
 
+  it('needs to say who vouched for the account, once it is kept for the company and has two', async () => {
+    await pause();
+    const kept = { subject, alias: 'oak-sso', organisationId: oak };
+    await t.db.insert(schema.vouchedAccounts).values(kept);
+    const unsaid = { sign_in_service_reported: undefined };
+    expect((await ask(`get ${PATH}`, subject, {}, unsaid)).body.organisationId).toBe(oak);
+    const pine = await seedOrganisation(t.db);
+    await seedPerson(t.db, pine, { externalId: subject, status: 'active' });
+    const page = { [COMPANY_HEADERS.page]: oak };
+    expect((await ask(`get ${PATH}`, subject, page, unsaid)).status).toBe(404);
+    expect((await ask(`delete ${PATH}`, subject, page, unsaid)).status).toBe(404);
+    expect((await ask(`get ${PATH}`, subject, page)).body.organisationId).toBe(oak);
+  });
+
   it('finds the company open again when the time is over', async () => {
     const key = await pause();
     await t.db.execute(sql`update company_moves set connected_at = connected_at - interval '2 days',

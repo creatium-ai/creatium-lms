@@ -19,6 +19,10 @@ vi.mock(
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
+// Only setup requests use the delayed and failed answers below.
+vi.mock('../../../_api/mail', () => ({
+  loadMailSettings: async () => ({ ok: false, kind: 'forbidden' }),
+}));
 
 const ask = vi.mocked(callAdminApi);
 const unfinished = {
