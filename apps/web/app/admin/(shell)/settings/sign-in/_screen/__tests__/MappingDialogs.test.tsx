@@ -1,5 +1,5 @@
 import { ROLES, type Role } from '@open-lms/contracts';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
@@ -25,8 +25,13 @@ const ROW: MappingRow = { ...aMapping(), unitName: null };
 const card = (items: MappingRow[], roles: readonly Role[] = ROLES) => (
   <MappingsCard view={{ roles: [...roles], rows: { kind: 'list', items } }} />
 );
-const show = (items: MappingRow[] = [ROW], roles?: readonly Role[]) =>
-  renderInTheme(card(items, roles));
+/** Opens the row, as a person does before anything in it can be used. */
+const unfold = () => fireEvent.click(screen.getByRole('button', { name: /^Roles from groups/ }));
+const show = (items: MappingRow[] = [ROW], roles?: readonly Role[]) => {
+  const page = renderInTheme(card(items, roles));
+  unfold();
+  return page;
+};
 const click = (element: HTMLElement) => userEvent.click(element);
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const dialog = () => within(screen.getByRole('dialog'));
@@ -192,6 +197,24 @@ describe('removing a mapping', () => {
     await click(confirmation().getByRole('button', { name: 'Remove mapping' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/its only admin/);
     expect(screen.getByRole('list', { name: 'Groups that give a role' })).toBeTruthy();
+  });
+
+  it('opens the row again when it was closed before the answer came', async () => {
+    let answer: (result: ReturnType<typeof refused>) => void = () => undefined;
+    vi.mocked(removeMappingAction).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    show();
+    await click(button('Remove the mapping for /LMS-Admins'));
+    await click(confirmation().getByRole('button', { name: 'Remove mapping' }));
+    const row = screen.getByRole('button', { name: /^Roles from groups/, hidden: true });
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    answer(refused('last_admin'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/its only admin/);
+    expect(row.getAttribute('aria-expanded')).toBe('true');
   });
 
   it('dims the list while the change is on its way', async () => {

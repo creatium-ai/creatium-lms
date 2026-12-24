@@ -66,7 +66,7 @@ export function Guide(): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="secondary" startIcon={<BookIcon />} onClick={() => setOpen(true)}>
+      <Button variant="tertiary" startIcon={<BookIcon />} onClick={() => setOpen(true)}>
         Guide
       </Button>
       <Dialog
