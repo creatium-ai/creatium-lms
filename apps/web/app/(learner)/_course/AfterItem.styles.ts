@@ -27,7 +27,7 @@ export const StepsRow = styled('nav')(({ theme }) => ({
   },
 }));
 
-/** A link in the look of a button: the main one once the item is done. */
+/** A link in the look of a button: the way on is the main one. */
 export const Step = styled(ShellLink)(({ theme }) => ({
   ...theme.typography.buttonMd,
   boxSizing: 'border-box',
@@ -54,7 +54,7 @@ export const Step = styled(ShellLink)(({ theme }) => ({
     '&:hover': { background: 'var(--teal-mid)' },
   },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
-  '@media (width >= 700px)': { '&[data-words] svg': { display: 'none' } },
+  '@media (width >= 700px)': { '& svg': { display: 'none' } },
   [PHONE]: {
     flex: '1 1 0',
     minHeight: TALL,
