@@ -32,6 +32,7 @@ for (const size of [WIDE, PHONE]) {
     await courses.openCovers();
     await expect(radios).toHaveCount(5);
     await expect(courses.button('Upload your own picture')).toBeInViewport({ ratio: 1 });
+    await expect(courses.covers.getByRole('img').first()).toBeInViewport({ ratio: 0.9 });
     await expect(radios.first()).toBeChecked();
     await radios.nth(2).check();
     const chosen = await courses.pictureIn(courses.covers.locator('label').nth(2));

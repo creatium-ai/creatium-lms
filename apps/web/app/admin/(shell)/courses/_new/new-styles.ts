@@ -34,6 +34,8 @@ export const Details = styled('div')(({ theme }) => ({
 export const Cover = styled(Card)(({ theme }) => ({
   padding: 12,
   borderRadius: 24,
+  // The pictures to choose from hang out of it.
+  overflow: 'visible',
   [theme.breakpoints.down('sm')]: {
     padding: 0,
     background: 'none',
