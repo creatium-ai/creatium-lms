@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ContentUrl, CourseContent, CourseContentInput } from './courses/content.js';
 import { CourseListQuery, Title } from './courses/course.js';
+import { CourseCover } from './courses/cover.js';
 import { ItemDescription } from './courses/modules.js';
 import { pageOf } from './courses/paging.js';
 
@@ -84,6 +85,13 @@ export const LibraryItem = z.object({
   thumbnailUrl: z.string().nullable(),
   /** How many courses have it now. One that has it twice counts once. */
   usedInCourses: z.int().min(0),
+  /**
+   * Set for an uploaded video only: the course it is the whole of. It is changed as that course,
+   * not here, and cannot be added to another course yet.
+   */
+  courseId: z.guid().optional(),
+  /** The picture chosen for that course. Set with `courseId`. */
+  ...CourseCover.partial().shape,
   /** Set while it is put away: the list leaves it out, and courses that have it keep it. */
   archivedAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
@@ -98,7 +106,7 @@ const Flag = z
 
 /**
  * `archived=true` lists what was put away. Without it the list holds what is offered.
- * `forCourse=true` leaves out what learners cannot open inside a course yet.
+ * `forCourse=true` leaves out what cannot be added to a course yet, uploaded videos too.
  */
 export const LibraryListQuery = CourseListQuery.pick({
   cursor: true,
