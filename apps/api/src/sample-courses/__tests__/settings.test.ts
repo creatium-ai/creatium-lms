@@ -50,6 +50,13 @@ it('reads the courses in order, and keeps the type, the objectives and the compa
   ]);
 });
 
+it.each(['coach', 'roleplay', 'simulation'])('lets a %s in a frame record', async (type) => {
+  const item = { type, openIn: 'frame', mayRecord: true };
+  const { courses, said } = await load(withItem(item));
+  expect(said).toEqual([]);
+  expect(courses?.[0].modules[0].items[0]).toMatchObject(item);
+});
+
 it.each([
   ['not JSON', '{', /not valid JSON/],
   ['no course', '{"courses":[]}', /courses/],
@@ -57,6 +64,13 @@ it.each([
   ['no title', withItem({ title: '' }), /items\.0\.title/],
   ['another type', withItem({ type: 'quiz' }), /items\.0\.type/],
   ['another place to open', withItem({ openIn: 'window' }), /items\.0\.openIn/],
+  ['a video that records', withItem({ openIn: 'frame', mayRecord: true }), /0\.mayRecord: Only/],
+  [
+    'a page that records',
+    withItem({ type: 'link', openIn: 'frame', mayRecord: true }),
+    /0\.mayRec/,
+  ],
+  ['a coach in a tab that records', withItem({ type: 'coach', mayRecord: true }), /0\.mayRecord/],
   [
     'too many objectives',
     JSON.stringify({ courses: [{ ...COURSE, objectives: Array(9).fill('A') }] }),

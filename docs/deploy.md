@@ -820,10 +820,13 @@ has no setting for it yet.
 }
 ```
 
-- `type` is `link`, `video` or `assessment`, and is the label people see. Each one is a link, and is
-  done when the learner says so. Only `https` addresses are taken.
+- `type` is `link`, `video`, `assessment`, `coach`, `roleplay` or `simulation`, and is the
+  label people see. Each one is a link, and is done when the learner says so. Only `https` addresses
+  are taken.
 - An item opens in a new tab. With `"openIn": "frame"` it plays inside the course page. Not every site
   allows that, so try it first.
+- A `coach`, `roleplay` or `simulation` with `"openIn": "frame"` also needs `"mayRecord": true` to use
+  the microphone, the camera and the screen. Give it only to a site you trust. No other type can have it.
 - `description`, `category` and `objectives` can be left out. A course has at most 8 objectives.
 - Give each course a title of its own, and at most 20 courses.
 - `onlyFor` is a list of company addresses, such as `["north-school"]`: the course is only for those

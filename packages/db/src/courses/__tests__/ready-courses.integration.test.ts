@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { seedActor } from '../../__tests__/people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
@@ -69,6 +69,45 @@ it('makes every course once from two clicks, and answers the first', async () =>
   expect(items[0].from).toBe(items[2].from);
   expect(await all(libraryItems)).toHaveLength(2);
   expect((await publishModules(t.db, actor, one.id)).status).toBe('updated');
+});
+
+it('lets only what the file names use the microphone and the camera', async () => {
+  const url = 'https://example.org/talk';
+  const frame = { openIn: 'frame' } as const;
+  const talk: ReadyCourse = {
+    ...FIRST,
+    title: 'Talk it through',
+    modules: [
+      {
+        title: 'Practice',
+        items: [
+          { ...item('coach', 'Plan the way out', `${url}/coach`), ...frame, mayRecord: true },
+          { ...item('roleplay', 'Call for help', `${url}/roleplay`), ...frame, mayRecord: true },
+          { ...item('roleplay', 'Not named', `${url}/other`), ...frame },
+          { ...item('video', 'The alarm rings', `${url}/video`), ...frame },
+          item('link', 'The plan', `${url}/plan`),
+        ],
+      },
+    ],
+  };
+  const { id } = await addReadyCourses(t.db, actor, [talk]);
+  const items = await t.db
+    .select({ activity: courseItems.activity, mayRecord: courseItems.mayRecord })
+    .from(courseItems)
+    .where(eq(courseItems.courseId, id))
+    .orderBy(asc(courseItems.position));
+  expect(items.map((one) => [one.activity, one.mayRecord])).toEqual([
+    ['coach', true],
+    ['roleplay', true],
+    ['roleplay', false],
+    ['video', false],
+    [null, false],
+  ]);
+  const kept = (await all(libraryItems)) as (typeof libraryItems.$inferSelect)[];
+  const recording = kept.filter((one) => one.mayRecord).map((one) => one.title);
+  expect(recording.sort()).toEqual(['Call for help', 'Plan the way out']);
+  await t.db.delete(courses).where(eq(courses.id, id));
+  await t.db.delete(libraryItems).where(like(libraryItems.contentUrl, `${url}/%`));
 });
 
 it('leaves a renamed course alone, and brings a deleted one back', async () => {

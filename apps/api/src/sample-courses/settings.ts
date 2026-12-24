@@ -4,7 +4,9 @@ import {
   ContentUrl,
   CreateCourseBody,
   ItemDescription,
+  LINK_ACTIVITIES,
   LinkOpening,
+  canRecord,
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
@@ -18,13 +20,20 @@ const FILE_VAR = 'LMS_SAMPLE_COURSE_FILE';
 const MAX_COURSES = 20;
 const MAX_COMPANIES = 100;
 
-const Item = z.strictObject({
-  type: z.enum(['link', 'video', 'assessment']),
-  title: Title,
-  description: ItemDescription.default(null),
-  url: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address'),
-  openIn: LinkOpening.optional(),
-});
+const Item = z
+  .strictObject({
+    type: z.enum(['link', ...LINK_ACTIVITIES]),
+    title: Title,
+    description: ItemDescription.default(null),
+    url: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address'),
+    openIn: LinkOpening.optional(),
+    mayRecord: z.boolean().optional(),
+  })
+  .refine(
+    ({ type, openIn, mayRecord }) =>
+      !mayRecord || (type !== 'link' && canRecord({ activity: type, openIn })),
+    { path: ['mayRecord'], message: 'Only a coach, roleplay or simulation in a frame can record' },
+  );
 
 const { description, category, objectives } = CreateCourseBody.shape;
 
