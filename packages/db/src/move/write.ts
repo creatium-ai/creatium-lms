@@ -4,7 +4,7 @@ import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { organisations } from '../schema.js';
 import { type MovedRow } from './read.js';
-import { MOVED_TABLES, movedTable } from './tables.js';
+import { keysOf, MOVED_TABLES, movedTable } from './tables.js';
 import { type MovedTable } from './types.js';
 
 const list = (parts: SQL[]): SQL => sql.join(parts, sql`, `);
@@ -71,9 +71,27 @@ async function holdArriving(tx: Transaction, organisationId: string): Promise<vo
 }
 
 /**
+ * Whether this very page was written before. A page goes in as a whole or not at all, so finding
+ * only some of its rows means that it is another page than the one that was written.
+ */
+async function isIn(tx: Transaction, moved: MovedTable, rows: readonly MovedRow[]) {
+  const keys = keysOf(moved).map(({ name }) => name);
+  const { from, value } = given(moved, keys, rows);
+  const same = keys.map((name) => sql`present.${named(name)} = ${value(name)}`);
+  const [{ found }] = await rowsOf<{ found: number }>(
+    tx,
+    sql`select count(*)::int as found from ${moved.table} present
+      join ${from} on ${sql.join(same, sql` and `)}`,
+  );
+  if (found > 0 && found < rows.length) {
+    throw new Error(`Only some of these rows of ${getTableName(moved.table)} are here already`);
+  }
+  return found > 0;
+}
+
+/**
  * Writes a page that `readMovedPage` gave. The tables come in the order of `movedTableNames`.
- * A page written twice fails. So the caller notes in the same transaction that it is in, and
- * after a break looks there before it asks for a page again.
+ * A page may be sent again, as when the answer to the first time was lost: it goes in once.
  */
 export async function writeMovedPage(
   tx: Transaction,
@@ -91,6 +109,9 @@ export async function writeMovedPage(
   }
   const names = namesIn(moved, rows);
   requireCompany(rows, organisationId);
+  if (await isIn(tx, moved, rows)) {
+    return;
+  }
   const { from, value } = given(moved, names, rows);
   const now = names.filter((name) => !moved.later?.includes(name));
   const triggers = await enrollingTriggers(tx, table);

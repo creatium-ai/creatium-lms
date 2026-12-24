@@ -126,6 +126,22 @@ describe('writing a company into a new LMS', () => {
     expect(off.rows).toEqual([]);
   });
 
+  it('writes a page once, however often it is sent', async () => {
+    await arrive(t.db, adminId, copy);
+    await writeAll(t.db, oak, copy);
+    expect(await countMovedRows(t.db, oak)).toEqual(counts);
+    expect(await copyOf(t.db, oak)).toEqual(copy);
+  });
+
+  it('refuses a page with rows of which only some are in', async () => {
+    await startMoveIn(t.db, { adminId, company: copy.organisations[0] });
+    const write = (rows: Copy[string]) =>
+      t.db.transaction((tx) => writeMovedPage(tx, oak, 'users', rows));
+    await write(copy.users.slice(0, 2));
+    await expect(write(copy.users.slice(1, 3))).rejects.toThrow('Only some of these rows');
+    expect((await readMovedPage(t.db, oak, 'users')).rows).toHaveLength(2);
+  });
+
   it('refuses a row of another company, and a column that does not move', async () => {
     await startMoveIn(t.db, { adminId, company: copy.organisations[0] });
     const write = (row: Record<string, string | null>) =>

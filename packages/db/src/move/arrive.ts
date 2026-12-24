@@ -78,6 +78,8 @@ async function newLms(tx: Transaction, adminId: string) {
   return { admin, others: others.map(({ id }) => id) };
 }
 
+export type MoveInStarted = 'started' | 'not_empty' | 'address_taken';
+
 /**
  * Makes room for a company in an LMS that has only its first admin. The company arrives beside
  * the admin's own empty one, and stays closed until `finishMoveIn`. `address_taken`: a company
@@ -86,7 +88,7 @@ async function newLms(tx: Transaction, adminId: string) {
 export function startMoveIn(
   db: Database,
   { adminId, company }: { adminId: string; company: MovedRow },
-): Promise<'started' | 'not_empty' | 'address_taken'> {
+): Promise<MoveInStarted> {
   return db.transaction(async (tx) => {
     const lms = await newLms(tx, adminId);
     if (!lms || lms.others.length > 0) {

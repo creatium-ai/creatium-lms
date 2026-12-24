@@ -1,4 +1,5 @@
 import { getTableName, sql, type SQL } from 'drizzle-orm';
+import { getTableConfig, type PgColumn } from 'drizzle-orm/pg-core';
 import { COURSE_TABLES } from './course-tables.js';
 import { PEOPLE_TABLES } from './people-tables.js';
 import { PROGRESS_TABLES } from './progress-tables.js';
@@ -21,6 +22,16 @@ export function movedTable(name: string): MovedTable {
     throw new Error(`${name} is not a table that moves`);
   }
   return found;
+}
+
+/** The columns a row is known by. */
+export function keysOf({ table }: MovedTable): PgColumn[] {
+  const { columns, primaryKeys } = getTableConfig(table);
+  // By name: what a key of several columns lists are not the columns themselves, and asking those
+  // for their type never ends.
+  return primaryKeys[0]
+    ? primaryKeys[0].columns.flatMap(({ name }) => columns.filter((c) => c.name === name))
+    : columns.filter((column) => column.primary);
 }
 
 /** Which rows of a table are the company's. */

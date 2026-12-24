@@ -5,8 +5,9 @@ import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
 import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
 import { seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { cancelMoveIn, finishMoveIn } from '../arrive.js';
+import { cancelMoveIn, finishMoveIn, startMoveIn } from '../arrive.js';
 import { countMovedRows, type MovedCounts } from '../count.js';
+import { writeMovedPage } from '../write.js';
 import { arrive, newLms, ROLE } from './arriving.js';
 import { copyOf, seedCompany, type Copy } from './copy.js';
 import { addRules } from './rules-company.js';
@@ -107,6 +108,15 @@ describe.skipIf(!url)('a move between two databases, on real Postgres', () => {
       holder.release();
     }
   }
+
+  it('writes a page once when it is sent twice at the same moment', async () => {
+    await cancel();
+    await startMoveIn(after, { adminId, company: copy.organisations[0] });
+    const write = () =>
+      after.transaction((tx) => writeMovedPage(tx, oak, 'users', copy.users.slice(0, 3)));
+    await Promise.all([write(), write(), write()]);
+    expect(await after.$count(schema.users, eq(schema.users.organisationId, oak))).toBe(3);
+  }, 120_000);
 
   const companies = () =>
     after
