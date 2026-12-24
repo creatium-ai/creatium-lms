@@ -14,7 +14,8 @@ const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
-const BROUGHT_INTO_VIEW = '& :is(a, button, input, select, textarea, [tabindex], [role="alert"])';
+const BROUGHT_INTO_VIEW =
+  '& :is(a, button, input, select, textarea, [tabindex], [role="alert"], [role="status"])';
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
 /** The menu, the bars and the page's frame. */

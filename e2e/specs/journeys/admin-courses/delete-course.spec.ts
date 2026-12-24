@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -113,14 +114,7 @@ for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
     const reason = courses.details.getByRole('alert').filter({ hasText: 'cannot be deleted' });
     await expect(courses.confirm(DELETE)).toHaveCount(0);
     await expect(courses.button(DELETE)).toBeFocused();
-    const bar = page.locator('[data-phone-tabs]');
-    const foot = isMobile ? ((await bar.boundingBox())?.y ?? 0) : height;
-    await expect
-      .poll(async () => {
-        const box = await reason.boundingBox();
-        return box !== null && box.y >= 0 && box.y + box.height <= foot;
-      })
-      .toBe(true);
+    await expectClearOfTabs(reason);
     await expectSound(page);
   });
 }

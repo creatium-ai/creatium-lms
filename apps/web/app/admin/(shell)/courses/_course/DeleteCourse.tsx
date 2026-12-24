@@ -1,9 +1,10 @@
 'use client';
 
 import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useState, type JSX } from 'react';
 import { DELETE_COPY as C } from '../_copy/delete';
 import * as S from './panel-styles';
+import { useAnswerInView } from './use-answer-in-view';
 import type { Deleting } from './useDeleteCourse';
 
 /**
@@ -41,18 +42,11 @@ export function DeleteCourse({
   );
 }
 
-/**
- * Why the course was not deleted. It comes under the button, so it is brought into view. Focus stays
- * on the button.
- */
+/** Why the course was not deleted. It comes under the button, so it is brought into view. */
 export function DeleteMessage({ refused }: Pick<Deleting, 'refused'>): JSX.Element | null {
-  const said = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // Not returned: some browsers answer a scroll with a promise, which is no clean-up.
-    said.current?.scrollIntoView({ block: 'nearest' });
-  }, [refused]);
+  const place = useAnswerInView(refused);
   return refused === null ? null : (
-    <div role="alert" ref={said}>
+    <div role="alert" ref={place}>
       <Notice tone="warning">{refused}</Notice>
     </div>
   );
