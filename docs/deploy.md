@@ -1003,15 +1003,15 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 [account creation](#accounts-made-by-an-invite) on the sign-in server and API.
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
-`/start`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
+`/sign-up`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
 Existing startup checks for malformed or incomplete mail settings still apply.
 
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
-Anyone can use **Start free** at `/start`. **Sign up** on the admin sign-in page leads there
-too. The first email contains a six-digit code. Requesting a new code ends the old one.
+Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
+leads to the first. The old address `/start` still works. The first email contains a six-digit code. Requesting a new code ends the old one.
 
 Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
 second account or company is made. The page looks the same for everyone until the right code is
@@ -1125,7 +1125,8 @@ off, a second invite says that it cannot be used with this account.
   it can sign in as any of its people. You say [which company it belongs to](#give-each-sign-in-service-its-company).
   This holds for the account however the person signs in: once it is linked to a company's service,
   or comes from its directory, a password or Google opens that company only. Someone who also needs
-  LMSs of their own uses another email address for them.
+  LMSs of their own uses another email address for them. It stays so after the service is gone, until you
+  [let the account open other LMSs again](#let-an-account-open-other-lmss-again).
 - An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
   sign-in service was used to connect it.
 
@@ -1164,7 +1165,18 @@ Follow this order. Until the last step nobody can get a second LMS.
 
    Each `WARNING` names a service or directory whose people would be refused.
 
-5. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
+5. **Keep the accounts** that companies can sign in already. Some may not have opened the LMS yet, and
+   nothing else records them:
+
+   ```bash
+   node scripts/sign-in-services.mjs --accounts | pnpm --filter @open-lms/db db:companies accounts-keep
+   ```
+
+   It has to end without a `WARNING`. Run it again whenever you give another service its company. While a
+   service was never kept, the API log names it at each start. What this is for is under
+   [disconnecting a service](#disconnect-a-companys-service-or-directory).
+
+6. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
 
 #### Give each sign-in service its company
 
@@ -1183,20 +1195,42 @@ the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, n
 open every LMS of an account. Never list one there that a single company runs. When a service is in
 both places, its company wins.
 
-When you disconnect a company's service, **disable it in Keycloak and keep it**. Deleting it also deletes
-its links, and the API can then no longer tell which accounts the company could have set up for itself:
-a password or another linked account would open every LMS of that person.
+#### Disconnect a company's service or directory
 
-**Unlink users** on the page of a directory in Keycloak does the same, and nothing in the account shows
-any more that it came from there. From then on the LMS takes the account for the person's own, and it opens every
-LMS they are in. Do this in Keycloak for each person who is also in another LMS:
+An account that a company's service or directory could sign in once opens that company only, also after
+the service is gone: whoever ran it may have given the account a password of theirs. The LMS keeps a
+record of these accounts. It adds an account when the person opens the LMS, and never removes one by itself.
+Someone who has not opened the LMS since they were linked is not in the record yet, and Keycloak forgets
+the link when you delete the service or press **Unlink users** on a directory. So before you do either,
+or take the service off its company, keep all accounts, with the settings of step 3 above:
+
+```bash
+node scripts/sign-in-services.mjs --accounts | pnpm --filter @open-lms/db db:companies accounts-keep
+```
+
+It prints how many accounts it kept for each service and changes nothing in Keycloak. You can run it again
+at any time. Nothing is changed when the list does not arrive whole. If Keycloak refuses halfway with 401,
+use an administrator token that lasts longer.
+
+#### Let an account open other LMSs again
+
+Do this only when the person is the only one who can sign the account in. In Keycloak:
 
 1. Check that the email is theirs. Codes and links for a new password go there.
-2. Remove each linked account, authenticator and passkey they do not know.
-3. Sign them out under **Sessions**.
+2. Remove each linked account, authenticator and passkey they do not know, and the link to the company.
+   An account that a directory still looks after cannot be released.
+3. Set a new temporary password under **Credentials**, so that no earlier one works.
+4. Sign them out under **Sessions**, and wait five minutes. The API keeps Keycloak's last answer that long.
 
-The directory password stops working, and **Forgot password?** refuses an account without one. Give each
-person a temporary password under **Credentials**.
+Then use the account's id, from its page in Keycloak:
+
+```bash
+pnpm --filter @open-lms/db db:companies account 5f0c7a52-0000-4000-8000-000000000000
+pnpm --filter @open-lms/db db:companies account-release 5f0c7a52-0000-4000-8000-000000000000
+```
+
+The first line shows which companies the account is kept for. The second asks you to type the id again.
+Each of those companies gets a record in its audit log.
 
 #### Go back to an older version
 
@@ -1267,6 +1301,8 @@ trying the LMS on one computer. There the API answers at `http://localhost:4000`
 `http://127.0.0.1:4000`. On a real domain, set both values above. While `LMS_WEB_URL` is a real
 address and the content address is still a local one, SCORM courses stay off, because learners would
 be sent to their own computer.
+
+While SCORM courses are off, the admin pages do not offer to upload a package.
 
 A name under `*.lms-content.example.net` that is not a package's gets a 404.
 

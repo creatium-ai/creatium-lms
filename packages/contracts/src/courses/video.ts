@@ -68,6 +68,15 @@ export type VideoPartReceived = z.infer<typeof VideoPartReceived>;
 export const CancelledVideoUpload = z.object({ uploadId: z.guid() });
 export type CancelledVideoUpload = z.infer<typeof CancelledVideoUpload>;
 
+/** What a learner sees of a video before opening it. It starts nothing and is no address. */
+export const VideoBefore = z.object({
+  /** An uploaded file, so `GET /me/courses/{courseId}/video-preview` can show a picture of it. */
+  uploaded: z.boolean(),
+  /** Where a launch would carry on from. 0 at the start, and once it is completed. */
+  resumeAtSeconds: z.number().min(0),
+});
+export type VideoBefore = z.infer<typeof VideoBefore>;
+
 /**
  * Where the player loads the file. `url` is a path on the API; send range requests to it.
  * It stops working at `expiresAt`, and sooner when the learner may no longer watch: ask again.

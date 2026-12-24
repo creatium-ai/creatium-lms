@@ -23,7 +23,9 @@ test('a course of a type the page does not know leaves the others alone', async 
     await learner.openCourse(NEWER_COURSE_ID);
     await expect(learner.heading('Workplace podcasts')).toBeVisible();
     await expect(learner.message('This course cannot be opened here yet')).toBeVisible();
-    await expect(learner.main.getByRole('button')).toHaveCount(0);
+    // Only what opens the curriculum on a phone: nothing starts the course.
+    const starts = learner.main.getByRole('button').and(page.locator(':not([aria-expanded])'));
+    await expect(starts).toHaveCount(0);
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
   });

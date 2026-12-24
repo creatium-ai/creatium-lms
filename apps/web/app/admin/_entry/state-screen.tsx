@@ -1,6 +1,7 @@
 import 'server-only';
 import type { ReactNode } from 'react';
 import { logoOnLight } from '../../(learner)/_home/brand';
+import { companySignUp } from '../../_api/company';
 import { firstAdminState } from '../../_api/first-admin';
 import { loadMe } from '../../_api/me';
 import { readMySignIn } from '../../_api/my-sign-in';
@@ -43,7 +44,14 @@ export async function signInPage(learner: boolean, brand = entryBrand()): Promis
   // Not awaited: a slow sign-in server must not hold up the page.
   const ways = keptSignInWays();
   return (
-    <SignIn brand={brand} path={SIGN_IN_PATH} learner={learner} own={signInWords()} ways={ways} />
+    <SignIn
+      brand={brand}
+      path={SIGN_IN_PATH}
+      learner={learner}
+      companies={companySignUp()}
+      own={signInWords()}
+      ways={ways}
+    />
   );
 }
 

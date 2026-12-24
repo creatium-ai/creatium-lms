@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDownIcon } from '@open-lms/maker-ui';
-import { useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 import type { MyModule, MyOutline } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { doneIn, itemsOf } from './outline-model';
@@ -9,6 +9,7 @@ import { Head, Items, Modules, More, Panel } from './Outline.styles';
 import { OutlineRow } from './OutlineRow';
 import { Aside, ModuleTitle, Name } from './OutlineRow.styles';
 import { Ring } from './Ring';
+import { useCurrentInView } from './use-current-in-view';
 
 const RING = 54;
 
@@ -75,21 +76,6 @@ function OutlineModule({ module, courseId, currentId, alone }: OutlineModuleProp
       </Items>
     </section>
   );
-}
-
-/** Where the list scrolls by itself, it starts where the open item shows. The page stays put. */
-function useCurrentInView(panel: RefObject<HTMLElement | null>): void {
-  useEffect(() => {
-    const list = panel.current;
-    const row = list?.querySelector<HTMLElement>('[aria-current]');
-    if (!list || !row) {
-      return;
-    }
-    const above = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    if (above + row.offsetHeight > list.clientHeight) {
-      list.scrollTop = above - (list.clientHeight - row.offsetHeight) / 2;
-    }
-  }, [panel]);
 }
 
 interface AllItemsProps {
