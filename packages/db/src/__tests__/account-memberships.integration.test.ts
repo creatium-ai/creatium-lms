@@ -136,16 +136,31 @@ describe('an email added elsewhere by an admin', () => {
   });
 });
 
+describe('one organisation only', () => {
+  it('is that one or none, and never the first', async () => {
+    const { externalId, second, inSecond } = await twoLms();
+    const stranger = await seedOrganisation(t.db);
+    const by = (id: string) => findPersonForSignIn(t.db, externalId, [], { in: id });
+    expect(await by(second)).toMatchObject({ id: inSecond, organisationId: second });
+    expect(await by(stranger)).toBeUndefined();
+    expect(await findPersonBySubject(t.db, externalId, 'only')).toBeUndefined();
+    await deactivate(inSecond);
+    expect(await by(second)).toMatchObject({ id: inSecond, status: 'deactivated' });
+  });
+});
+
 describe('hasSharedSignIn', () => {
-  it('knows an account by its sign-in, or by an email it will come in with', async () => {
+  it('knows an account by its sign-in, and never by an email somebody typed in', async () => {
     const { inFirst } = await twoLms();
     expect(await hasSharedSignIn(t.db, inFirst)).toBe(true);
 
-    const [a, b] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
+    const [a, b, c] = await Promise.all([1, 2, 3].map(() => seedOrganisation(t.db)));
     const email = `${subject()}@example.test`;
     const waiting = await seedPerson(t.db, a, { email });
-    expect(await hasSharedSignIn(t.db, waiting)).toBe(false);
     await seedPerson(t.db, b, { email });
+    expect(await hasSharedSignIn(t.db, waiting)).toBe(false);
+    // Somebody signed in with that address there: it is an account in use.
+    await seedPerson(t.db, c, { email, externalId: subject() });
     expect(await hasSharedSignIn(t.db, waiting)).toBe(true);
   });
 });

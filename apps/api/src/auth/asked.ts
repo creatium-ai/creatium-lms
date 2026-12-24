@@ -3,14 +3,16 @@ import { COMPANY_HEADERS } from '@open-lms/contracts';
 import {
   acceptInvite,
   CompanyClosedError,
+  isInviteOf,
   type Database,
   type WhichOrganisation,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { hashOf } from '../invites/link.js';
-import { accountsShareLms, speaksForEvery } from '../my-lms/settings.js';
+import { accountsShareLms, companiesSignUp } from '../my-lms/settings.js';
 import { type Principal } from './principal.js';
+import { type Reach } from './reach.js';
 import { type TokenClaims } from './token.js';
 
 /** What a request says about companies. Nothing here is trusted before the database agrees. */
@@ -37,16 +39,16 @@ export function askedBy(req: Request): Asked {
 /** The invite link the person signed in from, when it is theirs. It says which LMS to open. */
 async function joined(
   db: Database,
-  { subject, email, emailVerified, name, provider }: TokenClaims,
+  { subject, email, emailVerified, name }: TokenClaims,
   { invite }: Asked,
   log: Log,
 ): Promise<string | undefined> {
-  const allowed = accountsShareLms(process.env) && speaksForEvery(process.env, provider);
-  if (!invite || !allowed || !email || !emailVerified) {
+  if (!invite || !companiesSignUp(process.env) || !email || !emailVerified) {
     return undefined;
   }
+  const another = accountsShareLms(process.env);
   // An invite to a closed LMS opens nothing. The account's other ones work on.
-  const taken = await acceptInvite(db, { subject, email, name }, hashOf(invite)).catch(
+  const taken = await acceptInvite(db, { subject, email, name, another }, hashOf(invite)).catch(
     (error: unknown) => {
       if (error instanceof CompanyClosedError) {
         return undefined;
@@ -64,13 +66,28 @@ async function joined(
 export async function whichOrganisation(
   db: Database,
   claims: TokenClaims,
-  asked: Asked,
-  log: Log,
+  reach: Reach,
+  { asked, log }: { asked: Asked; log: Log },
 ): Promise<WhichOrganisation> {
-  const byInvite = await joined(db, claims, asked, log);
-  return speaksForEvery(process.env, claims.provider)
-    ? { opened: byInvite ?? asked.opened }
-    : 'first';
+  return reach === 'every'
+    ? { opened: (await joined(db, claims, asked, log)) ?? asked.opened }
+    : reach;
+}
+
+/**
+ * While accounts stay in one LMS each, an invite to another one is refused in words, and not
+ * passed over. The same words for every reason, so they say nothing about the account.
+ */
+export async function checkInvite(db: Database, { id }: Principal, { invite }: Asked) {
+  if (!invite || !companiesSignUp(process.env) || accountsShareLms(process.env)) {
+    return;
+  }
+  if (!(await isInviteOf(db, hashOf(invite), id))) {
+    throw new ApiError(
+      'invite_not_accepted',
+      'This invite cannot be used with the account you signed in with. Here, one account opens one LMS. Ask for an invite to another email address.',
+    );
+  }
 }
 
 /**

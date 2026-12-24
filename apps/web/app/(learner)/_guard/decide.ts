@@ -40,6 +40,7 @@ function refusal(result: Exclude<MeResult, { kind: 'ok' }>): LearnerState {
     case 'not_configured':
       return state('not_configured', result.reference);
     case 'forbidden':
+    case 'invite_not_accepted':
       return state('error');
     default:
       return state(result.kind);

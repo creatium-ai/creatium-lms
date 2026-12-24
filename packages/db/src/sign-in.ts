@@ -77,17 +77,26 @@ type Rows = Awaited<ReturnType<typeof signInRows>>;
 export type WhichOrganisation =
   /** The first one the account was tied to, whatever became of it. For a token without a browser. */
   | 'first'
+  /** The only one it has. An account that is in more than one gets none. */
+  | 'only'
   /** The one the browser last opened. Taken only when the account may use it, else the first it may. */
-  | { opened: string | undefined };
+  | { opened: string | undefined }
+  /** This one and no other, for a sign-in service that speaks for one organisation. */
+  | { in: string };
 
 const usable = ({ closedAt, status }: Rows[number]): boolean =>
   closedAt === null && status !== 'deactivated';
 
 /** The rows of one organisation: every later step sees this person and no other. */
 function rowsOfOne(rows: Rows, which: WhichOrganisation): Rows {
-  const open = which === 'first' ? [] : rows.filter(usable);
-  const opened = which === 'first' ? undefined : which.opened;
-  const chosen = open.find((row) => row.organisationId === opened) ?? open[0] ?? rows[0];
+  if (which === 'only' && rows.some((row) => row.id !== rows[0].id)) {
+    return [];
+  }
+  const named = typeof which === 'object' ? which : {};
+  const mine = 'in' in named ? rows.filter((row) => row.organisationId === named.in) : rows;
+  const open = typeof which === 'object' ? mine.filter(usable) : [];
+  const opened = 'opened' in named ? named.opened : undefined;
+  const chosen = open.find((row) => row.organisationId === opened) ?? open[0] ?? mine[0];
   // No synchronising roles or accepting an invitation for a closed company.
   if (chosen?.closedAt) {
     throw new CompanyClosedError();
@@ -158,7 +167,10 @@ export async function findPersonForSignIn(
     }
     // Asked for by name: another of the account's organisations must not take its place here.
     const now = await signInRows(tx, subject);
-    return personIn(now, rowsOfOne(now, which === 'first' ? which : { opened: organisationId }));
+    return personIn(
+      now,
+      rowsOfOne(now, typeof which === 'string' ? which : { in: organisationId }),
+    );
   });
 }
 

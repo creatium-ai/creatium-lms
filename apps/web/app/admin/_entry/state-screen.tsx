@@ -2,6 +2,8 @@ import 'server-only';
 import type { ReactNode } from 'react';
 import { logoOnLight } from '../../(learner)/_home/brand';
 import { firstAdminState } from '../../_api/first-admin';
+import { loadMe } from '../../_api/me';
+import { readMySignIn } from '../../_api/my-sign-in';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { createFirstAdminAction } from '../_first-admin/create-action';
@@ -10,6 +12,8 @@ import type { AdminState } from '../_guard/decide';
 import { PRODUCT_NAME } from '../_ui/brand';
 import { StateScreen } from '../_ui/StateCard';
 import type { EntryBrand } from './BrandName';
+import { OwnCode } from './OwnCode';
+import { countMyCodeAction } from './own-code-action';
 import { SignIn } from './SignIn';
 import { signInWords } from './sign-in-words';
 
@@ -43,8 +47,26 @@ export async function signInPage(learner: boolean, brand = entryBrand()): Promis
   );
 }
 
+/** The next step for an admin who can see to their one-time code themselves. */
+async function ownCodeScreen(): Promise<ReactNode> {
+  const [who, signIn] = await Promise.all([loadMe(), readMySignIn()]);
+  const step = signIn.ok ? signIn.data.twoStep.forAdmin : undefined;
+  return who.kind === 'ok' && step !== undefined ? (
+    <OwnCode
+      step={step}
+      lms={who.me.organisationId}
+      signInPath={SIGN_IN_PATH}
+      turnOn={countMyCodeAction}
+    />
+  ) : null;
+}
+
 /** What stands in for the admin area: the sign-in page, or the reason it cannot be shown. */
 export async function stateScreen(state: AdminState): Promise<ReactNode> {
+  const own = state.kind === 'admin_needs_code' ? await ownCodeScreen() : null;
+  if (own !== null) {
+    return own;
+  }
   if (state.kind !== 'signed_out') {
     return <StateScreen state={state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />;
   }

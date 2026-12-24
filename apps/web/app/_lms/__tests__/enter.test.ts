@@ -67,6 +67,18 @@ it('goes from an invite into the LMS the API answered for', async () => {
   expect(cookieOf(response)).toContain(PINE);
 });
 
+it('goes from an invite into the admin area for someone who works there', async () => {
+  api.fetchMe.mockResolvedValue(personIn(PINE, ['people.read']));
+  expect((await joining('the-link')).headers.get('location')).toBe('/admin');
+});
+
+it('says at the invite that it is not for the account, and opens nothing', async () => {
+  api.fetchMe.mockResolvedValue({ kind: 'invite_not_accepted' });
+  const response = await joining('the-link');
+  expect(response.headers.get('location')).toBe('/invite/the-link?refused=1');
+  expect(cookieOf(response)).toBe('');
+});
+
 it('goes back to the invite when nobody is signed in', async () => {
   api.fetchMe.mockResolvedValue({ kind: 'signed_out' });
   expect((await joining('the-link')).headers.get('location')).toBe('/invite/the-link');

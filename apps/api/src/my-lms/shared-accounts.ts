@@ -8,14 +8,11 @@ import {
 } from '../invites/accounts.js';
 import { inviteSetup, type InviteSetup } from '../invites/setup.js';
 
-/** What the sign-in server is asked for a person who may be somebody in another LMS too. */
-class SharedAccount extends Error {}
-
 /**
- * The accounts as one company's admins may reach them. An account that is, or by its email will
- * be, a person's in another organisation as well is not theirs to change: giving a role here must
- * not make it ask for a code there. The LMS itself still holds an admin role back until this
- * sign-in proves one, so nothing is let in without it.
+ * The accounts as one company's admins may reach them. An account that is used in another
+ * organisation as well is not theirs to change: giving a role here must not make it ask for a code
+ * there. The LMS itself still holds an admin role back until this sign-in proves one, and the
+ * person turns that on themselves (`countMyCode`).
  *
  * Not for company sign-up, whose person is not written yet while it asks.
  */
@@ -32,15 +29,11 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
     offered: (webOrigin) => given.offered(webOrigin),
     open: async (person) => given.open(await own(person)),
   });
-  // Thrown, not answered: the page then says what it says whenever the server gave no answer.
+  // The answer is the one for any account, or it would tell an admin that this one is shared.
   const later = (given: CodeLater): CodeLater => ({
     serverRole: given.serverRole,
-    turnOn: async (person) => {
-      if (await hasSharedSignIn(db(), person.personId)) {
-        throw new SharedAccount();
-      }
-      return given.turnOn(person);
-    },
+    turnOn: async (person) =>
+      given.turnOn({ ...person, leaveAsIs: await hasSharedSignIn(db(), person.personId) }),
   });
   const { firstPassword, byCode, codeLater } = accounts;
   return {

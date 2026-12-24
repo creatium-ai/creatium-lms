@@ -46,6 +46,8 @@ export type MeResult =
   | { kind: 'deactivated' }
   | { kind: 'company_closed' }
   | { kind: 'company_changed' }
+  /** Only for a request that carries an invite. */
+  | { kind: 'invite_not_accepted' }
   | { kind: 'company_people_limit'; limit: number }
   | { kind: 'forbidden' }
   | { kind: 'unavailable'; reason: 'auth' | 'network' }
@@ -99,6 +101,8 @@ const REFUSALS: Readonly<Record<string, MeResult>> = {
   deactivated: { kind: 'deactivated' },
   company_closed: { kind: 'company_closed' },
   forbidden: { kind: 'forbidden' },
+  company_changed: { kind: 'company_changed' },
+  invite_not_accepted: { kind: 'invite_not_accepted' },
 };
 
 const known = <T extends string>(all: readonly T[], given: readonly string[]): T[] =>
@@ -144,14 +148,11 @@ function refusalOf(status: number, code: string | undefined): MeResult | null {
   if (status === UNAUTHENTICATED) {
     return { kind: 'signed_out' };
   }
-  if (status === FORBIDDEN) {
+  if (status === FORBIDDEN || status === CONFLICT) {
     return code !== undefined && Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] ?? null) : null;
   }
   if (status === UNAVAILABLE && code === 'auth_unavailable') {
     return { kind: 'unavailable', reason: 'auth' };
-  }
-  if (status === CONFLICT && code === 'company_changed') {
-    return { kind: 'company_changed' };
   }
   return null;
 }

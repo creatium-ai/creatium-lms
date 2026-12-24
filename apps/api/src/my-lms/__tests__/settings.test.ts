@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountsShareLms, moreLmsSettings, speaksForEvery } from '../settings.js';
+import { accountsShareLms, moreLmsSettings } from '../settings.js';
 
 describe('who may make another LMS', () => {
   it('is an admin of one they have, ten times, unless the operator says otherwise', () => {
@@ -19,17 +19,12 @@ describe('who may make another LMS', () => {
   });
 });
 
-it('shares accounts only where companies sign themselves up at addresses of their own', () => {
-  const both = { COMPANY_SIGN_UP: 'true', COMPANY_ADDRESSES: 'true' };
+it('shares accounts only once the operator turned it on, where companies sign themselves up', () => {
+  const up = { COMPANY_SIGN_UP: 'true', COMPANY_ADDRESSES: 'true' };
+  const both = { ...up, COMPANY_SHARED_ACCOUNTS: 'true' };
   expect(accountsShareLms(both)).toBe(true);
+  expect(accountsShareLms(up)).toBe(false);
+  expect(accountsShareLms({ ...up, COMPANY_SHARED_ACCOUNTS: '1' })).toBe(false);
   expect(accountsShareLms({ ...both, COMPANY_SIGN_UP: undefined })).toBe(false);
   expect(accountsShareLms({ ...both, COMPANY_ADDRESSES: 'false' })).toBe(false);
-});
-
-it('lets only the person, or a service the operator names, speak for every LMS', () => {
-  expect(speaksForEvery({}, undefined)).toBe(true);
-  expect(speaksForEvery({}, 'google')).toBe(true);
-  expect(speaksForEvery({}, 'a-school')).toBe(false);
-  expect(speaksForEvery({ COMPANY_SIGN_UP_PROVIDERS: 'one, two' }, 'two')).toBe(true);
-  expect(speaksForEvery({ COMPANY_SIGN_UP_PROVIDERS: '' }, 'google')).toBe(false);
 });

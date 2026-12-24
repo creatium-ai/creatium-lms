@@ -1,5 +1,5 @@
 {
-  "id": "d6bb31a7-464b-4c8f-a010-c1361b091506",
+  "id": "8a9a8802-afef-413b-9c9a-b122377b4f30",
   "prevId": "3de29e33-38f2-4ea1-9d2f-b03992ecb7c5",
   "version": "7",
   "dialect": "postgresql",
@@ -842,6 +842,68 @@
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_services": {
+      "name": "sign_in_services",
+      "schema": "",
+      "columns": {
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sign_in_services_organisation": {
+          "name": "sign_in_services_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sign_in_services_organisation_id_organisations_id_fk": {
+          "name": "sign_in_services_organisation_id_organisations_id_fk",
+          "tableFrom": "sign_in_services",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.org_unit_members": {

@@ -1,6 +1,13 @@
-import { type MySignIn } from '@open-lms/contracts';
-import { changeOwnSignIn, noteTwoStepOn, type Database, type OwnSignInAction } from '@open-lms/db';
+import { needsCode, type MySignIn } from '@open-lms/contracts';
+import {
+  changeOwnSignIn,
+  lmsOfAccount,
+  noteTwoStepOn,
+  type Database,
+  type OwnSignInAction,
+} from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
+import { adminMfaRequired } from '../auth/settings.js';
 import { signInOf } from '../auth/signed-in-at.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -10,7 +17,8 @@ import { passwordRefused, signInServerDown } from '../invites/refusals.js';
 import { ownSignInMessage } from '../mail/own-sign-in.js';
 import { type Mailer } from '../mail/mailer.js';
 import { actorOf } from '../people/answer.js';
-import { stateOf } from './state.js';
+import { accountsShareLms } from '../my-lms/settings.js';
+import { stateOf, type CodeNeed } from './state.js';
 
 export interface MySignInDeps {
   db: () => Database;
@@ -58,10 +66,24 @@ function tell({ mailer }: MySignInDeps, { principal, log }: Me, action: OwnSignI
   });
 }
 
-async function look({ own }: MySignInDeps, { principal, log }: Me) {
+// The account is one for all of its LMSs, so an admin role in any of them counts, not only here.
+async function needOf(db: Database, principal: Principal): Promise<CodeNeed> {
+  const subject = signInOf(principal)?.subject;
+  if (!adminMfaRequired(process.env) || subject === undefined) {
+    return { required: false, byThemselves: false };
+  }
+  const { adminNeedsCode, roles } = principal;
+  const held = (await lmsOfAccount(db, subject)).flatMap((lms) => lms.roles);
+  return {
+    required: adminNeedsCode !== undefined || [...roles, ...held].some(needsCode),
+    byThemselves: adminNeedsCode === 'local' && accountsShareLms(process.env),
+  };
+}
+
+async function look({ db, own }: MySignInDeps, { principal, log }: Me) {
   const moment = signInOf(principal);
   const account = own && moment && (await ask(log, () => own.look(moment.subject)));
-  return { moment, account, state: stateOf(principal, moment, account) };
+  return { moment, account, state: stateOf(await needOf(db(), principal), moment, account) };
 }
 
 const isRecent = ({ twoStepSince: since = 0 }: OwnAccount): boolean => Date.now() - since < DAY_MS;
@@ -127,3 +149,22 @@ export const turnOffTwoStep = (deps: MySignInDeps, me: Me): Promise<MySignIn> =>
     action: () => 'person.two_step_off',
     run: (own, id) => own.turnOffTwoStep(id),
   });
+
+/**
+ * For an admin whose account no company's admin may change: has sign-in ask for the authenticator
+ * they set up, in the way their role needs. It lets nobody in by itself. The role opens at the
+ * next sign-in that proves the code.
+ */
+export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn> {
+  const { moment, state } = await look(deps, me);
+  const { own } = deps;
+  if (!own || !moment || state.twoStep.forAdmin !== 'use') {
+    throw notHere();
+  }
+  if (!deps.changes.take(moment.subject)) {
+    throw tooMany();
+  }
+  await ask(me.log, () => own.askForCode(moment.subject));
+  me.log({ level: 'info', msg: 'own sign-in: the code counts from now on' });
+  return state;
+}

@@ -12,6 +12,8 @@ export const ERROR_CODES = [
   'company_closed',
   /** The page was made for another of this account's LMSs. Reload it; nothing was changed. */
   'company_changed',
+  /** The invite is not for this account, where one account opens one LMS. */
+  'invite_not_accepted',
   'company_people_limit',
   'company_storage_limit',
   'not_found',

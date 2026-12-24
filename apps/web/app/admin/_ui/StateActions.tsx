@@ -52,6 +52,8 @@ export function keepQuery(event: FormEvent<HTMLFormElement>): void {
 interface SignInFormProps {
   path: string;
   returnTo?: string;
+  /** Sets up a one-time code on the way. */
+  setUp?: boolean;
   label?: string;
   button?: Pick<ButtonProps, 'size' | 'variant'>;
 }
@@ -60,6 +62,7 @@ interface SignInFormProps {
 export function SignInForm({
   path,
   returnTo,
+  setUp,
   label = 'Sign in',
   button,
 }: SignInFormProps): JSX.Element {
@@ -67,6 +70,7 @@ export function SignInForm({
   return (
     <form action={path} method="get" onSubmit={returnTo === undefined ? keepQuery : undefined}>
       <input type="hidden" name="returnTo" value={returnTo ?? pathname} />
+      {setUp ? <input type="hidden" name="setup" value="two-step" /> : null}
       <Button type="submit" {...button}>
         {label}
       </Button>

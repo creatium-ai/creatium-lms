@@ -67,11 +67,15 @@ export interface OwnAccounts {
     password: string,
   ): Promise<{ ok: true } | { ok: false; rule?: string }>;
   turnOffTwoStep(signInId: string): Promise<void>;
+  /** Has sign-in ask for the code in the way that counts for an admin role. */
+  askForCode(signInId: string): Promise<void>;
 }
 
 /** Whose account it is. `signInId` is the one their sign-in carries, null before the first. */
 export interface PersonLater extends Pick<InvitedPerson, 'personId' | 'email'> {
   signInId: string | null;
+  /** Answer as for anybody, but leave the account alone: it is used in another LMS too. */
+  leaveAsIs?: boolean;
 }
 
 /** For someone given a role that needs a code after their account was made. */

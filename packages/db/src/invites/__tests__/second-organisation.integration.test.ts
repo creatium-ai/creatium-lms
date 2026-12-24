@@ -37,10 +37,17 @@ async function member() {
   const invited = await inviteFrom(home);
   const signIn = { subject: `subject-${crypto.randomUUID()}`, email: invited.email };
   await linkFirstSignIn(w.db, signIn);
-  return signIn;
+  return { ...signIn, another: true };
 }
 
 describe('accepting an invite with an account that is in use', () => {
+  it('ties nothing unless the account may have another', async () => {
+    const signIn = { ...(await member()), another: false };
+    const { email, tokenHash, personId } = await inviteFrom(other);
+    expect(await acceptInvite(w.db, { ...signIn, email }, tokenHash)).toBeUndefined();
+    expect(await personOf(personId)).toMatchObject({ externalId: null, status: 'invited' });
+  });
+
   it('adds the second organisation and leaves the first as it was', async () => {
     const signIn = await member();
     const invited = await inviteFrom(other);

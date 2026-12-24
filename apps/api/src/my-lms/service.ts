@@ -23,7 +23,7 @@ import { ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
 import { pictureOf } from '../routes/picture.js';
-import { speaksForEvery, type MoreLms } from './settings.js';
+import { accountsShareLms, type MoreLms } from './settings.js';
 
 /**
  * What every new LMS is given right after it is made, such as the install's ready courses. It must
@@ -48,7 +48,7 @@ function provenBy(principal: Principal, making: Making | undefined): Proven | un
   const moment = signInOf(principal);
   const email = moment?.email;
   const allowed = making !== undefined && making.more.who !== 'off';
-  return allowed && email !== undefined && speaksForEvery(process.env, moment?.provider)
+  return allowed && email !== undefined && moment?.every
     ? { ...(moment as SignInMoment), email }
     : undefined;
 }
@@ -58,6 +58,9 @@ const adminCounts = ({ otp }: SignInMoment): boolean => otp || !adminMfaRequired
 
 /** For the menu, on every page: from what is known already, without asking the database. */
 export function showsMyLms(principal: Principal, making: Making | undefined): boolean {
+  if (!accountsShareLms(process.env) || !signInOf(principal)?.every) {
+    return false;
+  }
   if (principal.elsewhere) {
     return true;
   }
@@ -87,12 +90,10 @@ export async function listMyLms(
   principal: Principal,
 ): Promise<MyLmsList> {
   const { organisationId } = principal;
-  const subject = signInOf(principal)?.subject;
-  const mine = subject === undefined ? [] : await lmsOfAccount(db, subject);
+  const moment = signInOf(principal);
+  const mine = moment === undefined ? [] : await lmsOfAccount(db, moment.subject);
   // One company's own sign-in service opens that company only, so the others are not named.
-  const shown = speaksForEvery(process.env, signInOf(principal)?.provider)
-    ? mine
-    : mine.filter(({ id }) => id === organisationId);
+  const shown = moment?.every ? mine : mine.filter(({ id }) => id === organisationId);
   return {
     items: shown.map((lms) => ({ ...lms, open: lms.id === organisationId })),
     canCreate: await mayMake(db, making, principal, mine),

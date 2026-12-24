@@ -23,8 +23,9 @@ const Connection = z.object({
 // An assistant opens the first LMS an account was tied to. Offered in another one, it would show
 // the wrong company.
 async function assistantsOpenThis(db: Database, principal: Principal): Promise<boolean> {
-  const subject = signInOf(principal)?.subject;
-  if (subject === undefined) {
+  const { subject, every } = signInOf(principal) ?? {};
+  // Through a company's own service an assistant opens that company, as the page does.
+  if (subject === undefined || !every) {
     return true;
   }
   // The first one may be closed, which is no answer either.

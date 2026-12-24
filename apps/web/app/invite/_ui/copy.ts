@@ -10,6 +10,13 @@ export const NOT_CHECKED = 'We could not check this invite';
 export const TRY_LATER =
   'The server did not answer. Your link may still be fine: try again in a moment.';
 
+/** In the address of the page, once the API refused the invite for the account signed in with. */
+export const REFUSED = 'refused';
+export const REFUSED_TITLE = 'This invite cannot be used with your account';
+export const REFUSED_NOTE =
+  'Here, one account opens one LMS. Ask the person who invited you to send the invite to another email address.';
+export const GO_ON = 'Go to my learning';
+
 export const SIGN_IN = 'Sign in';
 export const JOINED = "You've already joined";
 export const JOINED_NOTE = 'This invite link has already been used. Sign in to continue.';

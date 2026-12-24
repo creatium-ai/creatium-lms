@@ -6,9 +6,14 @@ import { accountsOfOneCompany } from '../shared-accounts.js';
 let t: OpenTestDb;
 let own: InvitedPerson;
 let shared: InvitedPerson;
+let known: InvitedPerson;
 
-const invited = async (org: string, email: string): Promise<InvitedPerson> => ({
-  personId: await seedPerson(t.db, org, { email }),
+const invited = async (
+  org: string,
+  email: string,
+  externalId: string | null = null,
+): Promise<InvitedPerson> => ({
+  personId: await seedPerson(t.db, org, { email, externalId }),
   organisationId: org,
   email,
   secondStep: true,
@@ -19,14 +24,18 @@ beforeAll(async () => {
   const [here, there] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
   own = await invited(here, 'own@example.test');
   shared = await invited(here, 'shared@example.test');
-  await invited(there, 'shared@example.test');
+  await invited(there, 'shared@example.test', 'somebody-there');
+  known = await invited(here, 'known@example.test', 'known');
+  await invited(there, 'known@example.test', 'known');
+  // Typed in elsewhere, and never signed in there.
+  await invited(there, 'own@example.test');
 });
 afterAll(() => t.close());
 
 const ensureFor = vi.fn<SignInAccounts['ensureFor']>();
 const choose = vi.fn(() => Promise.resolve({ ok: true as const }));
 const open = vi.fn(() => Promise.resolve({ ok: true as const }));
-const turnOn = vi.fn(() => Promise.resolve('on' as never));
+const turnOn = vi.fn(() => Promise.resolve('asked' as const));
 const accounts = () =>
   accountsOfOneCompany(() => t.db, {
     ensureFor,
@@ -54,19 +63,19 @@ describe('an account that is, or will be, used in another company too', () => {
     expect(open).toHaveBeenCalledWith(plain);
   });
 
-  it('is left alone when it gets an admin role later, without saying why', async () => {
-    const { personId, email } = shared;
-    await expect(
-      accounts().codeLater?.turnOn({ personId, email, signInId: null }),
-    ).rejects.toThrow();
-    expect(turnOn).not.toHaveBeenCalled();
+  it('is left as it is when it gets an admin role later, with the answer anybody gets', async () => {
+    for (const { personId, email } of [shared, known]) {
+      const person = { personId, email, signInId: null };
+      expect(await accounts().codeLater?.turnOn(person)).toBe('asked');
+      expect(turnOn).toHaveBeenLastCalledWith({ ...person, leaveAsIs: true });
+    }
   });
 });
 
-it('changes nothing for an account of this company alone', async () => {
+it('changes nothing for an account of this company alone, whoever typed its email in elsewhere', async () => {
   await accounts().ensureFor(own);
   expect(ensureFor).toHaveBeenCalledWith(own);
   const { personId, email } = own;
   await accounts().codeLater?.turnOn({ personId, email, signInId: null });
-  expect(turnOn).toHaveBeenCalledOnce();
+  expect(turnOn).toHaveBeenCalledWith({ personId, email, signInId: null, leaveAsIs: false });
 });

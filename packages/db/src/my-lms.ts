@@ -1,4 +1,4 @@
-import { and, asc, count, eq, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { type AuditActor, recordAudit, type Transaction } from './audit.js';
 import {
@@ -69,9 +69,9 @@ export async function lmsMadeBy(db: Database, subject: string): Promise<number> 
 }
 
 /**
- * Whether the person's sign-in account is, or may become, somebody's in another organisation. An
- * admin here must then leave that account alone. For the server only: the answer would tell an
- * admin that somebody has an account elsewhere.
+ * Whether the person's sign-in account is really used in another organisation: somebody there has
+ * signed in with it. An address typed in elsewhere counts for nothing, or any admin could make an
+ * account look shared. For the server only: the answer would tell an admin about an account.
  */
 export async function hasSharedSignIn(db: Database, personId: string): Promise<boolean> {
   const other = alias(users, 'other');
@@ -82,7 +82,12 @@ export async function hasSharedSignIn(db: Database, personId: string): Promise<b
       other,
       and(
         ne(other.organisationId, users.organisationId),
-        or(eq(other.externalId, users.externalId), eq(other.email, users.email)),
+        isNotNull(other.externalId),
+        // Before this person's first sign-in the address is all there is to go by.
+        or(
+          eq(other.externalId, users.externalId),
+          and(isNull(users.externalId), eq(other.email, users.email)),
+        ),
       ),
     )
     .where(eq(users.id, personId))

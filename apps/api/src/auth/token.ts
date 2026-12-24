@@ -28,6 +28,8 @@ export interface TokenClaims {
   throughSchool?: true;
   /** Which service that was, by its alias on the sign-in server. */
   provider?: string;
+  /** The realm says that it names such a service whenever there was one, so none means none. */
+  serviceReported?: true;
   /** When the person last proved who they are, in seconds. A renewed token keeps it. */
   authTime?: number;
 }
@@ -96,6 +98,11 @@ const throughSchool = ({
 }: JWTPayload): Pick<TokenClaims, 'throughSchool' | 'provider'> =>
   typeof provider === 'string' && provider !== '' ? { throughSchool: true, provider } : {};
 
+// A fixed claim beside that mapper. A realm or client without the mapper cannot be told from a
+// person's own sign-in otherwise.
+const serviceReported = (payload: JWTPayload): Pick<TokenClaims, 'serviceReported'> =>
+  payload.sign_in_service_reported === true ? { serviceReported: true } : {};
+
 /** When the person last typed a password or code. Left out when the token does not say. */
 const signedInAt = ({ auth_time: authTime }: JWTPayload): Pick<TokenClaims, 'authTime'> =>
   typeof authTime === 'number' ? { authTime } : {};
@@ -119,6 +126,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
     emailVerified: verified === true,
     otpVerified: Array.isArray(payload.amr) && payload.amr.includes('otp'),
     ...throughSchool(payload),
+    ...serviceReported(payload),
     ...signedInAt(payload),
   };
 }

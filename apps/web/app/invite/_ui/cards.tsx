@@ -5,6 +5,7 @@ import type { JSX, Ref } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { ADMIN_HOME } from '../../admin/_menu/menu';
 import { PRODUCT_NAME } from '../../admin/_ui/brand';
+import { ActionLink } from '../../admin/_ui/parts';
 import { RetryButton } from '../../admin/_ui/StateActions';
 import * as C from './copy';
 import { InviteCard } from './InviteCard';
@@ -106,6 +107,20 @@ export function NotValidCard({ titleRef }: CardProps): JSX.Element {
   return (
     <InviteCard icon="alert" from={PRODUCT_NAME} title={C.NOT_VALID} titleRef={titleRef}>
       {C.ASK_ADMIN}
+    </InviteCard>
+  );
+}
+
+/** The same for every reason, so it says nothing about the account to whoever holds the link. */
+export function RefusedCard(): JSX.Element {
+  return (
+    <InviteCard
+      icon="alert"
+      from={PRODUCT_NAME}
+      title={C.REFUSED_TITLE}
+      actions={<ActionLink href={LEARNER_HOME}>{C.GO_ON}</ActionLink>}
+    >
+      {C.REFUSED_NOTE}
     </InviteCard>
   );
 }

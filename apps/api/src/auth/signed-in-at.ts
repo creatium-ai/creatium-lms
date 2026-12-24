@@ -11,21 +11,21 @@ export interface SignInMoment {
   email?: string;
   /** Whether this sign-in proved a one-time code. */
   otp: boolean;
-  /** The service that vouched for it, when it was another one. */
-  provider?: string;
+  /** Whether it is good for every LMS of the account, and not for one company's only. */
+  every: boolean;
 }
 
 // Kept beside the principal, not in it: nothing that shows or logs a person then holds it.
 const moments = new WeakMap<Principal, SignInMoment>();
 
-export function keepSignIn(principal: Principal, claims: TokenClaims): Principal {
-  const { subject, authTime, email, emailVerified, otpVerified, provider } = claims;
+export function keepSignIn(principal: Principal, claims: TokenClaims, every: boolean): Principal {
+  const { subject, authTime, email, emailVerified, otpVerified } = claims;
   moments.set(principal, {
     subject,
     otp: otpVerified === true,
+    every,
     ...(authTime === undefined ? {} : { at: authTime * 1000 }),
     ...(emailVerified && email ? { email } : {}),
-    ...(provider ? { provider } : {}),
   });
   return principal;
 }

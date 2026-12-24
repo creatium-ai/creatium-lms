@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, isNull, ne, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { type Transaction } from './audit.js';
 import { holdOpenCompany } from './company-access.js';
@@ -12,6 +12,10 @@ export interface FirstSignIn {
   email: string;
   /** Kept only for a person who has no name yet and is not managed over SCIM. */
   name?: string;
+  /** Only the person added to this organisation: the sign-in service speaks for no other. */
+  within?: string;
+  /** Whether an account that is somebody in one organisation may become somebody in another. */
+  another?: boolean;
 }
 
 // The directory decides the name of the people it manages, even when it sent none.
@@ -34,15 +38,35 @@ const tied = (signIn: FirstSignIn) => ({
 });
 
 /**
+ * Who the account is already, where that rules out one more: in the same organisation always, and
+ * anywhere unless it may have another. The lock makes two sign-ins at once see each other.
+ */
+async function alreadySomebody(
+  tx: Transaction,
+  { subject, another }: FirstSignIn,
+  within?: string,
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${subject}, 0))`);
+  const mine = alias(users, 'mine');
+  const there = another && within ? eq(mine.organisationId, within) : undefined;
+  return tx
+    .select({ id: mine.id })
+    .from(mine)
+    .where(and(eq(mine.externalId, subject), there));
+}
+
+/**
  * Ties a first sign-in to the person added earlier with that email. It links only when exactly
  * one person who never signed in and is not deactivated has the email, so an email added twice
- * links nobody. It never gives an account a second organisation: for that the person has to open
- * the invite itself (`acceptInvite`).
+ * links nobody. A service of one organisation looks at that one only. Any other sign-in never
+ * gets a second organisation here: for that the person has to open the invite (`acceptInvite`).
  */
 async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
   const candidate = alias(users, 'candidate');
+  const { within } = signIn;
   const waiting = and(
     eq(candidate.email, sql`lower(${signIn.email})`),
+    within ? eq(candidate.organisationId, within) : undefined,
     isNull(candidate.externalId),
     ne(candidate.status, 'deactivated'),
   );
@@ -51,8 +75,9 @@ async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
     .select({ n: sql`count(*)` })
     .from(candidate)
     .where(waiting);
-  const mine = alias(users, 'mine');
-  const already = db.select({ id: mine.id }).from(mine).where(eq(mine.externalId, signIn.subject));
+  if ((await alreadySomebody(db, signIn, within)).length > 0) {
+    return undefined;
+  }
   const linked = await db
     .update(users)
     .set(tied(signIn))
@@ -65,7 +90,6 @@ async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
         ne(users.status, 'deactivated'),
         eq(users.email, sql`lower(${signIn.email})`),
         sql`(${matchCount}) = 1`,
-        notExists(already),
       ),
     )
     .returning({ id: users.id, organisationId: users.organisationId });
@@ -147,11 +171,9 @@ async function acceptedBefore(tx: Transaction, subject: string, tokenHash: strin
 
 /** The one person the invite was made for, unless the account is somebody there already. */
 async function tieInvited(tx: Transaction, signIn: FirstSignIn, invite: Invited) {
-  const mine = alias(users, 'mine');
-  const there = and(
-    eq(mine.externalId, signIn.subject),
-    eq(mine.organisationId, invite.organisationId),
-  );
+  if ((await alreadySomebody(tx, signIn, invite.organisationId)).length > 0) {
+    return undefined;
+  }
   const [linked] = await tx
     .update(users)
     .set(tied(signIn))
@@ -161,7 +183,6 @@ async function tieInvited(tx: Transaction, signIn: FirstSignIn, invite: Invited)
         isNull(users.externalId),
         eq(users.status, 'invited'),
         eq(users.email, sql`lower(${signIn.email})`),
-        notExists(tx.select({ id: mine.id }).from(mine).where(there)),
       ),
     )
     .returning({ id: users.id });
@@ -171,9 +192,18 @@ async function tieInvited(tx: Transaction, signIn: FirstSignIn, invite: Invited)
 /** The link was replaced while the person was being tied. Thrown, so that the tie is undone. */
 class InviteGone extends Error {}
 
+/** Whether the link is this person's own, whatever became of it. */
+export async function isInviteOf(db: Database, tokenHash: string, userId: string) {
+  const [found] = await db
+    .select({ id: personInvites.id })
+    .from(personInvites)
+    .where(and(eq(personInvites.tokenHash, tokenHash), eq(personInvites.userId, userId)));
+  return found !== undefined;
+}
+
 /**
- * Ties the account to the one person an invite was made for, also when it is somebody in another
- * organisation already. It takes both the link and a verified email equal to the invited one, so
+ * Ties the account to the one person an invite was made for, and with `another` also when it is
+ * somebody in another organisation already. It takes both the link and a verified email equal to the invited one, so
  * neither a link passed on nor an address alone gets anyone in. Undefined: nothing was tied, and
  * why is not told apart.
  */

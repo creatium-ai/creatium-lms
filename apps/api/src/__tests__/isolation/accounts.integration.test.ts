@@ -40,6 +40,7 @@ afterAll(async () => {
 beforeEach(() => {
   vi.stubEnv('COMPANY_SIGN_UP', 'true');
   vi.stubEnv('COMPANY_ADDRESSES', 'true');
+  vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'true');
   app = open();
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -58,10 +59,25 @@ interface Says {
   invite?: string;
 }
 
+// What the realm says in every token of the web app: an outside service would be named.
+const REPORTED = { sign_in_service_reported: true };
+/** Gives a company its own sign-in service, and says how a sign-in through it looks. */
+async function serviceOf(organisationId: string) {
+  const alias = `sso-${++serial}`;
+  await t.db.insert(schema.signInServices).values({ alias, organisationId });
+  return { saml_idp: alias };
+}
+
+const allowAssistants = (organisationId: string) =>
+  t.db
+    .insert(schema.mcpSettings)
+    .values({ version: 1, organisationId, enabled: true, claude: true, chatgpt: true })
+    .onConflictDoNothing();
+
 async function call(claims: JWTPayload, line: string, says: Says = {}, body?: object) {
   const [method, path] = line.split(' ');
   const sent = request(app)[method.toLowerCase() as 'get'](path);
-  sent.set('authorization', `Bearer ${await signIn.idp.token(claims)}`);
+  sent.set('authorization', `Bearer ${await signIn.idp.token({ ...REPORTED, ...claims })}`);
   const headers = {
     [COMPANY_HEADERS.open]: says.opened,
     [COMPANY_HEADERS.page]: says.page,
@@ -94,6 +110,15 @@ async function twoCompanies() {
   const [inFirst, inSecond] = [await join(first, 1), await join(second, 2)];
   await give(first, inFirst, 'it_admin');
   return { claims, first, second, inFirst, inSecond };
+}
+
+async function oneCompany() {
+  const claims = { sub: `one-${++serial}`, email: `one${serial}@example.test` };
+  const first = await seedOrganisation(t.db);
+  const { sub: externalId, email } = claims;
+  const id = await seedPerson(t.db, first, { externalId, email, status: 'active' });
+  await give(first, id, 'it_admin');
+  return { claims, first };
 }
 
 const RENAME = 'PUT /me/name';
@@ -178,33 +203,73 @@ describe('a page left open in another tab', () => {
 });
 
 describe('a sign-in that is not for every company', () => {
-  it("through one company's own service opens the first company only", async () => {
+  it("through a company's own service opens that company and no other", async () => {
     const { claims, first, second } = await twoCompanies();
-    const school = { ...claims, saml_idp: 'a-school' };
-    expect((await call(school, 'GET /me', { opened: second })).body.organisationId).toBe(first);
-    const { body } = await call(school, 'GET /me/lms');
-    expect(body.items.map(({ id }: { id: string }) => id)).toEqual([first]);
+    const sso = { ...claims, ...(await serviceOf(second)) };
+    for (const opened of [first, second, undefined]) {
+      const { body } = await call(sso, 'GET /me', { opened });
+      expect(body).toMatchObject({ organisationId: second, roles: [], permissions: [] });
+      expect(body).not.toHaveProperty('manyLms');
+    }
+    expect((await call(sso, 'GET /people', { opened: first, page: first })).status).toBe(409);
+    const { body } = await call(sso, 'GET /me/lms');
+    expect(body.items.map(({ id }: { id: string }) => id)).toEqual([second]);
     expect(body.canCreate).toBe(false);
-    const made = await call(school, 'POST /me/lms', { page: first }, lms());
+    const made = await call(sso, 'POST /me/lms', { page: second }, lms());
     expect(made.code).toBe('forbidden');
+  });
+
+  it("through a company's own service opens nothing for someone who is not in it", async () => {
+    const { claims, first } = await twoCompanies();
+    const sso = await serviceOf(await seedOrganisation(t.db));
+    const { status, code } = await call({ ...claims, ...sso }, 'GET /me', { opened: first });
+    expect([status, code]).toEqual([403, 'not_registered']);
+  });
+
+  it('through a service without a company opens nothing, once accounts are shared', async () => {
+    const { claims, first } = await twoCompanies();
+    const alone = { sub: `alone-${++serial}`, saml_idp: 'nobody-knows' };
+    const org = await seedOrganisation(t.db);
+    await seedPerson(t.db, org, { externalId: alone.sub, status: 'active' });
+    const both = { ...claims, saml_idp: 'nobody-knows' };
+    expect((await call(both, 'GET /me', { opened: first })).code).toBe('not_registered');
+    expect((await call(alone, 'GET /me')).code).toBe('not_registered');
+
+    // Before that it is as it always was for one LMS, and never a guess between two.
+    vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'false');
+    expect((await call(alone, 'GET /me')).body.organisationId).toBe(org);
+    expect((await call(both, 'GET /me', { opened: first })).code).toBe('not_registered');
+  });
+
+  it('is refused for two LMSs when the realm does not say who vouched for it', async () => {
+    const silent = { sign_in_service_reported: undefined };
+    const { claims, first } = await twoCompanies();
+    const got = await call({ ...claims, ...silent }, 'GET /me', { opened: first });
+    expect(got.code).toBe('not_registered');
+    const org = await seedOrganisation(t.db);
+    await seedPerson(t.db, org, { externalId: `silent-${++serial}`, status: 'active' });
+    const one = await call({ sub: `silent-${serial}`, ...silent }, 'GET /me');
+    expect(one.body.organisationId).toBe(org);
+  });
+
+  it('through a service trusted for all opens the one asked for, unless a company owns it', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const google = { ...claims, saml_idp: 'google' };
+    expect((await call(google, 'GET /me', { opened: second })).body.organisationId).toBe(second);
+    await t.db.insert(schema.signInServices).values({ alias: 'google', organisationId: first });
+    const { body } = await call(google, 'GET /me', { opened: second });
+    await t.db.delete(schema.signInServices).where(eq(schema.signInServices.alias, 'google'));
+    expect(body.organisationId).toBe(first);
   });
 
   it('by an assistant is for the first company, and ends with it', async () => {
     const { claims, first, inFirst } = await twoCompanies();
-    await t.db
-      .insert(schema.mcpSettings)
-      .values({
-        version: 1,
-        organisationId: first,
-        enabled: true,
-        claude: true,
-        chatgpt: true,
-      })
-      .onConflictDoNothing();
+    await allowAssistants(first);
     const token = {
       subject: claims.sub,
       email: claims.email,
       emailVerified: true,
+      serviceReported: true as const,
       assistantClient: 'claude' as const,
     };
     expect((await loadAssistantPrincipal(t.db, token)).organisationId).toBe(first);
@@ -215,6 +280,55 @@ describe('a sign-in that is not for every company', () => {
     await expect(loadAssistantPrincipal(t.db, token)).rejects.toMatchObject({
       code: 'deactivated',
     });
+  });
+});
+
+it('by an assistant connected through a company is for that company alone', async () => {
+  const { claims, first, second } = await twoCompanies();
+  const { saml_idp: provider } = await serviceOf(second);
+  await allowAssistants(first);
+  await allowAssistants(second);
+  const token = { subject: claims.sub, emailVerified: false, assistantClient: 'claude' as const };
+  const by = (more: object) => loadAssistantPrincipal(t.db, { ...token, ...more });
+  expect((await by({ provider })).organisationId).toBe(second);
+  await expect(by({})).rejects.toMatchObject({ code: 'not_registered' });
+  await expect(by({ provider: 'unknown' })).rejects.toMatchObject({ code: 'not_registered' });
+});
+
+describe('one email that two companies added before its first sign-in', () => {
+  /** One by SCIM and one by hand, each with its own sign-in service. */
+  async function waitingInTwo() {
+    const claims = { sub: `twice-${++serial}`, email: `twice${serial}@example.test` };
+    const [a, b] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
+    const inA = await seedPerson(t.db, a, { email: claims.email, source: 'scim' });
+    const inB = await seedPerson(t.db, b, { email: claims.email });
+    await give(a, inA, 'it_admin');
+    const byA = { ...claims, ...(await serviceOf(a)) };
+    const byB = { ...claims, ...(await serviceOf(b)) };
+    const linked = async () => {
+      const mine = eq(schema.users.externalId, claims.sub);
+      return (await t.db.select().from(schema.users).where(mine)).map(({ id }) => id).sort();
+    };
+    return { claims, a, b, inA, inB, byA, byB, linked };
+  }
+
+  it("lets each company's own service in there, and nowhere else", async () => {
+    const { claims, a, b, inA, inB, byA, byB, linked } = await waitingInTwo();
+    expect((await call(claims, 'GET /me')).code).toBe('not_registered');
+    const inTheirs = await call(byB, 'GET /me', { opened: a });
+    expect(inTheirs.body).toMatchObject({ organisationId: b, roles: [] });
+    expect(await linked()).toEqual([inB]);
+    const inOurs = await call(byA, 'GET /me');
+    expect(inOurs.body).toMatchObject({ organisationId: a, roles: ['it_admin'] });
+    expect(await linked()).toEqual([inA, inB].sort());
+  });
+
+  it('ties the account to one of them only while accounts are not shared', async () => {
+    vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'false');
+    const { inB, byA, byB, linked } = await waitingInTwo();
+    expect((await call(byB, 'GET /me')).status).toBe(200);
+    expect((await call(byA, 'GET /me')).code).toBe('not_registered');
+    expect(await linked()).toEqual([inB]);
   });
 });
 
@@ -249,6 +363,13 @@ describe('an invite', () => {
     ["a sign-in one company's own service vouches for", { saml_idp: 'a-school' }],
   ])('adds nothing for %s', async (_case, wrong) => {
     const { claims, first } = await twoCompanies();
+    await t.db
+      .insert(schema.signInServices)
+      .values({ alias: 'a-school', organisationId: first })
+      .onConflictDoUpdate({
+        target: schema.signInServices.alias,
+        set: { organisationId: first },
+      });
     const { secret, userId } = await invite(claims.email);
     const { body } = await call({ ...claims, ...wrong }, 'GET /me', { invite: secret });
     expect(body.organisationId).toBe(first);
@@ -261,6 +382,30 @@ describe('an invite', () => {
     const { secret } = await invite(claims.email);
     vi.stubEnv('COMPANY_SIGN_UP', 'false');
     expect((await call(claims, 'GET /me', { invite: secret })).body.organisationId).toBe(first);
+  });
+
+  it.each(['false', undefined])('is refused in plain words with sharing %s', async (value) => {
+    vi.stubEnv('COMPANY_SHARED_ACCOUNTS', value);
+    const { claims, first } = await oneCompany();
+    const { secret, userId } = await invite(claims.email);
+    const refused = await call(claims, 'GET /me', { invite: secret });
+    expect([refused.status, refused.code]).toEqual([409, 'invite_not_accepted']);
+    const [row] = await t.db.select().from(schema.users).where(eq(schema.users.id, userId));
+    expect(row.externalId).toBeNull();
+
+    // The same words for a link that was never one, so they tell nothing about the account.
+    const unknown = await call(claims, 'GET /me', { invite: 'never-a-link' });
+    expect(unknown.body.error.message).toBe(refused.body.error.message);
+    expect((await call(claims, 'GET /me')).body.organisationId).toBe(first);
+  });
+
+  it("is still a person's first one with sharing off, also when two companies added them", async () => {
+    vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'false');
+    const claims = { sub: `new-${++serial}`, email: `new${serial}@example.test` };
+    await invite(claims.email);
+    const { org, secret } = await invite(claims.email);
+    expect((await call(claims, 'GET /me', { invite: secret })).body.organisationId).toBe(org);
+    expect((await call(claims, 'GET /me', { invite: secret })).status).toBe(200);
   });
 
   it('answers an admin the same for an email that has an account elsewhere', async () => {
@@ -359,6 +504,8 @@ describe('making another LMS', () => {
 
   it.each([
     ['COMPANY_SIGN_UP', 'false'],
+    ['COMPANY_SHARED_ACCOUNTS', 'false'],
+    ['COMPANY_SHARED_ACCOUNTS', undefined],
     ['COMPANY_SIGN_UP_MORE', 'off'],
   ])('is off with %s=%s', async (name, value) => {
     vi.stubEnv(name, value);
@@ -368,6 +515,16 @@ describe('making another LMS', () => {
     expect((await call(claims, 'GET /me/lms', page)).body.canCreate).toBe(false);
     expect((await call(claims, 'POST /me/lms', page, lms())).code).toBe('forbidden');
   });
+});
+
+it('shows neither the list nor New LMS while accounts are not shared', async () => {
+  const { claims } = await oneCompany();
+  expect((await call(claims, 'GET /me')).body.manyLms).toBe(true);
+  vi.stubEnv('COMPANY_SHARED_ACCOUNTS', 'false');
+  app = open();
+  expect((await call(claims, 'GET /me')).body).not.toHaveProperty('manyLms');
+  const two = await twoCompanies();
+  expect((await call(two.claims, 'GET /me')).body).not.toHaveProperty('manyLms');
 });
 
 describe('the list of LMSs in a profile', () => {

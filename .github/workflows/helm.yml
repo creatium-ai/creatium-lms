@@ -116,10 +116,17 @@ jobs:
       - name: Validate company sign-up limits
         run: |
           limits=$(helm template open-lms . \
-            --set-string config.COMPANY_SIGN_UP_MAX_COMPANIES=200,config.COMPANY_SIGN_UP_MAILS_TOTAL=100)
+            --set-string config.COMPANY_SIGN_UP_MAX_COMPANIES=200,config.COMPANY_SIGN_UP_MAILS_TOTAL=100 \
+            --set-string config.COMPANY_SHARED_ACCOUNTS=true,config.COMPANY_SIGN_UP_MORE=anyone \
+            --set-string config.COMPANY_SIGN_UP_MAX_PER_ACCOUNT=20 \
+            --set-string 'config.COMPANY_SIGN_UP_PROVIDERS=google\,work-sso')
           grep -E '^ +COMPANY_SIGN_UP_MAX_COMPANIES: "200"$' <<< "$limits"
           grep -E '^ +COMPANY_SIGN_UP_MAILS_TOTAL: "100"$' <<< "$limits"
-          for bad in MAX_COMPANIES=0 MAILS_TOTAL=many CODE_MINUTES=16 CODE_TRIES=6; do
+          grep -E '^ +COMPANY_SHARED_ACCOUNTS: "true"$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_MORE: "anyone"$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_MAX_PER_ACCOUNT: "20"$' <<< "$limits"
+          grep -E '^ +COMPANY_SIGN_UP_PROVIDERS: "google,work-sso"$' <<< "$limits"
+          for bad in MAX_COMPANIES=0 MAILS_TOTAL=many CODE_MINUTES=16 CODE_TRIES=6 MORE=all MAX_PER_ACCOUNT=1001; do
             if output=$(helm template open-lms . --set-string "config.COMPANY_SIGN_UP_$bad" 2>&1); then
               echo "Expected Helm to reject $bad" >&2
               exit 1

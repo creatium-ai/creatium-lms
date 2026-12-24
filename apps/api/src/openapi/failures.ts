@@ -22,6 +22,7 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   company_closed: 'the operator closed this organisation.',
   company_changed:
     'the page was made for another LMS of this account. Reload it; nothing was changed.',
+  invite_not_accepted: 'the invite is not for this account, which opens one LMS here.',
   company_people_limit: 'the organisation cannot add that many people.',
   company_storage_limit: 'the files would exceed the organisation’s storage limit.',
   auth_unavailable: 'the sign-in cannot be checked right now.',

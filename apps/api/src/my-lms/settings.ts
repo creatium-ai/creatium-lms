@@ -24,16 +24,12 @@ export function moreLmsSettings(env: Env): MoreLms {
   return { who, maxPerAccount: limitSetting(env, 'MAX_PER_ACCOUNT', MOST) ?? MOST_BY_DEFAULT };
 }
 
-/** Whether an account here can get a second LMS at all: by an invite, or by making one. */
-export const accountsShareLms = (env: Env): boolean =>
+export const companiesSignUp = (env: Env): boolean =>
   env.COMPANY_SIGN_UP === 'true' && env.COMPANY_ADDRESSES === 'true';
 
 /**
- * Whether the person came in by themselves, or through a sign-in service the operator trusts for
- * every LMS. A school's or company's own service speaks for one organisation: whoever runs it can
- * sign in as any of its people, and must not get into their other LMSs that way.
+ * Whether an account here can get a second LMS at all: by an invite, or by making one. Off until
+ * the operator turns it on, as an older API would mix the roles of an account that has two.
  */
-export function speaksForEvery(env: Env, provider: string | undefined): boolean {
-  const trusted = (env.COMPANY_SIGN_UP_PROVIDERS ?? 'google').split(',').map((one) => one.trim());
-  return provider === undefined || trusted.includes(provider);
-}
+export const accountsShareLms = (env: Env): boolean =>
+  companiesSignUp(env) && env.COMPANY_SHARED_ACCOUNTS === 'true';

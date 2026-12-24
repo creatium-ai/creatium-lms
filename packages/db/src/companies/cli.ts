@@ -3,14 +3,18 @@ import { databaseUrl, type Operator } from '../operator.js';
 import { reasonOf } from '../sample-data/reason.js';
 import { type Database } from '../sign-in.js';
 import { listCompanies, setCompanyClosed } from './changes.js';
+import { parseServices, runServices, type ServiceCommand } from './services.js';
 
 export interface CompanyCli extends Operator {
   confirm: (slug: string) => Promise<string | undefined>;
 }
 
-type Command = { addressFrom?: string } & (
-  { name: 'list' } | { name: 'close' | 'open'; slug: string; yes: boolean }
-);
+interface CloseCommand {
+  name: 'close' | 'open';
+  slug: string;
+  yes: boolean;
+}
+type Command = { addressFrom?: string } & ({ name: 'list' } | CloseCommand | ServiceCommand);
 
 const validAddress = (slug: string) =>
   slug.length >= 3 && slug.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
@@ -34,29 +38,32 @@ function parseCommand(args: readonly string[]): Command | undefined {
     ) {
       return { name, slug, yes, addressFrom };
     }
+    const services = yes ? undefined : parseServices(positionals);
+    return services && { ...services, addressFrom };
   } catch {
     return undefined;
   }
 }
 
-async function run(db: Database, command: Command, out: Operator['out']): Promise<number> {
-  if (command.name === 'list') {
-    out('Name\tAddress\tPeople\tStorage (bytes)\tCreated (UTC)\tStatus');
-    for (const row of await listCompanies(db)) {
-      const name = row.name.replace(/\p{Cc}/gu, ' ');
-      out(
-        [
-          name,
-          row.slug ?? '-',
-          row.people,
-          row.storage,
-          row.createdAt.toISOString(),
-          row.closedAt ? 'closed' : 'open',
-        ].join('\t'),
-      );
-    }
-    return 0;
+async function list(db: Database, { out }: Operator): Promise<number> {
+  out('Name\tAddress\tPeople\tStorage (bytes)\tCreated (UTC)\tStatus');
+  for (const row of await listCompanies(db)) {
+    const name = row.name.replace(/\p{Cc}/gu, ' ');
+    out(
+      [
+        name,
+        row.slug ?? '-',
+        row.people,
+        row.storage,
+        row.createdAt.toISOString(),
+        row.closedAt ? 'closed' : 'open',
+      ].join('\t'),
+    );
   }
+  return 0;
+}
+
+async function setClosed(db: Database, command: CloseCommand, { out }: Operator): Promise<number> {
   const closed = command.name === 'close';
   const result = await setCompanyClosed(db, command.slug, closed);
   if (result === 'missing') {
@@ -69,10 +76,24 @@ async function run(db: Database, command: Command, out: Operator['out']): Promis
   return 0;
 }
 
+function run(db: Database, command: Command, operator: Operator): Promise<number> {
+  switch (command.name) {
+    case 'list':
+      return list(db, operator);
+    case 'close':
+    case 'open':
+      return setClosed(db, command, operator);
+    default:
+      return runServices(db, command, operator);
+  }
+}
+
 export async function runCompanies(args: readonly string[], deps: CompanyCli): Promise<number> {
   const command = parseCommand(args);
   if (!command) {
-    deps.out('Usage: list | close ADDRESS [--yes] | open ADDRESS');
+    deps.out(
+      'Usage: list | close ADDRESS [--yes] | open ADDRESS | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS',
+    );
     return 2;
   }
   try {
@@ -91,7 +112,7 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
     }
     const { db, close } = deps.connect(url);
     try {
-      return await run(db, command, deps.out);
+      return await run(db, command, deps);
     } finally {
       await close().catch(() => undefined);
     }

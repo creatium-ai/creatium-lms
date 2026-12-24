@@ -18,6 +18,7 @@ export function registerMeRoutes(
     path: '/me',
     access: 'signed-in',
     response: MeResponse,
+    errors: ['invite_not_accepted'],
     mcp: {
       name: 'get_current_user',
       description:

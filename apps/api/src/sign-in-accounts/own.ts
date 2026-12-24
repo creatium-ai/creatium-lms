@@ -3,7 +3,7 @@ import { type AdminCall } from './admin-api.js';
 import { signsInByCode } from './by-code-role.js';
 import { AccountsFault, type Step } from './fault.js';
 import { ruleToShow } from './password-words.js';
-import { removeRole } from './roles.js';
+import { ensureRole, removeRole } from './roles.js';
 import { isLinked, isObject, listFrom, setPassword, userPath } from './users.js';
 
 const NOT_FOUND = 404;
@@ -90,5 +90,8 @@ export function ownAccounts(call: AdminCall, adminRole: string): OwnAccounts {
       return set.ok ? set : { ok: false, rule: ruleToShow(set.rule, password) };
     },
     turnOffTwoStep: (id) => turnOffTwoStep(call, id, adminRole),
+    askForCode: async (id) => {
+      await ensureRole(call, id, adminRole);
+    },
   };
 }

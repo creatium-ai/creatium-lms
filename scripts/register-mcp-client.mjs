@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import process from 'node:process';
 import { URL, pathToFileURL } from 'node:url';
+import { serviceMappers } from './sign-in-service-mappers.mjs';
 
 const PROTOCOL = 'openid-connect';
 const SCOPE = 'mcp:read';
@@ -74,6 +75,7 @@ function scopeDefinition(resource) {
           'id.token.claim': 'false',
         },
       },
+      ...serviceMappers,
     ],
   };
 }
@@ -84,7 +86,7 @@ function secure(url) {
   return url.protocol === 'https:' || (url.protocol === 'http:' && loopback);
 }
 
-function adminApi({ OIDC_ISSUER: issuer, KEYCLOAK_ADMIN_TOKEN: token }, send) {
+export function adminApi({ OIDC_ISSUER: issuer, KEYCLOAK_ADMIN_TOKEN: token }, send) {
   if (!token || !issuer || !URL.canParse(issuer)) {
     throw new Error('Set OIDC_ISSUER and KEYCLOAK_ADMIN_TOKEN');
   }
