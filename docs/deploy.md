@@ -479,6 +479,10 @@ page is there only while all of this is true:
 - Nobody has been added to the LMS, and setup was never finished.
 - The account it made has no password yet.
 - The API started less than four hours ago. To open the page again, restart the API.
+  Any other restart opens it again too, such as a crash or one by your host.
+
+Run one copy of the API until the admin exists, as the one-click installs do. With several, two people
+at the same moment can both be told that it worked, while only one of them is the admin.
 
 It needs [accounts made by an invite](#accounts-made-by-an-invite), which the one-click installs turn
 on. The address typed counts as verified, as with every way here to create the first admin. If someone
