@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { countMovedRows, movedTableNames, schema } from '@open-lms/db';
@@ -37,7 +37,7 @@ async function seedPaused(): Promise<Company> {
   const [video] = await t.db
     .update(videos)
     .set({ byteSize: VIDEO.length })
-    .where(eq(videos.organisationId, id))
+    .where(and(eq(videos.organisationId, id), eq(videos.state, 'ready')))
     .returning();
   const { storageKey, contentType } = video;
   await store.put(storageKey, Readable.from([VIDEO]), { length: VIDEO.length, contentType });
