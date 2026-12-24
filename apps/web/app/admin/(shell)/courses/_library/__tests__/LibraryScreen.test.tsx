@@ -93,6 +93,24 @@ describe('the library', () => {
     expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
   });
 
+  it('opens an uploaded video as the course it is; the others have no page', () => {
+    const film = { id: 'c1', title: 'Warehouse safety', description: null, thumbnailUrl: null };
+    const upload = {
+      ...film,
+      kind: 'video' as const,
+      usedInCourses: 0,
+      courseId: 'c1',
+      coverPhoto: 'team-table',
+    };
+    const { rows: others } = rows() as Rows;
+    show(rows({ rows: [upload, ...others], total: 3 }));
+    const list = within(screen.getByRole('list', { name: 'Library' }));
+    const links = list.getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/admin/courses/c1']);
+    expect(links[0]?.textContent).toBe('Warehouse safetyUploaded video');
+    expect(document.querySelector('img')?.getAttribute('src')).toBe('/two.webp');
+  });
+
   it('asks for all of them, and pages through them', async () => {
     const { rerender } = show(rows({ next: 'n1', total: 57 }));
     await userEvent.click(button('Show all 57'));

@@ -39,6 +39,10 @@ The LMS can't see into another site. The lesson is done when the learner opens i
 A video file can go in without its length. A course with that video can't be published until you add
 the length in the course.
 
+A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
+opens that course, where you publish it, assign it and replace the file. It can't be part of another
+course yet.
+
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them.
 
 ## Use an item in a course
@@ -50,8 +54,8 @@ SCORM and cmi5 packages are not in the library. You upload them to the course th
 If an item was archived after you picked it, the save is refused and names it. Take the item out of
 the course and save again.
 
-The popup shows only what learners can open inside a course, so coaches and roleplays are not in
-it yet.
+The popup shows only what can be part of a course, so coaches, roleplays and uploaded videos are not
+in it yet.
 
 ## What happens when an item changes
 

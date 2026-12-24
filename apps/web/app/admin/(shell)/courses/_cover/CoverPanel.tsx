@@ -1,11 +1,12 @@
 'use client';
 
-import { UploadIcon } from '@open-lms/maker-ui';
+import { Spinner, UploadIcon } from '@open-lms/maker-ui';
 import { useEffect, useId, useRef, type JSX } from 'react';
 import { ChooseButton } from '../../brand/_screen/PictureButtons';
 import { COVER_COPY as C } from './cover-copy';
 import * as S from './cover-styles';
 import type { Photo } from './defaults';
+import type { Reading } from './useReading';
 
 interface ChoiceProps {
   /** Shared by the choices, which makes them one group for the keyboard. */
@@ -73,11 +74,12 @@ function Photos({ photos, chosen, own, disabled, onPhoto }: PhotosProps): JSX.El
 
 export interface CoverPanelProps extends PhotosProps {
   id: string;
-  onFile: (file: File) => Promise<void>;
+  /** A file on its way to being the picture. A large one takes a while, which the tile shows. */
+  reading: Pick<Reading, 'isReading' | 'read'>;
 }
 
 /** The pictures a course can be given, and a way to upload another. It opens at the chosen one. */
-export function CoverPanel({ id, onFile, ...photos }: CoverPanelProps): JSX.Element {
+export function CoverPanel({ id, reading, ...photos }: CoverPanelProps): JSX.Element {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     panel.current?.querySelector<HTMLInputElement>('input:checked')?.focus({ preventScroll: true });
@@ -89,16 +91,16 @@ export function CoverPanel({ id, onFile, ...photos }: CoverPanelProps): JSX.Elem
         <Photos {...photos} />
         <ChooseButton
           label={C.uploadLabel}
-          onFile={onFile}
-          render={(choose, reading) => (
+          onFile={reading.read}
+          render={(choose) => (
             <S.Upload
               type="button"
               aria-label={C.uploadLabel}
-              aria-busy={reading}
+              aria-busy={reading.isReading}
               disabled={photos.disabled}
               onClick={choose}
             >
-              <UploadIcon size={20} />
+              {reading.isReading ? <Spinner size="md" /> : <UploadIcon size={20} />}
               {C.upload}
             </S.Upload>
           )}

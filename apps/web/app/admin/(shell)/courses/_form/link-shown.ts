@@ -98,11 +98,29 @@ const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): 
   before: { ...before, ...(activity ? { activity } : {}), ...(openIn ? { openIn } : {}) },
 });
 
+/** The site an address is on, or null while it is not one. */
+const siteOf = (url: string): string | null =>
+  URL.canParse(url.trim()) ? new URL(url.trim()).origin : null;
+
+/** The microphone and camera were allowed to one site. Another has to be allowed them again. */
+function forSameSite<T extends Typed>(was: T, { values, embed }: Filled<T>): Filled<T> {
+  const site = siteOf(was.url);
+  const isSame = site === null || site === siteOf(values.url);
+  return isSame ? { values, embed } : { values: { ...values, mayRecord: false }, embed };
+}
+
 /**
  * The form after a change. Once the address of an embed code is cleared or replaced, what the code
  * chose goes too, and the author's own choice is back. A type chosen after it stays.
  */
-export function filledIn<T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> {
+export const filledIn = <T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> =>
+  forSameSite(was.values, withChange(was, change));
+
+/** The kind that was asked for, also when a pasted embed code made it a link. */
+export const askedKind = ({ values, embed }: Filled<Typed>): LibraryKind =>
+  embed?.before.kind ?? values.kind;
+
+function withChange<T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> {
   const values = { ...was.values, ...change };
   const embed = was.embed && change.kind === undefined ? chosen(was.embed, change) : undefined;
   if (embed === undefined || pageOf(values.url) === embed.page) {
