@@ -13,12 +13,30 @@ Open **Admin > Courses** and choose the **Library** tab.
 
 | Type     | What to give                                           | Can be part of a course now |
 | -------- | ------------------------------------------------------ | --------------------------- |
-| Web page | The address of the page or PDF                         | Yes                         |
+| Web page | The address of the page or PDF, or an embed code       | Yes                         |
 | Video    | The address of the video file, and how long it is      | Yes                         |
 | Coach    | The address of the coach's server, and its ID there    | Not yet                     |
 | Roleplay | The address of the roleplay's server, and its ID there | Not yet                     |
 
-A video can go in without its length. A course with that video can't be published until you add
+### Lessons on another site
+
+A link can be more than a page. Paste its address or its embed code (`<iframe ...>`), then:
+
+- **What is it?** names it for learners: a video, an assessment, a roleplay, a coach or a simulation.
+- **Show inside the course page** plays it in a frame there. Off, it opens in a new tab. An embed code
+  turns it on. It needs an address that starts with `https://`.
+
+- **Can use the microphone and camera** is asked of a roleplay, a coach and a simulation shown inside
+  the course page. It is off until you turn it on, so do that only for a site you trust: the browser
+  does not ask the learner again for each site.
+
+Only the address is kept from an embed code. Some sites refuse to be shown inside another page.
+Learners always have an **Open in a new tab** link below the frame for those.
+
+The LMS can't see into another site. The lesson is done when the learner opens it, or chooses
+**I have finished**, as you set it in the course.
+
+A video file can go in without its length. A course with that video can't be published until you add
 the length in the course.
 
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
@@ -40,6 +58,9 @@ The popup shows only what can be part of a course, so coaches, roleplays and upl
 in it yet.
 
 ## What happens when an item changes
+
+The Library page counts the courses that still have an item as it was. A lesson with another address,
+label, place to open or rule for when it is done is the course's own, and is no longer counted.
 
 The course gets its own copy. A later change in the library does not change a course that people
 are taking. The same goes the other way: a change you make in the course stays in that course.

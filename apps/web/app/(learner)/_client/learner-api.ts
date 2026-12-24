@@ -9,6 +9,7 @@ import {
   LaunchResponse,
   type LaunchResultBody,
   LaunchResultResponse,
+  type LinkOpening,
   MyName,
   Playback,
   type ProgressReportBody,
@@ -115,10 +116,11 @@ export const readOutline = (courseId: string): Promise<ClientResult<MyOutline>> 
 export const launchItem = (
   courseId: string,
   itemId: string,
+  openIn?: LinkOpening,
 ): Promise<ClientResult<ItemLaunchResponse>> =>
   callLearnerApi({
     method: 'POST',
-    path: `/me/courses/${courseId}/items/${itemId}/launch`,
+    path: `/me/courses/${courseId}/items/${itemId}/launch${openIn ? `?openIn=${openIn}` : ''}`,
     shape: ItemLaunchResponse,
   });
 
