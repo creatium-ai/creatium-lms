@@ -19,6 +19,8 @@ jobs:
       COMPOSE_ENV_FILES: /dev/null
       COMPOSE_ENV_FILE: /dev/null
       KEYCLOAK_DB: postgres
+      # As an operator who requires it. The default, off, is covered in admin-otp.yml.
+      REQUIRE_ADMIN_MFA: 'true'
       COMPANY_ADDRESSES: 'true'
       COMPANY_SIGN_UP: 'true'
       SIGN_IN_ACCOUNTS_URL: http://keycloak:8080

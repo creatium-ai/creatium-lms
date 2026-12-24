@@ -1,24 +1,22 @@
-import { isRealInstall, oidcDiscoveryUrl, validateIssuer, webAddress } from '../config.js';
+import { oidcDiscoveryUrl, validateIssuer, webAddress } from '../config.js';
 
 type Env = Record<string, string | undefined>;
 
 /**
- * Whether admins need a one-time code. On for a real install: only `false` turns it off, so a
- * typing mistake never takes the code away.
+ * Whether the operator requires two-step sign-in of every admin. Off until they ask for it: an
+ * admin then turns it on for their own account. Once set, only `false` means off, so a typing
+ * mistake never takes the code away from an install that asked for it.
  */
 export function adminMfaRequired(env: Env): boolean {
   const { REQUIRE_ADMIN_MFA: flag } = env;
-  return flag ? flag !== 'false' : isRealInstall(env);
+  return !!flag && flag !== 'false';
 }
 
-/** One line at start, so an install without the code shows in the log, and why. */
-export function adminMfaLine(env: Env): string {
-  if (adminMfaRequired(env)) {
-    return 'Admins and auditors are asked for a one-time code.';
-  }
-  const why = env.REQUIRE_ADMIN_MFA ? 'REQUIRE_ADMIN_MFA is false' : `NODE_ENV is ${env.NODE_ENV}`;
-  return `Admins and auditors are not asked for a one-time code, because ${why}.`;
-}
+/** One line at start, so the log shows which of the two rules this install follows. */
+export const adminMfaLine = (env: Env): string =>
+  adminMfaRequired(env)
+    ? 'Admins and auditors must use a one-time code, because REQUIRE_ADMIN_MFA is on.'
+    : 'Admins and auditors choose two-step sign-in for themselves. REQUIRE_ADMIN_MFA is off.';
 
 export interface VerifierSettings {
   assistant?: boolean;

@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
+  checkCompanySignUp,
   companyEmailKnown,
   confirmCompanySignUp,
   findPersonBySubject,
@@ -225,4 +226,49 @@ it('rolls back the whole company if another person claims the email while it is 
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
   expect(await t.db.select().from(organisations)).toMatchObject([{ id: other }]);
   expect(await t.db.select().from(roleAssignments)).toHaveLength(0);
+});
+
+const PROOF_HASH = 'b'.repeat(64);
+const swap = {
+  id: signUp.id,
+  maxTries: 5,
+  lifetimeMs: signUp.lifetimeMs,
+  codeHash: PROOF_HASH,
+};
+
+it('trades a right code for the proof once, and the old code is gone everywhere', async () => {
+  await saveCompanySignUp(t.db, signUp);
+  const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
+
+  expect((await Promise.all([check(), check()])).sort()).toEqual([false, true]);
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
+  expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('created');
+  expect(await check()).toBe(false);
+});
+
+it('counts a wrong check like a wrong confirmation, and gives a right one fresh time', async () => {
+  await saveCompanySignUp(t.db, signUp);
+  for (let i = 0; i < 4; i++) {
+    expect(await checkCompanySignUp(t.db, swap, () => false)).toBe(false);
+  }
+  expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4 }]);
+  const soon = new Date(Date.now() + 60_000);
+  await t.db.update(companySignUps).set({ expiresAt: soon });
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBe(true);
+  const [row] = await t.db.select().from(companySignUps);
+  expect(row).toMatchObject({ tries: 0, codeHash: PROOF_HASH });
+  expect(row.expiresAt.getTime()).toBeGreaterThan(soon.getTime());
+});
+
+it('takes no code that is spent, too old, or for an email that has become known', async () => {
+  const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
+  await saveCompanySignUp(t.db, signUp);
+  await t.db.update(companySignUps).set({ tries: 5 });
+  expect(await check()).toBe(false);
+  await t.db.update(companySignUps).set({ tries: 0, expiresAt: new Date(0) });
+  expect(await check()).toBe(false);
+  await saveCompanySignUp(t.db, signUp);
+  await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
+  expect(await check()).toBe(false);
 });

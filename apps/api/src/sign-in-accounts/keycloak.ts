@@ -1,5 +1,6 @@
 import { type Log } from '../http/request-context.js';
 import {
+  type ByCode,
   type CodeLater,
   type FirstPassword,
   type InvitedPerson,
@@ -8,8 +9,13 @@ import {
   type SignInAccounts,
 } from '../invites/accounts.js';
 import { adminCalls, type AdminCall } from './admin-api.js';
+import { openByCode } from './by-code.js';
+import { isInUse } from './by-code-role.js';
+import { codeIsOffered } from './code-page.js';
 import { AccountsFault } from './fault.js';
 import { type Http } from './http.js';
+import { ownAccounts } from './own.js';
+import { ruleToShow } from './password-words.js';
 import { type AccountSettings } from './settings.js';
 import { signInPass } from './sign-in-pass.js';
 import { tokenSource } from './token.js';
@@ -20,33 +26,22 @@ import {
   roleLater,
   type RoleGiver,
 } from './second-step.js';
-import {
-  createAccount,
-  createdUserId,
-  findAccount,
-  hasWayIn,
-  setPassword,
-  type Account,
-} from './users.js';
+import { createAccount, createdUserId, findAccount, setPassword, type Account } from './users.js';
 
 export interface KeycloakDeps {
   http: Http;
   log: Log;
   now?: () => number;
+  /** Opens the public sign-in page. */
+  fetch?: typeof fetch;
 }
 
 export interface KeycloakAccounts extends SignInAccounts {
   canSignIn(email: string): Promise<boolean>;
   readonly firstPassword: FirstPassword;
+  readonly byCode: ByCode;
   readonly codeLater: CodeLater;
 }
-
-// Longer than any sentence the server writes about a rule.
-const RULE_AT_MOST = 200;
-
-/** The server's sentence, unless it could give the password back to whoever typed it. */
-const safeRule = (rule: string | undefined, password: string): string | undefined =>
-  rule !== undefined && rule.length <= RULE_AT_MOST && !rule.includes(password) ? rule : undefined;
 
 /** Runs one job for one person. A fault is logged by ids, step and status, and thrown on. */
 async function logged<T>(log: Log, { personId }: InvitedPerson, job: () => Promise<T>): Promise<T> {
@@ -70,17 +65,20 @@ async function ensure({ call, log }: RoleGiver, person: InvitedPerson) {
 }
 
 /** The account a first password can be set on, or why there is none. */
-async function waiting(call: AdminCall, email: string): Promise<Account | 'none' | 'ready'> {
-  const account = await findAccount(call, email);
+async function waiting(
+  call: AdminCall,
+  person: Pick<InvitedPerson, 'email' | 'mailboxProven'>,
+): Promise<Account | 'none' | 'ready'> {
+  const account = await findAccount(call, person.email);
   if (!account) {
     return 'none';
   }
-  return (await hasWayIn(call, account)) ? 'ready' : account;
+  return (await isInUse(call, account, person)) ? 'ready' : account;
 }
 
 async function setFirst(call: AdminCall, id: string, password: string): Promise<PasswordChosen> {
   const set = await setPassword(call, id, password);
-  return set.ok ? set : { ok: false, refused: 'rules', rule: safeRule(set.rule, password) };
+  return set.ok ? set : { ok: false, refused: 'rules', rule: ruleToShow(set.rule, password) };
 }
 
 interface CreatedAccount {
@@ -90,7 +88,7 @@ interface CreatedAccount {
 
 function firstPassword(giver: RoleGiver, created?: CreatedAccount): FirstPassword {
   const { call, log } = giver;
-  const find = (person: InvitedPerson) => logged(log, person, () => waiting(call, person.email));
+  const find = (person: InvitedPerson) => logged(log, person, () => waiting(call, person));
   return {
     stateOf: async (person) => {
       const account = await find(person);
@@ -134,7 +132,13 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
         return firstPassword(giver, { id, issueSignInPass: () => signInPass(settings, id) });
       }
     },
-    canSignIn: async (email) => (await waiting(call, email)) === 'ready',
+    // Asked for an address nobody here has. The mail that follows proves whose mailbox it is.
+    canSignIn: async (email) => (await waiting(call, { email, mailboxProven: true })) === 'ready',
+    byCode: {
+      offered: (webOrigin) => codeIsOffered(settings, webOrigin, deps.fetch),
+      open: (person) => openByCode(giver, settings, person),
+    },
+    own: ownAccounts(call, settings.adminRole),
     firstPassword: firstPassword(giver),
     codeLater: { serverRole: giver.role, turnOn: (person) => roleLater(giver, person) },
   };

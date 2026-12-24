@@ -18,6 +18,7 @@ import {
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
 import { adminMfaRequired } from './settings.js';
+import { keepSignIn } from './signed-in-at.js';
 import { type TokenClaims } from './token.js';
 
 /** The person behind a request, with what they may do across their organisation. */
@@ -119,7 +120,7 @@ async function principalFor(
   if (person.status === 'invited') {
     await markSignedIn(db, person.id);
   }
-  return principalOf(person, claims);
+  return keepSignIn(principalOf(person, claims), claims);
 }
 
 function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {

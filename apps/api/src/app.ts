@@ -40,8 +40,8 @@ import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMeRoutes } from './routes/me.js';
+import { registerMyAccountRoutes } from './routes/my-account.js';
 import { registerMyConnectorRoutes } from './routes/my-connectors.js';
-import { registerMyNameRoutes } from './routes/my-name.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
 import { registerOrgTreeRoutes } from './routes/org-tree.js';
 import { registerOverviewRoutes } from './routes/overview.js';
@@ -132,7 +132,7 @@ function registerDataRoutes(
   }
   registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
   registerProfileRoutes(api, db);
-  registerMyNameRoutes(api, db);
+  registerMyAccountRoutes(api, db, invites);
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
   registerAiCoachRoutes(api, db);

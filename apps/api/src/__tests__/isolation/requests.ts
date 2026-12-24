@@ -37,6 +37,12 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/sign-in': at(() => '/me/sign-in'),
+  'PUT /me/password': at(
+    () => '/me/password',
+    () => ({ password: 'a made-up password' }),
+  ),
+  'DELETE /me/two-step': at(() => '/me/two-step'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
     () => '/me/consents/crm',

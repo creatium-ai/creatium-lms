@@ -10,7 +10,13 @@ export interface FakeUser {
   emailVerified: boolean;
   enabled: boolean;
   federationLink?: string;
-  credentials: { type: string; value: string; temporary: boolean }[];
+  credentials: {
+    type: string;
+    value: string;
+    temporary: boolean;
+    id?: string;
+    createdDate?: number;
+  }[];
   links: { identityProvider: string }[];
   /** Names of the realm roles given to the account itself. */
   roles: string[];
@@ -29,6 +35,10 @@ export interface FakeKeycloak {
   requests: string[];
   /** The shortest password its rules take. */
   rules: { minLength: number };
+  /** Whether making an account answers with its address, as the real server does. */
+  receipts?: boolean;
+  /** Whether the public sign-in page says that accounts without a password can sign in. */
+  offersCode?: boolean;
   /** The realm's roles. A test may take one out, or add one. */
   roles: FakeRole[];
   /**
@@ -52,7 +62,7 @@ export interface FakeKeycloak {
 
 const REALM = 'lms';
 const ROLE_MAPPINGS = 'role-mappings/realm';
-const REALM_ROLES = ['default-roles-lms', 'lms-admin', 'offline_access'];
+const REALM_ROLES = ['default-roles-lms', 'lms-admin', 'lms-signs-in-by-code', 'offline_access'];
 const CLIENT = { id: 'lms-accounts', secret: 'fake-server-secret' };
 
 interface Asked {
@@ -61,7 +71,7 @@ interface Asked {
   query: URLSearchParams;
   body: string;
 }
-type Answer = [status: number, body?: unknown];
+type Answer = [status: number, body?: unknown, headers?: Record<string, string>];
 
 async function read(req: IncomingMessage): Promise<Asked> {
   const chunks: Buffer[] = [];
@@ -77,8 +87,8 @@ async function read(req: IncomingMessage): Promise<Asked> {
   };
 }
 
-function send(res: ServerResponse, [status, body]: Answer): void {
-  res.writeHead(status, { 'content-type': 'application/json' });
+function send(res: ServerResponse, [status, body, headers]: Answer): void {
+  res.writeHead(status, { 'content-type': 'application/json', ...headers });
   res.end(body === undefined ? undefined : JSON.stringify(body));
 }
 
@@ -96,13 +106,14 @@ function listUsers(users: FakeUser[], query: URLSearchParams): Answer {
   return [200, users.filter(matches).map(shown)];
 }
 
-function createUser(users: FakeUser[], body: string): Answer {
+function createUser({ users, receipts }: FakeKeycloak, body: string): Answer {
   const given = JSON.parse(body) as Pick<FakeUser, 'username' | 'email'> & Partial<FakeUser>;
   if (users.some((user) => same(user.email, given.email) || same(user.username, given.username))) {
     return [409, { errorMessage: 'User exists with same username or email' }];
   }
+  const id = randomUUID();
   users.push({
-    id: randomUUID(),
+    id,
     username: given.username,
     email: given.email.toLowerCase(),
     emailVerified: given.emailVerified ?? false,
@@ -111,7 +122,7 @@ function createUser(users: FakeUser[], body: string): Answer {
     links: [],
     roles: ['default-roles-lms'],
   });
-  return [201];
+  return [201, undefined, receipts ? { location: `/admin/realms/${REALM}/users/${id}` } : {}];
 }
 
 function resetPassword(user: FakeUser, body: string, minLength: number): Answer {
@@ -152,6 +163,11 @@ function roleMappings(fake: FakeKeycloak, asked: Asked, user: FakeUser, rest: st
   if (asked.method === 'POST' && rest === '') {
     return giveRoles(fake, user, asked.body);
   }
+  if (asked.method === 'DELETE' && rest === '') {
+    const gone = (JSON.parse(asked.body) as FakeRole[]).map((role) => role.name);
+    user.roles = user.roles.filter((name) => !gone.includes(name));
+    return [204];
+  }
   if (asked.method === 'GET' && rest === '') {
     return [200, fake.roles.filter(held)];
   }
@@ -166,7 +182,14 @@ function readUser(fake: FakeKeycloak, user: FakeUser, what: string): Answer {
     case '':
       return [200, shown(user)];
     case 'credentials':
-      return [200, user.credentials.map(({ type }) => ({ id: randomUUID(), type }))];
+      return [
+        200,
+        user.credentials.map(({ type, id = randomUUID(), createdDate }) => ({
+          id,
+          type,
+          createdDate,
+        })),
+      ];
     case 'federated-identity':
       return fake.failing.linksStatus === undefined
         ? [200, user.links]
@@ -187,6 +210,11 @@ function aboutUser(fake: FakeKeycloak, asked: Asked, id: string, what: string): 
   if (asked.method === 'PUT' && what === 'reset-password') {
     return resetPassword(user, asked.body, fake.rules.minLength);
   }
+  if (asked.method === 'DELETE' && what.startsWith('credentials/')) {
+    const id = what.slice('credentials/'.length);
+    user.credentials = user.credentials.filter((held) => held.id !== id);
+    return [204];
+  }
   return asked.method === 'GET' ? readUser(fake, user, what) : [404];
 }
 
@@ -205,7 +233,7 @@ function admin(fake: FakeKeycloak, asked: Asked): Answer {
     return [fake.failing.createStatus, { error: 'unknown_error' }];
   }
   return asked.method === 'POST'
-    ? createUser(fake.users, asked.body)
+    ? createUser(fake, asked.body)
     : listUsers(fake.users, asked.query);
 }
 
@@ -226,6 +254,9 @@ function route(fake: FakeKeycloak, tokens: Set<string>, req: IncomingMessage, as
   const adminPath = `/admin/realms/${REALM}`;
   if (asked.path === `/realms/${REALM}/protocol/openid-connect/token`) {
     return token(fake, tokens, asked.body);
+  }
+  if (asked.path === `/realms/${REALM}/protocol/openid-connect/auth`) {
+    return [200, undefined, fake.offersCode ? { 'x-lms-code-sign-in': '1' } : {}] as Answer;
   }
   if (!asked.path.startsWith(adminPath)) {
     return [404] as Answer;

@@ -43,17 +43,19 @@ function create(t, args, code) {
   };
 }
 
-test('no account is asked for a code once the install turns that off', (t) => {
-  for (const args of [FIRST, PERSON, ADMIN]) {
-    const { asksForCode, tellsOfCode } = create(t, args, 'false');
-    assert.deepEqual([asksForCode, tellsOfCode], [false, false], `${args}`);
+test('no account is asked for a code until the install requires one', (t) => {
+  for (const code of [undefined, '', 'false']) {
+    for (const args of [FIRST, PERSON, ADMIN]) {
+      const { asksForCode, tellsOfCode } = create(t, args, code);
+      assert.deepEqual([asksForCode, tellsOfCode], [false, false], `${args} with ${code}`);
+    }
   }
 });
 
-test('otherwise admins are asked for a code and other people are not', (t) => {
-  // The API takes a missing, empty or mistyped value for on. An account without the role would then
-  // be locked out of the admin pages.
-  for (const code of [undefined, '', 'true', 'yes']) {
+test('where it is required, admins are asked for a code and other people are not', (t) => {
+  // The API takes a mistyped value for on. An account without the role would then be locked out of
+  // the admin pages.
+  for (const code of ['true', 'yes']) {
     for (const [args, expected] of [
       [FIRST, true],
       [ADMIN, true],

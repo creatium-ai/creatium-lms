@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import {
+  CheckCompanySignUpResponse,
   CompanySignInPass,
   CompanySignUpBody,
   ConfirmCompanySignUpBody,
@@ -40,6 +41,18 @@ it('keeps leading zeroes and spaces and binds the code to the original details',
   ]) {
     expect(ConfirmCompanySignUpBody.safeParse({ ...confirmation, ...change }).success).toBe(false);
   }
+});
+
+it('takes the proof in place of the code, never both, and lets the password be left out', () => {
+  const { id, code } = confirmation;
+  const { proof } = CheckCompanySignUpResponse.parse({ proof: 'p'.repeat(43) });
+  const accepts = (body: object) => ConfirmCompanySignUpBody.safeParse(body).success;
+  expect(accepts({ id, proof })).toBe(true);
+  expect(accepts({ id, code })).toBe(true);
+  expect(accepts({ id })).toBe(false);
+  expect(accepts({ id, code, proof })).toBe(false);
+  expect(accepts({ id, proof, password: '' })).toBe(false);
+  expect(accepts({ id, proof: code })).toBe(false);
 });
 
 it('keeps the optional sign-in pass in the confirmation response', () => {

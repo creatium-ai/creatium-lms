@@ -1,0 +1,65 @@
+package openlms.signin;
+
+import org.keycloak.authentication.AuthenticationFlowContext;
+import org.keycloak.authentication.authenticators.util.AuthenticatorUtils;
+import org.keycloak.models.RealmModel;
+import org.keycloak.models.RoleModel;
+import org.keycloak.models.UserModel;
+import org.keycloak.models.credential.OTPCredentialModel;
+import org.keycloak.models.credential.PasswordCredentialModel;
+
+/** Reads the facts that {@link AccountRules} decides by. Read again at every step of a sign-in. */
+final class CodeAccount {
+  /** Given by the LMS, last of all, to an account it made without a password (docs/deploy.md). */
+  static final String MARK = "lms-signs-in-by-code";
+  private static final String ADMIN_ROLE = "lms-admin";
+
+  private CodeAccount() {}
+
+  static boolean mayUsePass(AuthenticationFlowContext context, UserModel person) {
+    return person != null && rules(context, person).mayUsePass();
+  }
+
+  static boolean mayUseCode(AuthenticationFlowContext context, UserModel person) {
+    return person != null && rules(context, person).mayUseCode();
+  }
+
+  /**
+   * Tells the web app that an account without a password could sign in here. Only while this page
+   * offers a code. The answer is the same for everyone and says nothing about an account.
+   */
+  static void advertise(AuthenticationFlowContext context) {
+    if ("lms-web".equals(context.getAuthenticationSession().getClient().getClientId())
+        && context.getRealm().getRole(MARK) != null) {
+      context.getSession().getContext().getHttpResponse().setHeader("X-LMS-Code-Sign-In", "1");
+    }
+  }
+
+  private static AccountRules rules(AuthenticationFlowContext context, UserModel person) {
+    RealmModel realm = context.getRealm();
+    RoleModel admin = realm.getRole(ADMIN_ROLE);
+    RoleModel mark = realm.getRole(MARK);
+    var credentials = person.credentialManager();
+    return new AccountRules(
+        usable(context, person),
+        credentials.isConfiguredFor(PasswordCredentialModel.TYPE),
+        mark != null && person.hasDirectRole(mark),
+        linked(context, person),
+        admin != null && person.hasRole(admin),
+        credentials.isConfiguredFor(OTPCredentialModel.TYPE));
+  }
+
+  private static boolean usable(AuthenticationFlowContext context, UserModel person) {
+    return person.isEnabled()
+        && person.getFederationLink() == null
+        && person.getFirstAttribute("LDAP_ID") == null
+        && AuthenticatorUtils.getDisabledByBruteForceEventError(context, person) == null;
+  }
+
+  /** A broker link is separate from a directory's federationLink, even with a local password. */
+  private static boolean linked(AuthenticationFlowContext context, UserModel person) {
+    try (var links = context.getSession().users().getFederatedIdentitiesStream(context.getRealm(), person)) {
+      return links.findAny().isPresent();
+    }
+  }
+}

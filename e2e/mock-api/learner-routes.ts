@@ -23,6 +23,7 @@ import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
+import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
 import { answerUploaded } from './playback.ts';
@@ -65,6 +66,24 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/name$/,
     name: 'saveName',
     run: (c) => saveOwnName(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/sign-in$/,
+    name: 'ownSignIn',
+    run: (c) => readOwnSignIn(c.session),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/password$/,
+    name: 'ownSignIn',
+    run: (c) => saveOwnPassword(c.session, c.body),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/me\/two-step$/,
+    name: 'ownSignIn',
+    run: (c) => turnOffOwnTwoStep(c.session),
   },
   {
     method: 'GET',
