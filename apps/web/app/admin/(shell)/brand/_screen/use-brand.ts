@@ -1,7 +1,7 @@
 'use client';
 
 import { BRAND_PICTURE_KINDS, type BrandLook, type PictureBody } from '@open-lms/contracts';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
 import { lookOf } from '../../../_brand/pick-color';
@@ -24,6 +24,8 @@ export interface BrandDraft {
   /** Going back to the color in use brings back the accent in use with it. */
   setColor: (mainColor: string) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
+  /** Once every picture chosen is read. False when one could not be. */
+  settled: () => Promise<boolean>;
   remove: (kind: PictureKind) => void;
   /** True once nothing is left to save. */
   publish: () => Promise<boolean>;
@@ -78,14 +80,56 @@ async function sendAll(parts: readonly Part[], onSaved: OnSaved): Promise<BrandR
   return last;
 }
 
+type Say = (message: Message) => void;
+
+/** The pictures chosen here. Reading a large one takes seconds, and more can happen meanwhile. */
+function usePictures(say: Say) {
+  const [picked, setPicked] = useState<Picked>({});
+  // As it is now, also for a click made before the last picture was read.
+  const now = useRef<Picked>({});
+  const reading = useRef(new Set<Promise<boolean>>());
+  const round = useRef(0);
+  const change = (next: Picked) => {
+    now.current = next;
+    setPicked(next);
+  };
+  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
+    change({ ...now.current, [kind]: body });
+  const read = async (kind: PictureKind, file: File): Promise<boolean> => {
+    const started = round.current;
+    say(null);
+    const body = await shrinkFor(kind, file);
+    if (started !== round.current) {
+      return true;
+    }
+    if (body) {
+      put(kind, body);
+    } else {
+      say({ tone: 'failed', text: COPY.unreadable });
+    }
+    return body !== null;
+  };
+  const pick = async (kind: PictureKind, file: File) => {
+    const job = read(kind, file);
+    reading.current.add(job);
+    await job;
+    reading.current.delete(job);
+  };
+  const settled = async () => (await Promise.all(reading.current)).every(Boolean);
+  const clear = () => {
+    round.current += 1;
+    change({});
+  };
+  return { picked, now, put, pick, settled, clear };
+}
+
 /** Sends the changes and tells what came of it. */
-function usePublish(parts: readonly Part[], onSaved: OnSaved) {
+function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: OnSaved) {
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<Message>(null);
   const publish = async (): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
-    const result = await sendAll(parts, onSaved);
+    const result = await sendAll(partsNow(), onSaved);
     setBusy(false);
     if (result?.kind === 'done') {
       setMessage({ tone: 'done', text: COPY.published });
@@ -97,45 +141,39 @@ function usePublish(parts: readonly Part[], onSaved: OnSaved) {
     }
     return result === null || result.kind === 'done';
   };
-  return { busy, message, setMessage, publish };
+  return { busy, publish };
 }
 
 /** The brand in use, what was changed here and not published, and what came of publishing. */
 export function useBrand(current: BrandView): BrandDraft {
   const [saved, setSaved] = useState(current);
   const [look, setLook] = useState(current.look ?? STANDARD_LOOK);
-  const [picked, setPicked] = useState<Picked>({});
-  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
-    setPicked((now) => ({ ...now, [kind]: body }));
-  const parts = partsOf(look, picked, saved);
-  const { setMessage, ...sending } = usePublish(parts, (part, brand) => {
+  const [message, setMessage] = useState<Message>(null);
+  const { picked, now, put, pick, settled, clear } = usePictures(setMessage);
+  const partsNow = () => partsOf(look, now.current, saved);
+  const sending = usePublish(setMessage, partsNow, (part, brand) => {
     setSaved(brand);
     if (part !== 'look') {
       put(part, undefined);
     }
   });
-  const pick = async (kind: PictureKind, file: File) => {
-    const body = await shrinkFor(kind, file);
-    setMessage(body ? null : { tone: 'failed', text: COPY.unreadable });
-    if (body) {
-      put(kind, body);
-    }
-  };
   return {
     ...sending,
+    message,
     look,
     pictures: picturesOf(picked, saved),
-    changed: parts.length > 0,
+    changed: partsOf(look, picked, saved).length > 0,
     setColor: (mainColor) => {
       setMessage(null);
       setLook(saved.look?.mainColor === mainColor ? saved.look : lookOf(mainColor));
     },
     pick,
+    settled,
     // With none in use, taking back the one just chosen changes nothing.
     remove: (kind) => put(kind, saved[kind] === null ? undefined : null),
     reset: () => {
       setLook(saved.look ?? STANDARD_LOOK);
-      setPicked({});
+      clear();
       setMessage(null);
     },
   };

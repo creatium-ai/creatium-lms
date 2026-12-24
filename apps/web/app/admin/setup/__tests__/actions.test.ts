@@ -6,11 +6,13 @@ import type { ApiFailure } from '../../../_api/admin-call';
 import { loadMe } from '../../../_api/me';
 import { addSample } from '../../../_api/courses';
 import { fetchSetup, putSetup } from '../../../_api/setup';
-import { addSampleAction, finishSetup, saveSetup } from '../actions';
+import { invitePeople } from '../../(shell)/people/_actions/invites';
+import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/courses', () => ({ addSample: vi.fn() }));
+vi.mock('../../(shell)/people/_actions/invites', () => ({ invitePeople: vi.fn() }));
 vi.mock('../../../_api/setup', () => ({ fetchSetup: vi.fn(), putSetup: vi.fn() }));
 
 const { organisationId } = personWith();
@@ -128,9 +130,21 @@ it('leaves a finished setup alone, and refuses another company', async () => {
 
 it('shows the sample course in the list once it is there', async () => {
   vi.mocked(addSample).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-  expect(await addSampleAction()).toBeNull();
+  expect(await addSampleAction(organisationId)).toEqual({ kind: 'failed' });
   expect(revalidatePath).not.toHaveBeenCalled();
   vi.mocked(addSample).mockResolvedValueOnce({ ok: true, data: { id: 'course-1' } as never });
-  expect(await addSampleAction()).toBe('course-1');
+  expect(await addSampleAction(organisationId)).toEqual({ kind: 'added', course: 'course-1' });
   expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
+});
+
+it('adds and sends nothing once another tab is signed in to another company', async () => {
+  const body = { emails: ['jo@example.org'], role: null, unitId: null };
+  expect(await addSampleAction('different')).toEqual({ kind: 'refused' });
+  expect(await inviteTeamAction('different', body)).toEqual({ kind: 'other_company' });
+  expect(addSample).not.toHaveBeenCalled();
+  expect(invitePeople).not.toHaveBeenCalled();
+  const sent = { kind: 'sent' as const, results: [] };
+  vi.mocked(invitePeople).mockResolvedValue(sent);
+  expect(await inviteTeamAction(organisationId, body)).toEqual(sent);
+  expect(invitePeople).toHaveBeenCalledExactlyOnceWith(body);
 });

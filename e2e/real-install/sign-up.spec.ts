@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { enterCode, setUpCode } from './parts/people';
 
 const MAIL = 'http://127.0.0.1:8025/api/v1';
 const EMAIL = 'iris.wood@example.test';
@@ -27,10 +28,12 @@ async function signUpCode() {
   return code;
 }
 
-// The sign-up code, the proof and the pass must stay out of CI artifacts.
+// The sign-up code, the proof, the pass and the authenticator setup must stay out of CI artifacts.
 test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off' });
 
-test('one email opens the new company’s setup, with no authenticator app', async ({ page }) => {
+test('one email opens the new company’s setup, after the authenticator this install requires', async ({
+  page,
+}) => {
   await page.goto('/start');
   await page.getByLabel('Company name').fill(COMPANY);
   await expect(page.getByText('localhost:3000/willow-works', { exact: true })).toBeVisible();
@@ -41,7 +44,12 @@ test('one email opens the new company’s setup, with no authenticator app', asy
   await page.getByLabel('New password').fill(process.env.PERSON_PASSWORD ?? '');
   await page.getByRole('button', { name: 'Save password' }).click();
 
-  // A new company goes straight to its setup: no second sign-in, and no app to install.
+  // This install sets REQUIRE_ADMIN_MFA, so an authenticator is set up first. A password or an
+  // email code asked for here would be a second sign-in.
+  const signIn = page.locator('#kc-form-login, #lms-email-code, #lms-code-form');
+  await expect(page.locator('input[name=totp]').or(signIn)).toBeVisible();
+  await expect(signIn).toHaveCount(0);
+  await enterCode(page, await setUpCode(page));
   await expect(page).toHaveURL('/admin/setup');
   await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
   await expect(page.getByText(COMPANY, { exact: true }).first()).toBeVisible();

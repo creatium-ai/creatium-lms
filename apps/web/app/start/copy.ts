@@ -18,12 +18,13 @@ export const START = {
 
 export const CODE = {
   title: 'Check your email',
-  sent: 'We sent a code to',
+  /** The same for everyone: someone with an account gets a way to sign in, and no code. */
+  sent: 'We sent a code or sign-in link to',
   label: 'Code',
   example: '000000',
   checking: 'Checking your code',
-  again: 'Send a new code',
-  sentAgain: 'A new code is on its way.',
+  again: 'Send a new email',
+  sentAgain: 'A new email is on its way.',
   /** Said for the address itself, which is the button. */
   otherEmail: (email: string) => `Use another email, ${email}`,
 } as const;

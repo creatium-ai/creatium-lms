@@ -47,6 +47,9 @@ function Setting(props: { name: string; state: string; children: ReactNode }): J
   );
 }
 
+const stateOf = (has: boolean | null, yes: string, no: string): string =>
+  ({ true: yes, false: no, null: C.elsewhere })[`${has}`];
+
 type Opened = 'password' | 'off' | null;
 
 /** The two cards. Only what this person may change has a button. */
@@ -55,14 +58,14 @@ function Settings(props: SettingsProps): JSX.Element {
   const { password, twoStep } = signIn;
   return (
     <>
-      <Setting name={C.password} state={password.set ? C.set : C.notSet}>
+      <Setting name={C.password} state={stateOf(password.set, C.set, C.notSet)}>
         {password.canChange ? (
           <TouchButton variant="secondary" onClick={() => onAsk('password')}>
             {password.set ? C.change : C.create}
           </TouchButton>
         ) : null}
       </Setting>
-      <Setting name={C.twoStep} state={twoStep.on ? C.on : C.off}>
+      <Setting name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
         {twoStep.on && twoStep.canTurnOff ? (
           <TouchButton variant="secondary" onClick={() => onAsk('off')}>
             {C.turnOff}

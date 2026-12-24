@@ -1,7 +1,7 @@
 'use client';
 
 import { TextField } from '@open-lms/maker-ui';
-import { useId, type JSX } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { ChooseButton, useDrop } from '../(shell)/brand/_screen/PictureButtons';
 import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
 import { BookMark } from '../../_brand/BookMark';
@@ -116,9 +116,14 @@ function Preview({ brand, preview, standard, busy }: PreviewProps): JSX.Element 
 /** The logo and the color, with the company's own LMS next to them as they change. */
 export function BrandStep(props: BrandStepProps): JSX.Element {
   const { brand, name, preview, standard, onNext, ...frame } = props;
-  const busy = brand.busy || (name?.busy ?? false);
+  const [reading, setReading] = useState(false);
+  const busy = reading || brand.busy || (name?.busy ?? false);
   const save = async () => {
-    if ((name === null || (await name.save())) && (await brand.publish())) {
+    // A large picture may still be on its way in.
+    setReading(true);
+    const read = await brand.settled();
+    setReading(false);
+    if (read && (name === null || (await name.save())) && (await brand.publish())) {
       onNext();
     }
   };

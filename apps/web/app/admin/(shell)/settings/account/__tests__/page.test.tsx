@@ -85,7 +85,14 @@ it.each([
   await click('Change password');
   await userEvent.type(field(), TYPED);
   await click('Save password');
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(words));
+  await waitFor(() =>
+    expect(
+      screen
+        .getAllByRole('alert')
+        .map((one) => one.textContent)
+        .join(''),
+    ).toMatch(words),
+  );
   expect(field().value).toBe(TYPED);
 });
 
@@ -132,6 +139,17 @@ it('offers nothing that someone else decides', async () => {
   for (const name of ['Change password', 'Turn on', 'Turn off']) {
     expect(screen.queryByRole('button', { name })).toBeNull();
   }
+});
+
+it('does not say "off" of what it cannot know', async () => {
+  await open({
+    password: { set: null, canChange: false },
+    twoStep: { on: null, canTurnOn: false, canTurnOff: false },
+    fresh: true,
+  });
+  expect(screen.getAllByText('Managed where you sign in')).toHaveLength(2);
+  expect(screen.queryByText('Not set')).toBeNull();
+  expect(screen.queryByText('Off')).toBeNull();
 });
 
 it('offers a retry when it could not be read', async () => {

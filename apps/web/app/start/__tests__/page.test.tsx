@@ -134,7 +134,8 @@ describe('a company starting on its own', () => {
     await click('Continue');
     await waitFor(() => expect(title().textContent).toBe('Check your email'));
     expect(title()).toBe(document.activeElement);
-    expect(screen.getByText(EMAIL)).toBeTruthy();
+    // The same words for an email that has an account, whose mail has a link and no code.
+    expect(screen.getByText(/^We sent a code or sign-in link to/).textContent).toContain(EMAIL);
     expect(field('Code').autocomplete).toBe('one-time-code');
     expect(bodies()).toEqual([{ name: 'River Mill', email: EMAIL, slug: 'river-mill-2' }]);
   });
@@ -213,8 +214,8 @@ describe('a company starting on its own', () => {
     expect(field('Code')).toBe(document.activeElement);
     expect(field('Code').getAttribute('aria-invalid')).toBe('true');
     send.mockResolvedValueOnce(Response.json({ id: SECOND }));
-    await click('Send a new code');
-    await waitFor(() => expect(screen.getByText('A new code is on its way.')).toBeTruthy());
+    await click('Send a new email');
+    await waitFor(() => expect(screen.getByText('A new email is on its way.')).toBeTruthy());
     expect(field('Code').value).toBe('');
     type('Code', '000731');
     await screen.findByLabelText('New password');

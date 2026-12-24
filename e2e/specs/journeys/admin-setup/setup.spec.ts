@@ -57,7 +57,9 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await expect(heading(page)).toHaveText('Start with a course');
   await page.goForward();
   await press(page, 'Skip', 'Your LMS is ready');
-  await expect(page).toHaveURL('/admin/setup?step=ready');
+  // The address keeps the sample course, so a reload still offers to open it.
+  await expect(page).toHaveURL(/\/admin\/setup\?step=ready&course=[\w-]+$/);
+  await expect(page.getByRole('link', { name: 'Open the sample course' })).toBeVisible();
   await expectSound(page);
   await expectNoA11yViolations(page);
 

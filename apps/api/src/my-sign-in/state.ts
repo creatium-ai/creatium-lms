@@ -29,10 +29,13 @@ export function stateOf(
 ): MySignIn {
   const managedHere = account?.managedHere ?? false;
   const on = account?.twoStepSince !== undefined;
+  const password = account?.password ?? false;
+  // What this sign-in server does not have, the one that looks after the account may.
+  const known = (has: boolean) => (has || managedHere ? has : null);
   return {
-    password: { set: account?.password ?? false, canChange: managedHere },
+    password: { set: known(password), canChange: managedHere },
     twoStep: {
-      on,
+      on: known(on),
       canTurnOn: managedHere && !on,
       canTurnOff: managedHere && on && !isRequiredOf(principal),
     },

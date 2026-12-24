@@ -10,7 +10,7 @@ export const COPY = {
   continue: 'Continue',
   saving: 'Saving',
   finishFailed: 'Setup could not be saved. Check your connection, then try again.',
-  finishRefused:
+  refused:
     'Your access could not be checked. Sign in to the right company in another tab, then try again.',
 } as const;
 

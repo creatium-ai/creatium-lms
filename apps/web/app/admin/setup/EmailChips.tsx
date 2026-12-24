@@ -39,7 +39,9 @@ function onKeyDown(list: EmailList, event: KeyboardEvent<HTMLTextAreaElement>): 
 
 function onPaste(list: EmailList, event: ClipboardEvent<HTMLTextAreaElement>): void {
   event.preventDefault();
-  list.take(`${list.draft}${event.clipboardData.getData('text')}`);
+  const { value, selectionStart, selectionEnd } = event.currentTarget;
+  const pasted = event.clipboardData.getData('text');
+  list.take(`${value.slice(0, selectionStart)}${pasted}${value.slice(selectionEnd)}`);
 }
 
 interface OneProps {

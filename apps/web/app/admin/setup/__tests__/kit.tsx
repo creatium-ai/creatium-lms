@@ -1,6 +1,5 @@
 import type { Setup } from '@open-lms/contracts';
 import { fireEvent, screen } from '@testing-library/react';
-import { useSyncExternalStore } from 'react';
 import { vi } from 'vitest';
 import { freshLocalStorage } from '../../../../test/local-storage';
 import { renderInTheme } from '../../../../test/render';
@@ -22,17 +21,6 @@ export const PLAIN: BrandView = {
   background: null,
   signIn: null,
   adminHome: null,
-};
-
-// Next makes native history changes visible to useSearchParams, including browser Back.
-const subscribe = (tell: () => void) => {
-  window.addEventListener('popstate', tell);
-  return () => window.removeEventListener('popstate', tell);
-};
-export const navigationMock = {
-  useSearchParams: () =>
-    new URLSearchParams(useSyncExternalStore(subscribe, () => location.search)),
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 };
 
 export function followHistory(): void {
