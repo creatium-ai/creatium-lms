@@ -46,7 +46,9 @@ test('setup opens by itself, can be put off, and is finished in three steps', as
   await expectNoA11yViolations(page);
   await press(page, 'Continue', 'Invite your team');
   await expect(page.getByText('Separate emails with commas.')).toBeVisible();
-  await page.getByLabel('Emails').pressSequentially('jo@example.org, noah.berg@example.org');
+  await page
+    .getByRole('textbox', { name: 'Emails' })
+    .pressSequentially('jo@example.org, noah.berg@example.org');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Remove jo@example.org' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove noah.berg@example.org' })).toBeVisible();
