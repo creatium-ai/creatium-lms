@@ -92,16 +92,16 @@ const isOne = (rows: Rows): boolean => rows.every((row) => row.id === rows[0].id
 const usable = ({ closedAt, status }: Rows[number]): boolean =>
   closedAt === null && status !== 'deactivated';
 
+const needsOne = (which: WhichOrganisation): boolean =>
+  which === 'only' || (typeof which === 'object' && 'in' in which && which.alone === true);
+
 /** The row that says who the account is on this request. */
 function chosenRow(rows: Rows, which: WhichOrganisation): Rows[number] | undefined {
-  if (which === 'first') {
-    return rows[0];
-  }
-  if (which === 'only') {
-    return isOne(rows) ? rows[0] : undefined;
-  }
-  if ('in' in which && which.alone && !isOne(rows)) {
+  if (needsOne(which) && !isOne(rows)) {
     return undefined;
+  }
+  if (typeof which === 'string') {
+    return rows[0];
   }
   const mine = 'in' in which ? rows.filter((row) => row.organisationId === which.in) : rows;
   const open = mine.filter(usable);

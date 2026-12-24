@@ -526,7 +526,11 @@ describe.each([
     await expect(by(claims, {})).rejects.toMatchObject({ code: 'not_registered' });
   });
 
-  it.each([true, false])('it stays so when the setting was on before, linked: %s', async (link) => {
+  it.each([
+    ['still linked', true, {}],
+    ['no longer linked', false, {}],
+    ['by Google', true, { saml_idp: 'google' }],
+  ])('it stays so when the setting was on before: %s', async (_case, link, way) => {
     vi.stubEnv(setting, 'true');
     const { claims, first, second } = await twoCompanies();
     tied.set(claims.sub, [(await serviceOf(second)).saml_idp]);
@@ -535,9 +539,9 @@ describe.each([
       tied.set(claims.sub, []);
     }
     turnOff();
-    expect(await seen(claims, first)).toBe(second);
+    expect(await seen({ ...claims, ...way }, first)).toBe(second);
     const asked = { opened: first, page: first };
-    expect((await call(claims, 'GET /people', asked)).code).toBe('company_changed');
+    expect((await call({ ...claims, ...way }, 'GET /people', asked)).code).toBe('company_changed');
   });
 
   it('an account kept for several opens none, but for the sign-in of one of them', async () => {
@@ -566,11 +570,11 @@ describe.each([
     }
   });
 
-  it('an account kept without a company still opens the LMS asked for', async () => {
+  it('an account of no company still opens the LMS asked for', async () => {
     const { claims, first, second } = await twoCompanies();
+    expect([await seen(claims, second), await seen(claims, first)]).toEqual([second, first]);
     await keptFor(claims.sub, null);
-    expect(await seen(claims, second)).toBe(second);
-    expect(await seen(claims, first)).toBe(first);
+    expect([await seen(claims, second), await seen(claims, first)]).toEqual([second, first]);
   });
 
   it('the sign-in server is not asked', async () => {
