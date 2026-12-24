@@ -28,11 +28,16 @@ export interface RuleDueChange {
  * Forgets since when a rule covers its people when its due date really changes, so the apply that
  * follows starts all of them now. Kept starts would make a whole group overdue at once.
  */
-const startAgain = (tx: Transaction, organisationId: string, { ruleId, due }: RuleDueChange) => {
+const startAgain = (
+  tx: Transaction,
+  organisationId: string,
+  { courseId, ruleId, due }: RuleDueChange,
+) => {
   const { dueAt, dueDays } = dueColumns(due);
   const at = dueAt?.toISOString() ?? null;
   return tx.execute(sql`delete from ${enrolmentRuleCoverage} c using ${enrolmentRules} r
-    where c.rule_id = ${ruleId} and r.id = c.rule_id and r.organisation_id = ${organisationId}
+    where c.rule_id = ${ruleId} and r.id = c.rule_id and r.course_id = ${courseId}
+      and r.organisation_id = ${organisationId}
       and (r.due_at is distinct from ${at}::timestamptz
         or r.due_days is distinct from ${dueDays}::integer)`);
 };
