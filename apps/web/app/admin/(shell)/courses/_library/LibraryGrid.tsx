@@ -11,7 +11,6 @@ import type { LibraryCard } from './load';
 
 /** An uploaded video opens where it is changed and assigned. */
 const uploaded = (courseId: string) => ({
-  note: C.uploaded,
   href: coursePath(courseId),
   linkComponent: ShellLink,
 });
@@ -22,7 +21,7 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
       image={useCoursePicture(item)}
       title={item.title}
       meta={item.description ?? undefined}
-      note={kindAndUse(item.kind, item.usedInCourses)}
+      note={item.courseId ? C.uploaded : kindAndUse(item.kind, item.usedInCourses)}
       {...(item.courseId ? uploaded(item.courseId) : {})}
     />
   );
