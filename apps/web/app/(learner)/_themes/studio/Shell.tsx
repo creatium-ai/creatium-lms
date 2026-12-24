@@ -10,6 +10,7 @@ import type { ShellProps } from '../types';
 import { AccountMenu, AskCoach, CoachTalk } from './parts';
 import { MakerColors } from './maker-colors';
 import { openInRoom, ROOM_MENU } from './navigation';
+import { BrandLogo } from '../_shared/BrandLogo';
 import { SECTION_ICONS } from '../_shared/section-icons';
 import { roomStyle } from './room-style';
 import styles from './shell.module.css';
@@ -38,7 +39,7 @@ function Navigation(): JSX.Element {
 function Logo({ brand }: Pick<ShellProps, 'brand'>): JSX.Element {
   return (
     <ShellLink className={styles.logo} href={useKeptCourse()(LEARNER_HOME)}>
-      {brand.picture === null ? brand.logo : <img src={brand.picture} alt={brand.logo} />}
+      <BrandLogo brand={brand} />
     </ShellLink>
   );
 }

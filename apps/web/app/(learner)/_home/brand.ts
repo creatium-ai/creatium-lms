@@ -10,6 +10,8 @@ export interface Brand {
   logo: string;
   /** The logo itself, shown in place of the name. Null: the name is written out. */
   picture: string | null;
+  /** The name is the product's own: the book stands beside it. */
+  isDefault?: boolean;
   /** In the footer, after the year. */
   owner: string;
 }
@@ -37,9 +39,12 @@ export function brandOf(ground: Ground = 'dark'): Brand {
   if (name) {
     return { logo: name, picture, owner: name };
   }
-  return usesSample()
-    ? { logo: 'Your logo', picture, owner: 'Your company' }
-    : { logo: PRODUCT_NAME, picture, owner: '' };
+  return {
+    logo: PRODUCT_NAME,
+    picture,
+    isDefault: true,
+    owner: usesSample() ? 'Your company' : '',
+  };
 }
 
 /** The browser-tab title of a learner page. */

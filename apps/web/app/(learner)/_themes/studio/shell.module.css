@@ -325,6 +325,17 @@
   height: 44px;
 }
 
+/* The book beside the product's own name. */
+.logo:has(svg) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.logo svg {
+  flex: none;
+}
+
 /* Nobody is signed in: no menu, so no room is kept for it. */
 .shell[data-menu='off'] {
   --tabs: 0px;
