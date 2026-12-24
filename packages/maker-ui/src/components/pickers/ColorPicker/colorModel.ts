@@ -11,9 +11,9 @@ export interface ContrastCheck {
 
 const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/** `#RRGGBB` for a 3- or 6-digit hex with or without `#`; null when it is not one. */
+/** `#RRGGBB` for a 3- or 6-digit hex with or without `#`, spaces ignored; null when it is not one. */
 export function parseHex(text: string): HexColour | null {
-  const match = HEX.exec(text.trim());
+  const match = HEX.exec(text.replace(/\s+/g, ''));
   if (!match?.[1]) {
     return null;
   }

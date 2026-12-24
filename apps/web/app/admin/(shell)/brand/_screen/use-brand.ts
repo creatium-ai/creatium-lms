@@ -1,14 +1,15 @@
 'use client';
 
-import type { BrandLook, PictureBody } from '@open-lms/contracts';
+import { BRAND_PICTURE_KINDS, type BrandLook, type PictureBody } from '@open-lms/contracts';
 import { useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
+import { lookOf } from '../../../_brand/pick-color';
 import { changeLookAction, changePictureAction } from './actions';
 import type { BrandResult } from './change';
-import { COPY, failureOf } from './copy';
+import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
-import { shrink } from './shrink';
+import { shrinkFor } from './shrink';
 
 /** A picture chosen here and not published. Null: go back to having none. */
 type Picked = Partial<Record<PictureKind, PictureBody | null>>;
@@ -20,13 +21,15 @@ export interface BrandDraft {
   changed: boolean;
   busy: boolean;
   message: Message;
-  setLook: (change: Partial<BrandLook>) => void;
+  /** Going back to the color in use brings back the accent in use with it. */
+  setColor: (mainColor: string) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
   remove: (kind: PictureKind) => void;
-  publish: () => Promise<void>;
+  /** True once nothing is left to save. */
+  publish: () => Promise<boolean>;
+  /** Forgets what was changed here and not saved. */
+  reset: () => void;
 }
-
-const KINDS: readonly PictureKind[] = ['logo', 'background'];
 
 const addressOf = (picked: PictureBody | null): string | null =>
   picked && `data:${picked.contentType};base64,${picked.data}`;
@@ -36,6 +39,13 @@ function shown(kind: PictureKind, picked: Picked, saved: BrandView): string | nu
   return own === undefined ? saved[kind] : addressOf(own);
 }
 
+const picturesOf = (picked: Picked, saved: BrandView): BrandDraft['pictures'] => ({
+  logo: shown('logo', picked, saved),
+  background: shown('background', picked, saved),
+  signIn: shown('signIn', picked, saved),
+  adminHome: shown('adminHome', picked, saved),
+});
+
 interface Part {
   /** The picture it is about, or the colors. */
   of: PictureKind | 'look';
@@ -44,7 +54,7 @@ interface Part {
 
 /** Only what changed is sent, one part at a time. */
 function partsOf(look: BrandLook, picked: Picked, saved: BrandView): Part[] {
-  const pictures = KINDS.flatMap((kind): Part[] => {
+  const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
     const body = picked[kind];
     return body === undefined ? [] : [{ of: kind, send: () => changePictureAction(kind, body) }];
   });
@@ -72,7 +82,7 @@ async function sendAll(parts: readonly Part[], onSaved: OnSaved): Promise<BrandR
 function usePublish(parts: readonly Part[], onSaved: OnSaved) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message>(null);
-  const publish = async () => {
+  const publish = async (): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
     const result = await sendAll(parts, onSaved);
@@ -82,9 +92,10 @@ function usePublish(parts: readonly Part[], onSaved: OnSaved) {
     } else if (result) {
       setMessage({
         tone: 'failed',
-        text: result.kind === 'company_limit' ? result.message : failureOf(result.kind),
+        text: wordsFor(result),
       });
     }
+    return result === null || result.kind === 'done';
   };
   return { busy, message, setMessage, publish };
 }
@@ -104,7 +115,7 @@ export function useBrand(current: BrandView): BrandDraft {
     }
   });
   const pick = async (kind: PictureKind, file: File) => {
-    const body = await shrink(file, kind);
+    const body = await shrinkFor(kind, file);
     setMessage(body ? null : { tone: 'failed', text: COPY.unreadable });
     if (body) {
       put(kind, body);
@@ -113,17 +124,19 @@ export function useBrand(current: BrandView): BrandDraft {
   return {
     ...sending,
     look,
-    pictures: {
-      logo: shown('logo', picked, saved),
-      background: shown('background', picked, saved),
-    },
+    pictures: picturesOf(picked, saved),
     changed: parts.length > 0,
-    setLook: (change) => {
+    setColor: (mainColor) => {
       setMessage(null);
-      setLook((now) => ({ ...now, ...change }));
+      setLook(saved.look?.mainColor === mainColor ? saved.look : lookOf(mainColor));
     },
     pick,
     // With none in use, taking back the one just chosen changes nothing.
     remove: (kind) => put(kind, saved[kind] === null ? undefined : null),
+    reset: () => {
+      setLook(saved.look ?? STANDARD_LOOK);
+      setPicked({});
+      setMessage(null);
+    },
   };
 }

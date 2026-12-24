@@ -157,6 +157,18 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /admin/brand/background': at(() => '/admin/brand/background'),
+  'GET /me/brand/sign-in': at(() => '/me/brand/sign-in'),
+  'PUT /admin/brand/sign-in': at(
+    () => '/admin/brand/sign-in',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/sign-in': at(() => '/admin/brand/sign-in'),
+  'GET /me/brand/admin-home': at(() => '/me/brand/admin-home'),
+  'PUT /admin/brand/admin-home': at(
+    () => '/admin/brand/admin-home',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/admin-home': at(() => '/admin/brand/admin-home'),
   'PUT /admin/brand/look': at(
     () => '/admin/brand/look',
     () => ({ mainColor: '#123456', accentColor: '#654321' }),

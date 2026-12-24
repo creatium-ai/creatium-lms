@@ -1,4 +1,9 @@
-import { PICTURE_MAX_BYTES, PictureType, type PictureBody } from '@open-lms/contracts';
+import {
+  PICTURE_MAX_BYTES,
+  PictureType,
+  type BrandPictureKind,
+  type PictureBody,
+} from '@open-lms/contracts';
 
 /** Tried in order until one is small enough. The first fits almost every picture. */
 const TRIES = {
@@ -77,6 +82,10 @@ function base64Of(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
+
+/** A photo may be as wide as a window; a logo never is. */
+export const shrinkFor = (kind: BrandPictureKind, file: File): Promise<PictureBody | null> =>
+  shrink(file, kind === 'logo' ? 'logo' : 'background');
 
 /**
  * A chosen file as a picture small enough to send. Drawing it again also drops what a photo

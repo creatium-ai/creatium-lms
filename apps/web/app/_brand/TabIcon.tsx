@@ -1,8 +1,8 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { DEFAULT_ICON } from './default-icon';
 
-const DEFAULT_ICON = '/maker-icon.svg';
 const SIZE = 64;
 const IconContext = createContext<((url: string) => void) | null>(null);
 

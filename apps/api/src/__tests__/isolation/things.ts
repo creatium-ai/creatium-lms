@@ -158,11 +158,14 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
     eq(table.organisationId, organisationId);
   const { aiCoaches, aiProviderKeys, brandLogos, brandLooks } = schema;
   const { connectorApps, learnerBackgrounds, mcpSettings } = schema;
+  const { adminHomePictures, signInPictures } = schema;
   const bytes = Buffer.from('theirs');
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
   await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));
+  await db.update(signInPictures).set({ bytes }).where(own(signInPictures));
+  await db.update(adminHomePictures).set({ bytes }).where(own(adminHomePictures));
   await db.update(brandLooks).set({ mainColor: '#000001' }).where(own(brandLooks));
   await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));
   await db.update(mcpSettings).set({ chatgpt: true }).where(own(mcpSettings));

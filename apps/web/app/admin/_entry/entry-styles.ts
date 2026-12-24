@@ -5,7 +5,6 @@ import { ShellLink } from '../_ui/parts';
 
 const WIDE = '@media (min-width: 860px)';
 const PHONE = '@media (max-width: 859.95px)';
-const PHOTO = '/entry/team.webp';
 /** From the white page on the left into the warm photo on the right, with no visible edge. */
 const FADE =
   'linear-gradient(90deg, #0000001f, #0000003d 16%, #00000066 28%, #0000009e 42%, #000000d6 54%, #000 66%)';
@@ -28,7 +27,7 @@ export const Page = styled('main')(({ theme: { maker } }) => ({
     zIndex: -1,
     inset: '0 0 auto',
     height: 'min(52dvh, 460px)',
-    background: `url(${PHOTO}) 78% 50% / cover no-repeat`,
+    background: `var(--entry-photo) 78% 50% / cover no-repeat`,
     maskImage: 'linear-gradient(#000 70%, transparent)',
   },
   '@media (max-width: 859.95px) and (max-height: 619.95px)': { paddingTop: 120 },

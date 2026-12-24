@@ -13,7 +13,9 @@ vi.mock('../_home/coach', () => ({ loadCoach: vi.fn() }));
 vi.mock('../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 vi.mock('../_guard/account', () => ({ loadAccount: vi.fn() }));
 vi.mock('../../_api/brand', () => ({
-  loadBrand: vi.fn(() => Promise.resolve({ look: null, logo: null, background: null })),
+  loadBrand: vi.fn(() =>
+    Promise.resolve({ look: null, logo: null, background: null, signIn: null, adminHome: null }),
+  ),
 }));
 vi.mock('../_themes/studio/room.webp', () => ({ default: { src: '/media/room.0a1b2c.webp' } }));
 vi.mock(
@@ -31,7 +33,13 @@ it.each([
   ['of the theme', null],
   ['of the organisation', '/learner-api/me/background?v=1'],
 ])('asks for the picture %s before it knows who is here', async (_whose, background) => {
-  vi.mocked(loadBrand).mockResolvedValue({ look: null, logo: null, background });
+  vi.mocked(loadBrand).mockResolvedValue({
+    look: null,
+    logo: null,
+    background,
+    signIn: null,
+    adminHome: null,
+  });
   vi.mocked(loadLearner).mockReturnValue(new Promise(() => undefined));
   void LearnerLayout({ children: null });
   await vi.waitFor(() => {

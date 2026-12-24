@@ -1,11 +1,15 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { Notice } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
-import type { JSX, ReactNode } from 'react';
+import { useState, type CSSProperties, type JSX, type ReactNode } from 'react';
+import { ChangePicture } from '../_brand/ChangePicture';
+import { useSavePicture } from '../_brand/use-save-picture';
+import { HOME_COPY } from './home-copy';
 import picture from './photos/home.webp';
 
-const { src } = picture as StaticImageData;
+const STANDARD = (picture as StaticImageData).src;
 /** The page's own color over the picture, so the words are read on paper and not on a photo. */
 const paper = (color: string, share: number): string =>
   `color-mix(in srgb, ${color} ${share}%, transparent)`;
@@ -21,7 +25,7 @@ const Band = styled('header')(({ theme }) => {
     minHeight: 256,
     padding: '32px 44px',
     borderRadius: 28,
-    backgroundImage: `linear-gradient(90deg, ${paper(page, 95)}, ${paper(page, 74)} 38%, ${paper(page, 0)} 68%), url("${src}")`,
+    backgroundImage: `linear-gradient(90deg, ${paper(page, 95)}, ${paper(page, 74)} 38%, ${paper(page, 0)} 68%), var(--home-photo)`,
     backgroundPosition: '0 0, 60% 47%',
     backgroundSize: 'cover',
     [theme.breakpoints.down('md')]: {
@@ -29,10 +33,12 @@ const Band = styled('header')(({ theme }) => {
       minHeight: 296,
       padding: '18px 20px',
       borderRadius: 24,
-      backgroundImage: `linear-gradient(${page} 38%, ${paper(page, 0)} 66%), url("${src}")`,
+      backgroundImage: `linear-gradient(${page} 38%, ${paper(page, 0)} 66%), var(--home-photo)`,
       backgroundPosition: '0 0, 84% 100%',
       backgroundRepeat: 'no-repeat',
       backgroundSize: 'cover, auto 66%',
+      // A picture of their own may be upright, and still fills the banner.
+      '&[data-own]': { backgroundSize: 'cover, cover' },
     },
   };
 });
@@ -52,19 +58,55 @@ const Lead = styled('p')(({ theme }) => ({
   [theme.breakpoints.down('md')]: { ...theme.typography.bodySm, marginBottom: 6 },
 }));
 
+/** On the picture, and never over the words: beside them, or under them on a phone. */
+const Corner = styled('div')(({ theme }) => ({
+  position: 'absolute',
+  top: 16,
+  right: 16,
+  [theme.breakpoints.down('md')]: { top: 'auto', bottom: 14, right: 14 },
+}));
+
+const Problem = styled('div')({ marginTop: 12 });
+
 export interface HomeBannerProps {
   title: string;
   lead: string;
   action: ReactNode;
+  /** The organisation's own picture. Null: the standard one. */
+  photo?: string | null;
+  /** Whether this person may change it. */
+  canChange?: boolean;
+}
+
+/** Saved from here the picture shows at once; a fresh page brings the same one. */
+function usePhoto(photo: string | null) {
+  const [saved, setSaved] = useState<{ over: string | null; own: string | null } | null>(null);
+  const saving = useSavePicture('adminHome', (brand) =>
+    setSaved({ over: photo, own: brand.adminHome }),
+  );
+  return { ...saving, own: saved?.over === photo ? saved.own : photo };
 }
 
 /** The top of Home: a greeting over a picture, and the one thing people come here to do. */
-export function HomeBanner({ title, lead, action }: HomeBannerProps): JSX.Element {
+export function HomeBanner(props: HomeBannerProps): JSX.Element {
+  const { title, lead, action, photo = null, canChange = false } = props;
+  const { own, busy, problem, save } = usePhoto(photo);
+  const style = { '--home-photo': `url("${own ?? STANDARD}")` } as CSSProperties;
   return (
-    <Band>
-      <Greeting data-page-title="">{title}</Greeting>
-      <Lead>{lead}</Lead>
-      {action}
-    </Band>
+    <div>
+      <Band style={style} data-home-banner data-own={own !== null || undefined}>
+        <Greeting data-page-title="">{title}</Greeting>
+        <Lead>{lead}</Lead>
+        {action}
+        {canChange ? (
+          <Corner>
+            <ChangePicture label={HOME_COPY.changePicture} busy={busy} onFile={save} />
+          </Corner>
+        ) : null}
+      </Band>
+      <Problem role="alert" hidden={problem === null}>
+        {problem === null ? null : <Notice tone="warning">{problem}</Notice>}
+      </Problem>
+    </div>
   );
 }

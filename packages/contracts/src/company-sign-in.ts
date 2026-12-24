@@ -73,5 +73,7 @@ export const CompanySlug = z
 export type CompanySlug = z.infer<typeof CompanySlug>;
 
 /** Only the details a visitor can see before signing in. */
-export const CompanySignIn = Brand.pick({ look: true, logo: true }).extend({ name: z.string() });
+export const CompanySignIn = Brand.pick({ look: true, logo: true, signIn: true }).extend({
+  name: z.string(),
+});
 export type CompanySignIn = z.infer<typeof CompanySignIn>;

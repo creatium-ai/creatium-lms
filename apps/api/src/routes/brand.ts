@@ -1,11 +1,18 @@
-import { Brand, BrandLook, BrandPicture, type Permission } from '@open-lms/contracts';
+import {
+  Brand,
+  BRAND_PICTURE_KINDS,
+  BRAND_PICTURES,
+  BrandLook,
+  BrandPicture,
+  type BrandPictureKind,
+  type Permission,
+} from '@open-lms/contracts';
 import {
   findBrand,
   findBrandPicture,
   removeBrandPicture,
   saveBrandLook,
   saveBrandPicture,
-  type BrandPictureKind,
   type Database,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
@@ -14,7 +21,6 @@ import { actorOf } from '../people/answer.js';
 import { pictureOf, pictureUpload } from './picture.js';
 
 const CHANGE: Permission = 'org.manage';
-const KINDS: readonly BrandPictureKind[] = ['logo', 'background'];
 
 function registerReadRoutes(api: Api, db: () => Database): void {
   /** How the caller's organisation looks. */
@@ -26,11 +32,11 @@ function registerReadRoutes(api: Api, db: () => Database): void {
     handler: ({ principal }) => findBrand(db(), principal.organisationId),
   });
 
-  for (const kind of KINDS) {
+  for (const kind of BRAND_PICTURE_KINDS) {
     /** The picture itself. */
     api.route({
       method: 'get',
-      path: `/me/brand/${kind}`,
+      path: `/me/brand/${BRAND_PICTURES[kind]}`,
       access: 'signed-in',
       response: BrandPicture,
       errors: ['not_found'],
@@ -48,7 +54,7 @@ function registerReadRoutes(api: Api, db: () => Database): void {
 
 /** Sets or removes one picture, for the caller's organisation only. */
 function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureKind): void {
-  const path = `/admin/brand/${kind}`;
+  const path = `/admin/brand/${BRAND_PICTURES[kind]}`;
   api.route({
     method: 'put',
     path,
@@ -78,7 +84,7 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
 
 export function registerBrandRoutes(api: Api, db: () => Database): void {
   registerReadRoutes(api, db);
-  KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));
+  BRAND_PICTURE_KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));
 
   /** Sets the theme, colors and font. */
   api.route({

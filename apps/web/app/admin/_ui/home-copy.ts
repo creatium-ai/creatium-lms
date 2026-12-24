@@ -1,5 +1,6 @@
 export const HOME_COPY = {
   setup: 'Your organisation’s setup is unfinished.',
+  changePicture: 'Change picture',
   openSetup: 'Open setup',
   newCourse: 'New course',
   courses: 'Your courses',

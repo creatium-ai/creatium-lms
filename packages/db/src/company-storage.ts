@@ -8,9 +8,14 @@ import { type Database } from './sign-in.js';
 const MIB = 1024 ** 2;
 const LAUNCH_DATA = 'LMS.LaunchData';
 
+const pictureBytes = (table: string) =>
+  sql`(select octet_length(bytes) from ${sql.identifier(table)} where organisation_id = organisations.id)`;
+
 const pictures = {
-  logo: sql`(select octet_length(bytes) from brand_logos where organisation_id = organisations.id)`,
-  background: sql`(select octet_length(bytes) from learner_backgrounds where organisation_id = organisations.id)`,
+  logo: pictureBytes('brand_logos'),
+  background: pictureBytes('learner_backgrounds'),
+  signIn: pictureBytes('sign_in_pictures'),
+  adminHome: pictureBytes('admin_home_pictures'),
   coach: sql`(select octet_length(picture_bytes) from ai_coaches where organisation_id = organisations.id)`,
 };
 
@@ -36,6 +41,8 @@ export const companyStorageBytes = sql<number>`(
       or (v.state in ('uploading', 'completing') and v.expires_at > now()))), 0)
   + coalesce(${pictures.logo}, 0)
   + coalesce(${pictures.background}, 0)
+  + coalesce(${pictures.signIn}, 0)
+  + coalesce(${pictures.adminHome}, 0)
   + coalesce(${pictures.coach}, 0)
   + coalesce((select sum(octet_length(d.content)) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id

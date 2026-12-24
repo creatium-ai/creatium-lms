@@ -27,31 +27,32 @@ const picture = () => ({
 });
 
 /**
- * The picture behind an organisation's learner screens. No row means the theme's own picture.
- * Kept here and not in object storage: it is one small file, and an install may have no storage.
+ * Kept here and not in object storage: a picture is one small file, and an install may have no
+ * storage.
  */
-export const learnerBackgrounds = pgTable('learner_backgrounds', picture(), (t) => [
-  check(
-    'learner_backgrounds_content_type_known',
-    sql`${t.contentType} in ('image/webp', 'image/jpeg', 'image/png')`,
-  ),
-  check(
-    'learner_backgrounds_size',
-    sql`octet_length(${t.bytes}) between 1 and ${sql.raw(String(PICTURE_BYTES))}`,
-  ),
-]);
+const pictureTable = <Name extends string>(name: Name) =>
+  pgTable(name, picture(), (t) => [
+    check(
+      `${name}_content_type_known`,
+      sql`${t.contentType} in ('image/webp', 'image/jpeg', 'image/png')`,
+    ),
+    check(
+      `${name}_size`,
+      sql`octet_length(${t.bytes}) between 1 and ${sql.raw(String(PICTURE_BYTES))}`,
+    ),
+  ]);
+
+/** The picture behind an organisation's learner screens. No row means the theme's own picture. */
+export const learnerBackgrounds = pictureTable('learner_backgrounds');
 
 /** The organisation's logo. No row means its name is written out. */
-export const brandLogos = pgTable('brand_logos', picture(), (t) => [
-  check(
-    'brand_logos_content_type_known',
-    sql`${t.contentType} in ('image/webp', 'image/jpeg', 'image/png')`,
-  ),
-  check(
-    'brand_logos_size',
-    sql`octet_length(${t.bytes}) between 1 and ${sql.raw(String(PICTURE_BYTES))}`,
-  ),
-]);
+export const brandLogos = pictureTable('brand_logos');
+
+/** The picture on the company's own sign-in page. No row means the standard photo. */
+export const signInPictures = pictureTable('sign_in_pictures');
+
+/** The picture on the banner of the admin home page. No row means the standard photo. */
+export const adminHomePictures = pictureTable('admin_home_pictures');
 
 /** The organisation's colors. No row means the standard look. */
 export const brandLooks = pgTable(
