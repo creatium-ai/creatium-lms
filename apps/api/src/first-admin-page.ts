@@ -5,6 +5,7 @@ import {
   type FirstAdminBody,
   type FirstAdminState,
   type Role,
+  UNNAMED_ORGANISATION,
 } from '@open-lms/contracts';
 import { bootstrapFirstAdmin, firstAdminStanding, type Database } from '@open-lms/db';
 import { ApiError } from './errors.js';
@@ -96,7 +97,7 @@ async function grant(
   }
   await bootstrapFirstAdmin(db, {
     email,
-    organisationName: 'My organisation',
+    organisationName: UNNAMED_ORGANISATION,
     role: ROLE,
     adminRoles: ADMIN_ROLES,
   });

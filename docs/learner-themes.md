@@ -65,17 +65,21 @@ the install decides again. When the brand cannot be read, a learner keeps the th
 
 ## Name the install
 
-Set `LMS_NAME` to show your organisation's name beside the menu, in the footer and in the browser
-tab. Sign-in code emails and the [MCP connector](architecture/mcp-server.md) use the
-name with "LMS" at the end. `Acme` becomes "Acme LMS". `Acme LMS` stays as it is. An existing
-connector may keep its old name until you add it again.
+Without any setting, learners see the name an admin gave the company, during setup or later in Settings,
+beside the menu, in the footer and in the browser tab. Until there is one they see "Your LMS".
 
-At each start, our Keycloak setup uses this name for the `lms` realm's **Display name**.
-Leave `LMS_NAME` blank to keep the current name. **HTML Display name** stays as it is.
+On a site for many companies (`COMPANY_ADDRESSES=true`) each company's learners see their own company:
+its logo, or else its name. The settings below are then for the site, on pages where nobody has signed in.
 
-Compose and the one-container image pass the name to Keycloak. On Render, Railway and CapRover,
-set `LMS_NAME` on `web`, `api` and `auth` and redeploy them. With Helm, give your
-[separate Keycloak service](../deploy/helm/README.md#4-set-up-keycloak) the same name as `learner.name`.
+Set `LMS_NAME` to show another name than the company's in those places. Emails with a code and the
+[AI connector](architecture/mcp-server.md) use it with "LMS" at the end: `Acme` becomes "Acme LMS", and
+"Acme LMS" stays as it is. A connector that was added before the name changed can keep its old name until it is added again.
+
+Our Keycloak image also needs `LMS_NAME`. At each start it makes that the **Display name** of the `lms` realm,
+which its emails use. Empty keeps the name the realm has. The **HTML Display name** is never changed.
+Compose and the one-container image pass the name on. On Render, Railway and CapRover, set it on `web`,
+`api` and `auth` and redeploy them. With Helm, give your
+[own Keycloak](../deploy/helm/README.md#4-set-up-keycloak) the same name as `learner.name`.
 
 Set `LMS_LOGO` to show a logo beside the menu in place of the name. Give the https address of a
 picture that reads well on dark glass for the Room theme, or on light paper for the Paper theme, or a path on this
