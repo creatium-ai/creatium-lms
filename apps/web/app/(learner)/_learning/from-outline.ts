@@ -1,6 +1,7 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
+import { percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
-import { durationText, itemLabel, percentOf } from '../_courses/course-row';
+import { durationText, itemLabel } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
@@ -12,7 +13,7 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
-  progress: item.state === 'completed' ? 1 : (item.attempt?.progress ?? 0),
+  progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
   href: itemPath(courseId, item.id),
 });
 
@@ -35,7 +36,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     due: dueAt,
     certificateAt: null,
     finishedOn: completedAt,
-    percent: state === 'completed' ? FULL : percentOf(attempt?.progress ?? 0),
+    percent: state === 'completed' ? FULL : percentSoFar(attempt?.progress ?? 0),
     // Items open in any order, so no module waits for another.
     modules: modules
       .filter(({ items }) => items.length > 0)
