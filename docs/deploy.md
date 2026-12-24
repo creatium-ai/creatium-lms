@@ -1637,7 +1637,8 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away, and the password page has **Email me a code instead**. This is off by default.
+one click away: **Use your password** opens the password page and sends no code. That page has **Email me a
+code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1665,6 +1666,8 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **To change their password or authenticator** people sign in again first. That code goes only to the
   address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
+- **Use your password** stands on the LMS's own sign-in page for everyone, whether they have one or not. It needs
+  our Keycloak image from the same version or later. With an older one it stands only on Keycloak's page.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
