@@ -33,6 +33,7 @@ export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 export { type AuditActor, type ScimActor };
 export type { UnitField } from './audit-units.js';
 
+export const SIGN_IN_FIELDS = ['password', 'emailCode', 'google', 'sso', 'adminMfa'] as const;
 export const SETUP_FIELDS = ['name', 'signIn', 'people', 'content'] as const;
 const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
@@ -54,6 +55,7 @@ export interface AuditDetails
     UnitAuditDetails,
     VideoDetails {
   'context_policy.updated': ContextPolicyChange;
+  'sign_in.settings_updated': { changed: (typeof SIGN_IN_FIELDS)[number][] };
   'mcp.settings_updated': { changed: (typeof schema.MCP_FIELDS)[number][] };
   'organisation.setup_completed': { changed: (typeof SETUP_FIELDS)[number][] };
   'scim_token.created': Record<string, never>;
@@ -90,6 +92,7 @@ const none = (): Record<string, never> => ({});
 // Details are rebuilt from the fields named here, so nothing else a caller passes is stored.
 const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A] } = {
   'context_policy.updated': contextPolicyChange,
+  'sign_in.settings_updated': fieldsOf(SIGN_IN_FIELDS),
   'mcp.settings_updated': fieldsOf(schema.MCP_FIELDS),
   'organisation.setup_completed': fieldsOf(SETUP_FIELDS),
   'scim_token.created': none,
@@ -125,6 +128,7 @@ const MAPPING = 'group_role_mapping';
 const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
+  'sign_in.settings_updated': 'organisation',
   'mcp.settings_updated': 'organisation',
   'organisation.setup_completed': 'organisation',
   'scim_token.created': 'scim_token',

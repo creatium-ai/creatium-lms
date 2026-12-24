@@ -43,7 +43,8 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.enrolment).toBe('Enrollment');
   });
 
-  it('lets the log be filtered by MCP settings changes', () => {
+  it('lets the log be filtered by sign-in and MCP settings changes', () => {
+    expect(ACTION_GROUPS.signIn).toContain('sign_in.settings_updated');
     expect(ACTION_GROUPS.mcp).toContain('mcp.settings_updated');
     expect(GROUP_LABELS.mcp).toBe('MCP');
   });

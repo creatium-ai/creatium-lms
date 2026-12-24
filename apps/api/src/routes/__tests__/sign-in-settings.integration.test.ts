@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { schema } from '@open-lms/db';
 import request from 'supertest';
 import { openWorld, type World } from '../../__tests__/world.js';
 
@@ -47,7 +48,11 @@ describe('sign-in policy', () => {
   }
   it('requires platform.manage for both operations', async () => {
     await request(world.server).get(path).expect(401);
-    for (const actor of [await world.actor(), await world.actor(['admin'])]) {
+    for (const actor of [
+      await world.actor(),
+      await world.actor(['author']),
+      await world.actor(['auditor']),
+    ]) {
       expect((await actor.call('get', path)).status).toBe(403);
       expect((await actor.call('patch', path, initial)).status).toBe(403);
     }
@@ -59,26 +64,49 @@ describe('sign-in policy', () => {
     expect((await admin.call('patch', path, initial)).status).toBe(403);
     expect(remote).not.toHaveBeenCalled();
   });
-  it('checks live readiness and version and accepts only writable fields', async () => {
+  it.each(['admin', 'it_admin'] as const)(
+    'checks live readiness and version for %s and accepts only writable fields',
+    async (role) => {
+      const admin = await world.actor([role]);
+      const remote = connect();
+      expect((await admin.call('get', path)).body).toEqual({ ...live, editable: true });
+      for (const bad of [
+        { editable: true },
+        { password: false },
+        { version: -1 },
+        { organisationId: world.otherOrg },
+      ]) {
+        expect((await admin.call('patch', path, { ...initial, ...bad })).status).toBe(400);
+      }
+      expect((await admin.call('patch', path, { ...initial, sso: true })).status).toBe(409);
+      expect(remote.mock.calls.some(([, init]) => init.method === 'PATCH')).toBe(false);
+      const change = { ...initial, google: true, password: false };
+      const answer = await admin.call('patch', path, change);
+      expect(answer.status).toBe(200);
+      expect(answer.body).toEqual({ ...live, ...change, editable: true, version: 1 });
+      expect((await admin.call('patch', path, { ...change, version: 2 })).status).toBe(409);
+      expect(JSON.stringify(world.logLines())).not.toMatch(/fake-credential|fake-service-token/);
+    },
+  );
+  it('audits only committed changes with the actor and changed field names', async () => {
     const admin = await world.actor(['it_admin']);
-    const remote = connect();
-    expect((await admin.call('get', path)).body).toEqual({ ...live, editable: true });
-    for (const bad of [
-      { editable: true },
-      { password: false },
-      { version: -1 },
-      { organisationId: world.otherOrg },
-    ]) {
-      expect((await admin.call('patch', path, { ...initial, ...bad })).status).toBe(400);
-    }
-    expect((await admin.call('patch', path, { ...initial, sso: true })).status).toBe(409);
-    expect(remote.mock.calls.some(([, init]) => init.method === 'PATCH')).toBe(false);
-    const change = { ...initial, google: true, password: false };
-    const answer = await admin.call('patch', path, change);
-    expect(answer.status).toBe(200);
-    expect(answer.body).toEqual({ ...live, ...change, editable: true, version: 1 });
+    connect();
+    const change = { ...initial, emailCode: true, google: true };
+    expect((await admin.call('patch', path, initial)).status).toBe(200);
     expect((await admin.call('patch', path, { ...change, version: 2 })).status).toBe(409);
-    expect(JSON.stringify(world.logLines())).not.toMatch(/fake-credential|fake-service-token/);
+    expect((await admin.call('patch', path, change)).status).toBe(200);
+    const events = await world.db.select().from(schema.auditEvents);
+    const recorded = events.filter((event) => event.actorId === admin.id);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      action: 'sign_in.settings_updated',
+      organisationId: world.org,
+      actorType: 'person',
+      targetType: 'organisation',
+      targetId: world.org,
+      requestId: expect.any(String),
+    });
+    expect(recorded[0]?.details).toEqual({ changed: ['emailCode', 'google'] });
   });
   it('requires proof of an authenticator before enabling admin MFA', async () => {
     const admin = await world.actor(['it_admin']);

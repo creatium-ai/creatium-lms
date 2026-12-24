@@ -213,7 +213,7 @@ export function createApp(options: AppOptions = {}): Express {
   registerMeRoutes(api);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
-  registerSignInSettings(api);
+  registerSignInSettings(api, databaseOf(options));
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
