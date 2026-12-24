@@ -7,11 +7,13 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { setCompanyClosed } from '../../companies/changes.js';
+import { listCompanies, setCompanyClosed } from '../../companies/changes.js';
+import { type PeopleActor } from '../../people/types.js';
 import * as schema from '../../schema.js';
 import { makeMoveCode } from '../leave.js';
 import { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from '../new-server.js';
 import { companiesWithOverdueMove, endOverdueMove } from '../overdue.js';
+import { cancelPausedMove } from '../paused.js';
 import { sendMovedPage, sizeOfMove } from '../send.js';
 
 const { auditEvents, companyMoves, organisations } = schema;
@@ -24,6 +26,7 @@ let oak: string;
 let slug: string;
 let key: { keyHash: string; pauseHours: number };
 let codeHash: string;
+let admin: PeopleActor;
 let serial = 0;
 
 beforeAll(async () => {
@@ -40,7 +43,7 @@ beforeEach(async () => {
   const id = await seedPerson(t.db, oak, { status: 'active' });
   codeHash = tokenFor(`code ${serial}`).tokenHash;
   key = { keyHash: tokenFor(`key ${serial}`).tokenHash, pauseHours: HOURS };
-  const admin = { id, organisationId: oak, requestId: 'admin' };
+  admin = { id, organisationId: oak, requestId: 'admin' };
   await makeMoveCode(t.db, admin, anyone, { codeHash, lifetimeMinutes: 60 });
   await connectMove(t.db, { codeHash, keyHash: key.keyHash }, FROM);
 });
@@ -101,7 +104,7 @@ describe('a new LMS that takes too long', () => {
     await late();
     await end();
     await late();
-    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('unknown');
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
     expect(await isClosed()).toBe(false);
   });
 
@@ -154,7 +157,8 @@ describe('a move that is finished', () => {
   it('is not undone by the key, and sends nothing more', async () => {
     await pause();
     await finish();
-    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('unknown');
+    // Never what a canceled move answers: the new LMS would throw away the only copy in use.
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('finished');
     expect(await pause()).toBe('unknown');
     expect(await sendMovedPage(t.db, key, PEOPLE)).toBe('unknown');
     expect(await isClosed()).toBe(true);
@@ -164,8 +168,46 @@ describe('a move that is finished', () => {
     await pause();
     await finish();
     expect(await setCompanyClosed(t.db, slug, true)).toBe('unchanged');
-    expect(await setCompanyClosed(t.db, slug, false)).toBe('changed');
+    expect(await setCompanyClosed(t.db, slug, false)).toBe('had_moved');
     expect(await isClosed()).toBe(false);
     expect(await finish()).toBe('unknown');
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
+  });
+
+  it('stays closed under an API from before `finished_at`, which takes it for one going on', async () => {
+    const olderApi = [
+      () => end(),
+      () => cancelMoveByKey(t.db, key.keyHash, 'older'),
+      () => cancelPausedMove(t.db, admin, anyone),
+    ];
+    await pause();
+    await finish();
+    await wait(LIMIT + 1);
+    for (const act of olderApi) {
+      // What it sees: a move that is neither canceled nor finished.
+      const unseen = { finishedAt: null, canceledAt: null };
+      await t.db.update(companyMoves).set(unseen).where(eq(companyMoves.organisationId, oak));
+      await act();
+      expect(await isClosed()).toBe(true);
+    }
+  });
+
+  it('is on record once, under the admin who made the code', async () => {
+    await pause();
+    await finish();
+    await finish();
+    const events = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, oak));
+    const finished = events.filter(({ action }) => action === 'organisation.move_finished');
+    expect(finished.map(({ actorId, targetId }) => [actorId, targetId])).toEqual([[admin.id, oak]]);
+  });
+
+  it('shows as moved in the list of companies, until the operator opens it', async () => {
+    const seen = async () => (await listCompanies(t.db)).find((company) => company.slug === slug);
+    await pause();
+    expect((await seen())?.moved).toBe(false);
+    await finish();
+    expect((await seen())?.moved).toBe(true);
+    await setCompanyClosed(t.db, slug, false);
+    expect((await seen())?.moved).toBe(false);
   });
 });

@@ -980,7 +980,7 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api
 ```
 
 The list shows name, address, people counted toward the limit, storage in bytes, creation
-time in UTC and whether each company is open or closed. A dash means the company has
+time in UTC and whether each company is open or closed, also when it moved to another LMS. A dash means the company has
 no address yet. [Set its address](#company-addresses) before using the command.
 Use the address alone, without a slash. To close, type it again at the prompt or add
 `--yes` for unattended use. Each change and its audit event are saved together.

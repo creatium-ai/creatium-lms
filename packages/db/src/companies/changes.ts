@@ -18,6 +18,7 @@ export function listCompanies(db: Database) {
           Number,
         ),
       storage: companyStorageBytes,
+      moved: sql<boolean>`exists (select 1 from company_moves where organisation_id = organisations.id and finished_at is not null and canceled_at is null)`,
     })
     .from(organisations)
     .orderBy(asc(name), asc(organisations.id));
@@ -25,7 +26,8 @@ export function listCompanies(db: Database) {
 
 /**
  * Repeat requests leave the original timestamp and audit record intact. A move of the company ends
- * with the operator's decision, so nothing the new LMS asks for later can undo it.
+ * with the operator's decision, so nothing the new LMS asks for later can undo it. `had_moved`: the
+ * company is open again although it works in another LMS.
  */
 export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
   return db.transaction(async (tx) => {
@@ -42,7 +44,7 @@ export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
     if (asWanted && !(await isPausedForMove(tx, company.id))) {
       return 'unchanged';
     }
-    await giveUpMove(tx, company.id);
+    const hadMoved = await giveUpMove(tx, company.id);
     await tx
       .update(organisations)
       .set({ closedAt: closed ? sql`clock_timestamp()` : null })
@@ -56,6 +58,6 @@ export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
         details: {},
       },
     );
-    return 'changed';
+    return hadMoved ? 'had_moved' : 'changed';
   });
 }
