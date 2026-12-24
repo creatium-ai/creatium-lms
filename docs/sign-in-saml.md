@@ -7,6 +7,10 @@ assigned pilot user whose work email matches an enabled LMS account and who is n
 
 ## Two-step sign-in after SAML
 
+**A code is not required unless you ask for it.** Until you do, whoever controls the school's sign-in
+can sign in as any admin it is linked to. For schools you do not run yourself, set
+[`REQUIRE_ADMIN_MFA=true`](deploy.md#require-it-of-every-admin) and follow the steps below.
+
 For school accounts, **enrol before assigning `lms-admin`**. Anyone controlling the school
 sign-in could enrol a device or use an old session to replace one. Never map school claims
 or groups to this role. The LMS grants admin permissions separately, and never assigns this role
@@ -28,7 +32,7 @@ Keycloak 26 treats **Configure OTP** as a required action. The setup code regist
 device. Only a successful **OTP Form** execution records the `otp` reference in the session.
 The [`oidc-amr-mapper`](https://www.keycloak.org/admin-api/protocol-mappers) on `lms-web`
 includes that reference in the access token's `amr` array. With
-[two-step sign-in enforced](deploy.md#two-step-sign-in-for-admins), the API returns 403 for
+[two-step sign-in required](deploy.md#require-it-of-every-admin), the API returns 403 for
 admin requests until that challenge succeeds. If an admin has no other role that opens the
 admin area, it asks them to see whoever runs sign-in, who checks the device with them before
 assigning `lms-admin`.

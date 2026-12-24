@@ -103,22 +103,22 @@ test('the web app gets the name and logos for dark and light pages', () => {
 
 test('the sign-in words, the emailed code and the one-time code reach the services that use them', () => {
   const off = settings(env);
-  assert.equal(off.api.REQUIRE_ADMIN_MFA, 'true');
-  assert.equal(off.keycloak.REQUIRE_ADMIN_MFA, 'true');
+  assert.equal(off.api.REQUIRE_ADMIN_MFA, 'false');
+  assert.equal(off.keycloak.REQUIRE_ADMIN_MFA, 'false');
   const words = { LMS_SIGN_IN_TITLE: 'Hello', LMS_SIGN_IN_TEXT: 'Learn here.' };
   const { api, keycloak, web } = settings({
     ...env,
     ...words,
     LMS_EMAIL_CODE: 'true',
-    REQUIRE_ADMIN_MFA: 'false',
+    REQUIRE_ADMIN_MFA: 'true',
   });
   for (const [name, value] of Object.entries(words)) {
     assert.equal(keycloak[name], value);
     assert.equal(web[name], value);
   }
   assert.equal(keycloak.LMS_EMAIL_CODE, 'true');
-  assert.equal(api.REQUIRE_ADMIN_MFA, 'false');
-  assert.equal(keycloak.REQUIRE_ADMIN_MFA, 'false');
+  assert.equal(api.REQUIRE_ADMIN_MFA, 'true');
+  assert.equal(keycloak.REQUIRE_ADMIN_MFA, 'true');
 });
 
 test('the API and Keycloak agree on codes for invited people, and both sign-in pages get the logo', () => {

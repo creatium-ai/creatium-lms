@@ -43,10 +43,10 @@ describe('loadPrincipal', () => {
     afterEach(() => vi.unstubAllEnvs());
 
     it.each(['admin', 'it_admin'])(
-      'only grants %s permissions with OTP in production',
+      'only grants %s permissions with OTP where the install requires it',
       async (role) => {
         vi.stubEnv('NODE_ENV', 'production');
-        vi.stubEnv('REQUIRE_ADMIN_MFA', undefined);
+        vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
         const { subject } = fresh();
         const id = await seedPerson(t.db, org, { externalId: subject, status: 'active' });
         await give(id, role);
@@ -92,9 +92,9 @@ describe('loadPrincipal', () => {
     });
 
     it.each([
-      [undefined, undefined, false],
-      ['production', undefined, false],
-      ['production', '', false],
+      [undefined, undefined, true],
+      ['production', undefined, true],
+      ['production', '', true],
       ['production', 'false', true],
       ['production', 'true', false],
       // A typing mistake never takes the code away.

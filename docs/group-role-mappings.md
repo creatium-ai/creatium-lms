@@ -31,9 +31,9 @@ Avoid group names that end in `~`: Keycloak doesn't escape that character.
 For Keycloak and LDAP, check a test user's access token in the client scope settings. It should include
 a claim such as `"groups": ["/Training/Editors", "/Support/Leads"]`.
 
-For `admin`, `it_admin` or `auditor`, assign the `lms-admin` realm role to the Keycloak group. Members
-inherit it. Without it, Keycloak skips the one-time code and the API withholds the role
-when [two-step sign-in](deploy.md#two-step-sign-in-for-admins) is required. `GET /me` then
+Where [two-step sign-in is required](deploy.md#require-it-of-every-admin), assign the `lms-admin` realm
+role to the Keycloak group for `admin`, `it_admin` or `auditor`. Members inherit it. Without it,
+Keycloak skips the one-time code and the API withholds the role. `GET /me` then
 answers with `adminNeedsCode`. Never put
 `lms-admin` on a group that a school's sign-in can fill. For those people, assign it
 [to each person by hand](sign-in-saml.md#two-step-sign-in-after-saml).

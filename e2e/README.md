@@ -80,7 +80,7 @@ in order, file by file, and need an empty install, so they are not part of `test
 
 The workflow adds `real-install/company-sign-up.yml` to Compose to build the Keycloak add-on
 and catch mail in Mailpit. The last test creates a company at `/start`, reads the emailed code,
-sets up the required authenticator and checks the new company's admin area. It disables screenshots
+sets up the authenticator, which this workflow requires, and checks the new company's admin area. It disables screenshots
 and traces to keep the sign-up code, pass and authenticator setup out of the artifacts.
 
 ## Signing in

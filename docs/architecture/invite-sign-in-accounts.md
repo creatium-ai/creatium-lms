@@ -39,7 +39,8 @@ sequenceDiagram
    before. The sign-in server asks for their name if it has none.
 5. For someone invited as an admin or auditor, the account gets `lms-admin` as it is made, so
    Keycloak asks them to set up a one-time code at first sign-in and the LMS gives them their role.
-   With `REQUIRE_ADMIN_MFA=false`, none of the steps about `lms-admin` on this page happen.
+   This happens only with `REQUIRE_ADMIN_MFA=true`. Without it, none of the steps about `lms-admin`
+   on this page happen, and an admin turns on two-step sign-in in their own settings.
 
 ## Scope
 

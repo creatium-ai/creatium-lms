@@ -77,8 +77,9 @@ def check(email, args, address, steps):
 def main():
     web = "http://localhost:3000"
     person = ["name", "password"]
-    # Only an install that asks admins for a one-time code has them set one up.
-    admin = ["authenticator", *person] if os.environ.get("REQUIRE_ADMIN_MFA") != "false" else person
+    # Only an install that requires a one-time code of admins has them set one up.
+    required = os.environ.get("REQUIRE_ADMIN_MFA", "") not in ("", "false")
+    admin = ["authenticator", *person] if required else person
     check(os.environ["BOOTSTRAP_ADMIN_EMAIL"], [], web + "/admin", admin)
     check("person@example.org", ["person@example.org"], web + "/learner", person)
     check("author@example.org", ["author@example.org", "--admin"], web + "/learner", admin)
