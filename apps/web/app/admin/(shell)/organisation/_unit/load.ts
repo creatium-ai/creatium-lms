@@ -18,12 +18,14 @@ export type UnitView =
       members: Answer<OrgUnitMemberList>;
       /** Null for a person who may not see who holds roles. */
       managers: Answer<UnitRoleHolderList> | null;
+      /** The teams right under it. */
+      inside: Answer<OrgUnitList>;
     };
 
 /** The first page of the top of the tree, as far as the person may see. */
 export const loadTop = async (): Promise<Answer<OrgUnitList>> => answerOf(await fetchUnits({}));
 
-/** The unit an address names, with the first page of its people and managers. */
+/** The unit an address names, with the first page of its people, its managers and the teams inside. */
 export async function loadUnitView(asked: unknown, seesManagers: boolean): Promise<UnitView> {
   if (asked === undefined) {
     return { kind: 'none' };
@@ -32,10 +34,11 @@ export async function loadUnitView(asked: unknown, seesManagers: boolean): Promi
   if (!id.success) {
     return { kind: 'problem', problem: 'not_found', requestId: null };
   }
-  const [unit, members, managers] = await Promise.all([
+  const [unit, members, managers, inside] = await Promise.all([
     fetchUnit(id.data),
     fetchMembers(id.data, {}),
     seesManagers ? fetchManagers(id.data, null) : null,
+    fetchUnits({ parentId: id.data }),
   ]);
   if (!unit.ok) {
     return { kind: 'problem', ...problemOf(unit) };
@@ -45,5 +48,6 @@ export async function loadUnitView(asked: unknown, seesManagers: boolean): Promi
     unit: unit.data,
     members: answerOf(members),
     managers: managers && answerOf(managers),
+    inside: answerOf(inside),
   };
 }

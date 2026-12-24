@@ -1,22 +1,22 @@
 import 'server-only';
+import {
+  ACCESS_TOKEN_COOKIE,
+  readAccessToken,
+  SECOND_PART,
+  type CookieReader,
+} from './access-cookie';
 import type { Tokens } from './oidc';
 import { usesHttps } from './settings';
 
-export const ACCESS_TOKEN_COOKIE = 'lms_access_token';
+export { ACCESS_TOKEN_COOKIE, readAccessToken, type CookieReader };
+
 export const REFRESH_TOKEN_COOKIE = 'lms_refresh_token';
-// A browser drops a cookie over 4096 bytes without a word, and someone in many groups has a
-// longer token than that. All of it has to fit the 8 KB header line common proxies allow.
-const SECOND_PART = `${ACCESS_TOKEN_COOKIE}.1`;
 const PART_LENGTH = 3500;
 const MAX_LENGTH = 7000;
 const MAX_AUTH_VALUES = 7700;
 // The access cookie goes a little before its token does, so the next request gets a new one.
 const RENEW_EARLY_SECONDS = 30;
 
-/** What both `cookies()` and a request's or response's `cookies` can do. */
-export interface CookieReader {
-  get: (name: string) => { value: string } | undefined;
-}
 export interface CookieWriter {
   set: (name: string, value: string, options: CookieOptions) => unknown;
 }
@@ -35,9 +35,6 @@ export const cookieOptions = (path: string, maxAge?: number): CookieOptions => (
   path,
   ...(maxAge === undefined ? {} : { maxAge }),
 });
-
-export const readAccessToken = (jar: CookieReader): string =>
-  (jar.get(ACCESS_TOKEN_COOKIE)?.value ?? '') + (jar.get(SECOND_PART)?.value ?? '');
 
 /** The /auth routes get the session cookies too. Leave room for names and attributes. */
 export function roomForAttempts(jar: CookieReader): number {

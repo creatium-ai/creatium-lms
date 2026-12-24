@@ -35,13 +35,44 @@ export const UnitTop = styled('section')(({ theme }) => ({
 export const Back = styled('div')(({ theme }) => ({ marginInlineStart: -theme.maker.space.sm }));
 
 /** One line on a card of its own, over the people. */
-export const ManagersCard = styled('section')(({ theme }) => ({
+export const LineCard = styled('section')(({ theme }) => ({
   minWidth: 0,
   padding: '10px 22px',
   border: `1px solid ${theme.maker.additive.card.edge}`,
   borderRadius: theme.maker.additive.card.corner,
   background: theme.maker.surface.card,
   [theme.breakpoints.down('md')]: { padding: '6px 16px' },
+}));
+
+/** Names and their counts, side by side where there is room, so that many stay short. */
+export const TeamList = styled('ul')(({ theme }) => ({
+  listStyle: 'none',
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))',
+  columnGap: theme.maker.space.lg,
+  margin: 0,
+  padding: 0,
+  minWidth: 0,
+}));
+
+// The link fills the nearest positioned box, so all of the row opens the team.
+export const TeamItem = styled('li')(({ theme }) => ({
+  position: 'relative',
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'baseline',
+  alignContent: 'center',
+  columnGap: theme.maker.space.xs,
+  minWidth: 0,
+  minHeight: MIN_TOUCH_TARGET,
+  overflowWrap: 'anywhere',
+  // Nothing else in the row says that it opens something, and a thumb has no hover.
+  '& > a': {
+    color: theme.maker.scale.teal['700'],
+    textDecoration: 'underline',
+    textUnderlineOffset: 3,
+  },
+  '& > a:hover': { textDecorationThickness: 2 },
 }));
 
 /** Said on the card of a team with no one in it, at the height of a person's row. */

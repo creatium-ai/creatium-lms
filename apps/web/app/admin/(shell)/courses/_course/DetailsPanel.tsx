@@ -6,11 +6,13 @@ import { STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
 import { DETAILS_COPY, factsOf } from '../_outline/DetailsCard';
 import { EditLink, Rows } from '../_outline/details-styles';
+import { DeleteCourse, DeleteMessage } from './DeleteCourse';
 import { editPath, type CourseState } from './model';
 import * as S from './panel-styles';
 import { PublishControl, PublishMessage } from './PublishControl';
 import { partsOf } from './SavedOutline';
 import { Messages } from './styles';
+import { useDeleteCourse } from './useDeleteCourse';
 import type { Publishing } from './usePublish';
 
 export interface DetailsPanelProps {
@@ -18,6 +20,8 @@ export interface DetailsPanelProps {
   state: CourseState;
   content: ModulesView;
   publishing: Publishing;
+  /** Told that the course is being deleted, and when it was not. */
+  onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
   /** Which groups and teams get it. Left out for someone who may not change that. */
@@ -27,6 +31,7 @@ export interface DetailsPanelProps {
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
   const { course, state, content, publishing, mayRead, assigned } = props;
+  const deleting = useDeleteCourse(course, props.onLeaving);
   const facts = factsOf({ ...partsOf(course, content), status: STATE_COPY[state].label });
   const rows = course.category === null ? facts : [['Category', course.category], ...facts];
   return (
@@ -50,10 +55,12 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             {state === 'published' ? (
               <PublishControl id={course.id} state={state} publishing={publishing} />
             ) : null}
+            <DeleteCourse title={course.title} deleting={deleting} />
           </S.Changes>
           {/* Beside the button that was pressed: the top of the page can be out of sight. */}
           <Messages>
             <PublishMessage outcome={publishing.outcome} />
+            <DeleteMessage refused={deleting.refused} />
           </Messages>
         </S.PanelCard>
         {mayRead}

@@ -9,6 +9,7 @@ test('the upload code takes its own addresses', () => {
   const own = [
     '/__packages/control',
     '/__packages/log',
+    '/packages/status',
     `/courses/${ID}/scorm-package`,
     `/courses/${ID}/cmi5-package`,
   ];

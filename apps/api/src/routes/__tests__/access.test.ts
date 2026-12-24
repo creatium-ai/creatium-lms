@@ -33,6 +33,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['get', '/packages/status', 'courses.manage'],
   ['put', '/courses/:courseId/scorm-package', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/scorm-package', 'courses.manage'],
   ['put', '/courses/:courseId/items/:itemId/scorm-package', 'courses.manage'],
@@ -71,6 +72,10 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/learning-paths', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId/learners', OVER_UNITS],
+  ['get', '/admin/mail', 'platform.manage'],
+  ['put', '/admin/mail', 'platform.manage'],
+  ['delete', '/admin/mail', 'platform.manage'],
+  ['post', '/admin/mail/test', 'platform.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/video-uploads/:uploadId', 'courses.manage'],
@@ -78,10 +83,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/video-uploads/:uploadId/complete', 'courses.manage'],
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
+  ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
 ];
 
 const OURS =
-  /^\/(courses|learning-paths|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
+  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;
@@ -96,7 +102,7 @@ afterAll(async () => {
   await w.close();
 });
 
-describe('the course, enrolment, learning path, learning and progress routes', () => {
+describe('the course, enrolment, learning path, learning, progress and mail routes', () => {
   it('are exactly these, each with this access rule', () => {
     expect(declared.map((r) => [r.method, r.path, r.access])).toEqual(EXPECTED);
   });

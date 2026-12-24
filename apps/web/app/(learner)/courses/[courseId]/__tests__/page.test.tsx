@@ -164,13 +164,14 @@ describe('a course made of modules', () => {
     );
   });
 
-  it('opens a course of one item as that item, with no list', async () => {
+  it('opens a course of one item as that item', async () => {
     holds(only(ITEMS.pricing));
     await open();
     expect(heading()).toBe('Sales onboarding');
     expect(screen.getByText('About selling.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
-    expect(screen.queryByText('Course progress')).toBeNull();
+    expect(screen.getByText('Curriculum')).toBeTruthy();
+    expect(screen.getByText('Not started')).toBeTruthy();
   });
 
   it('says why when its modules cannot be read', async () => {

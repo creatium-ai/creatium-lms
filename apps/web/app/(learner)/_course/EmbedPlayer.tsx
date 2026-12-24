@@ -8,6 +8,7 @@ import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeSta
 import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Under } from './EmbedPlayer.styles';
 import { frameAddress, tabAddress } from './embed-address';
+import { LessonMark } from './LessonMark';
 import { LinkPlayer, useFinish } from './LinkPlayer';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
@@ -42,6 +43,7 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
   const line = ruleLine(course);
   return (
     <Panel>
+      <LessonMark course={course} />
       <Actions>
         <Button
           size="lg"

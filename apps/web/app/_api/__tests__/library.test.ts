@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { aLibraryItem } from '../../../test/library';
-import { addLibraryItem, fetchLibrary } from '../library';
+import { aLibraryItem, LIBRARY_ITEM_ID } from '../../../test/library';
+import {
+  addLibraryItem,
+  changeLibraryItem,
+  fetchLibrary,
+  setLibraryItemArchived,
+} from '../library';
 
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 
@@ -50,5 +55,31 @@ describe('the library API', () => {
     const [url, init] = send.mock.calls[0] ?? [];
     expect([init?.method, url]).toEqual(['POST', 'http://api.test/library-items']);
     expect(JSON.parse(String(init?.body))).toEqual(body);
+  });
+
+  it('sends only what changed of an item', async () => {
+    const send = answering(200, aLibraryItem({ title: 'Prices' }));
+    expect(
+      await changeLibraryItem(LIBRARY_ITEM_ID, { title: 'Prices' }, session(send)),
+    ).toMatchObject({ ok: true, data: { title: 'Prices' } });
+    const [url, init] = send.mock.calls[0] ?? [];
+    expect([init?.method, url]).toEqual([
+      'PATCH',
+      `http://api.test/library-items/${LIBRARY_ITEM_ID}`,
+    ]);
+    expect(JSON.parse(String(init?.body))).toEqual({ title: 'Prices' });
+  });
+
+  it.each([
+    [true, 'archive'],
+    [false, 'restore'],
+  ])('puts an item away or offers it again: archived %s', async (archived, action) => {
+    const send = answering(200, aLibraryItem());
+    await setLibraryItemArchived(LIBRARY_ITEM_ID, archived, session(send));
+    const [url, init] = send.mock.calls[0] ?? [];
+    expect([init?.method, url]).toEqual([
+      'POST',
+      `http://api.test/library-items/${LIBRARY_ITEM_ID}/${action}`,
+    ]);
   });
 });

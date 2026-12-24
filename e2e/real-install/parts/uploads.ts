@@ -50,7 +50,7 @@ export async function replaceVideo(page: Page, title: string, name: string): Pro
 export async function watchUploaded(page: Page, title: string): Promise<void> {
   const learner = new LearnerPage(page);
   await openFromMyCourses(page, title);
-  await learner.button('Start the video').click();
+  await learner.button('Play video').click();
   await expect(learner.video).toHaveAttribute('src', /^\/learner-api\/media\/videos\//);
   await learner.video.evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined));
   await expect(learner.completed).toBeVisible(WITHIN);
