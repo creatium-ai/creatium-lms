@@ -7,6 +7,7 @@ import { coursePath } from '../(shell)/courses/_course/model';
 import { reportPath } from '../(shell)/courses/_list/areas';
 import { CourseGrid } from '../(shell)/courses/_list/CourseGrid';
 import type { HomeCourse } from '../(shell)/courses/_list/load';
+import { useTakesPackages } from '../(shell)/courses/_package/PackagesStatus';
 import type { ActivityResult } from './activity';
 import { ActivityList } from './ActivityList';
 import { AdminIcon } from './AdminIcon';
@@ -63,7 +64,7 @@ const LISTS = {
   },
   results: {
     title: HOME_COPY.results,
-    empty: HOME_COPY.resultsEmptyBody,
+    empty: () => HOME_COPY.resultsEmptyBody,
     failed: HOME_COPY.resultsFailedBody,
     hrefOf: reportPath,
   },
@@ -75,6 +76,7 @@ function Courses(props: {
   courses: readonly HomeCourse[] | null;
 }): JSX.Element {
   const { path, courses } = props;
+  const takesPackages = useTakesPackages();
   const { title, empty, failed, hrefOf } = LISTS[props.list];
   return (
     <HomeSection title={title} link={{ label: HOME_COPY.seeAll, href: path }}>
@@ -83,7 +85,7 @@ function Courses(props: {
           <EmptyState
             icon={<AdminIcon name="book" />}
             title={courses ? HOME_COPY.coursesEmptyTitle : HOME_COPY.coursesFailedTitle}
-            body={courses ? empty : failed}
+            body={courses ? empty(takesPackages) : failed}
           />
         </Card>
       ) : (

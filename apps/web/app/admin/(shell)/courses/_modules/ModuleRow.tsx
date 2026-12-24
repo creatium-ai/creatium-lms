@@ -3,6 +3,7 @@
 import { MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { Button, Menu, PlusIcon, type MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import { UNTITLED, type DraftModule } from './draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from './editor-copy';
 import * as S from './editor-styles';
@@ -73,13 +74,14 @@ function AddButton({ variant, row }: AddButtonProps): JSX.Element {
 }
 
 function Nothing(row: ModuleRowProps): JSX.Element {
+  const takesPackages = useTakesPackages();
   return (
     <S.Empty {...dropOf(row.mark, row.module.key)}>
       <S.EmptyIcon size={44}>
         <PlusIcon />
       </S.EmptyIcon>
       <S.EmptyTitle>{C.emptyTitle}</S.EmptyTitle>
-      <S.Soft>{C.emptyBody}</S.Soft>
+      <S.Soft>{C.emptyBody(takesPackages)}</S.Soft>
       <AddButton variant="primary" row={row} />
     </S.Empty>
   );
