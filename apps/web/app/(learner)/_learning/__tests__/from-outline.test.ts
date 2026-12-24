@@ -68,4 +68,20 @@ describe('a course of the API on the course screen', () => {
     const { modules } = toCourse(only(ITEMS.welcome), null);
     expect(modules.map(({ title }) => title)).toEqual(['The basics']);
   });
+
+  it('numbers untitled modules in the order shown and keeps a name the author gave', () => {
+    const source = outline();
+    const [first, second] = source.modules;
+    source.modules = [
+      { ...first!, id: 'empty', items: [] },
+      { ...first!, title: 'Untitled' },
+      { ...second!, title: 'Untitled' },
+    ];
+    expect(toCourse(source, null).modules.map(({ title }) => title)).toEqual([
+      'Module 1',
+      'Module 2',
+    ]);
+    source.modules[1]!.title = 'Untitled works';
+    expect(toCourse(source, null).modules[0]?.title).toBe('Untitled works');
+  });
 });

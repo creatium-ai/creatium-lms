@@ -5,13 +5,13 @@ import type { ApiFailure } from '../../_api/admin-call';
 import { loadBrand } from '../../_api/brand';
 import { companyAddresses } from '../../_api/company';
 import { fetchMailStatus } from '../../_api/invites';
-import { loadMailSettings } from '../../_api/mail';
-import { loadMe } from '../../_api/me';
+import { loadMe, type Me } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
 import { LmsTab } from '../../_lms/LmsTab';
 import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { decideShell } from '../_guard/decide';
+import { mailSettingsFor } from '../_guard/mail';
 import { ADMIN_TITLE } from '../_ui/brand';
 import { STATE_COPY } from '../_ui/state-copy';
 import { PageRefused } from '../_ui/pages';
@@ -55,8 +55,8 @@ function addressOf(slug: string | null): string | null {
 }
 
 /** Null where the server sets email, or it cannot be saved here. Then setup does not ask for it. */
-async function ownMailSettings(): Promise<MailSettings | null> {
-  const mail = await loadMailSettings();
+async function ownMailSettings(me: Me): Promise<MailSettings | null> {
+  const mail = await mailSettingsFor(me);
   return mail.ok && mail.data.source !== 'server' && !mail.data.needsKey ? mail.data : null;
 }
 
@@ -84,7 +84,7 @@ export default async function Setup() {
     loadBrand(),
     currentTheme(),
     fetchMailStatus(),
-    ownMailSettings(),
+    ownMailSettings(decision.me),
   ]);
   if (!result.ok) {
     return readProblem(result);

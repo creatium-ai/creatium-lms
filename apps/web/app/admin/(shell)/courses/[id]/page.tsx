@@ -5,6 +5,7 @@ import { abilitiesOf, type Abilities } from '../_course/abilities';
 import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
+import { courseName } from '../_course/title';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
@@ -15,7 +16,7 @@ interface PageProps {
   searchParams?: Promise<AddressParams>;
 }
 
-export const generateMetadata = adminTitle('courses');
+export const generateMetadata = adminTitle('courses', { name: courseName });
 
 const MARKS = ['added', 'changed', 'enrol'] as const;
 
