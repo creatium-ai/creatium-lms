@@ -42,15 +42,20 @@ test('the way back to a course with a very long name stays readable', async ({
   page,
   signInAs,
 }) => {
-  const learner = new LearnerModulesPage(page);
   await signInAs('modules-learner');
+  await new LearnerModulesPage(page).open(LESSON);
+  await expectReadableAtEveryWidth(page);
+});
 
-  await test.step('from a lesson', async () => {
-    await learner.open(LESSON);
-    await expectReadableAtEveryWidth(page);
-  });
+test('so does the way back from a lesson that is not there, in both themes', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('modules-learner');
+  await page.goto(NO_LESSON);
+  await expectReadableAtEveryWidth(page);
 
-  await test.step('from a lesson in the other theme', async () => {
+  await test.step('in the other theme', async () => {
     await signInAs('it-admin');
     await page.goto('/admin/brand');
     await page.getByRole('radio', { name: 'Paper' }).focus();
@@ -58,13 +63,7 @@ test('the way back to a course with a very long name stays readable', async ({
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
     await signInAs('modules-learner');
-    await learner.open(LESSON);
+    await page.goto(NO_LESSON);
     await expectReadableAtEveryWidth(page);
   });
-});
-
-test('so does the way back from a lesson that is not there', async ({ page, signInAs }) => {
-  await signInAs('modules-learner');
-  await page.goto(NO_LESSON);
-  await expectReadableAtEveryWidth(page);
 });
