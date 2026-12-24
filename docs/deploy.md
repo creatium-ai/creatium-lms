@@ -351,8 +351,10 @@ nothing to fill in before it starts and no setting to look up.
 3. After about 5 minutes a link appears. Open it and
    [create your admin account](#create-it-in-the-browser).
 
-Email is off until you add a [mail server](#email-invites). Until then an invite shows a link to
-pass on.
+**No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
+**Settings**: an [AI provider](ai-provider.md), learning tools and a staff directory. The install has
+already made the addresses and encryption keys they need. Email is off until you add a
+[mail server](#email-invites). Until then an invite shows a link to pass on.
 
 **What it makes.** One `e2-medium` server with a 30 GB disk, a fixed address, and a network that is
 open on ports 80 and 443 only. Google charges your project for them, about 30 US dollars a month. The server

@@ -64,6 +64,11 @@ services:
       FIRST_ADMIN_PAGE: 'true'
       FIRST_ADMIN_CODE: ${SETUP_CODE:?}
       SCORM_CONTENT_ORIGIN: ${SCORM_CONTENT_ORIGIN:-}
+      # The rest needs no more than an admin who turns it on in Settings, so nobody edits this file.
+      SCIM_BASE_URL: ${SERVICE_URL_WEB}/scim/v2
+      LMS_PUBLIC_URL: ${SERVICE_URL_WEB}
+      LTI_KEY_ENCRYPTION_KEY: ${LTI_KEY_ENCRYPTION_KEY:?}
+      CONTEXT_INSTALL_MODE: connected
   auth:
     environment:
       BOOTSTRAP_ADMIN_EMAIL: ''
@@ -102,6 +107,7 @@ YAML
       put "SERVICE_PASSWORD_$name" "$(openssl rand -hex 24)"
     done
     put SERVICE_REALBASE64_INSTALLKEY "$(openssl rand -base64 32)"
+    put LTI_KEY_ENCRYPTION_KEY "$(openssl rand -base64 32)"
     put BOOTSTRAP_ADMIN_EMAIL made-in-the-browser
     put OPEN_LMS_VERSION "${OPEN_LMS_VERSION:-main}"
     put COMPOSE_PROJECT_NAME open-lms
