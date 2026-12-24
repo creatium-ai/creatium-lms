@@ -1,0 +1,112 @@
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { addSampleAction, finishSetup, saveSetup } from '../actions';
+import {
+  button,
+  COMPANY,
+  DONE,
+  followHistory,
+  FRESH,
+  heading,
+  openWizard,
+  press,
+  radio,
+} from './kit';
+
+vi.mock('../../_ui/double-tap', () => ({ DOUBLE_TAP_MS: 0 }));
+vi.mock('next/navigation', async () => (await import('./navigation')).navigationMock);
+vi.mock('../actions', () => ({
+  saveSetup: vi.fn(),
+  finishSetup: vi.fn(),
+  addSampleAction: vi.fn(),
+  inviteTeamAction: vi.fn(),
+}));
+vi.mock('../../(shell)/brand/_screen/actions', () => ({
+  changeLookAction: vi.fn(),
+  changePictureAction: vi.fn(),
+}));
+
+const FIRST = 'Name your company';
+const BRAND = 'Make it yours';
+const CONTENT = 'Start with a course';
+const shows = (title: string) => waitFor(() => expect(heading().textContent).toBe(title));
+const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+const steps = () =>
+  [...screen.getByRole('list', { name: 'Setup steps' }).querySelectorAll('b')].map(
+    (step) => step.textContent,
+  );
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  followHistory();
+  vi.mocked(finishSetup).mockResolvedValue({ kind: 'saved', setup: DONE });
+  vi.mocked(addSampleAction).mockResolvedValue({ kind: 'failed' });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+it('counts the company as done, on every later step and after a reload', async () => {
+  openWizard('brand&new=1');
+  expect(heading().textContent).toBe(BRAND);
+  expect(steps()).toEqual(['Company', 'Brand', 'Content', 'People']);
+  press('Skip');
+  await shows(CONTENT);
+  fireEvent.click(radio('Create a course'));
+  expect(new URLSearchParams(location.search).get('new')).toBe('1');
+  press('Continue');
+  await shows('Invite your team');
+  expect(steps()).toHaveLength(4);
+});
+
+it('goes back to the name of the LMS that was made, and never makes another', async () => {
+  const saved = { ...FRESH, name: 'Oak Hill', version: 1 };
+  vi.mocked(saveSetup).mockResolvedValue({ kind: 'saved', setup: saved });
+  openWizard('brand&new=1');
+  press('Back');
+  await shows(FIRST);
+  expect(field('Company name').value).toBe('North School');
+  expect(field('Address').value).toBe('north-school');
+  expect(field('Address').readOnly).toBe(true);
+  press('Continue');
+  await shows(BRAND);
+  expect(saveSetup).not.toHaveBeenCalled();
+  press('Back');
+  fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  await shows(BRAND);
+  expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
+    name: 'Oak Hill',
+    version: 0,
+    finish: false,
+  });
+});
+
+it('forgets a name that was only tried when the step is skipped', async () => {
+  openWizard('company&new=1');
+  fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
+  press('Skip');
+  await shows(BRAND);
+  press('Back');
+  expect(field('Company name').value).toBe('North School');
+  expect(saveSetup).not.toHaveBeenCalled();
+});
+
+it('names the new LMS in what it saves, so nothing can land in the one before', async () => {
+  vi.mocked(addSampleAction).mockResolvedValue({ kind: 'added', course: COMPANY });
+  openWizard('content&new=1');
+  press('Continue');
+  await shows('Invite your team');
+  press('Skip');
+  await shows('Your LMS is ready');
+  expect(addSampleAction).toHaveBeenCalledExactlyOnceWith(COMPANY);
+  expect(finishSetup).toHaveBeenCalledExactlyOnceWith(COMPANY);
+});
+
+it.each(['', 'company', 'brand&new=2'])('has no company step for who signed up: "%s"', (step) => {
+  openWizard(step);
+  expect(heading().textContent).toBe(BRAND);
+  expect(steps()).toEqual(['Brand', 'Content', 'People']);
+  expect(button('Back')).toBeTruthy();
+});

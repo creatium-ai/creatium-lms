@@ -1,0 +1,43 @@
+import type { Setup } from '@open-lms/contracts';
+import type { JSX } from 'react';
+import { MY_LMS_PATH } from '../../_lms/paths';
+import { CompanyStep } from './CompanyStep';
+import { BRAND } from './copy';
+import type { StepBase } from './StepFrame';
+import type { NameDraft } from './useName';
+
+interface SavedCompanyProps extends Omit<StepBase, 'onBack'> {
+  saved: Setup;
+  name: NameDraft;
+  person: string;
+  firstName: string | null;
+  standard: string | null;
+  /** Where the company's people sign in. */
+  address: string | null;
+}
+
+/** The first step again, once the LMS is there. It can change its name and never makes another. */
+export function SavedCompany(props: SavedCompanyProps): JSX.Element {
+  const { saved, name, address, onNext, ...step } = props;
+  const save = async () => {
+    if (await name.save()) {
+      onNext();
+    }
+  };
+  return (
+    <CompanyStep
+      {...step}
+      name={{
+        value: name.typed,
+        wrong: name.bad ? BRAND.badName : null,
+        field: name.field,
+        onChange: name.type,
+      }}
+      address={{ value: saved.slug ?? '', hint: address?.replace(/^https?:\/\//, '') }}
+      busy={name.busy}
+      problem={name.problem}
+      onBack={() => window.location.assign(MY_LMS_PATH)}
+      onSubmit={() => void save()}
+    />
+  );
+}

@@ -50,6 +50,15 @@ it.each([`id=${PINE}`, 'address=pine'])('opens an LMS of the account by %s', asy
   expect(cookieOf(response)).toMatch(new RegExp(`lms_company=${PINE};.*HttpOnly`, 'i'));
 });
 
+it('goes on with the setup of an LMS that was just made, inside that LMS', async () => {
+  api.fetchMe.mockResolvedValue(personIn(PINE, ['people.read']));
+  const response = await opening(`id=${PINE}&setup=new`);
+  expect(response.headers.get('location')).toBe('/admin/setup?step=brand&new=1');
+  expect(cookieOf(response)).toContain(`lms_company=${PINE};`);
+  api.fetchMe.mockResolvedValue(personIn(PINE));
+  expect((await opening(`id=${PINE}&setup=new`)).headers.get('location')).toBe('/learner');
+});
+
 it('opens none that is not in the account, and forgets nothing', async () => {
   const response = await opening('id=0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a99');
   expect(response.headers.get('location')).toBe('/account/lms');

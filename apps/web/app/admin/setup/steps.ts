@@ -1,9 +1,12 @@
 import type { Setup } from '@open-lms/contracts';
 
-export const STEPS = ['brand', 'content', 'people'] as const;
-export type Step = (typeof STEPS)[number];
+const STEPS = ['brand', 'content', 'people'] as const;
+const NEW_LMS_STEPS = ['company', ...STEPS] as const;
+export type Step = (typeof NEW_LMS_STEPS)[number];
 export type Screen = Step | 'ready';
-const SCREENS: readonly Screen[] = [...STEPS, 'ready'];
+
+/** Someone who makes one more LMS names it first. Who signed up has done that already. */
+export const stepsOf = (isNew: boolean): readonly Step[] => (isNew ? NEW_LMS_STEPS : STEPS);
 
 /** How the company starts: with the sample, or by making its own course once setup is done. */
 export const STARTS = ['sample', 'create'] as const;
@@ -16,6 +19,9 @@ export interface Kept {
 }
 export const NOTHING_KEPT: Kept = { start: 'sample', course: null };
 
+/** Where setup goes on once "New LMS" has made one. */
+export const NEW_LMS_SETUP = '/admin/setup?step=brand&new=1';
+
 interface Address {
   getAll: (name: string) => string[];
 }
@@ -25,6 +31,9 @@ const only = (address: Address, name: string): string | undefined => {
   const values = address.getAll(name);
   return values.length === 1 ? values[0] : undefined;
 };
+
+/** Whether setup goes on from "New LMS". The address says so, as long as setup is open. */
+export const isNewLms = (address: Address): boolean => only(address, 'new') === '1';
 
 /** It is kept in the address, so a reload finds it again. */
 export function keptFrom(address: Address): Kept {
@@ -42,11 +51,15 @@ function addressOf(step: Screen, { start, course }: Kept): string {
   } else if (course) {
     query.set('course', course);
   }
+  if (isNewLms(new URLSearchParams(window.location.search))) {
+    query.set('new', '1');
+  }
   return `/admin/setup?${query}`;
 }
 
 export function screenFrom(address: Address, saved: Setup): Screen {
-  const asked = SCREENS.find((screen) => screen === only(address, 'step'));
+  const screens: readonly Screen[] = [...stepsOf(isNewLms(address)), 'ready'];
+  const asked = screens.find((screen) => screen === only(address, 'step'));
   const early = asked === 'ready' && saved.completedAt === null;
   return asked === undefined || early ? STEPS[0] : asked;
 }

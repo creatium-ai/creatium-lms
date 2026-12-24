@@ -14,9 +14,10 @@ import { ContentStep } from './ContentStep';
 import { rememberVisit } from './first-visit';
 import { PeopleStep, useInvited } from './PeopleStep';
 import { Ready } from './Ready';
+import { SavedCompany } from './SavedCompany';
 import * as S from './setup-styles';
 import type { StepBase } from './StepFrame';
-import { goTo, keptFrom, screenFrom, type Kept, type Screen } from './steps';
+import { goTo, isNewLms, keptFrom, screenFrom, stepsOf, type Kept, type Screen } from './steps';
 import { useFinish } from './useFinish';
 import { useName } from './useName';
 
@@ -60,6 +61,7 @@ function useWizard(props: SetupWizardProps) {
   const { saved, accept } = useSetup(initial);
   const params = useSearchParams();
   const screen = screenFrom(params, saved);
+  const isNew = isNewLms(params);
   // The address only has to survive a reload: it changes a moment after a click.
   const [kept, setKept] = useState(() => keptFrom(params));
   const heading = useHeadingFocus(screen);
@@ -75,13 +77,13 @@ function useWizard(props: SetupWizardProps) {
     brand.reset();
     name.reset();
   };
-  return { saved, screen, kept, setKept, heading, brand, name, invited, finish, forget };
+  return { saved, screen, isNew, kept, setKept, heading, brand, name, invited, finish, forget };
 }
 
 type Wizard = ReturnType<typeof useWizard>;
 
 const between = (
-  base: Pick<StepBase, 'product' | 'heading'>,
+  base: Pick<StepBase, 'steps' | 'product' | 'heading'>,
   back: Screen,
   on: Screen,
   kept: Kept,
@@ -93,11 +95,12 @@ const between = (
 });
 
 function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }): JSX.Element {
-  const { saved, screen, kept, heading, brand, name, finish } = wizard;
+  const { saved, screen, isNew, kept, heading, brand, name, finish } = wizard;
   const { organisationId, product, standard, person, firstName } = props;
   const preview = { company: saved.name, person, firstName };
   const people = { organisationId, finish, invited: wizard.invited, mailReady: props.mailReady };
-  const to = (back: Screen, on: Screen) => between({ product, heading }, back, on, kept);
+  const to = (back: Screen, on: Screen) =>
+    between({ steps: stepsOf(isNew), product, heading }, back, on, kept);
   switch (screen) {
     case 'ready':
       return <Ready {...{ heading, preview, standard, brand, kept }} address={props.address} />;
@@ -116,11 +119,23 @@ function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }
           }}
         />
       );
+    case 'company':
+      return (
+        <SavedCompany
+          {...to('company', 'brand')}
+          onSkip={() => {
+            name.reset();
+            goTo('brand', kept);
+          }}
+          {...{ saved, name, person, firstName, standard }}
+          address={props.address}
+        />
+      );
     default:
       return (
         <BrandStep
-          {...to('brand', 'content')}
-          onBack={() => window.location.assign(ADMIN_HOME)}
+          {...to('company', 'content')}
+          {...(isNew ? {} : { onBack: () => window.location.assign(ADMIN_HOME) })}
           onSkip={() => {
             wizard.forget();
             goTo('content', kept);

@@ -16,6 +16,7 @@ import { PageRefused } from '../_ui/pages';
 import { StateMain } from '../_ui/StateCard.styles';
 import { SetupWizard } from './SetupWizard';
 import { COPY } from './copy';
+import { photoOfTheme } from './picture';
 
 function noAccess() {
   return (
@@ -90,7 +91,7 @@ export default async function Setup() {
         product={entryBrand()}
         brand={brand}
         fallback={installTheme().id}
-        standard={theme.picture}
+        standard={photoOfTheme(theme)}
         person={displayName?.trim() || email}
         firstName={displayName?.trim().split(/\s+/)[0] || null}
         address={addressOf(result.data.slug)}

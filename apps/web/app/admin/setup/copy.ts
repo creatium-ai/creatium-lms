@@ -15,10 +15,20 @@ export const COPY = {
 } as const;
 
 export const STEP_NAMES: Record<Step, string> = {
+  company: 'Company',
   brand: 'Brand',
   content: 'Content',
   people: 'People',
 };
+
+export const COMPANY = {
+  title: 'Name your company',
+  lead: 'You can change the name later.',
+  name: 'Company name',
+  example: 'Example Health',
+  address: 'Address',
+  addressExample: 'example-health',
+} as const;
 
 export const BRAND = {
   title: 'Make it yours',
