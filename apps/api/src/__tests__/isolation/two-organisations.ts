@@ -14,7 +14,15 @@ import { memoryStore } from '../../storage/memory-store.js';
 import { testLaunchKey } from '../launch-key.js';
 import { ltiOptions } from '../lti-tool.js';
 import { signedInAs } from '../test-app.js';
-import { openUpload, seedThings, setApart, type Db, type Server, type Things } from './things.js';
+import {
+  openUpload,
+  seedThings,
+  setApart,
+  storeVideo,
+  type Db,
+  type Server,
+  type Things,
+} from './things.js';
 
 export interface Ask {
   /** `GET /courses/:courseId`, the way the route is registered. */
@@ -182,6 +190,7 @@ export async function openTwoOrganisations(
     );
   const before = await start();
   await openUpload(t.db, media, mine);
+  await storeVideo(t.db, media, mine);
   await whileAlone((one) => send(before, one, mine), t.db, mineOrg);
 
   // A new one, because the API keeps some answers for a while.
@@ -189,6 +198,7 @@ export async function openTwoOrganisations(
   const theirOrg = await seedEveryTable(t.db);
   const theirs = await seedThings(t.db, theirOrg);
   await openUpload(t.db, media, theirs);
+  await storeVideo(t.db, media, theirs);
   await setApart(t.db, theirOrg);
   const tables = await organisationTables(t.db);
   await moveLast(t.db, tables, mineOrg);

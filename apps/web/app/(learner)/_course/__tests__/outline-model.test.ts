@@ -35,6 +35,16 @@ describe('what the server says of one item', () => {
   const after = (itemId: string, completedAt: string | null) =>
     placeOf(withAttemptAt(outline(), itemId, attemptProgress({ completedAt })), itemId)?.item.state;
 
+  it('forgets where a video was left, until the course is read again', () => {
+    const video = { uploaded: true, resumeAtSeconds: 200 };
+    const source = changed(outline(), (item) =>
+      item.id === ITEMS.objections ? { ...item, video } : item,
+    );
+    const now = withAttemptAt(source, ITEMS.objections, attemptProgress());
+    expect(placeOf(source, ITEMS.objections)?.item.video).toEqual(video);
+    expect(placeOf(now, ITEMS.objections)?.item.video).toEqual({ ...video, resumeAtSeconds: 0 });
+  });
+
   it('changes that item and no other', () => {
     expect(after(ITEMS.pricing, null)).toBe('in_progress');
     expect(after(ITEMS.pricing, DONE)).toBe('completed');

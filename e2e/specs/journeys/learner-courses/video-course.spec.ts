@@ -31,14 +31,14 @@ test.describe('a video course', () => {
     await expect(learner.heading('Fire safety basics')).toBeVisible();
 
     await test.step('the cover says how it completes, and shows the server progress', async () => {
-      await expect(learner.main).toContainText('It is completed once you have watched 90% of it.');
+      await expect(learner.main).toContainText('Watch 90% to complete');
       await expect(learner.progressBar).toHaveAttribute('aria-valuenow', '33');
       await expect(learner.video).toHaveCount(0);
       expect((await stored(request, token, COURSE_IDS.fire)).calls.launch).toBe(0);
       await expectNoA11yViolations(page);
     });
     await test.step('start launches once and plays from where the learner stopped', async () => {
-      await learner.button('Continue the video').click();
+      await learner.button('Resume video').click();
       await expect(learner.video).toBeFocused();
       await expect.poll(() => learner.isPaused()).toBe(false);
       expect(await learner.position()).toBeGreaterThanOrEqual(20);
@@ -55,7 +55,7 @@ test.describe('a video course', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.lifting);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect(learner.completed).toBeVisible({ timeout: 10_000 });
     expect(await learner.isPaused()).toBe(false);
     await expect(learner.video).toBeVisible();
@@ -75,7 +75,7 @@ test.describe('a video course', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await page.waitForTimeout(2000);
     await learner.pause();
@@ -98,7 +98,7 @@ test.describe('a video course', () => {
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
     const started = Date.now();
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await learner.seekTo(5);
     await page.waitForTimeout(1000);
@@ -120,7 +120,7 @@ test.describe('a video course', () => {
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
     const started = Date.now();
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await learner.setSpeed(2);
     await expect(learner.main).toContainText('Faster than normal speed counts as real time');
@@ -144,7 +144,7 @@ test.describe('a video course', () => {
     await signInAs('learner');
     await learner.openCourse(COURSE_IDS.height);
     await expect(learner.main).toContainText('10 min');
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect(learner.main).toContainText(ENDED, { timeout: 10_000 });
     await expect(learner.completed).toHaveCount(0);
   });
@@ -158,7 +158,7 @@ test.describe('a video course', () => {
     const learner = new LearnerPage(page);
     await signInAs('learner');
     await learner.openCourse(COURSE_IDS.dataProtection);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect(learner.message('This video cannot be played here')).toBeVisible();
     const newTab = learner.link('Open the video in a new tab');
     await expect(newTab).toHaveAttribute('target', '_blank');
@@ -177,7 +177,7 @@ test.describe('a video course', () => {
     // No beat comes in the 30 seconds after the launch, so only the leaving report saves.
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await page.waitForTimeout(3500);
     expect((await stored(request, token, COURSE_IDS.fire)).calls.progress).toBe(0);
@@ -197,7 +197,7 @@ test.describe('a video course', () => {
     const token = await signInAs('learner');
     await change(request, token, { action: 'slow-reports' });
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await page.waitForTimeout(3500);
     await page.goto('about:blank');
@@ -215,18 +215,18 @@ test.describe('a video course', () => {
     const first = new LearnerPage(page);
     const token = await signInAs('learner');
     await first.openCourse(COURSE_IDS.fire);
-    await first.button('Continue the video').click();
+    await first.button('Resume video').click();
     await expect.poll(() => first.isPaused()).toBe(false);
 
     const other = await context.newPage();
     const second = new LearnerPage(other);
     await second.openCourse(COURSE_IDS.fire);
-    await second.button('Continue the video').click();
+    await second.button('Resume video').click();
     await expect.poll(() => second.isPaused()).toBe(false);
 
     await expect(first.main).toContainText('This course carried on in another tab.');
     await expect(first.video).toHaveCount(0);
-    await expect(first.button('Continue the video')).toBeVisible();
+    await expect(first.button('Resume video')).toBeVisible();
     expect((await stored(request, token, COURSE_IDS.fire)).calls.launch).toBe(2);
     await other.close();
   });
@@ -237,9 +237,9 @@ test.describe('a video course', () => {
     await signInAs('learner');
     await page.setViewportSize({ width: 360, height: 740 });
     await learner.openCourse(COURSE_IDS.fire);
-    await expectTouchTarget(learner.button('Continue the video'), 'Continue the video');
+    await expectTouchTarget(learner.button('Resume video'), 'Resume video');
     await expectNoHorizontalOverflow(page);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect(learner.video).toBeVisible();
     await expectNoHorizontalOverflow(page);
     await expectNoA11yViolations(page);
@@ -256,7 +256,7 @@ test.describe('turning the phone during a video', () => {
     const token = await signInAs('learner');
     await page.setViewportSize(UPRIGHT);
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.position()).toBeGreaterThan(21);
     const before = await stored(request, token, COURSE_IDS.fire);
     const player = await learner.video.elementHandle();
@@ -292,7 +292,7 @@ test.describe('turning the phone during a video', () => {
     const token = await signInAs('learner');
     await page.setViewportSize(UPRIGHT);
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.position()).toBeGreaterThan(21);
     await learner.pause();
     const position = await learner.position();
@@ -316,7 +316,7 @@ test.describe('turning the phone during a video', () => {
     await signInAs('learner');
     await page.setViewportSize(ON_ITS_SIDE);
     await learner.openCourse(COURSE_IDS.fire);
-    const start = learner.button('Continue the video');
+    const start = learner.button('Resume video');
     const cover = await start.locator('..').boundingBox();
     expect(cover?.height).toBeLessThanOrEqual(ON_ITS_SIDE.height);
 
@@ -336,7 +336,7 @@ test.describe('turning the phone during a video', () => {
       await signInAs('learner');
       await page.setViewportSize(size);
       await learner.openCourse(COURSE_IDS.fire);
-      await learner.button('Continue the video').click();
+      await learner.button('Resume video').click();
       await expect(learner.video).toBeInViewport({ ratio: 1 });
       const video = await learner.video.boundingBox();
       const bar = await page.getByRole('navigation', { name: 'Main' }).boundingBox();

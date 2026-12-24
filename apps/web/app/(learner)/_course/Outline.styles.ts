@@ -1,13 +1,15 @@
 'use client';
 
-import { keyframes, styled } from '@mui/material/styles';
+import { keyframes, styled, type Theme } from '@mui/material/styles';
 import { GLASS_EDGE, TEAL } from './tones';
 
 // Wide enough for the list beside the player: a big screen, or a phone on its side.
 export const SIDE_BY_SIDE =
   '@media (min-width: 1100px), (min-width: 700px) and (max-height: 499.95px)';
-const FROM_TABLET = '@media (width >= 700px)';
-const BELOW_TABLET = '@media (width < 700px)';
+/** Its lessons are one line each, so it needs less width. On a short screen the player needs all of it. */
+export const CURRICULUM_BESIDE = '@media (min-width: 1000px) and (min-height: 500px)';
+export const FROM_TABLET = '@media (width >= 700px)';
+export const BELOW_TABLET = '@media (width < 700px)';
 
 const ONE_COLUMN = 'minmax(0, 1fr)';
 const FADE = 40;
@@ -24,8 +26,15 @@ export const Split = styled('div')(({ theme }) => ({
   '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
   [SIDE_BY_SIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
-    '&:has(> nav)': {
+    '&:has(> nav:not([data-curriculum]))': {
       gridTemplateColumns: 'minmax(0, 1fr) clamp(224px, 31%, 372px)',
+      gap: 28,
+      alignItems: 'start',
+    },
+  },
+  [CURRICULUM_BESIDE]: {
+    '&:has(> [data-curriculum])': {
+      gridTemplateColumns: 'minmax(0, 1fr) clamp(224px, 33%, 372px)',
       gap: 28,
       alignItems: 'start',
     },
@@ -40,29 +49,23 @@ export const Column = styled('div')(({ theme }) => ({
   '& button': { borderRadius: 99 },
 }));
 
-/** On a phone the list stands on the page itself; from a tablet up it is a sheet of glass. */
-export const Panel = styled('nav')(({ theme }) => ({
-  boxSizing: 'border-box',
-  minWidth: 0,
-  marginInline: -theme.maker.space.sm,
-  [FROM_TABLET]: {
-    marginInline: 0,
-    padding: '24px 14px 16px',
-    background: 'var(--glass)',
-    backdropFilter: 'blur(22px) saturate(1.35)',
-    border: GLASS_EDGE,
-    borderRadius: 32,
-  },
-  // Beside the player it stays in view and scrolls by itself: a course can hold 200 items.
-  [SIDE_BY_SIDE]: {
-    position: 'sticky',
+export const GLASS = {
+  background: 'var(--glass)',
+  backdropFilter: 'blur(22px) saturate(1.35)',
+  border: GLASS_EDGE,
+};
+
+/** Beside the player it stays in view and scrolls by itself: a course can hold 200 items. */
+export const besidePlayer = (theme: Theme, where = SIDE_BY_SIDE) => ({
+  [where]: {
+    position: 'sticky' as const,
     // Level with the player, below the way back.
     marginTop: BACK + theme.maker.space.md,
     top: theme.maker.space.md,
     maxHeight: `calc(100svh - ${theme.maker.space.md * 2}px)`,
-    overflowY: 'auto',
+    overflowY: 'auto' as const,
     overscrollBehavior: 'contain',
-    scrollbarWidth: 'thin',
+    scrollbarWidth: 'thin' as const,
     // Fades at the bottom while it goes on below; a short list, or the end of one, does not.
     scrollPaddingBottom: FADE,
     maskImage: `linear-gradient(black calc(100% - ${FADE}px), transparent)`,
@@ -72,6 +75,20 @@ export const Panel = styled('nav')(({ theme }) => ({
     animationTimeline: 'scroll(self)',
     animationRange: `calc(100% - ${FADE}px) 100%`,
   },
+});
+
+/** On a phone the list stands on the page itself; from a tablet up it is a sheet of glass. */
+export const Panel = styled('nav')(({ theme }) => ({
+  boxSizing: 'border-box',
+  minWidth: 0,
+  marginInline: -theme.maker.space.sm,
+  [FROM_TABLET]: {
+    marginInline: 0,
+    padding: '24px 14px 16px',
+    ...GLASS,
+    borderRadius: 32,
+  },
+  ...besidePlayer(theme),
 }));
 
 export const Head = styled('div')(({ theme }) => ({

@@ -76,10 +76,8 @@ describe('a lesson shown inside the page, before it is started', () => {
     expect(launchItem).not.toHaveBeenCalled();
   });
 
-  it('is named by its label, on the page and in the list', () => {
+  it('is named by its label in the list', () => {
     show('assessment');
-    const title = screen.getByRole('heading', { level: 1 });
-    expect(title.nextElementSibling?.textContent).toBe('Assessment');
     expect(screen.getByRole('link', { name: /^Our pricing page Assessment/ })).toBeTruthy();
   });
 });

@@ -7,6 +7,7 @@ import { ActionLink } from '../../../_ui/parts';
 import type { ModulesView } from '../_modules/load';
 import { Curriculum } from '../_outline/Curriculum';
 import { EditLink } from '../_outline/details-styles';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import { contentPath, type CourseState } from './model';
 import * as S from './panel-styles';
 import { partsOf } from './SavedOutline';
@@ -67,7 +68,7 @@ export function CoursePanel(props: CoursePanelProps): JSX.Element {
   const { course, state, content, objectives = [] } = props;
   const id = useId();
   const { modules, problem } = partsOf(course, content);
-  const files = fileWays(course);
+  const files = fileWays(course, useTakesPackages());
   // An empty course already has "Add content" at the top, which goes to the same page.
   const canChange =
     content.kind === 'modules' && content.modules.canChange && state !== 'no_content';

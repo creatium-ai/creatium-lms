@@ -18,6 +18,12 @@ export const StepsRow = styled('nav')(({ theme }) => ({
     zIndex: 3,
     insetInline: 'max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right))',
     bottom: 'calc(16px + env(safe-area-inset-bottom))',
+    // The open list has the next lesson in it, and needs the room. Once this one is done, the way
+    // on stands above the list instead.
+    '*:has(> [data-curriculum] > [data-open="true"]) &': {
+      display: 'none',
+      '&[data-done="true"]': { position: 'static', display: 'flex', flex: '1 1 100%' },
+    },
   },
 }));
 
@@ -48,6 +54,7 @@ export const Step = styled(ShellLink)(({ theme }) => ({
     '&:hover': { background: 'var(--teal-mid)' },
   },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+  '@media (width >= 700px)': { '&[data-words] svg': { display: 'none' } },
   [PHONE]: {
     flex: '1 1 0',
     minHeight: TALL,
