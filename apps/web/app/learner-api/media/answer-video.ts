@@ -2,7 +2,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream } from 'node:stream/web';
-import { sendVideo, type VideoSource } from './send-video';
+import { accessTokenOf } from '../../_auth/access-cookie';
+import { sendPreview, sendVideo, type VideoRequest, type VideoSource } from './send-video';
 
 const READS = new Set(['GET', 'HEAD']);
 const NOT_ALLOWED = 405;
@@ -23,11 +24,10 @@ function rangeOf(req: IncomingMessage): Headers {
  * Answers a player over the plain Node response. A route handler cannot do it: Next drops the
  * length of the answer there, and Safari on an iPhone may not play a part without one.
  */
-export async function answerVideo(
+async function answerWith(
   req: IncomingMessage,
   res: ServerResponse,
-  token: string,
-  source?: VideoSource,
+  send: (asked: VideoRequest) => Promise<Response>,
 ): Promise<void> {
   const method = req.method ?? '';
   if (!READS.has(method)) {
@@ -39,7 +39,7 @@ export async function answerVideo(
   const left = new AbortController();
   res.once('close', () => left.abort());
   const asked = { method, headers: rangeOf(req), signal: left.signal };
-  const answer = await sendVideo(asked, token, source);
+  const answer = await send(asked);
   res.writeHead(answer.status, Object.fromEntries(answer.headers));
   if (answer.body === null) {
     res.end();
@@ -50,4 +50,27 @@ export async function answerVideo(
   } catch {
     // The learner left or moved in the video, or the API stopped: the player asks again.
   }
+}
+
+/** Answers the player of a launch: the token in the address is enough. */
+export const answerVideo = (
+  req: IncomingMessage,
+  res: ServerResponse,
+  token: string,
+  source?: VideoSource,
+): Promise<void> => answerWith(req, res, (asked) => sendVideo(asked, token, source));
+
+/** Answers the still picture of a video, for whoever these cookies say is signed in. */
+export function answerPreview(
+  req: IncomingMessage & { cookies: Partial<Record<string, string>> },
+  res: ServerResponse,
+  courseId: string,
+  source?: VideoSource,
+): Promise<void> {
+  const get = (name: string) => {
+    const value = req.cookies[name];
+    return value === undefined ? undefined : { value };
+  };
+  const signIn = accessTokenOf({ get });
+  return answerWith(req, res, (asked) => sendPreview(asked, courseId, signIn, source));
 }

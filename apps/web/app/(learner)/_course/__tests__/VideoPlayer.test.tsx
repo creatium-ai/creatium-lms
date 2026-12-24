@@ -41,7 +41,7 @@ vi.mock('../../_player/takeover', async () => ({
 }));
 
 const DONE = '2026-12-05T10:00:00.000Z';
-const START = 'Start the video';
+const START = 'Play video';
 const COMPLETED = 'Course completed';
 const NOT_SAVED = 'Not saved yet. Trying again.';
 const PATHS = { signInPath: null, signOutPath: null };
@@ -245,7 +245,7 @@ describe('a video course before it starts', () => {
 
   it('says how the course is completed and that only real play time counts', () => {
     show();
-    expect(screen.getByText('It is completed once you have watched 90% of it.')).toBeTruthy();
+    expect(screen.getByText('Watch 90% to complete')).toBeTruthy();
     expect(screen.getByText(/Only time the video really plays counts/)).toBeTruthy();
   });
 
@@ -254,9 +254,9 @@ describe('a video course before it starts', () => {
     [
       'is in progress',
       { state: 'in_progress', attempt: attemptProgress({ progress: 0.4 }) },
-      'Continue the video',
+      'Resume video',
     ],
-    ['is completed', { state: 'completed', completedAt: DONE }, 'Watch again'],
+    ['is completed', { state: 'completed', completedAt: DONE }, 'Play video again'],
   ])('offers the right start for a course that %s', (_name, over, name) => {
     show(myCourse(over));
     expect(screen.getByRole('button', { name })).toBeTruthy();
@@ -265,6 +265,78 @@ describe('a video course before it starts', () => {
   it('shows how far the server says the learner is', () => {
     show(myCourse({ state: 'in_progress', attempt: attemptProgress({ progress: 0.4 }) }));
     expect(bar().getAttribute('aria-valuenow')).toBe('40');
+    expect(screen.getByText('· 40% watched')).toBeTruthy();
+  });
+
+  const course = (over: Partial<MyCourse['course']>): MyCourse =>
+    myCourse({ course: { ...myCourse().course, ...over } });
+
+  it('says how long it is, and where it carries on, when the server knows', () => {
+    const video = { uploaded: false, resumeAtSeconds: 200.7 };
+    show({
+      ...course({ video }),
+      state: 'in_progress',
+      attempt: attemptProgress({ progress: 0.4 }),
+    });
+    expect(screen.getByText('12:00')).toBeTruthy();
+    expect(screen.getByText('Resume at 3:20')).toBeTruthy();
+    cleanup();
+    show(course({ durationSeconds: null, video: { uploaded: false, resumeAtSeconds: 0 } }));
+    expect(screen.queryByText('12:00')).toBeNull();
+    expect(screen.queryByText(/^Resume at/)).toBeNull();
+  });
+
+  it('marks a completed one as done, with no rule and no line under it', () => {
+    show(myCourse({ state: 'completed', completedAt: DONE }));
+    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    expect(screen.queryByText(/to complete/)).toBeNull();
+  });
+});
+
+describe('the picture on the cover', () => {
+  const uploaded = () =>
+    myCourse({
+      course: { ...myCourse().course, video: { uploaded: true, resumeAtSeconds: 0 } },
+    });
+  const picture = () => document.querySelector('img');
+  const settle = (what: { readyState: number; videoWidth: number }, event: string) => {
+    const still = video();
+    Object.entries(what).forEach(([name, value]) =>
+      Object.defineProperty(still, name, { configurable: true, value }),
+    );
+    fireEvent(still, new Event(event));
+  };
+
+  it('is a still frame of an uploaded file, silent and out of the way of a screen reader', () => {
+    show(uploaded());
+    expect(video().getAttribute('src')).toBe(
+      `/learner-api/media/courses/${COURSE_ID}/preview#t=10`,
+    );
+    expect(video().muted).toBe(true);
+    expect(video().controls).toBe(false);
+    expect(video().getAttribute('aria-hidden')).toBe('true');
+    settle({ readyState: 2, videoWidth: 640 }, 'loadeddata');
+    expect(picture()).toBeNull();
+    expect(launch).not.toHaveBeenCalled();
+    expect(sendProgress).not.toHaveBeenCalled();
+  });
+
+  it('is the course’s own picture where the file has none to give', () => {
+    show(uploaded());
+    settle({ readyState: 2, videoWidth: 0 }, 'loadeddata');
+    expect(document.querySelector('video')).toBeNull();
+    expect(picture()?.getAttribute('src')).toBeTruthy();
+  });
+
+  it('asks no other site for one before the press', () => {
+    show(
+      myCourse({
+        course: { ...myCourse().course, video: { uploaded: false, resumeAtSeconds: 0 } },
+      }),
+    );
+    expect(document.querySelector('video')).toBeNull();
+    expect(picture()?.getAttribute('src')).toMatch(/^\/|^data:/);
   });
 });
 
@@ -651,7 +723,7 @@ describe('two tabs and leaving', () => {
     });
     expect(document.querySelector('video')).toBeNull();
     expect(screen.getByText('This course carried on in another tab.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue the video' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resume video' })).toBeTruthy();
   });
 
   it('saves the last stretch on leaving the page, then asks for fresh pages', async () => {

@@ -102,7 +102,7 @@ describe('the list of a course', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
     expect(heading()).toBe('Sales onboarding');
     expect(goesTo('My courses')).toBe('/courses');
-    expect(screen.getByText('This course is a page on another site')).toBeTruthy();
+    expect(screen.getByText(/^It opens in a new tab at/)).toBeTruthy();
   });
 });
 
@@ -134,13 +134,12 @@ describe('one item', () => {
     expect(form?.getAttribute('action')).toBe(
       `/learner-api/me/courses/${COURSE_ID}/items/${ITEMS.pricing}/open`,
     );
-    expect(screen.getByText('This item is a page on another site')).toBeTruthy();
   });
 
   it('launches a video as an item, in the same player', async () => {
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
     show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     expect(launchItem).toHaveBeenCalledWith(COURSE_ID, ITEMS.objections);
     expect(launch).not.toHaveBeenCalled();
     expect(document.querySelector('video')?.getAttribute('aria-label')).toBe('Price objections');
@@ -239,7 +238,7 @@ describe('a course that changed', () => {
   it('says an item is gone, and leads back to the course', async () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_found', 404));
     show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     expect(screen.getByText('This item is not in the course')).toBeTruthy();
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });
@@ -253,7 +252,7 @@ describe('a course that changed', () => {
   it('keeps the messages about the course itself', async () => {
     vi.mocked(launchItem).mockResolvedValue(refused('not_enrolled', 403));
     show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     expect(screen.getByText('You are no longer enrolled in this course')).toBeTruthy();
     expect(goesTo('Back to My courses')).toBe('/courses');
   });
@@ -261,7 +260,7 @@ describe('a course that changed', () => {
   it('keeps a video playing when the other items leave the course', async () => {
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
     const { rerender } = show(ITEMS.objections);
-    await press('Start the video');
+    await press('Play video');
     const video = document.querySelector('video');
     rerender(view(ITEMS.objections, only(ITEMS.objections)));
     expect(video).not.toBeNull();

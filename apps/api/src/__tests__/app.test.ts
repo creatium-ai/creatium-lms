@@ -356,6 +356,7 @@ describe('the routes', () => {
       'post /me/attempts/:attemptId/progress': 'signed-in',
       'post /me/attempts/:attemptId/complete': 'signed-in',
       'post /me/attempts/:attemptId/playback': 'signed-in',
+      'get /me/courses/:courseId/video-preview': 'signed-in',
       'get /media/videos/:token': 'public',
       'get /progress/courses': { permission: 'progress.read', over: 'unit' },
       'get /progress/courses/:courseId/learners': { permission: 'progress.read', over: 'unit' },

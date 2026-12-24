@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { sendVideo } from '../send-video';
+import { sendPreview, sendVideo } from '../send-video';
 
 const SITE = 'https://lms.example.org';
 const TOKEN = 'invented-address';
@@ -211,5 +211,32 @@ describe('over a real connection', () => {
     learner.abort();
     expect(await rest).toBe('stopped');
     await gone;
+  });
+});
+
+describe('the video a still picture is drawn from', () => {
+  const COURSE = '33333333-3333-4333-8333-333333333315';
+  const range = { headers: { range: 'bytes=0-4', cookie: 'secret' } };
+
+  it('is asked for as the person signed in, with their token and nothing else of theirs', async () => {
+    const { source, sent } = api(new Response('bytes', { status: 206, headers: VIDEO }));
+    const got = await sendPreview(ask(range), COURSE, 'their-token', source);
+    expect(got.status).toBe(206);
+    expect(sent().url).toBe(`http://api.test/me/courses/${COURSE}/video-preview`);
+    expect(sent().headers.get('authorization')).toBe('Bearer their-token');
+    expect(sent().headers.has('cookie')).toBe(false);
+  });
+
+  it('is refused here without a sign-in, or for anything but an id', async () => {
+    const { source, send } = api(new Response());
+    expect((await sendPreview(ask(range), COURSE, null, source)).status).toBe(401);
+    expect((await sendPreview(ask(range), '../me', 'their-token', source)).status).toBe(404);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('sends no sign-in with the address of a launch', async () => {
+    const { source, sent } = api(new Response('bytes', { headers: VIDEO }));
+    await sendVideo(ask(range), TOKEN, source);
+    expect(sent().headers.has('authorization')).toBe(false);
   });
 });

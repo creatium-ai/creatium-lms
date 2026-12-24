@@ -225,7 +225,7 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
   feedback: {
     id: COURSE_IDS.feedback,
     title: 'Giving feedback',
-    description: 'Practise a difficult conversation with a coach.',
+    description: 'Practice a difficult conversation with a coach.',
     objectives: [
       'Open a hard conversation without blame',
       'Describe what you saw, not what you assume',

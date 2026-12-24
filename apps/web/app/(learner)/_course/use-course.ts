@@ -4,6 +4,7 @@ import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
+import { coverOf } from '../_courses/cover';
 import { useLive, type Midway, type Refusal } from './use-live';
 
 /** What a player plays: a whole course, or one item of a course made of several. */
@@ -18,6 +19,8 @@ export const shareOf = ({ state, attempt }: Pick<Playable, 'state' | 'attempt'>)
 export interface LivePlayable {
   /** It, as the server last described it. */
   course: Playable;
+  /** The address of its course's picture. */
+  picture: string;
   /** Its address under `/me/courses/`. It also names it between the tabs of this browser. */
   at: string;
   /** Starts it or carries on with it. Only ever on the learner's press. */
@@ -59,5 +62,6 @@ export function useCourse(source: MyCourse): LiveCourse {
     (attempt: AttemptProgress) => change((course) => withAttempt(course, attempt)),
     [change],
   );
-  return { course: now, at, launch: start, read, midway, took, refresh, fail };
+  const picture = coverOf(now.course);
+  return { course: now, picture, at, launch: start, read, midway, took, refresh, fail };
 }

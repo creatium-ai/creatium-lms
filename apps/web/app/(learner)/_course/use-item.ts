@@ -4,6 +4,7 @@ import type { AttemptProgress } from '@open-lms/contracts';
 import { useCallback } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { launchItem, readOutline, type ClientResult } from '../_client/learner-api';
+import { coverOf } from '../_courses/cover';
 import { itemsOf, placeOf, playableOf, withAttemptAt } from './outline-model';
 import type { LivePlayable, Playable } from './use-course';
 import { useLive, type Live, type Refusal } from './use-live';
@@ -50,5 +51,6 @@ export function useItem(live: Live<MyOutline>, item: MyItem): LivePlayable {
     [fail],
   );
   const at = `${courseId}/items/${itemId}`;
-  return { course: playableOf(now, item), at, launch, read, took, refresh, fail: failed };
+  const picture = coverOf({ ...now, id: courseId });
+  return { course: playableOf(now, item), picture, at, launch, read, took, refresh, fail: failed };
 }

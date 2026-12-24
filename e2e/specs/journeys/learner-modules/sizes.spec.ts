@@ -69,7 +69,7 @@ test.describe('a course made of modules, at every size', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signInAs('modules-learner');
     await learner.open(path('onboarding', 2));
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.position()).toBeGreaterThan(0.5);
     const video = await learner.video.elementHandle();
     const boxes = async () => {

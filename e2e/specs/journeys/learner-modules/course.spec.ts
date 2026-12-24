@@ -40,7 +40,7 @@ test.describe('a course made of modules', () => {
     await signInAs('modules-learner');
     await learner.open(item(2));
     await expect(learner.outline).toContainText('1 of 6 done');
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
     await expect(learner.outline).toContainText('2 of 6 done');
     await learner.showItems();
@@ -56,7 +56,7 @@ test.describe('a course made of modules', () => {
     await expect(learner.main).toBeFocused();
     await expect(learner.video).toHaveCount(0);
     await learner.previous.click();
-    await expect(learner.button('Watch again')).toBeVisible();
+    await expect(learner.button('Play video again')).toBeVisible();
   });
 
   test('a web page: it opens in a new tab, and its item is done', async ({
@@ -169,7 +169,7 @@ test.describe('a course made of modules', () => {
     await signInAs('modules-learner');
     await learner.openCourse(MODULE_COURSES.single);
     await expect(learner.heading('Your first day')).toBeVisible();
-    await expect(learner.main).toContainText('This course is a page on another site');
+    await expect(learner.main).toContainText('It opens in a new tab');
     await expect(learner.outline).toHaveCount(0);
     await expect(learner.next).toHaveCount(0);
     await expect(learner.link('My courses')).toBeVisible();
@@ -188,7 +188,7 @@ test.describe('a course made of modules, when something goes wrong', () => {
     await learner.open(item(2));
     const gone = { courseId: ONBOARDING, itemId: itemId('onboarding', 2) };
     await change(request, token, { action: 'remove-item', ...gone });
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect(learner.message('This item is not in the course')).toBeVisible();
     expect(await learner.focusIsOn('This item is not in the course')).toBe(true);
     await learner.link('Back to Sales onboarding').click();

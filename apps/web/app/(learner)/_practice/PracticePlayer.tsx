@@ -4,7 +4,8 @@ import type { ContextLaunchResponse } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import { useCallback, useRef, useState, type JSX } from 'react';
 import { isTransient, launchPractice, type ClientFailure } from '../_client/learner-api';
-import { Actions, Lines, Panel, PanelTitle } from '../_course/CourseView.styles';
+import { Actions, Lines, Panel } from '../_course/CourseView.styles';
+import { LessonMark } from '../_course/LessonMark';
 import type { PlayerProps } from '../_course/players';
 import type { LivePlayable, Playable } from '../_course/use-course';
 import { frameOrigin, type PracticeKind } from './messages';
@@ -17,9 +18,9 @@ interface Open {
 
 type Status = 'idle' | 'starting' | 'failed' | 'unavailable';
 
-const COPY: Readonly<Record<PracticeKind, { title: string; start: string; again: string }>> = {
-  coach: { title: 'Talk it through with a coach', start: 'Start coaching', again: 'Talk again' },
-  roleplay: { title: 'Practice in a roleplay', start: 'Start roleplay', again: 'Practice again' },
+const COPY: Readonly<Record<PracticeKind, { start: string; again: string }>> = {
+  coach: { start: 'Start coaching', again: 'Talk again' },
+  roleplay: { start: 'Start roleplay', again: 'Practice again' },
 };
 
 // The install has no launch key, or is closed to the outside: the launch is not there to ask.
@@ -67,14 +68,16 @@ function usePracticeStart({ course, refresh, fail }: LivePlayable) {
 }
 
 function Cover({ kind, course, start }: CoverProps): JSX.Element {
-  const { title, start: first, again } = COPY[kind];
+  const { start: first, again } = COPY[kind];
   const { status, begin } = start;
   return (
     <Panel>
-      <PanelTitle>{title}</PanelTitle>
+      <LessonMark course={course} />
       <Lines>
         <p>It opens here on this page and may ask for your microphone and camera.</p>
-        {course.state === 'completed' ? null : <p>It counts as completed when the session ends.</p>}
+        {course.state === 'completed' ? null : (
+          <p data-more>It counts as completed when the session ends.</p>
+        )}
       </Lines>
       <Actions>
         <Button

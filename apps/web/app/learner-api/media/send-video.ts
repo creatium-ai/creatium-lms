@@ -4,8 +4,8 @@ import { apiBaseUrl } from '../../_auth/api-address';
 
 /**
  * Passes an uploaded video on from the API to the browser's player, a part at a time and never
- * the whole file in memory. No sign-in goes along: the token in the address is the credential,
- * and the API checks who it was given to on every request.
+ * the whole file in memory. A video being watched takes no sign-in along: the token in its address
+ * is the credential, and the API checks who it was given to on every request.
  */
 
 /** What a player asks for. */
@@ -17,11 +17,14 @@ export interface VideoSource {
 }
 
 const TOKEN = /^[\w-]{1,200}$/;
+const COURSE_ID = /^[\da-f-]{36}$/i;
 const ANSWER_WITHIN_MS = 15_000;
 const PARTIAL = 206;
 const NOT_THAT_RANGE = 416;
 const PLAYABLE = new Set([200, PARTIAL, NOT_THAT_RANGE]);
+const UNAUTHENTICATED = 401;
 const FORBIDDEN = 403;
+const NOT_FOUND = 404;
 const BAD_GATEWAY = 502;
 const GATEWAY_TIMEOUT = 504;
 const SERVER_ERROR = 500;
@@ -46,14 +49,29 @@ function chosen(from: Headers, names: readonly string[]): Record<string, string>
   );
 }
 
+/** Where the video is on the API, and the sign-in for an address that is not enough alone. */
+interface Place {
+  path: string;
+  signIn?: string;
+}
+
 /** Stops waiting for the API after a while, but lets a video that has begun take its time. */
-async function ask(request: VideoRequest, address: string, send: typeof fetch): Promise<Response> {
+async function ask(
+  request: VideoRequest,
+  address: string,
+  signIn: string | undefined,
+  send: typeof fetch,
+): Promise<Response> {
   const slow = new AbortController();
   const timer = setTimeout(() => slow.abort(), ANSWER_WITHIN_MS);
   try {
     return await send(address, {
       method: request.method,
-      headers: { ...chosen(request.headers, ASKED), 'accept-encoding': 'identity' },
+      headers: {
+        ...chosen(request.headers, ASKED),
+        ...(signIn && { authorization: `Bearer ${signIn}` }),
+        'accept-encoding': 'identity',
+      },
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.any([request.signal, slow.signal]),
@@ -98,23 +116,46 @@ async function passOn(answer: Response): Promise<Response> {
   });
 }
 
-export async function sendVideo(
+async function sendFrom(
   request: VideoRequest,
-  token: string,
+  { path, signIn }: Place,
   source: VideoSource = { baseUrl: apiBaseUrl() },
 ): Promise<Response> {
-  if (!TOKEN.test(token)) {
-    return refuse(FORBIDDEN, 'playback_expired');
-  }
   if (source.baseUrl === null) {
     console.error('API_BASE_URL is not set, so the web app cannot reach the API.');
     return refuse(BAD_GATEWAY, 'unexpected');
   }
   let answer: Response;
   try {
-    answer = await ask(request, `${source.baseUrl}/media/videos/${token}`, source.fetch ?? fetch);
+    answer = await ask(request, `${source.baseUrl}${path}`, signIn, source.fetch ?? fetch);
   } catch {
     return refuse(GATEWAY_TIMEOUT, 'unreachable');
   }
   return passOn(answer);
+}
+
+/** The video of a launch, for the player. */
+export async function sendVideo(
+  request: VideoRequest,
+  token: string,
+  source?: VideoSource,
+): Promise<Response> {
+  return TOKEN.test(token)
+    ? sendFrom(request, { path: `/media/videos/${token}` }, source)
+    : refuse(FORBIDDEN, 'playback_expired');
+}
+
+/** The video of a course nobody started yet, to draw a still picture from. It counts for nothing. */
+export async function sendPreview(
+  request: VideoRequest,
+  courseId: string,
+  signIn: string | null,
+  source?: VideoSource,
+): Promise<Response> {
+  if (!COURSE_ID.test(courseId)) {
+    return refuse(NOT_FOUND, 'not_found');
+  }
+  return signIn === null
+    ? refuse(UNAUTHENTICATED, 'unauthenticated')
+    : sendFrom(request, { path: `/me/courses/${courseId}/video-preview`, signIn }, source);
 }
