@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { AdminShellPage } from '../../pages/admin-shell-page';
 import { PeoplePage } from '../../pages/people-page';
 import { createSignIn } from './keycloak';
-import { nameOf, type Someone } from './people';
+import { FIRST_ADMIN, nameOf, type Someone } from './people';
 
 const NO_ADMIN_ACCESS = 'You do not have admin access';
 
@@ -20,6 +20,16 @@ export async function addToList(page: Page, who: Someone): Promise<void> {
 export async function addPerson(page: Page, who: Someone): Promise<void> {
   await addToList(page, who);
   await createSignIn(who);
+}
+
+/** Adds them unless an earlier test did, so a test can run without the ones before it. */
+export async function havePerson(page: Page, who: Someone): Promise<void> {
+  const people = new PeoplePage(page);
+  await people.openList();
+  await expect(people.person(nameOf(FIRST_ADMIN))).toBeVisible();
+  if ((await people.person(nameOf(who)).count()) === 0) {
+    await addPerson(page, who);
+  }
 }
 
 /** With the switch on the person's own page, which is open. */

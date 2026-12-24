@@ -76,7 +76,8 @@ a course made of modules. Last, someone imported from a CSV file watches an uplo
 WebKit plays an uploaded MP4. It runs on main every four hours if
 something was merged, and by hand from the Actions tab. Its pictures, each page on a desktop and on
 a phone, are kept with the run for 7 days, with every server's log in `servers.log`. These tests run
-in order, file by file, and need an empty install, so they are not part of `test:e2e`.
+in order, file by file, and need an empty install, so they are not part of `test:e2e`. A run by hand
+can take only the SCORM and cmi5 packages in every browser: those tests make what they need.
 
 The workflow adds `real-install/company-sign-up.yml` to Compose to build the Keycloak add-on
 and catch mail in Mailpit. The last test creates a company at `/start`, reads the emailed code,

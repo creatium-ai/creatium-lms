@@ -3,10 +3,16 @@ name: Courses on a real install
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      only:
+        description: What to run
+        type: choice
+        options: [everything, packages in every browser]
+        default: everything
 permissions:
   contents: read
 concurrency:
-  group: real-install-${{ github.workflow }}-${{ github.ref }}
+  group: real-install-${{ github.workflow }}-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: false
 jobs:
   courses:
@@ -72,7 +78,7 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i testsrc=size=640x360:rate=15 -t 5 -c:v libx264 -pix_fmt yuv420p "$site/upload.mp4"
           nohup python3 -m http.server 5005 --directory "$site" > /dev/null 2>&1 &
           curl -fsS --retry 10 --retry-connrefused --retry-delay 1 -o /dev/null http://localhost:5005/tour.webm
-      - run: pnpm --filter @open-lms/e2e test:e2e:real-install
+      - run: pnpm --filter @open-lms/e2e test:e2e:real-install ${{ inputs.only == 'packages in every browser' && 'other-browsers' || '' }}
       # Docker restarts everything at once and ignores `depends_on`, just as after a reboot.
       - name: Everything comes back after a restart of Docker
         timeout-minutes: 8
