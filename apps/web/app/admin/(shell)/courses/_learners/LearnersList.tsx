@@ -1,9 +1,11 @@
 'use client';
 
 import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { Fragment, type JSX } from 'react';
 import { actionsFor } from '../_assigned/assign-copy';
 import { DUE_COPY } from '../_due/due-copy';
+import { scoresOf } from '../_scores/score-words';
+import { Scores } from '../_scores/Scores';
 import { LEARNERS_COPY as C, STATUS_TONE } from './learners-copy';
 import type { LearnerRow } from './model';
 import * as S from './styles';
@@ -48,10 +50,24 @@ const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   </S.Name>
 );
 
-const captionOf = ({ progress, due, watched, enrolled }: LearnerRow): string =>
-  [progress, due, `Time spent: ${watched}`, `Enrolled ${enrolled}`]
-    .filter((part) => part !== null)
-    .join(' • ');
+const hasScore = ({ scores }: LearnerRow): boolean => scores.length > 0;
+
+const Caption = ({ row }: { row: LearnerRow }): JSX.Element => (
+  <>
+    {row.progress}
+    {hasScore(row) ? (
+      <>
+        {' '}
+        • <Scores scores={row.scores} title={scoresOf(row.name)} inLine />
+      </>
+    ) : null}
+    {[row.due, `Time spent: ${row.watched}`, `Enrolled ${row.enrolled}`]
+      .filter((part) => part !== null)
+      .map((part) => (
+        <Fragment key={part}> • {part}</Fragment>
+      ))}
+  </>
+);
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
@@ -60,15 +76,28 @@ const COLUMNS: TableColumn<LearnerRow>[] = [
     header: 'Progress',
     cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{row.progress}</Lozenge>,
   },
+  {
+    key: 'score',
+    header: 'Score',
+    cell: (row) => <Scores scores={row.scores} title={scoresOf(row.name)} />,
+  },
   { key: 'due', header: 'Due date', cell: (row) => row.due },
   { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
   { key: 'active', header: 'Last active', cell: (row) => row.lastActive },
   { key: 'enrolled', header: 'Enrolled', cell: (row) => row.enrolled },
 ];
 
-// No column for due dates while nobody shown has one.
+/** Not everyone has these: there is no column while nobody shown does. */
+const SOME_HAVE: Readonly<Record<string, (row: LearnerRow) => boolean>> = {
+  due: (row) => row.due !== null,
+  score: hasScore,
+};
+
 const factsFor = (rows: readonly LearnerRow[]): TableColumn<LearnerRow>[] =>
-  COLUMNS.filter(({ key }) => key !== 'due' || rows.some((row) => row.due !== null));
+  COLUMNS.filter(({ key }) => {
+    const has = SOME_HAVE[key];
+    return has === undefined || rows.some(has);
+  });
 
 const columnsFor = (
   rows: readonly LearnerRow[],
@@ -106,7 +135,7 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
           items={rows.map((row) => ({
             key: row.key,
             title: <Name row={row} />,
-            caption: captionOf(row),
+            caption: <Caption row={row} />,
             meter: row.share,
             badge: actions ? <RowAction row={row} actions={actions} /> : undefined,
           }))}

@@ -4,6 +4,7 @@ import { readableTime } from '../_course/facts';
 import { readableDate } from '../_course/model';
 import { dueOn, earlierDue } from '../_due/due-copy';
 import { dueAtOf } from '../_due/model';
+import { toScores, type Score } from '../_scores/score-words';
 
 export type LearnerStatus = 'completed' | 'in_progress' | 'not_started';
 
@@ -24,6 +25,8 @@ export interface LearnerRow {
   /** "Due 12 Jan 2027". Null without a due date. */
   due: string | null;
   overdue: boolean;
+  /** Empty while nothing was reported. */
+  scores: Score[];
   /** Left out where the due date is not this person's own: a rule or a learning path has it. */
   own?: { due: DueDate; note?: string };
   removed: boolean;
@@ -86,6 +89,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     enrolled: readableDate(learner.enrolledAt),
     due: learner.dueAt === null ? null : dueOn(learner.dueAt),
     overdue: learner.overdue,
+    scores: toScores(learner.scores),
     own: ownOf(learner),
     removed: learner.removedAt !== null,
   };
