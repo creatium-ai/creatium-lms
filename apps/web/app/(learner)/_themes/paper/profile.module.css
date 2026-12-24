@@ -1,0 +1,101 @@
+/* The person's own card in Settings. On a phone it is one line of the page, with no box. */
+.card {
+  --soft: var(--ink-soft);
+  --wrong: #a3341f;
+  --line-height: 40px;
+  --overhang: 8px;
+
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-width: 0;
+}
+
+.face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--on-gold);
+  background: var(--gold-soft);
+  border-radius: 50%;
+}
+
+.card[data-editing] {
+  align-items: flex-start;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.who h2 {
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+
+.email {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+@media (width < 900px) {
+  .edit {
+    min-height: 40px;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+}
+
+@media (width >= 700px) {
+  .card {
+    padding: 24px;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--corner);
+  }
+}
+
+@media (width >= 900px) {
+  .card,
+  .card[data-editing] {
+    flex-direction: column;
+    gap: 18px;
+    align-items: stretch;
+    padding: 28px;
+  }
+
+  .face {
+    width: 72px;
+    height: 72px;
+    font-size: 22px;
+  }
+
+  .who h2 {
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .email {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .edit {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0 22px;
+    font-size: 15px;
+  }
+}

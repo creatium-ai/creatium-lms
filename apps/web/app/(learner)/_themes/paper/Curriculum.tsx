@@ -1,0 +1,135 @@
+import { CheckIcon } from '@open-lms/maker-ui';
+import { useId, useState, type JSX } from 'react';
+import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
+import { nextItemOf, type Course, type CourseItem, type CourseModule } from '../../_learning/model';
+import styles from './curriculum.module.css';
+import { LessonIcon } from './LessonIcon';
+
+const CHECK = 17;
+
+interface LessonProps {
+  item: CourseItem;
+  isNext: boolean;
+  opensAfter: string | null;
+}
+
+function actionOf({ item, isNext }: Pick<LessonProps, 'item' | 'isNext'>): string {
+  if (item.started && !item.done) {
+    return 'Continue';
+  }
+  return isNext ? 'Start' : 'Open';
+}
+
+/** The link lies over the whole line. What waits for another module has none yet. */
+function LessonName({ item, isNext, opensAfter }: LessonProps): JSX.Element {
+  if (opensAfter !== null && !item.done) {
+    return <b>{item.title}</b>;
+  }
+  return (
+    <ShellLink
+      href={item.href}
+      aria-label={`${actionOf({ item, isNext })} ${item.title}${item.done ? ' again' : ''}`}
+      aria-current={isNext ? 'step' : undefined}
+    >
+      <b>{item.title}</b>
+    </ShellLink>
+  );
+}
+
+function Lesson(props: LessonProps): JSX.Element {
+  const { item, isNext } = props;
+  return (
+    <li className={styles.lesson} data-next={isNext}>
+      <span className={styles.kind}>
+        <LessonIcon kind={item.kind} />
+      </span>
+      <span className={styles.name}>
+        <LessonName {...props} />
+        <small>{item.kind}</small>
+      </span>
+      {item.done ? (
+        <span className={styles.done}>
+          <CheckIcon size={CHECK} />
+          <VisuallyHidden>Done</VisuallyHidden>
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+/** How far a module is, or what comes before it. */
+function standingOf({ items, opensAfter }: CourseModule): string {
+  const done = items.filter((item) => item.done).length;
+  if (done === items.length) {
+    return 'Done';
+  }
+  if (opensAfter !== null) {
+    return `Opens after ${opensAfter}`;
+  }
+  const lessons = items.length === 1 ? '1 lesson' : `${items.length} lessons`;
+  return done === 0 ? lessons : `${done} of ${lessons}`;
+}
+
+interface ModuleProps {
+  module: CourseModule;
+  number: number;
+  nextId: string | undefined;
+  /** The only module there is starts open. */
+  alone: boolean;
+}
+
+function Module({ module, number, nextId, alone }: ModuleProps): JSX.Element {
+  const list = useId();
+  const [open, setOpen] = useState(alone);
+  const isDone = module.items.every((item) => item.done);
+  return (
+    <section className={styles.module}>
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={list}
+          onClick={() => setOpen(!open)}
+        >
+          <span className={styles.number} data-done={isDone} aria-hidden="true">
+            {isDone ? <CheckIcon size={CHECK} /> : number}
+          </span>
+          <span className={styles.title}>{module.title}</span> <small>{standingOf(module)}</small>
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+      </h3>
+      <ul id={list} hidden={!open}>
+        {module.items.map((item) => (
+          <Lesson
+            key={item.id}
+            item={item}
+            isNext={item.id === nextId}
+            opensAfter={module.opensAfter}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Every module, closed until it is pressed. The button above goes on with the next lesson. */
+export function Curriculum({ course: { modules } }: { course: Course }): JSX.Element {
+  const title = useId();
+  const nextId = nextItemOf({ modules })?.id;
+  return (
+    <section className={styles.sheet} aria-labelledby={title}>
+      <h2 id={title}>Curriculum</h2>
+      {modules.map((module, index) => (
+        <Module
+          key={module.id}
+          module={module}
+          number={index + 1}
+          nextId={nextId}
+          alone={modules.length === 1}
+        />
+      ))}
+    </section>
+  );
+}

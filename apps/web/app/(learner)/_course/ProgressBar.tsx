@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import { useId, type JSX } from 'react';
 import { percentOf } from '../_courses/course-row';
 
-const TRACK_HEIGHT = 8;
+const TRACK_HEIGHT = 6;
 const FULL = 100;
 
 const Root = styled('div')(({ theme }) => ({ display: 'grid', gap: theme.maker.space.xxs }));
@@ -18,19 +18,19 @@ const Head = styled('div')(({ theme }) => ({
   '& b': { fontWeight: 600, fontVariantNumeric: 'tabular-nums' },
 }));
 
-const Track = styled('div')(({ theme }) => ({
+const Track = styled('div')({
   position: 'relative',
   height: TRACK_HEIGHT,
   borderRadius: TRACK_HEIGHT / 2,
-  background: theme.maker.scale.paper['400'],
-}));
+  background: 'var(--track)',
+});
 
-const Fill = styled('span')(({ theme }) => ({
+const Fill = styled('span')({
   display: 'block',
   height: '100%',
   borderRadius: TRACK_HEIGHT / 2,
-  background: theme.maker.scale.teal['600'],
-}));
+  background: 'var(--gold)',
+});
 
 // Where the course completes, as a notch on the track.
 const Mark = styled('span')(({ theme }) => ({

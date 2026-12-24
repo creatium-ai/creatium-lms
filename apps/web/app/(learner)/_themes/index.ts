@@ -1,16 +1,17 @@
+import type { LearnerThemeId } from '@open-lms/contracts';
+import { paper } from './paper';
 import { studio } from './studio';
 import type { LearnerTheme } from './types';
 
-/** Every learner theme. To add one, write its folder next to `studio` and list it here. */
-export const THEMES: readonly [LearnerTheme, ...LearnerTheme[]] = [studio];
+/** Every learner theme, by the id an organization keeps. The type check asks for each one. */
+const BY_ID: Readonly<Record<LearnerThemeId, LearnerTheme>> = { paper, studio };
 
-/** The theme with this id. An unknown or missing id gets the first, so removing one is safe. */
-export function themeFrom(
-  id: string | undefined,
-  themes: readonly [LearnerTheme, ...LearnerTheme[]] = THEMES,
-): LearnerTheme {
-  return themes.find((theme) => theme.id === id) ?? themes[0];
-}
+/** The first one is the default. To add one, see docs/learner-themes.md. */
+export const THEMES: readonly LearnerTheme[] = Object.values(BY_ID);
 
-/** The theme this install uses. Replace the setting here once an admin can pick one. */
-export const currentTheme = (): LearnerTheme => themeFrom(process.env.LEARNER_THEME?.trim());
+/** The theme with this id. An unknown or missing id gets the default, so removing one is safe. */
+export const themeFrom = (id: string | null | undefined): LearnerTheme =>
+  THEMES.find((theme) => theme.id === id) ?? paper;
+
+/** The theme of an organization that has not picked one: what the install says, else the default. */
+export const installTheme = (): LearnerTheme => themeFrom(process.env.LEARNER_THEME?.trim());

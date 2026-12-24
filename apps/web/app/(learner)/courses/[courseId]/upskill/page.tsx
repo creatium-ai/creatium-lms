@@ -4,7 +4,7 @@ import { courseRefused } from '../../../_course/refused';
 import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
 import { usesSample } from '../../../_home/uses-sample';
 import { upskillOf } from '../../../_learning/course-upskill';
-import { currentTheme } from '../../../_themes';
+import { currentTheme } from '../../../_themes/current';
 import { coursePath } from '../../../_ui/routes';
 
 interface Props {
@@ -27,7 +27,7 @@ export default learnerPage<Props>(async (_context, { params }) => {
   if (!course.ok) {
     return courseRefused(course.failure);
   }
-  const { Upskill } = currentTheme();
+  const { Upskill } = await currentTheme();
   if ((course.data.itemCounts?.total ?? 0) === 0) {
     return <Upskill upskill={upskillOf(course.data, null)} />;
   }

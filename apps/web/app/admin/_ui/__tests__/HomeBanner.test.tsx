@@ -31,7 +31,7 @@ it('saves a chosen picture and shows it at once', async () => {
   vi.mocked(shrinkFor).mockResolvedValue(BODY);
   vi.mocked(changePictureAction).mockResolvedValue({
     kind: 'done',
-    brand: { look: null, logo: null, background: null, signIn: null, adminHome: OWN },
+    brand: { look: null, logo: null, background: null, signIn: null, theme: null, adminHome: OWN },
   });
   show({ canChange: true });
   expect(photo()).not.toContain('learner-api');

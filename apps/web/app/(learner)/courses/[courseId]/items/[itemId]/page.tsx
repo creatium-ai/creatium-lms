@@ -3,7 +3,7 @@ import { placeOf } from '../../../../_course/outline-model';
 import { readOutlineOnce } from '../../../../_course/read';
 import { courseRefused, PATHS } from '../../../../_course/refused';
 import { learnerPage, learnerTitle } from '../../../../_guard/learner-page';
-import { currentTheme } from '../../../../_themes';
+import { currentTheme } from '../../../../_themes/current';
 
 interface Props {
   params: Promise<{ courseId: string; itemId: string }>;
@@ -26,7 +26,7 @@ export default learnerPage<Props>(async (_context, { params, searchParams }) => 
     return courseRefused(result.failure);
   }
   const openFailed = (await searchParams).open === 'failed';
-  const { Panel } = currentTheme();
+  const { Panel } = await currentTheme();
   return (
     <Panel>
       <ItemView

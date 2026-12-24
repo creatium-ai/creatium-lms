@@ -303,7 +303,7 @@ The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, prov
 The list contains only providers allowed by the learner's organization, in the order
 `claude`, `chatgpt`. Both use the same URL. When the installation or organization disables
 MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: []}`.
-The list controls which setup guides to show. The API still checks access on every MCP request.
+The web app does not show it to learners, so an admin passes the address on. The API still checks access on every MCP request.
 With MCP off at installation, discovery and the MCP endpoint are absent and the API requires
 no connector configuration.
 

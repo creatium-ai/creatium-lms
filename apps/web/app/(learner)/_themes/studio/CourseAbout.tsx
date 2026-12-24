@@ -2,7 +2,6 @@ import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { LocalDate } from '../../_courses/LocalDate';
 import { longDay, nextItemOf, progressOf, type Course } from '../../_learning/model';
-import { Cover } from './Cover';
 import styles from './course.module.css';
 import ui from './ui.module.css';
 
@@ -81,7 +80,6 @@ export function CourseAbout({ course }: { course: Course }): JSX.Element {
   const next = nextItemOf(course);
   return (
     <aside className={styles.side} aria-label="Course details">
-      <Cover id={course.id} />
       {course.summary ? <p className={styles.summary}>{course.summary}</p> : null}
       <Finished course={course} />
       <p className={styles.percent}>

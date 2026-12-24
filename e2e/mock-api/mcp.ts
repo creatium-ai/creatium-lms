@@ -12,7 +12,7 @@ function organisationKey(token: string) {
   return PEOPLE[name as keyof typeof PEOPLE].organisationId + '~' + (run ?? '');
 }
 
-export async function answerMcp(req: IncomingMessage, res: ServerResponse, url: URL) {
+export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
   const caller = whoCalls(req);
   if ('status' in caller) {
     return send(res, personaFailure(caller));
@@ -26,19 +26,6 @@ export async function answerMcp(req: IncomingMessage, res: ServerResponse, url: 
     serverEnabled: true,
     url: 'https://learn.example.org/mcp',
   };
-  if (url.pathname === '/me/mcp-connection') {
-    if (req.method !== 'GET') {
-      return send(res, failure('not_found'));
-    }
-    const providers = (['claude', 'chatgpt'] as const).filter(
-      (name) => current.serverEnabled && current.enabled && current[name],
-    );
-    const enabled = providers.length > 0;
-    return send(res, {
-      status: 200,
-      body: { enabled, url: enabled ? current.url : null, providers },
-    });
-  }
   if (!permissionsNow(caller.token).includes('platform.manage')) {
     return send(res, failure('forbidden'));
   }

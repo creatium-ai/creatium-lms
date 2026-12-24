@@ -35,7 +35,7 @@ const view = (itemId: string, source: MyOutline) => (
   <ItemView outline={source} itemId={itemId} paths={PATHS} />
 );
 const show = (itemId: string, source = outline()) => renderInTheme(view(itemId, source));
-const list = () => within(screen.getByRole('navigation', { name: 'In this course' }));
+const list = () => within(screen.getByRole('navigation', { name: 'Course progress' }));
 const link = (name: string | RegExp) => screen.getByRole('link', { name });
 const goesTo = (name: string) => link(name).getAttribute('href');
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
@@ -76,7 +76,7 @@ describe('the list of a course', () => {
     expect(list().getByRole('link', { name: 'Welcome Web page · Done' })).toBeTruthy();
     const open = document.querySelectorAll('[aria-current="true"]');
     expect(open).toHaveLength(1);
-    expect(open[0]?.textContent).toContain('Price objections Video · 12 minNow');
+    expect(open[0]?.textContent).toContain('Price objections Video · 12 min');
   });
 
   it('shows the module of the open item, and opens another on a press', () => {
@@ -84,6 +84,17 @@ describe('the list of a course', () => {
     expect(list().queryByRole('link', { name: /Pricing game/ })).toBeNull();
     fireEvent.click(list().getByRole('button', { name: 'Practice 0 of 2 done' }));
     expect(goesTo('Pricing game Interactive lesson')).toBe(`${ITEM}/${ITEMS.game}`);
+  });
+
+  it('shows every module with how much of it is done, and how far a started item is', () => {
+    show(ITEMS.welcome, started(ITEMS.objections));
+    expect(list().getByRole('button', { name: 'The basics 1 of 2 done' })).toBeTruthy();
+    expect(list().getByRole('button', { name: 'Practice 0 of 2 done' })).toBeTruthy();
+    const item = list().getByRole('link', { name: /^Price objections/ });
+    expect(item.textContent).toMatch(/In progress, (\d+)%\1%$/);
+    cleanup();
+    show(ITEMS.welcome, finished());
+    expect(list().getByRole('button', { name: 'Practice Done' })).toBeTruthy();
   });
 
   it('is not there for a course of one item, which reads as a course', () => {
@@ -96,10 +107,10 @@ describe('the list of a course', () => {
 });
 
 describe('one item', () => {
-  it('is headed by its own name and place, and leads back to its course', () => {
+  it('is headed by its own name, says what it is, and leads back to its course', () => {
     show(ITEMS.objections);
     expect(heading()).toBe('Price objections');
-    expect(screen.getByText('The basics, 2 of 2 · Video · 12 min')).toBeTruthy();
+    expect(screen.getByText('Video · 12 min', { selector: 'h1 + p' })).toBeTruthy();
     expect(goesTo('Sales onboarding')).toBe(COURSE);
   });
 
@@ -192,6 +203,14 @@ describe('finishing an item', () => {
     show(ITEMS.pricing, finished());
     expect(screen.getByText('Course completed')).toBeTruthy();
     expect(goesTo('Back to My courses')).toBe('/courses');
+  });
+
+  it('is said in a place that screen readers knew of before', () => {
+    const { rerender } = show(ITEMS.pricing);
+    const isShown = (each: HTMLElement) => getComputedStyle(each.parentElement!).display !== 'none';
+    const waiting = screen.getAllByRole('status', { hidden: true }).filter(isShown);
+    rerender(view(ITEMS.pricing, finished()));
+    expect(waiting).toContain(screen.getByText('Course completed').closest('[role="status"]'));
   });
 
   it('names the day the course was completed, not the day of the item on screen', () => {

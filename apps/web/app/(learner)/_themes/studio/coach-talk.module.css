@@ -28,15 +28,14 @@
   margin-left: auto;
   font-size: 14px;
   color: inherit;
-  background: var(--panel);
-  backdrop-filter: blur(50px);
+  background: none;
   border: 0;
-  border-radius: 14px;
+  border-radius: 50%;
 }
 
-.ask:hover,
-.ask[aria-expanded='true'] {
-  background: rgb(10 8 7 / 75%);
+.ask:hover .picture,
+.ask[aria-expanded='true'] .picture {
+  background: rgb(255 255 255 / 34%);
 }
 
 .ask > span:last-child {
@@ -113,17 +112,16 @@
   .ask {
     position: absolute;
     top: 0;
-    right: 93px;
+    right: 64px;
+    justify-content: center;
     min-width: 56px;
     height: 56px;
-    justify-content: center;
-    background: rgb(0 0 0 / 32%);
-    border-radius: 12px;
   }
 
-  .ask:hover,
-  .ask[aria-expanded='true'] {
-    background: rgb(0 0 0 / 46%);
+  .picture,
+  .ask:hover .picture {
+    background: var(--panel);
+    backdrop-filter: blur(50px);
   }
 
   .sheet {
@@ -136,6 +134,14 @@
 @media (width >= 1180px) {
   .ask {
     padding: 6px 16px 6px 12px;
+    background: var(--panel);
+    backdrop-filter: blur(50px);
+    border-radius: var(--corner);
+  }
+
+  .ask .picture,
+  .ask:hover .picture {
+    background: rgb(255 255 255 / 18%);
   }
 
   .ask > span:last-child {

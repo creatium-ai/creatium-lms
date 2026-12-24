@@ -1,0 +1,528 @@
+/* The Paper frame. Phone first; the wider layouts follow at the end. */
+.shell {
+  /* The colors of the design. A brand's own come in over these: see `learnerStyle`. */
+  --teal: #10454b;
+  --teal-mid: #1c6469;
+  --teal-glow: linear-gradient(140deg, var(--teal-mid), var(--teal));
+  --on-teal: #fff;
+  --gold: #e2bc6a;
+  --gold-soft: #f3d084;
+  --on-gold: #10454b;
+  /* The same gold where it stands on teal: a brand's accent may need another shade there. */
+  --gold-on-teal: var(--gold-soft);
+  --on-gold-on-teal: var(--on-gold);
+  --gold-tint: rgb(243 210 139 / 50%);
+  --number: #7e5f2c;
+  --paper: #fcf5ea;
+  --veil: color-mix(in srgb, var(--paper) 90%, transparent);
+  --cream: #f8ebd0;
+  --ink: #1d2424;
+  --ink-soft: #565f5e;
+  --glass: linear-gradient(
+    140deg,
+    rgb(255 251 243 / 72%),
+    rgb(255 246 229 / 42%) 55%,
+    rgb(255 249 238 / 58%)
+  );
+  --glass-solid: #fffaf2;
+  --warm: color-mix(in srgb, var(--gold-soft) 26%, var(--glass-solid));
+  --glass-edge: rgb(234 217 186 / 60%);
+  --hover: rgb(255 252 245 / 80%);
+  --white: #fffbf5;
+  --line: rgb(16 69 75 / 10%);
+  --track: rgb(16 69 75 / 12%);
+  --corner: 24px;
+  --corner-small: 14px;
+  --gap: 12px;
+  --tabs: 64px;
+
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    calc(var(--tabs) + 44px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  font-family: var(--font, 'Inter Variable'), Inter, system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* The page's own picture, as it is: no light or tint over it. */
+.shell::before,
+.main::after {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background:
+    url('../../../admin/_ui/maker-ground.webp') center top / 1000px,
+    var(--paper);
+}
+
+/* An organization's own picture can be any color: paper over it, so dark words still read well. */
+.shell[data-picture='own']::before,
+.shell[data-picture='own'] .main::after {
+  background:
+    linear-gradient(var(--veil), var(--veil)),
+    var(--picture) center / cover;
+}
+
+.shell *,
+.shell *::before,
+.shell *::after {
+  box-sizing: border-box;
+}
+
+/* In a layer, so any class wins over these resets, whatever order the files load in. */
+@layer learner-reset {
+  :where(.shell) :where(h1, h2, p, ul, ol) {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  :where(.shell) :where(a) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :where(.shell) :where(button) {
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+    background: none;
+    border: 0;
+  }
+}
+
+/* Two rings: teal shows on paper and glass, the pale one on teal. */
+.shell :focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--white);
+}
+
+/* Only a script brings the focus here, to be read out: such a place draws no ring. */
+.shell [tabindex='-1']:not(a, button, input):focus-visible {
+  box-shadow: none;
+}
+
+.skip {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  padding: 12px 16px;
+  color: var(--on-teal);
+  background: var(--teal);
+  border-radius: 99px;
+}
+
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.main:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+}
+
+/* What gets the focus stops above the tab bar, never behind it. */
+@media (width < 700px) {
+  :root:has(.shell[data-menu='on']) {
+    --covered-bottom: calc(92px + env(safe-area-inset-bottom));
+
+    scroll-padding-bottom: var(--covered-bottom);
+  }
+}
+
+/* A lesson has its own way on at the bottom of a phone: the menu leaves it the place. */
+@media (width < 700px) {
+  .shell:has([data-in-reach]) .nav {
+    display: none;
+  }
+}
+
+/* No box of its own on a phone, so the menu inside can sit at the bottom of the screen. */
+.bar {
+  display: contents;
+}
+
+.logo {
+  min-width: 0;
+  margin-right: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 44px;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--teal);
+  white-space: nowrap;
+  border-radius: 8px;
+}
+
+/* A floating bar above the thumb, clear of the home indicator. */
+.nav {
+  position: fixed;
+  inset: auto max(20px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  z-index: 3;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding: 5px;
+  background: var(--teal-glow);
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 99px;
+}
+
+.nav a {
+  display: grid;
+  gap: 3px;
+  place-content: center;
+  place-items: center;
+  height: calc(var(--tabs) - 12px);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 14px;
+  color: rgb(255 255 255 / 80%);
+  border-radius: 99px;
+}
+
+.nav a:hover,
+.nav a[aria-current] {
+  color: var(--on-teal);
+}
+
+.nav a[aria-current] {
+  font-weight: 600;
+  background: rgb(255 255 255 / 14%);
+}
+
+.nav svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nav a[aria-current] svg {
+  color: var(--gold-on-teal);
+}
+
+/* A quick second press must not select the menu's text, nor a tap flash it blue. */
+.account {
+  position: relative;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.account summary {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -4px;
+  list-style: none;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.account summary::-webkit-details-marker {
+  display: none;
+}
+
+.account summary span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal);
+  background: var(--white);
+  border-radius: 50%;
+}
+
+.account summary svg {
+  display: none;
+}
+
+.footer {
+  display: none;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding-top: 10px;
+}
+
+/* A message is one sheet of glass: a large title, a few words, and what to do at the bottom. */
+.main [data-message] {
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  max-width: 527px;
+  min-height: 331px;
+  padding: 24px;
+  text-align: center;
+  background: var(--glass);
+  backdrop-filter: blur(22px) saturate(1.35);
+  border: 1px solid var(--glass-edge);
+  border-radius: var(--corner);
+}
+
+.main [data-message] > [aria-hidden] {
+  display: none;
+}
+
+.main [data-message] > h1 {
+  align-self: end;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  color: var(--teal);
+}
+
+.main [data-message] > p {
+  max-width: 420px;
+  margin: 12px 0 24px;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--ink-soft);
+}
+
+.main [data-steps] {
+  justify-content: center;
+  margin: 0;
+}
+
+.main [data-steps] :is(a, button) {
+  min-height: 44px;
+  padding: 0 22px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--teal);
+  text-decoration: none;
+  background: var(--white);
+  border: 1px solid var(--glass-edge);
+  border-radius: 99px;
+  box-shadow: none;
+}
+
+.main [data-steps] :is(a, button):hover {
+  background: var(--cream);
+}
+
+/* What to do first. */
+.main [data-steps] > :is(a, button):first-child {
+  color: var(--on-teal);
+  background: var(--teal);
+  border-color: var(--teal);
+}
+
+.main [data-steps] > :is(a, button):first-child:hover {
+  background: var(--teal-mid);
+}
+
+/* Its height is fixed, so a wide logo and a square one both sit well in the bar. */
+.logo img {
+  display: block;
+  width: auto;
+  max-width: 160px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.logo:has(img) {
+  display: grid;
+  align-items: center;
+  height: 44px;
+}
+
+/* The book beside the product's own name. */
+.logo:has(svg) {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+
+.logo svg {
+  flex: none;
+}
+
+/* Nobody is signed in: no menu, so no room is kept for it. */
+.shell[data-menu='off'] {
+  --tabs: 0px;
+}
+
+.shell[data-menu='off'] .header:has(.bar:only-child) {
+  justify-content: center;
+}
+
+.shell[data-menu='off'] .logo:has(img) {
+  margin: 0;
+  padding: 0;
+  max-width: 100%;
+}
+
+.shell[data-menu='off'] .logo img {
+  height: 30px;
+  max-width: min(160px, 60vw);
+}
+
+/* From a tablet up, and a phone on its side: the menu stands in the middle of the top. */
+@media (width >= 700px) {
+  .shell {
+    --gap: 20px;
+    --tabs: 0px;
+
+    padding: 0 max(28px, env(safe-area-inset-right)) 56px max(28px, env(safe-area-inset-left));
+  }
+
+  .shell::before,
+  .main::after {
+    background:
+      url('../../../admin/_ui/maker-ground.webp') center top / max(100%, 1440px) auto,
+      var(--paper);
+  }
+
+  .header {
+    width: min(100%, 1200px);
+    min-height: 84px;
+    margin: 0 auto;
+  }
+
+  .bar {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .logo {
+    justify-self: start;
+    /* A wide logo ends before the menu starts. */
+    max-width: calc(100% - 16px);
+  }
+
+  .logo img {
+    max-width: min(160px, 100%);
+    height: 22px;
+  }
+
+  .nav {
+    position: static;
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    background: rgb(255 251 245 / 60%);
+    backdrop-filter: blur(18px);
+    border-color: var(--glass-edge);
+  }
+
+  .nav a {
+    height: 44px;
+    padding: 0 24px;
+    font-size: 15px;
+    line-height: 20px;
+    color: var(--ink-soft);
+  }
+
+  .nav a:hover {
+    color: var(--teal);
+  }
+
+  .nav a[aria-current] {
+    font-weight: 500;
+    color: var(--on-teal);
+    background: var(--teal);
+  }
+
+  .nav svg {
+    display: none;
+  }
+
+  .account {
+    position: absolute;
+    top: 20px;
+    right: 0;
+  }
+
+  .account summary {
+    margin: 0;
+  }
+
+  .account summary span {
+    width: 44px;
+    height: 44px;
+    font-size: 14px;
+    color: var(--on-gold);
+    background: var(--gold-soft);
+  }
+
+  .main {
+    align-items: center;
+    padding: 28px 0 0;
+  }
+
+  .main [data-message] {
+    padding: 32px;
+  }
+
+  .main [data-message] > h1 {
+    font-size: 34px;
+  }
+}
+
+/* With nobody known, the message is the whole page: in the middle, whatever its size. */
+.shell[data-menu='off'] .main {
+  justify-content: center;
+  padding-block: 24px;
+}
+
+.shell[data-menu='off'] .main > * {
+  width: min(100%, 527px);
+}
+
+/* A page comes in from under the paper once its skeleton is gone. Fading the page itself would take
+   the blur off its glass until the end. */
+.main::after {
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .main:not(:has(> [aria-busy='true']))::after {
+    animation: lift 200ms ease-out;
+  }
+}
+
+@keyframes lift {
+  from {
+    opacity: 0.4;
+  }
+}

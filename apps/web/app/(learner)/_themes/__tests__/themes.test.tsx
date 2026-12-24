@@ -1,9 +1,10 @@
+import { LEARNER_THEMES, type LearnerThemeId } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { learningSummary } from '../../../../test/learning';
 import { navigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
-import { levelOf } from '../../_home/model';
+import { levelOf, type LearnerHome } from '../../_home/model';
 import { SAMPLE_HOME } from '../../_home/sample';
 import { SAMPLE_SKILLS, SAMPLE_UPSKILL } from '../../_learning/sample';
 import { SAMPLE_COURSES } from '../../_learning/sample-courses';
@@ -11,7 +12,6 @@ import { SAMPLE_COURSE_LIST } from '../../_learning/sample-list';
 import { sampleSummary } from '../../_learning/sample-summary';
 import { totalsOf } from '../../_learning/totals';
 import { THEMES, themeFrom } from '../index';
-import type { LearnerTheme } from '../types';
 
 vi.mock(
   'next/navigation',
@@ -22,40 +22,78 @@ const NOW = new Date('2026-12-22T10:00:00.000Z');
 const LEARNING = { courses: totalsOf(sampleSummary(NOW)), skills: SAMPLE_SKILLS };
 const NONE = { total: 0, notStarted: 0, inProgress: 0, completed: 0 };
 const NO_LEARNING = { courses: totalsOf(learningSummary({ courses: NONE })), skills: [] };
+const HOME: LearnerHome = {
+  ...SAMPLE_HOME,
+  courses: [],
+  hasMore: false,
+  hasFinishedAll: false,
+  active: null,
+};
+/** What the themes say or place in their own way. */
+interface Own {
+  menu: readonly (readonly [name: string, href: string])[];
+  skillLevel: number;
+  active: () => HTMLElement | null;
+  finished: string;
+  added: RegExp;
+}
+const OWN: Readonly<Record<LearnerThemeId, Own>> = {
+  paper: {
+    menu: [
+      ['Home', '/learner'],
+      ['Progress', '/analytics'],
+    ],
+    skillLevel: 3,
+    active: () => document.querySelector<HTMLElement>('[data-course][aria-current="true"]'),
+    finished: 'Done',
+    added: /3 lessons were added since then/,
+  },
+  studio: {
+    menu: [
+      ['Home', '/learner'],
+      ['Settings', '/settings'],
+    ],
+    skillLevel: 2,
+    active: () => screen.getByRole('region', { name: 'Active course' }),
+    finished: 'Finished',
+    added: /3 items were added since then/,
+  },
+};
 const BRAND = { logo: 'Example', picture: null, owner: 'Example' };
 
 afterEach(cleanup);
 
-it('gives every theme its own id', () => {
-  expect(new Set(THEMES.map(({ id }) => id)).size).toBe(THEMES.length);
+it('has a theme for every id that an admin can pick, the default first', () => {
+  expect(THEMES.map(({ id }) => id)).toEqual(LEARNER_THEMES);
 });
 
-it('picks the named theme, and the first one for a name it does not know', () => {
-  const other: LearnerTheme = { ...THEMES[0], id: 'other' };
-  expect(themeFrom('other', [THEMES[0], other])).toBe(other);
-  expect(themeFrom('gone', [THEMES[0], other])).toBe(THEMES[0]);
-  expect(themeFrom(undefined)).toBe(THEMES[0]);
+it('picks the named theme, and the default for a name it does not know', () => {
+  expect(themeFrom('studio').name).toBe('Room');
+  expect(themeFrom('gone')).toBe(THEMES[0]);
+  expect(themeFrom(null)).toBe(THEMES[0]);
 });
 
 // Any theme added to THEMES has to pass these too.
-describe.each(THEMES)('$name', ({ Shell, Home }) => {
+describe.each(THEMES)('$name', ({ id, Shell, Home }) => {
   const frame = { brand: BRAND, look: null, background: null, signOutPath: null };
 
   it('draws the menu, marks the open page, and holds the screen', () => {
     navigation.pathname = '/courses';
     renderInTheme(
       <Shell person={{ name: 'Asha', hasAdminAccess: false }} {...frame}>
-        <Home home={SAMPLE_HOME} />
+        <Home home={HOME} />
       </Shell>,
     );
     const link = (name: string) => screen.getByRole('link', { name });
-    expect(link('Home').getAttribute('href')).toBe('/learner');
     expect(link('Courses').getAttribute('aria-current')).toBe('page');
-    expect(link('Settings').getAttribute('aria-current')).toBeNull();
+    for (const [name, href] of OWN[id].menu) {
+      expect(link(name).getAttribute('href')).toBe(href);
+      expect(link(name).getAttribute('aria-current')).toBeNull();
+    }
     expect(screen.getByRole('main').id).toBe('learner-main');
     expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
     for (const { title } of SAMPLE_HOME.skills) {
-      expect(screen.getByRole('heading', { level: 2, name: title })).toBeTruthy();
+      expect(screen.getByRole('heading', { level: OWN[id].skillLevel, name: title })).toBeTruthy();
     }
   });
 
@@ -70,30 +108,35 @@ describe.each(THEMES)('$name', ({ Shell, Home }) => {
   });
 
   it('works without a coach', () => {
-    renderInTheme(<Home home={{ ...SAMPLE_HOME, coach: null }} />);
+    renderInTheme(<Home home={{ ...HOME, coach: null }} />);
     expect(screen.queryByText('Talk to your coach')).toBeNull();
     expect(screen.getByText('Lead generation')).toBeTruthy();
   });
 });
 
 describe.each(THEMES)('$name, the other screens', (theme) => {
+  const own = OWN[theme.id];
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  /** Every module starts closed. */
+  const openModules = () =>
+    screen.getAllByRole('button', { expanded: false }).forEach((module) => fireEvent.click(module));
 
-  it('swaps the active course, and keeps finished ones apart', () => {
+  it('swaps the active course, and shows finished ones on their own', () => {
     renderInTheme(<theme.Courses first={SAMPLE_COURSE_LIST} />);
-    const active = () => within(screen.getByRole('region', { name: 'Active course' }));
+    const active = () => within(own.active()!);
     expect(active().getByText('Sales onboarding')).toBeTruthy();
     press('Make active: New managers');
     expect(active().getByText('New managers')).toBeTruthy();
     expect(document.activeElement?.textContent).toBe('New managers');
     expect(screen.getByText('Sales onboarding')).toBeTruthy();
-    expect(screen.queryByText('Product knowledge')).toBeNull();
-    press('Finished');
+    press(own.finished);
     expect(screen.getByText('Product knowledge')).toBeTruthy();
+    expect(screen.queryByText('Sales onboarding')).toBeNull();
   });
 
   it('offers the next item of a course, and holds back what is not open yet', () => {
     renderInTheme(<theme.Course course={SAMPLE_COURSES[0]!} />);
+    openModules();
     expect(
       screen.getByRole('link', { name: 'Start Renewal call with a tough buyer' }),
     ).toBeTruthy();
@@ -103,6 +146,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
 
   it('opens an item that is done again, and says it is done', () => {
     renderInTheme(<theme.Course course={SAMPLE_COURSES[0]!} />);
+    openModules();
     const row = within(screen.getByText('Welcome').closest('li')!);
     expect(row.getByText('Done')).toBeTruthy();
     expect(row.getByRole('link', { name: 'Open Welcome again' })).toBeTruthy();
@@ -114,9 +158,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
       <theme.Course course={{ ...course!, finishedOn: '2026-12-08T12:00:00.000Z' }} />,
     );
     expect(screen.getByText('8 Dec 2026')).toBeTruthy();
-    expect(screen.getByText(/3 items were added since then/).textContent).toContain(
-      'The course stays completed.',
-    );
+    expect(screen.getByText(own.added).textContent).toContain('The course stays completed.');
     rerender(<theme.Course course={SAMPLE_COURSES.at(-1)!} />);
     expect(screen.queryByText(/added since then/)).toBeNull();
   });

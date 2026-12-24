@@ -4,15 +4,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import type { BrandView, PictureKind } from '../../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
-import { changeLookAction, changePictureAction } from '../actions';
+import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
 import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
 
-vi.mock('../actions', () => ({ changeLookAction: vi.fn(), changePictureAction: vi.fn() }));
+vi.mock('../actions', () => ({
+  changeLookAction: vi.fn(),
+  changePictureAction: vi.fn(),
+  changeThemeAction: vi.fn(),
+}));
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
 
-const NONE: BrandView = { look: null, logo: null, background: null, signIn: null, adminHome: null };
+const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const NONE: BrandView = { look: null, theme: null, ...PICTURELESS };
+const THEMES = [
+  { id: 'paper', name: 'Paper', picture: '/standard.webp' },
+  { id: 'studio', name: 'Room', picture: '/room.webp' },
+] as const;
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const PICKED = 'data:image/webp;base64,UklGRg==';
 const FILE = new File(['x'], 'office.png', { type: 'image/png' });
@@ -22,7 +31,8 @@ const show = (current: Partial<BrandView> = {}) =>
   renderInTheme(
     <BrandScreen
       current={{ ...NONE, ...current }}
-      standard="/standard.webp"
+      themes={THEMES}
+      fallback="paper"
       logo="/original.svg"
       ownAddress
     />,
@@ -48,9 +58,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Brand page', () => {
-  it('has three groups, one Change button for each picture, and nothing to publish', () => {
+  it('has the theme and three groups, one Change button for each picture, and nothing to publish', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
+      COPY.theme,
       'Logo',
       'Color',
       'Pictures',
@@ -114,7 +125,8 @@ describe('the Brand page', () => {
   });
 
   it('publishes a logo and every picture together', async () => {
-    const brand = { look: null, logo: '/logo', background: '/b', signIn: '/s', adminHome: '/a' };
+    const own = { logo: '/logo', background: '/b', signIn: '/s', adminHome: '/a' };
+    const brand: BrandView = { ...NONE, ...own };
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
     show();
     for (const name of [COPY.yourLogo, signIn, background, adminHome]) {
@@ -153,7 +165,9 @@ describe('the Brand page', () => {
   });
 
   it('has no sign-in picture where companies have no address of their own', () => {
-    renderInTheme(<BrandScreen current={NONE} standard="/standard.webp" logo="/original.svg" />);
+    renderInTheme(
+      <BrandScreen current={NONE} themes={THEMES} fallback="paper" logo="/original.svg" />,
+    );
     expect(button(`Change ${signIn}`)).toBeNull();
     expect(button(`Change ${background}`)).toBeTruthy();
   });
@@ -202,5 +216,42 @@ describe('the Brand page', () => {
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
     expect(vi.mocked(changeLookAction).mock.calls).toEqual([[look], [STANDARD_LOOK]]);
+  });
+});
+
+describe('the learner theme', () => {
+  it('is one choice of all themes, the default until one is picked', () => {
+    show();
+    const group = within(screen.getByRole('radiogroup', { name: COPY.theme }));
+    expect(group.getAllByRole('radio')).toHaveLength(THEMES.length);
+    expect([radio('Paper').checked, radio('Room').checked]).toEqual([true, false]);
+    cleanup();
+    show({ theme: 'studio' });
+    expect(radio('Room').checked).toBe(true);
+  });
+
+  it('is published with the page, and changes only what learners see', async () => {
+    const brand: BrandView = { ...NONE, theme: 'studio' };
+    vi.mocked(changeThemeAction).mockResolvedValue({ kind: 'done', brand });
+    show();
+    await userEvent.click(radio('Room'));
+    expect(sourceOf(background)).toBe('/room.webp');
+    expect(screen.getAllByText(COPY.unpublished).length).toBeGreaterThan(0);
+    expect(changeThemeAction).not.toHaveBeenCalled();
+    await press(COPY.publish);
+    await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
+    expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio']]);
+    expect(changeLookAction).not.toHaveBeenCalled();
+    expect(button(COPY.publish)?.disabled).toBe(true);
+  });
+
+  it('is picked with the arrow keys, and has nothing to publish once it is back', async () => {
+    show();
+    radio('Paper').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(radio('Room').checked).toBe(true);
+    expect(button(COPY.publish)?.disabled).toBe(false);
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(button(COPY.publish)?.disabled).toBe(true);
   });
 });

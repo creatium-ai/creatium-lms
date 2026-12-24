@@ -56,14 +56,14 @@ test.describe("the learner's own progress", () => {
       await learner.button('Objection handling').click();
       await expect(page.getByRole('img', { name: 'Not measured yet' })).toBeVisible();
     });
-    await test.step('Home has every skill, and Upskill opens it', async () => {
+    await test.step('Home has every skill, and its card opens it', async () => {
       await learner.open('/learner');
       const cards = learner.main.getByRole('list', { name: 'Your skills' }).getByRole('listitem');
       await expect(cards).toHaveCount(4);
       const card = cards.filter({ hasText: 'Negotiation' });
-      await expect(card).toContainText('2/5');
-      await expect(card.getByRole('img', { name: 'Needs work' })).toBeVisible();
-      await card.getByRole('link', { name: 'Upskill in Negotiation' }).click();
+      await expect(card).toContainText('Level 2 of 5');
+      await expect(card).toContainText('Needs work');
+      await card.getByRole('link', { name: 'Negotiation', exact: true }).click();
       await expect(learner.heading('Negotiation')).toBeVisible();
       await expect(learner.main).toContainText('Level 2 of 5 · Target 4');
       await expect(learner.main).toContainText('No courses here yet.');
@@ -109,7 +109,7 @@ test.describe("the learner's own progress", () => {
       const learner = new LearnerPage(page);
       await signInAs('learner');
       await learner.open(path);
-      await atEverySize(page, () => expect(learner.heading('Analytics')).toBeVisible());
+      await atEverySize(page, () => expect(learner.heading('Your progress')).toBeVisible());
     });
   }
 });

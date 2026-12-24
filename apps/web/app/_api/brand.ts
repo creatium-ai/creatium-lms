@@ -6,6 +6,8 @@ import {
   BrandPicture,
   type BrandLook,
   type BrandPictureKind,
+  type LearnerThemeChoice,
+  type LearnerThemeId,
   type PictureBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
@@ -15,10 +17,17 @@ import { callApi, type ApiCallContext, type ApiResult } from './call';
 export type PictureKind = BrandPictureKind;
 
 /** How the organisation looks, with addresses a browser can load its pictures from. */
-export type BrandView = { look: BrandLook | null } & Record<PictureKind, string | null>;
+export type BrandView = {
+  look: BrandLook | null;
+  /** The learner theme that was picked; null while none was. */
+  theme: LearnerThemeId | null;
+  /** The API gave no usable answer, so nothing here says what was picked. */
+  isUnread?: true;
+} & Record<PictureKind, string | null>;
 
 const PLAIN: BrandView = {
   look: null,
+  theme: null,
   logo: null,
   background: null,
   signIn: null,
@@ -32,6 +41,7 @@ const addressOf = (kind: PictureKind, picture: { version: string } | null): stri
 export const viewOf = (brand: Brand): BrandView => ({
   ...PLAIN,
   look: brand.look,
+  theme: brand.theme,
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),
 });
 
@@ -53,7 +63,7 @@ export const readPicture = (
  */
 export const loadBrand = cache(async (): Promise<BrandView> => {
   const brand = await readBrand();
-  return brand.ok ? viewOf(brand.data) : PLAIN;
+  return brand.ok ? viewOf(brand.data) : { ...PLAIN, isUnread: true };
 });
 
 /** The saved look for the page that changes it, which must know when it could not be read. */
@@ -62,6 +72,12 @@ export const readBrandToEdit = (session?: ApiSession): Promise<AdminResult<Brand
 
 export const saveLook = (body: BrandLook, session?: ApiSession): Promise<AdminResult<Brand>> =>
   callAdminApi({ method: 'PUT', path: '/admin/brand/look', body, shape: Brand }, session);
+
+export const saveTheme = (
+  body: LearnerThemeChoice,
+  session?: ApiSession,
+): Promise<AdminResult<Brand>> =>
+  callAdminApi({ method: 'PUT', path: '/admin/brand/theme', body, shape: Brand }, session);
 
 export const savePicture = (
   kind: PictureKind,

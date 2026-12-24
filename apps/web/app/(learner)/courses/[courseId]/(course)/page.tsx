@@ -8,7 +8,7 @@ import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
 import { usesSample } from '../../../_home/uses-sample';
 import { toCourse } from '../../../_learning/from-outline';
 import { sampleCourse } from '../../../_learning/load';
-import { currentTheme } from '../../../_themes';
+import { currentTheme } from '../../../_themes/current';
 import { LearnerMessage } from '../../../_ui/LearnerMessage';
 
 interface Props {
@@ -27,8 +27,8 @@ export const generateMetadata = learnerTitle<Props>(async ({ params }) => {
   return result.ok ? result.data.course.title : UNNAMED;
 });
 
-function SampleCourse({ courseId }: { courseId: string }) {
-  const { Course } = currentTheme();
+async function sampleOf(courseId: string) {
+  const { Course } = await currentTheme();
   const course = sampleCourse(courseId);
   return course ? (
     <Course course={course} />
@@ -44,7 +44,7 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
     return courseRefused(result.failure);
   }
   const outline = result.data;
-  const { Course, Panel } = currentTheme();
+  const { Course, Panel } = await currentTheme();
   const only = isSingle(outline) ? itemsOf(outline)[0] : undefined;
   if (only === undefined) {
     return <Course course={toCourse(outline, course.description)} />;
@@ -61,7 +61,7 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
 export default learnerPage<Props>(async (_context, { params, searchParams }) => {
   const { courseId } = await params;
   if (usesSample()) {
-    return <SampleCourse courseId={courseId} />;
+    return sampleOf(courseId);
   }
   const result = await readCourseOnce(courseId);
   if (!result.ok) {
@@ -72,7 +72,7 @@ export default learnerPage<Props>(async (_context, { params, searchParams }) => 
   if (course.available && (course.itemCounts?.total ?? 0) > 0) {
     return modulesOf(course, openFailed);
   }
-  const { Panel } = currentTheme();
+  const { Panel } = await currentTheme();
   return (
     <Panel>
       <CourseView course={course} paths={PATHS} openFailed={openFailed} />
