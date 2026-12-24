@@ -105,7 +105,7 @@ function StepTitle({ at, step, title }: HeadingProps): JSX.Element {
 /** A new course in three steps. Nothing is sent before the last one. */
 export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const course = useNewCourse(owner);
-  const { step, values } = course;
+  const { step, values, picture, reading } = course;
   const { draft } = course.edit;
   const saved = useSaveCourse(course);
   const { save, saving, failed } = saved;
@@ -131,7 +131,7 @@ export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
         )}
         {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
         {step === 'preview' ? (
-          <PreviewStep {...{ values, draft, failed, go }} upload={course.picture} />
+          <PreviewStep {...{ values, picture, reading, draft, failed, go }} />
         ) : null}
       </NoticedBody>
       <StepButtons

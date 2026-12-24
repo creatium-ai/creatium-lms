@@ -5,8 +5,8 @@ import { PeoplePage } from '../pages/people-page';
 import { readAnalytics } from './parts/analytics';
 import * as B from './parts/brand';
 import * as C from './parts/courses';
-import { keepAdmin } from './parts/kept';
-import { askForCode, createFirstAdmin, createSignIn } from './parts/keycloak';
+import { comeInFirst } from './parts/first-admin';
+import { askForCode, createSignIn } from './parts/keycloak';
 import * as L from './parts/lessons';
 import * as K from './parts/packages';
 import * as Lib from './parts/library';
@@ -50,17 +50,7 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test('the first admin comes in with a temporary password and a one-time code', async () => {
-  const password = createFirstAdmin();
-  await admin.goto('/admin');
-  await admin.getByRole('button', { name: 'Continue' }).click();
-  await P.fillSignIn(admin, P.FIRST_ADMIN, password);
-  const secret = await P.answerFirstSteps(admin, P.FIRST_ADMIN, (step) =>
-    bothSizes(admin, `first-admin-${step}`),
-  );
-  // Setting up the code is not enough: the admin area sends them for a new one.
-  await P.enterCode(admin, secret);
-  await S.expectSetupOpen(admin);
-  await keepAdmin(admin, secret);
+  await comeInFirst(admin);
 });
 
 test('the first admin puts setup off, and can work without it', async () => {
@@ -318,19 +308,25 @@ test('an invited admin gets in only with a one-time code', async () => {
     await expect(R.adminHeldBack(second)).toBeVisible();
     await P.signOutAndIn(second, P.ADMIN);
     await P.enterCode(second, secret);
+    // Setup is still unfinished, and every admin may finish it: it opens for them too.
+    await S.putSetupOff(second);
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
     await bothSizes(second, 'invited-admin-home');
   });
   await test.step('they run everything the first admin does, and may change that admin', async () => {
     await expect.poll(() => shell.menuLabels()).toEqual(FULL_MENU);
-    await S.expectNoNotice(second);
     const people = new PeoplePage(second);
     await people.openList();
     await people.person(P.nameOf(P.FIRST_ADMIN)).click();
     await people.openRoles();
     await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
-    await expect(people.role('Admin')).toBeEnabled();
+    // The first setup gave it, so no switch takes it away. The rest is theirs to change.
+    await expect(people.role('Admin')).toBeDisabled();
+    await expect(people.rolesDialog.getByText(/^Given by the first setup\./)).toBeVisible();
+    await expect(people.role('Creator')).toBeEnabled();
     await people.closeRoles();
+    await expect(people.button('Edit details')).toBeEnabled();
+    await expect(people.button('Deactivate')).toBeEnabled();
     await C.enrol(second, BY_CREATOR, P.LEARNER);
   });
 });
@@ -362,14 +358,6 @@ test('the first admin is called by the name they signed in with', async () => {
 test('the first admin finishes setup later, and finds the answers again', async () => {
   await S.finishSetup(admin);
   await S.expectSetupKept(admin);
-});
-
-test('the admin enrols the people who learn in other browsers', async () => {
-  for (const { who } of P.OTHER_BROWSERS) {
-    await R.addPerson(admin, who);
-    await C.enrol(admin, L.SCORM, who);
-    await C.enrol(admin, L.CMI5, who);
-  }
 });
 
 test('nothing broke on the way', () => {

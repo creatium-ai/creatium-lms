@@ -3,87 +3,118 @@
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
 
-const BESIDE = 'auto minmax(0, 340px)';
-const BIG = 240;
-const BIG_ON_PHONE = 180;
+const BESIDE = '240px minmax(0, 300px)';
+/** What a phone keeps at the bottom of the page, over its end. */
+const BOTTOM_BAR = 100;
+/** White glass. The lightest that still keeps the words readable over a black picture. */
+const GLASS = 'rgb(255 255 255 / 0.58)';
 
-/** The picture above its choices, or beside them where the picker is wide. */
+/** The picture, and its choices once they are asked for: under it, or beside it. */
 export const Picker = styled('div')(({ theme }) => ({
+  position: 'relative',
   display: 'grid',
-  justifyItems: 'center',
   gap: theme.maker.space.md,
   minWidth: 0,
-  '&[data-wide]': {
-    gridTemplateColumns: BESIDE,
-    alignItems: 'center',
-    justifyContent: 'start',
-    gap: theme.maker.space.lg,
-  },
+  '&[data-wide]': { gridTemplateColumns: BESIDE, alignItems: 'start' },
   [theme.breakpoints.between('sm', 'md')]: {
     gridTemplateColumns: BESIDE,
-    alignItems: 'center',
-    justifyContent: 'start',
-    gap: theme.maker.space.lg,
+    alignItems: 'start',
+  },
+  // Beside a form they hang under the picture's card, over the page, so nothing moves.
+  [theme.breakpoints.up('md')]: {
+    '&:not([data-wide]) > [data-panel]': {
+      position: 'absolute',
+      zIndex: 1,
+      top: 'calc(100% + 12px)',
+      insetInline: 0,
+    },
   },
   [SHORT_SCREEN]: {
     gridTemplateColumns: BESIDE,
-    alignItems: 'center',
-    justifyContent: 'start',
-    gap: theme.maker.space.lg,
+    alignItems: 'start',
+    '&:not([data-wide]) > [data-panel]': { position: 'static' },
   },
   [theme.breakpoints.down('sm')]: {
-    '&, &[data-wide]': {
-      gridTemplateColumns: 'minmax(0, 1fr)',
-      justifyContent: 'stretch',
-      gap: theme.maker.space.md,
-    },
+    '&, &[data-wide]': { gridTemplateColumns: 'minmax(0, 1fr)' },
   },
 }));
 
 /** Always a square: a picture of any other shape is cut around its middle. */
-export const Big = styled('img')(({ theme }) => ({
-  display: 'block',
-  width: BIG,
-  maxWidth: '100%',
+export const Frame = styled('div')({
+  position: 'relative',
   aspectRatio: '1 / 1',
-  objectFit: 'cover',
-  borderRadius: 16,
-  [theme.breakpoints.down('sm')]: { width: BIG_ON_PHONE },
-  [SHORT_SCREEN]: { width: BIG_ON_PHONE },
+  minWidth: 0,
+  '& > img': {
+    display: 'block',
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    borderRadius: 16,
+  },
+});
+
+export const Change = styled('button')(({ theme }) => ({
+  ...theme.typography.body2,
+  position: 'absolute',
+  right: 12,
+  bottom: 12,
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 8,
+  minHeight: 44,
+  padding: '0 16px 0 12px',
+  border: '1px solid rgb(255 255 255 / 0.85)',
+  borderRadius: 10,
+  background: GLASS,
+  backdropFilter: 'blur(16px) saturate(1.5)',
+  color: theme.maker.scale.teal['900'],
+  fontWeight: 500,
+  cursor: 'pointer',
+  '&:hover': { background: 'rgb(255 255 255 / 0.76)' },
+  // Two rings, so that one of them is seen on any picture.
+  '&:focus-visible': {
+    outline: `3px solid ${theme.maker.border.focused}`,
+    outlineOffset: 2,
+    boxShadow: '0 0 0 2px #fff',
+  },
+  '&:disabled': { cursor: 'default', opacity: 0.7 },
 }));
 
-export const Choose = styled('div')(({ theme }) => ({
+export const Panel = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.sm,
-  width: '100%',
   minWidth: 0,
-  '& > button': { width: '100%', minHeight: 44 },
-  // Always there for a screen reader, but it takes no room until it says something.
-  '& > [aria-live]:empty': { position: 'absolute' },
+  padding: 14,
+  border: '1px solid #fff',
+  borderRadius: 20,
+  outline: `1px solid ${theme.maker.border.default}`,
+  background: 'linear-gradient(135deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.4))',
+  backdropFilter: 'blur(18px) saturate(1.4)',
+  [theme.breakpoints.down('md')]: { scrollMarginBottom: BOTTOM_BAR },
+  [SHORT_SCREEN]: { scrollMarginBottom: BOTTOM_BAR },
 }));
 
-export const Choices = styled('fieldset')({ minWidth: 0, margin: 0, padding: 0, border: 0 });
-
-export const Title = styled('legend')(({ theme }) => ({
-  ...theme.typography.subtitle1,
-  padding: 0,
-  marginBottom: theme.maker.space.sm,
-  color: theme.maker.scale.teal['700'],
-}));
-
-export const Row = styled('div')({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(4, minmax(0, 68px))',
-  gap: 10,
-  '&[data-own]': { gridTemplateColumns: 'repeat(5, minmax(0, 68px))', gap: 8 },
+/** Always there for a screen reader, but it takes no room until there is something to see. */
+export const Answer = styled('div')({
+  gridColumn: '1 / -1',
+  '&:not(:has([data-tone]))': { position: 'absolute' },
 });
+
+export const Grid = styled('div')({
+  display: 'grid',
+  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  gap: 10,
+});
+
+/** One group for a screen reader, and its pictures are cells of the grid around it. */
+export const Photos = styled('div')({ display: 'contents' });
 
 /** One small picture. The radio button is over all of it, unseen, so a press anywhere picks it. */
 export const Choice = styled('label')(({ theme }) => ({
   position: 'relative',
   display: 'block',
   aspectRatio: '1 / 1',
-  borderRadius: 14,
+  borderRadius: 10,
   cursor: 'pointer',
   '& > input': {
     position: 'absolute',
@@ -102,7 +133,7 @@ export const Choice = styled('label')(({ theme }) => ({
     borderRadius: 'inherit',
   },
   '&:has(:checked)': {
-    outline: `3px solid ${theme.maker.scale.gold['500']}`,
+    outline: `2px solid ${theme.maker.scale.gold['500']}`,
     outlineOffset: 2,
   },
   '&:has(:focus-visible)': {
@@ -110,4 +141,24 @@ export const Choice = styled('label')(({ theme }) => ({
     outlineOffset: 2,
   },
   '&:has(:disabled)': { cursor: 'default', opacity: 0.6 },
+}));
+
+export const Upload = styled('button')(({ theme }) => ({
+  ...theme.typography.caption,
+  display: 'grid',
+  placeItems: 'center',
+  alignContent: 'center',
+  gap: 4,
+  aspectRatio: '1 / 1',
+  minWidth: 0,
+  padding: 0,
+  border: `1px dashed ${theme.maker.scale.gold['600']}`,
+  borderRadius: 10,
+  background: 'rgb(255 255 255 / 0.4)',
+  color: theme.maker.scale.teal['700'],
+  fontWeight: 500,
+  cursor: 'pointer',
+  '&:hover': { background: 'rgb(255 255 255 / 0.8)' },
+  '&:focus-visible': { outline: `3px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+  '&:disabled': { cursor: 'default', opacity: 0.6 },
 }));
