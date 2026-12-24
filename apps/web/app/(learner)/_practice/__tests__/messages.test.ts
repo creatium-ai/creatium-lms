@@ -11,17 +11,17 @@ const report = (analytics: object) => ({
   data: { sessionId: 's', analytics },
 });
 
-const OVER = { type: 'finished', scored: false };
-const SCORED = { type: 'finished', scored: true };
-
 describe('what a coach says', () => {
   it.each([
     [{ type: 'coach:ready' }, { type: 'ready' }],
-    [{ type: 'coach:session-ended', data: { status: 'complete' } }, OVER],
-    [{ type: 'coach:session-ended' }, OVER],
+    [{ type: 'coach:session-ended', data: { status: 'complete' } }, { type: 'finished' }],
+    [{ type: 'coach:session-ended' }, { type: 'finished' }],
     [{ type: 'coach:session-ended', data: { status: 'error' } }, { type: 'broken' }],
-    [report({ status: 'ready', skill_report: { avg_skill_score: 7.5 } }), SCORED],
-    [report({ status: 'ready', skill_report: null }), OVER],
+    [
+      report({ status: 'ready', skill_report: { avg_skill_score: 7.5 } }),
+      { type: 'finished', score: 0.75 },
+    ],
+    [report({ status: 'ready', skill_report: null }), { type: 'finished' }],
   ])('reads %o', (message, read) => {
     expect(readMessage('coach', message)).toEqual(read);
   });
@@ -34,11 +34,23 @@ describe('what a coach says', () => {
 describe('what a roleplay says', () => {
   it.each([
     [{ type: 'SDK_CHAT_INITIALIZED', data: { initialized: true } }, { type: 'ready' }],
-    [event('evaluation_ready', { overallScore: 3, maxScore: 4 }), SCORED],
-    [event('evaluation_ready', { overallScore: 0, maxScore: 4 }), SCORED],
-    [event('evaluation_ready', { overallScore: null, maxScore: 4 }), OVER],
-    [event('completed', { score: 3 }), OVER],
-    [{ type: 'rubric_evaluation_results', maxScore: 4, data: { overall_score: 2 } }, SCORED],
+    [
+      event('evaluation_ready', { overallScore: 3, maxScore: 4 }),
+      { type: 'finished', score: 0.75 },
+    ],
+    [event('evaluation_ready', { overallScore: 0, maxScore: 4 }), { type: 'finished', score: 0 }],
+    [event('evaluation_ready', { overallScore: 9, maxScore: 4 }), { type: 'finished', score: 1 }],
+    [event('evaluation_ready', { overallScore: null, maxScore: 4 }), { type: 'finished' }],
+    [event('evaluation_ready', { overallScore: 3, maxScore: 0 }), { type: 'finished' }],
+    [event('completed', { score: 3 }), { type: 'finished' }],
+    [
+      { type: 'rubric_evaluation_results', maxScore: 4, data: { overall_score: 2 } },
+      { type: 'finished', score: 0.5 },
+    ],
+    [
+      { type: 'rubric_evaluation_results', data: { overall_score: 2 } },
+      { type: 'finished', score: 0.4 },
+    ],
   ])('reads %o', (message, read) => {
     expect(readMessage('roleplay', message)).toEqual(read);
   });

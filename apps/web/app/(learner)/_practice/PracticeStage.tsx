@@ -25,7 +25,7 @@ export interface PracticeStageProps {
 
 interface Listening extends Pick<PracticeStageProps, 'kind' | 'launch' | 'origin'> {
   frame: RefObject<HTMLIFrameElement | null>;
-  onFinished: (scored: boolean) => void;
+  onFinished: (score?: number) => void;
   onBroken: () => void;
 }
 
@@ -51,7 +51,7 @@ function usePracticeMessages(listening: Listening): void {
       if (message?.type === 'ready') {
         start();
       } else if (message?.type === 'finished') {
-        onFinished(message.scored);
+        onFinished(message.score);
       } else if (message !== null) {
         onBroken();
       }

@@ -13,10 +13,11 @@ import {
   startLaunch,
   type Answer,
 } from './learning.ts';
-import { packetFor, signedScores } from './coach-results.ts';
 import type { Session } from './sessions.ts';
 
+const PACKET = 'mock.signed.packet';
 const PAGE = /^\/__coach\/session\/[\w-]+$/;
+const scores = new Map<string, number | null>();
 
 /** Starts the caller's attempt at a coach, and says what the course page frames. */
 export function launchCoach(session: Session, courseId: string): Answer {
@@ -33,7 +34,7 @@ export function launchCoach(session: Session, courseId: string): Answer {
   const body: ContextLaunchResponse = {
     launchId,
     launchUrl: `${content.url}/session/${content.targetId}?embed=true`,
-    signedPacket: packetFor(launchId),
+    signedPacket: PACKET,
   };
   return { ok: true, body };
 }
@@ -43,7 +44,7 @@ const isResult = (body: unknown): body is { score?: number } => {
   return score === undefined || (typeof score === 'number' && score >= 0 && score <= 1);
 };
 
-/** The session of a launch is over. A score in the body is not kept, as in the real API. */
+/** The session of a launch is over. The first score stays, as in the real API. */
 export function recordResult(session: Session, launchId: string, body: unknown): Answer {
   if (!isResult(body)) {
     return NOT_VALID;
@@ -58,7 +59,8 @@ export function recordResult(session: Session, launchId: string, body: unknown):
   }
   const now = new Date().toISOString();
   complete(found, found.attempt, now);
-  const score = signedScores.get(launchId) ?? null;
+  const score = scores.get(launchId) ?? body.score ?? null;
+  scores.set(launchId, score);
   const answer: LaunchResultResponse = { attempt: shown(found.attempt), score, recordedAt: now };
   return { ok: true, body: answer };
 }
@@ -70,27 +72,22 @@ const HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
   const state = document.getElementById('state');
   const end = document.getElementById('end');
   let host = null;
-  let packet;
   const say = (type, data) => parent.postMessage({ type, data }, host ?? '*');
   addEventListener('message', ({ data, origin, source }) => {
     if (source !== parent || data.type !== 'coach:init') return;
     host = origin;
-    packet = data.data.metadata?.lms_packet;
-    state.textContent = packet ? 'Ready with your context' : 'Ready';
+    const packet = data.data.metadata?.lms_packet;
+    state.textContent = packet === '${PACKET}' ? 'Ready with your context' : 'Ready';
     end.hidden = false;
   });
   end.addEventListener('click', () => {
     state.textContent = 'The session is over';
     end.hidden = true;
     say('coach:session-ended', { sessionId: 'mock', status: 'complete' });
-    // Its own server sends the score to the LMS first, and only then does the page say so.
-    setTimeout(async () => {
-      await fetch('/__coach/finish', { method: 'POST', body: packet });
-      say('coach:assessments-skill-report', {
-        sessionId: 'mock',
-        analytics: { status: 'ready', skill_report: { avg_skill_score: 8 } },
-      });
-    }, 300);
+    setTimeout(() => say('coach:assessments-skill-report', {
+      sessionId: 'mock',
+      analytics: { status: 'ready', skill_report: { avg_skill_score: 8 } },
+    }), 300);
   });
   say('coach:ready');
 </script></body></html>`;

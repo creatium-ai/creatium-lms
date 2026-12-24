@@ -41,19 +41,19 @@ async function send(launchId: string, body: object, token?: string, options?: Ap
 const codeOf = (res: { body: unknown }) => ErrorBody.parse(res.body).error.code;
 
 describe('POST /me/launches/:launchId/result', () => {
-  it('completes my course, and keeps no score my browser sends', async () => {
+  it('completes my course and answers what is stored', async () => {
     const { launchId, enrolmentId } = await launched();
 
     const { res } = await send(launchId, { score: 0.82 }, w.learner.token);
 
     expect(res.status).toBe(200);
     const answer = LaunchResultResponse.parse(res.body);
-    expect(answer).toMatchObject({ score: null, attempt: { progress: 1 } });
+    expect(answer).toMatchObject({ score: 0.82, attempt: { progress: 1 } });
     const enrolment = await stored.enrolment(w.t.db, enrolmentId);
     expect(enrolment.completedAt?.toISOString()).toBe(answer.attempt.completedAt);
   });
 
-  it('writes one line with ids', async () => {
+  it('writes one line with ids and whether there was a score, never the score', async () => {
     const { launchId, courseId, enrolmentId } = await launched();
 
     const { lines, reqId } = await send(launchId, { score: 0.37 }, w.learner.token);
@@ -65,7 +65,7 @@ describe('POST /me/launches/:launchId/result', () => {
         attemptId: attempt.id,
         itemId: courseId,
         organisationId: w.org,
-        scored: false,
+        scored: true,
       }),
     ]);
   });

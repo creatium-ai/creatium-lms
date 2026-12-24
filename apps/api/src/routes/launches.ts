@@ -29,8 +29,8 @@ export function registerLaunchRoutes(api: Api, db: () => Database, options: Laun
     return;
   }
   registerLaunchKeyRoutes(api, key);
-  registerContextLaunchRoutes(api, db, { key, installMode });
   const scoring = scoringOf(options);
+  registerContextLaunchRoutes(api, db, { key, installMode, senders: scoring?.senders });
   if (scoring) {
     registerSignedResultRoute(api, db, scoring);
   }

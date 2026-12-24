@@ -47,6 +47,7 @@ describe('a result the far end signed for this launch', () => {
       origin: COACH,
       target: 'coach-7',
       score: taken,
+      signedAt: expect.any(Date) as Date,
     });
   });
 });

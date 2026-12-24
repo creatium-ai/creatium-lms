@@ -17,7 +17,7 @@ interface Sender {
 function openedAt(played: PlayedContent): Sender | undefined {
   if (played.kind === 'link' && played.contentUrl) {
     const url = new URL(played.contentUrl);
-    return { origin: url.origin, target: linkTargetOf(url) ?? '' };
+    return { origin: url.origin, target: linkTargetOf(url) };
   }
   const target = launchTargetOf(played);
   return target && { origin: target.audience, target: target.targetId };
@@ -64,15 +64,16 @@ export function registerSignedResultRoute(api: Api, db: () => Database, scoring:
         log({ level: 'info', msg: 'signed result refused', ...params, reason: verdict.reason });
         throw notTaken(verdict.reason);
       }
-      const { score } = verdict;
-      const result = await recordSignedResult(db(), { ...params, score, isFrom: isFrom(verdict) });
+      const { score, signedAt } = verdict;
+      const about = { ...params, score, signedAt };
+      const result = await recordSignedResult(db(), { ...about, isFrom: isFrom(verdict) });
       if (result.status !== 'recorded') {
         log({ level: 'info', msg: 'signed result refused', ...params, reason: result.status });
         throw REFUSED[result.status]();
       }
       const { courseId: itemId, organisationId } = result;
-      const about = { ...params, itemId, organisationId, scored: score !== null };
-      log({ level: 'info', msg: 'signed result recorded', ...about });
+      const ids = { ...params, itemId, organisationId };
+      log({ level: 'info', msg: 'signed result recorded', ...ids, scored: score !== null });
       return { recorded: true as const };
     },
   });

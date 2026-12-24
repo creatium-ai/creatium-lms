@@ -6,9 +6,8 @@ import { REFUSED } from './learning-refusals.js';
 
 export function registerLaunchResultRoute(api: Api, db: () => Database): void {
   /**
-   * The session of my launch of a coach or roleplay is over, which completes the course. A score
-   * in the body is not kept: a browser can say anything. The answer holds the score that the
-   * coach's or roleplay's own server signed, once it is in.
+   * The session of my launch of a coach or roleplay is over. It completes the course and keeps
+   * the score as practice: it came through a browser, so it never changes a skill level.
    */
   api.route({
     method: 'post',
@@ -18,11 +17,12 @@ export function registerLaunchResultRoute(api: Api, db: () => Database): void {
     body: LaunchResultBody,
     response: LaunchResultResponse,
     errors: ['not_found', 'not_enrolled', 'course_not_published'],
-    handler: async ({ principal, params, log }) => {
+    handler: async ({ principal, params, body, log }) => {
       const result = await recordLaunchResult(db(), {
         organisationId: principal.organisationId,
         userId: principal.id,
         launchId: params.launchId,
+        score: body.score,
       });
       if (result.status !== 'recorded') {
         throw REFUSED[result.status]();

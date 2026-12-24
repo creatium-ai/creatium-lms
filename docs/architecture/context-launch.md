@@ -22,9 +22,10 @@ summary for its agent, and runs exactly as today when anything is missing or wro
  agent worker: lms_context present ──► <learner_context> block appended to the system prompt
       │
       ▼ 6
- session ends ──┬─► browser message ──► course page ──► LMS: the session is over (no score)
-                │
-                └─► coach / roleplay server ── signed result ──► LMS: the score      7
+ session ends ──► browser message ──► course page ──► LMS result endpoint (with the launch id)
+                                                          │ 7
+                                                          ▼
+                                                 result recorded as practice
 ```
 
 1. A learner clicks a coach or roleplay item on the course page.
@@ -51,12 +52,11 @@ summary for its agent, and runs exactly as today when anything is missing or wro
    `coach:session-ended` (its session id and status, no score), then
    `coach:assessments-skill-report` once the report is ready. A roleplay sends
    `creatium:roleplay:evaluation_ready` or `rubric_evaluation_results`, and
-   `creatium:roleplay:completed`. The page tells the LMS that the session is over, with the
-   launch's id (the packet's `attemptId`), and asks again when a score is announced. It never
-   passes the score on. See [The result route](#the-result-route).
-7. The far end's own server signs the score and sends it to the packet's `resultUrl`. See
-   [Signed results](signed-results.md). The LMS records it on the attempt that launch belongs to.
-   It changes no skill level.
+   `creatium:roleplay:completed`. The page forwards the end and the score to the LMS result
+   endpoint with the launch's id (the packet's `attemptId`). See
+   [The result route](#the-result-route).
+7. The LMS records the result as practice, on the attempt that launch belongs to. Only assessments (module 6) change
+   skill levels.
 
 ### Same pattern as an existing learner app
 
@@ -156,8 +156,8 @@ only: no person id is read from the request.
 | `signedPacket` | The compact JWS, or `null` when no packet could be built or signed (the item still opens)                        |
 
 - **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/launch-results/<attemptId>/<launchId>`. The far
-  end's server posts its [signed result](signed-results.md) there. The first id is the LMS's own
-  record; the second is this launch, the packet's `attemptId`.
+  end's server may post a [signed result](signed-results.md) there, on an install that takes them.
+  The first id is the LMS's own record; the second is this launch, the packet's `attemptId`.
 
 ### When it still opens, and when it refuses
 
@@ -223,18 +223,21 @@ published under both ids.
 ## The result route
 
 `POST /me/launches/:launchId/result` (`apps/api/src/routes/launch-result.ts`), access
-`signed-in`, registered together with the launch route. Body: `{}`. To call it is to say that the
-session is over. It answers the attempt, the score the far end has signed, or null, and when the
-session was recorded. A `score` in the body, which older pages send, is checked and dropped.
+`signed-in`, registered together with the launch route. Body: `{ "score"?: 0..1 }`. To call it is
+to say that the session is over. It answers the attempt, the stored score and when it was
+recorded.
 
 - It completes the course (`on_result`), and keeps the day it was first completed.
 - That a coach course is finished is taken on trust, like "I have finished" on a web page: the
   learner's own browser says so, and the server cannot check it.
 - Every session is kept: one row per launch in `launch_results`, with its score or null.
-- The end and the score arrive apart, so a launch may be reported again.
+- The end and the score arrive apart, so a launch may be reported again. The first score stays.
 - Only the latest launch of a course counts. A result under an earlier one, or under someone
   else's, answers 404 `not_found` and stores nothing.
-- Nothing a browser sends is ever shown as a score: only a [signed result](signed-results.md) is.
+- The score came through the learner's browser, so a learner could make one up. It is practice:
+  it never changes a skill level, and must not be shown as a grade.
+- Once the far end's server has sent a [signed result](signed-results.md) for the launch, the answer
+  holds that score instead. The browser's stays stored apart, as practice.
 - One line is logged, `launch result recorded`, with ids and whether there was a score.
 
 ### What the course page does
@@ -244,7 +247,8 @@ use the microphone and camera, and hears only that frame, on that origin. It sen
 time the frame says it is ready, addressed to that origin. It sends no name or email, so a coach
 asks for one. An address on the LMS's own origin is never framed.
 
-It reads that a score exists, never the score. "Practice score" on the page is the LMS's answer.
+A coach's average skill score is out of 10. A roleplay's score is out of the `maxScore` it
+sends, or 5 when it sends none.
 
 ## Verifier rules (the coach server and the roleplay server)
 

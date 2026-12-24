@@ -3,6 +3,7 @@ import {
   type Alongside,
   type CourseKindName,
   type Database,
+  keepSignedLaunch,
   launchCourse,
   launchItem,
   type LaunchRequest,
@@ -13,7 +14,7 @@ import { cmi5Launch } from '../cmi5/launch.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { startLti } from '../lti/open-launch.js';
-import { scoredLink, type Scoring } from '../modules/context/scored-link.js';
+import { isScoredLink, scoredLink, type Scoring } from '../modules/context/scored-link.js';
 import { type ScormContent, scormLaunch } from '../scorm/launch.js';
 import { noSuchCourse } from './course-shapes.js';
 import { launchAnswer } from './launch-answer.js';
@@ -64,6 +65,9 @@ async function launched(
     }
     await scorm.open(tx, started);
     await cmi5.open(tx, started);
+    if (isScoredLink(started, servers.scoring)) {
+      await keepSignedLaunch(tx, started);
+    }
   });
   if (result.status !== 'launched') {
     throw result.status === 'not_found' ? noSuchCourse() : REFUSED[result.status]();

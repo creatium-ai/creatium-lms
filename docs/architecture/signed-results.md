@@ -13,16 +13,18 @@ It is the way back of the [context launch](context-launch.md). It is off until a
 
 The learner's browser carries the packet, which says which launch this is, and never the score. A
 learner can read their packet and can call `resultUrl`, but has none of the keys the LMS trusts, so
-they cannot make a result. The LMS takes no score from its own page either.
+they cannot make a result. What the LMS's own page reports of a session is
+[practice](context-launch.md#the-result-route): it is kept apart from signed scores, and no report
+shows it.
 
 ## What the far end is handed
 
 The packet of the [context launch](context-launch.md), an ES256 JWS signed by the LMS.
 
-| Opens           | Where the packet is                                                            | What it holds                                                                                 |
-| --------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| Coach, roleplay | The start message of the page around it                                        | As described in [context packet](context-packet.md)                                           |
-| Link            | The end of the address: `#lms_packet=<packet>`, after `&` if it had a fragment | `item.kind` is `assessment`; no learner, no skills. `tgt` is the last part of the link's path |
+| Opens           | Where the packet is                                                            | What it holds                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Coach, roleplay | The start message of the page around it                                        | As described in [context packet](context-packet.md)                                                                              |
+| Link            | The end of the address: `#lms_packet=<packet>`, after `&` if it had a fragment | `item.kind` is `assessment`; no learner, no skills. `tgt` is all that follows the origin in the saved link, such as `/take?id=7` |
 
 A link gets a packet only when its origin is in `LAUNCH_RESULT_SENDERS`. Every other link opens
 exactly as it was saved. Browsers send the fragment to no server and in no `Referer`, so the far
@@ -62,7 +64,8 @@ know.
 | 429, 5xx, no answer                                                 | Tries again later, signed afresh       |
 
 Send it before telling the page that the report is ready, so the page can show the score at once.
-The same result may be sent again. A newer score for the same launch replaces the older one.
+The same result may be sent again. For one launch the score with the latest `iat` counts, in whatever
+order they arrive. So sign a score again only while it is still the newest one.
 
 ## What the LMS does with it
 
@@ -73,11 +76,12 @@ The same result may be sent again. A newer score for the same launch replaces th
 - The sender must run what that launch opened: the same origin and the same id (`tgt`). So one
   assessment's result cannot be used for another.
 - A result completes the course, or the item of a course.
-- The score is kept in the attempt's `state` as `signedResult`, with what was opened. An admin sees it
-  in the progress reports with no pass or fail, because these have no pass mark. It is left out once
-  the course opens something else.
-- A late result of an earlier launch is taken if its session was reported over, but does not replace
-  the score of the latest launch.
+- Each launch of a trusted site is written to `signed_launches` as it opens, with what it opened. The
+  score lands on that row. A launch from before the site was in the setting takes no score.
+- Opening the course again keeps the earlier launches. The latest launch that has a score is the one
+  shown, so a late result of an earlier one never replaces it.
+- An admin sees the score in the progress reports with no pass or fail, because these have no pass
+  mark. It is left out once the course opens something else.
 - The log has one line with ids and whether there was a score, never the score.
 
 ## What it does not prove

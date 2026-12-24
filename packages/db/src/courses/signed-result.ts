@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { signedLaunches } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { changeAttempt, RETURNING_ATTEMPT } from './attempt-state.js';
 import { type CourseKindName } from './content-values.js';
 import { holdAttempt } from './items/total.js';
+import { type Launched } from './launch.js';
 import { rowsOf } from './raw.js';
 
 /** What a launch opened: its course, or one item of it. */
@@ -18,6 +20,8 @@ export interface SignedResultReport {
   launchId: string;
   /** From 0 to 1, or null when the session gave none. */
   score: number | null;
+  /** When the sender signed it, by its own clock. */
+  signedAt: Date;
   /** Whether whoever signed the result runs this content. */
   isFrom: (played: PlayedContent) => boolean;
 }
@@ -36,8 +40,23 @@ interface Reported extends PlayedContent {
   active: boolean;
 }
 
-// An evaluation can land after the learner has opened the course again. The end of its session
-// was kept then, so an earlier launch is known by that row.
+/** Remembers a launch handed to a site that may sign results. Written with the launch itself. */
+export async function keepSignedLaunch(
+  tx: Transaction,
+  { attempt, course, item, launchId }: Launched,
+): Promise<void> {
+  const { contentUrl, launchTargetId } = item ?? course;
+  if (contentUrl === null) {
+    throw new Error('a launch with no address cannot be handed to another site');
+  }
+  const { organisationId } = course;
+  await tx
+    .insert(signedLaunches)
+    .values({ launchId, organisationId, attemptId: attempt.id, contentUrl, launchTargetId });
+}
+
+// Any launch that was handed out, not only the latest: a learner may open an assessment again
+// before the first session has its score. Nothing once the course opens something else.
 async function launchOf(
   tx: Transaction,
   { attemptId, launchId }: SignedResultReport,
@@ -48,18 +67,19 @@ async function launchOf(
                e.removed_at is not null as "removed", c.published as "published",
                u.status = 'active' as "active",
                case when a.item_id is null then c.kind else i.kind end as "kind",
-               case when a.item_id is null then c.content_url else i.content_url end as "contentUrl",
-               case when a.item_id is null then c.launch_target_id
-                 else i.launch_target_id end as "launchTargetId"
-        from attempts a
+               s.content_url as "contentUrl", s.launch_target_id as "launchTargetId"
+        from signed_launches s
+        join attempts a on a.id = s.attempt_id
         join enrolments e on e.id = a.enrolment_id
         join courses c on c.id = e.course_id
         join users u on u.id = e.user_id
         left join course_items i on i.id = a.item_id
-        where a.id = ${attemptId}
+        where s.launch_id = ${launchId} and s.attempt_id = ${attemptId}
           and (i.id is null or i.removed_at is null)
-          and (a.state->>'launchId' = ${launchId}::text or exists (
-            select 1 from launch_results r where r.launch_id = ${launchId} and r.attempt_id = a.id))`,
+          and s.content_url = case when a.item_id is null then c.content_url
+            else i.content_url end
+          and s.launch_target_id is not distinct from
+            case when a.item_id is null then c.launch_target_id else i.launch_target_id end`,
   );
   return found;
 }
@@ -74,40 +94,32 @@ function refusalOf(found: Reported): SignedResultRefusal | undefined {
   return found.published ? undefined : 'not_published';
 }
 
-const keepSession = (tx: Transaction, report: SignedResultReport, organisationId: string) =>
-  tx.execute(
-    sql`insert into launch_results as r (launch_id, organisation_id, attempt_id, score)
-        values (${report.launchId}, ${organisationId}, ${report.attemptId}, ${report.score})
-        on conflict (launch_id) do update set score = coalesce(excluded.score, r.score)`,
+// Results can arrive out of order. The sender's own time says which is newer, not the arrival.
+async function keepScore(
+  tx: Transaction,
+  { launchId, score, signedAt }: SignedResultReport,
+): Promise<void> {
+  if (score === null) {
+    return;
+  }
+  const at = signedAt.toISOString();
+  await tx.execute(
+    sql`update signed_launches set score = ${score}, signed_at = ${at}::timestamptz
+        where launch_id = ${launchId}
+          and (signed_at is null or signed_at <= ${at}::timestamptz)`,
   );
+}
 
-/**
- * The score is shown from the attempt's `signedResult`, which only this writes. `launch_results`
- * alone would not do: older versions also kept what a browser said there. It names the content it
- * is of, so a score does not outlive a change of what the course opens.
- */
-async function moveAttempt(tx: Transaction, report: SignedResultReport, played: PlayedContent) {
-  const { launchId, score } = report;
-  const kept = sql`jsonb_build_object('signedResult', jsonb_build_object(
-    'launchId', ${launchId}::text, 'score', ${score}::float8,
-    'contentUrl', ${played.contentUrl}::text, 'launchTargetId', ${played.launchTargetId}::text))`;
-  await changeAttempt(
+const complete = (tx: Transaction, attemptId: string) =>
+  changeAttempt(
     tx,
     sql`update attempts set
-          state = case
-            when ${score}::float8 is null then attempts.state
-            -- A late score of an earlier launch does not replace the latest one's.
-            when attempts.state->>'launchId' <> ${launchId}::text
-              and attempts.state->'signedResult'->>'launchId' = attempts.state->>'launchId'
-              then attempts.state
-            else attempts.state || ${kept} end,
           progress = 1,
           completed_at = coalesce(attempts.completed_at, now()),
           last_activity_at = greatest(attempts.last_activity_at, now())
-        where attempts.id = ${report.attemptId}
+        where attempts.id = ${attemptId}
         ${RETURNING_ATTEMPT}`,
   );
-}
 
 /**
  * Keeps the result a coach, roleplay or assessment server signed, and completes what was launched.
@@ -128,8 +140,8 @@ export function recordSignedResult(
       return { status: refused };
     }
     const { organisationId, courseId } = found;
-    await keepSession(tx, report, organisationId);
-    await moveAttempt(tx, report, found);
+    await keepScore(tx, report);
+    await complete(tx, report.attemptId);
     return { status: 'recorded', organisationId, courseId };
   });
 }

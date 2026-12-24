@@ -15,10 +15,20 @@ type Launched = Extract<LaunchResult, { status: 'launched' }>;
 const PACKET_LIFETIME_MS = 15 * 60 * 1000;
 const PACKET_FIELD = 'lms_packet';
 
-/** The id the far end knows the item by: the end of the path, as in `/assessment/<id>`. */
-export function linkTargetOf(url: URL): string | undefined {
-  return url.pathname.split('/').filter(Boolean).at(-1);
-}
+/**
+ * What a link opens on its site: all that follows the origin, as in `/take?id=7`. Two assessments
+ * may differ in any part of it, and a result of one must not count for the other.
+ */
+export const linkTargetOf = (url: URL): string => `${url.pathname}${url.search}${url.hash}`;
+
+/** Whether the launch opens a link on a site that may send its score. */
+export const isScoredLink = (
+  { course, item }: Pick<Launched, 'course' | 'item'>,
+  scoring: Scoring | undefined,
+): boolean => {
+  const { kind, contentUrl } = item ?? course;
+  return kind === 'link' && !!contentUrl && !!scoring?.senders.has(new URL(contentUrl).origin);
+};
 
 /** The learner and their work stay out of it: an assessment is told only which launch it is. */
 const packetOf = (scoring: Scoring, { attempt, course, item, launchId }: Launched, now: Date) => ({
@@ -43,15 +53,14 @@ export async function scoredLink(
   now = new Date(),
 ): Promise<string> {
   const url = new URL(address);
-  const target = linkTargetOf(url);
-  if (!scoring?.senders.has(url.origin) || target === undefined) {
+  if (!scoring || !isScoredLink(launched, scoring)) {
     return address;
   }
   const packet = packetOf(scoring, launched, now);
   const signed = await signLaunchPacket(scoring.key, {
     packet,
     audience: url.origin,
-    target,
+    target: linkTargetOf(url),
     now,
   });
   url.hash = `${url.hash ? `${url.hash.slice(1)}&` : ''}${PACKET_FIELD}=${signed}`;

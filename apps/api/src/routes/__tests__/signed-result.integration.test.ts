@@ -4,6 +4,7 @@ import {
   ErrorBody,
   LaunchResultResponse,
 } from '@open-lms/contracts';
+import { listKeptResults } from '@open-lms/db';
 import { COACH_CONTENT, LINK_CONTENT, stored } from '@open-lms/db/testing';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,6 +22,7 @@ import { type RouteInfo } from '../../http/route.js';
 const COACH = COACH_CONTENT.contentUrl;
 const OWN = 'https://assess.example.test';
 const ASSESSMENT = { ...LINK_CONTENT, contentUrl: `${OWN}/assessment/check-7?lang=en` };
+const TARGET = '/assessment/check-7?lang=en';
 const ROUTE = '/launch-results/:attemptId/:launchId';
 
 let w: LaunchWorld;
@@ -63,14 +65,14 @@ async function openAssessment(content: object = ASSESSMENT) {
 }
 
 const scoresOf = async (enrolmentId: string) =>
-  (await stored.attemptsOf(w.t.db, enrolmentId)).map(
-    ({ state }) => (state as { signedResult?: { score: number } }).signedResult?.score,
-  );
+  (await listKeptResults(w.t.db, w.org, [enrolmentId])).map(({ signedScore }) => signedScore);
 
 describe('a coach’s signed score', () => {
   it('completes the course, and is what my page is then told', async () => {
     const { courseId, enrolmentId } = await enrol(w, COACH_CONTENT, w.learner.userId);
-    const { res: launched } = await askToLaunch(w, w.learner, courseId);
+    const { res: launched } = await askToLaunch(w, w.learner, courseId, {
+      resultSenders: coach.senders,
+    });
     const { launchId, signedPacket } = ContextLaunchResponse.parse(launched.body);
     const { ctx } = await launchClaims(signedPacket, { keys: w.key.publicKeys, audience: COACH });
     const target = COACH_CONTENT.launchTargetId;
@@ -82,7 +84,7 @@ describe('a coach’s signed score', () => {
     expect(await scoresOf(enrolmentId)).toEqual([0.82]);
     expect(JSON.stringify(lines)).toContain('signed result recorded');
     expect(JSON.stringify(lines)).not.toContain('0.82');
-    const mine = await request(contextLaunchApp(w).app)
+    const mine = await request(appWith(coach).app)
       .post(`/me/launches/${launchId}/result`)
       .set('authorization', `Bearer ${w.learner.token}`)
       .send({ score: 1 });
@@ -94,7 +96,7 @@ describe('a link to an assessment of our own', () => {
   it('carries the launch in its fragment, with nothing about the learner', async () => {
     const { url, claims, courseId } = await openAssessment();
     expect(url.split('#')[0]).toBe(ASSESSMENT.contentUrl);
-    expect(claims.tgt).toBe('check-7');
+    expect(claims.tgt).toBe(TARGET);
     expect(claims.ctx).toMatchObject({
       item: { id: courseId, kind: 'assessment' },
       learner: {},
@@ -103,19 +105,42 @@ describe('a link to an assessment of our own', () => {
   });
 
   it('keeps the fragment it had', async () => {
-    const { url } = await openAssessment({
+    const { url, claims } = await openAssessment({
       ...ASSESSMENT,
       contentUrl: `${ASSESSMENT.contentUrl}#a`,
     });
     expect(new URL(url).hash).toMatch(/^#a&lms_packet=/);
+    expect(claims.tgt).toBe(`${TARGET}#a`);
   });
 
   it('takes its signed score, and completes', async () => {
     const { resultUrl, launchId, enrolmentId } = await openAssessment();
-    const result = await assess.sign({ resultUrl, launchId, target: 'check-7', score: 0.6 });
+    const result = await assess.sign({ resultUrl, launchId, target: TARGET, score: 0.6 });
     expect((await post(assess, resultUrl, result)).res.status).toBe(200);
     expect(await scoresOf(enrolmentId)).toEqual([0.6]);
     expect((await stored.enrolment(w.t.db, enrolmentId)).completedAt).toBeInstanceOf(Date);
+  });
+
+  it('takes the score of a first visit after the link was opened again', async () => {
+    const { resultUrl, launchId, enrolmentId, courseId } = await openAssessment();
+    const again = await request(appWith(assess).app)
+      .post(`/me/courses/${courseId}/launch`)
+      .set('authorization', `Bearer ${w.learner.token}`);
+    expect(again.status).toBe(200);
+    const result = await assess.sign({ resultUrl, launchId, target: TARGET, score: 0.6 });
+    expect((await post(assess, resultUrl, result)).res.status).toBe(200);
+    expect(await scoresOf(enrolmentId)).toEqual([0.6]);
+  });
+
+  it('keeps the newest of two results that arrive the wrong way round', async () => {
+    const { resultUrl, launchId, enrolmentId } = await openAssessment();
+    const now = Math.floor(Date.now() / 1000);
+    const about = { resultUrl, launchId, target: TARGET };
+    const older = await assess.sign({ ...about, score: 0.4, issuedAt: now - 30 });
+    const newer = await assess.sign({ ...about, score: 0.9, issuedAt: now });
+    expect((await post(assess, resultUrl, newer)).res.status).toBe(200);
+    expect((await post(assess, resultUrl, older)).res.status).toBe(200);
+    expect(await scoresOf(enrolmentId)).toEqual([0.9]);
   });
 
   it('takes none for another assessment, from another site or from another key', async () => {
@@ -124,19 +149,15 @@ describe('a link to an assessment of our own', () => {
     const other = await post(
       assess,
       resultUrl,
-      await assess.sign({ ...about, target: 'an-easy-one' }),
+      await assess.sign({ ...about, target: '/assessment/check-7?lang=fr' }),
     );
     expect([other.res.status, codeOf(other.res.body)]).toEqual([404, 'not_found']);
-    const site = await post(coach, resultUrl, await coach.sign({ ...about, target: 'check-7' }));
+    const site = await post(coach, resultUrl, await coach.sign({ ...about, target: TARGET }));
     expect(site.res.status).toBe(404);
     const forger = await farEnd(OWN);
-    const forged = await post(
-      assess,
-      resultUrl,
-      await forger.sign({ ...about, target: 'check-7' }),
-    );
+    const forged = await post(assess, resultUrl, await forger.sign({ ...about, target: TARGET }));
     expect([forged.res.status, codeOf(forged.res.body)]).toEqual([401, 'unauthenticated']);
-    expect(await scoresOf(enrolmentId)).toEqual([undefined]);
+    expect(await scoresOf(enrolmentId)).toEqual([]);
   });
 });
 

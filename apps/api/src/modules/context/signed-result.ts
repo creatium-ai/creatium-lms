@@ -26,7 +26,7 @@ export type ResultRefusal =
 
 /** `origin` is the site that signed, for the caller to compare with what the launch opened. */
 export type ResultVerdict =
-  | { ok: true; origin: string; target: string; score: number | null }
+  | { ok: true; origin: string; target: string; score: number | null; signedAt: Date }
   | { ok: false; reason: ResultRefusal };
 
 function claimedOrigin(result: string): string | undefined {
@@ -64,7 +64,8 @@ function read(payload: JWTPayload, origin: string, launchId: string): ResultVerd
   if (!claims.success || livesTooLong(payload)) {
     return { ok: false, reason: 'malformed' };
   }
-  return { ok: true, origin, target: claims.data.tgt, score: claims.data.score ?? null };
+  const { tgt: target, score = null } = claims.data;
+  return { ok: true, origin, target, score, signedAt: new Date((payload.iat as number) * 1000) };
 }
 
 /**

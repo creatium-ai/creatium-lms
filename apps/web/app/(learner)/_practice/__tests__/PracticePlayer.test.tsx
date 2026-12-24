@@ -133,15 +133,8 @@ describe('a coach that is open', () => {
 
     vi.mocked(sendLaunchResult).mockResolvedValue(saved(0.8));
     await says(REPORT);
-    expect(sendLaunchResult).toHaveBeenCalledTimes(2);
-    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, {});
+    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, { score: 0.8 });
     expect(screen.getByText(/Practice score: 80%/)).toBeTruthy();
-  });
-
-  it('shows no score the server does not have, whatever the frame says', async () => {
-    await says(REPORT);
-    expect(screen.getByText('Your session is saved.')).toBeTruthy();
-    expect(screen.queryByText(/80%/)).toBeNull();
   });
 
   it('sends the same news once', async () => {
@@ -159,7 +152,7 @@ describe('a coach that is open', () => {
 
     vi.mocked(sendLaunchResult).mockResolvedValue(saved(0.8));
     await press('Save again');
-    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, {});
+    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, { score: 0.8 });
     expect(screen.queryByText(NOT_SAVED)).toBeNull();
     expect(screen.getByText(COMPLETED)).toBeTruthy();
   });
@@ -174,13 +167,13 @@ describe('a coach that is open', () => {
     expect(sendLaunchResult).toHaveBeenCalledTimes(1);
 
     await act(async () => endSaves(saved(null)));
-    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, {});
+    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, { score: 0.8 });
     expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
 
     vi.mocked(sendLaunchResult).mockResolvedValue(saved(0.8));
     await press('Save again');
     expect(sendLaunchResult).toHaveBeenCalledTimes(3);
-    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, {});
+    expect(sendLaunchResult).toHaveBeenLastCalledWith(LAUNCH_ID, { score: 0.8 });
     expect(await screen.findByText(/Practice score: 80%/)).toBeTruthy();
   });
 

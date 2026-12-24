@@ -35,18 +35,18 @@ export interface KeptResult {
 
 const plays = (kind: 'scorm' | 'cmi5' | 'lti'): SQL => eq(playedKind, kind);
 
-const SIGNED = sql`${attempts.state}->'signedResult'`;
-
-// Only of what the course opens now, as for every other kind.
-const signedScore = sql<number | null>`case
-  when ${playedKind} in ('link', 'coach', 'roleplay')
-    and ${SIGNED}->>'contentUrl' is not distinct from
-      case when ${attempts.itemId} is null then ${courses.contentUrl}
-        else ${courseItems.contentUrl} end
-    and ${SIGNED}->>'launchTargetId' is not distinct from
+// Of the latest launch that has one, and only of what the course opens now, as for every other kind.
+const signedScore = sql<number | null>`(
+  select s.score from signed_launches s
+  where s.attempt_id = ${attempts.id} and s.score is not null
+    and ${playedKind} in ('link', 'coach', 'roleplay')
+    and s.content_url = case when ${attempts.itemId} is null then ${courses.contentUrl}
+      else ${courseItems.contentUrl} end
+    and s.launch_target_id is not distinct from
       case when ${attempts.itemId} is null then ${courses.launchTargetId}
         else ${courseItems.launchTargetId} end
-  then (${SIGNED}->>'score')::float8 end`;
+  order by s.opened_at desc, s.launch_id
+  limit 1)`;
 
 const RESULT = {
   enrolmentId: enrolments.id,

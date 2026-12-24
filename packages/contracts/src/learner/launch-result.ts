@@ -8,13 +8,16 @@ export type LaunchParams = z.infer<typeof LaunchParams>;
 const Scaled = z.number().min(0).max(1);
 
 /**
- * Sent by the course page once the session of a coach or roleplay is over. Pages from before scores
- * were signed also send one: it is let through so their result still saves, and it is never kept.
+ * Sent by the course page once the session of a coach or roleplay is over. The score comes later
+ * than the end, or never, so it may be left out and sent again under the same launch.
  */
 export const LaunchResultBody = z.strictObject({ score: Scaled.optional() });
 export type LaunchResultBody = z.infer<typeof LaunchResultBody>;
 
-/** What is stored for the launch. The score is null until the far end's server has signed one. */
+/**
+ * What is stored for the launch: the score the far end's server signed, or else the one a browser
+ * reported. That one is practice and never a grade, so only the learner's own page is told it.
+ */
 export const LaunchResultResponse = z.object({
   attempt: AttemptProgress,
   score: Scaled.nullable(),

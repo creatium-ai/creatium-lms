@@ -17,7 +17,7 @@ import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
 import { launchCourse } from '../launch.js';
 import { listKeptResults } from '../scores.js';
-import { recordSignedResult, type PlayedContent } from '../signed-result.js';
+import { keepSignedLaunch, recordSignedResult, type PlayedContent } from '../signed-result.js';
 
 let t: OpenTestDb;
 let org: string;
@@ -36,8 +36,8 @@ const NOT_FOUND = { status: 'not_found' };
 async function launch({ userId, courseId }: SeededEnrolment, itemId?: string) {
   const request = { organisationId: org, userId, courseId };
   const launched = await (itemId
-    ? launchItem(t.db, { ...request, itemId })
-    : launchCourse(t.db, request));
+    ? launchItem(t.db, { ...request, itemId }, keepSignedLaunch)
+    : launchCourse(t.db, request, keepSignedLaunch));
   if (launched.status !== 'launched') {
     throw new Error(launched.status);
   }
@@ -47,7 +47,10 @@ async function launch({ userId, courseId }: SeededEnrolment, itemId?: string) {
 type Launch = Awaited<ReturnType<typeof launch>>;
 
 const sign = (at: Launch, score: number | null, isFrom = (_: PlayedContent) => true) =>
-  recordSignedResult(t.db, { ...at, score, isFrom });
+  recordSignedResult(t.db, { ...at, score, isFrom, signedAt: new Date() });
+const at = (time: string) => new Date(`2026-12-24T${time}Z`);
+const signAt = (one: Launch, score: number | null, signedAt: Date) =>
+  recordSignedResult(t.db, { ...one, score, signedAt, isFrom: () => true });
 const shownFor = async (enrolmentId: string) =>
   (await listKeptResults(t.db, org, [enrolmentId])).map(({ signedScore }) => signedScore);
 
@@ -102,29 +105,21 @@ describe('a signed result', () => {
 });
 
 describe('a signed result and the learner’s own page', () => {
-  it('gives the page its score, whichever comes first', async () => {
-    const { e, at } = await open(COACH_CONTENT);
+  it('gives the page its score, and leaves what the browser said as practice', async () => {
+    const { e, at: launched } = await open(COACH_CONTENT);
+    const { launchId } = launched;
     const say = () =>
-      recordLaunchResult(t.db, { organisationId: org, userId: e.userId, launchId: at.launchId });
-    expect(await say()).toMatchObject({ score: null });
+      recordLaunchResult(t.db, { organisationId: org, userId: e.userId, launchId, score: 1 });
+    expect(await say()).toMatchObject({ score: 1 });
     expect(await shownFor(e.id)).toEqual([]);
-    await sign(at, 0.8);
+    await sign(launched, 0.8);
     expect(await say()).toMatchObject({ score: 0.8 });
-  });
-
-  it('takes the late score of a session that ended before the course was opened again', async () => {
-    const { e, at: first } = await open(COACH_CONTENT);
-    await recordLaunchResult(t.db, {
-      organisationId: org,
-      userId: e.userId,
-      launchId: first.launchId,
-    });
-    const second = await launch(e);
-    expect(await sign(first, 0.3)).toMatchObject({ status: 'recorded' });
-    expect(await shownFor(e.id)).toEqual([0.3]);
-    await sign(second, 0.9);
-    await sign(first, 0.4);
-    expect(await shownFor(e.id)).toEqual([0.9]);
+    expect(await shownFor(e.id)).toEqual([0.8]);
+    const kept = await t.db
+      .select({ score: schema.launchResults.score })
+      .from(schema.launchResults)
+      .where(eq(schema.launchResults.launchId, launchId));
+    expect(kept).toEqual([{ score: 1 }]);
   });
 
   it('is not shown any more once the course opens something else', async () => {
@@ -136,11 +131,38 @@ describe('a signed result and the learner’s own page', () => {
       .where(eq(schema.courses.id, e.courseId));
     expect(await shownFor(e.id)).toEqual([]);
   });
+});
 
-  it('is never read from what an older version kept of a browser', async () => {
-    const { e, at } = await open(COACH_CONTENT);
-    await t.db.insert(schema.launchResults).values({ ...at, organisationId: org, score: 1 });
-    expect(await shownFor(e.id)).toEqual([]);
+describe.each([LINK_CONTENT, COACH_CONTENT])('a $kind opened again before its score', (content) => {
+  it('keeps the first session’s score, until the later one has its own', async () => {
+    const { e, at: first } = await open(content);
+    const second = await launch(e);
+    expect(await sign(first, 0.3)).toMatchObject({ status: 'recorded' });
+    expect(await shownFor(e.id)).toEqual([0.3]);
+    await sign(second, 0.9);
+    await sign(first, 0.4);
+    expect(await shownFor(e.id)).toEqual([0.9]);
+    await launch(e);
+    await sign(first, 0.5);
+    expect(await shownFor(e.id)).toEqual([0.9]);
+  });
+});
+
+describe('signed results out of order', () => {
+  it('leave the newest score, whatever arrives last', async () => {
+    const { e, at: one } = await open();
+    await signAt(one, 0.9, at('10:00:02'));
+    expect(await signAt(one, 0.4, at('10:00:01'))).toMatchObject({ status: 'recorded' });
+    expect(await shownFor(e.id)).toEqual([0.9]);
+    await signAt(one, 0.5, at('10:00:03'));
+    expect(await shownFor(e.id)).toEqual([0.5]);
+  });
+
+  it('take a score that was signed before a result without one', async () => {
+    const { e, at: one } = await open();
+    await signAt(one, null, at('10:00:02'));
+    await signAt(one, 0.7, at('10:00:01'));
+    expect(await shownFor(e.id)).toEqual([0.7]);
   });
 });
 
@@ -151,6 +173,17 @@ describe('a signed result that is refused', () => {
     expect(await sign({ ...at, launchId: UNKNOWN }, 1)).toEqual(NOT_FOUND);
     expect(await sign({ ...at, attemptId: UNKNOWN }, 1)).toEqual(NOT_FOUND);
     expect(await sign({ ...at, launchId: other.launchId }, 1)).toEqual(NOT_FOUND);
+  });
+
+  it('is of a launch that was handed to no trusted site, or opened something else', async () => {
+    const e = await seedEnrolment(t.db, org, LINK_CONTENT);
+    const plain = await launchCourse(t.db, { ...e, organisationId: org });
+    const { attempt, launchId } = plain as Extract<typeof plain, { status: 'launched' }>;
+    expect(await sign({ attemptId: attempt.id, launchId }, 1)).toEqual(NOT_FOUND);
+    const earlier = await launch(e);
+    const contentUrl = 'https://example.test/now-another';
+    await t.db.update(schema.courses).set({ contentUrl }).where(eq(schema.courses.id, e.courseId));
+    expect(await sign(earlier, 1)).toEqual(NOT_FOUND);
   });
 
   it('comes after the enrolment was taken away', async () => {

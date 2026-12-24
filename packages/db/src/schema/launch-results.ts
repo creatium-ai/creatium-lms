@@ -13,7 +13,7 @@ import { organisations } from './organisations.js';
 
 /**
  * One row per finished session of a coach or roleplay, named after its launch. Every session is
- * kept, so practice can be followed over time.
+ * kept, so practice can be followed over time. It is what a browser reported: practice only.
  */
 export const launchResults = pgTable(
   'launch_results',
@@ -23,10 +23,7 @@ export const launchResults = pgTable(
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
     attemptId: uuid('attempt_id').notNull(),
-    /**
-     * From 0 to 1. Null until the server of the coach or roleplay sends one signed, and for good if
-     * it never does. The first version kept what a browser said, so reports do not read it here.
-     */
+    /** From 0 to 1. Null until the coach or roleplay sends one, and for good if it never does. */
     score: doublePrecision('score'),
     recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
   },
