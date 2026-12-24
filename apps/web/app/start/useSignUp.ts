@@ -1,3 +1,4 @@
+import type { ConfirmCompanySignUpResponse } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { confirmCompany, sendCode } from './actions';
 import { problemOf, type Problem } from './problems';
@@ -13,7 +14,7 @@ interface Fields {
   id?: string;
   retryPassword?: boolean;
   editingEmail?: boolean;
-  created?: boolean;
+  created?: ConfirmCompanySignUpResponse;
   problem?: Problem;
   busy?: Job;
 }
@@ -38,7 +39,9 @@ async function submit(job: Job, fields: Fields, slug: string): Promise<Partial<F
   }
   const { id, code, password } = fields;
   const result = await confirmCompany({ id, code, password });
-  return result.ok ? { created: true, password: '', code: '' } : refused(problemOf(result.failure));
+  return result.ok
+    ? { created: result.data, password: '', code: '' }
+    : refused(problemOf(result.failure));
 }
 
 /** Only this component keeps the password between the two steps. */

@@ -695,7 +695,29 @@ instead. After confirmation the person signs in as the admin of their new organi
 and goes straight to `/admin`. Their name comes from the email
 address until they change it. If the sign-in server is unavailable or refuses the
 password, they can retry with the same unexpired code. The browser keeps the password
-in memory until confirmation. Keep request bodies out of proxy logs.
+in memory until confirmation. Keep request and response bodies out of proxy logs.
+
+With the [Keycloak add-on](#sign-in-with-an-emailed-code), the new admin can go straight in
+without typing the password again or receiving a second email. On Compose, select the image
+with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks for the password.
+The add-on works with `LMS_EMAIL_CODE` unset. Any required authenticator setup or one-time
+code still follows. This never applies to the master realm.
+
+The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
+and set its first password. The pass holds the user ID, a 60-second expiry and a random ID,
+signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
+the account and email, and records use across the cluster. A refused or expired pass leaves
+the usual sign-in page with the email filled in.
+
+The web server checks for `X-LMS-Sign-In-Pass: 1` on Keycloak's sign-in page before forwarding
+a pass. Preserve this response header on the route from the web server to Keycloak. It tells
+the web server that the add-on can keep the pass out of Keycloak's restart cookie.
+
+The API and the add-on derive a separate signing key from `SIGN_IN_ACCOUNTS_CLIENT_SECRET`.
+Compose already passes it to both. With [Helm](../deploy/helm/README.md#6-configure-the-chart),
+set it on the external Keycloak too. Without it there, sign-in proceeds as usual.
+Rotating the secret invalidates outstanding passes. Restart the API and all Keycloak nodes
+with the same new value.
 
 Use HTTPS. Keep the web app behind a trusted proxy that replaces `X-Forwarded-For`
 with the client IP, as the Compose HTTPS proxy does. Keep the API private to the web
@@ -1094,7 +1116,8 @@ Whoever can read a person's email can sign in as them, as with **Forgot password
 sign-in on for admins.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
-Keycloak version. Our image does that. To turn it off, remove the setting and restart Keycloak.
+Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and
+restart Keycloak. [Company sign-up passes](#let-a-company-sign-itself-up) still work.
 
 ## Forgotten passwords
 

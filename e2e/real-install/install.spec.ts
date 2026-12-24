@@ -6,7 +6,7 @@ import { readAnalytics } from './parts/analytics';
 import * as B from './parts/brand';
 import * as C from './parts/courses';
 import { keepAdmin } from './parts/kept';
-import { askForCode, createFirstAdmin } from './parts/keycloak';
+import { askForCode, createFirstAdmin, createSignIn } from './parts/keycloak';
 import * as L from './parts/lessons';
 import * as K from './parts/packages';
 import * as Lib from './parts/library';
@@ -167,8 +167,11 @@ test('the admin gives a creator, a manager and an admin their roles', async () =
   await R.addPerson(admin, P.MANAGER);
   await R.giveRoleOnRolesPage(admin, P.MANAGER);
   await bothSizes(admin, 'manager-role-given');
-  await R.addPerson(admin, P.ADMIN);
+  // An existing account would get OTP automatically when given the role. Keep the case
+  // below where someone makes the account by hand and forgets to set up its second step.
+  await R.addToList(admin, P.ADMIN);
   await R.giveRole(admin, P.ADMIN, 'Admin');
+  await createSignIn(P.ADMIN);
   await picture(admin, 'admin-role-given');
   await people.openList();
   await expect(people.people).toHaveCount(5);

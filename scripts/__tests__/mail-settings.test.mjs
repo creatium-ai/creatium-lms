@@ -181,6 +181,24 @@ test('the chart refuses the mail password under config', { skip }, () => {
   assertRefused(template({ ...EXAMPLE, [secret[0]]: 'x' }));
 });
 
+test(
+  'the chart shares the sign-up switches but keeps the accounts secret out of ConfigMaps',
+  { skip },
+  () => {
+    const switches = { COMPANY_ADDRESSES: 'true', COMPANY_SIGN_UP: 'true' };
+    const result = template({ ...EXAMPLE, ...switches });
+    assert.equal(result.status, 0, result.stderr);
+    for (const component of ['api', 'web']) {
+      const settings = configMapOf(result.stdout, component);
+      for (const name of Object.keys(switches)) {
+        assert.match(settings, new RegExp(`^\\s*${name}: "true"$`, 'm'));
+      }
+      assert.ok(!settings.includes('SIGN_IN_ACCOUNTS_CLIENT_SECRET'));
+    }
+    assertRefused(template({ SIGN_IN_ACCOUNTS_CLIENT_SECRET: 'not-a-setting' }));
+  },
+);
+
 function templateWith(sets) {
   const flags = Object.entries(sets).flatMap(([name, value]) => [
     '--set-string',

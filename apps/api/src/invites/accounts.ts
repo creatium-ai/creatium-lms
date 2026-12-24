@@ -18,13 +18,16 @@ export interface InvitedPerson {
 export const secondStepFor = (roles: readonly string[]): boolean =>
   adminMfaRequired(process.env) && roles.some(needsCode);
 
+/** Available only after the account just created has accepted its first password. */
+export type IssueSignInPass = () => string | undefined;
+
 /**
  * How choosing a first password went. `ready`: the account can be signed in to already, so
  * nothing was set. `none`: there is no account to set it on. `rules`: the sign-in server's
  * password rules refused it, with its own sentence about them when it gave one.
  */
 export type PasswordChosen =
-  | { ok: true }
+  | { ok: true; issueSignInPass?: IssueSignInPass }
   | { ok: false; refused: 'ready' | 'none' }
   | { ok: false; refused: 'rules'; rule?: string };
 
@@ -55,7 +58,8 @@ export interface CodeLater {
  * docs/deploy.md), without the invite service changing.
  */
 export interface SignInAccounts {
-  ensureFor(person: InvitedPerson): Promise<void>;
+  /** When creation is confirmed, the returned password setter is bound to that new account. */
+  ensureFor(person: InvitedPerson): Promise<void | FirstPassword>;
   /** Read-only lookup before a person exists here, for public company sign-up. */
   canSignIn?(email: string): Promise<boolean>;
   /** There only when the person can choose their first password through their invite link. */

@@ -116,9 +116,7 @@ function Details({ form, origin }: { form: SignUpForm; origin: string }) {
 
 function Verification({ form }: { form: SignUpForm }) {
   const code = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    code.current?.focus();
-  }, [form.id]);
+  useEffect(() => code.current?.focus(), [form.id]);
   return (
     <>
       <p>
@@ -189,6 +187,7 @@ export function StartForm({ brand, origin, signInPath }: Props) {
           auto
           signInPath={signInPath}
           email={form.email.trim()}
+          signInPass={form.created.signInPass}
           returnTo={ADMIN_HOME}
           label="Continue to sign in"
         />

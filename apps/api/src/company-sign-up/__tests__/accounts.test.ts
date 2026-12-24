@@ -17,6 +17,8 @@ const found = ok([account]);
 const waiting = [found, ok([]), ok([])];
 const credential = ok([{ type: 'password' }]);
 const password = 'a sample passphrase';
+const created = { ...ok(undefined, 201), location: `${ADMIN}/users/${account.id}` };
+const accepted = ok(undefined, 204);
 
 function server(...answers: Parameters<typeof fakeHttp>) {
   const fake = fakeHttp(tokenAnswer(), ...answers);
@@ -32,6 +34,55 @@ function server(...answers: Parameters<typeof fakeHttp>) {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('the sign-in account of a new company admin', () => {
+  it('offers a pass for the same newly created account after Keycloak accepts its password', async () => {
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'false');
+    const { accounts, log } = server(ok([]), ok([]), created, ...waiting, accepted);
+    const issue = await provisionAdmin(accounts, person, password);
+    const pass = issue?.();
+    expect(pass?.split('.')[0]).toBe(Buffer.from(account.id).toString('base64url'));
+    expect(JSON.stringify(log)).not.toContain(pass);
+  });
+
+  it.each([
+    ['an account awaiting a password', waiting],
+    ['a concurrent creation found by the second lookup', [ok([]), found]],
+    ['a creation conflict', [ok([]), ok([]), { ...created, status: 409 }]],
+    ['a missing Location', [ok([]), ok([]), ok(undefined, 201)]],
+    ['an unreadable Location', [ok([]), ok([]), { ...created, location: '/users/%ZZ' }]],
+    [
+      'a different realm',
+      [ok([]), ok([]), { ...created, location: created.location.replace('/lms/', '/other/') }],
+    ],
+  ])('keeps ordinary sign-in for %s', async (_reason, answers) => {
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'false');
+    const { accounts } = server(...answers, ...waiting, accepted);
+    await expect(provisionAdmin(accounts, person, password)).resolves.toBeUndefined();
+  });
+
+  it('never writes the password to a replacement account after creation', async () => {
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'false');
+    const other = { ...created, location: `${ADMIN}/users/other` };
+    const { accounts, writes } = server(ok([]), ok([]), other, ...waiting, accepted);
+    await expect(provisionAdmin(accounts, person, password)).rejects.toMatchObject({
+      code: 'auth_unavailable',
+    });
+    expect(writes()).toEqual([`POST ${ADMIN}/users`]);
+  });
+
+  it('does not offer a pass when the new password write lost its reply', async () => {
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'false');
+    const { accounts } = server(
+      ok([]),
+      ok([]),
+      created,
+      ...waiting,
+      new Error('lost reply'),
+      found,
+      credential,
+    );
+    await expect(provisionAdmin(accounts, person, password)).resolves.toBeUndefined();
+  });
+
   it.each([
     ['has a credential', [found, credential]],
     ['comes from a directory', [ok([{ ...account, federationLink: 'directory' }])]],
@@ -63,7 +114,7 @@ describe('the sign-in account of a new company admin', () => {
     const { accounts, log, writes } = server(
       ok([]),
       ok([]),
-      ok(undefined, 201),
+      created,
       ...waiting,
       ok({ errorMessage: `Refused: ${password}` }, 400),
       ...waiting,
@@ -79,7 +130,9 @@ describe('the sign-in account of a new company admin', () => {
     expect(reasonOf(error)).not.toContain(password);
     expect(JSON.stringify(error)).not.toContain(password);
 
-    await provisionAdmin(accounts, person, 'another sample passphrase');
+    await expect(
+      provisionAdmin(accounts, person, 'another sample passphrase'),
+    ).resolves.toBeUndefined();
     const set = `PUT ${ADMIN}/users/user-1/reset-password`;
     expect(writes()).toEqual([`POST ${ADMIN}/users`, set, set]);
     expect(JSON.stringify(log)).not.toContain('sample passphrase');

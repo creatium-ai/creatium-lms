@@ -1,3 +1,4 @@
+import { CompanySignInPass } from '@open-lms/contracts';
 import type { NextRequest } from 'next/server';
 import { PROBLEM_PATH, postTo, sendTo, sendToProblem } from '../../_auth/answers';
 import {
@@ -7,6 +8,7 @@ import {
   writeAttempts,
   type Entry,
 } from '../../_auth/attempt';
+import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { authorizationUrl } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
 import { isSameOrigin } from '../../learner-api/learner-route';
@@ -27,13 +29,19 @@ function begin(
   request: NextRequest,
   settings: SignInSettings,
   asked: string | null,
-  hints: { provider?: string; email?: string },
+  hints: { provider?: string; email?: string; signInPass?: string },
 ): Response {
   const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
   const retry = retryFor(asked, entries);
   const attempt = newAttempt(retry?.returnTo ?? asked);
   const address = authorizationUrl(settings, { ...attempt, provider: hints.provider });
-  const response = hints.email ? postTo(address, { login_hint: hints.email }) : sendTo(address);
+  const response = hints.email
+    ? postTo(address, {
+        login_hint: hints.email,
+        // An existing session may belong to somebody else.
+        ...(hints.signInPass ? { lms_sign_in_pass: hints.signInPass, prompt: 'login' } : {}),
+      })
+    : sendTo(address);
   const others = entries.filter((entry) => entry !== retry);
   writeAttempts(response.cookies, [attempt, ...others], request.cookies);
   return response;
@@ -51,7 +59,17 @@ export function GET(request: NextRequest): Response {
   });
 }
 
-/** The same with the email of who is signing in. It goes on in the body, so no address ever has it. */
+/** Only the LMS add-on knows to keep a pass out of Keycloak's restart cookie. */
+async function supportedPass(value: FormDataEntryValue | null | undefined) {
+  const pass = CompanySignInPass.safeParse(value);
+  if (!pass.success) {
+    return undefined;
+  }
+  const ways = await keptSignInWays();
+  return ways.kind === 'known' && ways.signInPass ? pass.data : undefined;
+}
+
+/** The email and optional sign-up pass go on in the body, so no address ever has them. */
 export async function POST(request: NextRequest): Promise<Response> {
   if (!isSameOrigin(request)) {
     return new Response(null, { status: FORBIDDEN });
@@ -65,5 +83,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     const value = form?.get(name);
     return typeof value === 'string' ? value.trim() : '';
   };
-  return begin(request, settings, field('returnTo'), { email: field('email').slice(0, MAX_HINT) });
+  const email = field('email').slice(0, MAX_HINT);
+  const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
+  return begin(request, settings, field('returnTo'), { email, signInPass });
 }
