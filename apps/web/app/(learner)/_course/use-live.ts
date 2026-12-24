@@ -28,6 +28,7 @@ export interface Live<T> {
 // These are about the person, not the course: the page guard draws them.
 const FOR_THE_GUARD = new Set([
   'company_closed',
+  'company_changed',
   'deactivated',
   'not_registered',
   'email_not_verified',

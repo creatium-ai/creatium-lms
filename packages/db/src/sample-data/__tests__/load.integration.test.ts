@@ -137,6 +137,8 @@ describe('loading', () => {
       audit_events: 0,
       // None: a token is the digest of a secret, and an invented one would be a credential.
       scim_tokens: 0,
+      // None: a service is a company's own, set up at the sign-in server.
+      sign_in_services: 0,
       // None: a connection needs a company's own key.
       connector_connections: 0,
       connector_records: 0,
@@ -304,9 +306,9 @@ describe('loading twice', () => {
 
 describe('a load that fails part way', () => {
   it('leaves nothing behind when the very first people cannot be written', async () => {
-    // A stranger already holds the sign-in id the sample would give its seventh person.
+    // A stranger's row already has the id the sample would give its seventh person.
     const org = await seedOrganisation(t.db);
-    await seedPerson(t.db, org, { externalId: 'sample-subject-7' });
+    await seedPerson(t.db, org, { id: sampleId('person', 7) });
 
     expect(await sqlStateOf(loadSampleData(t.db, FIFTY))).toBe(SQLSTATE.unique);
 

@@ -91,10 +91,12 @@ export async function roleBeforePassword(
  *
  * Someone who has signed in is found by the id their sign-in carries: their address on the
  * sign-in server may have changed since, and could be another person's by now.
+ *
+ * `asked` for an account left as it is: its owner is shown how to turn the code on.
  */
 export async function roleLater(
   { call, log, role }: RoleGiver,
-  { personId, email, signInId }: PersonLater,
+  { personId, email, signInId, leaveAsIs }: PersonLater,
 ): Promise<SignInCode['state']> {
   try {
     const account =
@@ -105,7 +107,9 @@ export async function roleLater(
     if (await isLinked(call, account)) {
       return (await holdsRole(call, account.id, role)) ? 'asked' : 'check_device';
     }
-    if ((await ensureRole(call, account.id, role)) === 'given') {
+    if (leaveAsIs) {
+      log({ level: 'info', msg: 'sign-in code left to the person', personId });
+    } else if ((await ensureRole(call, account.id, role)) === 'given') {
       log({ level: 'info', msg: 'sign-in code turned on', personId });
     }
     return 'asked';

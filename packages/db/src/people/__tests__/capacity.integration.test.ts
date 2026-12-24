@@ -7,7 +7,7 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { linkFirstSignIn } from '../../sign-in.js';
+import { linkFirstSignIn } from '../../first-sign-in.js';
 import { organisations, users } from '../../schema.js';
 import { createPerson } from '../edit.js';
 import { importPeople } from '../import.js';

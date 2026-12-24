@@ -4,7 +4,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { openInvite } from '../../../_api/open-invite';
 import { createPasswordAction } from '../../_actions/password-action';
-import { CONFIRM, CREATE, INVITED, NOT_VALID, PASSWORD } from '../../_ui/copy';
+import {
+  CONFIRM,
+  CREATE,
+  INVITED,
+  NOT_VALID,
+  PASSWORD,
+  REFUSED,
+  REFUSED_TITLE,
+} from '../../_ui/copy';
 import InvitePage, { dynamic, metadata } from '../page';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -40,6 +48,21 @@ describe('the invite page', () => {
     open.mockResolvedValue({ kind: 'invalid' });
     await show(LINK_PART);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NOT_VALID);
+  });
+
+  it('says when the invite is not for the account signed in with, and nothing about either', async () => {
+    open.mockResolvedValue({
+      kind: 'open',
+      invite: { organisationName: 'Northwind School', email: 'ana@example.com', landing: '/' },
+    });
+    renderInTheme(
+      await InvitePage({
+        params: Promise.resolve({ token: LINK_PART }),
+        searchParams: Promise.resolve({ [REFUSED]: '1' }),
+      }),
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(REFUSED_TITLE);
+    expect(document.body.textContent).not.toMatch(/Northwind|ana@/);
   });
 
   it('creates a first password through its own server action, for the link in its address', async () => {

@@ -6,7 +6,7 @@ import { SAMPLE_ORGANISATION_ID, sampleId } from '../sample-data/ids.js';
 import { loadSampleData } from '../sample-data/load.js';
 import { emailOf } from '../sample-data/people.js';
 import * as schema from '../schema.js';
-import { linkPersonToSubject } from '../sign-in.js';
+import { linkPersonToSubject } from '../first-sign-in.js';
 
 // The sample organisation is dated months back, so it is the oldest in any install it is loaded
 // into, and its IT admin is one a developer signs in as.

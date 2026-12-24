@@ -1,6 +1,6 @@
 {
-  "id": "5c092e30-50f0-4bfc-ac84-f7f524a8870e",
-  "prevId": "011e2a8a-b4c4-46ed-a5bd-d59e31cd0a4f",
+  "id": "656434c6-1712-4690-89e1-5fa794dbc523",
+  "prevId": "c6e6935c-2f9a-4eec-972c-afdd324d3d54",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -33,6 +33,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "created_by_subject": {
+          "name": "created_by_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ready_courses": {
+          "name": "ready_courses",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "learner_theme": {
           "name": "learner_theme",
           "type": "text",
@@ -47,7 +60,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "organisations_created_by_subject": {
+          "name": "organisations_created_by_subject",
+          "columns": [
+            {
+              "expression": "created_by_subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -230,6 +259,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -302,11 +337,17 @@
         }
       },
       "indexes": {
-        "users_external_id": {
-          "name": "users_external_id",
+        "users_external_id_org": {
+          "name": "users_external_id_org",
           "columns": [
             {
               "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -808,6 +849,68 @@
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_services": {
+      "name": "sign_in_services",
+      "schema": "",
+      "columns": {
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sign_in_services_organisation": {
+          "name": "sign_in_services_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sign_in_services_organisation_id_organisations_id_fk": {
+          "name": "sign_in_services_organisation_id_organisations_id_fk",
+          "tableFrom": "sign_in_services",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.org_unit_members": {
@@ -3845,128 +3948,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.signed_launches": {
-      "name": "signed_launches",
-      "schema": "",
-      "columns": {
-        "launch_id": {
-          "name": "launch_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "attempt_id": {
-          "name": "attempt_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_url": {
-          "name": "content_url",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "launch_target_id": {
-          "name": "launch_target_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "opened_at": {
-          "name": "opened_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "score": {
-          "name": "score",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "signed_at": {
-          "name": "signed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "signed_launches_attempt_opened": {
-          "name": "signed_launches_attempt_opened",
-          "columns": [
-            {
-              "expression": "attempt_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "opened_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "signed_launches_organisation_id_organisations_id_fk": {
-          "name": "signed_launches_organisation_id_organisations_id_fk",
-          "tableFrom": "signed_launches",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "signed_launches_attempt_organisation_fk": {
-          "name": "signed_launches_attempt_organisation_fk",
-          "tableFrom": "signed_launches",
-          "tableTo": "attempts",
-          "columnsFrom": [
-            "attempt_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "signed_launches_score_is_a_share": {
-          "name": "signed_launches_score_is_a_share",
-          "value": "\"signed_launches\".\"score\" between 0 and 1"
-        },
-        "signed_launches_score_is_signed": {
-          "name": "signed_launches_score_is_signed",
-          "value": "(\"signed_launches\".\"score\" is null) = (\"signed_launches\".\"signed_at\" is null)"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.learner_profiles": {

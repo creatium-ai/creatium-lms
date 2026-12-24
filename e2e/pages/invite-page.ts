@@ -1,5 +1,8 @@
 import { type Locator, type Page, type Response } from '@playwright/test';
 
+/** Where sign-in comes back to from a link: the API checks the invite before it opens an area. */
+export const joinPath = (token: string): string => `/invite/${token}/join`;
+
 /** Page object for inviting people: the dialog, an invite's own actions, the page behind a link. */
 export class InvitePage {
   constructor(private readonly page: Page) {}

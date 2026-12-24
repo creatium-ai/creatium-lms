@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from './test-db.js';
 import { bootstrapFirstAdmin } from '../first-admin.js';
 import * as schema from '../schema.js';
-import { findPersonBySubject, linkPersonToSubject } from '../sign-in.js';
+import { linkPersonToSubject } from '../first-sign-in.js';
+import { findPersonBySubject } from '../sign-in.js';
 
 const ADMINS = { role: 'it_admin', adminRoles: ['it_admin', 'admin'] };
 
