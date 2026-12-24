@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { changed, only, outline, ITEMS } from '../../../../test/outline';
+import { changed, coached, only, outline, ITEMS } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyOutline } from '../../../_api/my-outline';
 import { toCourse } from '../../_learning/from-outline';
@@ -77,9 +77,7 @@ describe.each(ROOM)('the lessons of a course, in $name', ({ Course }) => {
   });
 
   it('are those of one kind when its tab is picked, and keep their number', () => {
-    show(
-      changed(outline(), (item) => (item.id === ITEMS.game ? { ...item, kind: 'coach' } : item)),
-    );
+    show(changed(outline(), (item) => (item.id === ITEMS.game ? coached(item) : item)));
     fireEvent.click(screen.getByRole('button', { name: 'Coaches' }));
     expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
       '4Pricing game',

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../test/learning';
 import { resetNavigation } from '../../../../../test/next-navigation';
-import { changed, done, itemAnswer, ITEMS, outline } from '../../../../../test/outline';
+import { changed, coached, done, itemAnswer, ITEMS, outline } from '../../../../../test/outline';
 import { renderInTheme } from '../../../../../test/render';
 import { launchItem } from '../../../_client/learner-api';
 import { ItemView } from '../../../_course/ItemView';
@@ -80,9 +80,7 @@ describe('a lesson in the Room', () => {
   });
 
   it('is left by an arrow where the learner talks', async () => {
-    const coach = changed(outline(), (item) =>
-      item.id === ITEMS.game ? { ...item, kind: 'coach' } : item,
-    );
+    const coach = changed(outline(), (item) => (item.id === ITEMS.game ? coached(item) : item));
     await show(ITEMS.game, coach);
     expect(screen.getByRole('link', { name: 'Back to Sales onboarding' })).toBeTruthy();
   });
