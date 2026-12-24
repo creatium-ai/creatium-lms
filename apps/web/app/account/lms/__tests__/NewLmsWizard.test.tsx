@@ -52,9 +52,10 @@ it('makes the LMS once, then opens its setup in place of this page', async () =>
   await userEvent.type(field(/Company name/), 'Pine School');
   expect(field(/Address/).value).toBe('pine-school');
   expect(screen.getByText('learn.example.org/pine-school')).toBeTruthy();
-  await send();
+  await userEvent.dblClick(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(leaveForGood).toHaveBeenCalled());
-  await send().catch(() => undefined);
+  // Busy until the other page is there: nothing is left to press.
+  expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   expect(create).toHaveBeenCalledExactlyOnceWith(
     { name: 'Pine School', slug: 'pine-school' },
     undefined,

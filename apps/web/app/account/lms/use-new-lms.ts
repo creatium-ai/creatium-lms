@@ -13,15 +13,25 @@ const setUp = (id: string): void => leaveForGood(openLmsPath({ id }, { setup: tr
 const send = (name: string, slug: string, tried?: string): Promise<Created> =>
   createLmsAction({ name, slug }, tried).catch((): Created => ({ ok: false, why: 'unknown' }));
 
+/** The address, and the one of a press that got no clear answer: an LMS may be there already. */
+function useTriedAddress(name: string, editing: boolean) {
+  const { slug, edit, alternative } = useAddress(name, editing);
+  const [tried, setTried] = useState<string>();
+  const keep = (): void => {
+    // Checked again, it would be taken by the LMS that was just made.
+    setTried(slug);
+    edit(slug);
+  };
+  return { slug, edit, alternative: slug === tried ? undefined : alternative, tried, keep };
+}
+
 /** What is typed for a new LMS, and what came of making it. */
 export function useNewLms() {
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<Problem>();
   const [busy, setBusy] = useState(false);
-  /** The address of a press that got no clear answer: an LMS may be there already. */
-  const [tried, setTried] = useState<string>();
   const sending = useRef(false);
-  const address = useAddress(name, !busy);
+  const address = useTriedAddress(name, !busy);
   const create = async (): Promise<void> => {
     if (sending.current) {
       return;
@@ -29,7 +39,7 @@ export function useNewLms() {
     sending.current = true;
     setBusy(true);
     setProblem(undefined);
-    const result = await send(name, address.slug, tried);
+    const result = await send(name, address.slug, address.tried);
     if (result.ok) {
       // Stays busy until the new LMS is on the screen.
       setUp(result.id);
@@ -39,9 +49,7 @@ export function useNewLms() {
     setBusy(false);
     setProblem(result.why);
     if (result.why === 'unknown') {
-      // Kept as it is: checked again, it would be taken by the LMS that was just made.
-      setTried(address.slug);
-      address.edit(address.slug);
+      address.keep();
     }
   };
   const change = (into: (value: string) => void) => (value: string) => {
@@ -51,11 +59,7 @@ export function useNewLms() {
   return {
     name,
     rename: change(setName),
-    address: {
-      ...address,
-      alternative: address.slug === tried ? undefined : address.alternative,
-      edit: change(address.edit),
-    },
+    address: { ...address, edit: change(address.edit) },
     problem,
     busy,
     create,

@@ -51,6 +51,8 @@ test('New LMS is the usual setup with the company first, and is made once', asyn
   await expectNoHorizontalOverflow(page);
   await press(page, 'Back', 'Make it yours');
   await press(page, 'Back', 'Name your company');
+  // On the smallest phone the name of the step stays on one line beside Skip.
+  expect((await steps(page).first().boundingBox())?.height).toBeLessThan(40);
   await expect(page.getByLabel('Address')).toHaveValue('pine-valley-clinic');
   await expect(page.getByLabel('Address')).not.toBeEditable();
   await page.getByLabel('Company name').fill('Pine Valley Health');

@@ -75,11 +75,16 @@ function make(token: string, body: unknown): Answer {
     return failure('validation_failed', [{ path: 'body.name', message: 'invalid' }]);
   }
   const { name, slug } = read.data;
-  if (slug === TAKEN || [...made.values()].some((lms) => lms.slug === slug)) {
+  const owner = madeLms(token)?.owner ?? token;
+  // Only this run's own: the next run makes the same ones again on a mock API still running.
+  if (
+    slug === TAKEN ||
+    [...made.values()].some((lms) => lms.owner === owner && lms.slug === slug)
+  ) {
     return failure('conflict', [{ path: 'body.slug', message: `${slug}-2` }]);
   }
   const id = randomUUID();
-  made.set(id, { id, name, slug, owner: madeLms(token)?.owner ?? token });
+  made.set(id, { id, name, slug, owner });
   return { status: 201, body: { id } };
 }
 

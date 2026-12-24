@@ -28,6 +28,9 @@ const CIRCLE: CSSObject = {
   [PHONE]: { width: 26, height: 26, fontSize: 12.5 },
 };
 
+/** The smallest phones: four steps and Skip still fit on one line. */
+const SMALL = '@media (max-width: 359.95px)';
+
 /** A phone has room for the name of the step someone is on; the others keep theirs unseen. */
 export const Steps = styled('ol')(({ theme: { maker } }) => ({
   display: 'flex',
@@ -65,5 +68,9 @@ export const Steps = styled('ol')(({ theme: { maker } }) => ({
       clipPath: 'inset(50%)',
     },
   },
-  '& b': { fontWeight: 'inherit' },
+  '& b': { fontWeight: 'inherit', whiteSpace: 'nowrap' },
+  [SMALL]: {
+    gap: 4,
+    '& [aria-current]': { gap: 6, paddingRight: 11 },
+  },
 }));

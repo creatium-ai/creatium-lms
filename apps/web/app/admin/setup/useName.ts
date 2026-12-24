@@ -61,5 +61,9 @@ export function useName(company: string, setup: Setup, onSaved: (setup: Setup) =
     setTyped(name);
     setBad(false);
   };
-  return { field, typed, bad, busy, problem, type, save, reset: () => type(typedFrom(setup)) };
+  const reset = () => {
+    type(typedFrom(setup));
+    setProblem(null);
+  };
+  return { field, typed, bad, busy, problem, type, save, reset };
 }

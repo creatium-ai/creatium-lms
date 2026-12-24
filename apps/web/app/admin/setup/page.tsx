@@ -5,7 +5,7 @@ import type { ApiFailure } from '../../_api/admin-call';
 import { loadBrand } from '../../_api/brand';
 import { companyAddresses } from '../../_api/company';
 import { fetchMailStatus } from '../../_api/invites';
-import { loadMe } from '../../_api/me';
+import { loadMe, type MeResult } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
 import { LmsTab } from '../../_lms/LmsTab';
 import { openLmsPath } from '../../_lms/paths';
@@ -73,23 +73,23 @@ export async function generateMetadata() {
   return { title: `${label} · ${ADMIN_TITLE}` };
 }
 
+const firstOf = (name: string | null): string | null => name?.trim().split(/\s+/)[0] || null;
+
 interface PageProps {
   searchParams?: Promise<Params>;
 }
 
 /** Setup of a new LMS never shows another one, also when that was opened in a second tab. */
-async function openItsOwn(asked: PageProps['searchParams'], open: string): Promise<void> {
+async function openItsOwn(asked: PageProps['searchParams'], who: MeResult): Promise<void> {
   const made = newLmsIn({ getAll: valuesIn(await asked) });
-  if (made !== undefined && made !== open) {
+  if (made !== undefined && who.kind === 'ok' && who.me.organisationId !== made) {
     redirect(openLmsPath({ id: made }, { setup: true }));
   }
 }
 
 export default async function Setup({ searchParams }: PageProps = {}) {
   const who = await loadMe();
-  if (who.kind === 'ok') {
-    await openItsOwn(searchParams, who.me.organisationId);
-  }
+  await openItsOwn(searchParams, who);
   const decision = decideShell(who);
   if (decision.kind === 'state') {
     return stateScreen(decision.state);
@@ -119,7 +119,7 @@ export default async function Setup({ searchParams }: PageProps = {}) {
         fallback={installTheme().id}
         standard={photoOfTheme(theme)}
         person={displayName?.trim() || email}
-        firstName={displayName?.trim().split(/\s+/)[0] || null}
+        firstName={firstOf(displayName)}
         address={addressOf(result.data.slug)}
         // A status that could not be read is no reason to say mail is off.
         mailReady={mail.ok ? mail.data.configured : true}

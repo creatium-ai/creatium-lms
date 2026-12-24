@@ -29,6 +29,7 @@ vi.mock('../../(shell)/brand/_screen/actions', () => ({
 const FIRST = 'Name your company';
 const BRAND = 'Make it yours';
 const CONTENT = 'Start with a course';
+const NOT_SAVED = /name could not be saved/;
 const shows = (title: string) => waitFor(() => expect(heading().textContent).toBe(title));
 const field = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const steps = () =>
@@ -91,6 +92,19 @@ it('forgets a name that was only tried when the step is skipped', async () => {
   press('Back');
   expect(field('Company name').value).toBe('North School');
   expect(saveSetup).not.toHaveBeenCalled();
+});
+
+it('forgets a failed save too when the step is skipped', async () => {
+  vi.mocked(saveSetup).mockResolvedValue({ kind: 'failed' });
+  openWizard(`company&new=${COMPANY}`);
+  fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
+  press('Skip');
+  await shows(BRAND);
+  press('Back');
+  await shows(FIRST);
+  expect(screen.queryByText(NOT_SAVED)).toBeNull();
 });
 
 it('names the new LMS in what it saves, so nothing can land in the one before', async () => {
