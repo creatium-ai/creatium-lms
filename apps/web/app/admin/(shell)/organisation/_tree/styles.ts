@@ -26,22 +26,19 @@ export const Stack = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.sm,
   minWidth: 0,
+  '&[data-roomy]': { gap: theme.maker.space.lg },
 }));
 
 /** Holds what someone typed, which can be one long word. */
 export const Typed = styled('div')({ minWidth: 0, overflowWrap: 'anywhere' });
 
-/** The hint and the search box, over the cards. */
-export const TreeTop = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: theme.maker.space.sm,
+/** A search as other pages draw it: a small pill, and on a phone as wide as the page. */
+export const SearchBox = styled('div')({
+  width: 280,
+  maxWidth: '100%',
   minWidth: 0,
-  '& > :last-child': { width: 300, maxWidth: '100%' },
-  ...whenNarrow({ '& > span': { display: 'none' }, '& > :last-child': { width: '100%' } }),
-}));
+  ...whenNarrow({ width: '100%' }),
+});
 
 export const ResultList = styled('ul')({ listStyle: 'none', margin: 0, padding: 0, minWidth: 0 });
 

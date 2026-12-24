@@ -1,9 +1,9 @@
 'use client';
 
 import type { OrgUnit } from '@open-lms/contracts';
-import { Button, Dialog, TrashIcon } from '@open-lms/maker-ui';
+import { Button, Dialog } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type JSX } from 'react';
+import { useRef, type JSX } from 'react';
 import { DELETE_COPY, DONE_COPY, inUseCopy } from '../_copy/changes';
 import { MEMBER_COPY } from '../_copy/members';
 import { useOrgTree } from '../_tree/TreeProvider';
@@ -77,14 +77,14 @@ interface DeleteUnitProps {
   unit: OrgUnit;
   /** Whether the card lists someone who manages the unit: the unit itself does not say. */
   managed: boolean;
+  open: boolean;
+  onClose: () => void;
 }
 
 /** Deletes a unit after a question. The API decides; what is known to be in the way is said first. */
-export function DeleteUnit({ unit, managed }: DeleteUnitProps): JSX.Element {
+export function DeleteUnit({ unit, managed, open, onClose: hide }: DeleteUnitProps): JSX.Element {
   const tree = useOrgTree();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const hide = (): void => setOpen(false);
   const change = useUnitChange(() => {
     tree.dispatch({ type: 'deleted', id: unit.id });
     tree.announce(DONE_COPY.deleted(unit.name));
@@ -101,19 +101,14 @@ export function DeleteUnit({ unit, managed }: DeleteUnitProps): JSX.Element {
     router.refresh();
   };
   return (
-    <>
-      <Button variant="secondary" startIcon={<TrashIcon />} onClick={() => setOpen(true)}>
-        Delete
-      </Button>
-      <Question
-        open={open}
-        name={unit.name}
-        inTheWay={inUseCopy({ units: unit.childCount, people: unit.memberCount, roles: managed })}
-        change={change}
-        onClose={close}
-        onReload={reload}
-        onConfirm={() => void change.run({ kind: 'delete', id: unit.id })}
-      />
-    </>
+    <Question
+      open={open}
+      name={unit.name}
+      inTheWay={inUseCopy({ units: unit.childCount, people: unit.memberCount, roles: managed })}
+      change={change}
+      onClose={close}
+      onReload={reload}
+      onConfirm={() => void change.run({ kind: 'delete', id: unit.id })}
+    />
   );
 }

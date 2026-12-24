@@ -46,9 +46,9 @@ describe('the page that changes a course', () => {
     ['outside tool', aToolCourse()],
     ['package', aPackageCourse('cmi5')],
     ['type it does not know', anOtherCourse()],
-  ])('asks for the name and description only for a %s', async (_kind, course) => {
+  ])('asks for the details only for a %s', async (_kind, course) => {
     renderInTheme(await open(course));
-    expect(screen.getAllByRole('textbox')).toHaveLength(2);
+    expect(screen.getAllByRole('textbox')).toHaveLength(3);
     expect(screen.queryByRole('textbox', { name: /^Address/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });

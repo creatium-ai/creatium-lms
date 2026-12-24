@@ -12,12 +12,16 @@ export type Failure =
   | { kind: 'conflict' }
   /** The library no longer offers something the author added. Null: which one is not known. */
   | { kind: 'not_in_library'; title: string | null }
+  /** Everything was saved but the picture of the course. `why` when trying again cannot help. */
+  | { kind: 'no_picture'; why?: string }
   /** No answer came, so the change may or may not have been saved. */
   | { kind: 'unreachable' }
   | { kind: 'failed'; requestId: string | null };
 
-/** Every reason but the one that only a save of the modules has. */
-export function failureOf(failure: ApiFailure): Exclude<Failure, { kind: 'not_in_library' }> {
+/** Every reason but those that only a save of the modules, or of the picture, has. */
+export function failureOf(
+  failure: ApiFailure,
+): Exclude<Failure, { kind: 'not_in_library' | 'no_picture' }> {
   switch (failure.kind) {
     case 'signed_out':
     case 'account':

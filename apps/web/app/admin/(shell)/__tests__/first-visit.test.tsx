@@ -21,7 +21,13 @@ vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/admin-call', () => ({ callAdminApi: vi.fn() }));
 
 const ask = vi.mocked(callAdminApi);
-const unfinished = { name: 'School', version: 0, completedAt: null, choices: null };
+const unfinished = {
+  name: 'School',
+  version: 0,
+  completedAt: null,
+  choices: null,
+  slug: null,
+};
 const owner: Me = { ...personWith(), permissions: ['platform.manage'] };
 const FORWARDED = 'x-middleware-request-';
 

@@ -17,7 +17,13 @@ function answering(data: unknown, status = 200) {
 }
 
 it('reads the current setup on the server without caching it', async () => {
-  const setup = { name: 'School', version: 0, completedAt: null, choices: null };
+  const setup = {
+    name: 'School',
+    version: 0,
+    completedAt: null,
+    choices: null,
+    slug: null,
+  };
   const session = answering({ ...setup, extra: true });
   expect(await fetchSetup(session)).toEqual({ ok: true, data: setup });
   expect(session.fetch).toHaveBeenCalledWith(
@@ -27,7 +33,12 @@ it('reads the current setup on the server without caching it', async () => {
 });
 
 it('puts only the complete answers and the version read, and returns the new version', async () => {
-  const saved = { ...body, completedAt: '2026-12-22T10:00:00Z', version: 4 };
+  const saved = {
+    ...body,
+    completedAt: '2026-12-22T10:00:00Z',
+    version: 4,
+    slug: null,
+  };
   const session = answering(saved);
   expect(await putSetup(body, session)).toEqual({ ok: true, data: saved });
   expect(session.fetch).toHaveBeenCalledWith(

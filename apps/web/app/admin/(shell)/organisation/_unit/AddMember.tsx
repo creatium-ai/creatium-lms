@@ -1,12 +1,13 @@
 'use client';
 
 import type { OrgUnit, Person } from '@open-lms/contracts';
-import { Button, ConfirmDialog } from '@open-lms/maker-ui';
-import { useRef, useState, type JSX } from 'react';
+import { Button, Dialog, PlusIcon } from '@open-lms/maker-ui';
+import { useState, type JSX } from 'react';
 import { nameOfPerson } from '../../people/_pick/people-search';
 import { PersonPicker } from '../../people/_pick/PersonPicker';
 import { addTitle, MEMBER_COPY } from '../_copy/members';
-import { Quiet, Stack } from '../_tree/styles';
+import { ChangeError } from '../_parts/ChangeError';
+import { Stack } from '../_tree/styles';
 import type { MemberChanges } from './useMemberChange';
 
 interface AddMemberProps {
@@ -14,59 +15,94 @@ interface AddMemberProps {
   changes: MemberChanges;
 }
 
-/** The person picked, and whether the question about them is open. */
-function useAdding(changes: MemberChanges) {
+type AddDialogProps = AddMemberProps & { onClose: () => void };
+
+/** Who is picked, and placing them. The dialog stays open while trying again may work. */
+function useAdding({ changes, onClose }: AddDialogProps) {
   const [picked, setPicked] = useState<Person | null>(null);
-  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
   const pick = (person: Person | null): void => {
     setPicked(person);
-    setAsking(person !== null);
+    setFailed(false);
   };
-  const add = async (person: Person): Promise<void> => {
-    const outcome = await changes.run({ id: person.id, name: nameOfPerson(person) }, 'add');
+  const add = async (): Promise<void> => {
+    if (!picked) {
+      return;
+    }
+    const outcome = await changes.run({ id: picked.id, name: nameOfPerson(picked) }, 'add');
     if (outcome === 'try_again') {
-      setAsking(false);
+      setFailed(true);
     } else if (outcome !== null) {
-      pick(null);
+      onClose();
     }
   };
-  return { picked, asking, pick, add, ask: () => setAsking(true) };
+  return { picked, pick, add, error: failed ? (changes.answer?.text ?? null) : null };
 }
 
-/**
- * Find a person, confirm, and place them in this unit. The picker is then ready for the next,
- * or keeps the person when trying again may work.
- */
-export function AddMember({ unit, changes }: AddMemberProps): JSX.Element {
-  const { picked, asking, pick, add, ask } = useAdding(changes);
-  const area = useRef<HTMLDivElement>(null);
-  const deactivated = picked?.status === 'deactivated';
-  const askAgain = (): void => {
-    // The question gives the focus back to where it was, and this button may be gone by then.
-    area.current?.querySelector('button')?.focus();
-    ask();
-  };
+interface AddActionsProps {
+  busy: boolean;
+  ready: boolean;
+  onAdd: () => void;
+  onClose: () => void;
+}
+
+function AddActions({ busy, ready, onAdd, onClose }: AddActionsProps): JSX.Element {
   return (
-    <Stack ref={area}>
-      <PersonPicker label={MEMBER_COPY.add} picked={picked} onPick={pick} />
-      {deactivated ? <Quiet role="alert">{MEMBER_COPY.deactivated}</Quiet> : null}
-      {picked && !asking ? (
-        <Button variant="secondary" onClick={askAgain}>
-          {MEMBER_COPY.addSubmit}
-        </Button>
-      ) : null}
-      {picked && asking ? (
-        <ConfirmDialog
-          open={!deactivated}
-          phone="sheet"
-          title={addTitle(nameOfPerson(picked), unit.name)}
-          message={MEMBER_COPY.addHint}
-          confirmLabel={MEMBER_COPY.addSubmit}
-          loading={changes.busy}
-          onClose={() => pick(null)}
-          onConfirm={() => void add(picked)}
+    <>
+      <Button variant="tertiary" disabled={busy} onClick={onClose}>
+        {MEMBER_COPY.cancel}
+      </Button>
+      <Button loading={busy} disabled={!ready} onClick={onAdd}>
+        {MEMBER_COPY.addSubmit}
+      </Button>
+    </>
+  );
+}
+
+/** Finds one person and places them in the team. */
+function AddDialog(props: AddDialogProps): JSX.Element {
+  const { unit, changes, onClose } = props;
+  const { picked, pick, add, error } = useAdding(props);
+  const deactivated = picked?.status === 'deactivated';
+  const ready = picked !== null && !deactivated;
+  return (
+    <Dialog
+      open
+      phone="sheet"
+      busy={changes.busy}
+      title={addTitle(unit.name)}
+      description={MEMBER_COPY.addHint}
+      onClose={onClose}
+      actions={
+        <AddActions busy={changes.busy} ready={ready} onAdd={() => void add()} onClose={onClose} />
+      }
+    >
+      <Stack>
+        <PersonPicker
+          label={MEMBER_COPY.person}
+          picked={picked}
+          onPick={pick}
+          error={deactivated ? MEMBER_COPY.deactivated : null}
         />
-      ) : null}
-    </Stack>
+        <ChangeError error={error} />
+      </Stack>
+    </Dialog>
+  );
+}
+
+interface AddButtonProps extends AddMemberProps {
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}
+
+/** The page's main button, and the dialog it opens. */
+export function AddMember({ unit, changes, open, onOpen }: AddButtonProps): JSX.Element {
+  return (
+    <>
+      <Button startIcon={<PlusIcon />} onClick={() => onOpen(true)}>
+        {MEMBER_COPY.add}
+      </Button>
+      {open ? <AddDialog unit={unit} changes={changes} onClose={() => onOpen(false)} /> : null}
+    </>
   );
 }

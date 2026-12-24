@@ -20,6 +20,7 @@ const UNIT_FIELDS: Readonly<Record<string, string>> = {
 const COURSE_FIELDS: Readonly<Record<string, string>> = {
   title: 'name',
   description: 'description',
+  objectives: 'learning objectives',
   category: 'category',
   thumbnailUrl: 'picture',
   content: 'content',

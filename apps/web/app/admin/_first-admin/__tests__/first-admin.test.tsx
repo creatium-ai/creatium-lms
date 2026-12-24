@@ -28,7 +28,7 @@ const TYPED = {
   'Work email': 'ada@example.test',
   Password: 'correct horse battery',
 };
-const BRAND = { name: 'Open LMS', picture: null };
+const BRAND = { name: 'Your LMS', picture: null };
 const submitted = vi.fn();
 
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label, { exact: false });
@@ -97,6 +97,21 @@ describe('creating the first admin account', () => {
     expect(screen.getByText('At least one digit.')).toBeTruthy();
     expect(field('Work email').value).toBe('ada@example.test');
     expect(document.activeElement).toBe(passwordField());
+  });
+
+  it("sends the code of the install's link along", async () => {
+    window.location.hash = '#setup=abc123';
+    const create = open();
+    await fill();
+    window.location.hash = '';
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ code: 'abc123' }));
+  });
+
+  it('says that the link is needed when the install wants its code', async () => {
+    open({ kind: 'no_code' });
+    await fill();
+    expect(screen.getByRole('alert').textContent).toBe(C.noCode);
+    expect(field('Work email').value).toBe('ada@example.test');
   });
 
   it.each(['wait', 'unavailable'] as const)('can be sent again after "%s"', async (kind) => {

@@ -1,20 +1,62 @@
 import type { Setup } from '@open-lms/contracts';
 
-export const STEPS = ['sign-in', 'name', 'people', 'content'] as const;
+export const STEPS = ['brand', 'content', 'people'] as const;
 export type Step = (typeof STEPS)[number];
 export type Screen = Step | 'ready';
+const SCREENS: readonly Screen[] = [...STEPS, 'ready'];
 
-export const addressOf = (screen: Screen) => `/admin/setup?step=${screen}`;
+/** How the company starts: with the sample, or by making its own course once setup is done. */
+export const STARTS = ['sample', 'create'] as const;
+export type Start = (typeof STARTS)[number];
 
-export function screenFrom(values: string[], saved: Setup): Screen {
-  const asked = values.length === 1 ? values[0] : undefined;
-  if (asked === 'ready' && saved.completedAt && saved.choices) {
-    return asked;
+/** The choice of the content step, and the sample course to open once it was added. */
+export interface Kept {
+  start: Start;
+  course: string | null;
+}
+export const NOTHING_KEPT: Kept = { start: 'sample', course: null };
+
+interface Address {
+  getAll: (name: string) => string[];
+}
+const ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const only = (address: Address, name: string): string | undefined => {
+  const values = address.getAll(name);
+  return values.length === 1 ? values[0] : undefined;
+};
+
+/** It is kept in the address, so a reload finds it again. */
+export function keptFrom(address: Address): Kept {
+  if (only(address, 'start') === 'create') {
+    return { start: 'create', course: null };
   }
-  return STEPS.find((step) => step === asked) ?? STEPS[0];
+  const course = only(address, 'course');
+  return { start: 'sample', course: course && ID.test(course) ? course : null };
 }
 
-// As on New course, moving within the form must not re-read or replace the draft.
-export function goTo(screen: Screen): void {
-  window.history.pushState(null, '', addressOf(screen));
+function addressOf(step: Screen, { start, course }: Kept): string {
+  const query = new URLSearchParams({ step });
+  if (start === 'create') {
+    query.set('start', start);
+  } else if (course) {
+    query.set('course', course);
+  }
+  return `/admin/setup?${query}`;
+}
+
+export function screenFrom(address: Address, saved: Setup): Screen {
+  const asked = SCREENS.find((screen) => screen === only(address, 'step'));
+  const early = asked === 'ready' && saved.completedAt === null;
+  return asked === undefined || early ? STEPS[0] : asked;
+}
+
+// As on New course, moving within setup must not read the page again.
+export function goTo(screen: Screen, kept: Kept): void {
+  window.history.pushState(null, '', addressOf(screen, kept));
+}
+
+/** Writes a new choice into the address of the step it is made on. */
+export function keepStart(start: Start): void {
+  window.history.replaceState(null, '', addressOf('content', { start, course: null }));
 }

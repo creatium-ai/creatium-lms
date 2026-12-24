@@ -28,37 +28,37 @@ test('an admin adds a person to a team, then removes them', async ({
       await expectTouchTarget(org.addPeople, 'add people');
     }
     await org.pickPerson('mbeki', 'Grace Mbeki');
-    await expect(org.dialog(ALERT)).toContainText('Add Grace Mbeki to Web?');
+    await expect(org.dialog()).toContainText('Add people to Web');
     await expectNoA11yViolations(page);
-    await org.dialogButton('Add to unit', ALERT).click();
-    await expect(org.said('Grace Mbeki is now in this unit.')).toBeVisible();
+    await org.dialogButton('Add to team').click();
+    await expect(org.said('Grace Mbeki is now in this team.')).toBeVisible();
     await expect(org.people).toHaveCount(9);
-    await expect(org.card('Web')).toContainText('9 people in it');
+    await expect(org.card('Web')).toContainText('9 people');
   });
 
   await test.step('remove: the question says what it does, and Cancel keeps them', async () => {
-    const remove = org.removeFromUnit('Grace Mbeki');
+    const menu = org.personMenu('Grace Mbeki');
     if (isMobile) {
-      await expectTouchTarget(remove, 'remove from unit');
+      await expectTouchTarget(menu, 'the menu of a person');
     }
-    await remove.click();
+    await org.askRemove('Grace Mbeki');
     await expect(org.dialog(ALERT)).toContainText('Remove Grace Mbeki from Web?');
     await expect(org.dialog(ALERT)).toContainText(
-      'if it is the only unit they are in, they will be in none until someone adds them to one',
+      'if it is the only team they are in, they will be in none until someone adds them to one',
     );
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
     await org.dialogButton('Cancel', ALERT).click();
-    await expect(remove).toBeFocused();
+    await expect(menu).toBeFocused();
     await expect(org.people).toHaveCount(9);
   });
 
   await test.step('remove: the list and the counts follow, and the keyboard keeps its place', async () => {
-    await org.removeFromUnit('Grace Mbeki').click();
-    await org.dialogButton('Remove from unit', ALERT).click();
-    await expect(org.said('Grace Mbeki was removed from this unit.')).toBeVisible();
+    await org.askRemove('Grace Mbeki');
+    await org.dialogButton('Remove from team', ALERT).click();
+    await expect(org.said('Grace Mbeki was removed from this team.')).toBeVisible();
     await expect(org.people).toHaveCount(8);
-    await expect(org.card('Web')).toContainText('8 people in it');
+    await expect(org.card('Web')).toContainText('8 people');
     await expect(org.peopleList).toBeFocused();
     await expect(page.getByText(RAW_API_TEXT)).toHaveCount(0);
     await expectNoA11yViolations(page);
@@ -71,7 +71,7 @@ test('the tree counts a team again after its people change', async ({ page, sign
   await org.open(UNITS.web);
   await expect(org.chosen).toContainText('8 people');
   await org.pickPerson('mbeki', 'Grace Mbeki');
-  await org.dialogButton('Add to unit', ALERT).click();
+  await org.dialogButton('Add to team').click();
   await expect(org.chosen).toContainText('9 people');
 });
 
@@ -83,21 +83,21 @@ test('a place a sync made stays: no way to remove it, and a place made both ways
   await signInAs('it-admin');
   await org.open(UNITS.contractors);
   await expect(org.people).toHaveCount(4);
-  await expect(org.removeFromUnit()).toHaveCount(0);
+  await expect(org.personMenu()).toHaveCount(0);
 
   await org.open(UNITS.helpDesk);
   await org.peopleSearch.fill('farid.fofanah.101');
   await expect(org.people).toHaveCount(1);
-  await org.removeFromUnit('Farid Fofanah').click();
+  await org.askRemove('Farid Fofanah');
   await expect(org.dialog(ALERT)).toContainText(
-    'Your identity provider also keeps them in this unit',
+    'Your identity provider also keeps them in this team',
   );
-  await org.dialogButton('Remove from unit', ALERT).click();
+  await org.dialogButton('Remove from team', ALERT).click();
   await expect(
     org.said(/no longer placed here by hand, but your identity provider still keeps them/),
   ).toBeVisible();
   await expect(org.people).toHaveCount(1);
-  await expect(org.removeFromUnit()).toHaveCount(0);
+  await expect(org.personMenu()).toHaveCount(0);
 });
 
 test('a deactivated person is not offered to a team', async ({ page, signInAs }) => {
@@ -105,8 +105,8 @@ test('a deactivated person is not offered to a team', async ({ page, signInAs })
   await signInAs('admin');
   await org.open(UNITS.web);
   await org.pickPerson('petrova', 'Elena Petrova');
-  await expect(org.main.getByRole('alert')).toContainText('deactivated');
-  await expect(org.dialog(ALERT)).toHaveCount(0);
+  await expect(org.dialog().getByRole('alert')).toContainText('deactivated');
+  await expect(org.dialogButton('Add to team')).toBeDisabled();
 });
 
 test('when no clear answer comes the page says so, and reads the team again when asked', async ({
@@ -117,9 +117,10 @@ test('when no clear answer comes the page says so, and reads the team again when
   const org = new OrgTreePage(page);
   const token = await signInAs('admin');
   await org.open(UNITS.web);
-  await org.removeFromUnit().first().click();
+  await org.personMenu().first().click();
+  await org.entry('Remove from team').click();
   await controlOrgTree(request, token, { op: 'fail', mode: 'down' });
-  await org.dialogButton('Remove from unit', ALERT).click();
+  await org.dialogButton('Remove from team', ALERT).click();
   const problem = org.main.getByRole('alert');
   await expect(problem).toContainText('We did not get a clear answer');
   await expect(org.dialog(ALERT)).toHaveCount(0);

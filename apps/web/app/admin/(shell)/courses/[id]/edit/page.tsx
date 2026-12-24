@@ -21,7 +21,13 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
   const { course } = view;
   return (
     <CourseForm
-      course={{ id: course.id, title: course.title }}
+      course={{
+        id: course.id,
+        title: course.title,
+        thumbnailUrl: course.thumbnailUrl,
+        coverPhoto: course.coverPhoto,
+        coverVersion: course.coverVersion,
+      }}
       rules={rulesOf(course)}
       initial={valuesOf(course)}
       categories={await loadCategoryNames()}

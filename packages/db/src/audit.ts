@@ -22,6 +22,11 @@ import {
 import { type AuditActor, type ScimActor } from './audit-actor.js';
 import { PATH_DETAILS, PATH_TARGETS, type PathAuditDetails } from './audit-learning-paths.js';
 import { LIBRARY_DETAILS, LIBRARY_TARGETS, type LibraryAudit } from './audit-library.js';
+import {
+  ORGANISATION_DETAILS,
+  ORGANISATION_TARGETS,
+  type OrganisationAudit,
+} from './audit-organisation.js';
 import * as own from './audit-own-sign-in.js';
 import { UNIT_DETAILS, UNIT_TARGETS, type UnitAuditDetails } from './audit-units.js';
 import { VIDEO_DETAILS, VIDEO_TARGETS, type VideoDetails } from './audit-videos.js';
@@ -35,7 +40,6 @@ export { type AuditActor, type ScimActor };
 export type { OwnSignInAction } from './audit-own-sign-in.js';
 export type { UnitField } from './audit-units.js';
 
-export const SETUP_FIELDS = ['name', 'signIn', 'people', 'content'] as const;
 const PERSON_FIELDS = ['displayName', 'email', 'userName', 'name', 'externalId', 'invite'] as const;
 export type PersonField = (typeof PERSON_FIELDS)[number];
 const REACTIVATED_AS = ['active', 'invited'] as const;
@@ -52,15 +56,13 @@ export interface AuditDetails
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
+    OrganisationAudit,
     own.OwnSignInAudit,
     PathAuditDetails,
     UnitAuditDetails,
     VideoDetails {
   'context_policy.updated': ContextPolicyChange;
   'mcp.settings_updated': { changed: (typeof schema.MCP_FIELDS)[number][] };
-  'organisation.closed': Record<string, never>;
-  'organisation.reopened': Record<string, never>;
-  'organisation.setup_completed': { changed: (typeof SETUP_FIELDS)[number][] };
   'scim_token.created': Record<string, never>;
   'scim_token.revoked': Record<string, never>;
   'group_role_mapping.created': MappingDetails;
@@ -96,9 +98,6 @@ const none = (): Record<string, never> => ({});
 const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A] } = {
   'context_policy.updated': contextPolicyChange,
   'mcp.settings_updated': fieldsOf(schema.MCP_FIELDS),
-  'organisation.closed': none,
-  'organisation.reopened': none,
-  'organisation.setup_completed': fieldsOf(SETUP_FIELDS),
   'scim_token.created': none,
   'scim_token.revoked': none,
   'group_role_mapping.created': mapping,
@@ -121,6 +120,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...COURSE_DETAILS,
   ...GROUP_DETAILS,
   ...LIBRARY_DETAILS,
+  ...ORGANISATION_DETAILS,
   ...own.OWN_SIGN_IN_DETAILS,
   ...PATH_DETAILS,
   ...VIDEO_DETAILS,
@@ -134,9 +134,6 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   // The coach or roleplay the policy is for.
   'context_policy.updated': 'course',
   'mcp.settings_updated': 'organisation',
-  'organisation.closed': 'organisation',
-  'organisation.reopened': 'organisation',
-  'organisation.setup_completed': 'organisation',
   'scim_token.created': 'scim_token',
   'scim_token.revoked': 'scim_token',
   'group_role_mapping.created': MAPPING,
@@ -159,6 +156,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...COURSE_TARGETS,
   ...GROUP_TARGETS,
   ...LIBRARY_TARGETS,
+  ...ORGANISATION_TARGETS,
   ...own.OWN_SIGN_IN_TARGETS,
   ...PATH_TARGETS,
   ...VIDEO_TARGETS,

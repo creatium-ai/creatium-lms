@@ -15,7 +15,7 @@ const MOST_PX = 1;
 /** Each form by the id Keycloak gives it, as tall as it is on Keycloak 26.8.4. */
 const form = (id: string, height: number): string =>
   `<div id="${id}" style="height:${height}px"></div>`;
-const PASSWORD = form('kc-form', 270);
+const PASSWORD = `<div id="kc-form">${form('kc-form-login', 270)}</div>`;
 const CODE = form('kc-otp-login-form', 235);
 const QR = form('kc-totp-settings', 970);
 const MESSAGE = '<div class="pf-v5-c-alert" style="height:87px"></div>';
@@ -31,7 +31,10 @@ async function placeOf(page: Page, body: string): Promise<{ logo: number; card: 
   await showKeycloakPage(page, body);
   const topOf = (selector: string) =>
     page.locator(selector).evaluate((part) => part.getBoundingClientRect().top);
-  return { logo: await topOf('#kc-header-wrapper b'), card: await topOf('.pf-v5-c-login__main') };
+  return {
+    logo: await topOf('#kc-header-wrapper b'),
+    card: await topOf('.pf-v5-c-login__container'),
+  };
 }
 
 test.describe('the sign-in theme', () => {
@@ -57,7 +60,7 @@ test.describe('the sign-in theme', () => {
     test(`${name} still fits a phone without scrolling`, async ({ page }) => {
       await page.setViewportSize(PHONE);
       await showKeycloakPage(page, body);
-      await expect(page.locator('.pf-v5-c-login__main')).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.pf-v5-c-login__container')).toBeInViewport({ ratio: 1 });
     });
   }
 });

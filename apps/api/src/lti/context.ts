@@ -2,8 +2,9 @@ import { type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type InstallMode } from '../modules/context/build-context-packet.js';
+import { contextInstallMode } from '../modules/context/install-mode.js';
 import { platformKeyStore, type PlatformKeyStore } from './platform-keys.js';
-import { type LtiSettings, type LtiSettingsResult } from './settings.js';
+import { ltiSettings, type LtiSettings, type LtiSettingsResult } from './settings.js';
 import { toolFetch, type Fetch } from './tool-fetch.js';
 import { toolKeys, type ToolKeys } from './tool-keys.js';
 
@@ -54,6 +55,11 @@ export interface LtiOptions {
   /** For tests: the tools' addresses are called with this. */
   fetch?: Fetch;
 }
+
+export const ltiFromEnv = (): LtiOptions => ({
+  settings: ltiSettings(process.env),
+  installMode: contextInstallMode(process.env),
+});
 
 const TOKENS_PER_MINUTE = 30;
 const CHECKS_PER_MINUTE = 10;

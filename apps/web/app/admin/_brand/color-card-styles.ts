@@ -21,6 +21,7 @@ export const Card = styled('div')(({ theme: { maker } }) => ({
   '& [data-hue-slider] > span': { width: 24, height: 24 },
   '& [data-preview-swatch]': { display: 'none' },
   '& input': { height: 44, borderRadius: 12, fontSize: 16 },
+  '& [role="radiogroup"]': { gap: 12 },
   '& [role="radio"]': { width: 44, height: 44, borderRadius: '50%' },
   '& > button': { minHeight: 44 },
   '& button:focus-visible': { outline: `3px solid ${maker.border.focused}`, outlineOffset: 2 },

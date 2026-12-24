@@ -18,23 +18,23 @@ const heading = (page: Page, name: string): Locator =>
 
 /** The first visit opens it without being asked. */
 export async function expectSetupOpen(page: Page): Promise<void> {
-  await expect(heading(page, 'How should people sign in?')).toBeVisible();
+  await expect(heading(page, 'Make it yours')).toBeVisible();
   await expect(page).toHaveURL('/admin/setup');
 }
 
-/** A person reads the question first. The page ignores a second press within 0.4 seconds. */
+/** A person reads the page first. The page ignores a second press within 0.4 seconds. */
 async function press(page: Page, button: string, next: string): Promise<void> {
   await page.waitForTimeout(1000);
   await page.getByRole('button', { name: button }).click();
   await expect(heading(page, next)).toBeVisible();
 }
 
-/** Goes back from the first question. Home offers it from then on, and opens it no more. */
+/** Goes back from the first step. Home offers it from then on, and opens it no more. */
 export async function putSetupOff(page: Page): Promise<void> {
   await expectSetupOpen(page);
   await bothSizes(page, 'setup-first-question');
   await page.waitForTimeout(1000);
-  await page.getByRole('link', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL('/admin');
   await expect(setupNotice(page)).toBeVisible();
   await new AdminShellPage(page).openShell('/admin');
@@ -44,33 +44,28 @@ export async function putSetupOff(page: Page): Promise<void> {
 }
 
 export async function finishSetup(page: Page): Promise<void> {
-  const name = page.getByRole('textbox', { name: 'Organisation name' });
   await new AdminShellPage(page).openShell('/admin');
   await setupNotice(page).click();
   await expectSetupOpen(page);
-  await page.getByRole('radio', { name: 'Email and password' }).check();
-  await press(page, 'Continue', 'Name your organisation');
-  await name.fill(NAME);
-  await bothSizes(page, 'setup-name');
-  await press(page, 'Continue', 'How should people get in?');
-  // Reloading half way loses no answer.
+  await page.getByRole('textbox', { name: 'Company name' }).fill(NAME);
+  await page.getByRole('radio', { name: 'Ink' }).check();
+  await bothSizes(page, 'setup-brand');
+  await press(page, 'Continue', 'Start with a course');
+  // Reloading half way loses nothing that was saved.
   await page.reload();
-  await page.getByRole('radio', { name: 'Link on first sign-in' }).check();
-  await bothSizes(page, 'setup-people');
-  await press(page, 'Continue', 'What do you want to start with?');
-  await page.getByRole('radio', { name: 'Upload files' }).check();
+  await expect(page.getByRole('radio', { name: 'Try a sample course' })).toBeChecked();
   await bothSizes(page, 'setup-content');
-  await press(page, 'Finish setup', `Setup saved for ${NAME}`);
-  await bothSizes(page, 'setup-saved');
+  await press(page, 'Continue', 'Invite your team');
+  await bothSizes(page, 'setup-people');
+  await press(page, 'Skip', 'Your LMS is ready');
+  await bothSizes(page, 'setup-ready');
 }
 
-/** Home no longer asks for it, and the answers are there to change. */
+/** Home no longer asks for it, and the name is there to change. */
 export async function expectSetupKept(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'Go to admin home' }).click();
+  await page.getByRole('link', { name: 'Open my LMS' }).click();
   await expect(page).toHaveURL('/admin');
   await expectNoNotice(page);
-  await page.goto('/admin/setup');
-  await expect(page.getByRole('radio', { name: 'Email and password' })).toBeChecked();
-  await press(page, 'Continue', 'Name your organisation');
-  await expect(page.getByRole('textbox', { name: 'Organisation name' })).toHaveValue(NAME);
+  await page.goto('/admin/settings/general');
+  await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveValue(NAME);
 }

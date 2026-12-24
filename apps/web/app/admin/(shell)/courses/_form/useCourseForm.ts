@@ -44,6 +44,8 @@ export interface CourseFormOptions {
   isIncomplete?: boolean;
   /** What the course's page then says was done. */
   mark?: 'added' | 'changed';
+  /** Something beside these fields was changed, which leaving would lose too. */
+  hasMore?: boolean;
   /** The page to go on to, in place of the course's own. */
   next?: (id: string) => string;
   /** Sends the form; the server checks it again. */
@@ -68,10 +70,10 @@ function useLeaving(isChanged: boolean, { mark = 'changed', next }: CourseFormOp
   return { isUnsaved: isChanged && !isSaved, leave, goToCourse };
 }
 
-function useTyped(initial: FormValues) {
+function useTyped(initial: FormValues, hasMore = false) {
   const [values, setValues] = useState(initial);
   const set = (change: Partial<FormValues>) => setValues((now) => ({ ...now, ...change }));
-  return { values, set };
+  return { values, set, isChanged: hasMore || hasChanges(initial, values) };
 }
 
 /** What is wrong on the fields, and what is wrong with the rest. */
@@ -86,8 +88,8 @@ const UNANSWERED: SaveResult = { kind: 'unreachable' };
 /** The state of the course form: what is typed, what is wrong, and sending it once. */
 export function useCourseForm(options: CourseFormOptions) {
   const { initial, rules, isIncomplete, save } = options;
-  const { values, set } = useTyped(initial);
-  const { goToCourse, ...leaving } = useLeaving(hasChanges(initial, values), options);
+  const { values, set, isChanged } = useTyped(initial, options.hasMore);
+  const { goToCourse, ...leaving } = useLeaving(isChanged, options);
   const { errors, setErrors, problem, setProblem } = useWrong();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);

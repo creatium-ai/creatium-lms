@@ -6,6 +6,7 @@
 | [Helm](../deploy/helm/README.md)            | API and web on Kubernetes. Supply PostgreSQL, Valkey or Redis, S3 storage and Keycloak |
 | [Render](#render)                           | Trial stack from `render.yaml`                                                         |
 | [Railway](#railway)                         | Trial stack from a dashboard template or in an existing project                        |
+| [Google Cloud](#google-cloud)               | Trial stack on one server in your own project                                          |
 | [CapRover](#caprover)                       | Trial stack from a one-click app                                                       |
 | [Coolify and Dokploy](#coolify-and-dokploy) | Trial stack from one file with ready images                                            |
 | [One container](#one-container)             | Trial on DigitalOcean App Platform, Heroku, Koyeb or Fly.io                            |
@@ -14,7 +15,7 @@
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
+signed in. Google Cloud, CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -336,6 +337,39 @@ The recipe uses the public domain of `api` for [SCORM and cmi5 courses](#scorm-a
 To email invites, add the [SMTP settings](#email-invites) to `api` after deployment.
 Set them on `auth` too for [forgotten passwords](#forgotten-passwords).
 
+## Google Cloud
+
+[![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&cloudshell_git_branch=main&cloudshell_tutorial=deploy/google-cloud/tutorial.md&show=terminal)
+
+The button installs a trial on one server in your own Google Cloud project, with HTTPS. There is
+nothing to fill in before it starts and no setting to look up.
+
+1. Click the button, tick **Trust repo** and confirm. Google opens a black window with a short guide
+   next to it.
+2. Follow the guide: choose a project, then copy one line into the black window with a click and
+   press **Enter**.
+3. After about 5 minutes a link appears. Open it and
+   [create your admin account](#create-it-in-the-browser).
+
+**No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
+**Settings**: an [AI provider](ai-provider.md), learning tools and a staff directory. The install has
+already made the addresses and encryption keys they need. Email is off until you add a
+[mail server](#email-invites). Until then an invite shows a link to pass on.
+
+**What it makes.** One `e2-medium` server with a 30 GB disk, a fixed address, and a network that is
+open on ports 80 and 443 only. Google charges your project for them, about 30 US dollars a month. The server
+has no rights in the project. Nobody can create the admin account without the link, because it ends
+in a code of this install.
+
+**The addresses** come from sslip.io and nip.io, two free services that turn an IP address into names.
+They are for trials. The LMS stops opening if such a service stops.
+
+**To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
+window. It deletes every course, person and file, and nothing that it did not make itself.
+
+**On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
+Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where.
+
 ## CapRover
 
 Use a Linux amd64 server with pull access to the four Open LMS images. Open
@@ -473,8 +507,12 @@ Railway installs do. Whoever opens the web address first then gets **Create your
 place of sign-in. They choose their own password and go on to setup, so there is nothing to read
 from a log or to remove afterwards.
 
-**Anyone who can reach the address can be first,** so open it as soon as the install is live. The
-page is there only while all of this is true:
+**Anyone who can reach the address can be first,** so open it as soon as the install is live. To close
+it to everyone else, set `FIRST_ADMIN_CODE` on the API to 16 or more characters that nobody can guess,
+and open `<web URL>/admin#setup=<the code>`. The page then makes no account without that link. The
+[Google Cloud](#google-cloud) install does this for you.
+
+The page is there only while all of this is true:
 
 - Nobody has been added to the LMS, and setup was never finished.
 - The account it made has no password yet.
@@ -726,28 +764,72 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 
 ### Organisation setup
 
-Open `/admin/setup` in the web app to name your organisation and save your choices for
-sign-in, people and content. You can return to the page to change them.
+Open `/admin/setup` in the web app to choose your logo and color, add a first course and
+invite people. Each step can be skipped. Change the company name later in Settings.
 
 An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
 Existing organisations on upgrade and the sample organisation have a completion date
 but no saved choices.
 
-Send `name`, `choices` and the version you read to `PUT /admin/setup`. A first save might look like this.
+Send `name` and the version you read to `PUT /admin/setup` to finish setup:
 
 ```json
 {
   "name": "North School",
-  "choices": { "signIn": "password", "people": "csv", "content": "empty" },
   "version": 0
 }
 ```
 
-This saves the answers and the organisation name. Connecting a sign-in provider, syncing
-people and importing content are separate steps. A change raises the version and keeps the
-first completion date. Repeating the current answers changes nothing. If the API returns
+Add `"finish": false` to change only the name and leave unfinished setup open. `choices` is
+optional: `signIn`, `people` and `content` answers from an earlier version stay as they are
+when you leave it out. A change raises the version and keeps the first completion date.
+Repeating the current answers changes nothing. If the API returns
 `409`, read the latest answers before saving again.
+
+### Your own sample courses
+
+"Try a sample course" in setup adds one small built-in course. To offer your own instead, write them
+in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With Compose, also
+mount the file into the API container. The Helm chart has no setting for it yet.
+
+```json
+{
+  "courses": [
+    {
+      "title": "Fire safety",
+      "description": "What to do when the alarm goes.",
+      "category": "Safety",
+      "objectives": ["Find the nearest exit"],
+      "modules": [
+        {
+          "title": "Lessons",
+          "items": [
+            {
+              "type": "video",
+              "title": "The alarm",
+              "description": "What it sounds like",
+              "url": "https://example.org/fire/alarm"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `type` is `link`, `video` or `assessment`. Each one is added as a link for now: it opens in a new
+  tab, and is done when the learner says so. Only `https` addresses are taken.
+- `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
+- Give each course a title of its own, and at most 20 courses.
+- All courses are added at once, published, and each link is also put in the Library. Setup then
+  offers to open the first course. Choosing it again adds nothing twice.
+- A course that is there already is not changed when the file changes. A new title in the file makes
+  a new course.
+
+The API reads the file when it starts. If the file cannot be used, the API still starts, the log
+says what to fix, and setup offers the built-in sample.
 
 ## Web sign-in
 

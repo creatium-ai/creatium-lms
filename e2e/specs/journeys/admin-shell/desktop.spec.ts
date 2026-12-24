@@ -26,7 +26,7 @@ test.describe('the admin shell on a desktop', () => {
     await signInAs('it-admin');
     await shell.openShell();
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
-    await expect(page).toHaveTitle('Home · Open LMS admin');
+    await expect(page).toHaveTitle('Home · Your LMS admin');
 
     await test.step('the first Tab stop is the skip link, and it leads to the content', async () => {
       await page.keyboard.press('Tab');
@@ -58,7 +58,7 @@ test.describe('the admin shell on a desktop', () => {
       await expect(page).toHaveURL(/\/admin\/roles$/);
       await expect(shell.heading('Roles')).toBeVisible();
       await expect(shell.main).toBeFocused();
-      await expect(page).toHaveTitle('Roles · Open LMS admin');
+      await expect(page).toHaveTitle('Roles · Your LMS admin');
       await expect(shell.menuLink('Roles')).toHaveAttribute('aria-current', 'page');
       await expect(shell.menu.locator('[aria-current="page"]')).toHaveCount(1);
     });
@@ -135,8 +135,10 @@ test.describe('the admin shell on a desktop', () => {
         await signInAs(persona);
         await shell.openShell();
         await shell.menuLink('Settings').click();
-        await expect(shell.heading('Connectors')).toBeVisible();
+        await expect(shell.heading('Your account')).toBeVisible();
         expect(await tabs.allInnerTexts()).toEqual([
+          'Your account',
+          'Company',
           'Connectors',
           'MCP',
           'Outside tools',
@@ -167,7 +169,7 @@ test.describe('the admin shell on a desktop', () => {
     await signInAs('manager');
     await shell.open();
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
-    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics']);
+    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics', 'Settings']);
     await expect(shell.section('Recent activity')).toHaveCount(0);
     await expect(shell.section('Your courses')).toHaveCount(0);
     const results = shell.section('How learning is going');

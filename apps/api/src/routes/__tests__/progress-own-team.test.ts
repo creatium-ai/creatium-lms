@@ -183,7 +183,13 @@ describe('GET /progress/people/:id/courses', () => {
     expect(res.status).toBe(200);
     expect(PersonCourseList.parse(res.body).items).toEqual([
       expect.objectContaining({
-        course: { id: courses.Everyone, title: 'Everyone', published: true },
+        course: {
+          id: courses.Everyone,
+          title: 'Everyone',
+          published: true,
+          coverPhoto: null,
+          coverVersion: null,
+        },
         completedAt: DONE.toISOString(),
         removedAt: null,
         attempt: null,

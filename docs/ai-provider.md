@@ -12,6 +12,9 @@ saves its key in **Settings > AI provider**. No AI feature uses this yet: it is 
 
 ## Set up the server
 
+**On [Google Cloud](deploy.md#google-cloud)** the install button has done all of this. Go to
+[Add a provider](#add-a-provider).
+
 **On Render, Railway, CapRover, Coolify and Dokploy** a new install has its install key already. Start
 at step 3 and set it on `api`. On Coolify and Dokploy, set it in the project's environment variables.
 

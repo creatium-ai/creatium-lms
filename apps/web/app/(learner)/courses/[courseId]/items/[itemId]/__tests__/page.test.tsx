@@ -76,6 +76,6 @@ describe('the page of one item', () => {
   });
 
   it('names the browser tab after the item', async () => {
-    expect(await generateMetadata(props())).toEqual({ title: 'Our pricing page · Open LMS' });
+    expect(await generateMetadata(props())).toEqual({ title: 'Our pricing page · Your LMS' });
   });
 });

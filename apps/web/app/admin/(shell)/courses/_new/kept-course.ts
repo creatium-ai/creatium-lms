@@ -24,6 +24,8 @@ export interface KeptCourse {
   sent?: SentCourse;
   /** Set once it is there. Saving again changes that course and makes no second one. */
   courseId?: string;
+  /** The person's own picture was chosen. A file is too big to keep, so it has to be chosen again. */
+  hadPicture?: boolean;
 }
 
 interface Person {
@@ -40,12 +42,16 @@ const Shape = z.object({
   owner: Typed,
   sent: z.object({ title: Typed, at: z.number() }).optional(),
   courseId: Typed.optional(),
+  hadPicture: z.boolean().optional(),
   step: z.enum(STEPS),
   edit: KeptEdit,
   values: z.object({
     title: Typed,
     description: Typed,
+    // One kept before there were any has none.
+    objectives: Typed.default(''),
     category: Typed,
+    coverPhoto: Typed.default(''),
     url: Typed,
     kind: z.enum(FORM_KINDS),
     completionRule: LinkCompletionRule,
@@ -58,8 +64,16 @@ const Shape = z.object({
 export const forgetKeptCourse = (): void => forgetKept(KEPT_COURSE_KEY);
 
 export function keepCourse(owner: string, course: KeptCourse): void {
-  const { step, values, edit, sent, courseId } = course;
-  const kept: KeptCourse & { owner: string } = { owner, step, values, edit, sent, courseId };
+  const { step, values, edit, sent, courseId, hadPicture } = course;
+  const kept: KeptCourse & { owner: string } = {
+    owner,
+    step,
+    values,
+    edit,
+    sent,
+    courseId,
+    hadPicture,
+  };
   keep(KEPT_COURSE_KEY, kept);
 }
 

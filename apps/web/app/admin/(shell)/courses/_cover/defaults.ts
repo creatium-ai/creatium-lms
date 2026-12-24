@@ -1,3 +1,4 @@
+import { COVER_PHOTOS, type CoverPhoto } from '@open-lms/contracts';
 import deskForest from './photos/desk-forest.webp';
 import deskSunset from './photos/desk-sunset.webp';
 import laptopWindow from './photos/laptop-window.webp';
@@ -7,14 +8,27 @@ import teamTable from './photos/team-table.webp';
 import twoPeopleNotes from './photos/two-people-notes.webp';
 import twoPeoplePlans from './photos/two-people-plans.webp';
 
-/** What a course with no picture of its own is given one of. Which ones they are is free to change. */
-export const DEFAULT_PICTURES: readonly string[] = [
-  twoPeoplePlans,
-  deskForest,
-  notebookWindow,
-  teamTable,
-  twoPeopleNotes,
-  deskSunset,
-  phoneNotes,
-  laptopWindow,
-].map((picture) => picture.src);
+export interface Photo {
+  /** What is stored for a course that was given it. */
+  name: CoverPhoto;
+  src: string;
+  /** What is in it, for someone who cannot see it. */
+  shows: string;
+}
+
+const FILES: Readonly<Record<CoverPhoto, readonly [{ src: string }, shows: string]>> = {
+  'two-people-plans': [twoPeoplePlans, 'Two people at a table with plans'],
+  'desk-forest': [deskForest, 'A woman at a laptop, with a forest outside'],
+  'notebook-window': [notebookWindow, 'A woman with a notebook by a window'],
+  'team-table': [teamTable, 'A team laughing around a table'],
+  'two-people-notes': [twoPeopleNotes, 'Two people talking over notes'],
+  'desk-sunset': [deskSunset, 'A desk with a city at sunset'],
+  'phone-notes': [phoneNotes, 'A woman on the phone, taking notes'],
+  'laptop-window': [laptopWindow, 'A man at a laptop at sunset'],
+};
+
+/** What a course can be given, and what one without a picture of its own shows one of. */
+export const DEFAULT_PICTURES: readonly Photo[] = COVER_PHOTOS.map((name) => {
+  const [{ src }, shows] = FILES[name];
+  return { name, src, shows };
+});
