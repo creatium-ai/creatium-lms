@@ -2,7 +2,6 @@ import { ORG_UNIT_LEVELS_MAX, type OrgUnit } from '@open-lms/contracts';
 import type { UnitChangeResult } from '../_actions/change';
 import type { InUse, Refusal, UnitReason } from '../_actions/rules';
 import { ASSIGN_COPY } from '../../courses/_assigned/assign-copy';
-import { COPY as PATH_COPY } from '../../courses/paths/_assigned/copy';
 import { UNITS_TITLE } from '../../roles/_copy/screen';
 import { TITLE as MAPPINGS_TITLE } from '../../settings/sign-in/_copy/mappings';
 import { peopleCount, sourceName, unitCount } from './org-tree';
@@ -43,7 +42,8 @@ const joined = (parts: readonly string[]): string =>
 const WHERE = {
   roles: `Managers are removed on the Roles page, under "${UNITS_TITLE}".`,
   rules: `Courses are taken from it on each course's page, under "${ASSIGN_COPY.title}".`,
-  paths: `Learning paths are taken from it on each path's page, under "${PATH_COPY.title}".`,
+  paths:
+    'Learning paths are no longer part of these pages. Whoever runs your LMS can take them from it.',
   mappings: `Sign-in groups are removed in the sign-in settings, under "${MAPPINGS_TITLE}".`,
 } as const;
 const ELSEWHERE = ['roles', 'rules', 'paths', 'mappings'] as const;

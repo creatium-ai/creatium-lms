@@ -75,15 +75,11 @@ function OneCourse(props: CourseScreenProps & { course: Course }): JSX.Element {
   const { course, content = WHOLE, learners, abilities, mark } = props;
   useMarkOnce(mark);
   const hasModules = course.moduleCounts !== undefined;
-  // An empty course gets modules with the first thing that goes in.
-  const canHave =
-    course.content === null && content.kind === 'modules' && content.modules.canChange;
   return (
     <S.CoursePage>
       <CourseHeader
         course={course}
         state={stateOf(course, hasModules ? contentsOf(content) : undefined)}
-        hasModules={hasModules || canHave}
         counts={props.counts}
         content={content}
       />

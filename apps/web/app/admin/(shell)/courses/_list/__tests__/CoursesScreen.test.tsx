@@ -57,7 +57,8 @@ const view = (changes: Partial<Courses> = {}): Courses => ({
 });
 const show = (shown: ListView, refusedSearch = false) =>
   renderInTheme(<CoursesScreen view={shown} refusedSearch={refusedSearch} />);
-const openFilters = () => userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+const showOwn = (shown: ListView) => renderInTheme(<CoursesScreen area="own" view={shown} />);
+const open = (name: 'Filters' | 'View') => userEvent.click(screen.getByRole('button', { name }));
 const grid = () => within(screen.getByRole('list', { name: 'Courses' }));
 
 beforeEach(() => {
@@ -79,7 +80,8 @@ describe('the courses list', () => {
 
   it('shows them as rows when asked, with the date each last changed', async () => {
     const { rerender } = show(view());
-    await openFilters();
+    await open('View');
+    expect(screen.queryByRole('combobox', { name: 'Type' })).toBeNull();
     await userEvent.click(screen.getByRole('tab', { name: 'List' }));
     expect(router.replace).toHaveBeenLastCalledWith('/admin/courses?view=list', { scroll: false });
     rerender(<CoursesScreen view={view({ state: { ...FIRST, look: 'list' } })} />);
@@ -147,31 +149,11 @@ describe('the courses list', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/admin/courses?q=price', { scroll: false });
   });
 
-  it('filters by status and type', async () => {
+  it('filters by status', async () => {
     show(view());
     await userEvent.click(screen.getByRole('combobox', { name: 'Status' }));
     await userEvent.click(screen.getByRole('option', { name: 'Draft' }));
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses?status=draft', { scroll: false });
-    await openFilters();
-    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
-    await userEvent.click(screen.getByRole('option', { name: 'Video' }));
-    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?status=draft&type=video', {
-      scroll: false,
-    });
-  });
-
-  it('calls a page a web page in the filter, as everywhere else', async () => {
-    show(view());
-    await openFilters();
-    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
-    expect(screen.queryByRole('option', { name: 'Link' })).toBeNull();
-    await userEvent.click(screen.getByRole('option', { name: 'Web page' }));
-    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?type=link', { scroll: false });
-  });
-
-  it('says that a filter is on while it is out of sight', () => {
-    show(view({ state: { ...FIRST, status: 'draft', type: 'video' } }));
-    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
   });
 
   it('groups the courses by category, each with the way to the rest', () => {
@@ -255,5 +237,38 @@ describe('the courses list', () => {
     expect(grid().getByRole('link').getAttribute('href')).toBe(
       `/admin/analytics/${PRICE.id}?course=Handling+price+objections`,
     );
+  });
+});
+
+describe('the courses that are assigned on their own', () => {
+  const OWN = '/admin/courses/library/own';
+
+  it('stand under the library, and open on their own pages', () => {
+    showOwn(view());
+    expect(screen.getByRole('heading', { level: 1, name: 'Assigned on their own' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe(
+      '/admin/courses/library',
+    );
+    expect(grid().getAllByRole('link')[0]?.getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
+    expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
+  });
+
+  it('are filtered by type, where a page is called a web page as everywhere else', async () => {
+    showOwn(view());
+    await open('Filters');
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }));
+    expect(screen.queryByRole('option', { name: 'Link' })).toBeNull();
+    await userEvent.click(screen.getByRole('option', { name: 'Web page' }));
+    expect(router.push).toHaveBeenLastCalledWith(`${OWN}?type=link`, { scroll: false });
+  });
+
+  it('say that a filter is on while it is out of sight', () => {
+    showOwn(view({ state: { ...FIRST, type: 'video' } }));
+    expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+  });
+
+  it('say so when there are none', () => {
+    showOwn(view({ courses: [] }));
+    expect(screen.getByText('Nothing is assigned on its own')).toBeTruthy();
   });
 });

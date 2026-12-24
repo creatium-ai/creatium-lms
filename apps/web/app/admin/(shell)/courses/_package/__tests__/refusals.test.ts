@@ -73,10 +73,10 @@ describe('why a package was not added', () => {
 
   it('speaks of the place it was sent to', () => {
     expect(about({ code: 'not_found', into: 'module' })[0]).toMatch(/^This module/);
-    expect(about({ code: 'not_found', into: 'item' })[0]).toMatch(/^This item/);
+    expect(about({ code: 'not_found', into: 'item' })[0]).toMatch(/^This lesson/);
     expect(about({ code: 'module_full', into: 'module' })[0]).toMatch(/^This module is full/);
     expect(about({ code: 'course_full', into: 'module' })[0]).toMatch(/^This course is full/);
-    expect(about({ code: 'conflict', changesType: true, into: 'item' })[0]).toMatch(/new item/);
+    expect(about({ code: 'conflict', changesType: true, into: 'item' })[0]).toMatch(/new lesson/);
     expect(about({ code: 'conflict', changesType: false, into: 'module' })[0]).toMatch(/Someone/);
   });
 });

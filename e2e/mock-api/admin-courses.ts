@@ -14,6 +14,7 @@ import {
   addModuleBehind,
   canOpen,
   counted,
+  isDivided,
   readModules,
   saveModules,
   stored,
@@ -152,12 +153,22 @@ export function pageOf<Item>(items: readonly Item[], query: URLSearchParams): An
   return ok({ items: items.slice(start, end), nextCursor });
 }
 
-function found({ state, query }: Call): Course[] {
+/** `single=true`: only courses that open one thing of their own. `false`: only the others. */
+function listed({ token, state, query }: Call): Course[] {
+  const single = query.get('single');
+  return state.courses.filter(
+    ({ id, content }) =>
+      single === null || String(content !== null && !isDivided(token, id)) === single,
+  );
+}
+
+function found(call: Call): Course[] {
+  const { query } = call;
   const search = query.get('search')?.toLowerCase() ?? '';
   const published = query.get('published');
   const kind = query.get('kind');
   const category = query.get('category')?.toLowerCase() ?? null;
-  return state.courses
+  return listed(call)
     .filter(
       (course) =>
         course.title.toLowerCase().includes(search) &&
@@ -263,21 +274,22 @@ function create({ state, body }: Call): Answer {
 const SECTION = 4;
 
 /** Every category by name with its first courses; those without one last. */
-function byCategory({ token, state }: Call): Answer {
+function byCategory(call: Call): Answer {
+  const courses = listed(call);
   // As the API does: `Sales` and `sales` are one category.
   const same = (category: string | null) => category?.toLowerCase() ?? null;
-  const named = new Map(state.courses.map((course) => [same(course.category), course.category]));
+  const named = new Map(courses.map((course) => [same(course.category), course.category]));
   const names = [...named.values()].sort((a, b) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b),
   );
   const items = names.map((category) => {
-    const all = state.courses
+    const all = courses
       .filter((course) => same(course.category) === same(category))
       .sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
     return {
       category,
       count: all.length,
-      courses: all.slice(0, SECTION).map((course) => counted(token, course)),
+      courses: all.slice(0, SECTION).map((course) => counted(call.token, course)),
     };
   });
   return ok({ items });

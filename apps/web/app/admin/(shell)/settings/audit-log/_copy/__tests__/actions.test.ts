@@ -34,7 +34,8 @@ describe('what the log calls each change', () => {
   });
 
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
-    expect([...ACTION_GROUPS.enrolment].sort()).toEqual([
+    const enrolling = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('enrolment'));
+    expect(enrolling.sort()).toEqual([
       'enrolment.added',
       'enrolment.removed',
       'enrolment_rule.created',
@@ -48,9 +49,10 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.mcp).toBe('MCP');
   });
 
-  it('lets the log be filtered by what was done to learning paths', () => {
-    expect(ACTION_GROUPS.paths).toHaveLength(7);
-    expect(ACTION_GROUPS.paths.every((action) => action.startsWith('learning_path.'))).toBe(true);
+  it('keeps what was done to learning paths, with who got which courses', () => {
+    const paths = ACTION_GROUPS.enrolment.filter((action) => action.startsWith('learning_path.'));
+    expect(paths).toHaveLength(7);
+    expect(Object.values(GROUP_LABELS)).not.toContain('Learning paths');
   });
 
   it('lets the log be filtered by what AI may read and whose AI is used', () => {

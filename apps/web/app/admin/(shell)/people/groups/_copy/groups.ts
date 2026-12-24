@@ -36,7 +36,7 @@ export const GROUP_REASONS = {
   name_taken: 'Another group already has this name. Choose a different one.',
   synced: 'A sync keeps this group now, so it cannot be changed here.',
   in_use:
-    'Courses or learning paths are assigned to this group, so it cannot be deleted. Take each of them away first, on its own page under "Assigned to".',
+    'Courses are assigned to this group, so it cannot be deleted. Take each of them away first, on its own page under "Assigned to". If there are none, a learning path from before still uses it, and whoever runs your LMS can take that away.',
   not_allowed: 'You are not allowed to change groups. Ask an administrator if you need to.',
   gone: 'This group no longer exists. Someone may have deleted it.',
   unreachable:

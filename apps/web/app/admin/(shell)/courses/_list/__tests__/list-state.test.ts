@@ -3,6 +3,7 @@ import {
   COURSES_PATH,
   hasFilters,
   listHref,
+  OWN_PATH,
   parseListState,
   PROGRESS_PATH,
   searchRefused,
@@ -23,13 +24,16 @@ const EMPTY: ListState = {
 describe('the courses list address', () => {
   it('reads a search, the filters and the page', () => {
     expect(
-      parseListState({
-        q: ' price ',
-        status: 'draft',
-        type: 'video',
-        category: 'Sales',
-        after: 'abc',
-      }),
+      parseListState(
+        {
+          q: ' price ',
+          status: 'draft',
+          type: 'video',
+          category: 'Sales',
+          after: 'abc',
+        },
+        OWN_PATH,
+      ),
     ).toEqual({
       q: 'price',
       status: 'draft',
@@ -47,6 +51,10 @@ describe('the courses list address', () => {
     expect(searchRefused({ q: 'x'.repeat(101) })).toBe(true);
     expect(searchRefused({ q: '   ' })).toBe(false);
     expect(searchRefused({ q: 'price' })).toBe(false);
+  });
+
+  it('has no type for courses made of modules, whatever an old address asks', () => {
+    expect(parseListState({ type: 'scorm' })).toEqual(EMPTY);
   });
 
   it('takes the first of a repeated value', () => {
@@ -83,7 +91,9 @@ describe('the courses list address', () => {
         look: 'list',
       }),
     ).toBe('search=price&published=true&kind=link&category=Sales&cursor=c&limit=24');
-    expect(toApiQuery({ ...EMPTY, status: 'draft' })).toBe('published=false&limit=24');
+    expect(toApiQuery({ ...EMPTY, status: 'draft' }, false)).toBe(
+      'single=false&published=false&limit=24',
+    );
   });
 
   it('tells the courses without a category from every course', () => {

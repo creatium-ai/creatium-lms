@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
@@ -18,6 +18,8 @@ export interface CourseFilter {
   organisationId: string;
   search?: string;
   published?: boolean;
+  /** Only those that open one thing of their own, or only the others. */
+  single?: boolean;
   kind?: CourseKindName;
   /** In any letter case; empty for the courses that have none. */
   category?: string;
@@ -38,6 +40,14 @@ function inCategory(category: string | undefined) {
     : eq(sql`lower(${courses.category})`, sql`lower(${category})`);
 }
 
+/** A course made of modules has no kind of its own, and neither has one with nothing in it yet. */
+export function isSingle(single: boolean | undefined) {
+  if (single === undefined) {
+    return undefined;
+  }
+  return single ? isNotNull(courses.kind) : isNull(courses.kind);
+}
+
 /** Ordered by title without regard to case; searched and paged by the database. */
 export async function listCourses(
   db: Database,
@@ -52,6 +62,7 @@ export async function listCourses(
         eq(courses.organisationId, filter.organisationId),
         filter.search ? ilike(courses.title, likePattern(filter.search)) : undefined,
         filter.published === undefined ? undefined : eq(courses.published, filter.published),
+        isSingle(filter.single),
         filter.kind ? eq(courses.kind, filter.kind) : undefined,
         inCategory(filter.category),
         filter.learnersIn && courseInScope(filter.learnersIn, courses.id),

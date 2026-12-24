@@ -1,6 +1,7 @@
 import {
   Course,
   CourseCategoryList,
+  CourseCategoryQuery,
   CourseList,
   CourseListQuery,
   CourseParams,
@@ -103,9 +104,10 @@ function registerCategories(api: Api, db: () => Database): void {
     method: 'get',
     path: '/course-categories',
     access: ACCESS,
+    query: CourseCategoryQuery,
     response: CourseCategoryList,
-    handler: async ({ principal: { organisationId } }) => {
-      const found = await listCourseCategories(db(), organisationId, SECTION_COURSES);
+    handler: async ({ principal: { organisationId }, query: { single } }) => {
+      const found = await listCourseCategories(db(), organisationId, SECTION_COURSES, single);
       return { items: await describeCategories(db(), organisationId, found) };
     },
   });

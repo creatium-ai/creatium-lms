@@ -86,8 +86,9 @@ describe('the course list filters', () => {
   it.each([
     ['true', true],
     ['false', false],
-  ])('read published=%s as %s', (given, expected) => {
-    expect(CourseListQuery.parse({ published: given }).published).toBe(expected);
+  ])('read published=%s and single=%s as given', (given, expected) => {
+    const asked = CourseListQuery.parse({ published: given, single: given });
+    expect(asked).toMatchObject({ published: expected, single: expected });
   });
 
   it.each([

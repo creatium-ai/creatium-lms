@@ -1,5 +1,6 @@
 'use client';
 
+import type { LibraryKind } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
 import { addItemAction } from './actions';
@@ -20,22 +21,16 @@ function focusFirst(errors: ItemErrors): void {
 const send = (values: ItemValues): Promise<AddItemResult> =>
   addItemAction(values).catch((): AddItemResult => ({ kind: 'unreachable' }));
 
-function useValues() {
-  const [values, setValues] = useState(EMPTY_ITEM);
+function useValues(kind: LibraryKind) {
+  const [values, setValues] = useState<ItemValues>({ ...EMPTY_ITEM, kind });
   const [errors, setErrors] = useState<ItemErrors>({});
-  // An error is about what was typed under the old type, so a new type starts without any.
-  const set = (change: Partial<ItemValues>) => {
-    setValues((now) => ({ ...now, ...change }));
-    if (change.kind) {
-      setErrors({});
-    }
-  };
+  const set = (change: Partial<ItemValues>) => setValues((now) => ({ ...now, ...change }));
   return { values, set, errors, setErrors };
 }
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
-export function useAddItem(onAdded: (title: string) => void) {
-  const { values, set, errors, setErrors } = useValues();
+export function useAddItem(kind: LibraryKind, onAdded: (title: string) => void) {
+  const { values, set, errors, setErrors } = useValues(kind);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);

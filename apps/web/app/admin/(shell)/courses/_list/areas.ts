@@ -1,15 +1,29 @@
 import { coursePath, type CourseCard } from '../_course/model';
-import { COURSES_INTRO, COURSES_TITLE, PROGRESS_INTRO, PROGRESS_TITLE } from '../_copy/courses';
-import { COURSES_PATH, PROGRESS_PATH } from './list-state';
+import {
+  COURSES_INTRO,
+  COURSES_TITLE,
+  LIST_COPY,
+  OWN_COPY,
+  PROGRESS_INTRO,
+  PROGRESS_TITLE,
+} from '../_copy/courses';
+import { COURSES_PATH, OWN_PATH, PROGRESS_PATH } from './list-state';
 
-/** The two places that list courses: to manage them, and to read how people are doing. */
-export type AreaName = 'library' | 'progress';
+/**
+ * The places that list courses: to manage them, to manage those that open one thing of their own,
+ * and to read how people are doing.
+ */
+export type AreaName = 'library' | 'own' | 'progress';
 
 export interface Area {
   base: string;
   title: string;
   intro: string;
   canAdd: boolean;
+  /** Its courses have a type to filter by. One made of modules has none. */
+  hasTypes: boolean;
+  /** What is said when there are none at all. */
+  empty: { title: string; body: string };
   hrefOf: (course: CourseCard) => string;
 }
 
@@ -23,6 +37,17 @@ export const AREAS: Readonly<Record<AreaName, Area>> = {
     title: COURSES_TITLE,
     intro: COURSES_INTRO,
     canAdd: true,
+    hasTypes: false,
+    empty: { title: LIST_COPY.emptyTitle, body: LIST_COPY.emptyBody },
+    hrefOf: (course) => coursePath(course.id),
+  },
+  own: {
+    base: OWN_PATH,
+    title: OWN_COPY.title,
+    intro: OWN_COPY.intro,
+    canAdd: false,
+    hasTypes: true,
+    empty: { title: OWN_COPY.emptyTitle, body: OWN_COPY.emptyBody },
     hrefOf: (course) => coursePath(course.id),
   },
   progress: {
@@ -30,6 +55,8 @@ export const AREAS: Readonly<Record<AreaName, Area>> = {
     title: PROGRESS_TITLE,
     intro: PROGRESS_INTRO,
     canAdd: false,
+    hasTypes: true,
+    empty: { title: LIST_COPY.emptyTitle, body: LIST_COPY.emptyReportBody },
     hrefOf: reportPath,
   },
 };
