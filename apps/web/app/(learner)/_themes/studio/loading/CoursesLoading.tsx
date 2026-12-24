@@ -10,7 +10,6 @@ const ROWS = 5;
 function ActiveShape(): JSX.Element {
   return (
     <div className={styles.active}>
-      <Shape isCover />
       <div className={styles.about}>
         <p>
           <Line width="90px" />
@@ -34,7 +33,6 @@ function RowShape(): JSX.Element {
   return (
     <li className={`${ui.row} ${styles.row}`}>
       <span className={styles.open}>
-        <Shape isCover />
         <span className={ui.text}>
           <b>
             <Line width="60%" />

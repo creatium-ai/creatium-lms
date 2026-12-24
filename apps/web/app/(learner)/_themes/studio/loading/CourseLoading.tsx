@@ -10,7 +10,6 @@ const FACTS = 2;
 function AboutShape(): JSX.Element {
   return (
     <div className={styles.side}>
-      <Shape isCover />
       <div className={styles.summary}>
         <Line width="90%" />
         <Line width="70%" />

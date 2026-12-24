@@ -5,7 +5,6 @@ import type { PathDue } from '../../_courses/path-groups';
 import { coursePath } from '../../_ui/routes';
 import { CourseStatus } from './course-status';
 import styles from './courses.module.css';
-import { Cover } from './Cover';
 import ui from './ui.module.css';
 
 interface ActiveCourseProps {
@@ -26,7 +25,6 @@ export function ActiveCourse({ row, due }: ActiveCourseProps): JSX.Element {
   const action = row.state === 'not_started' ? 'Start' : 'Continue';
   return (
     <section className={styles.active} aria-label="Active course" data-course={row.key}>
-      <Cover id={row.key} />
       <div className={styles.about}>
         <p>Active course</p>
         <h2 ref={title} tabIndex={-1}>
