@@ -118,7 +118,7 @@ const NAMED: Course[] = [
   course({
     id: COURSES.coach,
     title: 'Giving feedback with a coach',
-    description: 'Practise a difficult conversation with a coach.',
+    description: 'Practice a difficult conversation with a coach.',
     objectives: [
       'Open a hard conversation without blame',
       'Describe what you saw, not what you assume',

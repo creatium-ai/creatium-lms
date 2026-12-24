@@ -87,6 +87,7 @@ describe('GET /me/courses/:courseId', () => {
       durationSeconds: 600,
       linkHost: null,
       completion: { rule: 'watched_share', percent: 90 },
+      video: { uploaded: false, resumeAtSeconds: 0 },
     });
     expect(JSON.stringify(res.body)).not.toContain('video.mp4');
   });
