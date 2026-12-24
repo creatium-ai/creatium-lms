@@ -33,6 +33,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['get', '/packages/status', 'courses.manage'],
   ['put', '/courses/:courseId/scorm-package', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/scorm-package', 'courses.manage'],
   ['put', '/courses/:courseId/items/:itemId/scorm-package', 'courses.manage'],
@@ -82,10 +83,11 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/video-uploads/:uploadId/complete', 'courses.manage'],
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
+  ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|learning-paths|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
+  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

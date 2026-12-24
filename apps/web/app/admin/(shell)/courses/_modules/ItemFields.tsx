@@ -7,6 +7,7 @@ import { DoneFields, UrlField } from '../_form/CourseFields';
 import { LINK_COPY } from '../_form/link-shown';
 import { LinkFields } from '../_form/LinkFields';
 import { fieldId } from '../_form/useCourseForm';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import type { DraftItem } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { hasAddress } from './item-form';
@@ -19,8 +20,9 @@ const KINDS: readonly { value: What; label: string }[] = [
 ];
 
 function KindField({ form, item }: ItemFieldsProps): JSX.Element {
+  const takesPackages = useTakesPackages();
   // An item that is there cannot become a package here: that takes an upload to its module.
-  const options = item ? KINDS.filter(({ value }) => value !== 'package') : KINDS;
+  const options = item || !takesPackages ? KINDS.filter(({ value }) => value !== 'package') : KINDS;
   return (
     <RadioGroup
       label={C.kind}

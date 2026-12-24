@@ -1,5 +1,6 @@
 import type { AttemptProgress } from '@open-lms/contracts';
 import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
+import { movedOn } from './moved-on';
 import type { Playable } from './use-course';
 
 /** Where one item is in its course. */
@@ -47,7 +48,7 @@ export const playableOf = (outline: MyOutline, item: MyItem): Playable => ({
 
 function itemAfter(item: MyItem, attempt: AttemptProgress): MyItem {
   const done = item.state === 'completed' || attempt.completedAt !== null;
-  return { ...item, attempt, state: done ? 'completed' : 'in_progress' };
+  return { ...movedOn(item), attempt, state: done ? 'completed' : 'in_progress' };
 }
 
 /** The outline with the server's answer about one item in it. The course itself is read again. */

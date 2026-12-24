@@ -236,7 +236,7 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Why price comes up'), C.remove);
     expect(outline()[0]).toBe('The basics: Data safety');
     await fromMenu(C.itemActions('Data safety'), C.remove);
-    expect(screen.getByText(C.removePackage)).toBeTruthy();
+    expect(screen.getByText(C.removePackage(true))).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
   });
 });
