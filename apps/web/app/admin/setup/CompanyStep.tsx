@@ -41,6 +41,17 @@ const drawn = ({ value, maxLength, wrong, hint, field, onChange }: FieldState, b
   onChange: (event: { target: { value: string } }) => onChange?.(event.target.value),
 });
 
+type PreviewProps = Pick<CompanyStepProps, 'person' | 'firstName' | 'standard'> & {
+  company: string;
+};
+
+/** The LMS as it will be, before any color or logo was chosen. */
+const Preview = ({ standard, ...who }: PreviewProps): JSX.Element => (
+  <S.Side>
+    <LmsPreview {...who} logo={null} look={STANDARD_LOOK} picture={standard} />
+  </S.Side>
+);
+
 /** The first step of one more LMS: its name, and the address its people will use. */
 export function CompanyStep(props: CompanyStepProps): JSX.Element {
   const { name, address, person, firstName, standard, ...frame } = props;
@@ -52,15 +63,7 @@ export function CompanyStep(props: CompanyStepProps): JSX.Element {
       title={C.title}
       lead={C.lead}
       side={
-        <S.Side>
-          <LmsPreview
-            {...{ person, firstName }}
-            company={name.value.trim() || C.example}
-            logo={null}
-            look={STANDARD_LOOK}
-            picture={standard}
-          />
-        </S.Side>
+        <Preview {...{ person, firstName, standard }} company={name.value.trim() || C.example} />
       }
     >
       <S.Gap>

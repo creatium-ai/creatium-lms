@@ -18,7 +18,7 @@ interface SavedCompanyProps extends Omit<StepBase, 'onBack'> {
 
 /** The first step again, once the LMS is there. It can change its name and never makes another. */
 export function SavedCompany(props: SavedCompanyProps): JSX.Element {
-  const { saved, name, address, onNext, ...step } = props;
+  const { saved, name, address, onNext, onSkip, ...step } = props;
   const save = async () => {
     if (await name.save()) {
       onNext();
@@ -37,6 +37,10 @@ export function SavedCompany(props: SavedCompanyProps): JSX.Element {
       busy={name.busy}
       problem={name.problem}
       onBack={() => window.location.assign(MY_LMS_PATH)}
+      onSkip={() => {
+        name.reset();
+        onSkip();
+      }}
       onSubmit={() => void save()}
     />
   );

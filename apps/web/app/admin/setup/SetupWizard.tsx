@@ -94,22 +94,50 @@ const between = (
   onNext: () => goTo(on, kept),
 });
 
-function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }): JSX.Element {
-  const { saved, screen, isNew, kept, heading, brand, name, finish } = wizard;
-  const { organisationId, product, standard, person, firstName } = props;
+type StepProps = SetupWizardProps & { wizard: Wizard };
+
+const stepsAround = ({ product, wizard }: StepProps, back: Screen, on: Screen): StepBase => {
+  const { heading, isNew, kept } = wizard;
+  return between({ steps: stepsOf(isNew), product, heading }, back, on, kept);
+};
+
+/** Before the brand of one more LMS comes its name. Otherwise setup starts here. */
+function Brand(props: StepProps): JSX.Element {
+  const { wizard, standard, person, firstName } = props;
+  const { saved, isNew, kept, brand, name } = wizard;
+  return (
+    <BrandStep
+      {...stepsAround(props, 'company', 'content')}
+      {...(isNew ? {} : { onBack: () => window.location.assign(ADMIN_HOME) })}
+      onSkip={() => {
+        wizard.forget();
+        goTo('content', kept);
+      }}
+      {...{ brand, standard }}
+      preview={{ company: saved.name, person, firstName }}
+      name={saved.slug === null ? name : null}
+    />
+  );
+}
+
+function CurrentStep(props: StepProps): JSX.Element {
+  const { wizard, organisationId, standard, person, firstName, address, mailReady } = props;
+  const { saved, screen, kept, heading, brand, name, finish, invited } = wizard;
   const preview = { company: saved.name, person, firstName };
-  const people = { organisationId, finish, invited: wizard.invited, mailReady: props.mailReady };
-  const to = (back: Screen, on: Screen) =>
-    between({ steps: stepsOf(isNew), product, heading }, back, on, kept);
   switch (screen) {
     case 'ready':
-      return <Ready {...{ heading, preview, standard, brand, kept }} address={props.address} />;
+      return <Ready {...{ heading, preview, standard, brand, kept, address }} />;
     case 'people':
-      return <PeopleStep {...to('content', 'ready')} {...people} />;
+      return (
+        <PeopleStep
+          {...stepsAround(props, 'content', 'ready')}
+          {...{ organisationId, finish, invited, mailReady }}
+        />
+      );
     case 'content':
       return (
         <ContentStep
-          {...to('brand', 'people')}
+          {...stepsAround(props, 'brand', 'people')}
           organisationId={organisationId}
           start={kept.start}
           onStart={(start) => wizard.setKept({ start, course: null })}
@@ -122,28 +150,12 @@ function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }
     case 'company':
       return (
         <SavedCompany
-          {...to('company', 'brand')}
-          onSkip={() => {
-            name.reset();
-            goTo('brand', kept);
-          }}
-          {...{ saved, name, person, firstName, standard }}
-          address={props.address}
+          {...stepsAround(props, 'company', 'brand')}
+          {...{ saved, name, person, firstName, standard, address }}
         />
       );
     default:
-      return (
-        <BrandStep
-          {...to('company', 'content')}
-          {...(isNew ? {} : { onBack: () => window.location.assign(ADMIN_HOME) })}
-          onSkip={() => {
-            wizard.forget();
-            goTo('content', kept);
-          }}
-          {...{ brand, preview, standard }}
-          name={saved.slug === null ? name : null}
-        />
-      );
+      return <Brand {...props} />;
   }
 }
 
