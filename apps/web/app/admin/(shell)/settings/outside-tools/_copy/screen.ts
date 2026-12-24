@@ -29,7 +29,7 @@ export const MENU = {
   test: 'Test connection',
   remove: 'Remove',
 } as const;
-export const MAKE_COURSE = 'Make a course';
+export const MAKE_COURSE = 'Add to library';
 export const menuLabel = (name: string): string => `Actions for ${name}`;
 
 export const SAID = {

@@ -162,7 +162,7 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Data safety'), C.elsewhere);
     await press(C.move);
     expect(outline()).toEqual(['The basics: Why price comes up', 'Practice: Data safety']);
-    expect(said()).toBe('Data safety is now item 1 of 1 in Practice.');
+    expect(said()).toBe('Data safety is now lesson 1 of 1 in Practice.');
   });
 
   it('go at once, but a package only after a question, as it cannot be put back', async () => {

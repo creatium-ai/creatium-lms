@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { CoursesPage } from '../../pages/courses-page';
+import { CoursesPage, OWN_PATH } from '../../pages/courses-page';
 import { nameOf, type Someone } from './people';
 
 /** Another site on this machine, started by the workflow. */
@@ -25,6 +25,10 @@ export async function fillPageCourse(page: Page, title: string): Promise<void> {
 export async function openCourse(page: Page, title: string): Promise<void> {
   const courses = new CoursesPage(page);
   await courses.open();
+  if ((await courses.course(title).count()) === 0) {
+    // One that opens a single thing of its own is behind the library.
+    await courses.open(OWN_PATH);
+  }
   await courses.course(title).first().click();
   await expect(courses.heading(title)).toBeVisible();
 }

@@ -109,10 +109,11 @@ export interface FormRules {
 export const rulesOf = ({ published, content, moduleCounts }: Course): FormRules => ({
   needsLength: published,
   contentOptional: content === null,
-  // What a course of modules opens is in its items.
+  // What a course of modules opens is in its lessons, and an empty one gets modules.
   contentFixed:
     moduleCounts !== undefined ||
-    (content !== null && content.kind !== 'link' && content.kind !== 'video'),
+    content === null ||
+    (content.kind !== 'link' && content.kind !== 'video'),
   keepsFile: content?.kind === 'video' && content.file !== null,
 });
 

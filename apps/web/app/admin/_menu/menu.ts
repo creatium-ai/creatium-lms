@@ -69,7 +69,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     path: '/admin/courses',
     icon: 'bookOpen',
     permission: 'courses.manage',
-    summary: 'Courses and learning paths, and what is inside them.',
+    summary: 'The courses your people take, and the lessons in them.',
   },
   {
     key: 'library',
@@ -77,7 +77,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     path: '/admin/courses/library',
     icon: 'books',
     permission: 'courses.manage',
-    summary: 'The videos, web pages, coaches and roleplays courses are made from.',
+    summary: 'The videos, web pages, coaches and roleplays you can put in a course.',
   },
   {
     key: 'people',

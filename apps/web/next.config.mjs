@@ -11,6 +11,15 @@ export default {
       destination: '/admin/courses/:id/may-read',
       permanent: false,
     },
+    // Learning paths have no pages: a course is the one thing people are given.
+    { source: '/admin/courses/paths/:path*', destination: '/admin/courses', permanent: false },
+    // Whoever only reads progress may not open the courses, so this goes to what they may.
+    { source: '/admin/analytics/paths/:path*', destination: '/admin/analytics', permanent: false },
+    {
+      source: '/admin/courses/new/tool',
+      destination: '/admin/courses/library/tool',
+      permanent: false,
+    },
   ],
   // Kept beside the learner's other addresses; only a pages/api handler can give a part its length.
   rewrites: async () => [

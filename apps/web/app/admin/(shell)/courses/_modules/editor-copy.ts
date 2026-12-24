@@ -16,8 +16,8 @@ export const EDITOR_COPY = {
   moduleActions: (place: number, title: string): string => `Actions for module ${place}, ${title}`,
   itemActions: (title: string): string => `Actions for ${title}`,
   newModule: 'New module',
-  addItem: 'Add item',
-  addItemTo: (title: string): string => `Add item to ${title}`,
+  addItem: 'Add lesson',
+  addItemTo: (title: string): string => `Add lesson to ${title}`,
   emptyTitle: 'Nothing in this module yet',
   emptyBody: 'Add a page, PDF, video or package.',
   change: 'Change',
@@ -27,8 +27,8 @@ export const EDITOR_COPY = {
   elsewhere: 'Move to another module',
   remove: 'Remove',
   noLength: 'No length yet',
-  addTitle: 'Add an item',
-  changeTitle: 'Change the item',
+  addTitle: 'Add a lesson',
+  changeTitle: 'Change the lesson',
   addTo: (title: string): string => `To ${quoted(title)}`,
   from: 'Where it comes from',
   fromLibrary: 'From library',
@@ -49,7 +49,7 @@ export const EDITOR_COPY = {
   save: 'Save',
   cancel: 'Cancel',
   done: 'Done',
-  another: 'Add another item',
+  another: 'Add another lesson',
   packageSaves: 'Everything you changed here is saved first.',
   packageSavesLive: 'Everything you changed here is saved first, so learners see it right away.',
   moveTitle: 'Move to another module',
@@ -58,7 +58,7 @@ export const EDITOR_COPY = {
   removePackage: 'You would have to upload its package again to get it back.',
   removeModuleTitle: (title: string): string => `Remove ${quoted(title)}?`,
   removeModule: (count: number): string =>
-    count === 1 ? 'The item in it goes too.' : `The ${count} items in it go too.`,
+    count === 1 ? 'The lesson in it goes too.' : `The ${count} lessons in it go too.`,
 } as const;
 
 /** What a screen reader hears after a change. */
@@ -71,13 +71,13 @@ export const SAID = {
   changed: (title: string): string => `${title} changed.`,
   removed: (title: string): string => `${title} removed.`,
   moved: (title: string, place: number, of: number, module: string): string =>
-    `${title} is now item ${place} of ${of} in ${module}.`,
+    `${title} is now lesson ${place} of ${of} in ${module}.`,
 } as const;
 
 export const LIMIT_COPY = {
   modules: `A course holds up to ${MAX_COURSE_MODULES} modules.`,
-  course: `A course holds up to ${MAX_COURSE_ITEMS} items.`,
-  module: `A module holds up to ${MAX_MODULE_ITEMS} items.`,
+  course: `A course holds up to ${MAX_COURSE_ITEMS} lessons.`,
+  module: `A module holds up to ${MAX_MODULE_ITEMS} lessons.`,
 } as const;
 
 /** The course form's errors, where they are about an item instead. */

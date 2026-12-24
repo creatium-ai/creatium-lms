@@ -41,8 +41,7 @@ export const NEW_COPY = {
   restored: 'Your unfinished course is back as you left it.',
   startAgain: 'Start again',
   openCourses: 'Open your courses in a new tab',
-  needsContent:
-    'Add a page, PDF, video or package before you publish. You can save the course as a draft now.',
+  needsContent: 'Add a lesson before you publish. You can save the course as a draft now.',
   needsLength:
     'Give each video its length before you publish. You can save the course as a draft now.',
 } as const;
@@ -64,7 +63,7 @@ function contentFailed(failed: NotSaved): string {
     default:
       return isLost(failed)
         ? 'The course is saved as a draft, but maybe not what is in it. Try again: it goes on with the same course, and adds nothing twice.'
-        : 'The course is saved as a draft, but what is in it was refused. Check the modules and items, then try again.';
+        : 'The course is saved as a draft, but what is in it was refused. Check the modules and lessons, then try again.';
   }
 }
 

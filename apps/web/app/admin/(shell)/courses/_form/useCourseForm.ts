@@ -44,12 +44,14 @@ export interface CourseFormOptions {
   isIncomplete?: boolean;
   /** What the course's page then says was done. */
   mark?: 'added' | 'changed';
+  /** The page to go on to, in place of the course's own. */
+  next?: (id: string) => string;
   /** Sends the form; the server checks it again. */
   save: (values: FormValues) => Promise<SaveResult>;
 }
 
 /** Whether leaving now would lose something, and the two ways to go. */
-function useLeaving(isChanged: boolean, mark: CourseFormOptions['mark'] = 'changed') {
+function useLeaving(isChanged: boolean, { mark = 'changed', next }: CourseFormOptions) {
   const router = useRouter();
   const isLeft = useIsLeft();
   const [isSaved, setIsSaved] = useState(false);
@@ -60,7 +62,7 @@ function useLeaving(isChanged: boolean, mark: CourseFormOptions['mark'] = 'chang
     setIsSaved(true);
     // Whoever left while it was being saved stays away.
     if (!isLeft.current) {
-      router.push(`${coursePath(id)}?${mark}=1`);
+      router.push(next ? next(id) : `${coursePath(id)}?${mark}=1`);
     }
   };
   return { isUnsaved: isChanged && !isSaved, leave, goToCourse };
@@ -82,9 +84,10 @@ function useWrong() {
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
 
 /** The state of the course form: what is typed, what is wrong, and sending it once. */
-export function useCourseForm({ initial, rules, isIncomplete, mark, save }: CourseFormOptions) {
+export function useCourseForm(options: CourseFormOptions) {
+  const { initial, rules, isIncomplete, save } = options;
   const { values, set } = useTyped(initial);
-  const { goToCourse, ...leaving } = useLeaving(hasChanges(initial, values), mark);
+  const { goToCourse, ...leaving } = useLeaving(hasChanges(initial, values), options);
   const { errors, setErrors, problem, setProblem } = useWrong();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -111,10 +114,9 @@ export function useCourseForm({ initial, rules, isIncomplete, mark, save }: Cour
     }
     const checked = checkForm(values, rules);
     setProblem(null);
-    setErrors(checked.ok ? {} : checked.errors);
-    if (!checked.ok) {
-      focusFirst(checked.errors);
-    }
+    const wrong = checked.ok ? {} : checked.errors;
+    setErrors(wrong);
+    focusFirst(wrong);
     if (!checked.ok || isIncomplete) {
       return;
     }

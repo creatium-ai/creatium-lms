@@ -41,7 +41,22 @@ export class LibraryPage {
   }
 
   get dialog(): Locator {
-    return this.page.getByRole('dialog', { name: 'Add an item' });
+    return this.page.getByRole('dialog', { name: /^Add a / });
+  }
+
+  /** The popup that asks what to add. */
+  get chooser(): Locator {
+    return this.page.getByRole('dialog', { name: 'What do you want to add?' });
+  }
+
+  choice(name: string): Locator {
+    return this.chooser.getByRole('button', { name, exact: true });
+  }
+
+  /** Opens the form for an item of that type. */
+  async startItem(kind = 'Web page'): Promise<void> {
+    await this.button('Add to library').click();
+    await this.choice(kind).click();
   }
 
   dialogButton(name: string): Locator {

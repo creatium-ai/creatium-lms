@@ -61,15 +61,6 @@ describe('the analytics page', () => {
     );
   });
 
-  it('leads to the learning paths, for a manager of some teams too', () => {
-    show({ courses: null });
-    const tabs = within(screen.getByRole('tablist', { name: 'Analytics sections' }));
-    expect(tabs.getByRole('tab', { selected: true }).textContent).toBe('Overview');
-    expect(tabs.getByRole('tab', { name: 'Learning paths' }).getAttribute('href')).toBe(
-      '/admin/analytics/paths',
-    );
-  });
-
   it('asks for another period, and keeps the team', async () => {
     const state = { ...STATE, team: TEAM_ID };
     show({ state, courses: rows({ state }) });
@@ -188,6 +179,5 @@ describe('the analytics page with something missing', () => {
     show({ figures: DOWN, teams: { ...DOWN, state: STATE }, courses: { ...DOWN, state: STATE } });
     expect(screen.getAllByRole('alert')).toHaveLength(1);
     expect(screen.queryByRole('tablist', { name: 'Period' })).toBeNull();
-    expect(screen.getByRole('tablist', { name: 'Analytics sections' })).toBeTruthy();
   });
 });

@@ -9,6 +9,7 @@ import { ProblemCard } from '../../../_list/ProblemCard';
 import { searchable } from '../../../_list/search-state';
 import { Results } from '../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
+import { OWN_PATH } from '../_list/list-state';
 import { ListStack } from '../_list/styles';
 import { itemsText, LIBRARY_COPY as C, showAllText } from './copy';
 import {
@@ -134,14 +135,19 @@ function AddressNotice({ view, refused }: { view: Items; refused: boolean }): JS
 /** A type that has no items still needs the way to another type. */
 const canSearch = (view: LibraryView): boolean => searchable(view) || view.state.type !== null;
 
+/** The way to what is assigned on its own, for as long as there is any. */
+const Own = ({ isShown }: { isShown: boolean }): JSX.Element | null =>
+  isShown ? <S.Own href={OWN_PATH}>{C.own}</S.Own> : null;
+
 export interface LibraryListProps {
   view: LibraryView;
   /** The address asked for a search the API would refuse. */
   refusedSearch: boolean;
+  hasOwn: boolean;
 }
 
 /** The library: search and type, the first few items, then all of them when asked for. */
-export function LibraryList({ view, refusedSearch }: LibraryListProps): JSX.Element {
+export function LibraryList({ view, refusedSearch, hasOwn }: LibraryListProps): JSX.Element {
   const { state } = view;
   const items = view.kind === 'rows' ? view : null;
   const shown = items && `${itemsText(items.rows.length)} shown.`;
@@ -152,6 +158,7 @@ export function LibraryList({ view, refusedSearch }: LibraryListProps): JSX.Elem
   return (
     <ListStack>
       {canSearch(view) ? <LibraryToolbar state={state} go={paging.change} /> : null}
+      <Own isShown={hasOwn} />
       {items ? <AddressNotice view={items} refused={refusedSearch} /> : null}
       <Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.region}>
         <Shown view={view} busy={pending} />

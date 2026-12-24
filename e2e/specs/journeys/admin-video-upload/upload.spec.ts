@@ -7,6 +7,7 @@ import { controlUploads, partsSeen } from '../../../helpers/uploads-api';
 import { aFile, PARTS, VIDEO_BYTES } from '../../../helpers/video-files';
 import { COURSES } from '../../../mock-api/courses-data';
 import { PART_BYTES } from '../../../mock-api/video-part-size';
+import { OWN_PATH } from '../../../pages/courses-page';
 import { VideoUploadPage } from '../../../pages/video-upload-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
@@ -21,7 +22,7 @@ test('an author makes a course and uploads its video', async ({
   const token = await signInAs('author');
   await controlUploads(request, token, { op: 'hold', after: 3 });
 
-  await test.step('a draft with nothing in it leads to the page that asks for a file', async () => {
+  await test.step('the library asks for a name, and leads to the page that asks for a file', async () => {
     await upload.startWith('Packing a parcel');
     await expect(courses.heading('Upload a video')).toBeVisible();
     await expectSound(page);
@@ -75,7 +76,7 @@ test('an uploaded video keeps its file when the course is changed', async ({ pag
   await expect(courses.main.getByText('warehouse-safety.mp4')).toBeVisible();
 });
 
-test('an uploaded video looks like any other video on its page, in the list and on Home', async ({
+test('an uploaded video looks like any other video on its page and in the list', async ({
   page,
   signInAs,
 }, testInfo) => {
@@ -104,14 +105,11 @@ test('an uploaded video looks like any other video on its page, in the list and 
     await expect(courses.heading('A day at the front desk')).toBeVisible();
     await expect(courses.main.getByText('counter.mp4')).toBeVisible();
   });
-  await test.step('it is published, and the list and Home show it', async () => {
+  await test.step('it is published, and the list shows it', async () => {
     await courses.publishDraft();
     await expect(courses.heading('Your course is live')).toBeVisible();
-    await courses.open();
+    await courses.open(OWN_PATH);
     await expect(courses.course('A day at the front desk')).toContainText(/Video\s*Published/);
-    await courses.open('/admin');
-    const card = courses.main.getByRole('link', { name: /^A day at the front desk/ });
-    await expect(card).toContainText('Published');
   });
 });
 

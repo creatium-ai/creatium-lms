@@ -52,14 +52,9 @@ describe('the My courses page', () => {
     expect(listMyCourses).toHaveBeenCalledWith(undefined);
   });
 
-  it('shows the courses when the learning paths cannot be read', async () => {
-    vi.mocked(listMyPaths).mockResolvedValue({
-      ok: false,
-      failure: { code: 'internal', status: 500, requestId: null },
-    });
+  it('asks for no learning paths: whoever has one sees its courses', async () => {
     await open();
-    expect(screen.getByText('Fire safety at work')).toBeTruthy();
-    expect(screen.getByText(/Your learning paths could not load/)).toBeTruthy();
+    expect(listMyPaths).not.toHaveBeenCalled();
   });
 
   it('asks for no courses before it knows who is signed in', async () => {

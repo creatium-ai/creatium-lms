@@ -5,7 +5,6 @@ import type { JSX, ReactNode } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
 import { Fact, PageStack } from '../../../_ui/parts';
-import { AnalyticsNav } from '../_sections/AnalyticsNav';
 import { analyticsHref } from './address';
 import { Controls } from './Controls';
 import * as C from './copy';
@@ -86,7 +85,7 @@ export function AnalyticsScreen({
   }
   return (
     <PageStack>
-      <PageHeader tabs={<AnalyticsNav current="overview" />} title={C.TITLE} description={intro} />
+      <PageHeader title={C.TITLE} description={intro} />
       {nothing ? null : (
         <Controls state={state} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
       )}

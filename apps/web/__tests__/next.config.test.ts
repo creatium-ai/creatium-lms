@@ -7,6 +7,15 @@ it('answers for an uploaded video beside the other learner addresses', async () 
   ]);
 });
 
+it.each([
+  ['the learning paths', '/admin/courses/paths/:path*', '/admin/courses'],
+  ['their reports', '/admin/analytics/paths/:path*', '/admin/analytics'],
+  ['a course from a tool', '/admin/courses/new/tool', '/admin/courses/library/tool'],
+])('leads on from the old address of %s', async (_, source, destination) => {
+  const redirects = await config.redirects?.();
+  expect(redirects).toContainEqual({ source, destination, permanent: false });
+});
+
 async function onEveryPage() {
   const rules = (await config.headers?.()) ?? [];
   return rules.find((rule) => rule.source === '/:path*')?.headers;

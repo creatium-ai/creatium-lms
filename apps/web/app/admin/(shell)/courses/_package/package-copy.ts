@@ -25,7 +25,7 @@ export const PACKAGE_COPY = {
   stayHere: 'Keep this page open until it is done. If you leave, you start again.',
   cancel: 'Cancel upload',
   cancelled: 'Upload canceled.',
-  next: 'Ready for another item.',
+  next: 'Ready for another lesson.',
   leaving: {
     sending: {
       title: 'Leave while the package is being sent?',
@@ -62,6 +62,7 @@ export const PACKAGE_COPY = {
   technicalLead: 'Notes for whoever made the package:',
 } as const;
 
+/** The page before the upload, which names what the package becomes. */
 const count = (files: number): string => (files === 1 ? '1 file' : `${files} files`);
 
 /** "SCORM 2004, 12 files, 3 MB unpacked". */

@@ -1,15 +1,10 @@
 'use client';
 
-import {
-  LibraryKind,
-  MAX_ITEM_DESCRIPTION_LENGTH,
-  MAX_TITLE_LENGTH,
-  MAX_URL_LENGTH,
-} from '@open-lms/contracts';
-import { TextArea, TextField, ToggleGroup } from '@open-lms/maker-ui';
+import { MAX_ITEM_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '@open-lms/contracts';
+import { TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import * as S from '../_form/styles';
-import { ITEM_COPY as C, KIND_CHOICES, TARGET_HINT, URL_HINT } from './copy';
+import { ITEM_COPY as C, TARGET_HINT, URL_HINT } from './copy';
 import { isLaunched } from './item-form';
 import { itemFieldId, type ItemForm } from './useAddItem';
 
@@ -61,17 +56,11 @@ function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
   );
 }
 
-/** What the item opens: its type, its link, and what only that type has. */
+/** What the item opens: its link, and what only that type has. */
 function ContentFields(props: FieldsProps): JSX.Element {
   const { values, errors, set, busy } = props;
   return (
     <>
-      <ToggleGroup
-        aria-label={C.type}
-        options={KIND_CHOICES}
-        value={values.kind}
-        onChange={(kind) => set({ kind: LibraryKind.parse(kind) })}
-      />
       <TextField
         id={itemFieldId('url')}
         label={C.url}

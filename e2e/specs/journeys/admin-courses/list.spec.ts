@@ -6,7 +6,7 @@ import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { OWN_PICTURE, PICTURED } from '../../../mock-api/courses-data';
 import { BROKEN_REQUEST_ID } from '../../../mock-api/personas';
-import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
+import { CoursesPage, COURSES_PATH, OWN_PATH } from '../../../pages/courses-page';
 
 const PAGE_SIZE = 24;
 
@@ -32,19 +32,18 @@ test('an admin finds a course by paging, searching and filtering', async ({
     }
   });
 
-  await test.step('every card draws a picture that loaded: the course’s own, else a default one', async () => {
+  await test.step('every card draws a picture that loaded', async () => {
     const pictures = courses.cards.locator('img');
     const loaded = () =>
       pictures.evaluateAll(
         (all: HTMLImageElement[]) => all.filter((one) => one.naturalWidth > 0).length,
       );
     await expect.poll(loaded).toBe(PAGE_SIZE);
-    await expect(courses.course(PICTURED.title).locator('img')).toHaveAttribute('src', OWN_PICTURE);
     const sources = await pictures.evaluateAll((all: HTMLImageElement[]) =>
       all.map((one) => one.getAttribute('src') ?? ''),
     );
-    const defaults = sources.filter((src) => src !== OWN_PICTURE && src.endsWith('.webp'));
-    expect(defaults).toHaveLength(PAGE_SIZE - 1);
+    const defaults = sources.filter((src) => src.endsWith('.webp'));
+    expect(defaults).toHaveLength(PAGE_SIZE);
     expect(new Set(defaults).size, 'more than one default picture is in use').toBeGreaterThan(1);
   });
 
@@ -59,15 +58,15 @@ test('an admin finds a course by paging, searching and filtering', async ({
   });
 
   await test.step('typing searches, and the address can be shared', async () => {
-    await courses.search.fill('price');
+    await courses.search.fill('joining');
     await expect(courses.cards).toHaveCount(1);
-    await expect(page).toHaveURL(/\?q=price$/);
-    await expect(courses.course('Handling price objections')).toContainText(/Web page\s*Published/);
+    await expect(page).toHaveURL(/\?q=joining$/);
+    await expect(courses.course('Joining the team')).toContainText(/2 modules\s*Draft/);
   });
 
   await test.step('nothing found says so and offers a way out', async () => {
     await courses.filter('Status').click();
-    await courses.option('Draft').click();
+    await courses.option('Published').click();
     await expect(courses.main.getByText('No courses match')).toBeVisible();
     await expectSound(page);
     await courses.link('Clear search and filters').click();
@@ -76,7 +75,7 @@ test('an admin finds a course by paging, searching and filtering', async ({
   });
 
   await test.step('the same courses as rows', async () => {
-    await courses.button('Filters').click();
+    await courses.openView();
     await courses.dialog.getByRole('tab', { name: 'List' }).click();
     await courses.dialogButton('Done').click();
     // A table on a wide screen, a list on a phone. Only one is drawn.
@@ -85,6 +84,25 @@ test('an admin finds a course by paging, searching and filtering', async ({
     await expect(page).toHaveURL(/view=list/);
     await expectSound(page);
   });
+});
+
+test('a course that opens one thing is behind the library, and opens as before', async ({
+  page,
+  signInAs,
+}) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(`${COURSES_PATH}?q=closing`);
+  await expect(courses.main.getByText('No courses match')).toBeVisible();
+  await courses.open(`${COURSES_PATH}/library`);
+  await courses.link('Assigned on their own').click();
+  await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
+  await expect(courses.heading('Assigned on their own')).toBeVisible();
+  const own = courses.course(PICTURED.title);
+  await expect(own.locator('img')).toHaveAttribute('src', OWN_PICTURE);
+  await expectSound(page);
+  await own.click();
+  await expect(courses.heading(PICTURED.title)).toBeVisible();
 });
 
 test('courses are grouped by category', async ({ page, signInAs, request, isMobile }) => {
@@ -96,7 +114,7 @@ test('courses are grouped by category', async ({ page, signInAs, request, isMobi
   await expectSound(page);
   await sales.getByRole('link', { name: 'See all: Sales' }).click();
   await expect(page).toHaveURL(/\?category=Sales$/);
-  await expect(courses.course('Handling price objections')).toBeVisible();
+  await expect(courses.course('Discovery calls, part 1')).toBeVisible();
   await expect(courses.course('Fire safety, part 1')).toHaveCount(0);
 });
 
