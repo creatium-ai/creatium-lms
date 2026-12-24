@@ -82,7 +82,8 @@ function lengthOf(request: Request): number | 'validation_failed' | 'payload_too
   return length > MAX_PACKAGE_BYTES ? 'payload_too_large' : length;
 }
 
-const headersOf = (token: string, length: number) => ({
+const headersOf = (token: string, length: number, company: ApiCallContext['company']) => ({
+  ...company,
   authorization: `Bearer ${token}`,
   accept: 'application/json',
   'content-type': 'application/zip',
@@ -103,7 +104,7 @@ async function forward<T>(
   if (typeof length === 'string') {
     return failed(length, length === 'payload_too_large' ? 413 : 400);
   }
-  const { token, renewalPending, baseUrl } = context ?? (await contextOfStream());
+  const { token, renewalPending, baseUrl, company } = context ?? (await contextOfStream());
   if (token === null) {
     return notSignedIn(renewalPending);
   }
@@ -113,7 +114,7 @@ async function forward<T>(
   }
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(HOUR_MS)]);
   const url = `${baseUrl}${path}`;
-  const headers = headersOf(token, length);
+  const headers = headersOf(token, length, company);
   try {
     const answer = await putStream({ url, method, headers, body: request.body, signal });
     return await readAnswer<T>(answer, shape);

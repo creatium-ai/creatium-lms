@@ -30,10 +30,15 @@ describe('schema', () => {
     const idx = getTableConfig(enrolments).indexes.map((i) => i.config.name);
     expect(idx).toContain('enrolments_user_course');
   });
-  it('gives a Keycloak subject to one person on the install', () => {
-    const idx = getTableConfig(users).indexes.find((i) => i.config.name === 'users_external_id');
+  it('gives a Keycloak subject to one person in each organisation', () => {
+    const idx = getTableConfig(users).indexes.find(
+      (i) => i.config.name === 'users_external_id_org',
+    );
     expect(idx?.config.unique).toBe(true);
-    expect(idx?.config.columns).toMatchObject([{ name: 'external_id' }]);
+    expect(idx?.config.columns).toMatchObject([
+      { name: 'external_id' },
+      { name: 'organisation_id' },
+    ]);
   });
 });
 

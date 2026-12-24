@@ -1,0 +1,85 @@
+/* The person's LMSs, under their own card in Settings. On a phone a plain list, with no box. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+}
+
+.head h2 {
+  font-size: 17px;
+  color: var(--teal);
+  font-weight: 500;
+}
+
+.head span,
+.words span,
+.open {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 60px;
+  padding: 8px 0;
+}
+
+.row:hover b {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.tile {
+  display: grid;
+  /* Named, so that a picture's height is a part of the tile and not of itself. */
+  grid-template: 100% / 100%;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  font-style: normal;
+  color: var(--on-gold);
+  background: var(--gold-soft);
+  border-radius: var(--corner-small);
+}
+
+.tile img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+
+.words {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.words b {
+  font-weight: 500;
+  color: var(--teal);
+}
+
+.open {
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--corner-small);
+}
+
+@media (width >= 700px) {
+  .panel {
+    padding: 24px;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--corner);
+  }
+}

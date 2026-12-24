@@ -8,6 +8,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/call';
 import { loadMe } from '../../../../../_api/me';
 import { deleteMyTwoStep, putMyPassword, readMySignIn } from '../../../../../_api/my-sign-in';
+import { loadLmsRows } from '../../../../../_lms/rows';
 import { addressesOf } from '../addresses';
 import AccountPage from '../page';
 
@@ -17,6 +18,7 @@ vi.mock(
 );
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_lms/rows', () => ({ loadLmsRows: vi.fn() }));
 vi.mock('../../../../../_api/my-sign-in', () => ({
   readMySignIn: vi.fn(),
   putMyPassword: vi.fn(),
@@ -157,6 +159,21 @@ it('offers a retry when it could not be read', async () => {
   renderInTheme(await AccountPage({ searchParams: Promise.resolve({}) }));
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
   expect(screen.queryByText('Two-step sign-in')).toBeNull();
+});
+
+it('lists the LMSs of the account, for someone who has more than this one', async () => {
+  const pine = { name: 'Pine School', address: null, logo: null, role: 'Admin', runs: true };
+  vi.mocked(loadLmsRows).mockResolvedValue([
+    { ...pine, id: 'pine', open: true },
+    { ...pine, id: 'elm', name: 'Elm Studio', open: false },
+  ]);
+  await open(ON);
+  const mine = within(screen.getByRole('region', { name: 'My LMSs' }));
+  expect(mine.getAllByRole('link')).toHaveLength(2);
+  cleanup();
+  vi.mocked(loadLmsRows).mockResolvedValue(undefined);
+  await open(ON);
+  expect(screen.queryByRole('region', { name: 'My LMSs' })).toBeNull();
 });
 
 it('comes back to this page from every way to sign in', () => {

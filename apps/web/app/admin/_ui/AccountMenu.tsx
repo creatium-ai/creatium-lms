@@ -2,6 +2,7 @@
 
 import {
   ArrowRightIcon,
+  BookIcon,
   Menu,
   PlayIcon,
   ShellAccount,
@@ -14,6 +15,7 @@ import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import { useRef, type JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
 import type { ShellPerson } from './shell-model';
 
 const AVATAR = 36;
@@ -27,10 +29,14 @@ export interface AccountMenuProps {
 
 interface Handlers {
   openLearning: () => void;
+  openMyLms: () => void;
   signOut: (() => void) | null;
 }
 
-function accountItems(person: ShellPerson, { openLearning, signOut }: Handlers): MenuEntry[] {
+function accountItems(
+  person: ShellPerson,
+  { openLearning, openMyLms, signOut }: Handlers,
+): MenuEntry[] {
   const items: MenuEntry[] = [];
   if (person.roles.length > 0) {
     items.push(
@@ -39,6 +45,9 @@ function accountItems(person: ShellPerson, { openLearning, signOut }: Handlers):
     );
   }
   items.push({ id: 'learning', label: 'My learning', icon: <PlayIcon />, onSelect: openLearning });
+  if (person.manyLms) {
+    items.push({ id: 'lms', label: MY_LMS_TITLE, icon: <BookIcon />, onSelect: openMyLms });
+  }
   if (signOut) {
     items.push(
       { kind: 'divider', id: 'before-sign-out' },
@@ -56,6 +65,7 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
   const placement = useShellLayout() === 'phone' ? 'bottom-end' : 'right-end';
   const items = accountItems(person, {
     openLearning: () => router.push(LEARNER_HOME),
+    openMyLms: () => router.push(MY_LMS_PATH),
     signOut: signOutPath === null ? null : () => signOutForm.current?.requestSubmit(),
   });
   return (

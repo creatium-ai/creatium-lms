@@ -56,16 +56,24 @@ export async function expireLiveInvite(
 
 /**
  * Marks the invite the person was waiting on as accepted, at their first sign-in. One that ran
- * out is left as it is: they did not come in through it. Answers its id, or nothing.
+ * out is left as it is: they did not come in through it. Answers its id, or nothing. With a hash
+ * it must still be the invite of that very link.
  */
 export async function acceptLiveInvite(
   tx: Transaction,
   userId: string,
+  tokenHash?: string,
 ): Promise<string | undefined> {
   const [accepted] = await tx
     .update(personInvites)
     .set({ acceptedAt: sql`now()` })
-    .where(and(liveOf(userId), gt(personInvites.expiresAt, sql`now()`)))
+    .where(
+      and(
+        liveOf(userId),
+        gt(personInvites.expiresAt, sql`now()`),
+        tokenHash === undefined ? undefined : eq(personInvites.tokenHash, tokenHash),
+      ),
+    )
     .returning({ id: personInvites.id });
   return accepted?.id;
 }

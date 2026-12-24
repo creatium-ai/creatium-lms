@@ -3,7 +3,7 @@ import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
 import { type InviteSetup } from '../invites/setup.js';
-import { readMine, savePassword, turnOffTwoStep } from '../my-sign-in/service.js';
+import { readMine, savePassword, turnOffTwoStep, countMyCode } from '../my-sign-in/service.js';
 
 const CHANGES = { most: 5, windowMs: 15 * 60_000 };
 const mine = { access: 'signed-in', response: MySignIn } as const;
@@ -31,6 +31,15 @@ export function registerMySignInRoutes(api: Api, db: () => Database, invites: In
     body: MyPasswordBody,
     errors: [...refusals],
     handler: ({ body, ...me }) => savePassword(deps, me, body.password),
+  });
+
+  /** An admin's own authenticator starts to count for their role, from the next sign-in. */
+  api.route({
+    ...mine,
+    method: 'put',
+    path: '/me/two-step',
+    errors: ['conflict', 'too_many_requests', 'auth_unavailable'],
+    handler: (me) => countMyCode(deps, me),
   });
 
   /** The caller stops being asked for an authenticator code, soon after signing in with one. */

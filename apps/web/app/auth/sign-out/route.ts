@@ -4,6 +4,7 @@ import { endSession, signOutUrl } from '../../_auth/oidc';
 import { safeReturnTo } from '../../_auth/return-to';
 import { signInSettings } from '../../_auth/settings';
 import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
+import { forgetLms } from '../../_lms/open-lms';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
 const FORBIDDEN = 403;
@@ -33,5 +34,6 @@ export async function POST(request: NextRequest): Promise<Response> {
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   const response = sendTo(await whereNext(refreshToken, await returnToOf(request)));
   clearTokens(response.cookies);
+  forgetLms(response.cookies);
   return response;
 }
