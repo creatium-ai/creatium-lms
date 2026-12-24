@@ -5,7 +5,7 @@ import { homeOf } from '../../../_api/home';
 import { loadMe } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
 import { wantedHome } from '../../../_lms/after-sign-in';
-import { openLmsIn } from '../../../_lms/open-lms';
+import { openLmsIn } from '../../../_lms/open-cookie';
 import { CHOOSE_LMS_TITLE } from '../../../_lms/paths';
 import { rowsOf } from '../../../_lms/rows';
 import { entryBrand } from '../../../admin/_entry/state-screen';
