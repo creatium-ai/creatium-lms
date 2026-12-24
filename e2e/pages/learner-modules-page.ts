@@ -48,6 +48,21 @@ export class LearnerModulesPage extends PackagePage {
     await expect(module).toHaveAttribute('aria-expanded', 'true');
   }
 
+  /** What the learner can do after the course. */
+  get outcomes(): Locator {
+    return this.main.getByRole('region', { name: 'After this course you can' });
+  }
+
+  /** Shows all of them where the first three stand for the rest: on a phone. */
+  async showOutcomes(): Promise<void> {
+    await this.outcomes.waitFor();
+    const all = this.outcomes.getByRole('button', { name: 'Show all' });
+    if (await all.isVisible()) {
+      await expect(this.outcomes.getByRole('listitem')).toHaveCount(3);
+      await all.click();
+    }
+  }
+
   /** The picture with the facts, above the modules of a course. */
   get details(): Locator {
     return this.main.getByRole('region', { name: 'Course details' });

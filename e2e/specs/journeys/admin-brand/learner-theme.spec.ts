@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
+import { MODULE_COURSES } from '../../../mock-api/module-courses';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -46,6 +47,14 @@ test('the theme an admin publishes is the one every learner screen has', async (
       expect(await words(page)).not.toBe(onPaper);
       await expectNoHorizontalOverflow(page);
       await expectNoA11yViolations(page);
+    }
+  });
+
+  await test.step('the Room does not list what a course teaches', async () => {
+    for (const course of [MODULE_COURSES.onboarding, MODULE_COURSES.single]) {
+      await page.goto(`/courses/${course}`);
+      await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByText('After this course you can')).toBeHidden();
     }
   });
 });
