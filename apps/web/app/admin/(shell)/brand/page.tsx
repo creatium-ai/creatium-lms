@@ -1,4 +1,4 @@
-import { currentTheme } from '../../../(learner)/_themes';
+import { installTheme, THEMES } from '../../../(learner)/_themes';
 import { readBrandToEdit, viewOf } from '../../../_api/brand';
 import { adminPage, adminTitle } from '../../_guard/admin-page';
 import { problemOf } from '../../_list/problem';
@@ -11,7 +11,11 @@ export default adminPage('brand', async ({ entry }) => {
   const brand = await readBrandToEdit();
   // Never the standard look here: publishing from it would overwrite the saved one.
   return brand.ok ? (
-    <BrandScreen current={viewOf(brand.data)} standard={currentTheme().picture} />
+    <BrandScreen
+      current={viewOf(brand.data)}
+      themes={THEMES.map(({ id, name, picture }) => ({ id, name, picture }))}
+      fallback={installTheme().id}
+    />
   ) : (
     <BrandProblem path={entry.path} problem={problemOf(brand)} />
   );

@@ -2,8 +2,7 @@ import { readMcpConnection } from '../../_api/mcp-connection';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { usesSample } from '../_home/uses-sample';
 import { loadConnectors } from '../_learning/load';
-import { currentTheme } from '../_themes';
-import { RememberEmpty } from '../_themes/known-empty';
+import { currentTheme } from '../_themes/current';
 import type { SettingsProps } from '../_themes/types';
 import { SETTINGS_TITLE } from '../_ui/routes';
 
@@ -26,16 +25,11 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
   if (!assistants.ok) {
     return learnerFailure(assistants.failure);
   }
-  const { Settings } = currentTheme();
+  const { Settings } = await currentTheme();
   const { connected: provider } = await searchParams;
   // Anyone can write the address, so it is believed only when the account really is connected.
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
   const props: SettingsProps = { connectors: own.data, justConnected: fresh?.name };
   const { enabled } = assistants.data;
-  return (
-    <>
-      {enabled ? <Settings {...props} connection={assistants.data} /> : <Settings {...props} />}
-      <RememberEmpty screen="settings" isEmpty={!enabled && own.data.length === 0} />
-    </>
-  );
+  return enabled ? <Settings {...props} connection={assistants.data} /> : <Settings {...props} />;
 });

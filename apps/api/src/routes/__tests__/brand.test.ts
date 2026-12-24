@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -5,6 +6,7 @@ import {
   Brand,
   BrandPicture,
   ErrorBody,
+  LEARNER_THEMES,
   PICTURE_TYPES,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -21,7 +23,7 @@ const bodyOf = (bytes: Buffer, contentType = 'image/png') => ({
   contentType,
   data: bytes.toString('base64'),
 });
-const NO_PICTURE = { look: null, logo: null, background: null };
+const NO_PICTURE = { look: null, logo: null, background: null, theme: null };
 const LOOK = {
   mainColor: '#7A1F2B',
   accentColor: '#C2410C',
@@ -129,6 +131,41 @@ describe('the colors', () => {
   });
 });
 
+describe('the learner theme', () => {
+  const putTheme = (principal: Principal, theme: unknown) =>
+    as(principal).put('/admin/brand/theme').send({ theme });
+
+  it('is read back by every learner of the organization, and by nobody else', async () => {
+    expect((await putTheme(admin, 'studio')).body).toMatchObject({ theme: 'studio' });
+    expect((await brandOf(learner)).theme).toBe('studio');
+    expect((await brandOf(otherAdmin)).theme).toBeNull();
+    const recorded = await auditAbout(t, org);
+    expect(recorded.at(-1)).toMatchObject({ action: 'brand.theme_changed', actorId: admin.id });
+  });
+
+  it('goes back to the default', async () => {
+    await putTheme(admin, null);
+    expect((await brandOf(learner)).theme).toBeNull();
+  });
+
+  it('is refused from a learner, and when it is not a theme', async () => {
+    expect((await putTheme(learner, 'studio')).status).toBe(403);
+    expect((await putTheme(admin, 'neon')).status).toBe(400);
+    expect((await brandOf(learner)).theme).toBeNull();
+  });
+
+  it('is the default when the one that was saved is gone', async () => {
+    await t.db
+      .update(schema.organisations)
+      .set({ learnerTheme: 'gone' as 'paper' })
+      .where(eq(schema.organisations.id, org));
+    const answer = await as(learner).get('/me/brand');
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({ theme: null });
+    await putTheme(admin, null);
+  });
+});
+
 describe('what is refused', () => {
   it('a learner who tries to change or remove it', async () => {
     expect((await put(learner, bodyOf(PNG))).status).toBe(403);
@@ -159,4 +196,5 @@ describe('what is refused', () => {
 it('the database keeps the same types and limit as the contract', () => {
   expect(schema.PICTURE_CONTENT_TYPES).toEqual(PICTURE_TYPES);
   expect(schema.PICTURE_BYTES).toBe(PICTURE_MAX_BYTES);
+  expect(schema.LEARNER_THEME_IDS).toEqual(LEARNER_THEMES);
 });

@@ -12,7 +12,8 @@ import { decideLearner } from './_guard/decide';
 import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
-import { currentTheme } from './_themes';
+import { currentTheme } from './_themes/current';
+import { FrameTheme } from './_themes/same-theme';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 
 /** Asks for the picture behind the page before the style sheet does. */
@@ -22,24 +23,24 @@ function loadEarly(picture: string | null): void {
   }
 }
 
-/** The brand. Its picture is asked for as soon as it is known, and doesn't wait for who is here. */
-async function brandWithPicture(picture: string | null) {
-  const brand = await loadBrand();
-  loadEarly(brand.background ?? picture);
-  return brand;
+/** The brand and its theme. The picture is asked for as soon as it is known, and doesn't wait for who is here. */
+async function brandWithPicture() {
+  const [brand, theme] = await Promise.all([loadBrand(), currentTheme()]);
+  loadEarly(brand.background ?? theme.picture);
+  return { ...brand, theme };
 }
 
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
-  const { Shell, picture } = currentTheme();
-  const [who, account, { look, logo, background }, coach] = await Promise.all([
+  const [who, account, { look, logo, background, theme }, coach] = await Promise.all([
     loadLearner(),
     loadAccount(),
-    brandWithPicture(picture),
+    brandWithPicture(),
     loadCoach(),
   ]);
+  const { Shell, ground, id } = theme;
   const decision = decideLearner(who);
-  const frame = { account, brand: brandOf(), signOutPath: SIGN_OUT_PATH };
+  const frame = { account, brand: brandOf(ground), signOutPath: SIGN_OUT_PATH };
   if (decision.kind === 'state') {
     const { state } = decision;
     if (state.kind === 'signed_out') {
@@ -65,7 +66,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       coach={coach}
     >
       <OrganizationIcon logo={logo} />
-      {children}
+      <FrameTheme value={id}>{children}</FrameTheme>
     </Shell>
   );
 }

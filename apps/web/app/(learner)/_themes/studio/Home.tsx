@@ -3,7 +3,7 @@ import { LEVEL_LABELS, levelOf, type Coach, type LearnerHome, type Skill } from 
 import { TOP_LEVEL } from '../../_learning/model';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { CardPages } from './CardPages';
-import { TalkButton } from './CoachTalk';
+import { TalkButton } from './parts';
 import styles from './home.module.css';
 import { HomeCourses } from './HomeCourses';
 import { HomeFrame } from './HomeFrame';
@@ -86,7 +86,7 @@ const countOf = ({ skills, courses }: LearnerHome): number =>
 
 /** The skills, or the courses while there are none. */
 function Cards({ home }: { home: LearnerHome }): JSX.Element {
-  const { skills, courses = null, hasFinishedAll = false } = home;
+  const { skills, courses, hasFinishedAll } = home;
   if (skills.length === 0) {
     return <HomeCourses courses={courses} hasFinishedAll={hasFinishedAll} />;
   }

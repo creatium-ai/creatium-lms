@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
 import styles from '../courses.module.css';
 import ui from '../ui.module.css';
-import { Line, Shape, Times } from './pieces';
+import { Times } from '../../_shared/pieces';
+import { Line, Shape } from '../parts';
 
 /** Enough to reach the end of a common screen. */
 const ROWS = 5;

@@ -1,6 +1,6 @@
-# Picture for the Studio theme
+# Picture for the Room theme
 
-| File        | Where it shows              | Source and owner                                                | Licence                                                                               |
+| File        | Where it shows              | Source and owner                                                | License                                                                               |
 | ----------- | --------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | `room.webp` | Behind every learner screen | The background of Creatium's own Forge app, added there in 2026 | May ship with this repository. Confirmed for Creatium by Shashank Singh on 2026-12-23 |
 

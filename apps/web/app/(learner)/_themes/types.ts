@@ -1,13 +1,13 @@
-import type { BrandLook } from '@open-lms/contracts';
+import type { BrandLook, LearnerThemeId } from '@open-lms/contracts';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
 import type { EnabledConnection } from '../../_api/mcp-connection';
-import type { Brand } from '../_home/brand';
+import type { Brand, Ground } from '../_home/brand';
 import type { Coach, LearnerHome } from '../_home/model';
 import type { Connector, Course, Learning, Upskill } from '../_learning/model';
 import type { LearnerPath } from '../_learning/paths';
 
-export type Section = 'home' | 'courses' | 'settings';
+export type Section = 'home' | 'courses' | 'progress' | 'settings';
 
 export interface LearnerPerson {
   name: string;
@@ -52,6 +52,8 @@ export interface CoursesProps {
   paths?: readonly LearnerPath[] | null;
   /** The next course of the most urgent path, when `first` does not hold it. */
   next?: MyCourse | null;
+  /** The id of the course the address asks to have as the active one. */
+  asked?: string | null;
 }
 
 /** The shapes a page can have while it loads. Pages with the same layout share one. */
@@ -86,13 +88,15 @@ export interface SettingsProps {
  * things differently, not only color them. Pages load the data and hand it over.
  */
 export interface LearnerTheme {
-  id: string;
+  id: LearnerThemeId;
   name: string;
   /**
    * The address of the picture behind every screen until an admin sets another, to load it early.
    * Null where there is none.
    */
   picture: string | null;
+  /** Which logo reads on its header. */
+  ground: Ground;
   /**
    * The frame around every screen: background, menu and account. It also colors the parts the
    * course player and the messages are built from, which every theme shares. A frame that keeps

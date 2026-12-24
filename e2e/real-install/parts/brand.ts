@@ -149,7 +149,7 @@ export async function expectStandardLook(page: Page): Promise<void> {
 /** A course they have finished is not on the first list they see. */
 export async function openFinishedCourse(page: Page, title: string): Promise<void> {
   await page.goto('/courses');
-  await page.getByRole('button', { name: 'Finished' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await courseOn(page, title).getByRole('link').first().click();
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 }

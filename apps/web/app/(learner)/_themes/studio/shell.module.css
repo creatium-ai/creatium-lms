@@ -1,4 +1,4 @@
-/* The Studio frame. Phone first; the wider layouts follow at the end. */
+/* The Room frame. Phone first; the wider layouts follow at the end. */
 .shell {
   --ink: #fff;
   --ink-soft: rgb(255 255 255 / 92%);
@@ -132,6 +132,13 @@
     --covered-bottom: calc(76px + env(safe-area-inset-bottom));
 
     scroll-padding-bottom: var(--covered-bottom);
+  }
+}
+
+/* A lesson has its own way on at the bottom of a phone: the menu leaves it the place. */
+@media (width < 700px) {
+  .shell:has([data-in-reach]) .nav {
+    display: none;
   }
 }
 

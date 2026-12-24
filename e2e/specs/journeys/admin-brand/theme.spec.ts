@@ -76,11 +76,11 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
     await expect(icon).toHaveAttribute('href', /^data:image\/png;base64,/);
     const logo = page.locator('header img').first();
     await expect(logo).toHaveAttribute('src', /\/learner-api\/me\/logo\?v=/);
-    const solid = await page
+    const accent = await page
       .locator('[data-menu]')
       .first()
-      .evaluate((shell) => getComputedStyle(shell).getPropertyValue('--solid'));
-    expect(solid.trim()).toBe('#C2410C');
+      .evaluate((shell) => getComputedStyle(shell).getPropertyValue('--gold'));
+    expect(accent.trim()).toBe('#C2410C');
     await expectNoA11yViolations(page);
   });
 

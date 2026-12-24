@@ -1,5 +1,6 @@
 'use client';
 
+import type { LearnerThemeId } from '@open-lms/contracts';
 import { Button, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { BrandView } from '../../../../_api/brand';
@@ -7,17 +8,19 @@ import { Fact, PageStack } from '../../../_ui/parts';
 import { BrandFields } from './BrandFields';
 import { COPY } from './copy';
 import { Outcome } from './Outcome';
+import type { ThemeChoice } from './ThemeField';
 import { useBrand } from './use-brand';
 
 export interface BrandScreenProps {
   current: BrandView;
-  /** The learner theme's own background picture. */
-  standard: string | null;
+  themes: readonly ThemeChoice[];
+  /** The theme learners see while none was picked. */
+  fallback: LearnerThemeId;
 }
 
-/** The colors, the logo and the picture behind the learner screens. */
-export function BrandScreen({ current, standard }: BrandScreenProps): JSX.Element {
-  const brand = useBrand(current);
+/** The learner theme, the colors, the logo and the picture behind the learner screens. */
+export function BrandScreen({ current, themes, fallback }: BrandScreenProps): JSX.Element {
+  const brand = useBrand(current, fallback);
   const publish = (
     <Button
       disabled={!brand.changed}
@@ -36,7 +39,7 @@ export function BrandScreen({ current, standard }: BrandScreenProps): JSX.Elemen
         actions={publish}
       />
       <Outcome message={brand.message} />
-      <BrandFields brand={brand} standard={standard} />
+      <BrandFields brand={brand} themes={themes} />
     </PageStack>
   );
 }

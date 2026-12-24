@@ -1,0 +1,83 @@
+/* What a page looks like while it loads. The sizes are the page's own: only the fill is from here. */
+.page,
+.page > div {
+  display: contents;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  height: 1lh;
+}
+
+/* Weak on purpose: the page's own class decides wherever it says so. */
+:where(.shape) {
+  display: block;
+  position: relative;
+  border-radius: 8px;
+}
+
+.shape.shape {
+  overflow: hidden;
+  color: transparent;
+  user-select: none;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.shape [data-maker-skeleton] {
+  position: absolute;
+  inset: 0;
+}
+
+/* Around words that wrap: as big as they are, with a bar for each of their lines. */
+.shape[data-text='true'] {
+  width: fit-content;
+  border-radius: 0;
+  mask: linear-gradient(transparent 24%, #000 24% 76%, transparent 76%) 0 0 / 100% 1lh content-box;
+}
+
+/* The parts of the shared player that are links there, and must not be links here. */
+.back {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.start {
+  width: 170px;
+  height: 48px;
+  border-radius: 99px;
+}
+
+.ring {
+  flex: none;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+}
+
+.mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.step {
+  width: 130px;
+  height: 48px;
+  border-radius: 99px;
+}
+
+@media (width < 700px) {
+  .step {
+    flex: 1 1 0;
+    height: 54px;
+  }
+
+  .step:first-child {
+    flex: 0 0 54px;
+  }
+}

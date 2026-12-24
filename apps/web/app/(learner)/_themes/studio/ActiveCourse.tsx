@@ -2,13 +2,14 @@ import { useEffect, useRef, type JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import type { PathDue } from '../../_courses/path-groups';
+import { coursePath } from '../../_ui/routes';
 import { CourseStatus } from './course-status';
 import styles from './courses.module.css';
 import { Cover } from './Cover';
 import ui from './ui.module.css';
 
 interface ActiveCourseProps {
-  row: CourseRow & { href: string };
+  row: CourseRow;
   due?: PathDue;
 }
 
@@ -43,7 +44,7 @@ export function ActiveCourse({ row, due }: ActiveCourseProps): JSX.Element {
       <ShellLink
         className={`${ui.button} ${styles.go}`}
         data-solid
-        href={row.href}
+        href={row.href ?? coursePath(row.courseId)}
         aria-label={`${action} ${row.title}`}
       >
         {action}

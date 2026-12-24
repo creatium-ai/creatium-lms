@@ -1,7 +1,37 @@
-/* On a phone these pages have no card of their own, and their text would stand on the photo. */
+/* The shared course player is colored by these names: white words and lines on dark glass here. */
+.panel {
+  --teal: var(--ink);
+  --on-teal: var(--night);
+  --fill: var(--solid, #fff);
+  --on-fill: var(--on-solid, var(--night));
+  --teal-mid: color-mix(in srgb, var(--fill) 88%, transparent);
+  --glass: rgb(0 0 0 / 42%);
+  --glass-edge: rgb(255 255 255 / 30%);
+  --hover: rgb(255 255 255 / 12%);
+  --track: rgb(255 255 255 / 22%);
+  --gold: #fff;
+  --gold-soft: #fff;
+  --here: rgb(255 255 255 / 14%);
+  --on-here: var(--ink);
+  --step: transparent;
+  --step-hover: rgb(255 255 255 / 10%);
+}
+
+/* On a phone these pages have no card of their own, and their text would stand on the photo. The
+   glass is a layer of its own: a blur on the panel itself would hold the buttons that stay at the
+   bottom of the screen inside it. */
 @media (width < 700px) {
   .panel {
+    position: relative;
+    isolation: isolate;
     padding: 14px;
+  }
+
+  .panel::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    content: '';
     background: var(--panel);
     backdrop-filter: blur(50px);
     border-radius: var(--corner);

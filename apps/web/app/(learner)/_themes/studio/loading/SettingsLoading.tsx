@@ -1,10 +1,10 @@
 import type { JSX } from 'react';
-import { ASSISTANTS, COPY_STEP, SECRET_NOTE, SIGN_IN_STEP } from '../assistants.data';
+import { ASSISTANTS, COPY_STEP, SECRET_NOTE, SIGN_IN_STEP } from '../../_shared/assistants.data';
 import mcp from '../mcp-connections.module.css';
 import styles from '../settings.module.css';
 import ui from '../ui.module.css';
 import shapes from './loading.module.css';
-import { Line, Shape } from './pieces';
+import { Line, Shape } from '../parts';
 
 /** The page's own words, unseen: they wrap as they will once it is there. */
 const LEAD = 'Ask ChatGPT about your courses and progress.';

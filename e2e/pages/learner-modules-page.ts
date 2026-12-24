@@ -5,7 +5,7 @@ import { PackagePage } from './package-page';
 export class LearnerModulesPage extends PackagePage {
   /** The list on an item's page. */
   get outline(): Locator {
-    return this.main.getByRole('navigation', { name: 'In this course' });
+    return this.main.getByRole('navigation', { name: 'Course progress' });
   }
 
   get current(): Locator {
@@ -32,8 +32,8 @@ export class LearnerModulesPage extends PackagePage {
     return this.main.getByRole('status').filter({ hasText: 'Item completed' });
   }
 
-  /** The facts beside, or above, the modules of a course. */
+  /** The picture with the facts, above the modules of a course. */
   get details(): Locator {
-    return this.main.getByRole('complementary', { name: 'Course details' });
+    return this.main.getByRole('region', { name: 'Course details' });
   }
 }

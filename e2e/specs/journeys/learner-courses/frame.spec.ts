@@ -100,7 +100,7 @@ test.describe('the learner frame', () => {
     await signInAs('learner');
     await learner.open('/learner');
     await page.getByRole('banner').locator('summary').click();
-    await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Admin area' })).toHaveCount(0);
   });
 

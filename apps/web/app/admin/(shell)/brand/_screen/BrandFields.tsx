@@ -7,6 +7,7 @@ import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
 import { COPY } from './copy';
 import { ChooseButton, useDrop } from './PictureButtons';
 import * as S from './styles';
+import { ThemeField, type ThemeChoice } from './ThemeField';
 import type { BrandDraft } from './use-brand';
 
 const SUGGESTED = ['#10515A', '#D9A73E', '#1F2A37', '#2557D6', '#7A1F2B', '#C2410C'];
@@ -77,14 +78,15 @@ function ColorField({ label, hint, value, onChange }: ColorFieldProps): JSX.Elem
   );
 }
 
-function BackgroundField({ brand, standard }: BrandFieldsProps): JSX.Element {
+function BackgroundField({ brand, themes }: BrandFieldsProps): JSX.Element {
   const { background } = brand.pictures;
+  const own = themes.find(({ id }) => id === brand.theme)?.picture;
   const take = (file: File) => brand.pick('background', file);
   const drop = useDrop(take);
   return (
     <SectionCard title={COPY.background} description={COPY.backgroundHint}>
       <S.PictureDrop {...drop}>
-        <S.Picture src={background ?? standard ?? undefined} alt={COPY.backgroundAlt} />
+        <S.Picture src={background ?? own ?? undefined} alt={COPY.backgroundAlt} />
         <S.Row>
           <ChooseButton label={COPY.chooseBackground} onFile={take} />
           {background === null ? null : (
@@ -100,18 +102,18 @@ function BackgroundField({ brand, standard }: BrandFieldsProps): JSX.Element {
 
 export interface BrandFieldsProps {
   brand: BrandDraft;
-  /** The learner theme's own picture. */
-  standard: string | null;
+  themes: readonly ThemeChoice[];
 }
 
-/** The logo and the picture, then the two colors, each on a card of its own. */
-export function BrandFields({ brand, standard }: BrandFieldsProps): JSX.Element {
+/** The theme first. The logo and the picture, then the two colors, each on a card of its own. */
+export function BrandFields({ brand, themes }: BrandFieldsProps): JSX.Element {
   const { look, setLook } = brand;
   return (
     <S.Fields>
+      <ThemeField themes={themes} value={brand.theme} onChange={brand.setTheme} />
       <S.Cards>
         <LogoField brand={brand} />
-        <BackgroundField brand={brand} standard={standard} />
+        <BackgroundField brand={brand} themes={themes} />
         <ColorField
           label={COPY.mainColor}
           hint={COPY.mainHint}

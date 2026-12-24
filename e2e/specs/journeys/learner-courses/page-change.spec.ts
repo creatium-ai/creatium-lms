@@ -105,7 +105,7 @@ test.describe('changing pages', () => {
     await change(request, token, { action: 'no-skills' });
     await change(request, token, SLOW);
     await learner.open('/learner');
-    await expect(page.getByRole('list', { name: 'Your courses' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Active course' })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBeGreaterThan(SHAPES_OF_A_CARD);
     expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);
   });

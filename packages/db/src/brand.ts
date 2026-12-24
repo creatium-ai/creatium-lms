@@ -23,10 +23,13 @@ export type BrandPictureRow = Pick<
 export type NewBrandPicture = Pick<BrandPictureRow, 'contentType' | 'bytes'>;
 export type BrandLookRow = Pick<typeof brandLooks.$inferSelect, 'mainColor' | 'accentColor'>;
 
+export type LearnerThemeRow = (typeof organisations.$inferSelect)['learnerTheme'];
+
 export interface BrandRow {
   look: BrandLookRow | null;
   logo: { version: string } | null;
   background: { version: string } | null;
+  theme: LearnerThemeRow;
 }
 
 export interface OrganisationBySlug extends Pick<BrandRow, 'look' | 'logo'> {
@@ -60,7 +63,7 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .select({ version: table.version })
       .from(table)
       .where(eq(table.organisationId, organisationId));
-  const [[look], [logo], [background]] = await Promise.all([
+  const [[look], [logo], [background], [organisation]] = await Promise.all([
     db
       .select({
         mainColor: brandLooks.mainColor,
@@ -70,8 +73,17 @@ export async function findBrand(db: Database, organisationId: string): Promise<B
       .where(eq(brandLooks.organisationId, organisationId)),
     versionOf(brandLogos),
     versionOf(learnerBackgrounds),
+    db
+      .select({ theme: organisations.learnerTheme })
+      .from(organisations)
+      .where(eq(organisations.id, organisationId)),
   ]);
-  return { look: look ?? null, logo: logo ?? null, background: background ?? null };
+  return {
+    look: look ?? null,
+    logo: logo ?? null,
+    background: background ?? null,
+    theme: organisation?.theme ?? null,
+  };
 }
 
 export async function findBrandPicture(
@@ -145,6 +157,26 @@ export async function saveBrandLook(
       });
     await recordAudit(tx, actor, {
       action: 'brand.look_changed',
+      targetId: organisationId,
+      details: {},
+    });
+  });
+}
+
+/** Sets the one theme every learner of the organization sees; null for the default. */
+export async function saveLearnerTheme(
+  db: Database,
+  actor: AuditActor,
+  theme: LearnerThemeRow,
+): Promise<void> {
+  const { organisationId } = actor;
+  await db.transaction(async (tx) => {
+    await tx
+      .update(organisations)
+      .set({ learnerTheme: theme })
+      .where(eq(organisations.id, organisationId));
+    await recordAudit(tx, actor, {
+      action: 'brand.theme_changed',
       targetId: organisationId,
       details: {},
     });

@@ -2,12 +2,23 @@
 
 import { styled } from '@mui/material/styles';
 import { ShellLink } from '../../admin/_ui/parts';
+import { FILL, GLASS_EDGE, ON_FILL, TEAL } from './tones';
 
+// Where the theme's frame has its phone layout, with the menu at the bottom.
+const PHONE = '@media (width < 700px)';
+const TALL = 54;
+
+/** On a phone they stay in reach of the thumb: the frame leaves its menu out for `data-in-reach`. */
 export const StepsRow = styled('nav')(({ theme }) => ({
   display: 'flex',
-  flexWrap: 'wrap',
+  flex: 'none',
   gap: theme.maker.space.sm,
-  [theme.breakpoints.down('sm')]: { '& > a': { flex: '1 1 0' } },
+  [PHONE]: {
+    position: 'fixed',
+    zIndex: 3,
+    insetInline: 'max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right))',
+    bottom: 'calc(16px + env(safe-area-inset-bottom))',
+  },
 }));
 
 /** A link in the look of a button: the main one once the item is done. */
@@ -19,17 +30,32 @@ export const Step = styled(ShellLink)(({ theme }) => ({
   justifyContent: 'center',
   gap: theme.maker.space.xxs,
   minHeight: 48,
-  paddingInline: theme.maker.space.md,
+  paddingInline: theme.maker.space.lg,
+  fontSize: 16,
+  fontWeight: 500,
   whiteSpace: 'nowrap',
   textDecoration: 'none',
-  color: theme.maker.text.primary,
-  border: `1px solid ${theme.maker.border.bold}`,
-  borderRadius: theme.maker.corner.controlLg,
-  '&:hover': { textDecoration: 'underline' },
+  color: TEAL,
+  background: 'var(--step, #fffdf7)',
+  border: GLASS_EDGE,
+  borderRadius: 99,
+  '& svg': { flex: 'none' },
+  '&:hover': { background: 'var(--step-hover, #fff)' },
   '&[data-main="true"]': {
-    color: theme.maker.text.onAction,
-    background: theme.maker.surface.action,
-    borderColor: theme.maker.surface.action,
+    color: ON_FILL,
+    background: FILL,
+    borderColor: FILL,
+    '&:hover': { background: 'var(--teal-mid)' },
   },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+  [PHONE]: {
+    flex: '1 1 0',
+    minHeight: TALL,
+    // Beside the next one, the way back is only its arrow.
+    '&[data-back]:not(:only-child)': {
+      flex: `0 0 ${TALL}px`,
+      padding: 0,
+      '& span': { display: 'none' },
+    },
+  },
 }));

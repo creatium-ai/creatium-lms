@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
-import { Connectors } from './Connectors';
-import { McpConnections } from './McpConnections';
+import { RememberEmpty } from '../known-empty';
+import { Connectors, McpConnections } from './parts';
 import styles from './settings.module.css';
 import ui from './ui.module.css';
 
@@ -15,6 +15,7 @@ export function Settings({ connection, ...own }: SettingsProps): JSX.Element {
       <div className={`${ui.pane} ${styles.settings}`}>
         <Title />
         <McpConnections url={connection.url} providers={connection.providers} />
+        <RememberEmpty screen="settings" isEmpty={false} />
       </div>
     );
   }
@@ -30,6 +31,7 @@ export function Settings({ connection, ...own }: SettingsProps): JSX.Element {
           <McpConnections url={connection.url} providers={connection.providers} />
         </div>
       ) : null}
+      <RememberEmpty screen="settings" isEmpty={!connection && own.connectors.length === 0} />
     </div>
   );
 }

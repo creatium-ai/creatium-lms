@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadCoach } from '../_home/coach';
-import { currentTheme } from '../_themes';
+import { currentTheme } from '../_themes/current';
 import { LEARNER_HOME } from '../_ui/routes';
 
 export const generateMetadata = learnerTitle('Your coach');
@@ -12,6 +12,6 @@ export default learnerPage(async () => {
   if (coach === null || coach.href !== null) {
     redirect(LEARNER_HOME);
   }
-  const { Notice } = currentTheme();
+  const { Notice } = await currentTheme();
   return <Notice title="Your coach" text="Your coach is not connected yet. Ask your admin." />;
 });

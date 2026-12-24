@@ -1,10 +1,10 @@
 'use client';
 
-import type { BrandLook, PictureBody } from '@open-lms/contracts';
+import type { BrandLook, LearnerThemeId, PictureBody } from '@open-lms/contracts';
 import { useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
-import { changeLookAction, changePictureAction } from './actions';
+import { changeLookAction, changePictureAction, changeThemeAction } from './actions';
 import type { BrandResult } from './change';
 import { COPY, failureOf } from './copy';
 import type { Message } from './Outcome';
@@ -15,12 +15,14 @@ type Picked = Partial<Record<PictureKind, PictureBody | null>>;
 
 export interface BrandDraft {
   look: BrandLook;
+  theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
   changed: boolean;
   busy: boolean;
   message: Message;
   setLook: (change: Partial<BrandLook>) => void;
+  setTheme: (theme: LearnerThemeId) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
   remove: (kind: PictureKind) => void;
   publish: () => Promise<void>;
@@ -37,8 +39,8 @@ function shown(kind: PictureKind, picked: Picked, saved: BrandView): string | nu
 }
 
 interface Part {
-  /** The picture it is about, or the colors. */
-  of: PictureKind | 'look';
+  /** The picture it is about, the colors, or the theme. */
+  of: PictureKind | 'look' | 'theme';
   send: () => Promise<BrandResult>;
 }
 
@@ -51,6 +53,9 @@ function partsOf(look: BrandLook, picked: Picked, saved: BrandView): Part[] {
   const same = sameLook(look, saved.look ?? STANDARD_LOOK);
   return same ? pictures : [{ of: 'look', send: () => changeLookAction(look) }, ...pictures];
 }
+
+const themePart = (theme: LearnerThemeId, saved: LearnerThemeId): Part[] =>
+  theme === saved ? [] : [{ of: 'theme', send: () => changeThemeAction(theme) }];
 
 type OnSaved = (part: Part['of'], brand: BrandView) => void;
 
@@ -89,20 +94,28 @@ function usePublish(parts: readonly Part[], onSaved: OnSaved) {
   return { busy, message, setMessage, publish };
 }
 
-/** The brand in use, what was changed here and not published, and what came of publishing. */
-export function useBrand(current: BrandView): BrandDraft {
+/**
+ * The brand in use, what was changed here and not published, and what came of publishing.
+ * `fallback` is the theme learners see while none was picked.
+ */
+export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
   const [saved, setSaved] = useState(current);
   const [look, setLook] = useState(current.look ?? STANDARD_LOOK);
   const [picked, setPicked] = useState<Picked>({});
   const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
     setPicked((now) => ({ ...now, [kind]: body }));
-  const parts = partsOf(look, picked, saved);
+  const [theme, setTheme] = useState(current.theme ?? fallback);
+  const parts = [...themePart(theme, saved.theme ?? fallback), ...partsOf(look, picked, saved)];
   const { setMessage, ...sending } = usePublish(parts, (part, brand) => {
     setSaved(brand);
-    if (part !== 'look') {
+    if (part !== 'look' && part !== 'theme') {
       put(part, undefined);
     }
   });
+  const edit = (change: () => void) => {
+    setMessage(null);
+    change();
+  };
   const pick = async (kind: PictureKind, file: File) => {
     const body = await shrink(file, kind);
     setMessage(body ? null : { tone: 'failed', text: COPY.unreadable });
@@ -113,15 +126,14 @@ export function useBrand(current: BrandView): BrandDraft {
   return {
     ...sending,
     look,
+    theme,
     pictures: {
       logo: shown('logo', picked, saved),
       background: shown('background', picked, saved),
     },
     changed: parts.length > 0,
-    setLook: (change) => {
-      setMessage(null);
-      setLook((now) => ({ ...now, ...change }));
-    },
+    setLook: (change) => edit(() => setLook((now) => ({ ...now, ...change }))),
+    setTheme: (next) => edit(() => setTheme(next)),
     pick,
     // With none in use, taking back the one just chosen changes nothing.
     remove: (kind) => put(kind, saved[kind] === null ? undefined : null),

@@ -1,5 +1,12 @@
 import 'server-only';
-import { Brand, BrandPicture, type BrandLook, type PictureBody } from '@open-lms/contracts';
+import {
+  Brand,
+  BrandPicture,
+  type BrandLook,
+  type LearnerThemeChoice,
+  type LearnerThemeId,
+  type PictureBody,
+} from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult as AdminResult, type ApiSession } from './admin-call';
 import { callApi, type ApiCallContext, type ApiResult } from './call';
@@ -11,18 +18,21 @@ export interface BrandView {
   look: BrandLook | null;
   logo: string | null;
   background: string | null;
+  /** The learner theme that was picked; null while none was. */
+  theme: LearnerThemeId | null;
 }
 
-const PLAIN: BrandView = { look: null, logo: null, background: null };
+const PLAIN: BrandView = { look: null, logo: null, background: null, theme: null };
 
 // A new version is a new address, so no browser keeps showing the old picture.
 const addressOf = (kind: PictureKind, picture: { version: string } | null): string | null =>
   picture && `/learner-api/me/${kind}?v=${encodeURIComponent(picture.version)}`;
 
-export const viewOf = ({ look, logo, background }: Brand): BrandView => ({
+export const viewOf = ({ look, logo, background, theme }: Brand): BrandView => ({
   look,
   logo: addressOf('logo', logo),
   background: addressOf('background', background),
+  theme,
 });
 
 export const readBrand = (context?: ApiCallContext): Promise<ApiResult<Brand>> =>
@@ -49,6 +59,12 @@ export const readBrandToEdit = (session?: ApiSession): Promise<AdminResult<Brand
 
 export const saveLook = (body: BrandLook, session?: ApiSession): Promise<AdminResult<Brand>> =>
   callAdminApi({ method: 'PUT', path: '/admin/brand/look', body, shape: Brand }, session);
+
+export const saveTheme = (
+  body: LearnerThemeChoice,
+  session?: ApiSession,
+): Promise<AdminResult<Brand>> =>
+  callAdminApi({ method: 'PUT', path: '/admin/brand/theme', body, shape: Brand }, session);
 
 export const savePicture = (
   kind: PictureKind,

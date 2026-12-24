@@ -13,29 +13,36 @@ two themes can place the same things in different ways. Everything lives in
 | `_home/`                | What Home holds: the person, the coach and the skills.               |
 | `_learning/`            | What the other screens hold: skills, courses, scores and connectors. |
 | `_themes/types.ts`      | What every theme must provide: the frame and each screen.            |
-| `_themes/navigation.ts` | The menu items, the same in every theme.                             |
-| `_themes/studio/`       | The first theme: dark glass, with the coach beside the skills.       |
+| `_themes/navigation.ts` | The menu items. A theme can show fewer.                              |
+| `_themes/_shared/`      | Parts that are the same in both themes. Each colors them itself.     |
+| `_themes/paper/`        | "Paper", the default: ink on warm paper, a course and its modules.   |
+| `_themes/studio/`       | "Room": dark glass over a picture of a room, the coach beside it.    |
 
 ## Add a theme
 
-1. Make a folder next to `studio` with your own version of everything in `types.ts`. Leave one out and
-   the type check fails.
-2. List the theme in `THEMES` in `_themes/index.ts`. The first one is the default.
-3. Put its pictures in its own folder and import them, so browsers can keep them. Give the one behind
+1. Add its id to `LEARNER_THEMES` in `packages/contracts/src/brand.ts`, and to `LEARNER_THEME_IDS` in
+   `packages/db/src/schema/organisations.ts`. The database needs no migration.
+2. Make a folder next to `paper` with your own version of everything in `types.ts`, and list it in
+   `_themes/index.ts`. Leave one out and the type check fails. A part of `_shared` gets the theme's own
+   styles with `withLook`: see `paper/look.ts` and `paper/parts.ts`.
+3. Take a picture of its home with sample courses, 960 by 600 pixels, for the choice on
+   **Admin > Brand**: `apps/web/app/admin/(shell)/brand/_screen/previews/<id>.webp`.
+4. Put its pictures in its own folder and import them, so browsers can keep them. Give the one behind
    the pages as `picture`: it loads first. Use only pictures the project may publish.
-4. Run `pnpm --filter @open-lms/web test`. The theme tests run on every theme in the list.
+5. Run `pnpm --filter @open-lms/web test`. The theme tests run on every theme in the list.
 
 The frame gets no person while nobody is signed in. It then draws no menu and no account.
 
 The course player is shared, so a theme does not draw it. It gives the player a `Panel` to sit in,
-and colors it by laying its own tokens over Maker's: see `studio/maker-colors.tsx`.
+and colors it by laying its own tokens over Maker's: see `maker-colors.tsx` in
+each theme.
 
 A course made of modules opens on the theme's `Course` screen: its modules, its items and how far the
 person is. Each item opens on a page of its own, `/courses/<course>/items/<item>`, with the shared
 player, Previous and Next, and the list of the course. A course of one item, and every course that
 was never divided, opens straight in the player and has no list.
 
-A frame with something fixed at the bottom, such as Studio's tab bar, sets the css variable
+A frame with something fixed at the bottom, such as the tab bar on a phone, sets the css variable
 `--covered-bottom` to its height, so a video or a package fits above it.
 
 It has to work without a coach and without skills, and on a phone, a phone on its side, a tablet and
@@ -48,7 +55,12 @@ same layout share one.
 
 ## Use a theme
 
-Set `LEARNER_THEME` to its id, for example `LEARNER_THEME=studio`. An unknown id gets the default.
+An admin picks one theme on **Admin > Brand**, and every learner of the organisation sees that one.
+Learners have no choice of their own. The API gives the choice with the rest of the brand, so a page
+and its loading screen are drawn in the right theme from the start.
+
+Until an admin has picked one, the install decides: set `LEARNER_THEME` to `paper` or `studio`. Empty,
+or an unknown id, is `paper`. A saved theme that no longer exists also becomes `paper`.
 
 ## Name the install
 
@@ -57,7 +69,7 @@ tab. AI assistants get it for the connector, with "LMS" after it: `Acme` becomes
 ([MCP server](architecture/mcp-server.md)). A connector that was added before the name changed can keep its old name until it is added again.
 
 Set `LMS_LOGO` to show a logo beside the menu in place of the name. Give the https address of a
-picture that reads well on dark glass, such as a white logo on a clear background, or a path on this
+picture that reads well on dark glass for the Room theme, or on light paper for the Paper theme, or a path on this
 site, such as `/logo.png`. The name is still read out by screen readers. Any other address, such as
 `http://` or `//example.com/logo.png`, is ignored and the name is shown.
 
@@ -99,26 +111,26 @@ see it from the next page they open. Every change is in the audit log.
 
 | Choice             | In the admin                           | On the learner screens              |
 | ------------------ | -------------------------------------- | ----------------------------------- |
-| Main color         | The menu, headings and buttons         | The tint of the glass               |
-| Accent color       | Small labels, and the tint of the page | The filled buttons                  |
+| Learner theme      | Not shown                              | All of them                         |
+| Main color         | The menu, headings and buttons         | Paper: buttons. Room: the glass     |
+| Accent color       | Small labels, and the tint of the page | Paper: progress. Room: the buttons  |
 | Logo               | In the menu                            | In the menu, in place of `LMS_LOGO` |
 | Background picture | Not shown                              | Behind every screen                 |
 
 A color that is too pale for its place is darkened there, so any two colors make pages that read well.
-The learner screens stay dark glass over the picture, because they are drawn for it.
+In the Room theme the learner screens stay dark glass, because they are drawn for it.
 
 A logo or picture can be an SVG, PNG, JPG or WebP. The browser makes it smaller before it is sent,
 which also drops what a photo carries unseen, such as where it was taken. An SVG is drawn in the
 browser and only the drawing is sent, so no script in it is ever kept. Each picture is kept in the
 database, at most 600 KB, so it is part of the backup. Signed-in people of that organisation can load
-it, nobody else. The theme lays a darker veil and darker glass over the background, because it may be
-any color, even white.
+it, nobody else. Each theme lays a veil of its own over the background, because it may be any color.
 
 The sign-in page keeps the standard look: nobody is signed in yet, so the organisation is not known.
 
 A theme gives the address of its own picture as `picture`, and draws the organisation's when its frame
-gets a `background`. The colors come as `look`; `learnerStyle` turns it into the CSS variables
-`--solid`, `--on-solid`, `--tint` and `--font`.
+gets a `background`. The colors come as `look`, and a theme turns them into its own CSS variables: Paper
+with `learnerStyle`, Room with `studio/room-style.ts`.
 
 ## Add a screen
 

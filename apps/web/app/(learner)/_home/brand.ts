@@ -2,6 +2,9 @@ import 'server-only';
 import { PRODUCT_NAME } from '../../admin/_ui/brand';
 import { usesSample } from './uses-sample';
 
+/** How light a theme's pages are, for the logo that reads on them. */
+export type Ground = 'light' | 'dark';
+
 export interface Brand {
   /** Beside the menu. */
   logo: string;
@@ -21,12 +24,15 @@ function logoPicture(setting: 'LMS_LOGO' | 'LMS_LOGO_ON_LIGHT'): string | null {
   return isPictureAddress(address) ? address : null;
 }
 
-/** The logo for the light pages: the admin's sign-in, sign-up and setup. */
+/** The logo for the light pages: the admin's sign-in, sign-up and setup, and light learner themes. */
 export const logoOnLight = (): string | null => logoPicture('LMS_LOGO_ON_LIGHT');
 
-/** The name and logo of this install, from `LMS_NAME` and `LMS_LOGO`. */
-export function brandOf(): Brand {
-  const picture = logoPicture('LMS_LOGO');
+/**
+ * The name and logo of this install, from `LMS_NAME` and `LMS_LOGO`. On a light page the logo
+ * made for light pages comes first.
+ */
+export function brandOf(ground: Ground = 'dark'): Brand {
+  const picture = (ground === 'light' ? logoOnLight() : null) ?? logoPicture('LMS_LOGO');
   const name = process.env.LMS_NAME?.trim();
   if (name) {
     return { logo: name, picture, owner: name };

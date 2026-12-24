@@ -4,46 +4,72 @@ import { listMyCourses } from '../../_api/learning';
 import type { MyCourse } from '../../_api/my-course';
 import { loadCourses, loadProfile } from '../_learning/load';
 import { skillsOf } from '../_learning/totals';
+import { findCourse, homeCourseOf, urgentCourse } from './active-course';
 import { coachFromSettings, loadCoach } from './coach';
-import { courseCards, isAllFinished } from './course-cards';
-import type { LearnerHome, Skill } from './model';
+import { courseCards, firstOf, isAllFinished } from './course-cards';
+import type { HomeCourses, LearnerHome, Skill } from './model';
 import { SAMPLE_HOME } from './sample';
 import { usesSample } from './uses-sample';
 
 // Far more than anyone has. It only stops a cursor that never ends.
 const MOST_PAGES = 50;
 
+interface Read {
+  items: MyCourse[];
+  hasMore: boolean;
+}
+
 /**
- * The first page that has a course to show: a whole page can be finished courses that were taken
- * offline. Without its courses the home still opens, and says that they could not load.
+ * The courses up to the first page that has one to show: a whole page can be finished courses that
+ * were taken offline. Null when they could not be read.
  */
-async function homeCourses(): Promise<Pick<LearnerHome, 'courses' | 'hasFinishedAll'>> {
-  const read: MyCourse[] = [];
+async function readCourses(): Promise<Read | null> {
+  const items: MyCourse[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MOST_PAGES; page += 1) {
     const result = cursor === undefined ? await loadCourses() : await listMyCourses(cursor);
     if (!result.ok) {
-      break;
+      return null;
     }
-    const { items, nextCursor } = result.data;
-    read.push(...items);
-    const courses = courseCards(items);
-    if (courses.length > 0 || nextCursor === null) {
-      return { courses, hasFinishedAll: isAllFinished(read) };
+    const { items: more, nextCursor } = result.data;
+    items.push(...more);
+    if (nextCursor === null || more.some(({ available }) => available)) {
+      return { items, hasMore: nextCursor !== null };
     }
     cursor = nextCursor;
   }
-  return { courses: null };
+  return null;
 }
 
-/** Everything the home needs. The courses are read only while the person has no skills. */
-export async function loadLearnerHome(): Promise<ApiResult<LearnerHome>> {
+/** The course that was asked for, else the most urgent one, else one that was started. */
+async function homeCourses(asked: string | undefined): Promise<HomeCourses> {
+  const [read, wanted] = await Promise.all([readCourses(), asked ?? urgentCourse()]);
+  if (read === null) {
+    return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
+  }
+  const { items, hasMore } = read;
+  const found = wanted === undefined ? null : await findCourse(wanted, items);
+  const active = found ?? firstOf(items);
+  return {
+    courses: courseCards(items),
+    hasMore,
+    hasFinishedAll: !hasMore && isAllFinished(items),
+    active: active === undefined ? null : await homeCourseOf(active),
+  };
+}
+
+/** Everything the home needs. `asked` is the course in the address, if any. */
+export async function loadLearnerHome(asked?: string): Promise<ApiResult<LearnerHome>> {
   if (usesSample()) {
     const coach = coachFromSettings();
     const shown = coach.href === null ? SAMPLE_HOME.coach : coach;
-    return { ok: true, data: { ...SAMPLE_HOME, coach: shown } };
+    return { ok: true, data: { ...SAMPLE_HOME, coach: shown, ...(await homeCourses(asked)) } };
   }
-  const [coach, profile] = await Promise.all([loadCoach(), loadProfile()]);
+  const [coach, profile, courses] = await Promise.all([
+    loadCoach(),
+    loadProfile(),
+    homeCourses(asked),
+  ]);
   if (!profile.ok) {
     return profile;
   }
@@ -54,7 +80,5 @@ export async function loadLearnerHome(): Promise<ApiResult<LearnerHome>> {
     standing: { level, target },
     href: `/skills/${id}`,
   }));
-  return skills.length > 0
-    ? { ok: true, data: { coach, skills } }
-    : { ok: true, data: { coach, skills, ...(await homeCourses()) } };
+  return { ok: true, data: { coach, skills, ...courses } };
 }

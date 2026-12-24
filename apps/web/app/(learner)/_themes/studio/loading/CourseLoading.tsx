@@ -1,7 +1,8 @@
 import type { JSX } from 'react';
 import styles from '../course.module.css';
 import ui from '../ui.module.css';
-import { ItemRow, Line, Shape, Times } from './pieces';
+import { Times } from '../../_shared/pieces';
+import { ItemRow, Line, Shape } from '../parts';
 
 /** The items of each module. On a phone only the first one is open, as on a course just begun. */
 const MODULES = [3, 2, 1] as const;

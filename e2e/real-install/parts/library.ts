@@ -48,7 +48,7 @@ export async function courseFromLibrary(page: Page): Promise<void> {
 export async function finishFromLibrary(page: Page): Promise<void> {
   const learner = new LearnerModulesPage(page);
   await openFromMyCourses(page, FROM_LIBRARY);
-  await expect(learner.details).toContainText('0 of 2 done');
+  await expect(learner.details).toContainText('2 lessons');
   await learner.details.getByRole('link', { name: /^(Start|Continue)/ }).click();
   await expect(learner.heading(GUIDE)).toBeVisible();
   const opening = page.context().waitForEvent('page');

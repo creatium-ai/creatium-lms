@@ -1,4 +1,4 @@
-// The organisation's theme, logo and background picture. Each signed-in test keeps its own.
+// The organisation's theme, logo and background picture. Each test keeps its own.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BROKEN_REQUEST_ID, PEOPLE } from './personas.ts';
@@ -13,11 +13,12 @@ interface Kept {
   look: object | null;
   logo: Picture | null;
   background: Picture | null;
+  theme: string | null;
 }
 type Part = keyof Kept;
 
 const kept = new Map<string, Kept>();
-const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|background))?$/;
+const PATH = /^\/(me|admin)\/brand(?:\/(look|logo|background|theme))?$/;
 
 export const isBrandPath = (path: string): boolean => PATH.test(path);
 
@@ -37,13 +38,16 @@ async function bodyOf(req: IncomingMessage): Promise<object> {
   return JSON.parse(Buffer.concat(chunks).toString()) as object;
 }
 
+/** What comes after the `~` is one test's own organization, for everyone who signs in with it. */
+const keyOf = (token: string): string => token.replace(/^[^~]*~/, '~');
+
 const brandOf = (token: string): Kept =>
-  kept.get(token) ?? { look: null, logo: null, background: null };
+  kept.get(keyOf(token)) ?? { look: null, logo: null, background: null, theme: null };
 
 function sendBrand(res: ServerResponse, token: string): void {
-  const { look, logo, background } = brandOf(token);
+  const { look, logo, background, theme } = brandOf(token);
   const version = (picture: Picture | null) => picture && { version: picture.version };
-  send(res, 200, { look, logo: version(logo), background: version(background) });
+  send(res, 200, { look, logo: version(logo), background: version(background), theme });
 }
 
 async function change(
@@ -53,8 +57,10 @@ async function change(
   part: Part,
 ): Promise<void> {
   const body = req.method === 'PUT' ? await bodyOf(req) : null;
-  const value = body && part !== 'look' ? { version: randomUUID(), ...body } : body;
-  kept.set(token, { ...brandOf(token), [part]: value });
+  const isPicture = part === 'logo' || part === 'background';
+  const value = body && isPicture ? { version: randomUUID(), ...body } : body;
+  const change = part === 'theme' ? body : { [part]: value };
+  kept.set(keyOf(token), { ...brandOf(token), ...change });
   sendBrand(res, token);
 }
 
@@ -87,6 +93,6 @@ export async function answerBrand(
     const allowed = person.permissions.includes('org.manage');
     await (allowed ? change(req, res, token, part as Part) : refuse(res, 403, 'forbidden'));
   } else {
-    sendPicture(res, brandOf(token)[part as Part]);
+    sendPicture(res, brandOf(token)[part as 'logo' | 'background']);
   }
 }

@@ -2,10 +2,17 @@ import { LEARNER_HOME } from '../_ui/routes';
 import type { Section } from './types';
 
 /** The learner menu. Every theme draws these same items, in its own way. */
-export const NAVIGATION: readonly { section: Section; label: string; href: string }[] = [
+export interface MenuItem {
+  section: Section;
+  label: string;
+  href: string;
+}
+
+/** The menu, unless a theme has its own. */
+export const NAVIGATION: readonly MenuItem[] = [
   { section: 'home', label: 'Home', href: LEARNER_HOME },
   { section: 'courses', label: 'Courses', href: '/courses' },
-  { section: 'settings', label: 'Settings', href: '/settings' },
+  { section: 'progress', label: 'Progress', href: '/analytics' },
 ];
 
 export interface OpenSection {
@@ -14,16 +21,18 @@ export interface OpenSection {
   current: 'page' | 'true';
 }
 
-/** Which menu item an address belongs to. Skills open from the home. */
-export function openSection(pathname: string): OpenSection | null {
+/**
+ * Which menu item an address belongs to. Skills open from the home. Settings opens from
+ * the account menu, so it marks nothing here.
+ */
+export function openSection(
+  pathname: string,
+  menu: readonly MenuItem[] = NAVIGATION,
+): OpenSection | null {
   if (pathname.startsWith('/skills/')) {
     return { section: 'home', current: 'true' };
   }
-  // Where a provider sends the person back to, after a sign-in that Settings started.
-  if (pathname.startsWith('/connections/')) {
-    return { section: 'settings', current: 'true' };
-  }
-  const found = NAVIGATION.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
+  const found = menu.find(({ href }) => pathname === href || pathname.startsWith(`${href}/`));
   return found
     ? { section: found.section, current: found.href === pathname ? 'page' : 'true' }
     : null;

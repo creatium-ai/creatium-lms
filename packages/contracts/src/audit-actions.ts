@@ -70,6 +70,7 @@ export const AUDIT_ACTIONS = [
   'brand.logo_removed',
   'brand.background_changed',
   'brand.background_removed',
+  'brand.theme_changed',
   'mcp.settings_updated',
   'context_policy.updated',
   'organisation.setup_completed',

@@ -169,7 +169,7 @@ describe('a course made of modules', () => {
     expect(heading()).toBe('Sales onboarding');
     expect(screen.getByText('About selling.')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
-    expect(screen.queryByText('In this course')).toBeNull();
+    expect(screen.queryByText('Course progress')).toBeNull();
   });
 
   it('says why when its modules cannot be read', async () => {

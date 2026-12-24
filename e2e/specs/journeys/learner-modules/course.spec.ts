@@ -18,11 +18,11 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     const token = await signInAs('modules-learner');
     await learner.open();
-    await expect(learner.row('Sales onboarding')).toContainText('6 items');
-    await learner.link('Continue Sales onboarding').click();
+    await expect(learner.row('Sales onboarding')).toContainText('1 of 6 lessons');
+    await learner.courseLink('Sales onboarding').click();
 
     await expect(learner.heading('Sales onboarding')).toBeVisible();
-    await expect(learner.details).toContainText('1 of 6 done');
+    await expect(learner.details).toContainText('1 of 6 lessons done');
     await expectNoA11yViolations(page);
     await learner.details.getByRole('link', { name: 'Continue' }).click();
 
@@ -127,7 +127,10 @@ test.describe('a course made of modules', () => {
     await expectTouchTarget(learner.inOutline('Welcome'), 'an item');
     await expectTouchTarget(learner.link('Sales onboarding'), 'the way back');
     await learner.openCourse(ONBOARDING);
-    await expectTouchTarget(learner.link('Open Our pricing page'), 'Open');
+    await expectTouchTarget(
+      learner.lineOf(page.getByRole('link', { name: 'Open Our pricing page' })),
+      'Open',
+    );
   });
 
   test('someone who had finished before an item was added stays finished', async ({
@@ -139,7 +142,7 @@ test.describe('a course made of modules', () => {
     await signInAs('modules-learner');
     await learner.openCourse(MODULE_COURSES.grown);
     await expect(learner.details).toContainText('Completed 8 Dec 2026');
-    await expect(learner.details).toContainText('1 item was added since then.');
+    await expect(learner.details).toContainText('1 lesson was added since then.');
     await expectNoA11yViolations(page);
     await learner.link('Start New rules for photos').click();
     await expect(learner.main).toContainText('your course stays completed');
@@ -184,7 +187,7 @@ test.describe('a course made of modules, when something goes wrong', () => {
     await expect(learner.message('This item is not in the course')).toBeVisible();
     expect(await learner.focusIsOn('This item is not in the course')).toBe(true);
     await learner.link('Back to Sales onboarding').click();
-    await expect(learner.details).toContainText('1 of 5 done');
+    await expect(learner.details).toContainText('1 of 5 lessons done');
   });
 
   test('modules that do not load can be tried again', async ({ page, request, signInAs }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BrandLook, PICTURE_MAX_BYTES, PictureBody } from '../brand.js';
+import { Brand, BrandLook, LearnerThemeChoice, PICTURE_MAX_BYTES, PictureBody } from '../brand.js';
 
 const body = (over: object = {}) => ({ contentType: 'image/webp', data: 'UklGRg==', ...over });
 const accepts = (value: unknown) => PictureBody.safeParse(value).success;
@@ -43,5 +43,21 @@ describe('the look an admin chooses', () => {
   it('is two colors and nothing else', () => {
     expect(BrandLook.safeParse({ mainColor: look.mainColor }).success).toBe(false);
     expect(BrandLook.safeParse({ ...look, theme: 'neon' }).success).toBe(false);
+  });
+});
+
+describe('the learner theme', () => {
+  const brand = { look: null, logo: null, background: null };
+
+  it('is one that is known, or none', () => {
+    const chosen = (theme: unknown) => LearnerThemeChoice.safeParse({ theme }).success;
+    expect(['paper', 'studio', null].map(chosen)).toEqual([true, true, true]);
+    expect(['neon', '', undefined].map(chosen)).toEqual([false, false, false]);
+  });
+
+  it('counts as none when it is not known, and the rest of the brand still reads', () => {
+    expect(Brand.parse({ ...brand, theme: 'studio' }).theme).toBe('studio');
+    expect(Brand.parse({ ...brand, theme: 'gone' })).toEqual({ ...brand, theme: null });
+    expect(Brand.parse(brand).theme).toBeNull();
   });
 });

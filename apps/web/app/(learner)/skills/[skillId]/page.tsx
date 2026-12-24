@@ -1,7 +1,7 @@
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../../_auth/session';
 import { learnerFailure, learnerPage, learnerTitle } from '../../_guard/learner-page';
 import { loadUpskill } from '../../_learning/load';
-import { currentTheme } from '../../_themes';
+import { currentTheme } from '../../_themes/current';
 import { LearnerMessage } from '../../_ui/LearnerMessage';
 
 interface Props {
@@ -18,7 +18,7 @@ export default learnerPage<Props>(async (_context, { params }) => {
   if (!result.ok) {
     return learnerFailure(result.failure);
   }
-  const { Upskill } = currentTheme();
+  const { Upskill } = await currentTheme();
   return result.data ? (
     <Upskill upskill={result.data} />
   ) : (

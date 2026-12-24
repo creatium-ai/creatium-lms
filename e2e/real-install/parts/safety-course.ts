@@ -112,7 +112,7 @@ export class SafetyLearner {
 
   async startsWithScorm(): Promise<void> {
     await openFromMyCourses(this.page, SAFETY);
-    await expect(this.learner.details).toContainText('0 of 4 done');
+    await expect(this.learner.details).toContainText('4 lessons');
     await this.show('overview');
     const title = PACKAGES.scorm;
     const link = this.learner.link(new RegExp(`^(Start|Open) ${title}`));
@@ -158,12 +158,10 @@ export class SafetyLearner {
     await this.show('one-to-go');
   }
 
-  /** The card of the active course stays above both lists, so only the list counts. */
   private async inFinished(): Promise<Locator> {
-    const list = this.learner.main.getByRole('region', { name: 'Assigned to you' });
     await this.learner.showFinished();
-    await expect(list.locator('button[aria-pressed=true]')).toHaveText('Finished');
-    return list.locator('[data-course]').filter({ hasText: SAFETY });
+    await expect(this.learner.main.locator('button[aria-pressed=true]')).toHaveText('Done');
+    return this.learner.row(SAFETY);
   }
 
   async isNotDoneYet(): Promise<void> {
@@ -175,7 +173,7 @@ export class SafetyLearner {
 
   async watchesTheVideo(): Promise<void> {
     await openFromMyCourses(this.page, SAFETY);
-    await expect(this.learner.details).toContainText('3 of 4 done');
+    await expect(this.learner.details).toContainText('3 of 4 lessons done');
     await this.learner.details.getByRole('link', { name: 'Continue' }).click();
     await expect(this.learner.heading(VIDEO)).toBeVisible();
     await upToDateAfter(this.page, () => this.learner.button('Start the video').click());
@@ -194,7 +192,7 @@ export class SafetyLearner {
     const finished = await this.inFinished();
     await expect(courseOn(this.page, SAFETY)).toHaveCount(1);
     await finished.getByRole('link').first().click();
-    await expect(this.learner.details).toContainText('4 of 4 done');
+    await expect(this.learner.details).toContainText('4 of 4 lessons done');
     await expect(this.learner.details).toContainText('Completed');
     await this.show('course-done');
   }

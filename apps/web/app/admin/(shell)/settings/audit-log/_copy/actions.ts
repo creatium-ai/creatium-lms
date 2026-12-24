@@ -69,6 +69,7 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'brand.logo_removed': 'Removed the logo',
   'brand.background_changed': 'Changed the background picture',
   'brand.background_removed': 'Removed the background picture',
+  'brand.theme_changed': 'Changed the learner theme',
   'connector.connected': 'Connected a company system',
   'connector.disconnected': 'Disconnected a company system',
   'connector.own_connected': 'Connected their own account',

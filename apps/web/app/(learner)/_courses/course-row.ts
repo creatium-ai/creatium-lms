@@ -5,10 +5,11 @@ export type CourseState = MyCourse['state'];
 
 export interface CourseRow {
   key: string;
+  courseId: string;
   title: string;
   /** Null once the course is taken offline: it is listed because it was completed. */
   href: string | null;
-  /** Null for a course completed before it had content. */
+  /** What it is, or how many lessons it has. Null for a course completed before it had content. */
   kind: string | null;
   duration: string | null;
   state: CourseState;
@@ -60,9 +61,11 @@ export function percentOf(progress: number): number {
   return Math.min(FULL, Math.max(0, Math.floor(progress * FULL)));
 }
 
-function kindOf({ course, itemCounts }: MyCourse): string | null {
+function kindOf({ course, itemCounts, state }: MyCourse): string | null {
   if (itemCounts !== undefined) {
-    return itemCounts.total === 1 ? '1 item' : `${itemCounts.total} items`;
+    const { completed, total } = itemCounts;
+    const lessons = total === 1 ? '1 lesson' : `${total} lessons`;
+    return state === 'in_progress' ? `${completed} of ${lessons}` : lessons;
   }
   return course.kind === null ? null : KIND_LABEL[course.kind];
 }
@@ -82,6 +85,7 @@ function stateOf(item: MyCourse): Pick<CourseRow, 'state' | 'percent' | 'complet
 export function toCourseRow(item: MyCourse): CourseRow {
   return {
     key: item.enrolmentId,
+    courseId: item.course.id,
     title: item.course.title,
     href: item.available ? coursePath(item.course.id) : null,
     kind: kindOf(item),

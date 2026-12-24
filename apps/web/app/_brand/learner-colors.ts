@@ -1,25 +1,36 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
-import { toHex, toHsl, wordsOn } from './color';
+import { readable, toHex, toHsl, wordsOn } from './color';
 import { paletteOf, sameLook, STANDARD_LOOK } from './palette';
 
-const channels = (hex: string): string =>
-  [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(' ');
+/** What a filled shape needs to be seen on teal, such as the button on the current module. */
+const SHAPE_ON_TEAL = 3;
+/** A progress bar is seen on paper from here on. The design's own gold has as much. */
+const SHAPE_ON_PAPER = 1.55;
 
 /**
- * What a look changes on the learner screens, as CSS variables. They stay dark glass over the
- * picture: the accent fills the buttons, where it shows best, and the main color tints the glass.
- * The standard look sets nothing, so a learner theme keeps its own.
+ * What a look changes on the learner screens, as CSS variables: the main color takes the place of
+ * teal, the accent that of gold. A color too pale or too dark for its place is moved only as far as
+ * it must. The standard look sets nothing, so a learner theme keeps its own.
  */
 export function learnerStyle(look: BrandLook | null): CSSProperties & Record<string, string> {
   if (look === null || sameLook(look, STANDARD_LOOK)) {
     return {};
   }
-  const { h, s } = toHsl(paletteOf(look).rail);
+  const { rail, accent, page } = paletteOf(look);
+  const { h, s, l } = toHsl(rail);
+  const tealMid = toHex({ h, s, l: Math.min(l + 0.06, 0.4) });
+  const gold = readable(readable(look.accentColor, tealMid, SHAPE_ON_TEAL), page, SHAPE_ON_PAPER);
+  const hue = toHsl(look.accentColor);
   return {
-    '--solid': look.accentColor,
-    '--on-solid': wordsOn(look.accentColor),
-    // As dark as the glass of the standard look, so white words read as well on it.
-    '--tint': channels(toHex({ h, s: Math.min(s, 0.6), l: 0.07 })),
+    '--teal': rail,
+    '--teal-mid': tealMid,
+    '--on-teal': '#FFFFFF',
+    '--gold': gold,
+    '--gold-soft': gold,
+    '--on-gold': wordsOn(gold),
+    '--number': accent,
+    '--paper': page,
+    '--cream': toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 }),
   };
 }
