@@ -1,8 +1,25 @@
-/* Pieces that every Studio screen shares. Phone first. `:where` lets a screen change any of them. */
+/* Pieces that every Room screen shares. Phone first. `:where` lets a screen change any of them. */
+
+/* The one sheet of dark glass that holds a whole page. What is inside has no box of its own: thin
+   lines and space set it apart. The glass is a layer, because a blur on the sheet itself would
+   hold the buttons that stay at the bottom of a phone inside it. */
 :where(.pane) {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   gap: 16px;
+  padding: 16px;
+}
+
+:where(.pane)::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: var(--panel);
+  backdrop-filter: blur(50px);
+  border-radius: var(--corner);
 }
 
 :where(.title) {
@@ -100,24 +117,24 @@
   display: grid;
   /* Not wider than the screen, however long a word in a name is. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
 }
 
 .row {
   display: flex;
   gap: 10px;
   align-items: center;
-  min-height: 56px;
-  padding: 10px;
-  background: var(--row);
-  backdrop-filter: blur(50px);
-  border-radius: var(--corner);
+  min-height: 60px;
+  padding: 10px 0;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
 }
 
 .text {
   flex: 1;
   min-width: 0;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .text b {
@@ -144,16 +161,13 @@
   height: 28px;
   font-size: 13px;
   font-weight: 400;
-  background: rgb(0 0 0 / 50%);
+  background: rgb(255 255 255 / 12%);
   border-radius: 50%;
 }
 
 .empty {
-  padding: 16px 14px;
+  padding: 8px 0;
   color: var(--ink-soft);
-  background: var(--row);
-  backdrop-filter: blur(50px);
-  border-radius: var(--corner);
 }
 
 @media (width >= 700px) {
@@ -176,9 +190,6 @@
     gap: 28px;
     width: min(100%, 1125px);
     padding: var(--pad);
-    background: var(--sheet);
-    backdrop-filter: blur(85.6px);
-    border-radius: 16px;
   }
 
   :where(.title) {
@@ -217,15 +228,9 @@
     text-shadow: none;
   }
 
-  .rows {
-    gap: 12px;
-  }
-
   .row {
     gap: 16px;
     min-height: 66px;
-    padding: 10px 16px;
-    border-radius: var(--corner-small);
   }
 
   .text b {
@@ -238,9 +243,5 @@
     margin-top: 0;
     font-size: 14px;
     line-height: 20px;
-  }
-
-  .empty {
-    padding: 24px;
   }
 }

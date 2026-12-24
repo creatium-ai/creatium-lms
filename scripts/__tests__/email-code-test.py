@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -137,6 +138,8 @@ def the_provider_advertises_passes():
     query = urlencode(authorization(SignIn()))
     with urlopen(OIDC + "/auth?" + query, timeout=30) as response:
         assert response.headers.get("X-LMS-Sign-In-Pass") == "1", "missing sign-in pass header"
+        by_code = response.headers.get("X-LMS-Code-Sign-In")
+        assert by_code == ("1" if EMAIL_CODE else None), "wrong word on accounts without a password"
         page = Form(response)
     if EMAIL_CODE:
         assert 'id="lms-email-code"' in page.text, "expected the email page"
@@ -273,6 +276,32 @@ def the_password_still_works():
     require_signed_in(attempt, browser.submit(username=email, password=password))
 
 
+def a_code_can_replace_the_password():
+    """the password page offers a code, also after a wrong password, and sends it when asked"""
+    email, password, _ = person("instead")
+    browser, attempt = ask()
+    browser.submit(usePassword="1")
+    assert "lms-use-code" in browser.page.text, "the password page does not offer a code"
+    browser.submit(username=email, password=password + "x")
+    assert "lms-use-code" in browser.page.text, "a wrong password took the offer away"
+    browser.submit(useCode="1")
+    assert "email" in browser.page.inputs, "expected the email page"
+    require_no_mail(email)
+    browser.submit(email=email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
+def the_code_page_comes_back():
+    """going to the password and back keeps the code that was sent, and sends no other"""
+    email, _, _ = person("back")
+    browser, attempt = ask(email)
+    code = code_for(email)
+    browser.submit(usePassword="1")
+    browser.submit(useCode="1")
+    require_signed_in(attempt, browser.submit(code=code))
+    assert len(mails_to(email)) == 1, "going back sent another mail"
+
+
 def remove_password(user):
     (credential,) = admin(f"/lms/users/{user}/credentials")
     admin(f"/lms/users/{user}/credentials/{credential['id']}", method="DELETE")
@@ -294,6 +323,91 @@ def a_pass_needs_a_local_account():
     email, _, user = person("linked")
     link_google(email, user)
     require_fallback(email, sign_in_pass(user))
+
+
+def mark(user):
+    admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-signs-in-by-code")])
+
+
+def without_password(name):
+    email, _, user = person(name)
+    remove_password(user)
+    mark(user)
+    return email, user
+
+
+def claims_of(token):
+    payload = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+
+
+def a_marked_account_needs_no_password():
+    """an account the LMS marked signs in with a pass and with a code, also after a closed tab"""
+    email, user = without_password("marked")
+    browser, attempt = post_pass(email, sign_in_pass(user))
+    otp.check_token(require_signed_in(attempt, browser.page), user, otp=False)
+    # A new browser with nothing kept, as after a closed tab.
+    browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
+def the_mark_is_not_enough_on_its_own():
+    """a marked account that is linked, closed or marked only through a group gets no code"""
+    linked, user = without_password("marked-linked")
+    link_google(linked, user)
+    require_fallback(linked, sign_in_pass(user))
+    closed, user = without_password("marked-closed")
+    admin(f"/lms/users/{user}", {"enabled": False}, "PUT")
+    member, _, user = person("marked-by-group")
+    remove_password(user)
+    name = f"marked-{secrets.token_hex(3)}"
+    admin("/lms/groups", {"name": name})
+    (group,) = admin(f"/lms/groups?search={name}")
+    role = [admin("/lms/roles/lms-signs-in-by-code")]
+    admin(f"/lms/groups/{group['id']}/role-mappings/realm", role)
+    admin(f"/lms/users/{user}/groups/{group['id']}", {}, "PUT")
+    ask(closed)
+    ask(member)
+    for email in (linked, closed, member):
+        require_no_mail(email)
+
+
+def someone_known_proves_it_again():
+    """a fresh sign-in mails a code to that person only, and the token carries the new time"""
+    email, user = without_password("fresh")
+    other, _, _ = person("typed")
+    browser, attempt = ask(email)
+    first = claims_of(require_signed_in(attempt, browser.submit(code=code_for(email))))
+    time.sleep(2)
+    again = SignIn(browser)
+    again.start(prompt="login")
+    assert 'id="lms-code-form"' in browser.page.text, "expected the emailed code page"
+    assert "lms-change-email" not in browser.page.text, "a known person could change the address"
+    browser.submit(email=other)
+    require_no_mail(other)
+    code = code_for(email, len(mails_to(email)))
+    claims = claims_of(require_signed_in(again, browser.submit(code=code)))
+    assert claims["sub"] == user and claims["auth_time"] > first["auth_time"]
+
+
+def two_step_can_be_turned_on():
+    """someone without the admin role turns on an authenticator, and a code then asks for it"""
+    email, user = without_password("two-step")
+    browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+    setup = SignIn(browser)
+    setup.start(prompt="login", kc_action="CONFIGURE_TOTP")
+    assert 'id="lms-code-form"' in browser.page.text, "the set-up did not ask to sign in again"
+    browser.submit(code=code_for(email, 2))
+    secret, at = browser.page.fields["totpSecret"], time.time()
+    used = totp(secret, at)
+    require_signed_in(setup, browser.submit(totp=used, userLabel="CI"))
+    challenge, _ = post_pass(email, sign_in_pass(user))
+    otp.require_challenge(challenge.page)
+    browser, attempt = ask(email)
+    browser.submit(code=code_for(email, 3))
+    otp.require_challenge(browser.page)
+    require_signed_in(attempt, browser.submit(otp=otp.fresh_code(secret, at, used)))
 
 
 def closed_accounts_get_no_code():
@@ -350,6 +464,7 @@ def an_admin_needs_the_second_step():
     browser.submit(usePassword="1")
     page = browser.submit(username=email, password=password)
     assert "totp" in page.inputs, "expected the page that sets up a second step"
+    assert "lms-use-code" not in page.text, "the second step offers a code instead"
     secret, at = page.fields["totpSecret"], time.time()
     used = totp(secret, at)
     require_signed_in(attempt, attempt.session.submit(totp=used, userLabel="CI"))
@@ -387,6 +502,7 @@ def no_mail_server_no_code():
     email, password, _ = person("no-mail")
     realm(smtpServer={})
     try:
+        assert "lms-use-code" not in ask()[0].page.text, "a code is offered without a mail server"
         attempt, page = enter_password(email, password)
         require_signed_in(attempt, page)
     finally:
@@ -420,12 +536,18 @@ run(
         wrong_codes_lock_the_account,
         nobody_learns_who_has_an_account,
         the_password_still_works,
+        a_code_can_replace_the_password,
+        the_code_page_comes_back,
         closed_accounts_get_no_code,
+        a_marked_account_needs_no_password,
+        the_mark_is_not_enough_on_its_own,
+        someone_known_proves_it_again,
         an_admin_without_a_second_step_gets_no_code,
         someone_made_admin_in_the_meantime,
         keycloaks_own_administrators_use_their_password,
         no_mail_server_no_code,
         # This waits for a fresh OTP. Finish the admin API calls before its token expires.
         an_admin_needs_the_second_step,
+        two_step_can_be_turned_on,
     ],
 )

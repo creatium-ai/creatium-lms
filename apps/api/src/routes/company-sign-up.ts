@@ -1,4 +1,6 @@
 import {
+  CheckCompanySignUpBody,
+  CheckCompanySignUpResponse,
   CompanyAddressSuggestion,
   CompanySignUpBody,
   CompanySignUpResponse,
@@ -7,7 +9,7 @@ import {
   ConfirmCompanySignUpResponse,
 } from '@open-lms/contracts';
 import { nextCompanySlug, type Database } from '@open-lms/db';
-import { confirm, sendCode, signUpSetup, type SignUp } from '../company-sign-up/service.js';
+import { check, confirm, sendCode, signUpSetup, type SignUp } from '../company-sign-up/service.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { type InviteSetup } from '../invites/setup.js';
@@ -23,6 +25,17 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
     body: CompanySignUpBody,
     response: CompanySignUpResponse,
     handler: (request) => sendCode(db(), setup, request),
+  });
+  api.route({
+    ...post,
+    path: path + '/check',
+    errors: ['too_many_requests'],
+    body: CheckCompanySignUpBody,
+    response: CheckCompanySignUpResponse,
+    handler: ({ clientAddress, body }) => {
+      setup.limits.confirm(clientAddress);
+      return check(db(), setup, body);
+    },
   });
   api.route({
     ...post,
@@ -52,7 +65,10 @@ export function registerCompanySignUpRoutes(
     ...read,
     path,
     response: CompanySignUpStatus,
-    handler: () => ({ enabled: true as const }),
+    handler: async () => ({
+      enabled: true as const,
+      passwordRequired: await setup.password.isRequired(),
+    }),
   });
   api.route({
     ...read,

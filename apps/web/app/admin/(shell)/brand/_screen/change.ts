@@ -1,11 +1,18 @@
 import 'server-only';
-import { BRAND_PICTURES, BrandLook, PictureBody, type Brand } from '@open-lms/contracts';
+import {
+  BRAND_PICTURES,
+  BrandLook,
+  LearnerThemeChoice,
+  PictureBody,
+  type Brand,
+} from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
 import {
   removePicture,
   saveLook,
   savePicture,
+  saveTheme,
   viewOf,
   type BrandView,
   type PictureKind,
@@ -66,6 +73,11 @@ const isKind = (kind: unknown): kind is PictureKind =>
 export async function changeLook(input: unknown): Promise<BrandResult> {
   const look = BrandLook.safeParse(input);
   return look.success ? outcomeOf(await saveLook(look.data)) : INVALID;
+}
+
+export async function changeTheme(theme: unknown): Promise<BrandResult> {
+  const choice = LearnerThemeChoice.safeParse({ theme });
+  return choice.success ? outcomeOf(await saveTheme(choice.data)) : INVALID;
 }
 
 /** Sets a picture; null goes back to having none. */

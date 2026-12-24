@@ -1,6 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import {
+  CheckCompanySignUpBody,
   CompanyAddressSuggestion,
   CompanySignUpBody,
   ConfirmCompanySignUpBody,
@@ -9,11 +10,13 @@ import { failure, type Answer } from './answers.ts';
 import { readJson } from './people.ts';
 
 const START = '/company-sign-up';
-const pending = new Set<string>();
+const CODE = '015237';
+/** Each pending id, with its code or the proof that took the code's place. */
+const pending = new Map<string, string>();
 const nextSlug = (slug: string) => (slug === 'river-mill' ? 'river-mill-2' : slug);
 
 export const isSignUpPath = (path: string) =>
-  [START, START + '/address', START + '/confirm'].includes(path);
+  [START, START + '/address', START + '/check', START + '/confirm'].includes(path);
 
 function begin(body: unknown): Answer {
   const read = CompanySignUpBody.safeParse(body);
@@ -25,8 +28,29 @@ function begin(body: unknown): Answer {
     return failure('conflict', [{ path: 'body.slug', message: nextSlug(slug) }]);
   }
   const id = randomUUID();
-  pending.add(id);
+  pending.set(id, CODE);
   return { status: 200, body: { id } };
+}
+
+const wrongCode = () => failure('validation_failed', [{ path: 'body.code', message: 'invalid' }]);
+
+function check(body: unknown): Answer {
+  const read = CheckCompanySignUpBody.safeParse(body);
+  if (!read.success || pending.get(read.data.id) !== read.data.code) {
+    return wrongCode();
+  }
+  const proof = randomBytes(32).toString('base64url');
+  pending.set(read.data.id, proof);
+  return { status: 200, body: { proof } };
+}
+
+function confirm(body: unknown): Answer {
+  const read = ConfirmCompanySignUpBody.safeParse(body);
+  if (!read.success || pending.get(read.data.id) !== (read.data.proof ?? read.data.code)) {
+    return wrongCode();
+  }
+  pending.delete(read.data.id);
+  return { status: 200, body: { ok: true } };
 }
 
 /** Only the pending ids are kept. The code stands in for one read from a mailbox. */
@@ -38,15 +62,11 @@ export async function answerSignUp(req: IncomingMessage, url: URL): Promise<Answ
       : failure('validation_failed');
   }
   if (req.method === 'GET') {
-    return { status: 200, body: { enabled: true } };
+    return { status: 200, body: { enabled: true, passwordRequired: false } };
   }
   const body = await readJson(req).catch(() => null);
   if (url.pathname === START) {
     return begin(body);
   }
-  const read = ConfirmCompanySignUpBody.safeParse(body);
-  if (!read.success || read.data.code !== '015237' || !pending.delete(read.data.id)) {
-    return failure('validation_failed', [{ path: 'body.code', message: 'invalid' }]);
-  }
-  return { status: 200, body: { ok: true } };
+  return url.pathname === START + '/check' ? check(body) : confirm(body);
 }

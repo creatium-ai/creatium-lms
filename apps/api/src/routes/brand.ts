@@ -4,6 +4,7 @@ import {
   BRAND_PICTURES,
   BrandLook,
   BrandPicture,
+  LearnerThemeChoice,
   type BrandPictureKind,
   type Permission,
 } from '@open-lms/contracts';
@@ -13,6 +14,7 @@ import {
   removeBrandPicture,
   saveBrandLook,
   saveBrandPicture,
+  saveLearnerTheme,
   type Database,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
@@ -82,8 +84,25 @@ function registerPictureRoutes(api: Api, db: () => Database, kind: BrandPictureK
   });
 }
 
+function registerThemeRoute(api: Api, db: () => Database): void {
+  /** Picks the one theme that every learner of the caller's organization sees. */
+  api.route({
+    method: 'put',
+    path: '/admin/brand/theme',
+    access: CHANGE,
+    body: LearnerThemeChoice,
+    response: Brand,
+    handler: async ({ principal, requestId, body, log }) => {
+      await saveLearnerTheme(db(), actorOf(principal, requestId), body.theme);
+      log({ level: 'info', msg: 'learner theme saved' });
+      return findBrand(db(), principal.organisationId);
+    },
+  });
+}
+
 export function registerBrandRoutes(api: Api, db: () => Database): void {
   registerReadRoutes(api, db);
+  registerThemeRoute(api, db);
   BRAND_PICTURE_KINDS.forEach((kind) => registerPictureRoutes(api, db, kind));
 
   /** Sets the theme, colors and font. */

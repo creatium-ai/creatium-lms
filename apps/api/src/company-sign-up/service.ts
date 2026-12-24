@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { type CompanySignUpBody, type ConfirmCompanySignUpBody } from '@open-lms/contracts';
 import {
+  type CheckCompanySignUpBody,
+  type CompanySignUpBody,
+  type ConfirmCompanySignUpBody,
+} from '@open-lms/contracts';
+import {
+  checkCompanySignUp,
   closedCompanyEmail,
   companyEmailKnown,
   confirmCompanySignUp,
@@ -16,15 +21,17 @@ import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
-import { codeHash, matchesCode, newCode } from './code.js';
+import { codeHash, matchesCode, newCode, newProof } from './code.js';
 import { nameFrom } from './name.js';
 import { MINUTE_MS, signUpLimits, type SignUpLimits } from './limits.js';
+import { passwordRule, type PasswordRule } from './password-rule.js';
 
 export interface SignUp {
   webOrigin: string;
   accounts: AdminAccounts;
   mailer: Mailer;
   limits: SignUpLimits;
+  password: PasswordRule;
 }
 
 function adminAccounts(accounts: SignInAccounts): accounts is AdminAccounts {
@@ -46,7 +53,7 @@ export function signUpSetup(setup: InviteSetup, log: Log): SignUp | undefined {
   }
   try {
     const limits = signUpLimits(process.env);
-    return { webOrigin, accounts, mailer, limits };
+    return { webOrigin, accounts, mailer, limits, password: passwordRule(accounts, webOrigin) };
   } catch (error) {
     log({ level: 'warn', msg: `COMPANY_SIGN_UP is off. ${(error as Error).message}` });
     return undefined;
@@ -106,10 +113,42 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
   return { id };
 }
 
-export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanySignUpBody) {
-  const { id, code, password } = body;
-  const { maxCompanies, maxTries } = setup.limits;
+/** A right code is swapped for the proof at once, so it works only once and cannot be tried again. */
+export async function check(db: Database, setup: SignUp, { id, code }: CheckCompanySignUpBody) {
+  const { maxTries, minutes } = setup.limits;
+  const proof = newProof();
   const digest = await codeHash(id, code);
+  const swapped = await checkCompanySignUp(
+    db,
+    { id, maxTries, lifetimeMs: minutes * MINUTE_MS, codeHash: await codeHash(id, proof) },
+    (hash) => matchesCode(hash, digest),
+  );
+  if (!swapped) {
+    throw invalidCode();
+  }
+  return { proof };
+}
+
+/** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
+const secretOf = ({ code, proof }: ConfirmCompanySignUpBody): string => proof ?? code ?? '';
+
+function confirmed(issuePass: IssueSignInPass | undefined) {
+  try {
+    const signInPass = issuePass?.();
+    return { ok: true, ...(signInPass ? { signInPass } : {}) } as const;
+  } catch {
+    // The account is ready. The person can still sign in with their password or a code.
+    return { ok: true } as const;
+  }
+}
+
+export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanySignUpBody) {
+  const { id, password } = body;
+  if (password === undefined) {
+    await setup.password.mayBeSkipped();
+  }
+  const { maxCompanies, maxTries } = setup.limits;
+  const digest = await codeHash(id, secretOf(body));
   let issuePass: IssueSignInPass | undefined;
   const result = await confirmCompanySignUp(
     db,
@@ -139,11 +178,5 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
     throw taken(await nextCompanySlug(db, result.taken));
   }
   // Start the short lifetime only after the company and admin have committed.
-  try {
-    const signInPass = issuePass?.();
-    return { ok: true, ...(signInPass ? { signInPass } : {}) } as const;
-  } catch {
-    // The account is ready. The person can still sign in with the password they just chose.
-    return { ok: true } as const;
-  }
+  return confirmed(issuePass);
 }

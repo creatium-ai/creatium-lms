@@ -11,7 +11,7 @@ import { useFinish } from './LinkPlayer';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
-import { CoverBox, NewTabLink } from './Video.styles';
+import { NewTabLink } from './Video.styles';
 
 const START: Readonly<Record<LinkActivity | 'page', string>> = {
   video: 'Start the video',
@@ -39,11 +39,9 @@ const ruleLine = ({ state, course }: Playable): string | undefined =>
 
 function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Element {
   const line = ruleLine(course);
-  const isVideo = course.course.activity === 'video';
-  const Box = isVideo ? CoverBox : Actions;
   return (
     <Panel>
-      <Box>
+      <Actions>
         <Button
           size="lg"
           startIcon={<PlayIcon />}
@@ -52,7 +50,7 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
         >
           {startLabel(course)}
         </Button>
-      </Box>
+      </Actions>
       {line ? (
         <Lines>
           <p>{line}</p>

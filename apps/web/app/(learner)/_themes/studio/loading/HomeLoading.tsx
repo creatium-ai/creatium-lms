@@ -3,7 +3,7 @@ import { CardSheet } from '../CardSheet';
 import sheet from '../card-pages.module.css';
 import styles from '../home.module.css';
 import { HomeFrame } from '../HomeFrame';
-import { Line, Shape } from './pieces';
+import { Line, Shape } from '../parts';
 
 /** How many there will be is not known. Eight are one full page in most windows. */
 const CARDS = 8;

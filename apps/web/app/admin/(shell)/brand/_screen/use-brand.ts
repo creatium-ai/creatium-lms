@@ -1,10 +1,16 @@
 'use client';
 
-import { BRAND_PICTURE_KINDS, type BrandLook, type PictureBody } from '@open-lms/contracts';
+import {
+  BRAND_PICTURE_KINDS,
+  type BrandLook,
+  type LearnerThemeId,
+  type PictureBody,
+} from '@open-lms/contracts';
 import { useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
-import { changeLookAction, changePictureAction } from './actions';
+import { lookOf } from '../../../_brand/pick-color';
+import { changeLookAction, changePictureAction, changeThemeAction } from './actions';
 import type { BrandResult } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
@@ -15,12 +21,15 @@ type Picked = Partial<Record<PictureKind, PictureBody | null>>;
 
 export interface BrandDraft {
   look: BrandLook;
+  theme: LearnerThemeId;
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
   changed: boolean;
   busy: boolean;
   message: Message;
-  setLook: (change: Partial<BrandLook>) => void;
+  /** Going back to the color in use brings back the accent in use with it. */
+  setColor: (mainColor: string) => void;
+  setTheme: (theme: LearnerThemeId) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
   remove: (kind: PictureKind) => void;
   /** True once nothing is left to save. */
@@ -45,19 +54,36 @@ const picturesOf = (picked: Picked, saved: BrandView): BrandDraft['pictures'] =>
 });
 
 interface Part {
-  /** The picture it is about, or the colors. */
-  of: PictureKind | 'look';
+  /** The picture it is about, the colors, or the theme. */
+  of: PictureKind | 'look' | 'theme';
   send: () => Promise<BrandResult>;
 }
 
+type Choice = Pick<BrandDraft, 'look' | 'theme'>;
+
+const choiceOf = ({ look, theme }: BrandView, fallback: LearnerThemeId): Choice => ({
+  look: look ?? STANDARD_LOOK,
+  theme: theme ?? fallback,
+});
+
+const lookFor = (mainColor: string, { look }: BrandView): BrandLook =>
+  look?.mainColor === mainColor ? look : lookOf(mainColor);
+
 /** Only what changed is sent, one part at a time. */
-function partsOf(look: BrandLook, picked: Picked, saved: BrandView): Part[] {
+function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
+  const { look, theme } = choice;
   const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
     const body = picked[kind];
     return body === undefined ? [] : [{ of: kind, send: () => changePictureAction(kind, body) }];
   });
-  const same = sameLook(look, saved.look ?? STANDARD_LOOK);
-  return same ? pictures : [{ of: 'look', send: () => changeLookAction(look) }, ...pictures];
+  const parts: Part[] = [];
+  if (theme !== inUse.theme) {
+    parts.push({ of: 'theme', send: () => changeThemeAction(theme) });
+  }
+  if (!sameLook(look, inUse.look)) {
+    parts.push({ of: 'look', send: () => changeLookAction(look) });
+  }
+  return [...parts, ...pictures];
 }
 
 type OnSaved = (part: Part['of'], brand: BrandView) => void;
@@ -98,20 +124,27 @@ function usePublish(parts: readonly Part[], onSaved: OnSaved) {
   return { busy, message, setMessage, publish };
 }
 
-/** The brand in use, what was changed here and not published, and what came of publishing. */
-export function useBrand(current: BrandView): BrandDraft {
+/**
+ * The brand in use, what was changed here and not published, and what came of publishing.
+ * `fallback` is the theme learners see while none was picked.
+ */
+export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
   const [saved, setSaved] = useState(current);
-  const [look, setLook] = useState(current.look ?? STANDARD_LOOK);
+  const [choice, setChoice] = useState(choiceOf(current, fallback));
   const [picked, setPicked] = useState<Picked>({});
   const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
     setPicked((now) => ({ ...now, [kind]: body }));
-  const parts = partsOf(look, picked, saved);
+  const parts = partsOf(choice, choiceOf(saved, fallback), picked);
   const { setMessage, ...sending } = usePublish(parts, (part, brand) => {
     setSaved(brand);
-    if (part !== 'look') {
+    if (part !== 'look' && part !== 'theme') {
       put(part, undefined);
     }
   });
+  const edit = (change: Partial<Choice>) => {
+    setMessage(null);
+    setChoice((now) => ({ ...now, ...change }));
+  };
   const pick = async (kind: PictureKind, file: File) => {
     const body = await shrinkFor(kind, file);
     setMessage(body ? null : { tone: 'failed', text: COPY.unreadable });
@@ -121,18 +154,16 @@ export function useBrand(current: BrandView): BrandDraft {
   };
   return {
     ...sending,
-    look,
+    ...choice,
     pictures: picturesOf(picked, saved),
     changed: parts.length > 0,
-    setLook: (change) => {
-      setMessage(null);
-      setLook((now) => ({ ...now, ...change }));
-    },
+    setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
+    setTheme: (theme) => edit({ theme }),
     pick,
     // With none in use, taking back the one just chosen changes nothing.
     remove: (kind) => put(kind, saved[kind] === null ? undefined : null),
     reset: () => {
-      setLook(saved.look ?? STANDARD_LOOK);
+      setChoice(choiceOf(saved, fallback));
       setPicked({});
       setMessage(null);
     },

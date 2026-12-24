@@ -1,0 +1,450 @@
+/* My courses. On a phone each course is a line; from a tablet up it is a card with its picture. */
+.courses {
+  position: relative;
+  gap: 18px;
+}
+
+.listed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.listed:focus,
+.card:focus {
+  outline: none;
+}
+
+.filters {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  padding: 4px;
+  background: rgb(16 69 75 / 6%);
+  border-radius: 99px;
+}
+
+.tabs button,
+.tabs [data-tab] {
+  position: relative;
+  flex: auto;
+  min-height: 38px;
+  padding: 0 6px;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  border-radius: 99px;
+}
+
+.tabs [data-tab] {
+  display: grid;
+  place-items: center;
+}
+
+/* 44px tall to press. */
+.tabs button::after {
+  position: absolute;
+  inset: -4px 0;
+  content: '';
+}
+
+.tabs [aria-pressed='true'] {
+  font-weight: 500;
+  color: var(--teal);
+  background: var(--glass-solid);
+}
+
+/* A round button beside the title, until it is used: then a field over the title. */
+.find {
+  position: absolute;
+  top: -7px;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
+  color: transparent;
+  cursor: pointer;
+  appearance: none;
+  background: var(--glass-solid)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23565f5e' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6'/%3E%3Cpath d='m15.5 15.5 4 4'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  border: 1px solid var(--glass-edge);
+  border-radius: 99px;
+}
+
+.find::placeholder {
+  color: transparent;
+  opacity: 1;
+}
+
+.find:focus,
+input.find:not(:placeholder-shown) {
+  width: 100%;
+  padding: 0 16px 0 46px;
+  color: var(--ink);
+  cursor: text;
+  background-position: 16px center;
+}
+
+.find:focus::placeholder {
+  color: var(--ink-soft);
+}
+
+/* The browser draws its "clear" cross in blue. */
+.find::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}
+
+/* A learning path, or the courses in none, under its name. */
+.group {
+  min-width: 0;
+}
+
+.group + .group {
+  margin-top: 8px;
+}
+
+.groupHead {
+  margin-bottom: 6px;
+}
+
+.groupHead h2 {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+  color: var(--teal);
+}
+
+/* Facts in one line, with a comma between them wherever it wraps. */
+.status {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+}
+
+.status > :not(:last-child)::after {
+  content: ', ';
+}
+
+.status > strong {
+  font-weight: 600;
+  color: var(--number);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 76px;
+  padding: 10px 0;
+}
+
+.card > [data-cover] {
+  flex: none;
+  width: 72px;
+  height: 54px;
+  border-radius: 14px;
+}
+
+/* The place in a learning path, on the picture. */
+.place {
+  position: absolute;
+  top: 15px;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--on-gold);
+  background: var(--gold-soft);
+  border-radius: 99px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.text b {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 22px;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+}
+
+/* All of the card opens the course; "Make active" lies over it. */
+.open::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.card:has(.open:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+  border-radius: 18px;
+}
+
+.pick,
+.now {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.pick {
+  min-height: 44px;
+  color: var(--teal-mid);
+}
+
+.pick:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.now {
+  color: var(--number);
+}
+
+/* On a phone only the number shows, at the end of the quiet line. */
+.text > .status:has(+ .progress),
+.progress {
+  display: inline;
+}
+
+.progress {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress::before {
+  content: ', ';
+}
+
+.meter {
+  display: none;
+}
+
+.more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+
+@media (width >= 700px) {
+  .courses {
+    gap: 22px;
+  }
+
+  .listed {
+    gap: 22px;
+  }
+
+  .tabs {
+    flex: none;
+    gap: 4px;
+    padding: 0;
+    background: none;
+  }
+
+  .tabs button,
+  .tabs [data-tab] {
+    flex: none;
+    min-height: 44px;
+    padding: 0 18px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .tabs button::after {
+    content: none;
+  }
+
+  .tabs button:hover {
+    background: var(--hover);
+  }
+
+  .tabs [aria-pressed='true'],
+  .tabs [aria-pressed='true']:hover {
+    background: var(--gold-tint);
+  }
+
+  .find,
+  .find:focus,
+  input.find:not(:placeholder-shown) {
+    position: relative;
+    top: 0;
+    flex: 0 1 300px;
+    width: 300px;
+    min-width: 0;
+    height: 46px;
+    padding: 0 20px;
+    font-size: 15px;
+    color: var(--ink);
+    cursor: text;
+    background-image: none;
+  }
+
+  .find::placeholder {
+    color: var(--ink-soft);
+  }
+
+  .group + .group {
+    margin-top: 18px;
+  }
+
+  .groupHead {
+    margin-bottom: 14px;
+  }
+
+  .groupHead h2 {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
+  .status,
+  .progress {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+
+  .card {
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+    padding: 10px 10px 10px;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: 26px;
+  }
+
+  .card:has(.open):hover {
+    background: var(--hover);
+  }
+
+  .card:has(.open:focus-visible) {
+    border-radius: 26px;
+  }
+
+  .card > [data-cover] {
+    width: 100%;
+    height: 172px;
+    border-radius: 18px;
+  }
+
+  .place {
+    top: 20px;
+    left: 20px;
+    min-width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+
+  .text {
+    padding: 16px 10px 0;
+  }
+
+  .text b {
+    font-size: 18px;
+    line-height: 24px;
+    letter-spacing: -0.02em;
+  }
+
+  .text > .status {
+    margin-top: 3px;
+  }
+
+  .text > .status:has(+ .progress) {
+    display: block;
+  }
+
+  .progress {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-top: 10px;
+  }
+
+  .progress::before {
+    content: none;
+  }
+
+  .meter {
+    display: block;
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    background: var(--track);
+    border-radius: 4px;
+  }
+
+  .meter i {
+    display: block;
+    height: 100%;
+    background: var(--gold);
+    border-radius: 4px;
+  }
+
+  /* At the foot of the card, on one line in every card of a row. */
+  .pick,
+  .now {
+    align-self: flex-start;
+    margin: auto 10px 0;
+    font-size: 14px;
+  }
+
+  .pick {
+    min-height: 40px;
+  }
+
+  .now {
+    padding: 10px 0;
+  }
+}
+
+@media (width >= 1000px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

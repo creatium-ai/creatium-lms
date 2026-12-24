@@ -30,6 +30,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'group.members_removed': ['group', { people: '1' }],
   'group.person_added': ['person', { groupId: ID }],
   'group.person_removed': ['person', { groupId: ID }],
+  'person.password_created': ['person', {}],
+  'person.password_changed': ['person', {}],
+  'person.two_step_on': ['person', {}],
+  'person.two_step_off': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],
@@ -83,6 +87,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'brand.sign_in_picture_removed': ['organisation', {}],
   'brand.admin_home_picture_changed': ['organisation', {}],
   'brand.admin_home_picture_removed': ['organisation', {}],
+  'brand.theme_changed': ['organisation', {}],
   'course.created': ['course', {}],
   'course.updated': [
     'course',

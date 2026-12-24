@@ -1,15 +1,14 @@
 'use client';
 
-import { Notice, PageHeader } from '@open-lms/maker-ui';
+import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
-import { PageStack } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath } from '../_ui/routes';
-import { AfterItem } from './AfterItem';
+import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
-import { AnyLength, Description } from './CourseView.styles';
+import { Description, Title, TitleRow } from './CourseView.styles';
 import { isSingle, placeOf, type Place } from './outline-model';
 import { Outline } from './Outline';
 import { Column, Split } from './Outline.styles';
@@ -32,10 +31,9 @@ export interface ItemViewProps {
 
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
-function factsOf({ item, module, number }: Place, single: boolean): string {
-  const where = single ? null : `${module.title ?? ''}, ${number} of ${module.items.length}`;
-  return [where, itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · ');
-}
+/** Its place in the course is in the list, so here it is only what it is. */
+const factsOf = ({ item }: Place): string =>
+  [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · ');
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
@@ -56,12 +54,13 @@ interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
 function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX.Element {
   const outline = live.now;
   const { item } = place;
+  const single = isSingle(outline);
   const played = useItem(live, item);
   const Player = PLAYERS[item.kind];
   const text = about ?? item.description;
   return (
     <Column>
-      {text ? <Description>{text}</Description> : null}
+      {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
       <AddedLater outline={outline} place={place} />
       {openFailed ? <OpenFailed /> : null}
       {outline.available ? (
@@ -69,7 +68,15 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
       ) : (
         <Notice tone="neutral">This course is no longer available.</Notice>
       )}
+      <TitleRow>
+        <Title>
+          <h1>{single ? outline.title : item.title}</h1>
+          <p>{factsOf(place)}</p>
+        </Title>
+        <Steps outline={outline} place={place} />
+      </TitleRow>
       <AfterItem outline={outline} place={place} />
+      {text ? <Description>{text}</Description> : null}
     </Column>
   );
 }
@@ -78,22 +85,15 @@ interface ItemPageProps extends OpenItemProps {
   outline: MyOutline;
 }
 
+/** The player and its title, with the whole course beside them. */
 function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
-  const { place } = open;
   const single = isSingle(outline);
   return (
     <PlayedContext value={single ? 'course' : 'item'}>
-      <PageStack>
-        <PageHeader
-          breadcrumbs={single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
-          title={single ? outline.title : place.item.title}
-          description={<AnyLength>{factsOf(place, single)}</AnyLength>}
-        />
-        <Split>
-          <OpenItem {...open} />
-          {single ? null : <Outline outline={outline} currentId={place.item.id} />}
-        </Split>
-      </PageStack>
+      <Split>
+        <OpenItem {...open} />
+        {single ? null : <Outline outline={outline} currentId={open.place.item.id} />}
+      </Split>
     </PlayedContext>
   );
 }

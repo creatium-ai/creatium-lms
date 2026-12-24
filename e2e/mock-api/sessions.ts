@@ -23,6 +23,7 @@ export type CallName =
   | 'summary'
   | 'readName'
   | 'saveName'
+  | 'ownSignIn'
   | 'connections';
 
 export interface Session {
@@ -116,6 +117,7 @@ function newSession(person: PersonKey): Session {
       profile: 0,
       summary: 0,
       readName: 0,
+      ownSignIn: 0,
       saveName: 0,
       coach: 0,
       result: 0,

@@ -2,7 +2,7 @@
 
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { Lines, Panel } from './CourseView.styles';
+import { Lines } from './CourseView.styles';
 import { Focused } from './Focused';
 import {
   CONTINUE_HERE,
@@ -18,7 +18,7 @@ import type { PlayerProps } from './players';
 import { ProgressBar } from './ProgressBar';
 import { shareOf, type Playable } from './use-course';
 import { usePackage, type PackageCourse } from './use-package';
-import { CoverBox } from './Video.styles';
+import { CoverBox, Stage } from './Video.styles';
 import { useWords } from './words';
 
 /** The content the learner was in has gone: the note takes its place and its focus. */
@@ -36,23 +36,23 @@ function Cover({ course, play }: { course: Playable; play: PackageCourse }): JSX
   const say = useWords();
   const { note, problem, starting } = play.state;
   return (
-    <Panel>
+    <Stage>
       {note === null ? null : <CoverNoteText note={note} />}
       <CoverBox>
         <Button size="lg" startIcon={<PlayIcon />} loading={starting} onClick={play.begin}>
           {note === 'elsewhere' ? CONTINUE_HERE : say(START_LABEL[course.state])}
         </Button>
+        {course.state === 'completed' ? null : (
+          <Lines>
+            <p>{say(HOW_IT_COUNTS)}</p>
+          </Lines>
+        )}
+        {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}
       </CoverBox>
       <div role="status">
         {problem === null ? null : <Notice tone="warning">{say(LAUNCH_PROBLEM[problem])}</Notice>}
       </div>
-      {course.state === 'completed' ? null : (
-        <Lines>
-          <p>{say(HOW_IT_COUNTS)}</p>
-        </Lines>
-      )}
-      {course.attempt === null ? null : <ProgressBar value={shareOf(course)} target={null} />}
-    </Panel>
+    </Stage>
   );
 }
 

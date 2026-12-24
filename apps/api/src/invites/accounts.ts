@@ -12,6 +12,11 @@ export interface InvitedPerson {
   secondStep: boolean;
   /** Given when the account is made. Without it the sign-in server asks at the first sign-in. */
   name?: { firstName: string; lastName: string };
+  /**
+   * They typed a code from this mailbox a moment ago, and nobody in the LMS has the address. Never
+   * set for an invite: its link can be passed on.
+   */
+  mailboxProven?: true;
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */
@@ -36,6 +41,32 @@ export interface FirstPassword {
   stateOf(person: InvitedPerson): Promise<InviteAccount>;
   /** Sets a password only on an account that has none, and never replaces one. */
   choose(person: InvitedPerson, password: string): Promise<PasswordChosen>;
+}
+
+/** For someone who signs in with an emailed code and chose no password. */
+export interface ByCode {
+  /** Whether that works on this install right now. Throws when the sign-in server is silent. */
+  offered(webOrigin: string): Promise<boolean>;
+  open(person: InvitedPerson): Promise<PasswordChosen>;
+}
+
+/** The signed-in person's own account, as far as they may change it themselves. */
+export interface OwnAccount {
+  password: boolean;
+  /** False when a school, a company or a directory looks after it. */
+  managedHere: boolean;
+  /** When their authenticator was set up, in milliseconds. Left out when there is none. */
+  twoStepSince?: number;
+}
+
+/** By the id a sign-in carries, never by an address. Everything throws when it cannot tell. */
+export interface OwnAccounts {
+  look(signInId: string): Promise<OwnAccount | undefined>;
+  setPassword(
+    signInId: string,
+    password: string,
+  ): Promise<{ ok: true } | { ok: false; rule?: string }>;
+  turnOffTwoStep(signInId: string): Promise<void>;
 }
 
 /** Whose account it is. `signInId` is the one their sign-in carries, null before the first. */
@@ -64,6 +95,10 @@ export interface SignInAccounts {
   canSignIn?(email: string): Promise<boolean>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
+  /** There only when accounts can be made that need no password. */
+  readonly byCode?: ByCode;
+  /** There only when people can change their own password and authenticator through the LMS. */
+  readonly own?: OwnAccounts;
   /** There only when the sign-in server can be told to ask someone for a one-time code. */
   readonly codeLater?: CodeLater;
 }

@@ -11,8 +11,15 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   kind: [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · '),
   done: item.state === 'completed',
   started: item.state === 'in_progress',
+  progress: item.state === 'completed' ? 1 : (item.attempt?.progress ?? 0),
   href: itemPath(courseId, item.id),
 });
+
+/** Null while one of them has no length: a total without it would be too short. */
+function totalOf(items: readonly MyItem[]): string | null {
+  const lengths = items.map((item) => item.durationSeconds ?? 0);
+  return lengths.includes(0) ? null : durationText(lengths.reduce((sum, one) => sum + one, 0));
+}
 
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
@@ -21,6 +28,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     id: courseId,
     title,
     summary,
+    duration: totalOf(modules.flatMap(({ items }) => items)),
     due: dueAt,
     certificateAt: null,
     finishedOn: completedAt,

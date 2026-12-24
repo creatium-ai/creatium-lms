@@ -156,7 +156,7 @@ services:
       OIDC_ISSUER: ${KC_HOSTNAME:-http://localhost:8080}/realms/lms
       OIDC_JWKS_URL: http://keycloak:8080/realms/lms/protocol/openid-connect/certs
       OIDC_AUDIENCE: lms-web
-      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-true}
+      REQUIRE_ADMIN_MFA: ${REQUIRE_ADMIN_MFA:-false}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       SCIM_BASE_URL: ${SCIM_BASE_URL:-}
       # Invite emails over SMTP. Empty leaves email off, and admins copy each link (docs/deploy.md).

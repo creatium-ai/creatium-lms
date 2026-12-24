@@ -75,7 +75,8 @@ describe('a lesson shown inside the page, before it is started', () => {
 
   it('is named by its label, on the page and in the list', () => {
     show('assessment');
-    expect(screen.getByText('Practice, 1 of 2 · Assessment')).toBeTruthy();
+    const title = screen.getByRole('heading', { level: 1 });
+    expect(title.nextElementSibling?.textContent).toBe('Assessment');
     expect(screen.getByRole('link', { name: /^Our pricing page Assessment/ })).toBeTruthy();
   });
 });

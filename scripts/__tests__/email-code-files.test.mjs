@@ -29,6 +29,8 @@ test('every message a page or mail uses exists, and none is left over', () => {
   const used = [folder, java]
     .flatMap((root) => readdirSync(root, { recursive: true }).map((name) => `${root}/${name}`))
     .filter((path) => /\.(ftl|java)$/.test(path))
+    // The theme adds the add-on's button to Keycloak's own password page.
+    .concat('deploy/keycloak/themes/open-lms/login/footer.ftl')
     .flatMap((path) => read(path).match(/\bemailCode[A-Z]\w*/g) ?? []);
   const known = [...messages.keys()].filter((key) => key.startsWith('emailCode'));
   // Not a message: the address the page gets from the add-on.

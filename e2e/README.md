@@ -80,7 +80,7 @@ in order, file by file, and need an empty install, so they are not part of `test
 
 The workflow adds `real-install/company-sign-up.yml` to Compose to build the Keycloak add-on
 and catch mail in Mailpit. The last test creates a company at `/start`, reads the emailed code,
-sets up the required authenticator and checks the new company's admin area. It disables screenshots
+sets up the authenticator, which this workflow requires, and checks the new company's admin area. It disables screenshots
 and traces to keep the sign-up code, pass and authenticator setup out of the artifacts.
 
 ## Signing in
@@ -114,7 +114,8 @@ length (served with byte ranges, so seeking works), a page that is not a video, 
 for link courses. The mock asks for a progress report every second instead of every 30.
 
 `/me/name` is answered by the same rules as the real API: a saved name shows in `/me` too, and
-`directory-learner` cannot change theirs.
+`directory-learner` cannot change theirs. `/me/sign-in`, `/me/password` and `/me/two-step` start with
+someone who has no password and signed in a moment ago.
 
 Two addresses are for tests only, through `helpers/learning.ts`: `change()` makes something go
 wrong for one test's learner (expire the session, fail the next launches or reports, save a

@@ -14,7 +14,9 @@
   </form>
   <form id="lms-code-more" action="${url.loginAction}" method="post">
     <@buttons.button name="resend" id="lms-resend" label="emailCodeResend" type="link" fullWidth=false />
-    <@buttons.button name="changeEmail" id="lms-change-email" label="emailCodeChange" type="link" fullWidth=false />
+    <#if !(knownPerson!false)>
+      <@buttons.button name="changeEmail" id="lms-change-email" label="emailCodeChange" type="link" fullWidth=false />
+    </#if>
     <@buttons.button name="usePassword" id="lms-use-password" label="emailCodeUsePassword" type="link" fullWidth=false />
   </form>
   <p id="lms-code-nothing">${msg("emailCodeNothing")}</p>

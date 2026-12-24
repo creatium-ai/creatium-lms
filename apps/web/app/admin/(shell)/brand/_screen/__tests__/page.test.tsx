@@ -11,7 +11,7 @@ vi.mock('../../../../../_api/brand', async (original) => ({
   readBrandToEdit: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('../actions', () => ({ changeLookAction: vi.fn(), changePictureAction: vi.fn() }));
+vi.mock('../actions', () => ({}));
 vi.mock('../../../../_guard/admin-page', () => ({
   adminTitle: vi.fn(),
   adminPage: (_key: string, render: (given: object) => ReactNode) => () =>
@@ -27,7 +27,7 @@ it('starts from the saved colors', async () => {
   const look = { mainColor: '#7A1F2B', accentColor: '#C2410C' };
   vi.mocked(readBrandToEdit).mockResolvedValue({
     ok: true,
-    data: { look, logo: null, background: null, signIn: null, adminHome: null },
+    data: { look, logo: null, background: null, signIn: null, adminHome: null, theme: null },
   } as Awaited<ReturnType<typeof readBrandToEdit>>);
   await open();
   expect(color()).toBeTruthy();

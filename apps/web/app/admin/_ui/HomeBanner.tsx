@@ -37,6 +37,8 @@ const Band = styled('header')(({ theme }) => {
       backgroundPosition: '0 0, 84% 100%',
       backgroundRepeat: 'no-repeat',
       backgroundSize: 'cover, auto 66%',
+      // A picture of their own may be upright, and still fills the banner.
+      '&[data-own]': { backgroundSize: 'cover, cover' },
     },
   };
 });
@@ -92,7 +94,7 @@ export function HomeBanner(props: HomeBannerProps): JSX.Element {
   const style = { '--home-photo': `url("${own ?? STANDARD}")` } as CSSProperties;
   return (
     <div>
-      <Band style={style} data-home-banner>
+      <Band style={style} data-home-banner data-own={own !== null || undefined}>
         <Greeting data-page-title="">{title}</Greeting>
         <Lead>{lead}</Lead>
         {action}

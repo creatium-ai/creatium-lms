@@ -1,0 +1,45 @@
+import type { JSX } from 'react';
+import { VisuallyHidden } from '../../../admin/_ui/parts';
+import type { CourseRow } from '../../_courses/course-row';
+import { LocalDate } from '../../_courses/LocalDate';
+import type { PathDue } from '../../_courses/path-groups';
+import { longDay } from '../../_learning/model';
+
+/** The day something has to be done, and that the day has passed: the server says so. */
+export function Due({ due: { at, overdue } }: { due: PathDue }): JSX.Element {
+  return (
+    <>
+      <span>due {longDay(at)}</span>
+      {overdue ? <strong>overdue</strong> : null}
+    </>
+  );
+}
+
+function Completed({ row }: { row: CourseRow }): JSX.Element {
+  return (
+    <span>Completed {row.completedAt === null ? null : <LocalDate iso={row.completedAt} />}</span>
+  );
+}
+
+/** A course in one quiet line, every word the server's. A bar and a number say how far it is. */
+export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): JSX.Element {
+  if (row.state === 'completed') {
+    return (
+      <>
+        <Completed row={row} />
+        {row.href === null ? <span>no longer available</span> : null}
+      </>
+    );
+  }
+  const state = row.state === 'in_progress' ? 'In progress' : 'Not started';
+  return (
+    <>
+      <VisuallyHidden>{state}</VisuallyHidden>
+      {[row.kind, row.duration].filter(Boolean).map((fact) => (
+        <span key={fact}>{fact}</span>
+      ))}
+      {due === undefined ? null : <Due due={due} />}
+      {row.href === null ? <span>no longer available</span> : null}
+    </>
+  );
+}

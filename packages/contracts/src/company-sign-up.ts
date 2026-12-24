@@ -5,7 +5,11 @@ import { InvitePasswordBody } from './invites.js';
 import { NewPersonBody } from './people.js';
 import { CompleteSetup } from './setup.js';
 
-export const CompanySignUpStatus = z.object({ enabled: z.literal(true) });
+export const CompanySignUpStatus = z.object({
+  enabled: z.literal(true),
+  /** True when nobody could sign in by emailed code here. Hide "Skip for now" then. */
+  passwordRequired: z.boolean(),
+});
 export type CompanySignUpStatus = z.infer<typeof CompanySignUpStatus>;
 
 export const CompanyAddressSuggestion = z.object({ slug: CompanySlug });
@@ -23,10 +27,30 @@ export type CompanySignUpBody = z.infer<typeof CompanySignUpBody>;
 export const CompanySignUpResponse = z.object({ id: z.uuid() });
 export type CompanySignUpResponse = z.infer<typeof CompanySignUpResponse>;
 
-export const ConfirmCompanySignUpBody = InvitePasswordBody.extend({
+/** Asked before the password screen, so a wrong code shows at once. */
+export const CheckCompanySignUpBody = z.strictObject({
   id: CompanySignUpResponse.shape.id.toLowerCase(),
   code: z.string().regex(/^[0-9]{6}$/),
 });
+export type CheckCompanySignUpBody = z.infer<typeof CheckCompanySignUpBody>;
+
+/** A right code is used up by the check. This long secret takes its place, and works once. */
+export const CheckCompanySignUpResponse = z.object({
+  proof: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+export type CheckCompanySignUpResponse = z.infer<typeof CheckCompanySignUpResponse>;
+
+/** `proof` from the check, or the `code` itself when it was never checked. Exactly one of them. */
+export const ConfirmCompanySignUpBody = CheckCompanySignUpBody.partial({ code: true })
+  .extend({
+    proof: CheckCompanySignUpResponse.shape.proof.optional(),
+    /** Left out, the person signs in with a code sent to their email. */
+    password: InvitePasswordBody.shape.password.optional(),
+  })
+  .refine(({ code, proof }) => (code === undefined) !== (proof === undefined), {
+    path: ['code'],
+    message: 'Give either the code or the proof',
+  });
 export type ConfirmCompanySignUpBody = z.infer<typeof ConfirmCompanySignUpBody>;
 
 /** Wire format only. Keycloak verifies and consumes the pass. Keep it within 255 characters. */

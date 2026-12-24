@@ -39,6 +39,15 @@ export const BrandColor = z
 export const BrandLook = z.strictObject({ mainColor: BrandColor, accentColor: BrandColor });
 export type BrandLook = z.infer<typeof BrandLook>;
 
+/** The looks the learner app can have. The first one is the default. */
+export const LEARNER_THEMES = ['paper', 'studio'] as const;
+export const LearnerThemeId = z.enum(LEARNER_THEMES);
+export type LearnerThemeId = z.infer<typeof LearnerThemeId>;
+
+/** Picks the one theme that every learner of the organization sees. Null: the default again. */
+export const LearnerThemeChoice = z.strictObject({ theme: LearnerThemeId.nullable() });
+export type LearnerThemeChoice = z.infer<typeof LearnerThemeChoice>;
+
 const PictureVersion = z.object({ version: z.uuid() });
 
 /** How the organisation looks. `version` is new each time a picture changes. */
@@ -52,6 +61,8 @@ export const Brand = z.object({
   /** Null: the standard photo, as for the next one. */
   signIn: PictureVersion.nullable(),
   adminHome: PictureVersion.nullable(),
+  /** Null: never chosen, or one that is not known here, such as a theme that was taken out. */
+  theme: LearnerThemeId.nullable().catch(null),
 });
 export type Brand = z.infer<typeof Brand>;
 

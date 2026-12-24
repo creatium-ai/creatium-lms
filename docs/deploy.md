@@ -182,8 +182,7 @@ Dockerfile to get the fix for CVE-2026-127227.
 2. Deploy the Blueprint. Render asks for no values. The services take their public addresses from
    each other, and Render generates the secrets.
 3. When every service is live, open the web URL and [create the admin account](#create-it-in-the-browser)
-   there. Do it right away: until then, anyone who finds the address can. Have an authenticator app
-   ready on your phone.
+   there. Do it right away: until then, anyone who finds the address can.
 4. [Check the installation](#check-the-installation), including the private `files` bucket.
 
 If the page says the sign-in service did not answer, look for `LMS invite client applied.` in the
@@ -461,8 +460,8 @@ Set `BOOTSTRAP_ADMIN_EMAIL` on the API before starting it. The API grants the LM
 Once an admin of either admin role (`it_admin` or `admin`), given by hand, has signed in and is
 active, the setting does nothing. If no such admin is left, it lets that address in again.
 Self-registration is off. The Keycloak `master` administrator manages sign-in. In the
-`lms` realm, the `lms-admin` role requires a one-time code (OTP). To go without it,
-[turn it off](#turn-it-off-for-admins) before you create the account.
+`lms` realm, the `lms-admin` role requires a one-time code (OTP). New admins do not get it. To have
+every admin set up a code, [require it](#require-it-of-every-admin) before you create the account.
 
 Use the full Keycloak and web URLs, including the scheme. On local Compose these are
 `http://localhost:8080` and `http://localhost:3000`.
@@ -506,8 +505,8 @@ Only do this for an address you know belongs to the first admin. The command mar
 
 - **Helm:** [create the account by hand](#create-the-account-by-hand) in your own Keycloak.
 
-The command gives the account the `lms-admin` role and prints a temporary password once. With
-`REQUIRE_ADMIN_MFA=false` in its environment it leaves that role out. If the address already has an
+The command prints a temporary password once. With `REQUIRE_ADMIN_MFA=true` in its environment it
+also gives the account the `lms-admin` role. If the address already has an
 account, it stops and changes nothing. It needs the Keycloak administrator from the install, so run it
 before you [replace that administrator](#replace-the-temporary-administrator).
 
@@ -517,14 +516,13 @@ Compose the command can finish inside the container after you press Ctrl+C.
 
 ### First sign-in
 
-With [the one-time code off](#turn-it-off-for-admins), skip the QR code and step 4.
+Step 4 is only for an install that [requires a one-time code](#require-it-of-every-admin).
 
 1. Open `<web URL>/admin`, select **Sign in** and use the email address and temporary password.
 2. Enter your first and last names. The LMS takes your name from here at the first sign-in.
-3. Scan the QR code in an authenticator app and enter the code it shows. Then choose your own
-   password.
-4. Setting up the app does not open the admin pages yet, so the LMS sends you back for a code.
-   Wait for a **fresh code** in the app and enter it. If you are not asked, sign out and sign in
+3. Choose your own password.
+4. If you are shown a QR code, scan it in an authenticator app and enter the code it shows.
+   Setting up the app does not open the admin pages yet, so the LMS sends you back for a code. Wait for a **fresh code** in the app and enter it. If you are not asked, sign out and sign in
    again.
 5. Open the **Account** menu. Confirm **Roles** includes **Admin** (`it_admin` in
    the API's `GET /me` response). If missing, keep the settings and check
@@ -576,15 +574,16 @@ signed out. Someone who is signed in goes on to the admin area or to their learn
 
 #### Someone with an admin role
 
-This is for `admin`, `it_admin` and `auditor`. Add `--admin` after the address. The account then
-gets the `lms-admin` role, so Keycloak asks for a one-time code. Whoever uses the temporary password
-first also sets up that code, so give the LMS role last:
+This is for `admin`, `it_admin` and `auditor`. Add `--admin` after the address. Where the install
+[requires a one-time code](#require-it-of-every-admin), the account also gets the `lms-admin` role, so
+Keycloak asks for one. Whoever uses the temporary password first also sets up that code, so give the
+LMS role last:
 
 1. Add the person under **People** without an admin role, and give them the password.
 2. Ask them whether their first sign-in worked.
 3. Only then give them their admin role in the LMS.
-4. They open the LMS again, choose **Admin area** in their account menu (or open `<web URL>/admin`) and
-   enter a new code from the app. Their admin pages open after this.
+4. They open the LMS again and choose **Admin area** in their account menu (or open `<web URL>/admin`).
+   If they set up a code, they enter a new one from the app.
 
 For someone who already has an account and becomes an admin later, see
 [two-step sign-in for admins](#two-step-sign-in-for-admins) instead.
@@ -672,6 +671,8 @@ call.
 - **The password** is 8 to 128 characters, and any password policy of the realm applies on top.
   It can be chosen once. After that the link never changes it. See
   [forgotten passwords](#forgotten-passwords).
+- **Nobody is asked for a one-time code** unless the install
+  [requires it](#require-it-of-every-admin). The next two points are only for such an install.
 - **Someone invited as an admin or auditor** gets the `lms-admin` role on their account as it is
   made, before it has a password. Keycloak then asks them to set up a one-time code at their
   first sign-in, and the LMS gives them their admin role. If the role could not be given, the log
@@ -682,8 +683,6 @@ call.
   they signed in with, even if its email has changed in Keycloak. If a school's or company's sign-in is linked to that
   account, it is left alone, and the page says that someone must check the device first. The LMS role is
   given either way. See [two-step sign-in for admins](#two-step-sign-in-for-admins).
-- **With [the one-time code off](#turn-it-off-for-admins),** no account gets `lms-admin`, and the pages
-  say nothing about a code.
 - **An address that already has an account** keeps it. One that can already be signed in to is
   never changed by an invite, not even for the role: the page tells the person to sign in. For an
   admin among them, remove the LMS role under **People** and give it again, or assign `lms-admin` by
@@ -716,8 +715,8 @@ Use this for your own Keycloak, or when the command does not fit.
 3. Under **Users → Add user**, enter the person's first and last names. Use the exact
    `BOOTSTRAP_ADMIN_EMAIL` as both username and email.
 4. Once you have confirmed ownership, turn on **Email verified** and select **Create**.
-5. Under **Role mapping → Assign role**, assign the `lms-admin` realm role to that user. Skip this
-   only with [the one-time code off](#turn-it-off-for-admins).
+5. Only if the install [requires a one-time code](#require-it-of-every-admin): under **Role mapping →
+   Assign role**, assign the `lms-admin` realm role to that user.
 6. Under **Credentials → Set password**, save a unique password with **Temporary** on.
 7. Continue with the [first sign-in](#first-sign-in).
 
@@ -873,7 +872,8 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 [account creation](#accounts-made-by-an-invite) on the sign-in server and API.
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
-`/start`. Existing startup checks for malformed or incomplete mail settings still apply.
+`/start`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
+Existing startup checks for malformed or incomplete mail settings still apply.
 
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
@@ -881,7 +881,14 @@ your admin.
 
 Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
 Requesting a new code ends the old one. An address already in use gets a sign-in link
-instead. After confirmation the person signs in as the admin of their new organisation
+instead. The page checks the code at once. A right code is used up by that check, and a long random
+proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
+an emailed code, and can create a password later under **Settings → Your account**. With one they can
+use either. The page asks for a password after all when nobody could sign in by code: without our
+Keycloak image, `LMS_EMAIL_CODE` or mail settings on Keycloak. The API reads that from the header
+`X-LMS-Code-Sign-In` on Keycloak's sign-in page, so preserve it between the API and Keycloak.
+
+After confirmation the person signs in as the admin of their new organisation
 and goes straight to `/admin`. Their name comes from the email
 address until they change it. If the sign-in server is unavailable or refuses the
 password, they can retry with the same unexpired code. The browser keeps the password
@@ -890,11 +897,11 @@ in memory until confirmation. Keep request and response bodies out of proxy logs
 With the [Keycloak add-on](#sign-in-with-an-emailed-code), the new admin can go straight in
 without typing the password again or receiving a second email. On Compose, select the image
 with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks for the password.
-The add-on works with `LMS_EMAIL_CODE` unset. Any required authenticator setup or one-time
-code still follows. This never applies to the master realm.
+The pass works with `LMS_EMAIL_CODE` unset. Nobody is asked to set up an authenticator, unless the install
+[requires it of every admin](#require-it-of-every-admin). This never applies to the master realm.
 
 The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
-and set its first password. The pass holds the user ID, a 60-second expiry and a random ID,
+and set its first password or its mark for emailed codes. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.
@@ -927,7 +934,7 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_WINDOW_MINUTES`  | 15      | Window for the following counters, per API process.                                                                                                       |
 | `COMPANY_SIGN_UP_MAILS_PER_EMAIL` | 5       | Mail requests for the same email, including resends.                                                                                                      |
 | `COMPANY_SIGN_UP_MAILS_PER_IP`    | 20      | Mail requests from one client address.                                                                                                                    |
-| `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Confirmations from one client address.                                                                                                                    |
+| `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Code checks and confirmations from one client address.                                                                                                    |
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
@@ -1136,8 +1143,8 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    server allows MCP, **Organisation access**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The page also shows the address to enter in the assistant.
 
-After that each learner connects and agrees on their own. They find the address, the client ID
-and the steps under **MCP connections** in their settings.
+After that each learner connects and agrees on their own. The learner app does not show the
+address or the steps, so pass them on yourself.
 
 If the settings don't fit, the API still starts with `/mcp` off and logs which one is wrong.
 
@@ -1150,7 +1157,7 @@ An invite gives a person their place in the LMS. It makes their sign-in account 
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
 (school or company) already knows them, an administrator of the bundled sign-in server
 [creates their account first](#accounts-for-other-people), with the same email address and without
-the `lms-admin` role, which is only for people who get an admin or auditor role in the LMS.
+the `lms-admin` role, which is only for admins and auditors who must use a one-time code.
 
 | Variable on the API | What it is                                                                     | Default                          | Example                                 |
 | ------------------- | ------------------------------------------------------------------------------ | -------------------------------- | --------------------------------------- |
@@ -1278,7 +1285,7 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away. This is off by default.
+one click away, and the password page has **Email me a code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1294,17 +1301,28 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
   person needs a new one. A wrong code counts as a wrong password for Keycloak's brute-force
   protection.
 - **At most five codes** go to one person in half an hour.
-- **Admins get a code only once their second step is set up,** and then still enter it. The first time
-  they sign in with their password. Otherwise anyone who reads the mailbox could set up that step and
-  be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
-- **Only accounts with a password here** get a code. People who sign in through a directory, a school,
-  a company or Google do not: closing the account there must be enough.
+- **At most 100 wrong codes** are taken from one network address in half an hour, for all people together.
+- **An authenticator app is still asked for** after the emailed code, by anyone who has set one up.
+- **On an install that [requires two-step sign-in](#require-it-of-every-admin),** an admin with a password gets a
+  code only once that step is set up. The first time they sign in with their password. Otherwise anyone who reads
+  the mailbox could set up that step and be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
+- **Accounts with a password here** get a code, and so do accounts the LMS made without one. The LMS marks
+  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. People
+  who sign in through a directory, a school, a company or Google get none either: closing the account there
+  must be enough.
+- **To change their password or authenticator** people sign in again first. That code goes only to the
+  address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
-Whoever can read a person's email can sign in as them, as with **Forgot password?**. Keep two-step
-sign-in on for admins.
+Whoever can read a person's email can sign in as them, as with **Forgot password?**. Ask your admins to
+turn on [two-step sign-in](#two-step-sign-in-for-admins).
+
+**The role `lms-signs-in-by-code`** comes with a new install. On an older one the start script adds it, when
+[accounts made by an invite](#accounts-made-by-an-invite) are set up. It gives no rights in the LMS. Assign it to
+the account itself: through a group or another role it does not count. To stop someone's emailed codes, take
+it away and make sure they have a password.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
 Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and
@@ -1385,9 +1403,10 @@ created from then on. Existing passwords keep working.
 ### Admins without a one-time code
 
 Someone with the `lms-admin` role who has not set up a code is refused. Otherwise anyone who can
-read their email could take over an admin account. **With
-[the one-time code off](#turn-it-off-for-admins), new admins don't get that role,** so nothing refuses
-them and that risk is real.
+read their email could take over an admin account. **Unless the install
+[requires a one-time code](#require-it-of-every-admin), new admins don't get that role,** so nothing
+refuses them and that risk is real. An admin who [turned on two-step sign-in](#two-step-sign-in-for-admins)
+is safe from it: the reset asks for their code first.
 
 Another person resets it:
 
@@ -1456,11 +1475,53 @@ The default `INSTALL_BUDGET_SECONDS` is 900. It checks migrations, sample data, 
 reachability, discovery and a temporary password-grant client's `GET /admin/scim/tokens`
 response (HTTP 200). It also exercises web sign-in, authenticator setup and renewal over HTTP.
 
-The [smoke override](../deploy/compose/smoke.yml) disables the API's second-factor check.
-The separate [admin OTP workflow](../.github/workflows/admin-otp.yml) tests enforcement,
-including HTTP 403 after enrolment and 200 with a fresh code.
+The [smoke override](../deploy/compose/smoke.yml) keeps the API's second-factor check off.
+The separate [admin OTP workflow](../.github/workflows/admin-otp.yml) tests both the default and
+an install that requires it, including HTTP 403 after enrolment and 200 with a fresh code.
 
 ## Two-step sign-in for admins
+
+Nobody has to set up an authenticator app. **Each admin can turn on two-step sign-in for their own
+account** in the LMS, under **Settings → Your account**. The LMS asks them to sign in again first.
+From then on Keycloak asks for a code from the app after their password and after an emailed code
+alike, and a forgotten password does not go around it. They can turn it off in the same place, again
+after a fresh sign-in. Each change sends them an email and is kept in the audit log.
+
+**We recommend that every admin turns it on.** Without it, whoever can read an admin's email can get
+into the admin pages, with an [emailed code](#sign-in-with-an-emailed-code) or
+[Forgot password?](#forgotten-passwords). For an admin who signs in through a school or company,
+whoever controls that sign-in can do the same. Admins can read and change everyone's records.
+
+Turning it on in the LMS needs [accounts made by an invite](#accounts-made-by-an-invite) set up, and an
+account with its password or emailed code in Keycloak. Anyone else [enrols by hand](#enrol-an-authenticator).
+An account that already has an authenticator is always asked for it.
+
+**What counts as a fresh sign-in:** for five minutes after it, people can create or change their password
+and turn two-step sign-in off, at most five times in a quarter of an hour. A renewed session does not
+count. The API reads the time from `auth_time` in the access token, which the `basic` client scope of
+`lms-web` adds. Someone whose account a school, a company, Google or a directory looks after changes
+nothing here. Changing a password does not end other sessions: end those in Keycloak under **Sessions**.
+
+### Require it of every admin
+
+Set `REQUIRE_ADMIN_MFA` to `true`, best before the first sign-in. It is off when missing, empty or
+`false`. Any other value counts as on, so a typing mistake does not turn it off. It is read at start, so
+restart after a change. Then nobody it applies to can turn it off for themselves.
+
+- **Compose:** set it in the root `.env`.
+- **Helm:** set `config.REQUIRE_ADMIN_MFA: 'true'`.
+- **Render, Railway and CapRover:** set it on `api` and on `auth`, then redeploy both. On Railway `auth`
+  takes it from `api`. `auth` needs it because it makes the first admin's account.
+- **Coolify and Dokploy:** set it once in the project's environment variables. The file passes it to
+  both services.
+- **`create-first-admin.sh` in the Keycloak container:** put `REQUIRE_ADMIN_MFA=true` in front of it.
+
+**Never set `true` on `api` alone.** The API then asks for a code, but Keycloak never has the first admin
+set one up, so they cannot open the admin pages.
+
+**On an install that already has admins,** first assign `lms-admin` to every one of them as below and
+have them enrol, starting with your own account. An admin without it cannot open the admin pages once
+the setting is on, also when they set up a code themselves.
 
 - **School accounts** must [enrol and verify the device before role assignment](sign-in-saml.md#two-step-sign-in-after-saml).
   End all sessions immediately after assignment and recheck the devices.
@@ -1471,9 +1532,8 @@ including HTTP 403 after enrolment and 200 with a fresh code.
   [accounts made by an invite](#accounts-made-by-an-invite) set up, giving the LMS role does this for a
   local account that exists, and Keycloak has the person set up a code at their next sign-in.
 
-Apply this to each LMS `admin`, `it_admin` and `auditor`. With `REQUIRE_ADMIN_MFA=true`, the API
-withholds these roles until the access token lists `otp` in `amr` (authentication
-methods used). Other roles still work. Unless
+Apply this to each LMS `admin`, `it_admin` and `auditor`. The API withholds these roles until the
+access token lists `otp` in `amr` (authentication methods used). Other roles still work. Unless
 [accounts made by an invite](#accounts-made-by-an-invite) is set up, giving someone the role in the LMS
 does not assign `lms-admin`, so a Keycloak administrator has to. With it set up, that is left only
 for a school account, or when the page that gave the role says so: Keycloak did not answer in
@@ -1482,42 +1542,19 @@ person's ID and the reason. Removing the LMS role never removes `lms-admin`, and
 from a directory sync or a sign-in group never assigns it. Until it is assigned, `GET /me` answers
 with `adminNeedsCode` (`local`, or `school` after a school sign-in). If no other role
 opens the admin area, it tells them their role needs a one-time code and to ask
-whoever runs sign-in. A code they set up themselves without `lms-admin` does not count.
-The check is on unless `REQUIRE_ADMIN_MFA` is `false`. Only with `NODE_ENV=development` or `test` is it
-off when the setting is missing or empty.
+whoever runs sign-in. A code they set up themselves without `lms-admin` does not count here.
 
 The same goes for an `admin` or `auditor` role given by a CSV file. With
 [accounts made by an invite](#accounts-made-by-an-invite) set up, the import assigns `lms-admin` to the
 local accounts it finds once the people are saved. It takes seven seconds at most, and its answer
 says who is left to do by hand. Without it, assign the role yourself.
 
-### Turn it off for admins
+### Stop requiring it
 
-**We recommend keeping it on.** Without it, once [Forgot password?](#forgotten-passwords) is on,
-whoever can read an admin's email can reset their password and open the admin pages. For an admin who
-signs in through a school or company, whoever controls that sign-in can do the same. Admins can read
-and change everyone's records.
-
-To turn it off, set `REQUIRE_ADMIN_MFA` to `false`, best before the first sign-in. It is read at start,
-so restart after a change. Any other value counts as on, so a typing mistake does not turn it off.
-
-- **Compose:** set it in the root `.env`.
-- **Helm:** set `config.REQUIRE_ADMIN_MFA: 'false'`.
-- **Render, Railway and CapRover:** set it on `api` and on `auth`, then redeploy both. On Railway `auth`
-  takes it from `api`. `auth` needs it because it makes the first admin's account.
-- **Coolify and Dokploy:** set it once in the project's environment variables. The file passes it to
-  both services.
-- **`create-first-admin.sh` in the Keycloak container:** put `REQUIRE_ADMIN_MFA=false` in front of it.
-
-**Never set `false` on `auth` alone.** The API still asks for a code then, but Keycloak never has the
-first admin set one up, so they cannot open the admin pages.
-
-From then on the LMS and these scripts no longer give `lms-admin` to new admins. **Admins you have
-already** are still asked by Keycloak: take that role off them under **Role mapping**. Someone who set
-up an authenticator is asked until it is removed under **Credentials**.
-
-**To turn it on again,** first assign `lms-admin` to every admin and have them enrol, as above, starting
-with your own account. An admin without it cannot open the admin pages once it is on.
+Set `REQUIRE_ADMIN_MFA` to `false` in the same places, or remove it, and restart. New admins then no
+longer get `lms-admin`. **Admins you have already** are still asked by Keycloak. They can turn it off
+under **Settings → Your account**, which also takes that role off them. By hand, remove the role under
+**Role mapping**, and the authenticator under **Credentials**.
 
 ### Enrol an authenticator
 
@@ -1532,7 +1569,7 @@ with your own account. An admin without it cannot open the admin pages once it i
 
 A local account that opens the LMS admin area while still signed in from the setup is sent
 through sign-in once, and Keycloak asks for a code without the password. If Keycloak asks for
-no code, because `lms-admin` is not assigned, the admin area says so and sends nobody again.
+no code, because the install requires one and `lms-admin` is not assigned, the admin area says so and sends nobody again.
 A school account is never sent: its device is checked first.
 
 ### Recover a lost authenticator

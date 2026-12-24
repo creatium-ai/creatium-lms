@@ -245,7 +245,7 @@ describe('sign-in accounts over HTTP, against a sign-in server on this machine',
       await accounts.firstPassword.choose(learner, PASSWORD);
 
       expect(rolesOf(learner.email)).toEqual(['default-roles-lms']);
-      expect(server.requests.filter((asked) => asked.includes('role-mappings'))).toEqual([]);
+      expect(gives()).toEqual([]);
     });
 
     it('gives it when someone who was invited as a learner is an admin by the next invite', async () => {

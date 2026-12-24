@@ -51,6 +51,14 @@
   margin-top: 12px;
 }
 
+/* Under the coach it stands on the sheet of the page, and needs no glass of its own. */
+@media (width < 700px) {
+  [data-coach='on'] .card {
+    background: none;
+    backdrop-filter: none;
+  }
+}
+
 @media (width >= 700px) {
   .card {
     padding: 40px 32px;

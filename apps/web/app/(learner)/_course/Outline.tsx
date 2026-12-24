@@ -1,96 +1,73 @@
 'use client';
 
-import { CheckIcon, ChevronDownIcon } from '@open-lms/maker-ui';
+import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
-import type { MyItem, MyModule, MyOutline } from '../../_api/my-outline';
-import { durationText, itemLabel } from '../_courses/course-row';
-import { itemPath } from '../_ui/routes';
+import type { MyModule, MyOutline } from '../../_api/my-outline';
+import { VisuallyHidden } from '../../admin/_ui/parts';
 import { doneIn, itemsOf } from './outline-model';
-import { Badge, Head, Items, ModuleTitle, Now, Panel, Row, Words } from './Outline.styles';
+import { Head, Items, Modules, More, Panel } from './Outline.styles';
+import { OutlineRow } from './OutlineRow';
+import { Aside, ModuleTitle, Name } from './OutlineRow.styles';
+import { Ring } from './Ring';
 
-const STATE: Readonly<Record<MyItem['state'], string | null>> = {
-  not_started: null,
-  in_progress: 'In progress',
-  completed: 'Done',
-};
-const ICON = 16;
-
-interface OutlineRowProps {
-  item: MyItem;
-  number: number;
-  courseId: string;
-  isCurrent: boolean;
-}
-
-function OutlineRow({ item, number, courseId, isCurrent }: OutlineRowProps): JSX.Element {
-  const done = item.state === 'completed';
-  const facts = [itemLabel(item), durationText(item.durationSeconds), STATE[item.state]];
-  return (
-    <li>
-      <Row href={itemPath(courseId, item.id)} aria-current={isCurrent ? 'true' : undefined}>
-        <Badge data-done={done} aria-hidden="true">
-          {done ? <CheckIcon size={ICON} /> : number}
-        </Badge>
-        <Words>
-          <b>{item.title}</b> <small>{facts.filter(Boolean).join(' · ')}</small>
-        </Words>
-        {isCurrent ? <Now>Now</Now> : null}
-      </Row>
-    </li>
-  );
-}
+const RING = 54;
 
 interface OutlineModuleProps {
   module: MyModule;
-  /** The number of its first item, counted over the whole course. */
-  first: number;
   courseId: string;
   currentId: string;
   /** The only module there is: nothing to close. */
   alone: boolean;
 }
 
-interface ModuleHeadProps {
-  module: MyModule;
-  open: boolean;
-  /** The id of the list it opens. */
-  list: string;
-  onToggle: () => void;
-}
-
-function ModuleHead({ module, open, list, onToggle }: ModuleHeadProps): JSX.Element {
+/** Its name, and how many of its items are done. */
+function ModuleName({ module }: { module: MyModule }): JSX.Element {
+  const done = doneIn(module.items);
+  const total = module.items.length;
   return (
-    <button type="button" aria-expanded={open} aria-controls={list} onClick={onToggle}>
-      <span>
-        {module.title}{' '}
-        <small>
-          {doneIn(module.items)} of {module.items.length} done
-        </small>
-      </span>
-      <ChevronDownIcon />
-    </button>
+    <>
+      <Name>{module.title}</Name>{' '}
+      <Aside>
+        {done === total ? (
+          'Done'
+        ) : (
+          <>
+            {done} of {total}
+            <VisuallyHidden> done</VisuallyHidden>
+          </>
+        )}
+      </Aside>
+    </>
   );
 }
 
-function OutlineModule(props: OutlineModuleProps): JSX.Element {
-  const { module, first, courseId, currentId, alone } = props;
+function OutlineModule({ module, courseId, currentId, alone }: OutlineModuleProps): JSX.Element {
   const list = useId();
   const [open, setOpen] = useState(module.items.some(({ id }) => id === currentId));
   return (
     <section>
       <ModuleTitle>
         {alone ? (
-          <span>{module.title}</span>
+          <span>
+            <ModuleName module={module} />
+          </span>
         ) : (
-          <ModuleHead {...{ module, open, list }} onToggle={() => setOpen(!open)} />
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={list}
+            onClick={() => setOpen(!open)}
+          >
+            <ModuleName module={module} />
+            <ChevronDownIcon />
+          </button>
         )}
       </ModuleTitle>
       <Items id={list} hidden={!open && !alone}>
-        {module.items.map((item, index) => (
+        {module.items.map((item) => (
           <OutlineRow
             key={item.id}
             item={item}
-            number={first + index}
             courseId={courseId}
             isCurrent={item.id === currentId}
           />
@@ -115,36 +92,63 @@ function useCurrentInView(panel: RefObject<HTMLElement | null>): void {
   }, [panel]);
 }
 
+interface AllItemsProps {
+  /** The id of what it opens. */
+  list: string;
+  open: boolean;
+  onPress: () => void;
+}
+
+/** Only there on a phone: the list is closed under its heading until it is asked for. */
+const AllItems = ({ list, open, onPress }: AllItemsProps): JSX.Element => (
+  <More
+    type="button"
+    aria-label="All items"
+    aria-expanded={open}
+    aria-controls={list}
+    onClick={onPress}
+  >
+    <ChevronDownIcon />
+  </More>
+);
+
 interface OutlineProps {
   outline: MyOutline;
   currentId: string;
 }
 
-/** What the course is made of, with the state of each item. Any item opens at any time. */
+/** Every module of the course and how far it is, with the items of the open one. Any item opens at any time. */
 export function Outline({ outline, currentId }: OutlineProps): JSX.Element {
   const panel = useRef<HTMLElement>(null);
   const title = useId();
+  const list = useId();
+  const [open, setOpen] = useState(false);
   useCurrentInView(panel);
   const items = itemsOf(outline);
   const modules = outline.modules.filter((module) => module.items.length > 0);
   return (
     <Panel ref={panel} aria-labelledby={title}>
       <Head>
-        <h2 id={title}>In this course</h2>
-        <p>
-          {doneIn(items)} of {items.length} done
-        </p>
+        <Ring value={doneIn(items) / items.length} size={RING} />
+        <div>
+          <h2 id={title}>Course progress</h2>
+          <p>
+            {doneIn(items)} of {items.length} done
+          </p>
+        </div>
+        <AllItems list={list} open={open} onPress={() => setOpen(!open)} />
       </Head>
-      {modules.map((module) => (
-        <OutlineModule
-          key={module.id}
-          module={module}
-          first={items.findIndex(({ id }) => id === module.items[0]?.id) + 1}
-          courseId={outline.courseId}
-          currentId={currentId}
-          alone={modules.length === 1}
-        />
-      ))}
+      <Modules id={list} data-open={open}>
+        {modules.map((module) => (
+          <OutlineModule
+            key={module.id}
+            module={module}
+            courseId={outline.courseId}
+            currentId={currentId}
+            alone={modules.length === 1}
+          />
+        ))}
+      </Modules>
     </Panel>
   );
 }

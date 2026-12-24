@@ -6,7 +6,6 @@ import type { PathGroup, PathStep } from '../../_courses/path-groups';
 import { CourseStatus, Due } from './course-status';
 import { MakeActive } from './CourseList';
 import styles from './courses.module.css';
-import { Cover } from './Cover';
 import ui from './ui.module.css';
 
 /** A path can hold fifty courses. The page starts with those that come next. */
@@ -37,7 +36,6 @@ function Step({ step, activeKey, onMakeActive }: StepProps): JSX.Element {
     <li className={`${ui.row} ${styles.row}`} data-course={row?.key}>
       <ShellLink className={styles.open} href={step.href}>
         {step.place === null ? null : <span className={ui.number}>{step.place}</span>}
-        <Cover id={row?.key ?? step.id} />
         <span className={ui.text}>
           <b>{step.title}</b>
           <span className={styles.status}>

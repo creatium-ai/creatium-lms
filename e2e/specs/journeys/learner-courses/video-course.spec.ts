@@ -183,7 +183,7 @@ test.describe('a video course', () => {
     expect((await stored(request, token, COURSE_IDS.fire)).calls.progress).toBe(0);
     await learner.link('My courses').click();
     await expect(learner.heading('My courses')).toBeVisible();
-    await expect(learner.row('Fire safety basics')).toContainText(/In progress · 3[5-9]%/);
+    await expect(learner.row('Fire safety basics')).toContainText(/In progress.*3[5-9]%/);
     const after = await stored(request, token, COURSE_IDS.fire);
     expect(after.attempt?.timeSpentSeconds ?? 0).toBeGreaterThanOrEqual(22);
   });

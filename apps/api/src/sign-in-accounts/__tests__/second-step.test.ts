@@ -20,14 +20,15 @@ const ROLE = { id: 'r-admin', name: 'lms-admin' };
 const LOOKUP = `GET ${ADMIN}/users?email=ada%40example.org&exact=true`;
 const CREATE = `POST ${ADMIN}/users`;
 const USER = `${ADMIN}/users/u-ada`;
-const WAY_IN = [`GET ${USER}/credentials`, `GET ${USER}/federated-identity`];
 const HELD = `GET ${USER}/role-mappings/realm`;
+// Its roles are read last, for the mark of an account that signs in by emailed code.
+const WAY_IN = [`GET ${USER}/credentials`, `GET ${USER}/federated-identity`, HELD];
 const OFFER = `GET ${USER}/role-mappings/realm/available`;
 const GIVE = `POST ${USER}/role-mappings/realm`;
 const SET = `PUT ${USER}/reset-password`;
 
 const found = ok([ADA]);
-const noWayIn = [ok([]), ok([])];
+const noWayIn = [ok([]), ok([]), ok([])];
 const roleGiven = [ok([]), ok([ROLE]), ok(undefined, 204)];
 const done = ok(undefined, 204);
 
@@ -122,12 +123,16 @@ describe('ensureFor, for someone whose role needs a one-time code', () => {
     ['has another credential', [found, ok([{ type: 'otp' }])]],
     ['signs in through a linked provider', [found, ok([]), ok([{ identityProvider: 'school' }])]],
     ['is kept by a directory', [ok([{ ...ADA, federationLink: 'ldap-1' }])]],
+    [
+      'signs in by emailed code',
+      [found, ok([]), ok([]), ok([{ id: 'r-code', name: 'lms-signs-in-by-code' }])],
+    ],
   ])('never changes an account that %s', async (_what, answers) => {
     const w = world(...answers);
 
     await w.accounts.ensureFor(ADMIN_PERSON);
 
-    expect(w.asked().filter((request) => request.includes('role-mappings'))).toEqual([]);
+    expect(w.asked()).not.toContain(OFFER);
     expect(w.asked().filter((request) => !request.startsWith('GET'))).toEqual([]);
     expect(w.logged).toEqual([
       { level: 'info', msg: 'invite account exists', personId: 'person-1' },

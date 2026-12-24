@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type LogEntry } from '../../http/request-context.js';
+import { BY_CODE_ROLE } from '../by-code-role.js';
 import { AccountsFault } from '../fault.js';
 import { keycloakAccounts } from '../keycloak.js';
 import { ADMIN, fakeHttp, faultOf, ok, SETTINGS, tokenAnswer } from './fake-http.js';
@@ -9,7 +10,8 @@ const PASSWORD = 'correct horse battery';
 const ADA = { id: 'u-ada', username: EMAIL, email: EMAIL, enabled: true };
 const PERSON = { personId: 'person-1', organisationId: 'org-1', email: EMAIL, secondStep: false };
 const LOOKUP = `${ADMIN}/users?email=ada%40example.org&exact=true`;
-const noPassword = [ok([ADA]), ok([]), ok([])];
+// No credentials, no other provider, and no role that marks it as signing in by code.
+const noPassword = [ok([ADA]), ok([]), ok([]), ok([])];
 
 /** The accounts of one test, signed in already: `asked()` leaves the token request out. */
 function world(...answers: Parameters<typeof fakeHttp>) {
@@ -125,6 +127,11 @@ describe('firstPassword.stateOf', () => {
     ['needs_password', 'the account has no way in yet', noPassword],
     ['ready', 'the account has a password', [ok([ADA]), ok([{ type: 'password' }])]],
     ['ready', 'the account comes from a directory', [ok([{ ...ADA, federationLink: 'ldap' }])]],
+    [
+      'ready',
+      'the account signs in by emailed code',
+      [ok([ADA]), ok([]), ok([]), ok([{ id: 'r-code', name: BY_CODE_ROLE }])],
+    ],
     ['ready', 'another provider signs the account in', [ok([ADA]), ok([]), ok([{ userId: 'x' }])]],
   ])('is %s when %s', async (state, _when, answers) => {
     const w = world(...answers);
