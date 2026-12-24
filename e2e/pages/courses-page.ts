@@ -25,9 +25,16 @@ export class CoursesPage {
     return this.open(`${COURSES_PATH}/${id}`);
   }
 
-  /** Opens a part of a course's own page, which starts at what the course is made of. */
+  /**
+   * Opens a part of a course's own page, which starts at what the course is made of. The page starts
+   * to react a moment after the shell around it, and a press before that does nothing.
+   */
   async openTab(name: 'Course' | 'People' | 'Details'): Promise<void> {
-    await this.main.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+    const tab = this.main.getByRole('tab', { name: new RegExp(`^${name}`) });
+    await expect(async () => {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
+    }).toPass();
   }
 
   /** Drops the unfinished course this tab keeps, so the next one starts from an empty form. */
