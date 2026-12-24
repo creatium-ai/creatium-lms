@@ -2,6 +2,7 @@
 // wrong for a signed-in test, one to read what the mock has stored for it.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { answerCoach, launchCoach, recordResult } from './coach.ts';
 import { disconnect, finishSignIn, listConnections, startSignIn } from './connections.ts';
 import {
   confirmCompletion,
@@ -149,6 +150,18 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/attempts/${ANY}/complete$`),
     name: 'complete',
     run: withId((c) => confirmCompletion(c.session, c.id)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/courses/${ANY}/context-launch$`),
+    name: 'coach',
+    run: withId((c) => launchCoach(c.session, c.id)),
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/me/launches/${ANY}/result$`),
+    name: 'result',
+    run: withId((c) => recordResult(c.session, c.id, c.body)),
   },
   {
     method: 'GET',
@@ -334,6 +347,9 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     return true;
   }
   return (
-    answerUploaded(req, res, url) || answerPackage(req, res, url) || answerMedia(req, res, url)
+    answerCoach(res, url) ||
+    answerUploaded(req, res, url) ||
+    answerPackage(req, res, url) ||
+    answerMedia(req, res, url)
   );
 }

@@ -346,6 +346,10 @@ const requests: Record<string, With | With[]> = {
     (a) => `/me/courses/${a.dividedCourse}/items/${a.item}/launch`,
   ),
   'POST /me/courses/:courseId/context-launch': at((a) => `/me/courses/${a.course}/context-launch`),
+  'POST /me/launches/:launchId/result': at(
+    (a) => `/me/launches/${a.launch}/result`,
+    () => ({ score: 0.5 }),
+  ),
   'GET /me/learning-paths': at(() => '/me/learning-paths'),
   'GET /me/learning-paths/:pathId': at((a) => `/me/learning-paths/${a.path}`),
   'GET /me/progress': [at(() => '/me/progress'), at((a) => `/me/progress?courseId=${a.course}`)],
