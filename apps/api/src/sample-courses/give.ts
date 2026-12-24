@@ -11,7 +11,7 @@ const install = (organisationId: string) => ({ organisationId, id: null, request
 const failed = (log: Log, organisationId: string, error: unknown): void =>
   log({
     level: 'error',
-    msg: 'ready courses not added, they will be tried again',
+    msg: 'ready-made content not added, it will be tried again',
     organisationId,
     error: reasonOf(error),
   });
@@ -50,7 +50,7 @@ export async function giveToEveryCompany(
     }
   }
   if (given > 0) {
-    log({ level: 'info', msg: 'ready courses added', companies: given });
+    log({ level: 'info', msg: 'ready-made content added', companies: given });
   }
 }
 
@@ -70,7 +70,11 @@ export function startReadyCourses(
     try {
       await giveToEveryCompany(db, courses, log);
     } catch (error) {
-      log({ level: 'error', msg: 'ready courses could not be checked', error: reasonOf(error) });
+      log({
+        level: 'error',
+        msg: 'companies without ready-made content could not be checked',
+        error: reasonOf(error),
+      });
     } finally {
       running = false;
     }

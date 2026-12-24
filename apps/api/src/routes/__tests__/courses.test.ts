@@ -111,6 +111,19 @@ describe('POST /courses/sample', () => {
     await own.close();
   });
 
+  it('works the same with one ready course', async () => {
+    const own = await openWorld({ sampleCourses: [readyCourse('Fire')] });
+    const person = await own.actor(['author']);
+    const fire = Course.parse((await add(person)).body);
+    expect(fire.title).toBe('Fire');
+    expect((await add(person)).body).toEqual(fire);
+    expect((await person.call('get', '/courses')).body.items).toHaveLength(1);
+
+    await person.call('delete', `/courses/${fire.id}`);
+    expect((await add(person)).status).toBe(409);
+    await own.close();
+  });
+
   it('can be deleted, and added again', async () => {
     const { id } = Course.parse((await add(author)).body);
     expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);

@@ -458,7 +458,7 @@ it('completes the sign-up when the courses cannot be added, and they are added l
   expect(await coursesOf(made.id)).toEqual([]);
   expect(logs.lines()).toContainEqual(
     expect.objectContaining({
-      msg: expect.stringContaining('ready courses'),
+      msg: expect.stringContaining('ready-made content'),
       organisationId: made.id,
     }),
   );

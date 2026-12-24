@@ -749,11 +749,12 @@ when you leave it out. A change raises the version and keeps the first completio
 Repeating the current answers changes nothing. If the API returns
 `409`, read the latest answers before saving again.
 
-### Your own sample courses
+### Ready-made courses for every company
 
-"Try a sample course" in setup adds one small built-in course. To give every company your own courses
-instead, write them in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With
-Compose, also mount the file into the API container. The Helm chart has no setting for it yet.
+"Try a sample course" in setup adds one small built-in course. To give every company one or more
+courses of your own instead, write them in a JSON file and give the API its path in
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
+has no setting for it yet.
 
 ```json
 {
@@ -785,18 +786,18 @@ Compose, also mount the file into the API container. The Helm chart has no setti
   tab, and is done when the learner says so. Only `https` addresses are taken.
 - `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
 - Give each course a title of its own, and at most 20 courses.
-- All courses are added at once, published, and each link is also put in the Library. Admins see
-  them in **Courses**. Nobody is enrolled.
-- "Try a sample course" in setup opens the first of them.
+- One course is enough. All that the file holds are added at once, published, and each link is also
+  put in the Library. Admins see them in **Courses**. Nobody is enrolled.
+- "Try a sample course" in setup opens the course, or the first one when there are several.
 
-**Each company gets the courses once.** A new company has them when its first admin signs in.
-Companies that already exist get them in the background after the API starts, so there is no command
+**Each company gets what the file holds once.** A new company has it when its first admin signs in.
+Companies that already exist get it in the background after the API starts, so there is no command
 to run. Every 15 minutes the API looks for a company that was missed, for example after an error,
-which the log shows. Several API servers can do this at once. A closed company gets them
-after it opens again, and the organisation of the sample data does not get them.
+which the log shows. Several API servers can do this at once. A closed company gets it
+after it opens again, and the organisation of the sample data does not get it.
 
-After that the courses belong to the company. One that an admin renames or deletes stays that way.
-A change to the file reaches only companies that have not had their courses yet.
+After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
+A change to the file reaches only companies that have not been given anything yet.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.

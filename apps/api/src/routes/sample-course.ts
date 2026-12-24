@@ -29,7 +29,7 @@ async function openReadyCourse(db: Database, actor: AuditActor, courses: SampleC
   if (!course) {
     throw new ApiError(
       'conflict',
-      'The ready courses are no longer here. Create a course instead.',
+      'There is no ready-made course left to open. Create a course instead.',
     );
   }
   return course;

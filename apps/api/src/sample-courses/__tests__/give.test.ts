@@ -27,7 +27,9 @@ it('gives every company the courses, and a second pass changes nothing', async (
   for (const company of companies) {
     expect(await titlesOf(company)).toEqual(['Fire', 'Water']);
   }
-  expect(log.mock.calls).toEqual([[{ level: 'info', msg: 'ready courses added', companies: 2 }]]);
+  expect(log.mock.calls).toEqual([
+    [{ level: 'info', msg: 'ready-made content added', companies: 2 }],
+  ]);
 
   await t.db.delete(courses).where(eq(courses.title, 'Fire'));
   await pass();
