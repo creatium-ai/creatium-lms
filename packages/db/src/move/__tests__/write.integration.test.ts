@@ -163,6 +163,17 @@ describe('starting a move', () => {
     expect(await start()).toBe('not_empty');
   });
 
+  it('says so when a company here already uses the address', async () => {
+    const [{ slug }] = await old.db.select().from(organisations).where(eq(organisations.id, oak));
+    const address = slug ?? 'oak-school';
+    const company = { ...copy.organisations[0], slug: address };
+    await t.db.update(organisations).set({ slug: address });
+    expect(await startMoveIn(t.db, { adminId, company })).toBe('address_taken');
+    expect(await companies()).toHaveLength(1);
+    await t.db.update(organisations).set({ slug: null });
+    expect(await startMoveIn(t.db, { adminId, company })).toBe('started');
+  });
+
   it('refuses an LMS with a key in it, as the key would be lost', async () => {
     const [{ id }] = await t.db.select().from(organisations);
     await t.db.insert(schema.connectorConnections).values({
@@ -214,6 +225,17 @@ describe('finishing a move', () => {
 });
 
 describe('canceling a move', () => {
+  it('cannot be finished any more, and a finished one not again', async () => {
+    await arrive(t.db, adminId, copy);
+    await cancelMoveIn(t.db, adminId);
+    expect(await finish()).toEqual({ status: 'not_arriving' });
+    await arrive(t.db, adminId, copy);
+    expect(await finish()).toEqual({ status: 'finished' });
+    expect(await finish()).toEqual({ status: 'not_arriving' });
+    expect(await cancelMoveIn(t.db, adminId)).toBe('nothing');
+    expect(await companies()).toEqual([oak]);
+  });
+
   it('takes away every row that arrived, so it can start again', async () => {
     const rowsOf = async () => {
       const counted: Record<string, number> = {};

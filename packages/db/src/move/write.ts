@@ -70,7 +70,11 @@ async function holdArriving(tx: Transaction, organisationId: string): Promise<vo
   }
 }
 
-/** Writes a page that `readMovedPage` gave. The tables come in the order of `movedTableNames`. */
+/**
+ * Writes a page that `readMovedPage` gave. The tables come in the order of `movedTableNames`.
+ * A page written twice fails. So the caller notes in the same transaction that it is in, and
+ * after a break looks there before it asks for a page again.
+ */
 export async function writeMovedPage(
   tx: Transaction,
   organisationId: string,
@@ -123,13 +127,19 @@ export async function tieMovedPage(
   );
 }
 
-/** The company's own row, which every other one needs. It is closed until the move is finished. */
-export async function writeArrivingCompany(tx: Transaction, row: MovedRow): Promise<void> {
+/**
+ * The company's own row, which every other one needs. It is closed until the move is finished.
+ * False when another company already uses its address.
+ */
+export async function writeArrivingCompany(tx: Transaction, row: MovedRow): Promise<boolean> {
   const moved = movedTable(getTableName(organisations));
   const names = namesIn(moved, [row]);
   const { from, value } = given(moved, names, [row]);
-  await tx.execute(
+  const written = await rowsOf<{ id: string }>(
+    tx,
     sql`insert into organisations (${list(names.map(named))}, closed_at)
-      select ${list(names.map(value))}, now() from ${from}`,
+      select ${list(names.map(value))}, now() from ${from}
+      on conflict (slug) do nothing returning organisations.id::text as id`,
   );
+  return written.length === 1;
 }
