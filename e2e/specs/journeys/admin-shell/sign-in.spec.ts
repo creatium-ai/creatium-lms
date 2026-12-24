@@ -46,14 +46,15 @@ test('the company sign-in needs no email, and leaves out one that was typed', as
 });
 
 // Company sign-up is on here. The first-admin journey has it off, and stays on the page itself.
-test('sign-up leads a new company to Start free, and back to sign-in', async ({ page }) => {
+test('sign-up leads a new company to its own page, and back to sign-in', async ({ page }) => {
   const shell = new AdminShellPage(page);
   await shell.open('/admin');
-  await page.getByRole('link', { name: /^(Sign up|Start setup)$/ }).click();
-  await expect(page).toHaveURL('/start');
-  await expect(shell.heading('Start free')).toBeVisible();
+  await page.getByRole('link', { name: 'Sign up' }).click();
+  await expect(page).toHaveURL('/sign-up');
+  await expect(shell.heading('Sign up')).toBeVisible();
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL('/admin');
+  await expect(page).toHaveURL('/sign-in');
+  await expect(shell.heading(ADMIN_SIGN_IN)).toBeVisible();
 });

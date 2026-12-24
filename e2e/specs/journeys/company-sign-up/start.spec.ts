@@ -36,7 +36,7 @@ test('start free, paste the code, make a password and go on to sign-in', async (
       early.push(new URL(request.url()).pathname);
     }
   });
-  await page.goto('/start');
+  await page.goto('/sign-up');
   await page.getByLabel('Company name').fill('River Mill');
   await expect(page.getByText(/\/river-mill-2$/).first()).toBeAttached();
   await page.getByLabel('Work email').fill(EMAIL);
@@ -48,7 +48,7 @@ test('start free, paste the code, make a password and go on to sign-in', async (
   await expectNoA11yViolations(page);
   // Back, and the address itself, both lead to the first screen with everything still typed in.
   await page.goBack();
-  await expect(heading(page, 'Start free')).toBeFocused();
+  await expect(heading(page, 'Sign up')).toBeFocused();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: `Use another email, ${EMAIL}` }).click();
   await expect(page.getByLabel('Work email')).toHaveValue(EMAIL);
@@ -82,7 +82,7 @@ test('start free, paste the code, make a password and go on to sign-in', async (
 });
 
 test('sign-up works with the keyboard alone, and without a password', async ({ page }) => {
-  await page.goto('/start');
+  await page.goto('/sign-up');
   await page.keyboard.press('Enter');
   await tabTo(page, 'Company name');
   await page.keyboard.type('Oak Hill');
@@ -107,7 +107,7 @@ test('someone with an account gets the same screens, and their code signs them i
   page,
 }) => {
   const email = 'has-account@example.org';
-  await page.goto('/start');
+  await page.goto('/sign-up');
   await page.getByLabel('Company name').fill('Birch Bay');
   await page.getByLabel('Work email').fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -118,15 +118,21 @@ test('someone with an account gets the same screens, and their code signs them i
   expect(sent.method()).toBe('POST');
   expect(Object.fromEntries(new URLSearchParams(sent.postData() ?? ''))).toEqual({
     email,
-    returnTo: '/',
+    returnTo: '/sign-in',
   });
   await expect(page).toHaveURL(/\/protocol\/openid-connect\/auth(\?|$)/);
+});
+
+test('the old address still leads here', async ({ page }) => {
+  await page.goto('/start');
+  await expect(page).toHaveURL('/sign-up');
+  await expect(heading(page, 'Sign up')).toBeVisible();
 });
 
 test('nothing is cut off with the page twice as large', async ({ page }) => {
   // What a browser does at 200%: half the room, in both directions.
   await page.setViewportSize({ width: 640, height: 360 });
-  await page.goto('/start');
+  await page.goto('/sign-up');
   await expectNoHorizontalOverflow(page);
   await page.getByRole('button', { name: 'Continue' }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Continue' })).toBeInViewport();

@@ -107,11 +107,33 @@ describe('renaming a unit', () => {
     expect(screen.queryByText('Give the team a name.')).toBeNull();
   });
 
+  it('drops the warning of a change that could not be sent as soon as the name is edited', async () => {
+    vi.mocked(changeUnitAction).mockRejectedValue(new TypeError('no connection'));
+    const user = await rename('South coast');
+    expect((await screen.findByRole('alert')).textContent).toContain('could not be sent');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 's');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('asks for a name before sending anything', async () => {
     await rename('');
     expect(screen.getByText('Give the team a name.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Name' }));
     expect(changeUnitAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps the name as it was sent until the answer is in, so a refusal is about what is shown', async () => {
+    const held = Promise.withResolvers<UnitChangeResult>();
+    vi.mocked(changeUnitAction).mockReturnValue(held.promise);
+    const user = await rename('North');
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    await user.type(field, 'e');
+    expect(field.value).toBe('North');
+    held.resolve({ kind: 'refused', refusal: { reason: 'name_taken' } });
+    await screen.findByRole('alert');
+    await user.type(field, 'e');
+    expect(field.value).toBe('Northe');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('closes, and says so, when the unit is gone', async () => {
@@ -323,6 +345,20 @@ describe('adding a unit', () => {
     await user.click(button('Add'));
     await screen.findByRole('alert');
     await user.type(field, 'e');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+  });
+
+  it('drops the refusal under another team too, as soon as the name is edited', async () => {
+    refuse('name_taken');
+    const { user } = show(UNITS, { unit: NORTH });
+    await choose(user, 'Add a team inside');
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'Mill');
+    await user.click(button('Add'));
+    await screen.findByRole('alert');
+    await user.type(field, 's');
     expect(screen.queryByRole('alert')).toBeNull();
     await user.click(button('Add'));
     expect((await screen.findByRole('alert')).textContent).toContain('already has this name');

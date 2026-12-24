@@ -34,7 +34,7 @@ test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off' });
 test('one email opens the new company’s setup, after the authenticator this install requires', async ({
   page,
 }) => {
-  await page.goto('/start');
+  await page.goto('/sign-up');
   await page.getByLabel('Company name').fill(COMPANY);
   await expect(page.getByText('localhost:3000/willow-works', { exact: true })).toBeVisible();
   await page.getByLabel('Work email').fill(EMAIL);

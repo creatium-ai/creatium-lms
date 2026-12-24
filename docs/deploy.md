@@ -1004,15 +1004,15 @@ With Compose, set both in `.env` and recreate both services. Configure the same 
 [account creation](#accounts-made-by-an-invite) on the sign-in server and API.
 Sign-up defaults to off. If requested without these prerequisites, the API logs one
 sign-up warning and leaves the routes out. The web app shows its missing page at
-`/start`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
+`/sign-up`. For sign-up without a password, also turn on [emailed codes](#sign-in-with-an-emailed-code).
 Existing startup checks for malformed or incomplete mail settings still apply.
 
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
-Anyone can use **Start free** at `/start`. **Sign up** on the admin sign-in page leads there
-too. The first email contains a six-digit code. Requesting a new code ends the old one.
+Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
+leads to the first. The old address `/start` still works. The first email contains a six-digit code. Requesting a new code ends the old one.
 
 Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
 second account or company is made. The page looks the same for everyone until the right code is
