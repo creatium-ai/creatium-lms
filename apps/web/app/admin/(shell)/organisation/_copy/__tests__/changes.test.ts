@@ -29,7 +29,7 @@ describe('the words for a change that was not made', () => {
   const COURSES = 'Courses are taken from it on each course\'s page, under "Assigned to".';
   const PATHS =
     'Learning paths are no longer part of these pages. Whoever runs your LMS can take them from it.';
-  const GROUPS = 'Sign-in groups are removed in the sign-in settings, under "Groups to roles".';
+  const GROUPS = 'Sign-in groups are removed in the sign-in settings, under "Roles from groups".';
 
   it.each([
     [{ rules: true }, 'courses assigned to it', COURSES],

@@ -108,6 +108,10 @@ function listUsers(users: FakeUser[], query: URLSearchParams): Answer {
 
 function createUser({ users, receipts }: FakeKeycloak, body: string): Answer {
   const given = JSON.parse(body) as Pick<FakeUser, 'username' | 'email'> & Partial<FakeUser>;
+  // As Keycloak 26.8.4 answers, which takes the same characters in the address.
+  if (/[!#$%&'*/=?^`{|}~]/.test(given.username)) {
+    return [400, { field: 'username', errorMessage: 'error-username-invalid-character' }];
+  }
   if (users.some((user) => same(user.email, given.email) || same(user.username, given.username))) {
     return [409, { errorMessage: 'User exists with same username or email' }];
   }

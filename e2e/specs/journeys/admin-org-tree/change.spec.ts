@@ -196,7 +196,7 @@ test('a team with a course and a sign-in group on it says both, and where each i
       'courses assigned to it and sign-in groups that give a role over it',
     );
     await expect(alert).toContainText('on each course\'s page, under "Assigned to"');
-    await expect(alert).toContainText('in the sign-in settings, under "Groups to roles"');
+    await expect(alert).toContainText('in the sign-in settings, under "Roles from groups"');
     await expect(alert).not.toContainText('Try again');
     await expect(org.dialogButton('Delete team', 'alertdialog')).toHaveCount(0);
     await expect(page.getByText(RAW_API_TEXT)).toHaveCount(0);

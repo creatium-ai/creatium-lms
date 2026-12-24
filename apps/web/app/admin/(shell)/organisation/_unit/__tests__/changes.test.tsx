@@ -251,7 +251,7 @@ describe('deleting a unit', () => {
   it.each([
     ['a course', { rules: true }, /courses assigned to it.*under "Assigned to"/],
     ['a learning path', { paths: true }, /learning paths assigned to it.*Whoever runs your LMS/],
-    ['a sign-in group', { mappings: true }, /sign-in groups that.*under "Groups to roles"/],
+    ['a sign-in group', { mappings: true }, /sign-in groups that.*under "Roles from groups"/],
     ['something unknown', { other: true }, /this page cannot name still uses this team/],
   ])('names %s in the way, and does not ask to try again', async (_what, held, words) => {
     answer({ kind: 'refused', refusal: { reason: 'in_use', inUse: { ...NOTHING, ...held } } });

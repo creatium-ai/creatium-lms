@@ -1,8 +1,10 @@
 'use client';
 
-import { EmptyState, SectionCard, UsersIcon } from '@open-lms/maker-ui';
+import { EmptyState, UsersIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { Fold, Lead } from '../../../../_ui/Fold';
 import * as C from '../_copy/mappings';
+import { NOT_LOADED } from '../_copy/screen';
 import type { MappingsView } from '../_state/load';
 import { AddButton } from './AddButton';
 import { ChangeNotice } from './ChangeNotice';
@@ -37,32 +39,36 @@ export function MappingsCard({ view }: { view: MappingsView }): JSX.Element {
   const { asked, open, times, ask, close } = useAsk<MappingAsk>();
   const { rows, roles } = view;
   const removing = asked?.kind === 'remove';
+  const unread = rows.kind === 'problem';
   return (
-    <S.Half>
-      <SectionCard title={C.TITLE} description={C.LEAD}>
-        <S.Tall>
-          <ChangeNotice changes={changes} shown={rows} />
-          <Body view={view} busy={changes.pending} onAsk={ask} />
-          {rows.kind === 'list' ? (
-            <AddButton wide label={C.ADD.open} onClick={() => ask({ kind: 'add' })} />
-          ) : null}
-        </S.Tall>
-        {/* A new form each time, so nothing typed before is left in it. */}
-        <MappingFormDialog
-          key={times}
-          open={open && !removing}
-          row={asked?.kind === 'change' ? asked.row : null}
-          roles={roles}
-          changes={changes}
-          onClose={close}
-        />
-        <RemoveMapping
-          open={open && removing}
-          row={removing ? asked.row : null}
-          changes={changes}
-          onClose={close}
-        />
-      </SectionCard>
-    </S.Half>
+    <Fold
+      title={C.TITLE}
+      state={unread ? NOT_LOADED : C.countText(rows.items)}
+      alert={unread || changes.said !== null}
+    >
+      <Lead>{C.LEAD}</Lead>
+      <ChangeNotice changes={changes} shown={rows} />
+      <Body view={view} busy={changes.pending} onAsk={ask} />
+      {unread ? null : (
+        <S.Under>
+          <AddButton label={C.ADD.open} onClick={() => ask({ kind: 'add' })} />
+        </S.Under>
+      )}
+      {/* A new form each time, so nothing typed before is left in it. */}
+      <MappingFormDialog
+        key={times}
+        open={open && !removing}
+        row={asked?.kind === 'change' ? asked.row : null}
+        roles={roles}
+        changes={changes}
+        onClose={close}
+      />
+      <RemoveMapping
+        open={open && removing}
+        row={removing ? asked.row : null}
+        changes={changes}
+        onClose={close}
+      />
+    </Fold>
   );
 }

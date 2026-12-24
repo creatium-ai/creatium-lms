@@ -60,6 +60,16 @@ describe('sign-in accounts over HTTP, against a sign-in server on this machine',
     ]);
   });
 
+  it('makes an account for an address the server would refuse as a username', async () => {
+    const person = { ...aPerson(), email: `o'neil${made}@example.org` };
+
+    await accounts.ensureFor(person);
+    const chosen = await accounts.firstPassword.choose(person, PASSWORD);
+
+    expect(chosen).toEqual({ ok: true });
+    expect(server.userOf(person.email)).toMatchObject({ email: person.email, emailVerified: true });
+  });
+
   it('signs in once for many people invited at the same moment', async () => {
     const fresh = connect();
     const people = Array.from({ length: 5 }, aPerson);

@@ -36,11 +36,16 @@ it('sends learners straight to signing in when the admin added the LMS for every
   expect(learner?.[2]?.textContent).toContain('Sign in');
 });
 
+it('says that the admin gives learners the connection link', () => {
+  const learner = within(open()).getByRole('region', { name: 'What each learner does' });
+  expect(within(learner).getAllByRole('listitem')[0]?.textContent).toContain('You give it to them');
+});
+
 it.each([
   ['Claude', 'lms-claude'],
   ['ChatGPT', 'lms-chatgpt'],
-])('gives the client ID for %s, for when the URL is not enough', (name, clientId) => {
+])('gives the client ID for %s, for when the link is not enough', (name, clientId) => {
   const row = within(open()).getByText(clientId).closest('div');
   expect(row?.textContent).toContain(name);
-  expect(row?.closest('li')?.textContent).toContain('Usually the URL is enough');
+  expect(row?.closest('li')?.textContent).toContain('Usually the link is enough');
 });
