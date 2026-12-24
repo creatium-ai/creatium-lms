@@ -23,11 +23,6 @@ export const Outline = styled('div')(({ theme }) => ({
   minWidth: 0,
   [theme.breakpoints.up('md')]: beside('minmax(0, 1fr) clamp(300px, 32%, 340px)'),
   [SHORT_SCREEN]: beside('minmax(0, 1fr) 300px'),
-  '&[data-alone]': {
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    gridTemplateRows: 'auto',
-    gridTemplateAreas: '"title" "modules"',
-  },
 }));
 
 export const Title = styled('h2')(({ theme }) => ({
@@ -57,27 +52,42 @@ export const Module = styled(Card)(({ theme }) => ({
 
 export const Empty = styled(Card)({ padding: SIDE, borderRadius: 20 });
 
-export const ModuleHead = styled('div')(({ theme }) => ({
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: 10,
-  paddingBottom: 12,
-  borderBottom: line(theme),
-  '& > span:last-of-type': { flex: 'none' },
-}));
+export const ModuleName = styled('h3')({ margin: 0 });
 
-export const ModuleName = styled('h3')(({ theme }) => ({
+/** The whole line of a module opens and closes it. */
+export const ModuleToggle = styled('button')(({ theme }) => ({
   ...theme.typography.h3,
-  display: 'flex',
-  alignItems: 'baseline',
+  display: 'grid',
+  gridTemplateColumns: 'auto minmax(0, 1fr) auto auto',
+  alignItems: 'center',
   gap: 12,
-  minWidth: 0,
-  margin: 0,
+  width: '100%',
+  minHeight: 44,
+  padding: '0 0 8px',
+  border: 0,
+  borderRadius: 12,
+  background: 'none',
   color: theme.maker.scale.teal['700'],
   fontSize: 18,
   lineHeight: 1.25,
+  textAlign: 'left',
   overflowWrap: 'anywhere',
+  cursor: 'pointer',
+  '& > svg': { width: 20, height: 20, transition: 'transform 160ms ease' },
+  '&[aria-expanded="true"] > svg': { transform: 'rotate(180deg)' },
+  '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
+  '@media (prefers-reduced-motion: reduce)': { '& > svg': { transition: 'none' } },
+}));
+
+export const ModuleCount = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  whiteSpace: 'nowrap',
+}));
+
+export const ModuleBody = styled('div')(({ theme }) => ({
+  '&[hidden]': { display: 'none' },
+  '&[data-named="true"]': { borderTop: line(theme) },
 }));
 
 /** "Module 1", in front of its name. */

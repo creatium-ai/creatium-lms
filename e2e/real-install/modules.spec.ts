@@ -83,6 +83,7 @@ for (const { name, engine, who, looks, prefs } of WAYS) {
     await test.step('is not done yet', () => learner.isNotDoneYet());
     const admin = await adminAgain(browser);
     await C.openCourse(admin, SAFETY);
+    await new CoursesPage(admin).openTab('People');
     const row = new CoursesPage(admin).learners.getByRole('row').filter({ hasText: P.nameOf(who) });
     await expect(row).toContainText('75% done');
     await expect(row).not.toContainText('Completed');

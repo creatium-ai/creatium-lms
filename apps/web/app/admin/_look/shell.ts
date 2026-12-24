@@ -1,8 +1,15 @@
 import { SHORT_SCREEN, type MakerSkin } from '@open-lms/maker-ui';
 import { GROUND_SIZE } from './ground';
 
-/** The room a page keeps free at its end on a phone, for the bar along the bottom. */
-const TABS_ROOM = 112;
+/** The bar along the bottom of a phone, with what is under it: Maker's own numbers for it. */
+const TABS_HEIGHT = 62;
+const TABS_BOTTOM = 'max(14px, env(safe-area-inset-bottom, 0px))';
+/** From here on up nothing of the page is faded. It starts a little above the bar. */
+const FADE = `calc(${TABS_HEIGHT + 40}px + ${TABS_BOTTOM})`;
+/** Just under the top of the bar nothing of the page is left. */
+const FADED = `calc(${TABS_HEIGHT - 8}px + ${TABS_BOTTOM})`;
+/** The room a page keeps free at its end on a phone, so its last line stands clear of both. */
+const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
 // A wide desk gets a wider page, up to where lines would be long to read.
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
@@ -13,7 +20,7 @@ const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 /** The menu, the bars and the page's frame. */
 export const shellSkin: MakerSkin = {
   // One picture, still behind every page, with no light or tint over it.
-  shell: () => ({
+  shell: ({ maker, zIndex }) => ({
     '&[data-ground="pattern"]::before': {
       position: 'fixed',
       backgroundSize: GROUND_SIZE,
@@ -21,6 +28,19 @@ export const shellSkin: MakerSkin = {
     },
     // This picture needs no second copy to hide where it repeats.
     '&[data-ground="pattern"]::after': { content: 'none' },
+    // On a phone the page fades out behind the bar, so it is seen to go on. It is the same picture
+    // in the same place once more, over the page and under the bar, and only its foot shows.
+    '&[data-ground="pattern"]:has(> [data-phone-tabs])::after': {
+      content: '""',
+      position: 'fixed',
+      zIndex: zIndex.appBar - 1,
+      backgroundColor: maker.surface.page,
+      backgroundSize: GROUND_SIZE,
+      backgroundPosition: 'center top',
+      transform: 'none',
+      maskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
+      WebkitMaskImage: `linear-gradient(to top, #000 ${FADED}, transparent ${FADE})`,
+    },
   }),
   shellMain: ({ maker }) => ({
     // The room a browser leaves around a focused control, so that neither bar lies over it.

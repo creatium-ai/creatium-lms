@@ -44,6 +44,7 @@ afterEach(cleanup);
 
 describe('the page of one course', () => {
   it('shows the groups and teams that get the course', async () => {
+    vi.mocked(loadCountsOf).mockResolvedValue(null);
     vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
     await open();
     expect(heading()).toBe(aCourse().title);
