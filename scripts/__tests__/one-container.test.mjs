@@ -95,10 +95,12 @@ test('only the API and Keycloak receive the optional mail settings', () => {
   }
 });
 
-test('the web app gets the name and logos for dark and light pages', () => {
+test('the web app gets both logos and shares its name with the API and Keycloak', () => {
   const brand = { LMS_NAME: 'Trial', LMS_LOGO: '/white.svg', LMS_LOGO_ON_LIGHT: '/dark.svg' };
-  const { web } = settings({ ...env, ...brand });
+  const { web, api, keycloak } = settings({ ...env, ...brand });
   for (const [name, value] of Object.entries(brand)) assert.equal(web[name], value);
+  assert.equal(api.LMS_NAME, brand.LMS_NAME);
+  assert.equal(keycloak.LMS_NAME, brand.LMS_NAME);
 });
 
 test('the sign-in words, the emailed code and the one-time code reach the services that use them', () => {

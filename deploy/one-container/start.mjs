@@ -136,6 +136,7 @@ export function settings(env) {
   const auth = `http://127.0.0.1:${authPort}/auth`;
   const publicUrls = { LMS_WEB_URL: origin, KEYCLOAK_PUBLIC_URL: origin + '/auth' };
   const words = {
+    LMS_NAME: env.LMS_NAME,
     LMS_SIGN_IN_TITLE: env.LMS_SIGN_IN_TITLE,
     LMS_SIGN_IN_TEXT: env.LMS_SIGN_IN_TEXT,
   };
@@ -219,7 +220,6 @@ export function settings(env) {
     web: {
       ...publicUrls,
       ...words,
-      LMS_NAME: env.LMS_NAME,
       LMS_LOGO: env.LMS_LOGO,
       LMS_LOGO_ON_LIGHT: env.LMS_LOGO_ON_LIGHT,
       LMS_COACH_URL: env.LMS_COACH_URL,

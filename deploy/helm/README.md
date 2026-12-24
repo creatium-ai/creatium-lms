@@ -85,6 +85,10 @@ and skip the import. A realm holds users and sign-in rules.
 | Valid post logout redirect URIs | `https://lms.example.org/*` | `http://localhost:3000/*` |
 | Web origins                     | `https://lms.example.org`   | `http://localhost:3000`   |
 
+Helm sends `learner.name` to the web app and API. If you use our Keycloak image, set `LMS_NAME`
+to the same value on that service and restart it. With another image, set **Display name** in
+the realm by hand. Use "Acme LMS" for `Acme`. See [Name the install](../../docs/learner-themes.md#name-the-install).
+
 ## 5. Create the API Secret
 
 Save `$HOME/.config/open-lms/api.env` with your own values. URL-encode credentials in

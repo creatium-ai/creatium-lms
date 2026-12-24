@@ -66,8 +66,16 @@ the install decides again. When the brand cannot be read, a learner keeps the th
 ## Name the install
 
 Set `LMS_NAME` to show your organisation's name beside the menu, in the footer and in the browser
-tab. AI assistants get it for the connector, with "LMS" after it: `Acme` becomes "Acme LMS"
-([MCP server](architecture/mcp-server.md)). A connector that was added before the name changed can keep its old name until it is added again.
+tab. Sign-in code emails and the [MCP connector](architecture/mcp-server.md) use the
+name with "LMS" at the end. `Acme` becomes "Acme LMS". `Acme LMS` stays as it is. An existing
+connector may keep its old name until you add it again.
+
+At each start, our Keycloak setup uses this name for the `lms` realm's **Display name**.
+Leave `LMS_NAME` blank to keep the current name. **HTML Display name** stays as it is.
+
+Compose and the one-container image pass the name to Keycloak. On Render, Railway and CapRover,
+set `LMS_NAME` on `web`, `api` and `auth` and redeploy them. With Helm, give your
+[separate Keycloak service](../deploy/helm/README.md#4-set-up-keycloak) the same name as `learner.name`.
 
 Set `LMS_LOGO` to show a logo beside the menu in place of the name. Give the https address of a
 picture that reads well on dark glass for the Room theme, or on light paper for the Paper theme, or a path on this
