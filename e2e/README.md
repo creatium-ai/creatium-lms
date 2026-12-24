@@ -54,6 +54,9 @@ running on those ports are reused outside CI, so a web server you started yourse
 given the same `API_BASE_URL`. Set `E2E_WEB_PORT` to serve the web app on another port, and
 `MOCK_API_PORT` to serve the mock API on another port.
 
+A second web server, on the port after the first, runs the same build with `LMS_FRONT_PAGE=true` for
+`specs/journeys/front-page`.
+
 Useful flags: `--project=phone`, `--headed`, `--ui`. After a failure, open the report with
 `pnpm --filter @open-lms/e2e exec playwright show-report`. Traces, screenshots and video are
 kept for failed tests in `test-results/`.

@@ -1,5 +1,5 @@
 {
-  "id": "213ebda3-c02b-4cc2-acf4-51888eeb4a4c",
+  "id": "842866e9-04f4-48a7-9648-bf3f20757e4b",
   "prevId": "5738efc5-3937-481b-a66e-c862a905d05c",
   "version": "7",
   "dialect": "postgresql",
@@ -1040,6 +1040,21 @@
         }
       },
       "indexes": {
+        "company_sign_ups_email": {
+          "name": "company_sign_ups_email",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "company_sign_ups_expiry": {
           "name": "company_sign_ups_expiry",
           "columns": [
@@ -1074,15 +1089,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "company_sign_ups_email_unique": {
-          "name": "company_sign_ups_email_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
         "company_sign_ups_email_lower_case": {
@@ -1149,12 +1156,6 @@
         },
         "paused_at": {
           "name": "paused_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "finished_at": {
-          "name": "finished_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -1262,10 +1263,6 @@
         "company_moves_connected_before_paused": {
           "name": "company_moves_connected_before_paused",
           "value": "\"company_moves\".\"paused_at\" is null or \"company_moves\".\"connected_at\" is not null"
-        },
-        "company_moves_paused_before_finished": {
-          "name": "company_moves_paused_before_finished",
-          "value": "\"company_moves\".\"finished_at\" is null or \"company_moves\".\"paused_at\" is not null"
         }
       },
       "isRLSEnabled": false

@@ -85,6 +85,10 @@ and skip the import. A realm holds users and sign-in rules.
 | Valid post logout redirect URIs | `https://lms.example.org/*` | `http://localhost:3000/*` |
 | Web origins                     | `https://lms.example.org`   | `http://localhost:3000`   |
 
+Helm sends `learner.name` to the web app and API. If you use our Keycloak image, set `LMS_NAME`
+to the same value on that service and restart it. With another image, set **Display name** in
+the realm by hand. Use "Acme LMS" for `Acme`. See [Name the install](../../docs/learner-themes.md#name-the-install).
+
 ## 5. Create the API Secret
 
 Save `$HOME/.config/open-lms/api.env` with your own values. URL-encode credentials in
@@ -375,7 +379,7 @@ create extra schemas before migrations. Disable `migrations.enabled` only if ano
 process applies migrations first.
 
 Set `learner` for the name, logo, theme and coach of the learner pages (`LMS_NAME`, `LMS_LOGO`,
-`LMS_LOGO_ON_LIGHT`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
+`LMS_LOGO_ON_LIGHT`, `LMS_FRONT_PAGE`, `LMS_FRONT_PAGE_MARK`, `LMS_FRONT_PAGE_LINK`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
 
 **Development only.** With `devSecret.create=true`, leave `existingSecret` empty and
 put the API settings in `devSecret.stringData`. Helm stores them in release history.

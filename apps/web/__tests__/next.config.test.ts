@@ -17,6 +17,14 @@ it.each([
   expect(redirects).toContainEqual({ source, destination, permanent: false });
 });
 
+it('keeps only the front page files that exist', async () => {
+  const kept = ((await config.headers?.()) ?? []).filter(({ headers }) =>
+    headers.some(({ key }) => key === 'Cache-Control'),
+  );
+  expect(kept.map(({ source }) => source)).toContain('/assets/site/img/dusk.webp');
+  expect(kept.filter(({ source }) => /[:*(]/.test(source))).toEqual([]);
+});
+
 async function onEveryPage() {
   const rules = (await config.headers?.()) ?? [];
   return rules.find((rule) => rule.source === '/:path*')?.headers;
