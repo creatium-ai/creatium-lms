@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
+import { type PgColumn } from 'drizzle-orm/pg-core';
+import { type Express } from 'express';
+import { schema } from '@open-lms/db';
+import { COACH_CONTENT, type OpenTestDb } from '@open-lms/db/testing';
+import { type MultipartStore } from '../../storage/multipart-store.js';
+
+type Row = Record<string, unknown> & { id: string };
+
+/** One of each thing an organisation has that a request can name. */
+export interface Things {
+  lead: string;
+  person: string;
+  group: string;
+  /** One the company directory keeps, which only SCIM changes. */
+  scimGroup: string;
+  mapping: string;
+  unit: string;
+  course: string;
+  dividedCourse: string;
+  videoCourse: string;
+  ltiCourse: string;
+  module: string;
+  item: string;
+  rule: string;
+  path: string;
+  assignment: string;
+  libraryItem: string;
+  attempt: string;
+  /** The caller's, of a coach. */
+  launch: string;
+  video: string;
+  ltiTool: string;
+  lineItem: string;
+  scimToken: string;
+}
+
+export type Db = OpenTestDb['db'];
+export type Server = Express;
+
+/** Finds them among the rows of `seedEveryTable`. `lead` is its admin, `person` someone else. */
+async function thingsOf(db: Db, org: string): Promise<Omit<Things, 'launch'>> {
+  const first = async (table: unknown, is: (row: Row) => boolean = () => true) => {
+    const rows = (await db.select().from(table as typeof schema.users)) as unknown as Row[];
+    const row = rows.find((one) => one.organisationId === org && is(one));
+    if (!row) {
+      throw new Error('seedEveryTable has no such row');
+    }
+    return row;
+  };
+  const lead = (await first(schema.users, (row) => row.externalId === `real-${org}`)).id;
+  const course = await first(schema.courses, (row) => row.title === 'Real course');
+  const module = await first(schema.courseModules);
+  const enrolment = await first(
+    schema.enrolments,
+    (row) => row.userId === lead && row.courseId === course.id,
+  );
+  const attempt = await first(schema.attempts, (row) => row.enrolmentId === enrolment.id);
+  const video = await first(schema.videos, (row) => row.state === 'uploading');
+  const lineItem = await first(schema.ltiLineItems);
+  return {
+    lead,
+    person: (await first(schema.users, (row) => row.id !== lead)).id,
+    group: (await first(schema.groups, (row) => row.source === 'manual')).id,
+    scimGroup: (await first(schema.groups, (row) => row.source === 'scim')).id,
+    mapping: (await first(schema.groupRoleMappings)).id,
+    unit: (await first(schema.orgUnits)).id,
+    course: course.id,
+    dividedCourse: module.courseId as string,
+    videoCourse: video.courseId as string,
+    ltiCourse: lineItem.courseId as string,
+    lineItem: lineItem.id,
+    module: module.id,
+    item: (await first(schema.courseItems)).id,
+    rule: (await first(schema.enrolmentRules)).id,
+    path: (await first(schema.learningPaths)).id,
+    assignment: (await first(schema.learningPathAssignments)).id,
+    libraryItem: (await first(schema.libraryItems)).id,
+    attempt: attempt.id,
+    video: video.id,
+    ltiTool: (await first(schema.ltiTools)).id,
+    scimToken: (await first(schema.scimTokens)).id,
+  };
+}
+
+/** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
+async function join(db: Db, organisationId: string, things: Omit<Things, 'launch'>): Promise<void> {
+  const { lead, person, unit, group, scimGroup, dividedCourse } = things;
+  const held = { organisationId, userId: person };
+  await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
+  await db.insert(schema.groupMembers).values([
+    { ...held, groupId: group },
+    { ...held, groupId: scimGroup },
+  ]);
+  await db.insert(schema.connectorConnections).values({
+    ...held,
+    provider: 'google_drive',
+    sealedKey: 'sealed',
+    sealedWith: 'k1',
+  });
+  await db.insert(schema.roleAssignments).values({ ...held, role: 'manager', orgUnitId: unit });
+  await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId: lead, courseId: dividedCourse });
+  await db
+    .update(schema.courses)
+    .set({ published: true })
+    .where(eq(schema.courses.id, dividedCourse));
+}
+
+/** A person in the middle of a session with a coach. */
+async function launchCoach(db: Db, organisationId: string, userId: string): Promise<string> {
+  const [course] = await db
+    .insert(schema.courses)
+    .values({
+      organisationId,
+      title: 'Real coach',
+      published: true,
+      ...COACH_CONTENT,
+    })
+    .returning();
+  const [enrolment] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId, userId, courseId: course.id })
+    .returning();
+  const launchId = randomUUID();
+  await db
+    .insert(schema.attempts)
+    .values({ organisationId, enrolmentId: enrolment.id, state: { launchId } });
+  return launchId;
+}
+
+/** One of each thing of an organisation made by `seedEveryTable`. */
+export async function seedThings(db: Db, organisationId: string): Promise<Things> {
+  await db
+    .insert(schema.groups)
+    .values({ organisationId, name: 'Directory', source: 'scim', sourceId: 'directory' });
+  const things = await thingsOf(db, organisationId);
+  await join(db, organisationId, things);
+  return { ...things, launch: await launchCoach(db, organisationId, things.lead) };
+}
+
+/** Storage has to know the upload too, or it is given up. */
+export async function openUpload(db: Db, media: MultipartStore, { video }: Things): Promise<void> {
+  const row = eq(schema.videos.id, video);
+  const [{ storageKey }] = await db.select().from(schema.videos).where(row);
+  const storageUploadId = await media.start(storageKey);
+  await db.update(schema.videos).set({ storageUploadId }).where(row);
+}
+
+/**
+ * The seed gives every organisation the same looks and settings. These differ, or an answer with
+ * another organisation's would read the same.
+ */
+export async function setApart(db: Db, organisationId: string): Promise<void> {
+  const own = <T extends { organisationId: PgColumn }>(table: T) =>
+    eq(table.organisationId, organisationId);
+  const { aiCoaches, aiProviderKeys, brandLogos, brandLooks } = schema;
+  const { connectorApps, learnerBackgrounds, mcpSettings } = schema;
+  const bytes = Buffer.from('theirs');
+  await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
+  await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
+  await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
+  await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));
+  await db.update(brandLooks).set({ mainColor: '#000001' }).where(own(brandLooks));
+  const theirs = eq(schema.organisations.id, organisationId);
+  await db.update(schema.organisations).set({ learnerTheme: 'studio' }).where(theirs);
+  await db.update(connectorApps).set({ clientId: 'theirs' }).where(own(connectorApps));
+  await db.update(mcpSettings).set({ chatgpt: true }).where(own(mcpSettings));
+}

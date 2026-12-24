@@ -15,11 +15,13 @@ import { itemAnswer, ITEMS, outline } from '../../../test/outline';
 import type { ApiCallContext } from '../call';
 import {
   confirmCompletion,
+  launchContext,
   launchCourse,
   launchItem,
   listMyCourses,
   readMyCourse,
   readMyOutline,
+  recordResult,
   readMyProfile,
   readMySummary,
   renewPlayback,
@@ -280,6 +282,39 @@ describe('confirming completion', () => {
       ok: false,
       failure: { code: 'not_found' },
     });
+    expect(send).not.toHaveBeenCalled();
+  });
+});
+
+describe('a coach or roleplay', () => {
+  const RECORDED = '2026-12-05T10:00:00.000Z';
+  const stored = { attempt: attemptProgress(), score: 0.8, recordedAt: RECORDED };
+  const opened = { launchId: LAUNCH_ID, launchUrl: 'https://c.example.org/i/a', signedPacket: 'a' };
+
+  it('asks for the launch that carries the learner’s context', async () => {
+    const { context, sent } = api(opened);
+    const result = await launchContext(COURSE_ID, context);
+    const url = `${BASE}/me/courses/${COURSE_ID}/context-launch`;
+    expect(sent()).toEqual({ url, method: 'POST', body: undefined });
+    expect(result).toEqual({ ok: true, data: opened });
+  });
+
+  it('sends the score of a launch and nothing else', async () => {
+    const { context, sent } = api(stored);
+    const result = await recordResult(LAUNCH_ID, { score: 0.8, userId: 'x' }, context);
+    const url = `${BASE}/me/launches/${LAUNCH_ID}/result`;
+    expect(sent()).toEqual({ url, method: 'POST', body: { score: 0.8 } });
+    expect(result).toEqual({ ok: true, data: stored });
+  });
+
+  it('never calls the API with an id or a score that is not one', async () => {
+    const { context, send } = api(stored);
+    const answers = await Promise.all([
+      launchContext('../x', context),
+      recordResult('../x', {}, context),
+      recordResult(LAUNCH_ID, { score: 80 }, context),
+    ]);
+    expect(answers.map((answer) => !answer.ok && answer.failure.status)).toEqual([404, 404, 400]);
     expect(send).not.toHaveBeenCalled();
   });
 });

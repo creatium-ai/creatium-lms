@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { MyCourseKind } from '../../_api/my-course';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
+import { CoachPlayer, RoleplayPlayer } from '../_practice/PracticePlayer';
 import { LinkPlayer } from './LinkPlayer';
 import { NoPlayerYet } from './NoPlayerYet';
 import { PackagePlayer } from './PackagePlayer';
@@ -16,8 +17,8 @@ export interface PlayerProps {
 export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>> = {
   link: LinkPlayer,
   video: VideoPlayer,
-  coach: NoPlayerYet,
-  roleplay: NoPlayerYet,
+  coach: CoachPlayer,
+  roleplay: RoleplayPlayer,
   lti: PackagePlayer,
   scorm: PackagePlayer,
   cmi5: PackagePlayer,
