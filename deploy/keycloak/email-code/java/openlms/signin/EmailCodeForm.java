@@ -8,18 +8,14 @@ import org.keycloak.Config;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
 import org.keycloak.authentication.authenticators.browser.UsernamePasswordForm;
-import org.keycloak.authentication.authenticators.util.AuthenticatorUtils;
 import org.keycloak.cookie.CookieProvider;
 import org.keycloak.events.Details;
 import org.keycloak.events.Errors;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
-import org.keycloak.models.RoleModel;
 import org.keycloak.models.SingleUseObjectProvider;
 import org.keycloak.models.UserModel;
-import org.keycloak.models.credential.OTPCredentialModel;
-import org.keycloak.models.credential.PasswordCredentialModel;
 import org.keycloak.models.utils.FormMessage;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
 import org.keycloak.sessions.AuthenticationSessionModel;
@@ -33,7 +29,6 @@ import org.keycloak.sessions.AuthenticationSessionModel;
 final class EmailCodeForm extends UsernamePasswordForm {
   private static final Logger LOG = Logger.getLogger(EmailCodeForm.class);
   private static final String BY_PASSWORD = "lms.email-code.by-password";
-  private static final String ADMIN_ROLE = "lms-admin";
   private static final int LONGEST_ADDRESS = 254;
   private final boolean byEmail;
 
@@ -51,10 +46,15 @@ final class EmailCodeForm extends UsernamePasswordForm {
       super.authenticate(context);
       return;
     }
+    CodeAccount.advertise(context);
     SentCode sent = SentCode.in(context.getAuthenticationSession());
     if (sent != null) {
       // A reload of the page. It must not send another mail.
       context.challenge(codePage(context, sent.address()));
+      return;
+    }
+    if (context.getUser() != null) {
+      send(context, context.getUser().getEmail());
       return;
     }
     String hint = context.getAuthenticationSession().getClientNote(OIDCLoginProtocol.LOGIN_HINT_PARAM);
@@ -117,13 +117,9 @@ final class EmailCodeForm extends UsernamePasswordForm {
       return null;
     }
     UserModel person = session.users().getUserById(context.getRealm(), pass.userId());
-    if (!hasLocalPassword(context, person) || !hint.trim().equalsIgnoreCase(person.getEmail())) {
-      return null;
-    }
-    // A broker link is separate from a directory's federationLink, even with a local password.
-    try (var links = session.users().getFederatedIdentitiesStream(context.getRealm(), person)) {
-      return links.findAny().isEmpty() ? person : null;
-    }
+    return CodeAccount.mayUsePass(context, person) && hint.trim().equalsIgnoreCase(person.getEmail())
+        ? person
+        : null;
   }
 
   @Override
@@ -138,6 +134,11 @@ final class EmailCodeForm extends UsernamePasswordForm {
     if (form.containsKey("usePassword")) {
       attempt.setAuthNote(BY_PASSWORD, "true");
       super.authenticate(context);
+    } else if (context.getUser() != null && (sent == null || form.containsKey("resend"))) {
+      // Someone known proves it again. The code goes to their own address, never to a typed one.
+      send(context, context.getUser().getEmail());
+    } else if (context.getUser() != null) {
+      check(context, sent, form.getFirst("code"));
     } else if (form.containsKey("changeEmail")) {
       SentCode.forget(attempt);
       context.challenge(emailPage(context, null));
@@ -158,14 +159,19 @@ final class EmailCodeForm extends UsernamePasswordForm {
   }
 
   /**
-   * A person who is known already, and only proves it again, uses the password page. So do
-   * Keycloak's own administrators: their realm has no second step.
+   * A person who is known already, and only proves it again, gets a code if they may use one.
+   * Keycloak's own administrators always use the password page: their realm has no second step.
    */
   private boolean byCode(AuthenticationFlowContext context) {
     return byEmail && !adminRealm(context.getRealm())
-        && context.getUser() == null
+        && (context.getUser() == null || knownMayUseCode(context))
         && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null
         && CodeMail.canSend(context.getRealm());
+  }
+
+  private static boolean knownMayUseCode(AuthenticationFlowContext context) {
+    UserModel known = context.getUser();
+    return isAddress(known.getEmail()) && CodeAccount.mayUseCode(context, known);
   }
 
   private static boolean isAddress(String text) {
@@ -187,7 +193,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     }
     boolean again = SentCode.in(context.getAuthenticationSession()) != null;
     String code = SentCode.make(context.getAuthenticationSession(), address, person);
-    if (mayUseCode(context, person)) {
+    if (CodeAccount.mayUseCode(context, person)) {
       CodeMail.sendLater(context.getSession(), context.getRealm(), person, code);
     }
     LoginFormsProvider page = codeForm(context, address);
@@ -212,15 +218,23 @@ final class EmailCodeForm extends UsernamePasswordForm {
       refuse(context, sent, null, "emailCodeExpired");
       return;
     }
-    if (!new Limits(context.getSession(), context.getRealm()).mayTry(sent.id())) {
+    Limits limits = new Limits(context.getSession(), context.getRealm());
+    String from = context.getConnection().getRemoteAddr();
+    if (limits.guessedTooOften(from)) {
+      refuse(context, sent, null, "emailCodeTooManyWrong");
+      return;
+    }
+    if (!limits.mayTry(sent.id())) {
       refuse(context, sent, null, "emailCodeTooManyTries");
       return;
     }
     // The address is compared again: it can have been given to someone else in the meantime.
     boolean right = sent.matches(typed)
-        && mayUseCode(context, person)
+        && CodeAccount.mayUseCode(context, person)
+        && (context.getUser() == null || context.getUser().getId().equals(person.getId()))
         && sent.address().equalsIgnoreCase(person.getEmail());
     if (!right) {
+      limits.wrongGuess(from);
       refuse(context, sent, person, "emailCodeWrong");
       return;
     }
@@ -254,35 +268,6 @@ final class EmailCodeForm extends UsernamePasswordForm {
         : null;
   }
 
-  /**
-   * Only for an account with a password here. One that a school, a company or Google signs in is
-   * theirs to close, and an invited person may be one of those before their first sign-in.
-   *
-   * <p>An admin also needs their one-time code set up already. Keycloak would else let whoever reads
-   * the mailbox set it up, which "Forgot password?" refuses too.
-   */
-  private static boolean mayUseCode(AuthenticationFlowContext context, UserModel person) {
-    return hasLocalPassword(context, person) && !isAdminWithoutSecondStep(context.getRealm(), person);
-  }
-
-  private static boolean hasLocalPassword(AuthenticationFlowContext context, UserModel person) {
-    if (person == null || !person.isEnabled() || person.getFederationLink() != null) {
-      return false;
-    }
-    if (person.getFirstAttribute("LDAP_ID") != null
-        || AuthenticatorUtils.getDisabledByBruteForceEventError(context, person) != null) {
-      return false;
-    }
-    return person.credentialManager().isConfiguredFor(PasswordCredentialModel.TYPE);
-  }
-
-  private static boolean isAdminWithoutSecondStep(RealmModel realm, UserModel person) {
-    RoleModel admin = realm.getRole(ADMIN_ROLE);
-    return admin != null
-        && person.hasRole(admin)
-        && !person.credentialManager().isConfiguredFor(OTPCredentialModel.TYPE);
-  }
-
   private static Response emailPage(AuthenticationFlowContext context, String problem) {
     LoginFormsProvider form = context.form();
     if (problem != null) {
@@ -292,7 +277,9 @@ final class EmailCodeForm extends UsernamePasswordForm {
   }
 
   private static LoginFormsProvider codeForm(AuthenticationFlowContext context, String address) {
-    return context.form().setAttribute("emailCodeAddress", address);
+    return context.form()
+        .setAttribute("emailCodeAddress", address)
+        .setAttribute("knownPerson", context.getUser() != null);
   }
 
   private static Response codePage(AuthenticationFlowContext context, String address) {
