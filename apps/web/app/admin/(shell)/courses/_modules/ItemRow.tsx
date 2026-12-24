@@ -2,7 +2,7 @@
 
 import { Menu, type MenuEntry } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { kindLabel } from '../_copy/courses';
+import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { defaultPictureOf } from '../_cover/picture';
 import { isPackage, type DraftItem, type DraftModule } from './draft';
@@ -95,7 +95,7 @@ function entriesOf({ item, module, editor, hasOthers }: ItemRowProps): MenuEntry
 export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, start, drag, mark, busy } = props;
   const about = aboutItem(item);
-  const type = kindLabel(item.content.kind);
+  const type = itemLabel(item.content);
   return (
     <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
       <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />

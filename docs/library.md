@@ -13,12 +13,26 @@ Open **Admin > Courses** and choose the **Library** tab.
 
 | Type     | What to give                                           | Can be part of a course now |
 | -------- | ------------------------------------------------------ | --------------------------- |
-| Web page | The address of the page or PDF                         | Yes                         |
+| Web page | The address of the page or PDF, or an embed code       | Yes                         |
 | Video    | The address of the video file, and how long it is      | Yes                         |
 | Coach    | The address of the coach's server, and its ID there    | Not yet                     |
 | Roleplay | The address of the roleplay's server, and its ID there | Not yet                     |
 
-A video can go in without its length. A course with that video can't be published until you add
+### Lessons on another site
+
+A link can be more than a page. Paste its address or its embed code (`<iframe ...>`), then:
+
+- **What is it?** names it for learners: a video, an assessment, a roleplay, a coach or a simulation.
+- **Show inside the course page** plays it in a frame there. Off, it opens in a new tab. An embed code
+  turns it on. It needs an address that starts with `https://`.
+
+Only the address is kept from an embed code. Some sites refuse to be shown inside another page.
+Learners always have an **Open in a new tab** link below the frame for those.
+
+The LMS can't see into another site. The lesson is done when the learner opens it, or chooses
+**I have finished**, as you set it in the course.
+
+A video file can go in without its length. A course with that video can't be published until you add
 the length in the course.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them.

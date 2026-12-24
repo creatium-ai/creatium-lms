@@ -97,6 +97,8 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         completionPercent: sent(courseItems.completionPercent),
         durationSeconds: sent(courseItems.durationSeconds),
         launchTargetId: sent(courseItems.launchTargetId),
+        activity: sent(courseItems.activity),
+        openIn: sent(courseItems.openIn),
         libraryItemId: stillCopied,
         updatedAt: sql`now()`,
       },

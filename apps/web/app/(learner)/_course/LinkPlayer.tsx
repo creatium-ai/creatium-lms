@@ -70,7 +70,7 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
 type Finish = { status: 'idle' | 'pending' | 'failed'; run: () => void };
 
 /** "I have finished": one confirmation at a time; the completion is the server's answer. */
-function useFinish(live: LivePlayable): Finish {
+export function useFinish(live: LivePlayable): Finish {
   const [status, setStatus] = useState<Finish['status']>('idle');
   const busy = useRef(false);
   const attemptId = live.course.attempt?.attemptId;
@@ -118,7 +118,7 @@ function OpenForm(props: {
   );
 }
 
-/** A course that is a page on another site. It opens in a new tab and is never framed here. */
+/** A course that is a page on another site. It opens in a new tab. */
 export function LinkPlayer({ live }: PlayerProps): JSX.Element {
   const say = useWords();
   const { course } = live;

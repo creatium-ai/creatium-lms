@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
-import { courses } from '../schema.js';
+import { courses, type courseItems } from '../schema.js';
 
 export type CourseRow = typeof courses.$inferSelect;
 export type CourseKindName = NonNullable<CourseRow['kind']>;
@@ -21,6 +21,22 @@ export interface CourseContentValues {
   /** Only a coach or roleplay has one: the id its own server knows it by. */
   launchTargetId?: string | null;
 }
+
+export type LinkActivityName = NonNullable<(typeof courseItems.$inferSelect)['activity']>;
+export type LinkOpeningName = (typeof courseItems.$inferSelect)['openIn'];
+
+/** What only a link that is an item has, of a course or of the library. */
+export interface LinkShown {
+  /** What someone does there. Without one it is a web page. */
+  activity?: LinkActivityName | null;
+  /** Left out, it opens in a new tab. */
+  openIn?: LinkOpeningName;
+}
+
+export const linkColumns = ({ activity = null, openIn = 'tab' }: LinkShown) => ({
+  activity,
+  openIn,
+});
 
 const ruleColumns = (content: CourseContentValues) => ({
   kind: content.kind,

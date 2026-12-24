@@ -2,13 +2,15 @@
 
 import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
 import { useCallback } from 'react';
+import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourse } from '../../_api/my-course';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
 import { useLive, type Midway, type Refusal } from './use-live';
 
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<MyCourse, 'state' | 'available' | 'completedAt' | 'attempt'> & {
-  course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'>;
+  /** Only a link that is an item says what it is and where it opens. */
+  course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'> & LinkShown;
 };
 
 /** How far, 0 to 1. Something completed at a part of it, such as half a video, is all done. */

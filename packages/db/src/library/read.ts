@@ -7,6 +7,8 @@ import {
   inArray,
   isNotNull,
   isNull,
+  notInArray,
+  or,
   sql,
 } from 'drizzle-orm';
 import { likePattern, toPage, type Page } from '../courses/paging.js';
@@ -26,6 +28,8 @@ export interface LibraryFilter {
   search?: string;
   /** Only items of these kinds. Without it, of any. */
   kinds?: readonly LibraryKindName[];
+  /** What an item is shown as: a link that is a video is found with the videos. */
+  shownAs?: LibraryKindName;
   /** True lists what was put away, false what is offered. */
   archived: boolean;
   after?: LibraryListKey;
@@ -39,6 +43,17 @@ const usedInCourses = sql<number>`(
   where used.library_item_id = library_items.id and used.removed_at is null)`;
 
 const record = { ...getTableColumns(libraryItems), usedInCourses };
+
+const LABELLED = ['video', 'coach', 'roleplay'] as const;
+
+/** A link counts as what it is labelled; one with a label no kind has stays with the links. */
+const isShownAs = (kind: LibraryKindName) =>
+  kind === 'link'
+    ? and(
+        eq(libraryItems.kind, kind),
+        or(isNull(libraryItems.activity), notInArray(libraryItems.activity, [...LABELLED])),
+      )
+    : or(eq(libraryItems.kind, kind), eq(libraryItems.activity, kind));
 
 export const inLibrary = (organisationId: string, id: string) =>
   and(eq(libraryItems.id, id), eq(libraryItems.organisationId, organisationId));
@@ -64,6 +79,7 @@ export async function listLibraryItems(db: Database, filter: LibraryFilter): Pro
     eq(libraryItems.organisationId, filter.organisationId),
     filter.archived ? isNotNull(libraryItems.archivedAt) : isNull(libraryItems.archivedAt),
     filter.search ? ilike(libraryItems.title, likePattern(filter.search)) : undefined,
+    filter.shownAs ? isShownAs(filter.shownAs) : undefined,
     filter.kinds ? inArray(libraryItems.kind, [...filter.kinds]) : undefined,
   );
   const further = after

@@ -3,7 +3,7 @@
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
-import { kindLabel } from '../_copy/courses';
+import { itemLabel } from '../_copy/courses';
 import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
 import { KindIcon } from './KindIcon';
@@ -40,12 +40,12 @@ function ItemName({ item }: { item: CurriculumItem }): JSX.Element {
 }
 
 function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element {
-  const type = kindLabel(item.kind);
+  const type = itemLabel(item);
   return (
     <S.Item>
       {look === 'rows' ? (
         <R.Kind>
-          <KindIcon kind={item.kind} />
+          <KindIcon kind={item.activity ?? item.kind} />
         </R.Kind>
       ) : (
         <S.Thumb src={defaultPictureOf(item.name)} alt="" />
@@ -60,7 +60,7 @@ function Item({ item, look }: { item: CurriculumItem; look: Look }): JSX.Element
       </S.ItemText>
       {look === 'rows' ? null : (
         <S.TypeColumn>
-          <KindIcon kind={item.kind} />
+          <KindIcon kind={item.activity ?? item.kind} />
           {type}
         </S.TypeColumn>
       )}

@@ -1,4 +1,6 @@
 import type { LibraryKind } from '@open-lms/contracts';
+import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
+import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
 const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
@@ -9,8 +11,14 @@ const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
 };
 
 /** A type newer than this page is only told apart from the ones it knows. */
-export const libraryKindLabel = (kind: ShownLibraryKind): string =>
+const libraryKindLabel = (kind: ShownLibraryKind): string =>
   kind === 'other' ? 'Another type' : KIND_LABEL[kind];
+
+type Labelled = { kind: ShownLibraryKind } & LinkShown;
+
+/** What an item is. A link that is more than a page says what it is. */
+export const libraryLabel = ({ kind, activity }: Labelled): string =>
+  activity ? ACTIVITY_LABEL[activity] : libraryKindLabel(kind);
 
 export const KIND_CHOICES = (Object.keys(KIND_LABEL) as LibraryKind[]).map((value) => ({
   value,
@@ -26,8 +34,8 @@ export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
 ];
 
 /** What an item is and how many courses have it. */
-export const kindAndUse = (kind: ShownLibraryKind, courses: number): string => {
-  const label = libraryKindLabel(kind);
+export const kindAndUse = (item: Labelled, courses: number): string => {
+  const label = libraryLabel(item);
   if (courses === 0) {
     return `${label}, not in a course yet`;
   }
@@ -105,7 +113,7 @@ export const ITEM_TITLE: Readonly<Record<LibraryKind, string>> = {
 };
 
 export const URL_HINT: Readonly<Record<LibraryKind, string>> = {
-  link: 'The page or PDF people open.',
+  link: LINK_COPY.urlHint,
   video: 'The video file people watch in the LMS.',
   coach: 'The address of the server the coach runs on.',
   roleplay: 'The address of the server the roleplay runs on.',

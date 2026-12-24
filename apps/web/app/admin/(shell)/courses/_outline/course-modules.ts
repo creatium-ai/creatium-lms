@@ -1,4 +1,5 @@
 import type { Course, ShownContent, ShownKind } from '../../../../_api/course-shape';
+import type { LinkShown } from '../../../../_api/link-activity';
 import { isPackageKind } from '../../../../_api/package-kind';
 import { kindLabel } from '../_copy/courses';
 import { completionOf, readableTime } from '../_course/facts';
@@ -6,6 +7,8 @@ import { completionOf, readableTime } from '../_course/facts';
 export interface CurriculumItem {
   key: string;
   kind: ShownKind;
+  /** What a link is, when it is more than a page. */
+  activity?: LinkShown['activity'];
   /** What it is called: its title, or where it has none its file or its address without the scheme. */
   name: string;
   description?: string;
@@ -49,7 +52,9 @@ function nameOf(content: ShownContent): string {
     : kindLabel(content.kind);
 }
 
-function factsOf(content: ShownContent): Pick<CurriculumItem, 'kind' | 'about' | 'href'> {
+type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href'>;
+
+function factsOf(content: ShownContent): Facts {
   const { kind } = content;
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
@@ -58,6 +63,7 @@ function factsOf(content: ShownContent): Pick<CurriculumItem, 'kind' | 'about' |
   // An uploaded video has a file instead of an address, and is not opened from here.
   return {
     kind,
+    ...(content.kind === 'link' && content.activity ? { activity: content.activity } : {}),
     about,
     ...(content.url !== null && canFollow(kind, content.url) ? { href: content.url } : {}),
   };

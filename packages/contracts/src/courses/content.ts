@@ -32,6 +32,22 @@ export const ContentUrl = z
 export const LinkCompletionRule = z.enum(['on_confirm', 'on_open']);
 export type LinkCompletionRule = z.infer<typeof LinkCompletionRule>;
 
+/** What someone does at a link. Without one it is a web page to read. */
+export const LINK_ACTIVITIES = ['video', 'assessment', 'roleplay', 'coach', 'simulation'] as const;
+export const LinkActivity = z.enum(LINK_ACTIVITIES);
+export type LinkActivity = z.infer<typeof LinkActivity>;
+
+/** Where a link opens: in a new tab, or in a frame inside the course page. */
+export const LinkOpening = z.enum(['tab', 'frame']);
+export type LinkOpening = z.infer<typeof LinkOpening>;
+
+/** What only a link that is an item has: of a course, or of the library. */
+const linkShown = {
+  activity: LinkActivity.optional(),
+  /** Left out, it opens in a new tab. */
+  openIn: LinkOpening.optional(),
+};
+
 const Seconds = z.int().min(1).max(MAX_VIDEO_SECONDS);
 const Percent = z.int().min(1).max(100);
 
@@ -55,6 +71,12 @@ const LinkInput = z.strictObject({
   url: ContentUrl,
   completionRule: LinkCompletionRule.default('on_confirm'),
 });
+
+/** A browser shows no http page inside an https one, so a frame needs https. */
+export const ItemLinkInput = LinkInput.extend(linkShown).refine(
+  ({ url, openIn }) => openIn !== 'frame' || url.startsWith('https:'),
+  { path: ['url'], message: 'Give an https address to show it inside the course page' },
+);
 
 const VideoInput = z.strictObject({
   kind: z.literal('video'),
@@ -89,7 +111,7 @@ export const CourseContentInput = z.discriminatedUnion('kind', [
 export type CourseContentInput = z.infer<typeof CourseContentInput>;
 
 /** For one item of a course made of modules. An LTI tool is still a whole course only. */
-export const ItemContentInput = z.discriminatedUnion('kind', [LinkInput, VideoInput]);
+export const ItemContentInput = z.discriminatedUnion('kind', [ItemLinkInput, VideoInput]);
 export type ItemContentInput = z.infer<typeof ItemContentInput>;
 
 /** A coach or roleplay runs on its own server: `url` is that server, `targetId` its id there. */
@@ -97,7 +119,12 @@ const launchedContent = <Kind extends 'coach' | 'roleplay'>(kind: Kind) =>
   z.object({ kind: z.literal(kind), url: z.string(), targetId: z.string().min(1) });
 
 export const CourseContent = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('link'), url: z.string(), completionRule: LinkCompletionRule }),
+  z.object({
+    kind: z.literal('link'),
+    url: z.string(),
+    completionRule: LinkCompletionRule,
+    ...linkShown,
+  }),
   z.object({
     kind: z.literal('video'),
     /** Exactly one of `url` and `file` is set: a video by address, or an uploaded file. */

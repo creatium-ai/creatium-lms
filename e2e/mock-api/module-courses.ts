@@ -23,9 +23,11 @@ export const MODULE_COURSES = {
   grown: course('4'),
   /** On a learning path, before the course of a single item. */
   onSite: course('5'),
+  /** Lessons on another site, most of them shown inside the page. */
+  linked: course('6'),
 } as const;
 
-const NUMBER = { onboarding: 1, single: 2, biggest: 3, grown: 4, onSite: 5 } as const;
+const NUMBER = { onboarding: 1, single: 2, biggest: 3, grown: 4, onSite: 5, linked: 6 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
   id('b', NUMBER[key], place);
@@ -204,6 +206,42 @@ const onSite = (): MockEnrolment =>
     { title: 'Before you start', items: [{ title: 'Gear', content: page('gear', 'on_open') }] },
     { title: 'On the day', items: [{ title: 'Signals', content: page('signals', 'on_open') }] },
   ]);
+
+/** Nothing answers there: a test or a picture answers for it. */
+export const LESSON_SITE = 'https://lessons.example.org';
+const lesson = (
+  activity: Extract<CourseContent, { kind: 'link' }>['activity'],
+  slug: string,
+  openIn: 'frame' | 'tab' = 'frame',
+): CourseContent => ({
+  kind: 'link',
+  url: `${LESSON_SITE}/${slug}?embed=true`,
+  completionRule: 'on_confirm',
+  activity,
+  openIn,
+});
+
+const linked = (): MockEnrolment =>
+  made('linked', { title: 'Selling with questions' }, [
+    {
+      title: 'Learn',
+      items: [
+        { title: 'The four questions', content: lesson('video', 'video') },
+        { title: 'Check what you know', content: lesson('assessment', 'assessment') },
+      ],
+    },
+    {
+      title: 'Practice',
+      items: [
+        { title: 'First call with a buyer', content: lesson('roleplay', 'roleplay') },
+        { title: 'Plan your next call', content: lesson('coach', 'coach') },
+        { title: 'Log a call', content: lesson('simulation', 'simulation', 'tab') },
+        { title: 'The one-page guide', content: page('guide') },
+      ],
+    },
+  ]);
+
+export const linkedCourses = (): MockEnrolment[] => [linked()];
 
 export const pathModuleCourses = (): MockEnrolment[] => [single(), onSite()];
 

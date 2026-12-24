@@ -129,6 +129,28 @@ describe('the items of a module', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('take an embed code, and keep only the address in it', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await userEvent.click(screen.getByRole('radio', { name: C.video }));
+    const code = '<iframe\nsrc="https://lessons.example.org/1?a=1&amp;b=2"\nonload="x()"></iframe>';
+    await userEvent.click(screen.getByRole('textbox', { name: /^Address/ }));
+    await userEvent.paste(code);
+    const address = screen.getByRole<HTMLInputElement>('textbox', { name: /^Address/ });
+    expect(address.value).toBe('https://lessons.example.org/1?a=1&b=2');
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toContain('Video');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toEqual({
+      kind: 'link',
+      url: 'https://lessons.example.org/1?a=1&b=2',
+      completionRule: 'on_confirm',
+      activity: 'video',
+      openIn: 'frame',
+    });
+    expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
+  });
+
   it('are not added while something is wrong with them', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled');
