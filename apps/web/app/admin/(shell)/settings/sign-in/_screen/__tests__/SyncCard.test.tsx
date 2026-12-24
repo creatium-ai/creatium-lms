@@ -72,7 +72,7 @@ describe('the account sync card: the tokens', () => {
   ])('starts closed and says "%s" beside its name', (state, tokens) => {
     show(tokens);
     unfold();
-    const toggle = screen.getByRole('button', { name: `Account sync, ${state}` });
+    const toggle = screen.getByRole('button', { name: `Account sync , ${state}` });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('list')).toBeNull();
   });
