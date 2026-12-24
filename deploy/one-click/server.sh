@@ -30,12 +30,26 @@ main() {
       http://metadata.google.internal/computeMetadata/v1/instance/guest-attributes/open-lms/status 2>/dev/null || true
   }
   fail() { report failed "$*"; exit 1; }
+  # Asked on this server itself, as some clouds do not let one reach its own public address.
+  is_up() {
+    curl -fs -m 10 -o /dev/null ${CURL_CA:+--cacert "$CURL_CA"} --resolve "${1#https://}:443:127.0.0.1" "$1/health"
+  }
   trap 'report failed "An install step did not work. The log of the server has the reason."' ERR
 
   [[ $(id -u) == 0 ]] || fail "Run this as root."
   if [[ -e "$dir/ready" ]]; then
-    report ready "$(cat "$dir/ready")"
-    return
+    local web tries
+    web=$(<"$dir/ready")
+    # After a restart, or on a server made from a backup, the LMS takes a moment to come up.
+    report working "Starting the LMS"
+    for (( tries = 60; tries > 0; tries-- )); do
+      if is_up "$web"; then
+        report ready "$web"
+        return
+      fi
+      sleep 5
+    done
+    fail "The LMS does not answer. On the server, see: cd $dir && docker compose logs"
   fi
   local code=${SETUP_CODE:-}
   [[ "$code" =~ ^[A-Za-z0-9]{16,200}$ ]] || fail "Set SETUP_CODE to 16 or more letters and digits."

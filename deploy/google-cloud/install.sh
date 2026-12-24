@@ -3,14 +3,15 @@
 # Run it in Google Cloud Shell (the button in docs/deploy.md opens it there):
 #
 #   bash deploy/google-cloud/install.sh             install, or show the link of an install again
-#   bash deploy/google-cloud/install.sh --remove    delete everything it made
+#   bash deploy/google-cloud/install.sh --restore   go back to one of the daily backups
+#   bash deploy/google-cloud/install.sh --remove    delete everything it made, backups too
 #
 # Nothing has to be typed. ZONE, MACHINE and DISK_GB change where and how big, for example
 # ZONE=europe-west1-b. NAME sets the server's name, to have more than one.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-name=${NAME:-open-lms} machine=${MACHINE:-e2-medium} disk=${DISK_GB:-30}
+name=${NAME:-open-lms} machine=${MACHINE:-} disk=${DISK_GB:-30}
 say() { printf '\n%s\n' "$*"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
 # Without a person at the keyboard the first answer counts.
@@ -42,14 +43,17 @@ mark='Made by the Open LMS installer'
 
 # Lists what matches, and tries again for a moment: an answer that failed must not look like "nothing there".
 look() {
-  local kind=$1 filter=$2 format=$3 tries=3
+  local kind=$1 filter=$2 format=$3 sort=${4:-name} tries=3
   while (( --tries )); do
-    gc compute "$kind" list --filter="$filter" --format="value($format)" 2>/dev/null && return
+    gc compute "$kind" list --filter="$filter" --sort-by="$sort" --format="value($format)" 2>/dev/null && return
     sleep 3
   done
-  gc compute "$kind" list --filter="$filter" --format="value($format)" || fail 'Google Cloud did not answer. Run this again in a minute.'
+  gc compute "$kind" list --filter="$filter" --sort-by="$sort" --format="value($format)" || fail 'Google Cloud did not answer. Run this again in a minute.'
 }
 find_server() { look instances "name=$name AND labels.app=open-lms" 'zone.basename()'; }
+# Backups, and the disks they come from, carry the server's name as a label. They are looked up by the
+# whole name, so --remove for "acme" never reaches the backups of "acme-2".
+find_disk() { look disks "name=$name AND labels.lms=$name" 'zone.basename()'; }
 ours() { look "$1" "name=$2 AND description='$mark'" "$3"; }
 
 # Stops when the name belongs to something this installer did not make.
@@ -61,18 +65,30 @@ check_name() {
 }
 
 remove() {
-  local zone regions region rule network answer
+  local zone regions region rule network answer disk_zone schedules backups
   zone=$(find_server)
   regions=$(ours addresses "$name" 'region.basename()')
   rule=$(ours firewall-rules "$name-web" name)
   network=$(ours networks "$name" name)
-  [[ -n "$zone$regions$rule$network" ]] ||
+  disk_zone=$(find_disk)
+  schedules=$(ours resource-policies "$name-backups" 'region.basename()')
+  backups=$(look snapshots "labels.lms~^$name\$" name)
+  [[ -n "$zone$regions$rule$network$disk_zone$schedules$backups" ]] ||
     fail "This installer made nothing called $name in the project $project, so nothing was deleted."
-  say "This deletes the server $name in the project $project, with every course, person and file in it."
+  say "This deletes the server $name in the project $project, with every course, person and file in it and all its backups."
   echo 'It cannot be undone.'
   answer=$(ask 'Type delete to go on: ')
   [[ "$answer" == delete ]] || fail 'Nothing was deleted.'
   if [[ -n "$zone" ]]; then gc compute instances delete "$name" --zone="$zone"; fi
+  # Usually gone with the server. A restore that broke off can leave it.
+  disk_zone=$(find_disk)
+  if [[ -n "$disk_zone" ]]; then gc compute disks delete "$name" --zone="$disk_zone"; fi
+  for region in $schedules; do gc compute resource-policies delete "$name-backups" --region="$region"; done
+  backups=$(look snapshots "labels.lms~^$name\$" name)
+  if [[ -n "$backups" ]]; then
+    # shellcheck disable=SC2086 # one word for each backup
+    gc compute snapshots delete $backups
+  fi
   for region in $regions; do gc compute addresses delete "$name" --region="$region"; done
   if [[ -n "$rule" ]]; then gc compute firewall-rules delete "$name-web"; fi
   if [[ -n "$network" ]]; then gc compute networks delete "$name"; fi
@@ -91,16 +107,9 @@ choose_zone() {
   esac
 }
 
-create() {
-  local region=${ZONE%-*} network rule address ip code script
-  check_name instances "$name"
-  check_name networks "$name"
-  check_name firewall-rules "$name-web"
-  check_name addresses "$name"
-  say "Google charges your project for this server, about 30 US dollars a month, until you delete it."
-  ask 'Press Enter to install the LMS, or Ctrl+C to stop. ' >/dev/null
-
-  say 'Making the server. This takes a minute.'
+# Makes the network and the address, or finds those of an install before. Sets $ip.
+prepare_network() {
+  local region=${ZONE%-*} network rule address
   network=$(ours networks "$name" name)
   [[ -n "$network" ]] ||
     gc compute networks create "$name" --subnet-mode=auto --description="$mark" >/dev/null
@@ -113,7 +122,11 @@ create() {
   [[ -n "$address" ]] ||
     gc compute addresses create "$name" --region="$region" --description="$mark" >/dev/null
   ip=$(gc compute addresses describe "$name" --region="$region" --format='value(address)')
+}
 
+# Starts the server at $ip. What it is given says which disk it starts from.
+start_server() {
+  local code script
   code=$(openssl rand -hex 16)
   script=$(mktemp)
   # The server gets the same version of the files as this checkout.
@@ -124,9 +137,7 @@ create() {
     cat deploy/one-click/server.sh
   } >"$script"
   # No service account: the server has no rights in your project.
-  gc compute instances create "$name" --zone="$ZONE" --machine-type="$machine" \
-    --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
-    --boot-disk-size="${disk}GB" --boot-disk-type=pd-balanced --boot-disk-device-name="$name" \
+  gc compute instances create "$name" --zone="$ZONE" --machine-type="${machine:-e2-medium}" "$@" \
     --network="$name" --address="$ip" --tags="$name" --labels=app=open-lms --description="$mark" \
     --no-service-account --no-scopes --shielded-secure-boot \
     --metadata="enable-guest-attributes=TRUE,setup-code=$code" \
@@ -134,12 +145,90 @@ create() {
   rm -f -- "$script"
 }
 
-# The server says how far it is. Ends with the link, or the reason why there is none.
+create() {
+  local ip
+  check_name instances "$name"
+  check_name networks "$name"
+  check_name firewall-rules "$name-web"
+  check_name addresses "$name"
+  say "Google charges your project for this server, about 30 US dollars a month, until you delete it."
+  ask 'Press Enter to install the LMS, or Ctrl+C to stop. ' >/dev/null
+  say 'Making the server. This takes a minute.'
+  prepare_network
+  start_server --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
+    --boot-disk-size="${disk}GB" --boot-disk-type=pd-balanced --boot-disk-device-name="$name"
+}
+
+# A copy of the whole disk every day: database, files, settings and keys. It stays in this project
+# but off the server, for 14 days, also when the server is gone.
+keep_backups() {
+  local region=${ZONE%-*} schedule labels attached
+  labels=$(gc compute disks describe "$name" --zone="$ZONE" --format='value(labels.lms)') || return
+  [[ "$labels" == "$name" ]] ||
+    gc compute disks add-labels "$name" --zone="$ZONE" --labels="lms=$name" >/dev/null || return
+  # A schedule that somebody chose stays.
+  attached=$(gc compute disks describe "$name" --zone="$ZONE" --format='value(resourcePolicies)') || return
+  if [[ -n "$attached" ]]; then return; fi
+  schedule=$(ours resource-policies "$name-backups" name) || return
+  [[ -n "$schedule" ]] ||
+    gc compute resource-policies create snapshot-schedule "$name-backups" --region="$region" \
+      --daily-schedule --start-time=08:00 --max-retention-days=14 \
+      --on-source-disk-delete=apply-retention-policy --storage-location="$region" \
+      --snapshot-labels="lms=$name" --description="$mark" >/dev/null || return
+  gc compute disks add-resource-policies "$name" --zone="$ZONE" --resource-policies="$name-backups" >/dev/null
+}
+
+restore() {
+  local backups=() dates=() list backup date zone server chosen='' answer ip
+  list=$(look snapshots "labels.lms~^$name\$ AND status=READY" \
+    "name,creationTimestamp.date('%d %B %Y at %H:%M UTC', tz=UTC),sourceDisk.scope(zones).segment(0)" ~creationTimestamp)
+  while IFS=$'\t' read -r backup date zone; do
+    [[ -z "$backup" ]] || { backups+=("$backup $zone"); dates+=("$date"); }
+  done <<<"$list"
+  (( ${#backups[@]} )) ||
+    fail "There is no backup of $name in the project $project. The first one is made within a day of the install."
+  say 'Which backup should the LMS go back to?'
+  PS3='Type its number and press Enter: '
+  select date in "${dates[@]}"; do
+    [[ -z "$date" ]] || { chosen=${backups[REPLY - 1]}; break; }
+  done || true
+  [[ -n "$chosen" ]] || fail 'No backup chosen, so nothing was changed.'
+  backup=${chosen% *} ZONE=${chosen#* }
+
+  say "The LMS goes back to $date. It is closed for a few minutes."
+  echo 'What was done in it since then is taken out. A backup of how it is now is made first, so you can come back to it.'
+  answer=$(ask 'Type restore to go on: ')
+  [[ "$answer" == restore ]] || fail 'Nothing was changed.'
+
+  server=$(find_server)
+  if [[ -n "$server" ]]; then
+    ZONE=$server
+    [[ -n "$machine" ]] ||
+      machine=$(gc compute instances describe "$name" --zone="$ZONE" --format='value(machineType.basename())')
+    say 'Closing the LMS and making a backup of how it is now.'
+    gc compute instances stop "$name" --zone="$ZONE" >/dev/null
+  fi
+  if [[ -n "$server$(find_disk)" ]]; then
+    gc compute snapshots create "$name-$(date -u +%Y%m%d-%H%M%S)" --source-disk="$name" \
+      --source-disk-zone="$ZONE" --storage-location="${ZONE%-*}" --labels="lms=$name" \
+      --description="$mark" >/dev/null || {
+      if [[ -n "$server" ]]; then gc compute instances start "$name" --zone="$ZONE" >/dev/null; fi
+      fail 'Google Cloud could not make that backup, so nothing was changed. The LMS is as it was.'
+    }
+  fi
+  # From here a run that breaks off can be started again: everything is in a backup.
+  if [[ -n "$server" ]]; then gc compute instances delete "$name" --zone="$ZONE"; fi
+  if [[ -n "$(find_disk)" ]]; then gc compute disks delete "$name" --zone="$ZONE"; fi
+  say 'Making the server again from the backup.'
+  prepare_network
+  gc compute disks create "$name" --zone="$ZONE" --source-snapshot="$backup" --type=pd-balanced \
+    --labels="lms=$name" --description="$mark" >/dev/null
+  start_server --disk="name=$name,device-name=$name,boot=yes,auto-delete=yes"
+}
+
+# The server says how far it is. Ends with its address in $web, or the reason why there is none.
 wait_for_it() {
-  local said='' last='' code tries=180
-  code=$(gc compute instances describe "$name" --zone="$ZONE" --format=json |
-    jq -r '.metadata.items[] | select(.key == "setup-code") | .value')
-  say 'Installing the LMS. This takes about 5 minutes. You can leave this open and come back.'
+  local said='' last='' tries=180
   while (( tries-- )); do
     said=$(gc compute instances get-guest-attributes "$name" --zone="$ZONE" --query-path=open-lms/status \
       --format='value(value)' 2>/dev/null || true)
@@ -148,12 +237,10 @@ wait_for_it() {
       case "$said" in
         'working '*) echo "  ${said#working }" ;;
         'ready '*)
-          say 'Your LMS is ready. Open this link to create your admin account:'
-          printf '\n  %s/admin#setup=%s\n\n' "${said#ready }" "$code"
-          echo 'Keep the link to yourself until you have made the account. It stops working after that.'
+          web=${said#ready }
           return
           ;;
-        'failed '*) fail "${said#failed } To start over, run: bash deploy/google-cloud/install.sh --remove" ;;
+        'failed '*) fail "${said#failed } $1" ;;
       esac
     fi
     sleep 5
@@ -161,10 +248,33 @@ wait_for_it() {
   fail "The server is still not ready. Run this again to go on waiting."
 }
 
+show_link() {
+  local code
+  code=$(gc compute instances describe "$name" --zone="$ZONE" --format=json |
+    jq -r '.metadata.items[] | select(.key == "setup-code") | .value')
+  say 'Your LMS is ready. Open this link to create your admin account:'
+  printf '\n  %s/admin#setup=%s\n\n' "$web" "$code"
+  echo 'Keep the link to yourself until you have made the account. It stops working after that.'
+}
+
+turn_on_backups() {
+  # Said, but no reason to keep the link back.
+  keep_backups || say 'The daily backups could not be turned on. Run this again to try once more.'
+}
+
+web=
 case "${1:-}" in
   '') ;;
+  --restore)
+    restore
+    turn_on_backups
+    say 'Starting the LMS.'
+    wait_for_it 'To try again, run: bash deploy/google-cloud/install.sh --restore'
+    say "Your LMS is back. Open $web"
+    exit
+    ;;
   --remove) remove; exit ;;
-  *) fail "Unknown option $1. Use --remove, or nothing." ;;
+  *) fail "Unknown option $1. Use --restore, --remove, or nothing." ;;
 esac
 
 billing=$(gcloud billing projects describe "$project" --format='value(billingEnabled)' 2>/dev/null || true)
@@ -180,4 +290,7 @@ else
   choose_zone
   create
 fi
-wait_for_it
+turn_on_backups
+say 'Installing the LMS. This takes about 5 minutes. You can leave this open and come back.'
+wait_for_it 'To start over, run: bash deploy/google-cloud/install.sh --remove'
+show_link

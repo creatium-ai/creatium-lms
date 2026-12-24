@@ -12,13 +12,27 @@ const server = readFileSync('deploy/one-click/server.sh', 'utf8');
 const tutorial = readFileSync('deploy/google-cloud/tutorial.md', 'utf8');
 const guide = readFileSync('docs/deploy.md', 'utf8');
 
+/** What Google says of a disk whose daily backups are on. */
+const KEPT = {
+  'format=value(labels.lms)': 'open-lms',
+  'format=value(resourcePolicies)': 'open-lms-backups',
+};
+const TWO_BACKUPS = {
+  'snapshots list': [
+    'day-2\t24 December 2026 at 08:00 UTC\teurope-west1-b',
+    'day-1\t23 December 2026 at 08:00 UTC\teurope-west1-b',
+  ].join('\n'),
+};
+
 /** Runs the installer against a gcloud that writes down what it was asked. */
 function run({ args = [], input = '', says = {}, env = {} } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'gcloud-'));
   const log = path.join(dir, 'log');
   const kept = path.join(dir, 'startup');
   writeFileSync(log, '');
+  // The first that fits a call counts, so what a test says goes before the usual answers.
   const answers = {
+    ...says,
     'projects list': 'first-project\nsecond-project',
     'billing projects describe': 'True',
     'addresses describe': '203.0.113.7',
@@ -86,7 +100,7 @@ test('the server gets its address and a new code, and the same version of the fi
 });
 
 test('running it again makes nothing and shows the link of the server that is there', () => {
-  const r = run({ says: { 'instances list': 'asia-south1-a' } });
+  const r = run({ says: { 'instances list': 'asia-south1-a', ...KEPT } });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /#setup=abc123/);
   assert.equal(r.made(' create '), undefined);
@@ -121,6 +135,9 @@ test('it deletes only after the word delete, and then everything it made', () =>
     'addresses list': 'us-central1',
     'firewall-rules list': 'open-lms-web',
     'networks list': 'open-lms',
+    'disks list': 'us-central1-a',
+    'resource-policies list': 'us-central1',
+    'snapshots list': 'day-1\nday-2',
   };
   const no = run({ args: ['--remove'], input: 'yes\n', says: there });
   assert.equal(no.status, 1);
@@ -129,7 +146,111 @@ test('it deletes only after the word delete, and then everything it made', () =>
   const yes = run({ args: ['--remove'], input: 'delete\n', says: there });
   assert.equal(yes.status, 0, yes.stderr);
   const deleted = yes.calls.flatMap((call) => /compute (\S+) delete/.exec(call)?.[1] ?? []);
-  assert.deepEqual(deleted, ['instances', 'addresses', 'firewall-rules', 'networks']);
+  assert.deepEqual(deleted, [
+    'instances',
+    'disks',
+    'resource-policies',
+    'snapshots',
+    'addresses',
+    'firewall-rules',
+    'networks',
+  ]);
+  assert.match(yes.made('snapshots delete'), /delete day-1 day-2$/);
+});
+
+test('a new install and one from before both get a backup every day', () => {
+  for (const says of [{}, { 'instances list': 'us-central1-a' }]) {
+    const r = run({ input: '\n\n', says });
+    assert.equal(r.status, 0, r.stderr);
+    const schedule = r.made('snapshot-schedule');
+    assert.match(schedule, /open-lms-backups --region=us-central1 --daily-schedule /);
+    assert.match(schedule, /--max-retention-days=14 .*--snapshot-labels=lms=open-lms /);
+    assert.match(r.made('add-resource-policies'), /--resource-policies=open-lms-backups$/);
+  }
+});
+
+test('a schedule that somebody chose stays', () => {
+  const says = { ...KEPT, 'format=value(resourcePolicies)': 'every-hour' };
+  const r = run({ input: '\n\n', says });
+  assert.equal(r.made('snapshot-schedule'), undefined);
+  assert.equal(r.made('add-resource-policies'), undefined);
+});
+
+test('backups that cannot be turned on are said, and the link still comes', () => {
+  const r = run({ input: '\n\n', says: { 'snapshot-schedule': "'; exit 1; echo '" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /daily backups could not be turned on/);
+  assert.match(r.stdout, /#setup=abc123/);
+});
+
+const steps = (r) =>
+  r.calls.flatMap(
+    (call) => /compute (\S+ (?:stop|create|delete|add-resource-policies)) /.exec(call)?.[1] ?? [],
+  );
+
+test('a restore first keeps how it is now, then makes the server from the chosen day', () => {
+  const says = {
+    ...TWO_BACKUPS,
+    'instances list': 'europe-west1-b',
+    'disks list': 'europe-west1-b',
+    machineType: 'e2-standard-4',
+  };
+  const r = run({ args: ['--restore'], input: '2\nrestore\n', says });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /goes back to 23 December 2026 at 08:00 UTC/);
+  assert.match(r.stdout, /Your LMS is back\. Open https:\/\/learn\.203-0-113-7\.sslip\.io\n/);
+  assert.deepEqual(steps(r), [
+    'instances stop',
+    'snapshots create',
+    'instances delete',
+    'disks delete',
+    'networks create',
+    'firewall-rules create',
+    'addresses create',
+    'disks create',
+    'instances create',
+    'resource-policies create',
+    'disks add-resource-policies',
+  ]);
+  assert.match(r.made('snapshots create'), /--source-disk=open-lms .*--labels=lms=open-lms /);
+  assert.match(r.made('disks create'), /--source-snapshot=day-1 /);
+  const server = r.made('instances create');
+  assert.match(server, /--machine-type=e2-standard-4 --disk=name=open-lms,.*boot=yes/);
+  assert.ok(!server.includes('--image-family'));
+});
+
+test('a restore works when the server is gone', () => {
+  const r = run({ args: ['--restore'], input: '1\nrestore\n', says: TWO_BACKUPS });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.made(' delete '), undefined);
+  assert.equal(r.made('snapshots create'), undefined);
+  assert.match(r.made('instances create'), /--zone=europe-west1-b --machine-type=e2-medium /);
+});
+
+test('a restore deletes nothing when the backup of now fails, or without the word restore', () => {
+  const says = { ...TWO_BACKUPS, 'instances list': 'europe-west1-b' };
+  const failed = run({
+    args: ['--restore'],
+    input: '1\nrestore\n',
+    says: { ...says, 'snapshots create': "'; exit 1; echo '" },
+  });
+  assert.equal(failed.status, 1);
+  assert.equal(failed.made(' delete '), undefined);
+  assert.match(failed.stderr, /nothing was changed\. The LMS is as it was/);
+  assert.match(failed.calls.at(-1), /instances start open-lms/);
+
+  for (const input of ['1\nyes\n', '', '9\n']) {
+    const no = run({ args: ['--restore'], input, says });
+    assert.equal(no.status, 1);
+    assert.match(no.stderr, /ERROR: (Nothing was changed|No backup chosen)/);
+    assert.deepEqual(steps(no), []);
+  }
+});
+
+test('a restore without backups says so', () => {
+  const r = run({ args: ['--restore'] });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /There is no backup of open-lms/);
 });
 
 test('it stops at a name that something else in the project has', () => {
@@ -142,15 +263,17 @@ test('it stops at a name that something else in the project has', () => {
 
 test('it marks what it makes, and looks for that mark before it deletes', () => {
   const made = run({ input: '\n\n' }).calls.filter((call) => call.includes(' create '));
-  assert.equal(made.length, 4);
+  assert.equal(made.length, 5);
   assert.ok(made.every((call) => call.includes('--description=Made by the Open LMS installer')));
 
   const r = run({ args: ['--remove'], input: 'delete\n', env: { NAME: 'default' } });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /made nothing called default/);
   assert.equal(r.made(' delete '), undefined);
-  const looks = r.calls.filter((call) => /(networks|addresses|firewall-rules) list/.test(call));
-  assert.equal(looks.length, 3);
+  const looks = r.calls.filter((call) =>
+    /(networks|addresses|firewall-rules|resource-policies) list/.test(call),
+  );
+  assert.equal(looks.length, 4);
   assert.ok(looks.every((call) => / AND description='Made by the Open LMS installer'/.test(call)));
 });
 

@@ -28,7 +28,15 @@ password, and your LMS is ready.
 
 If you closed the window, run the same line again. It shows the link again.
 
-**To delete the LMS** and stop paying, run this. It deletes every course and person in it:
+**A backup is made every day by itself** and kept for 14 days. To go back to one, run this and pick a
+day:
+
+```bash
+GOOGLE_CLOUD_PROJECT=<walkthrough-project-id/> bash deploy/google-cloud/install.sh --restore
+```
+
+**To delete the LMS** and stop paying, run this. It deletes every course and person in it, and all
+the backups:
 
 ```bash
 GOOGLE_CLOUD_PROJECT=<walkthrough-project-id/> bash deploy/google-cloud/install.sh --remove
