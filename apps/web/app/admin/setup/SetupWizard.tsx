@@ -96,19 +96,13 @@ function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }
   const { saved, screen, kept, heading, brand, name, finish } = wizard;
   const { organisationId, product, standard, person, firstName } = props;
   const preview = { company: saved.name, person, firstName };
+  const people = { organisationId, finish, invited: wizard.invited, mailReady: props.mailReady };
   const to = (back: Screen, on: Screen) => between({ product, heading }, back, on, kept);
   switch (screen) {
     case 'ready':
       return <Ready {...{ heading, preview, standard, brand, kept }} address={props.address} />;
     case 'people':
-      return (
-        <PeopleStep
-          {...to('content', 'ready')}
-          {...{ organisationId, finish }}
-          invited={wizard.invited}
-          mailReady={props.mailReady}
-        />
-      );
+      return <PeopleStep {...to('content', 'ready')} {...people} />;
     case 'content':
       return (
         <ContentStep

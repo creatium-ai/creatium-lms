@@ -95,7 +95,7 @@ function Assigned({ courseId, view, canAssign }: AssignedProps): JSX.Element {
     unassign.say(assignedText(name, created));
   };
   return (
-    <S.Section aria-labelledby={titleId}>
+    <S.Section role="region" aria-labelledby={titleId}>
       <Head titleId={titleId} onAssign={canAssign ? () => setOpen('assign') : undefined} />
       <S.Messages>
         <ChangeMessage message={unassign.message} />

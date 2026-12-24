@@ -90,5 +90,6 @@ test('of several items, only the one archived meanwhile is named', async ({
   await modules.choose(modules.itemMenu(POLICY), 'Remove');
   await modules.next.click();
   await expect(courses.heading('Review and publish')).toBeVisible();
+  await courses.main.getByRole('button', { name: /Practice.* lessons?$/ }).click();
   await expect(courses.main.getByText(PRICING)).toBeVisible();
 });

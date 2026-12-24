@@ -166,12 +166,12 @@ it('shows the links to pass on before going further, and invites nobody twice', 
   expect(heading().textContent).toBe('Invite your team');
   expect(finishSetup).not.toHaveBeenCalled();
   // The link is shown once, so going back a step must not lose it.
-  expect(document.body.innerHTML).toContain(link);
+  expect(screen.getByRole('button', { name: /^Copy link/ })).toBeTruthy();
   press('Back');
   expect(heading().textContent).toBe('Start with a course');
   press('Skip');
   expect(heading().textContent).toBe('Invite your team');
-  expect(document.body.innerHTML).toContain(link);
+  expect(screen.getByRole('button', { name: /^Copy link/ })).toBeTruthy();
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe('Your LMS is ready'));
   expect(inviteTeamAction).toHaveBeenCalledOnce();

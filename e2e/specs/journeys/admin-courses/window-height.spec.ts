@@ -108,11 +108,12 @@ test('Publish stays at hand below ten items on a low window', async ({ page, sig
   await expectFocusInSight(page, courses);
 });
 
-test("a course's own page shows who gets it without a scroll", async ({ page, signInAs }) => {
+test("a course's details show who gets it without a scroll", async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   await page.setViewportSize(DESK);
   await signInAs('admin');
   await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
   await expect(courses.assigned.getByText('Assigned to', { exact: true })).toBeInViewport({
     ratio: WHOLE,
   });

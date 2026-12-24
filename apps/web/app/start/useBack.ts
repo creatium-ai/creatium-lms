@@ -3,6 +3,8 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 /** `later` is any screen after the first. When all is `done`, Back is the browser's own again. */
 type Place = 'first' | 'later' | 'done';
 
+const addStep = () => window.history.pushState(null, '');
+
 /**
  * The browser's Back returns to the first screen, where it would otherwise leave the page. Asked
  * for while something is being sent, it waits for the answer.
@@ -10,16 +12,12 @@ type Place = 'first' | 'later' | 'done';
 export function useBack(place: Place, busy: boolean, onBack: () => void): void {
   const added = useRef(false);
   const asked = useRef(false);
-  const add = () => {
-    window.history.pushState(null, '');
-    added.current = true;
-  };
   const goBack = useEffectEvent(() => {
-    added.current = false;
+    added.current = busy;
     if (busy) {
       // Pressing Back again must still not leave the page.
       asked.current = true;
-      add();
+      addStep();
     } else {
       onBack();
     }
@@ -39,7 +37,8 @@ export function useBack(place: Place, busy: boolean, onBack: () => void): void {
     if (place !== 'later') {
       return undefined;
     }
-    add();
+    addStep();
+    added.current = true;
     const listen = () => goBack();
     window.addEventListener('popstate', listen);
     return () => window.removeEventListener('popstate', listen);

@@ -28,6 +28,12 @@ async function open(page: Page, path: string): Promise<void> {
   await page.waitForFunction(() => document.cookie.includes('lms_shell_layout='));
 }
 
+/** What it may read is with the details of a course. */
+async function openDetails(page: Page, path: string): Promise<void> {
+  await open(page, path);
+  await main(page).getByRole('tab', { name: 'Details' }).click();
+}
+
 async function expectSound(page: Page): Promise<void> {
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
@@ -44,11 +50,11 @@ test('an admin decides what a coach and a roleplay may read', async ({
   const token = await signInAs('admin');
 
   await test.step('nothing is shared until it is allowed', async () => {
-    await open(page, PLANNER);
+    await openDetails(page, PLANNER);
     await expect(row(page)).toContainText('May read: job role, deals');
-    await open(page, ROLEPLAY);
+    await openDetails(page, ROLEPLAY);
     await expect(row(page)).toContainText('Nothing shared');
-    await open(page, COACH);
+    await openDetails(page, COACH);
     await expect(row(page)).toContainText('Nothing shared');
     if (isMobile) {
       await expectTouchTarget(change(page), 'the way to the switches');
@@ -93,11 +99,12 @@ test('an admin decides what a coach and a roleplay may read', async ({
 
   await test.step('the course says what is shared now', async () => {
     await main(page).getByRole('link', { name: 'Giving feedback with a coach' }).click();
+    await main(page).getByRole('tab', { name: 'Details' }).click();
     await expect(row(page)).toContainText('May read: job role, teams');
   });
 
   await test.step('a field from a connected tool can be turned off', async () => {
-    await open(page, PLANNER);
+    await openDetails(page, PLANNER);
     await change(page).click();
     await toggle(page, 'Deals').click();
     await expect(main(page).getByText('Saved.', { exact: true })).toBeVisible();
@@ -112,7 +119,7 @@ test('an admin decides what a coach and a roleplay may read', async ({
 
   await test.step('a policy that cannot be read says so instead of "nothing shared"', async () => {
     await controlPolicies(request, token, { fail: 'broken' });
-    await open(page, COACH);
+    await openDetails(page, COACH);
     await expect(row(page)).toContainText('could not be read');
     await expect(main(page).getByText('Nothing shared')).toHaveCount(0);
     await change(page).click();
@@ -130,7 +137,7 @@ test('an admin decides what a coach and a roleplay may read', async ({
 
   await test.step('a creator has the course page without it', async () => {
     await signInAs('author');
-    await open(page, COACH);
+    await openDetails(page, COACH);
     await expect(main(page).getByRole('heading', { level: 1 })).toBeVisible();
     await expect(row(page)).toHaveCount(0);
     await open(page, `${COACH}/may-read`);

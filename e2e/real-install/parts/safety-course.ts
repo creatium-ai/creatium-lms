@@ -61,7 +61,7 @@ export async function makeSafetyCourse(page: Page): Promise<void> {
   await bothSizes(page, 'safety-content');
   await toPreview(page);
   await bothSizes(page, 'safety-preview');
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(courses.heading('Your course is live')).toBeVisible();
   await bothSizes(page, 'safety-live');
   const id = /courses\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? '';
