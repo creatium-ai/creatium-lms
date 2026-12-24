@@ -47,10 +47,10 @@ function WatchedLine({ percent }: { percent: number }): JSX.Element {
 }
 
 /** Where it goes on, how far it is and how long it takes, on the picture itself. */
-function Standing({ course, resumes }: { course: Playable; resumes: boolean }): JSX.Element {
+function Standing({ course }: { course: Playable }): JSX.Element {
   const { durationSeconds, video } = course.course;
   const started = course.attempt !== null && course.state !== 'completed';
-  const at = resumes && started ? Math.floor(video?.resumeAtSeconds ?? 0) : 0;
+  const at = started ? Math.floor(video?.resumeAtSeconds ?? 0) : 0;
   return (
     <Foot>
       {at > 0 ? <span>Resume at {clockText(at)}</span> : null}
@@ -84,15 +84,13 @@ export interface VideoCoverProps {
   live: LivePlayable;
   /** In place of what the state of the video would call it. */
   label?: string;
-  /** False once the place it was left may be out of date. */
-  resumes: boolean;
   starting: boolean;
   onPlay: () => void;
 }
 
 /** The video before it plays: its picture with one large button, and how it is completed. */
 export function VideoCover(props: VideoCoverProps): JSX.Element {
-  const { live, label, resumes, starting, onPlay } = props;
+  const { live, label, starting, onPlay } = props;
   const { course } = live;
   const done = course.state === 'completed';
   return (
@@ -111,7 +109,7 @@ export function VideoCover(props: VideoCoverProps): JSX.Element {
             Done
           </Tag>
         ) : null}
-        <Standing course={course} resumes={resumes} />
+        <Standing course={course} />
       </CoverFrame>
       <RuleLine course={course} />
     </>

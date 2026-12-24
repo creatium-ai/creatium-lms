@@ -94,7 +94,6 @@ function Cover({ live, start }: { live: LivePlayable; start: Start }): JSX.Eleme
       <Picture
         live={live}
         label={note === 'elsewhere' ? 'Continue here' : undefined}
-        resumes={note !== 'taken_over'}
         starting={status === 'starting'}
         onPlay={() => void start.begin()}
       />

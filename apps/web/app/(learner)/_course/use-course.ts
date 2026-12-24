@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
+import { movedOn } from './moved-on';
 import { useLive, type Midway, type Refusal } from './use-live';
 
 /** What a player plays: a whole course, or one item of a course made of several. */
@@ -44,6 +45,7 @@ function withAttempt(course: MyCourse, attempt: AttemptProgress): MyCourse {
   const completedAt = course.completedAt ?? attempt.completedAt;
   return {
     ...course,
+    course: movedOn(course.course),
     attempt,
     completedAt,
     state: completedAt === null ? 'in_progress' : 'completed',
