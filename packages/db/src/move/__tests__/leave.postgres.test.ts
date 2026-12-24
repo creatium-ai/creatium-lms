@@ -86,7 +86,7 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
         finishMoveOut(db, { keyHash: key, pauseHours: 12 }, FROM),
         cancelMoveByKey(db, key, 'new-lms'),
       ]);
-      expect([finished, canceled].filter((one) => one === 'unknown')).toHaveLength(1);
+      expect(canceled).toBe(finished === 'finished' ? 'finished' : 'canceled');
       expect((await closedAt()) !== null).toBe(finished === 'finished');
       // As the operator would, for the next round.
       await db.update(schema.companyMoves).set({ canceledAt: new Date() });

@@ -31,7 +31,10 @@ export const companyMoves = pgTable(
     keyHash: text('key_hash').unique(),
     /** When a new LMS used the code. */
     connectedAt: at('connected_at'),
-    /** The same moment as the company's `closed_at`, so a cancel reopens only what a move closed. */
+    /**
+     * The same moment as the company's `closed_at` until the move is finished, so a cancel reopens
+     * only what a move closed.
+     */
     pausedAt: at('paused_at'),
     /** The new LMS is the one in use from here on. This one stays closed. */
     finishedAt: at('finished_at'),

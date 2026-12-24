@@ -33,7 +33,7 @@ export const companySignUps = pgTable(
   'company_sign_ups',
   {
     id: uuid('id').primaryKey(),
-    email: text('email').notNull().unique(),
+    email: text('email').notNull(),
     name: text('name').notNull(),
     slug: text('slug').notNull(),
     codeHash: text('code_hash').notNull(),
@@ -43,6 +43,7 @@ export const companySignUps = pgTable(
     personId: uuid('person_id'),
   },
   (t) => [
+    index('company_sign_ups_email').on(t.email),
     index('company_sign_ups_expiry').on(t.expiresAt),
     check('company_sign_ups_email_lower_case', sql`${t.email} = lower(${t.email})`),
     check('company_sign_ups_tries_nonnegative', sql`${t.tries} >= 0`),

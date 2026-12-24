@@ -24,7 +24,7 @@ const omitted = {
   web: ['SERVICE_URL_WEB_3000'],
 };
 const mail = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_SECURE', 'MAIL_FROM'];
-const optional = [...mail, 'CONTEXT_INSTALL_MODE'];
+const optional = [...mail, 'CONTEXT_INSTALL_MODE', 'LMS_NAME'];
 // On Railway the first visitor creates the admin, so no address or password is set for one.
 const firstAdmin = ['BOOTSTRAP_ADMIN_EMAIL', 'FIRST_ADMIN_PASSWORD'];
 // What the API accepts as an install key: 32 bytes in base64.
@@ -49,6 +49,18 @@ test('both trials cover the Compose settings on each of the six services', () =>
     if (name === 'api') railKeys.push('SCORM_CONTENT_ORIGIN', 'FIRST_ADMIN_PAGE');
     assert.deepEqual(Object.keys(railway[railName(name)]).sort(), railKeys.sort(), name);
   }
+});
+
+test('the install name reaches the web app, API and Keycloak and defaults to empty', () => {
+  const standard = parse(readFileSync('deploy/compose/docker-compose.yml', 'utf8')).services;
+  for (const name of ['web', 'api', 'keycloak']) {
+    assert.equal(standard[name].environment.LMS_NAME, '${LMS_NAME:-}', name);
+  }
+  assert.equal(compose.api.environment.LMS_NAME, '${LMS_NAME:-}');
+  for (const name of ['web', 'auth']) {
+    assert.ok(compose[name].environment.includes('LMS_NAME=${LMS_NAME:-}'), name);
+  }
+  for (const name of ['web', 'api', 'auth']) assert.equal(capEnv(name).LMS_NAME, '', name);
 });
 
 test('mail is optional on both the API and Keycloak in the one-click files', () => {
