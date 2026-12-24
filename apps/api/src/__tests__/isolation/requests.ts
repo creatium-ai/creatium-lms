@@ -487,6 +487,23 @@ export const asks = Object.entries(requests).flatMap(([route, given]) =>
   })),
 );
 
+// The install's mail server is off limits as soon as there is a second organisation.
+const mail = '/admin/mail';
+const settings = () => ({
+  host: 'smtp.example.test',
+  port: 587,
+  secure: false,
+  username: '',
+  fromName: '',
+  fromAddress: 'courses@example.test',
+});
+export const mailRequests: Ask[] = [
+  { route: 'GET /admin/mail', with: at(() => mail) },
+  { route: 'PUT /admin/mail', with: at(() => mail, settings) },
+  { route: 'DELETE /admin/mail', with: at(() => mail) },
+  { route: 'POST /admin/mail/test', with: at(() => mail + '/test', settings) },
+];
+
 /** Routes with nothing here to swap, each with the reason. */
 export const leftOut: Record<string, string> = {
   'GET /health': 'whether the process is up',

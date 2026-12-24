@@ -1,0 +1,141 @@
+import { cleanup, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
+import { request, resetRequest } from '../../../../../../test/next-headers';
+import { resetNavigation } from '../../../../../../test/next-navigation';
+import { renderInTheme } from '../../../../../../test/render';
+import * as adminApi from '../../../../../_api/admin-call';
+import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
+import { SettingsTabs } from '../../../../_ui/settings';
+import AdminShellLayout from '../../../layout';
+import { InviteButton } from '../../../people/_invite/InviteDialog';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../../test/next-navigation')).navigationMock,
+);
+vi.mock(
+  'next/headers',
+  async () => (await import('../../../../../../test/next-headers')).headersMock,
+);
+
+const PATH = '/admin/settings/email';
+const tab = () => screen.queryByRole('tab', { name: 'Email' });
+const link = () => screen.queryByRole('link', { name: 'Settings > Email' });
+
+function answer(me = personWith('admin'), status = 200) {
+  const send = vi.fn(async (url: string) => {
+    if (url.endsWith('/me')) {
+      return Response.json(me);
+    }
+    if (url.endsWith('/admin/mail')) {
+      return status === 200
+        ? Response.json({ source: 'none' })
+        : Response.json({ error: { code: 'forbidden' } }, { status });
+    }
+    return Response.json({ error: { code: 'not_found' } }, { status: 404 });
+  });
+  vi.stubGlobal('fetch', send);
+  return send;
+}
+
+async function open(mailReady = false) {
+  const children = (
+    <>
+      <SettingsTabs current="ai" />
+      <InviteButton setup={{ roles: [], teams: 'none', mailReady }} />
+    </>
+  );
+  renderInTheme(await AdminShellLayout({ children }));
+}
+
+beforeEach(() => {
+  resetRequest();
+  resetNavigation('/admin/settings/ai');
+  request.cookies[ACCESS_TOKEN_COOKIE] = 'test-session';
+  vi.stubEnv('API_BASE_URL', 'https://api.example.org');
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+it('offers Email in Settings and in the no-mail notice when this install permits it', async () => {
+  answer();
+  await open();
+  expect(tab()?.getAttribute('href')).toBe(PATH);
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(link()?.getAttribute('href')).toBe(PATH);
+});
+
+it('hides both entries when the API refuses this install', async () => {
+  answer(personWith('admin'), 403);
+  await open();
+  expect(tab()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(link()).toBeNull();
+});
+
+it('does not ask about email settings for a person without platform.manage', async () => {
+  const send = answer(lesserAdmin());
+  await open();
+  expect(tab()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(link()).toBeNull();
+  expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
+});
+
+it('leaves the invite form alone once mail works', async () => {
+  answer();
+  await open(true);
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(link()).toBeNull();
+});
+
+it('refuses a direct visit even for a platform admin when the install disallows it', async () => {
+  answer(personWith('admin'), 403);
+  const page = await import('../page');
+  renderInTheme(await page.default());
+  expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeTruthy();
+  expect(screen.queryByRole('radio')).toBeNull();
+  expect((await page.generateMetadata()).title).toMatch(/^No access/);
+});
+
+it('checks the permission before fetching a directly opened Email page', async () => {
+  const send = answer(lesserAdmin());
+  const page = await import('../page');
+  renderInTheme(await page.default());
+  expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeTruthy();
+  expect((await page.generateMetadata()).title).toMatch(/^No access/);
+  expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
+});
+
+it('opens Email directly for a permitted admin', async () => {
+  answer();
+  const page = await import('../page');
+  renderInTheme(await page.default());
+  expect(screen.getByRole('heading', { name: 'Email' })).toBeTruthy();
+  expect(screen.getByRole('radiogroup', { name: 'Who sends your email?' })).toBeTruthy();
+  expect((await page.generateMetadata()).title).toMatch(/^Email/);
+});
+
+it('bounds the mail lookup while drawing the shell', async () => {
+  answer();
+  const timeout = vi.spyOn(AbortSignal, 'timeout');
+  await open();
+  expect(timeout).toHaveBeenCalledWith(1500);
+});
+
+it('keeps other settings and invites usable when reading mail settings throws', async () => {
+  answer();
+  vi.spyOn(adminApi, 'callAdminApi').mockRejectedValue(new Error('no answer'));
+  await open();
+  expect(tab()).toBeNull();
+  expect(screen.getByRole('tab', { name: 'AI provider' })).toBeTruthy();
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(screen.getByRole('textbox', { name: 'Emails' })).toBeTruthy();
+  expect(link()).toBeNull();
+});

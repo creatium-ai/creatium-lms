@@ -18,6 +18,7 @@ import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
+import { readSavedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
@@ -47,14 +48,13 @@ try {
   logger.error((error as Error).message);
   process.exit(1);
 }
-const invites = ((): StartedInvites => {
+const { mailer, ...invites } = ((): StartedInvites => {
   try {
     return startInvites(process.env, logTo(logger));
   } catch {
     return process.exit(1);
   }
 })();
-const { mailer } = invites;
 
 const db = createDb();
 if (process.env.MIGRATE_ON_START === 'true') {
@@ -79,6 +79,9 @@ if (!lti.ok) {
 
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
+// The same install key opens mail passwords even when AI calls are switched off.
+const mail = { mailer, box: aiProviders.box };
+await mailer.start(() => readSavedMail(db, mail.box), logTo(logger));
 const { scorm, withContent } = await startScorm(process.env, db, logTo(logger));
 
 const storageEndpoint = s3Endpoint();
@@ -114,6 +117,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
+  mail,
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 

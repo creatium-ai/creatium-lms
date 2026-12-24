@@ -91,7 +91,7 @@ const titled = (name: string): { title: string } => ({ title: `${name} · ${ADMI
 export interface PageTitle {
   name: string;
   /** What the page itself asks for, on top of the entry's permission. */
-  mayOpen: (me: Me) => boolean;
+  mayOpen: (me: Me) => boolean | Promise<boolean>;
 }
 
 /**
@@ -106,7 +106,7 @@ export function adminTitle(key: string | null, page?: PageTitle) {
     if (decision.kind === 'state') {
       return titled(STATE_COPY[decision.state.kind].title);
     }
-    if (decision.kind === 'page_refused' || page?.mayOpen(decision.me) === false) {
+    if (decision.kind === 'page_refused' || (await page?.mayOpen(decision.me)) === false) {
       return titled(REFUSED_TITLE);
     }
     return titled(page?.name ?? entry?.label ?? NOT_FOUND_TITLE);

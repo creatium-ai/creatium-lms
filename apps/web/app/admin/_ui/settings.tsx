@@ -10,9 +10,13 @@ import type { ShellEntry } from './shell-model';
 const SETTINGS_KEY = 'settings';
 const SETTINGS_LABEL = 'Settings';
 
+export function useSettingsTabs(): readonly ShellEntry[] {
+  return useShellMenu().find((entry) => entry.key === SETTINGS_KEY)?.tabs ?? [];
+}
+
 /** The settings pages this person may open, as the design system's link tabs; the open one is marked. */
 export function SettingsTabs({ current }: { current: string }): JSX.Element | null {
-  const tabs = useShellMenu().find((entry) => entry.key === SETTINGS_KEY)?.tabs ?? [];
+  const tabs = useSettingsTabs();
   if (tabs.length < 2) {
     return null;
   }

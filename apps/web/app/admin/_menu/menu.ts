@@ -160,6 +160,15 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'How people sign in: with your company account or a password.',
   },
   {
+    key: 'email',
+    label: 'Email',
+    path: '/admin/settings/email',
+    icon: 'inbox',
+    permission: PLATFORM,
+    section: 'settings',
+    summary: 'The account that sends invites and other email.',
+  },
+  {
     key: 'ai',
     label: 'AI provider',
     path: '/admin/settings/ai',

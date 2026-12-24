@@ -19,18 +19,34 @@ const HOST = /^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$|^\[[0-9a-f:.]+\]$/i;
 // One address, alone or after a name. No line break: this goes into a header as it is.
 const SENDER = /^(?:[^<>\r\n]*<[^\s<>@]+@[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+)$/;
 
+const SERVER_ERRORS = {
+  host: 'SMTP_HOST must be a host name or an IP address, without a scheme, port or path',
+  port: 'SMTP_PORT must be a whole number from 1 to 65535',
+  fromAddress:
+    'MAIL_FROM must be an address such as no-reply@example.com, or a name with one: Name <no-reply@example.com>',
+  password:
+    'SMTP_USER and SMTP_PASSWORD go together: set both, or neither for a server with no login',
+};
+
+const FORM_ERRORS = {
+  host: 'Enter the mail server name or IP address without a scheme, port or path.',
+  port: 'Enter a whole number from 1 to 65535 for the port.',
+  fromAddress: 'Enter one sender address such as no-reply@example.com.',
+  password:
+    'Enter both the user name and password, or leave both blank for a server without a login.',
+};
+
 // Errors name the setting that is wrong and never hold its value: they are logged.
-class MailSettingsError extends Error {}
+export class MailSettingsError extends Error {
+  constructor(
+    message: string,
+    readonly field?: keyof typeof FORM_ERRORS,
+  ) {
+    super(message);
+  }
+}
 
 const given = (env: Env, name: string): string | undefined => env[name]?.trim() || undefined;
-
-function portOf(value: string): number {
-  const port = Number(value);
-  if (!/^\d+$/.test(value) || port < 1 || port > 65535) {
-    throw new MailSettingsError('SMTP_PORT must be a whole number from 1 to 65535');
-  }
-  return port;
-}
 
 function secureOf(value: string | undefined, port: number): boolean {
   if (value === undefined) {
@@ -42,29 +58,33 @@ function secureOf(value: string | undefined, port: number): boolean {
   return value === 'true';
 }
 
-function loginOf(env: Env): { user?: string; password?: string } {
-  const user = given(env, 'SMTP_USER');
+function loginOf(settings: SmtpSettings, error: string): { user?: string; password?: string } {
+  const user = settings.user?.trim() || undefined;
   // Not trimmed: a space may be part of it.
-  const password = env.SMTP_PASSWORD || undefined;
+  const password = settings.password || undefined;
   if ((user === undefined) !== (password === undefined)) {
-    throw new MailSettingsError(
-      'SMTP_USER and SMTP_PASSWORD go together: set both, or neither for a server with no login',
-    );
+    throw new MailSettingsError(error, 'password');
   }
   return user === undefined ? {} : { user, password };
 }
 
-function checkShapes(host: string, from: string): void {
+function checked(settings: SmtpSettings, errors: typeof FORM_ERRORS): SmtpSettings {
+  const { host, port, secure, from } = settings;
   if (!HOST.test(host)) {
-    throw new MailSettingsError(
-      'SMTP_HOST must be a host name or an IP address, without a scheme, port or path',
-    );
+    throw new MailSettingsError(errors.host, 'host');
   }
   if (!SENDER.test(from)) {
-    throw new MailSettingsError(
-      'MAIL_FROM must be an address such as no-reply@example.com, or a name with one: Name <no-reply@example.com>',
-    );
+    throw new MailSettingsError(errors.fromAddress, 'fromAddress');
   }
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new MailSettingsError(errors.port, 'port');
+  }
+  return { host, port, secure, ...loginOf(settings, errors.password), from };
+}
+
+/** The same SMTP checks for settings saved by an administrator, with errors for the form. */
+export function checkedSmtpSettings(settings: SmtpSettings): SmtpSettings {
+  return checked(settings, FORM_ERRORS);
 }
 
 /**
@@ -81,14 +101,17 @@ export function mailSettings(env: Env): SmtpSettings | undefined {
       `Mail is half set up: ${missing.join(', ')} missing. Set all of SMTP_HOST, SMTP_PORT and MAIL_FROM, or none of the mail settings.`,
     );
   }
-  const [host, port, from] = NEEDED.map((name) => given(env, name) ?? '');
-  checkShapes(host, from);
+  const [host, rawPort, from] = NEEDED.map((name) => given(env, name) ?? '');
+  const port = /^\d+$/.test(rawPort) ? Number(rawPort) : NaN;
+  const secure = secureOf(given(env, 'SMTP_SECURE'), port);
+  const settings = checked(
+    { host, port, from, secure, user: env.SMTP_USER, password: env.SMTP_PASSWORD },
+    SERVER_ERRORS,
+  );
   if (webOrigin(env) === undefined) {
     throw new MailSettingsError(
       'LMS_WEB_URL is needed to send mail: set it to the public address of the web app',
     );
   }
-  const portNumber = portOf(port);
-  const secure = secureOf(given(env, 'SMTP_SECURE'), portNumber);
-  return { host, port: portNumber, secure, ...loginOf(env), from };
+  return settings;
 }

@@ -65,6 +65,10 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['get', '/progress/learning-paths', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId', OVER_UNITS],
   ['get', '/progress/learning-paths/:pathId/learners', OVER_UNITS],
+  ['get', '/admin/mail', 'platform.manage'],
+  ['put', '/admin/mail', 'platform.manage'],
+  ['delete', '/admin/mail', 'platform.manage'],
+  ['post', '/admin/mail/test', 'platform.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/video-uploads/:uploadId', 'courses.manage'],
@@ -75,7 +79,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(courses|learning-paths|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
+  /^\/(admin\/mail|courses|learning-paths|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;
@@ -90,7 +94,7 @@ afterAll(async () => {
   await w.close();
 });
 
-describe('the course, enrolment, learning path, learning and progress routes', () => {
+describe('the course, enrolment, learning path, learning, progress and mail routes', () => {
   it('are exactly these, each with this access rule', () => {
     expect(declared.map((r) => [r.method, r.path, r.access])).toEqual(EXPECTED);
   });

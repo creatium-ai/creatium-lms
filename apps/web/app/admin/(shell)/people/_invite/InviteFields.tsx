@@ -11,7 +11,8 @@ import {
   type SelectOption,
 } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
-import { VisuallyHidden } from '../../../_ui/parts';
+import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
+import { useSettingsTabs } from '../../../_ui/settings';
 import { useUnitPages } from '../../roles/_units/useUnitPages';
 import * as C from '../_copy/invites';
 import { giveRoleMessage, LEARNER, LEARNER_ALLOWS, roleLabel } from '../_copy/roles';
@@ -142,11 +143,21 @@ export interface InviteFieldsProps extends FieldProps {
   field: RefObject<HTMLTextAreaElement | null>;
 }
 
+function NoMail(): JSX.Element {
+  const email = useSettingsTabs().find((tab) => tab.key === 'email');
+  const link = email && <ActionLink href={email.path}>Settings &gt; Email</ActionLink>;
+  return (
+    <Notice tone="info" action={link}>
+      {C.NO_MAIL}
+    </Notice>
+  );
+}
+
 /** Who to invite, as what, and into which team; then any problem that is not about one field. */
 export function InviteFields({ form, setup, field }: InviteFieldsProps): JSX.Element {
   return (
     <>
-      {setup.mailReady ? null : <Notice tone="info">{C.NO_MAIL}</Notice>}
+      {setup.mailReady ? null : <NoMail />}
       <EmailsField form={form} field={field} />
       <S.Pair>
         <RoleField form={form} setup={setup} />

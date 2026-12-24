@@ -3,11 +3,12 @@
 // tests that change people do not see each other.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { MailOutcome, Permission, Person } from '@open-lms/contracts';
+import type { MailOutcome, MailSettings, Permission, Person } from '@open-lms/contracts';
 import { failure, invalid, withBody, withId, type Answer, type SentCode } from './answers.ts';
 import { GROUP_ROUTES } from './groups.ts';
 import { seedGroups, type MockGroup } from './groups-data.ts';
 import { INVITE_ROUTES } from './invites.ts';
+import { MAIL_ROUTES } from './mail.ts';
 import { IMPORT_ROUTES } from './people-import.ts';
 import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
@@ -68,6 +69,7 @@ export interface State {
   slow: { q: string; ms: number } | null;
   nobodyListed: boolean;
   mail: MailOutcome;
+  mailSettings?: MailSettings['settings'];
   webKnown: boolean;
   /** As an install whose invites make each person's sign-in account. */
   makesAccounts: boolean;
@@ -256,6 +258,7 @@ const ROUTES: Route[] = [
   })),
   ...GROUP_ROUTES,
   ...INVITE_ROUTES,
+  ...MAIL_ROUTES,
   ...IMPORT_ROUTES,
 ];
 
@@ -347,7 +350,7 @@ async function bodyOf({ method, file }: Route, req: IncomingMessage): Promise<un
   if (file) {
     return readText(req);
   }
-  return method === 'POST' || method === 'PATCH' ? readJson(req) : {};
+  return method === 'POST' || method === 'PATCH' || method === 'PUT' ? readJson(req) : {};
 }
 
 async function run(
@@ -431,7 +434,8 @@ export function permissionsNow(token: string): string[] {
 
 /** The people and groups routes, which share one organisation per token. */
 export const isPeoplePath = (pathname: string): boolean =>
-  /^\/(?:people|groups|invites|mail)(?:\/|$)/.test(pathname) || pathname.startsWith('/__people/');
+  /^\/(?:people|groups|invites|mail|admin\/mail)(?:\/|$)/.test(pathname) ||
+  pathname.startsWith('/__people/');
 
 /** Answers one people request, or one of a test's control requests. */
 export async function answerPeople(

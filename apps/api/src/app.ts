@@ -21,6 +21,9 @@ import { type LaunchKey } from './modules/context/launch-keys.js';
 import { inviteSetup, type InviteSetup } from './invites/setup.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
+import { type MailAdmin } from './modules/mail-settings/settings.js';
+import { startMail } from './mail/start.js';
+import { registerMailRoutes } from './routes/mail.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
@@ -93,6 +96,8 @@ export interface AppOptions {
   scorm?: ScormContent;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
+  /** The install's mailer and the key that opens its saved password. */
+  mail?: MailAdmin;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
 }
@@ -123,8 +128,9 @@ function registerDataRoutes(
   lti: () => LtiContext,
   options: AppOptions,
 ): void {
-  const { scorm } = options;
-  const invites = inviteSetup(options.invites);
+  const mail = options.mail ?? { mailer: startMail({}) };
+  const mailer = options.mail?.mailer ?? options.invites?.mailer ?? mail.mailer;
+  const invites = inviteSetup({ ...options.invites, mailer });
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
@@ -144,10 +150,15 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, scorm);
+  registerContentRoutes(api, db, lti, options.scorm);
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
+  registerMailRoutes(api, db, mail);
+  if (options.connectors) {
+    registerConnectorAppRoutes(api, db, options.connectors);
+    registerMyConnectorRoutes(api, db, options.connectors);
+  }
 }
 
 const ltiFromEnv = (): LtiOptions => ({
@@ -166,17 +177,6 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
     key: launchKey,
     installMode: options.contextInstallMode,
   });
-}
-
-/** The connector routes exist only while connectors are on. */
-function registerConnectors(api: Api, options: AppOptions): void {
-  const { connectors } = options;
-  if (!connectors) {
-    return;
-  }
-  const db = databaseOf(options);
-  registerConnectorAppRoutes(api, db, connectors);
-  registerMyConnectorRoutes(api, db, connectors);
 }
 
 function mediaOf(options: AppOptions): () => MediaStore {
@@ -219,7 +219,6 @@ export function createApp(options: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
-  registerConnectors(api, options);
   registerVideoRoutes(api, options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);

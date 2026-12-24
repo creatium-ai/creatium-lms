@@ -141,6 +141,7 @@ test.describe('the admin shell on a desktop', () => {
           'MCP',
           'Outside tools',
           'Sign-in',
+          'Email',
           'AI provider',
           'AI coach',
           'Audit log',

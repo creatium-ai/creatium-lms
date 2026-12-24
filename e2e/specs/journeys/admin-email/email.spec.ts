@@ -1,0 +1,58 @@
+import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
+import { controlPeople } from '../../../helpers/people-api';
+import { InvitePage } from '../../../pages/invite-page';
+import { PeoplePage } from '../../../pages/people-page';
+
+const PATH = '/admin/settings/email';
+const ACCOUNT = 'courses@example.org';
+const TEST_PASSWORD = 'only for the mock';
+
+test('an admin can skip email, try it, save it and return to invite links', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  test.slow();
+  const token = await signInAs('it-admin');
+  await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
+  const people = new PeoplePage(page);
+  const invite = new InvitePage(page);
+  const main = page.getByRole('main');
+  const testMail = main.getByRole('button', { name: 'Send me a test email' });
+  const password = main.getByLabel('App password', { exact: true });
+  const remove = main.getByRole('button', { name: 'Remove', exact: true });
+
+  await people.openList();
+  await invite.openButton.click();
+  await invite.dialog.getByRole('link', { name: 'Settings > Email' }).click();
+  await expect(page).toHaveURL(PATH);
+  await expect(main.getByText(/link to pass on/i)).toBeVisible();
+  await main.getByRole('radio', { name: 'Microsoft 365' }).click();
+  await expect(main.getByLabel('Server', { exact: true })).toHaveCount(0);
+  await main.getByLabel('Email address', { exact: true }).fill(ACCOUNT);
+  await password.fill(TEST_PASSWORD);
+  await main.getByLabel('Sender name').fill('Courses');
+  await expect(main.getByLabel('Sender address')).toHaveValue(ACCOUNT);
+  await testMail.click();
+  await expect(main.getByRole('status')).toContainText('Test email sent');
+  await expect(remove).toHaveCount(0);
+
+  await main.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(main.getByRole('status')).toContainText('Saved.');
+  await expect(password).toHaveValue('');
+  await page.reload();
+  await expect(main.getByRole('radio', { name: 'Microsoft 365' })).toBeChecked();
+  await expect(password).toHaveValue('');
+  expect(await page.content()).not.toContain(TEST_PASSWORD);
+  await atEverySize(page, async () => {
+    await expect(testMail).toBeVisible();
+  });
+
+  await remove.click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+  await expect(main.getByRole('status')).toContainText('Removed.');
+  await people.openList();
+  await invite.openButton.click();
+  await expect(invite.dialog.getByRole('link', { name: 'Settings > Email' })).toBeVisible();
+});
