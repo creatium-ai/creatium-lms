@@ -1,8 +1,8 @@
-import { getTableName, sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { MOVED_TABLES } from './tables.js';
+import { movedTable, rowsOfCompany } from './tables.js';
 import { type MovedTable } from './types.js';
 
 const ROWS = 500;
@@ -14,17 +14,6 @@ export interface MovedPage {
   rows: MovedRow[];
   /** Pass it on for the next page. Null: this was the last one. */
   next: string[] | null;
-}
-
-/** The names of the tables to read, in the order they can be written in. */
-export const movedTableNames = (): string[] => MOVED_TABLES.map(({ table }) => getTableName(table));
-
-function movedTable(name: string): MovedTable {
-  const found = MOVED_TABLES.find(({ table }) => getTableName(table) === name);
-  if (!found) {
-    throw new Error(`${name} is not a table that moves`);
-  }
-  return found;
 }
 
 function orderOf({ table, order }: MovedTable): NonNullable<MovedTable['order']> {
@@ -40,16 +29,15 @@ function orderOf({ table, order }: MovedTable): NonNullable<MovedTable['order']>
 const list = (parts: SQL[]): SQL => sql.join(parts, sql`, `);
 
 function pageQuery(moved: MovedTable, organisationId: string, after: readonly string[] | null) {
-  const { table, moves, whose, atATime = ROWS } = moved;
+  const { table, moves, atATime = ROWS } = moved;
   const order = orderOf(moved);
-  const mine = whose?.(organisationId) ?? sql`organisation_id = ${organisationId}`;
   const values = order.map(({ type }, i) => sql`${after?.[i]}::${sql.raw(type)}`);
   const from = list(order.map(({ by }) => by));
   const rest = after ? sql`and (${from}) > (${list(values)})` : sql``;
   const wanted = moves.map((name) => sql`${sql.identifier(name)}::text as ${sql.identifier(name)}`);
   const place = order.map(({ by }) => sql`(${by})::text`);
   return sql`select ${list(wanted)}, array[${list(place)}] as "place" from ${table}
-    where (${mine}) ${rest} order by ${from} limit ${atATime}`;
+    where (${rowsOfCompany(moved, organisationId)}) ${rest} order by ${from} limit ${atATime}`;
 }
 
 /**
@@ -66,10 +54,11 @@ export async function readMovedPage(
   if (after && after.length !== orderOf(moved).length) {
     throw new Error(`That is not a place in ${table}`);
   }
-  const found = await rowsOf<MovedRow & { place: string[] }>(
-    db,
-    pageQuery(moved, organisationId, after),
-  );
+  const found = await db.transaction(async (tx) => {
+    // Another style writes a day as 03/04, and drops the parts of a second Postgres keeps.
+    await tx.execute(sql`set local datestyle = 'ISO'`);
+    return rowsOf<MovedRow & { place: string[] }>(tx, pageQuery(moved, organisationId, after));
+  });
   const last = found.length === (moved.atATime ?? ROWS) ? found[found.length - 1] : undefined;
   return {
     rows: found.map(({ place: _place, ...row }) => row),

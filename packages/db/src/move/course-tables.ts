@@ -24,6 +24,8 @@ export const COURSE_TABLES: readonly MovedTable[] = [
        content_type codecs duration_seconds created_at expires_at ready_at`,
     ),
     leaves: columns('storage_upload_id'),
+    // A course points at its video, and a video at the course it was uploaded for.
+    later: columns('course_id'),
     // An upload that is not finished has no file yet. It is started again on the new LMS.
     whose: (organisationId) =>
       sql`videos.organisation_id = ${organisationId} and videos.state = 'ready'`,
