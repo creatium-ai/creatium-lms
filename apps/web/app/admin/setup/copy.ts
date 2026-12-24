@@ -17,6 +17,7 @@ export const COPY = {
 export const STEP_NAMES: Record<Step, string> = {
   brand: 'Brand',
   content: 'Content',
+  email: 'Email',
   people: 'People',
 };
 
@@ -44,6 +45,14 @@ export const CONTENT = {
   sample: 'Try a sample course',
   create: 'Create a course',
   failed: 'It could not be added. Try again, or press Skip.',
+} as const;
+
+export const EMAIL = {
+  title: 'Send email from your company',
+  lead: 'Or press Skip, and pass on invite links yourself.',
+  test: 'Send me a test email',
+  testing: 'Sending a test email.',
+  sender: 'Change sender',
 } as const;
 
 export const PEOPLE = {

@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRightIcon, CheckCircleIcon, Notice } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { MyCourse } from '../../_api/my-course';
 import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
@@ -11,7 +11,7 @@ import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
-import { useIsPlain } from './look';
+import { useLessonFrame, type LessonFrameProps } from './look';
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
@@ -23,6 +23,8 @@ export interface CourseViewProps {
   /** The new tab of "Open the page" was sent back here: the page did not open. */
   openFailed?: boolean;
 }
+
+const TO_COURSES: LessonFrameProps['back'] = { title: MY_COURSES_TITLE, href: MY_COURSES_PATH };
 
 const facts = ({ course }: Playable): string =>
   [course.kind === null ? null : KIND_LABEL[course.kind], durationText(course.durationSeconds)]
@@ -59,33 +61,26 @@ function Completed({ course }: { course: Playable }): JSX.Element {
 
 /** Not for a course that was completed before it had any content: there is no lesson to name. */
 function Beside({ course: { course, state, attempt } }: { course: Playable }): JSX.Element | null {
-  const isPlain = useIsPlain();
   const { id, title, kind, durationSeconds } = course;
-  return isPlain || kind === null ? null : (
+  return kind === null ? null : (
     <OneLesson lesson={{ title, kind, durationSeconds, state, attempt }} href={coursePath(id)} />
   );
 }
 
-/** One course: what it is, how far the learner is, and the player for its kind. */
-export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
-  const live = useCourse(source);
-  if (live.midway !== null) {
-    return <MidwayMessage midway={live.midway} paths={paths} />;
-  }
-  const { course } = live;
-  // Only a course with content can be launched; one completed before it had any is shown as done.
-  const { kind } = course.course;
-  const Player = course.available && kind !== null ? PLAYERS[kind] : null;
+interface PageProps {
+  course: Playable;
+  objectives: readonly string[] | undefined;
+  /** The player. */
+  children: ReactNode;
+}
+
+/** The player with its title and what it came to, and how far it is beside them. */
+function Page({ course, objectives, children }: PageProps): JSX.Element {
   return (
     <Split>
       <Column>
         <BackLink />
-        {openFailed && course === source ? <OpenFailed /> : null}
-        {Player ? (
-          <Player live={live} paths={paths} />
-        ) : (
-          <Notice tone="neutral">This course is no longer available.</Notice>
-        )}
+        {children}
         <TitleRow>
           <Title>
             <h1>{course.course.title}</h1>
@@ -94,9 +89,41 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
         </TitleRow>
         <Completed course={course} />
         {course.course.description ? <Description>{course.course.description}</Description> : null}
-        <Outcomes objectives={source.course.objectives} />
+        <Outcomes objectives={objectives} />
       </Column>
       <Beside course={course} />
     </Split>
+  );
+}
+
+/** One course: what it is, how far the learner is, and the player for its kind. */
+export function CourseView({ course: source, paths, openFailed = false }: CourseViewProps) {
+  const live = useCourse(source);
+  const Frame = useLessonFrame();
+  if (live.midway !== null) {
+    return <MidwayMessage midway={live.midway} paths={paths} />;
+  }
+  const { course } = live;
+  // Only a course with content can be launched; one completed before it had any is shown as done.
+  const { kind } = course.course;
+  const Player = course.available && kind !== null ? PLAYERS[kind] : null;
+  const player = (
+    <>
+      {openFailed && course === source ? <OpenFailed /> : null}
+      {Player ? (
+        <Player live={live} paths={paths} />
+      ) : (
+        <Notice tone="neutral">This course is no longer available.</Notice>
+      )}
+    </>
+  );
+  return Frame === null ? (
+    <Page course={course} objectives={source.course.objectives}>
+      {player}
+    </Page>
+  ) : (
+    <Frame title={course.course.title} lesson={course} back={TO_COURSES}>
+      {player}
+    </Frame>
   );
 }

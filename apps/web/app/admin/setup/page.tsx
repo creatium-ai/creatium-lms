@@ -1,9 +1,11 @@
+import type { MailSettings } from '@open-lms/contracts';
 import { installTheme } from '../../(learner)/_themes';
 import { currentTheme } from '../../(learner)/_themes/current';
 import type { ApiFailure } from '../../_api/admin-call';
 import { loadBrand } from '../../_api/brand';
 import { companyAddresses } from '../../_api/company';
 import { fetchMailStatus } from '../../_api/invites';
+import { loadMailSettings } from '../../_api/mail';
 import { loadMe } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
 import { LmsTab } from '../../_lms/LmsTab';
@@ -52,6 +54,12 @@ function addressOf(slug: string | null): string | null {
   return web !== null && slug !== null && companyAddresses() ? `${web}/${slug}` : web;
 }
 
+/** Null where the server sets email, or it cannot be saved here. Then setup does not ask for it. */
+async function ownMailSettings(): Promise<MailSettings | null> {
+  const mail = await loadMailSettings();
+  return mail.ok && mail.data.source !== 'server' && !mail.data.needsKey ? mail.data : null;
+}
+
 // Setup stands outside the shell and has no menu entry.
 export async function generateMetadata() {
   const decision = decideShell(await loadMe());
@@ -71,11 +79,12 @@ export default async function Setup() {
   if (!permissions.includes('platform.manage')) {
     return noAccess();
   }
-  const [result, brand, theme, mail] = await Promise.all([
+  const [result, brand, theme, mail, ownMail] = await Promise.all([
     fetchSetup(),
     loadBrand(),
     currentTheme(),
     fetchMailStatus(),
+    ownMailSettings(),
   ]);
   if (!result.ok) {
     return readProblem(result);
@@ -96,6 +105,7 @@ export default async function Setup() {
         address={addressOf(result.data.slug)}
         // A status that could not be read is no reason to say mail is off.
         mailReady={mail.ok ? mail.data.configured : true}
+        mail={ownMail}
       />
     </>
   );

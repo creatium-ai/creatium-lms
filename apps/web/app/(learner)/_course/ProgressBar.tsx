@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { useId, type JSX } from 'react';
 import { percentOf } from '../_courses/course-row';
+import { useLessonFrame } from './look';
 
 const TRACK_HEIGHT = 6;
 const FULL = 100;
@@ -54,9 +55,14 @@ export interface ProgressBarProps {
 }
 
 /** How far the learner is, in a bar and in figures. It only ever shows the server's number. */
-export function ProgressBar({ value, target }: ProgressBarProps): JSX.Element {
+export function ProgressBar({ value, target }: ProgressBarProps): JSX.Element | null {
   const label = useId();
+  const isFramed = useLessonFrame() !== null;
   const percent = percentOf(value);
+  // A frame says it in words, under the player.
+  if (isFramed) {
+    return null;
+  }
   return (
     <Root>
       <Head>
