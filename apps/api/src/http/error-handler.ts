@@ -4,14 +4,17 @@ import { faultOf } from '@open-lms/db';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
 import { requestIdOf, type Log } from './request-context.js';
 
-export const notFound: RequestHandler = (_req, _res, next) => {
-  next(new ApiError('not_found', 'There is nothing at this address'));
-};
+export const addressNotFound = () => new ApiError('not_found', 'There is nothing at this address');
+
+export const notFound: RequestHandler = (_req, _res, next) => next(addressNotFound());
 
 // The router marks a path it could not decode this way. Body errors are mapped where the body
 // is read, so nothing a handler throws is mistaken for a fault in the request.
+export const unreadablePath = (err: unknown): boolean =>
+  err instanceof URIError && (err as { status?: unknown }).status === 400;
+
 function fromRouter(err: unknown): ApiError | undefined {
-  if (err instanceof URIError && (err as { status?: unknown }).status === 400) {
+  if (unreadablePath(err)) {
     return new ApiError('validation_failed', 'The address could not be read');
   }
   return undefined;

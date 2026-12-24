@@ -53,7 +53,7 @@ test('an admin reads the figures for a period and opens the learners of a course
     await quarter.click();
     await expect(page).toHaveURL(/\?days=90$/);
     await expect(figure(page, 'Enrolled')).toContainText('on the 90 days before');
-    await expect(figure(page, 'Active learners')).toContainText('last 30 days');
+    await expect(figure(page, 'Active learners, last 30 days')).toBeVisible();
   });
 
   await test.step('See all opens every course, for the same period', async () => {

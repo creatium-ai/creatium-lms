@@ -1,0 +1,63 @@
+// @vitest-environment node
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { GET } from '../route';
+
+const send = vi.fn<typeof fetch>();
+const logo = (company: string, site = 'same-origin') =>
+  GET(
+    new Request('https://lms.example.org/learner-api/companies/north-1/logo', {
+      headers: { 'sec-fetch-site': site },
+    }),
+    { params: Promise.resolve({ company }) },
+  );
+
+beforeEach(() => {
+  vi.stubEnv('COMPANY_ADDRESSES', 'true');
+  vi.stubEnv('API_BASE_URL', 'https://api.example.org');
+  vi.stubGlobal('fetch', send);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  send.mockReset();
+});
+
+it('serves only the logo through the same picture handler as the signed-in pages', async () => {
+  send.mockResolvedValue(
+    Response.json({
+      version: '6f10d36a-beda-42c2-918a-bfb72e460104',
+      data: Buffer.from('picture').toString('base64'),
+      contentType: 'image/png',
+    }),
+  );
+  const result = await logo('north-1');
+  expect(result.status).toBe(200);
+  expect(await result.text()).toBe('picture');
+  expect(result.headers.get('content-type')).toBe('image/png');
+  expect(result.headers.get('cache-control')).toContain('private');
+  expect(result.headers.get('x-content-type-options')).toBe('nosniff');
+  expect(result.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+  const [url, options] = send.mock.calls[0]!;
+  expect(url).toBe('https://api.example.org/companies/north-1/logo');
+  expect(new Headers(options?.headers).has('authorization')).toBe(false);
+});
+
+it('does not look up a logo for another site, a reserved name, a bad name or a disabled install', async () => {
+  expect((await logo('north-1', 'cross-site')).status).toBe(403);
+  expect((await logo('admin')).status).toBe(404);
+  expect((await logo('../me/brand')).status).toBe(404);
+  vi.stubEnv('COMPANY_ADDRESSES', undefined);
+  expect((await logo('north-1')).status).toBe(404);
+  expect(send).not.toHaveBeenCalled();
+});
+
+it('does not serve a script as a logo', async () => {
+  send.mockResolvedValue(
+    Response.json({
+      version: '6f10d36a-beda-42c2-918a-bfb72e460104',
+      data: 'YQ==',
+      contentType: 'image/svg+xml',
+    }),
+  );
+  expect((await logo('north-1')).status).toBe(500);
+});

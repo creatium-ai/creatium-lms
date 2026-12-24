@@ -480,6 +480,10 @@ page is there only while all of this is true:
 - Nobody has been added to the LMS, and setup was never finished.
 - The account it made has no password yet.
 - The API started less than four hours ago. To open the page again, restart the API.
+  Any other restart opens it again too, such as a crash or one by your host.
+
+Run one copy of the API until the admin exists, as the one-click installs do. With several, two people
+at the same moment can both be told that it worked, while only one of them is the admin.
 
 It needs [accounts made by an invite](#accounts-made-by-an-invite), which the one-click installs turn
 on. The address typed counts as verified, as with every way here to create the first admin. If someone
@@ -783,6 +787,21 @@ person changes their password, and on Keycloak's error pages. Without it there i
 If the log says `failed to apply LMS_WEB_URL`, check the [credentials](#apply-changes).
 To manage multiple origins by hand, unset `LMS_WEB_URL` on Keycloak only after import.
 Keep the web app's value. On Compose this requires a service override.
+
+### Company addresses
+
+Set `COMPANY_ADDRESSES=true` on both the API and the web app. With Compose, set it in
+`.env` and recreate both services. The default is off. Existing organisations have no
+address until you set their `organisations.slug` in the database.
+
+For example, a slug of `north-school` gives `https://lms.example.org/north-school`.
+Each slug must be unique and 3 to 40 characters long. Use lower-case letters (`a` to `z`),
+digits and single hyphens. Start and end with a letter or digit.
+[Names the site uses](../packages/contracts/src/company-sign-in.ts) such as `admin` and
+`courses` are reserved.
+
+Anyone with the address can see the organisation's name, logo and colours. After sign-in,
+people go to their usual home and keep access to their own organisation.
 
 ## Uploaded videos
 

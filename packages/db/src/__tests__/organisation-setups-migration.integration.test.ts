@@ -17,10 +17,9 @@ afterAll(removeMigrationFolders);
 it('marks every existing organisation complete on upgrade without inventing answers', async () => {
   const { db, close } = await openTestDb(migrationsUpTo('0023_cmi5'));
   try {
-    const existing = await db
-      .insert(organisations)
-      .values([{ name: 'First', createdAt: new Date(0) }, { name: 'Second' }])
-      .returning();
+    const { rows: existing } = await db.execute<{ id: string }>(sql`
+      insert into organisations (name, created_at)
+      values ('First', to_timestamp(0)), ('Second', default) returning id`);
     // A server's local time zone must not change when an organisation finished setup.
     await db.execute(sql`set time zone 'America/New_York'`);
     const start = new Date();
