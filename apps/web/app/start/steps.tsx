@@ -4,8 +4,8 @@ import { CompanySignUpBody } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { NewPassword } from '../_ui/NewPassword';
+import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { FootLink } from '../admin/_entry/entry-styles';
-import { ADMIN_HOME } from '../admin/_menu/menu';
 import { Address } from './Address';
 import { CODE, PASSWORD, START } from './copy';
 import { ERROR, type Problem } from './problems';
@@ -20,7 +20,7 @@ const said = (form: SignUpForm, ...of: Problem[]): ReactNode =>
 const HaveAccount = (): JSX.Element => (
   <S.Foot>
     <span>
-      {START.account} <FootLink href={ADMIN_HOME}>{START.signIn}</FootLink>
+      {START.account} <FootLink href={SITE_SIGN_IN_PATH}>{START.signIn}</FootLink>
     </span>
   </S.Foot>
 );

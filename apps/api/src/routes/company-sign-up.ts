@@ -56,7 +56,7 @@ export function registerCompanySignUpRoutes(
   if (!setup) {
     return;
   }
-  // The web app checks this before showing /start. No account or company details are sent.
+  // The web app checks this before showing /sign-up. No account or company details are sent.
   api.route({
     ...read,
     path,
