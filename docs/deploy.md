@@ -1119,6 +1119,17 @@ When you disconnect a company's service, **disable it in Keycloak and keep it**.
 its links, and the API can then no longer tell which accounts the company could have set up for itself:
 a password or another linked account would open every LMS of that person.
 
+**Unlink users** on the page of a directory in Keycloak does the same, and nothing in the account shows
+any more that it came from there. From then on the LMS takes the account for the person's own, and it opens every
+LMS they are in. Do this in Keycloak for each person who is also in another LMS:
+
+1. Check that the email is theirs. Codes and links for a new password go there.
+2. Remove each linked account, authenticator and passkey they do not know.
+3. Sign them out under **Sessions**.
+
+The directory password stops working, and **Forgot password?** refuses an account without one. Give each
+person a temporary password under **Credentials**.
+
 #### Go back to an older version
 
 First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. Accounts

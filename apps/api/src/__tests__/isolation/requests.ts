@@ -47,6 +47,7 @@ const requests: Record<string, With | With[]> = {
     () => '/me/password',
     () => ({ password: 'a made-up password' }),
   ),
+  'PUT /me/two-step': at(() => '/me/two-step'),
   'DELETE /me/two-step': at(() => '/me/two-step'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
