@@ -36,8 +36,6 @@ interface Own {
   active: () => HTMLElement | null;
   finished: string;
   added: RegExp;
-  /** The module whose items are not on the screen yet. */
-  closed: RegExp | null;
 }
 const OWN: Readonly<Record<LearnerThemeId, Own>> = {
   paper: {
@@ -49,7 +47,6 @@ const OWN: Readonly<Record<LearnerThemeId, Own>> = {
     active: () => document.querySelector<HTMLElement>('[data-course][aria-current="true"]'),
     finished: 'Done',
     added: /3 lessons were added since then/,
-    closed: /^The basics/,
   },
   studio: {
     menu: [
@@ -60,7 +57,6 @@ const OWN: Readonly<Record<LearnerThemeId, Own>> = {
     active: () => screen.getByRole('region', { name: 'Active course' }),
     finished: 'Finished',
     added: /3 items were added since then/,
-    closed: null,
   },
 };
 const BRAND = { logo: 'Example', picture: null, owner: 'Example' };
@@ -121,6 +117,9 @@ describe.each(THEMES)('$name', ({ id, Shell, Home }) => {
 describe.each(THEMES)('$name, the other screens', (theme) => {
   const own = OWN[theme.id];
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  /** Every module starts closed. */
+  const openModules = () =>
+    screen.getAllByRole('button', { expanded: false }).forEach((module) => fireEvent.click(module));
 
   it('swaps the active course, and shows finished ones on their own', () => {
     renderInTheme(<theme.Courses first={SAMPLE_COURSE_LIST} />);
@@ -137,6 +136,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
 
   it('offers the next item of a course, and holds back what is not open yet', () => {
     renderInTheme(<theme.Course course={SAMPLE_COURSES[0]!} />);
+    openModules();
     expect(
       screen.getByRole('link', { name: 'Start Renewal call with a tough buyer' }),
     ).toBeTruthy();
@@ -146,9 +146,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
 
   it('opens an item that is done again, and says it is done', () => {
     renderInTheme(<theme.Course course={SAMPLE_COURSES[0]!} />);
-    if (own.closed !== null) {
-      press(own.closed);
-    }
+    openModules();
     const row = within(screen.getByText('Welcome').closest('li')!);
     expect(row.getByText('Done')).toBeTruthy();
     expect(row.getByRole('link', { name: 'Open Welcome again' })).toBeTruthy();

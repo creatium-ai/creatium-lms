@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { learningSummary, myCourse } from '../../../test/learning';
@@ -150,6 +150,8 @@ describe('with sample data', () => {
 
   it('gives each item of a course an address of its own', async () => {
     await open('/courses/sales-onboarding', await course('sales-onboarding'));
+    const modules = screen.getAllByRole('button', { expanded: false });
+    modules.forEach((module) => fireEvent.click(module));
     const item = screen.getByRole('link', { name: 'Open Ask the sales coach' });
     expect(item.getAttribute('href')).toBe('/play?item=ask-the-sales-coach');
   });
