@@ -12,8 +12,8 @@ export interface NameInput {
   field: JSX.Element;
 }
 
-/** The name field of a unit, checked when the change is sent. */
-export function useName(start: string): NameInput {
+/** The name field of a unit, checked when the change is sent. `onEdit` is told of each edit. */
+export function useName(start: string, onEdit: () => void): NameInput {
   const [name, setName] = useState(start);
   const [error, setError] = useState<string>();
   const input = useRef<HTMLInputElement>(null);
@@ -25,6 +25,11 @@ export function useName(start: string): NameInput {
     }
     return ok;
   };
+  const edit = (next: string): void => {
+    setName(next);
+    setError(undefined);
+    onEdit();
+  };
   const field = (
     <TextField
       ref={input}
@@ -33,7 +38,7 @@ export function useName(start: string): NameInput {
       value={name}
       maxLength={ORG_UNIT_NAME_MAX}
       error={error}
-      onChange={(event) => setName(event.target.value)}
+      onChange={(event) => edit(event.target.value)}
     />
   );
   return { name, check, field };

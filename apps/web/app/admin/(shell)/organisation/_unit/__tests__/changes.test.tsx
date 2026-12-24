@@ -91,6 +91,22 @@ describe('renaming a unit', () => {
     expect(names()).toEqual(['North', 'South']);
   });
 
+  it('drops the refusal as soon as the name is edited, until the next one', async () => {
+    refuse('name_taken');
+    const user = await rename('North');
+    await screen.findByRole('alert');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'e');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Save name'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
+  });
+
+  it('drops the error at the field as soon as the name is edited', async () => {
+    const user = await rename('');
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'S');
+    expect(screen.queryByText('Give the team a name.')).toBeNull();
+  });
+
   it('asks for a name before sending anything', async () => {
     await rename('');
     expect(screen.getByText('Give the team a name.')).toBeTruthy();
@@ -296,6 +312,20 @@ describe('adding a unit', () => {
     });
     await waitFor(() => expect(names()).toEqual(['North', 'South', 'Quay']));
     expect(await screen.findByRole('region', { name: 'Quay' })).toBeTruthy();
+  });
+
+  it('drops the refusal as soon as the name is edited, until the next one', async () => {
+    refuse('name_taken');
+    const { user } = show(UNITS);
+    await user.click(button('Add team'));
+    const field = screen.getByRole('textbox', { name: 'Name' });
+    await user.type(field, 'North');
+    await user.click(button('Add'));
+    await screen.findByRole('alert');
+    await user.type(field, 'e');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.click(button('Add'));
+    expect((await screen.findByRole('alert')).textContent).toContain('already has this name');
   });
 
   it('adds a division for whoever opens the kinds and chooses it', async () => {
