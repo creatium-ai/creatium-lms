@@ -4,6 +4,8 @@ import { styled } from '@mui/material/styles';
 import { INK, SETUP, SOFT } from '../_look/words';
 import { PHONE } from './setup-styles';
 
+const BORDER_BOX = 'border-box';
+
 /** The line under the box. The box is lower by its height, so the card keeps its size. */
 export const Hint = styled('p')({
   margin: '5px 0 0',
@@ -14,13 +16,32 @@ export const Hint = styled('p')({
   '&[data-bad]': { color: SETUP.goldInk },
 });
 
+/** Where the next address is typed. Only the example in it may take two lines. */
+const FIELD = {
+  flex: 1,
+  minWidth: 140,
+  height: 34,
+  boxSizing: BORDER_BOX,
+  padding: '5px 6px',
+  whiteSpace: 'pre',
+  overflow: 'hidden',
+  resize: 'none',
+  '&:placeholder-shown': { height: 58, whiteSpace: 'pre-wrap' },
+  border: 0,
+  outline: 0,
+  background: 'none',
+  color: 'inherit',
+  font: 'inherit',
+  lineHeight: '24px',
+} as const;
+
 /** Looks like one big field: the chips, then the place to type the next address. */
 export const Box = styled('div')(({ theme: { maker } }) => ({
   display: 'flex',
   flexWrap: 'wrap',
   alignContent: 'flex-start',
   gap: 8,
-  boxSizing: 'border-box',
+  boxSizing: BORDER_BOX,
   height: 'calc(clamp(150px, 32dvh, 232px) - 24px)',
   padding: 14,
   overflow: 'auto',
@@ -31,21 +52,7 @@ export const Box = styled('div')(({ theme: { maker } }) => ({
   '&:focus-within': { outline: `2px solid ${maker.border.focused}`, outlineOffset: -1 },
   '& > ul': { display: 'contents', listStyle: 'none' },
   '& > textarea': {
-    flex: 1,
-    minWidth: 140,
-    height: 34,
-    boxSizing: 'border-box',
-    padding: '5px 6px',
-    whiteSpace: 'pre',
-    overflow: 'hidden',
-    resize: 'none',
-    '&:placeholder-shown': { height: 58, whiteSpace: 'pre-wrap' },
-    border: 0,
-    outline: 0,
-    background: 'none',
-    color: 'inherit',
-    font: 'inherit',
-    lineHeight: '24px',
+    ...FIELD,
     '&::placeholder': { color: maker.input.color.placeholder, opacity: 1 },
   },
   [PHONE]: {
@@ -63,7 +70,7 @@ export const Chip = styled('li')(({ theme: { maker } }) => ({
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  boxSizing: 'border-box',
+  boxSizing: BORDER_BOX,
   maxWidth: '100%',
   minHeight: 34,
   padding: '0 6px 0 14px',
