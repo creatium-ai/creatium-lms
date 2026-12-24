@@ -1,13 +1,7 @@
 'use client';
 
 import type { MailSettings } from '@open-lms/contracts';
-import {
-  Button,
-  ConfirmDialog,
-  Notice,
-  RadioGroup,
-  SectionCard,
-} from '@open-lms/maker-ui';
+import { Button, ConfirmDialog, Notice, RadioGroup, SectionCard } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
 import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import { Actions, Form, ProviderCards, Said } from '../../_shared/provider-styles';

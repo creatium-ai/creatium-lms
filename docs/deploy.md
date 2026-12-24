@@ -15,7 +15,8 @@
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. Google Cloud, CapRover, Heroku, Koyeb and Fly.io have not been tested live yet.
+signed in. So was Google Cloud on 25 December. CapRover, Heroku, Koyeb and Fly.io have not been
+tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -353,8 +354,8 @@ nothing to fill in before it starts and no setting to look up.
 
 **No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
 **Settings**: an [AI provider](ai-provider.md), learning tools and a staff directory. The install has
-already made the addresses and encryption keys they need. Email is off until you add a
-[mail server](#email-invites). Until then an invite shows a link to pass on.
+already made the addresses and encryption keys they need. Setup asks for your
+[email account](#email-invites), and you can skip it. Until then an invite shows a link to pass on.
 
 **What it makes.** One `e2-medium` server with a 30 GB disk, a fixed address, and a network that is
 open on ports 80 and 443 only. Google charges your project for them, about 30 US dollars a month. The server
@@ -1411,7 +1412,7 @@ You can skip email. Until you set it up, each invite gives you a link to copy an
 Setup asks for it once, with a **Skip** button. You can add or change it later.
 
 On an install with one organization and company sign-up off, an admin with `platform.manage`
-can open **Settings → Email**. Choose **Google Workspace or Gmail**, **Microsoft 365** or
+can open **Settings → Company → Email**. Choose **Google Workspace or Gmail**, **Microsoft 365** or
 **Another provider**. Enter the account details and the name and address people should see
 on the email. Choose **Send me a test email** to try the settings without saving them. The test
 goes only to you, up to five times in 15 minutes. Choose **Save** to start sending invites or
