@@ -1,0 +1,242 @@
+import { and, eq, sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
+import {
+  openTestDb,
+  reasonOf,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+  type TestDb,
+} from '../../__tests__/test-db.js';
+import * as schema from '../../schema.js';
+import { cancelMoveIn, finishMoveIn, startMoveIn } from '../arrive.js';
+import { countMovedRows, type MovedCounts } from '../count.js';
+import { readMovedPage } from '../read.js';
+import { writeMovedPage } from '../write.js';
+import { arrive, newLms, ROLE, SUBJECT, writeAll } from './arriving.js';
+import { copyOf, everyTable, seedCompany, type Copy } from './copy.js';
+import { addRules } from './rules-company.js';
+
+const { auditEvents, courses, enrolments, organisations, roleAssignments, users } = schema;
+const EMAIL = 'mover@example.test';
+
+let old: OpenTestDb;
+let t: OpenTestDb;
+let oak: string;
+let mover: string;
+let rules: Awaited<ReturnType<typeof addRules>>;
+let copy: Copy;
+let counts: MovedCounts;
+let adminId: string;
+
+beforeAll(async () => {
+  old = await openTestDb();
+  await seedCompany(old.db);
+  oak = await seedCompany(old.db);
+  mover = await seedPerson(old.db, oak, {
+    email: EMAIL,
+    status: 'active',
+    externalId: 'account-on-the-old-server',
+  });
+  await old.db.insert(roleAssignments).values({ organisationId: oak, userId: mover, role: ROLE });
+  rules = await addRules(old.db, oak);
+  copy = await copyOf(old.db, oak);
+  counts = await countMovedRows(old.db, oak);
+});
+afterAll(() => old.close());
+
+beforeEach(async () => {
+  t = await openTestDb();
+  adminId = await newLms(t.db, EMAIL);
+});
+afterEach(() => t.close());
+
+async function undone<T>(db: TestDb, work: (db: TestDb) => Promise<T>): Promise<T> {
+  let result: T | undefined;
+  await db
+    .transaction(async (tx) => {
+      result = await work(tx as unknown as TestDb);
+      tx.rollback();
+    })
+    .catch(() => undefined);
+  return result as T;
+}
+
+const finish = (changes = {}) =>
+  finishMoveIn(t.db, { adminId, organisationId: oak, role: ROLE, counts, ...changes });
+
+const companies = async () =>
+  (await t.db.select({ id: organisations.id }).from(organisations)).map(({ id }) => id);
+
+describe('writing a company into a new LMS', () => {
+  // The database enrolls people by itself. This is what fails when it does so during a move.
+  it('gives back exactly what was read: no second enrollment and no new due date', async () => {
+    await arrive(t.db, adminId, copy);
+    const written = await copyOf(t.db, oak);
+    for (const table of Object.keys(copy)) {
+      expect(written[table], table).toEqual(copy[table]);
+    }
+    expect(await countMovedRows(t.db, oak)).toEqual(counts);
+  });
+
+  it('makes the same of the rules from then on as the old LMS does', async () => {
+    await arrive(t.db, adminId, copy);
+    const here = await applyAll(t.db, oak);
+    // Undone again: the other tests compare with the old LMS as it was.
+    const there = await undone(old.db, (db) => applyAll(db, oak));
+    expect(here).toEqual(there);
+    expect(here).toMatchObject({ enrolled: 0 });
+  });
+
+  it('enrolls people by itself again afterwards', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await finish()).toEqual({ status: 'finished' });
+    const userId = await seedPerson(t.db, oak, { status: 'active' });
+    await joinGroup(t.db, { organisationId: oak, userId }, rules.group);
+    const [added] = await t.db
+      .select()
+      .from(enrolments)
+      .where(and(eq(enrolments.userId, userId), eq(enrolments.courseId, rules.forGroup)));
+    expect(added).toMatchObject({ byHand: false, removedAt: null });
+    const off = await t.db.execute(sql`select tgname from pg_trigger where tgenabled <> 'O'`);
+    expect(off.rows).toEqual([]);
+  });
+
+  it('works out the tree of units again', async () => {
+    await arrive(t.db, adminId, copy);
+    const tree = (db: OpenTestDb['db']) =>
+      db
+        .select()
+        .from(schema.orgUnitAncestors)
+        .where(eq(schema.orgUnitAncestors.organisationId, oak))
+        .orderBy(schema.orgUnitAncestors.descendantId, schema.orgUnitAncestors.depth);
+    expect(await tree(t.db)).toEqual(await tree(old.db));
+    expect((await tree(t.db)).some(({ depth }) => depth === 1)).toBe(true);
+  });
+
+  it('writes nothing of a page that fails, and leaves the automatic enrolling on', async () => {
+    const [company] = copy.organisations;
+    await startMoveIn(t.db, { adminId, company });
+    const [first] = copy.users;
+    const twice = t.db.transaction((tx) => writeMovedPage(tx, oak, 'users', [first, first]));
+    await expect(twice).rejects.toThrow();
+    expect((await readMovedPage(t.db, oak, 'users')).rows).toEqual([]);
+    const off = await t.db.execute(sql`select tgname from pg_trigger where tgenabled <> 'O'`);
+    expect(off.rows).toEqual([]);
+  });
+
+  it('refuses a row of another company, and a column that does not move', async () => {
+    await startMoveIn(t.db, { adminId, company: copy.organisations[0] });
+    const write = (row: Record<string, string | null>) =>
+      reasonOf(t.db.transaction((tx) => writeMovedPage(tx, oak, 'users', [row])));
+    const [person] = copy.users;
+    expect(await write({ ...person, organisation_id: rules.group })).toContain('another company');
+    expect(await write({ ...person, external_id: 'x' })).toContain('not rows of users');
+  });
+
+  it('writes nothing into a company people use', async () => {
+    const [{ id }] = await t.db.select().from(organisations);
+    const write = t.db.transaction((tx) => writeMovedPage(tx, id, 'users', copy.users));
+    await expect(write).rejects.toThrow('arriving');
+  });
+});
+
+describe('starting a move', () => {
+  const start = () => startMoveIn(t.db, { adminId, company: copy.organisations[0] });
+
+  it('refuses an LMS with a course, a second person or a second company in it', async () => {
+    const [{ id }] = await t.db.select().from(organisations);
+    const [course] = await t.db
+      .insert(courses)
+      .values({ organisationId: id, title: 'Mine' })
+      .returning();
+    expect(await start()).toBe('not_empty');
+    await t.db.delete(courses).where(eq(courses.id, course.id));
+    const second = await seedPerson(t.db, id);
+    expect(await start()).toBe('not_empty');
+    await t.db.delete(users).where(eq(users.id, second));
+    const other = await seedOrganisation(t.db);
+    expect(await start()).toBe('not_empty');
+    await t.db.delete(organisations).where(eq(organisations.id, other));
+    expect(await start()).toBe('started');
+    expect(await start()).toBe('not_empty');
+  });
+
+  it('refuses an LMS with a key in it, as the key would be lost', async () => {
+    const [{ id }] = await t.db.select().from(organisations);
+    await t.db.insert(schema.connectorConnections).values({
+      organisationId: id,
+      provider: 'hubspot',
+      sealedKey: 'sealed',
+      sealedWith: 'k1',
+    });
+    expect(await start()).toBe('not_empty');
+  });
+});
+
+describe('finishing a move', () => {
+  it('makes the admin who they were, and leaves one open company', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await finish()).toEqual({ status: 'finished' });
+    const all = await t.db.select().from(organisations);
+    expect(all.map(({ id, closedAt }) => [id, closedAt])).toEqual([[oak, null]]);
+    const signIns = await t.db
+      .select({ id: users.id, externalId: users.externalId })
+      .from(users)
+      .where(sql`${users.externalId} is not null`);
+    expect(signIns).toEqual([{ id: mover, externalId: SUBJECT }]);
+    const others = await t.db.select().from(auditEvents);
+    expect(others.every(({ organisationId }) => organisationId === oak)).toBe(true);
+  });
+
+  it('refuses while a row is missing, and says of which table', async () => {
+    await startMoveIn(t.db, { adminId, company: copy.organisations[0] });
+    await writeAll(t.db, oak, { ...copy, audit_events: copy.audit_events.slice(1) });
+    expect(await finish()).toEqual({ status: 'incomplete', tables: ['audit_events'] });
+    expect(await companies()).toHaveLength(2);
+  });
+
+  it('refuses an admin who was no admin on the old LMS', async () => {
+    await arrive(t.db, adminId, copy);
+    expect(await finish({ role: 'no_such_role' })).toEqual({ status: 'not_the_admin' });
+    await t.db.update(users).set({ email: 'else@example.test' }).where(eq(users.id, adminId));
+    expect(await finish()).toEqual({ status: 'not_the_admin' });
+    expect(await companies()).toHaveLength(2);
+  });
+
+  it('refuses when something was put in the empty company meanwhile', async () => {
+    await arrive(t.db, adminId, copy);
+    const [admin] = await t.db.select().from(users).where(eq(users.id, adminId));
+    await t.db.insert(courses).values({ organisationId: admin.organisationId, title: 'Mine' });
+    expect(await finish()).toEqual({ status: 'not_empty' });
+  });
+});
+
+describe('canceling a move', () => {
+  it('takes away every row that arrived, so it can start again', async () => {
+    const rowsOf = async () => {
+      const counted: Record<string, number> = {};
+      for (const table of await everyTable(t.db)) {
+        const found = await t.db.execute<{ n: number }>(
+          sql`select count(*)::int as n from ${sql.identifier(table)}`,
+        );
+        counted[table] = found.rows[0].n;
+      }
+      return counted;
+    };
+    const before = await rowsOf();
+    await arrive(t.db, adminId, copy);
+    expect(await cancelMoveIn(t.db, adminId)).toBe('canceled');
+    expect(await rowsOf()).toEqual(before);
+    expect(await cancelMoveIn(t.db, adminId)).toBe('nothing');
+    await arrive(t.db, adminId, copy);
+    expect(await finish()).toEqual({ status: 'finished' });
+  });
+
+  it('never touches a company that is open', async () => {
+    const other = await seedOrganisation(t.db);
+    expect(await cancelMoveIn(t.db, adminId)).toBe('nothing');
+    expect(await companies()).toContain(other);
+  });
+});

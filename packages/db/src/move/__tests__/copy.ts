@@ -3,7 +3,8 @@ import { textDocument } from '../../__tests__/cmi5-seeds.js';
 import { seedEveryTable } from '../../__tests__/every-table-seeds.js';
 import { type TestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { movedTableNames, readMovedPage, type MovedRow } from '../read.js';
+import { readMovedPage, type MovedRow } from '../read.js';
+import { movedTableNames } from '../tables.js';
 
 export type Copy = Record<string, MovedRow[]>;
 

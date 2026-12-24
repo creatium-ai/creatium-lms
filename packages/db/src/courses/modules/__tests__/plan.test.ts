@@ -17,6 +17,9 @@ const page = (id: string | undefined, title = 'Page'): IncomingItem => ({
   completionPercent: null,
   durationSeconds: null,
   launchTargetId: null,
+  activity: null,
+  openIn: 'tab',
+  mayRecord: false,
 });
 
 const kept = (id: string): StoredItem => ({ ...page(id), id });

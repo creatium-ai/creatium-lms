@@ -13,7 +13,7 @@ const silent = (gap: number) => ({
  * As wide as the page allows, but never taller than what shows of the screen: a phone on its side
  * is short, and the theme's frame may cover a part of it.
  */
-const fitsScreen = (gap: number) => ({
+export const fitsScreen = (gap: number) => ({
   boxSizing: 'border-box' as const,
   width: '100%',
   maxWidth: `calc((100svh - ${gap * 2}px - var(--covered-bottom, 0px)) * ${WIDE})`,

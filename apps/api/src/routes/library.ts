@@ -5,7 +5,6 @@ import {
   LibraryItem,
   LibraryItemParams,
   LIBRARY_KINDS_FOR_COURSES,
-  type LibraryKind,
   LibraryList,
   LibraryListQuery,
   UpdateLibraryItemBody,
@@ -26,6 +25,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { EnrolmentListKey, iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import { linkShown } from './link-shown.js';
 
 const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';
@@ -36,7 +36,7 @@ function toValues(content: LibraryContentInput): LibraryContentValues {
   if (kind === 'coach' || kind === 'roleplay') {
     return { kind, contentUrl, completionRule: 'on_result', launchTargetId: content.targetId };
   }
-  return { ...toContentValues(content), kind, contentUrl };
+  return { ...toContentValues(content), ...linkShown(content), kind, contentUrl };
 }
 
 const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
@@ -71,11 +71,6 @@ const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
 const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
   !forCourse && !archived && (kind === undefined || kind === 'video');
 
-function kindsAsked(kind: LibraryKind | undefined, forCourse: boolean): LibraryKind[] | undefined {
-  const offered = forCourse ? [...LIBRARY_KINDS_FOR_COURSES] : undefined;
-  return kind ? (offered ?? [kind]).filter((one) => one === kind) : offered;
-}
-
 function found(item: LibraryItemRecord | undefined): LibraryItem {
   if (!item) {
     throw new ApiError('not_found', 'There is no such library item');
@@ -95,7 +90,8 @@ function registerList(api: Api, db: () => Database): void {
       const list = holdsUploads(query) ? listLibraryWithUploads : listLibraryItems;
       const page = await list(db(), {
         ...filter,
-        kinds: kindsAsked(kind, forCourse),
+        shownAs: kind,
+        kinds: forCourse ? LIBRARY_KINDS_FOR_COURSES : undefined,
         organisationId: principal.organisationId,
         after: decodeCursor(EnrolmentListKey, cursor),
       });
