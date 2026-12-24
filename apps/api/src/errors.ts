@@ -8,6 +8,7 @@ const STATUS: Record<ErrorCode, number> = {
   email_not_verified: 403,
   deactivated: 403,
   company_closed: 403,
+  company_changed: 409,
   company_people_limit: 409,
   company_storage_limit: 409,
   not_found: 404,

@@ -118,14 +118,19 @@ export function checkCompanySignUp(
   });
 }
 
-async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {
-  if (max === undefined) {
-    return false;
-  }
-  // Only an install with a company cap needs to serialise the count and creation of its last slot.
+/** Creations wait for each other here. Only an install with a cap on companies needs it. */
+export async function holdCompanyCount(tx: Transaction): Promise<void> {
   await tx.execute(
     sql`select pg_advisory_xact_lock(hashtextextended('company_sign_ups.capacity', 0))`,
   );
+}
+
+/** Holds the count until the end of the transaction, so the last place is given out once. */
+export async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {
+  if (max === undefined) {
+    return false;
+  }
+  await holdCompanyCount(tx);
   const [row] = await tx.select({ total: count() }).from(organisations);
   return row.total >= max;
 }

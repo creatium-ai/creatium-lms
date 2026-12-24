@@ -2,6 +2,8 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { confirmFinished, isTransient } from '../_client/learner-api';
 import { Actions, Lines, Panel, PanelTitle, Quiet } from './CourseView.styles';
@@ -103,13 +105,12 @@ function OpenForm(props: {
 }) {
   const { live, primary, onSubmit } = props;
   const again = live.course.state !== 'not_started';
+  // A form sends no header of ours, so its address names the LMS. Known once the page has begun.
+  const [lms, setLms] = useState<string | null>(null);
+  useEffect(() => setLms(pageLms()), []);
+  const address = forLms(`/learner-api/me/courses/${live.at}/open`, lms);
   return (
-    <form
-      method="post"
-      action={`/learner-api/me/courses/${live.at}/open`}
-      onSubmit={onSubmit}
-      {...NEW_TAB}
-    >
+    <form method="post" action={address} onSubmit={onSubmit} {...NEW_TAB}>
       <Button type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
         {again ? 'Open the page again' : 'Open the page'}
         <VisuallyHidden> (opens in a new tab)</VisuallyHidden>

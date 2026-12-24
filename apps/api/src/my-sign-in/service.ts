@@ -94,7 +94,8 @@ async function change(deps: MySignInDeps, me: Me, what: Change): Promise<MySignI
   if (!state.fresh) {
     throw signInAgain();
   }
-  if (!deps.changes.take(me.principal.id)) {
+  // By account: the same person in another LMS must not get a second round of tries.
+  if (!deps.changes.take(moment.subject)) {
     throw tooMany();
   }
   const action = what.action(state);

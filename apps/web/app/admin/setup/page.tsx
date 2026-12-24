@@ -1,6 +1,7 @@
 import type { ApiFailure } from '../../_api/admin-call';
 import { loadMe } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
+import { LmsTab } from '../../_lms/LmsTab';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { decideShell } from '../_guard/decide';
 import { ADMIN_TITLE } from '../_ui/brand';
@@ -63,12 +64,15 @@ export default async function Setup() {
     return readProblem(result);
   }
   return (
-    <SetupWizard
-      key={organisationId}
-      organisationId={organisationId}
-      permissions={permissions}
-      initial={result.data}
-      brand={entryBrand()}
-    />
+    <>
+      <LmsTab id={organisationId} />
+      <SetupWizard
+        key={organisationId}
+        organisationId={organisationId}
+        permissions={permissions}
+        initial={result.data}
+        brand={entryBrand()}
+      />
+    </>
   );
 }

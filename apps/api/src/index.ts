@@ -95,7 +95,7 @@ const app = createApp({
   },
   authenticate: startSignIn(
     process.env,
-    (claims) => loadPrincipal(db, claims, logTo(logger)),
+    (claims, asked) => loadPrincipal(db, claims, logTo(logger), asked),
     logTo(logger),
   ),
   logger,

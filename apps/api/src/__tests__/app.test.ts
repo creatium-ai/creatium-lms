@@ -225,6 +225,8 @@ describe('the routes', () => {
       'put /me/password': 'signed-in',
       'delete /me/two-step': 'signed-in',
       'get /me/mcp-connection': 'signed-in',
+      'get /me/lms': 'signed-in',
+      'post /me/lms': 'signed-in',
       'get /openapi.json': 'signed-in',
       'get /admin/learners/:userId/profile': 'progress.read',
       'get /admin/items/:itemId/context-policy': 'context.manage',

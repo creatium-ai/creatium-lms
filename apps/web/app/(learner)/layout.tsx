@@ -3,6 +3,7 @@ import { preload } from 'react-dom';
 import { loadBrand } from '../_api/brand';
 import { OrganizationIcon } from '../_brand/TabIcon';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
+import { LmsTab } from '../_lms/LmsTab';
 import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
@@ -57,18 +58,22 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
     );
   }
   const { me } = decision;
+  // Before the frame, so that it is there before anything in the page asks the server.
   return (
-    <Shell
-      {...frame}
-      person={{ name: nameOf(me), hasAdminAccess: offersAdminArea(me) }}
-      brand={{ ...frame.brand, picture: logo ?? frame.brand.picture }}
-      look={look}
-      background={background}
-      coach={coach}
-    >
-      <OrganizationIcon logo={logo} />
-      <KeepTheme id={id} />
-      <FrameTheme value={id}>{children}</FrameTheme>
-    </Shell>
+    <>
+      <LmsTab id={me.organisationId} />
+      <Shell
+        {...frame}
+        person={{ name: nameOf(me), hasAdminAccess: offersAdminArea(me), manyLms: me.manyLms }}
+        brand={{ ...frame.brand, picture: logo ?? frame.brand.picture }}
+        look={look}
+        background={background}
+        coach={coach}
+      >
+        <OrganizationIcon logo={logo} />
+        <KeepTheme id={id} />
+        <FrameTheme value={id}>{children}</FrameTheme>
+      </Shell>
+    </>
   );
 }

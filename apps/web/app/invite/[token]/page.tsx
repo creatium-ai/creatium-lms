@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { sharesAccounts } from '../../_lms/shares-accounts';
 import { openInvite } from '../../_api/open-invite';
 import { SIGN_IN_PATH } from '../../_auth/session';
 import { createPasswordAction } from '../_actions/password-action';
@@ -23,6 +24,7 @@ export default async function InvitePage({ params }: PageProps): Promise<JSX.Ele
     <InviteScreen
       opened={await openInvite(token)}
       signInPath={SIGN_IN_PATH}
+      joinPath={sharesAccounts() ? `/invite/${encodeURIComponent(token)}/join` : undefined}
       createPassword={createPasswordAction.bind(null, token)}
     />
   );

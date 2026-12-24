@@ -6,7 +6,13 @@ import { checkCompany, signInNotWired } from './auth/authenticate.js';
 import { ApiError } from './errors.js';
 import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
-import { assignRequestId, logTo, requestFields, silentLog } from './http/request-context.js';
+import {
+  assignRequestId,
+  logTo,
+  requestFields,
+  silentLog,
+  type Log,
+} from './http/request-context.js';
 import { createApi, type Api, type Authenticate } from './http/route.js';
 import { ltiContext, type LtiContext, type LtiOptions } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
@@ -18,7 +24,12 @@ import { type Connectors } from './modules/connectors/settings.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
+import { signUpSetup } from './company-sign-up/service.js';
 import { inviteSetup, type InviteSetup } from './invites/setup.js';
+import { makingSetup } from './my-lms/setup.js';
+import { showsMyLms, type OnLmsMade } from './my-lms/service.js';
+import { accountsOfOneCompany } from './my-lms/shared-accounts.js';
+import { registerMyLmsRoutes } from './routes/my-lms.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
@@ -95,6 +106,8 @@ export interface AppOptions {
   invites?: Partial<InviteSetup>;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
+  /** Runs right after "New LMS" has made one. The place to give it what every company gets. */
+  onLmsMade?: OnLmsMade;
 }
 
 // Declared with or without a database, so the route list is the same however the app starts.
@@ -124,13 +137,13 @@ function registerDataRoutes(
   options: AppOptions,
 ): void {
   const { scorm } = options;
-  const invites = inviteSetup(options.invites);
+  const given = inviteSetup(options.invites);
+  const invites = { ...given, accounts: accountsOfOneCompany(db, given.accounts) };
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage);
   }
-  registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
   registerContextPolicyRoutes(api, db);
@@ -195,6 +208,16 @@ function registerVideoRoutes(api: Api, options: AppOptions): void {
   registerPlaybackRoutes(api, video);
 }
 
+/** Companies that sign themselves up, and accounts that have or make several of them. */
+function registerManyLms(api: Api, options: AppOptions, log: Log): void {
+  const db = databaseOf(options);
+  const signUp = signUpSetup(inviteSetup(options.invites), log);
+  const making = makingSetup(signUp, options.onLmsMade, log);
+  registerMeRoutes(api, (principal) => showsMyLms(principal, making));
+  registerCompanySignUpRoutes(api, db, signUp);
+  registerMyLmsRoutes(api, db, making);
+}
+
 export function createApp(options: AppOptions = {}): Express {
   const { logger } = options;
   const app = express();
@@ -212,7 +235,7 @@ export function createApp(options: AppOptions = {}): Express {
   const api = createApi(app, authenticate, log);
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
-  registerMeRoutes(api);
+  registerManyLms(api, options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
   registerOpenApiRoutes(api);

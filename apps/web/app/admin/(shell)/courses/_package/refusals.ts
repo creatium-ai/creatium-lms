@@ -1,5 +1,5 @@
 import { companyLimitMessage } from '@open-lms/contracts';
-import { CLOSED_MESSAGE } from '../../../_ui/state-copy';
+import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 import type { PackageProblem } from './look';
 
 const AGAIN = 'Export it again from the tool that made it.';
@@ -66,6 +66,7 @@ const ANSWERS: Readonly<Record<string, string>> = {
   auth_unavailable:
     'Your sign-in could not be checked just now, so nothing was added. Try again in a minute.',
   company_closed: CLOSED_MESSAGE,
+  company_changed: CHANGED_MESSAGE,
   forbidden: 'You can no longer change this course. Your roles may have changed.',
   content_unavailable:
     'Packages are not set up on this LMS. Ask the person who runs it to set them up.',

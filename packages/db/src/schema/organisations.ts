@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 // Same list as in @open-lms/contracts; a test in the API keeps them equal.
 export const LEARNER_THEME_IDS = ['paper', 'studio'] as const;
@@ -11,11 +11,14 @@ export const organisations = pgTable(
     name: text('name').notNull(),
     slug: text('slug').unique(),
     closedAt: timestamp('closed_at', { withTimezone: true }),
+    /** The Keycloak subject that made it with "New LMS". Counted for the limit per account. */
+    createdBySubject: text('created_by_subject'),
     /** The look of its learner app; null for the default. No check: an id that is gone means the default. */
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    index('organisations_created_by_subject').on(t.createdBySubject),
     check(
       'organisations_slug_format',
       sql`char_length(${t.slug}) between 3 and 40

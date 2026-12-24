@@ -1,0 +1,163 @@
+import {
+  ADMIN_ROLES,
+  type MyLmsList,
+  type NewLmsBody,
+  type NewLmsResponse,
+} from '@open-lms/contracts';
+import {
+  createLms,
+  lmsMadeBy,
+  lmsOfAccount,
+  nextCompanySlug,
+  type AccountLms,
+  type Database,
+  type MadeLms,
+} from '@open-lms/db';
+import { type z } from 'zod';
+import { type Principal } from '../auth/principal.js';
+import { adminMfaRequired } from '../auth/settings.js';
+import { signInOf, type SignInMoment } from '../auth/signed-in-at.js';
+import { nameFrom } from '../company-sign-up/name.js';
+import { companiesFull, taken, type SignUp } from '../company-sign-up/service.js';
+import { ApiError } from '../errors.js';
+import { FIRST_ADMIN_ROLE } from '../first-admin.js';
+import { type Log } from '../http/request-context.js';
+import { pictureOf } from '../routes/picture.js';
+import { speaksForEvery, type MoreLms } from './settings.js';
+
+/**
+ * What every new LMS is given right after it is made, such as the install's ready courses. It must
+ * not throw: the LMS is there and theirs already.
+ */
+export type OnLmsMade = (db: Database, organisationId: string, log: Log) => Promise<void>;
+
+/** What making one needs. Undefined on an install where companies cannot sign themselves up. */
+export interface Making {
+  signUp: SignUp;
+  more: MoreLms;
+  onMade?: OnLmsMade;
+}
+
+/** A sign-in that proves whose mailbox it is, and was not made by one company's own service. */
+type Proven = SignInMoment & { email: string };
+
+const isAdmin = (roles: readonly string[]): boolean =>
+  ADMIN_ROLES.some((role) => roles.includes(role));
+
+function provenBy(principal: Principal, making: Making | undefined): Proven | undefined {
+  const moment = signInOf(principal);
+  const email = moment?.email;
+  const allowed = making !== undefined && making.more.who !== 'off';
+  return allowed && email !== undefined && speaksForEvery(process.env, moment?.provider)
+    ? { ...(moment as SignInMoment), email }
+    : undefined;
+}
+
+// An admin role counts for nothing before its one-time code, so it does not open this either.
+const adminCounts = ({ otp }: SignInMoment): boolean => otp || !adminMfaRequired(process.env);
+
+/** For the menu, on every page: from what is known already, without asking the database. */
+export function showsMyLms(principal: Principal, making: Making | undefined): boolean {
+  if (principal.elsewhere) {
+    return true;
+  }
+  const mayMake = making?.more.who === 'anyone' || isAdmin(principal.roles);
+  return mayMake && provenBy(principal, making) !== undefined;
+}
+
+async function mayMake(
+  db: Database,
+  making: Making | undefined,
+  principal: Principal,
+  mine: readonly AccountLms[],
+): Promise<boolean> {
+  const proven = provenBy(principal, making);
+  if (!making || !proven) {
+    return false;
+  }
+  const { who, maxPerAccount } = making.more;
+  const admin = adminCounts(proven) && mine.some(({ roles }) => isAdmin(roles));
+  return (who === 'anyone' || admin) && (await lmsMadeBy(db, proven.subject)) < maxPerAccount;
+}
+
+/** The caller's own LMSs, by their sign-in account. The one they are in is always there. */
+export async function listMyLms(
+  db: Database,
+  making: Making | undefined,
+  principal: Principal,
+): Promise<MyLmsList> {
+  const { organisationId } = principal;
+  const subject = signInOf(principal)?.subject;
+  const mine = subject === undefined ? [] : await lmsOfAccount(db, subject);
+  // One company's own sign-in service opens that company only, so the others are not named.
+  const shown = speaksForEvery(process.env, signInOf(principal)?.provider)
+    ? mine
+    : mine.filter(({ id }) => id === organisationId);
+  return {
+    items: shown.map((lms) => ({ ...lms, open: lms.id === organisationId })),
+    canCreate: await mayMake(db, making, principal, mine),
+  };
+}
+
+const tooManyMade = (most: number) =>
+  new ApiError('conflict', `You can make up to ${most} LMSs here.`, [
+    { path: 'companies', message: 'account_limit' },
+  ]);
+
+export interface Request {
+  principal: Principal;
+  requestId: string;
+  body: z.output<typeof NewLmsBody>;
+  log: Log;
+}
+
+async function made(db: Database, making: Making, { body, ...me }: Request): Promise<MadeLms> {
+  const { principal, requestId } = me;
+  const { email, subject } = provenBy(principal, making) as Proven;
+  const { name, slug, look, logo } = body;
+  return createLms(db, {
+    account: { subject, email, displayName: principal.displayName ?? nameFrom(email).displayName },
+    name,
+    slug,
+    look,
+    logo: logo && pictureOf(logo),
+    role: FIRST_ADMIN_ROLE,
+    requestId,
+    maxPerAccount: making.more.maxPerAccount,
+    maxCompanies: making.signUp.limits.maxCompanies,
+  });
+}
+
+/** Makes an LMS the caller is the admin of. Their sign-in proved the email, so no code is sent. */
+export async function makeLms(
+  db: Database,
+  making: Making | undefined,
+  request: Request,
+): Promise<NewLmsResponse> {
+  const { principal, body, log } = request;
+  const subject = signInOf(principal)?.subject;
+  const mine = making && subject !== undefined ? await lmsOfAccount(db, subject) : [];
+  if (!making || !provenBy(principal, making)) {
+    throw new ApiError('forbidden', 'You cannot make another LMS here.');
+  }
+  if ((await lmsMadeBy(db, subject ?? '')) >= making.more.maxPerAccount) {
+    throw tooManyMade(making.more.maxPerAccount);
+  }
+  if (!(await mayMake(db, making, principal, mine))) {
+    throw new ApiError('forbidden', 'You cannot make another LMS here.');
+  }
+  const result = await made(db, making, request);
+  if (result === 'taken') {
+    throw taken(await nextCompanySlug(db, body.slug));
+  }
+  if (result === 'full') {
+    throw companiesFull();
+  }
+  if (result === 'too_many') {
+    throw tooManyMade(making.more.maxPerAccount);
+  }
+  const { actor } = result;
+  log({ level: 'info', msg: 'LMS made by an account', organisationId: actor.organisationId });
+  await making.onMade?.(db, actor.organisationId, log);
+  return { id: actor.organisationId };
+}

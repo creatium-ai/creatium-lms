@@ -7,6 +7,7 @@ import coachTalk from './coach-talk.module.css';
 import courses from './courses.module.css';
 import emptyCard from './empty-card.module.css';
 import loading from './loading/loading.module.css';
+import myLms from './my-lms.module.css';
 import person from './person.module.css';
 import settings from './settings.module.css';
 import shell from './shell.module.css';
@@ -23,6 +24,7 @@ export const LOOK: Look = {
   courses,
   analytics,
   settings,
+  myLms,
   loading,
   accountLink: { href: SETTINGS_PATH, label: SETTINGS_TITLE, Icon: SlidersIcon },
   progressTitle: 'Your progress',

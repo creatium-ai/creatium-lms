@@ -3,12 +3,13 @@ import { discoverIssuer, discoveryFailureReason } from '../config.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type Authenticate } from '../http/route.js';
+import { askedBy, type Asked } from './asked.js';
 import { type Principal } from './principal.js';
 import { loadVerifierSettings, signInProblem } from './settings.js';
 import { lazyVerifier, type TokenClaims, type VerifyToken } from './token.js';
 
 type Env = Record<string, string | undefined>;
-type LoadPrincipal = (claims: TokenClaims) => Promise<Principal>;
+type LoadPrincipal = (claims: TokenClaims, asked: Asked) => Promise<Principal>;
 
 // Without sign-in wired, nothing behind it opens.
 export const signInNotWired: Authenticate = () =>
@@ -23,7 +24,7 @@ export function createAuthenticate(verify: VerifyToken, load: LoadPrincipal): Au
     if (!token) {
       throw new ApiError('unauthenticated', 'Sign in to continue');
     }
-    return load(await verify(token));
+    return load(await verify(token), askedBy(req));
   };
 }
 

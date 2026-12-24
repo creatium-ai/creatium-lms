@@ -17,6 +17,7 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { silentLog, type Log } from '../http/request-context.js';
+import { checkPage, whichOrganisation, type Asked } from './asked.js';
 import { adminMfaRequired } from './settings.js';
 import { keepSignIn } from './signed-in-at.js';
 import { type TokenClaims } from './token.js';
@@ -33,6 +34,8 @@ export interface Principal {
   unitRoles?: UnitRoleHeld[];
   /** Set when an admin role is held but left out: this sign-in did not prove a one-time code. */
   adminNeedsCode?: AdminNeedsCode;
+  /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
+  elsewhere?: true;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -45,11 +48,8 @@ function heldOverUnits(person: SignedInPerson): UnitRoleHeld[] {
 
 type FindPerson = (db: Database, claims: TokenClaims) => Promise<SignedInPerson | undefined>;
 
-// A web token names the person's sign-in groups, so the roles mapped to them follow it.
-const syncingGroups: FindPerson = (db, claims) =>
-  findPersonForSignIn(db, claims.subject, claims.groups);
-
 // An assistant is never sent group names, so its token cannot say which mapped roles to keep.
+// It has no page either: it is always for the first LMS the account was tied to, and no other.
 const asStored: FindPerson = (db, claims) => findPersonBySubject(db, claims.subject);
 
 async function findOrLink(
@@ -142,13 +142,22 @@ function principalOf(person: SignedInPerson, claims: TokenClaims): Principal {
   };
 }
 
-/** For a web token: the person's mapped roles are brought in line with the token's groups. */
-export function loadPrincipal(
+/**
+ * For a web token: the person's mapped roles are brought in line with the token's groups. `asked`
+ * says which of the account's LMSs was meant.
+ */
+export async function loadPrincipal(
   db: Database,
   claims: TokenClaims,
   log: Log = silentLog,
+  asked: Asked = { writes: false },
 ): Promise<Principal> {
-  return principalFor(db, claims, syncingGroups, log);
+  const which = await whichOrganisation(db, claims, asked, log);
+  const inOne: FindPerson = (store, { subject, groups }) =>
+    findPersonForSignIn(store, subject, groups, which);
+  const principal = await principalFor(db, claims, inOne, log);
+  checkPage(principal, asked);
+  return principal;
 }
 
 /** For an assistant token: the roles already stored, and never a sign-in group sync. */

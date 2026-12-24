@@ -1,5 +1,6 @@
-import { createIcon, ShieldIcon } from '@open-lms/maker-ui';
+import { BookIcon, createIcon, ShieldIcon } from '@open-lms/maker-ui';
 import type { JSX, MouseEvent } from 'react';
+import { MY_LMS_PATH, MY_LMS_TITLE } from '../../../_lms/paths';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { LEARNER_HOME } from '../../_ui/routes';
@@ -40,6 +41,12 @@ export function Links({ person, signOutPath, onChosen }: LinksProps): JSX.Elemen
         <ShellLink className={styles.row} href={ADMIN_HOME}>
           <ShieldIcon {...ICON} />
           Admin area
+        </ShellLink>
+      ) : null}
+      {person.manyLms ? (
+        <ShellLink className={styles.row} href={MY_LMS_PATH}>
+          <BookIcon {...ICON} />
+          {MY_LMS_TITLE}
         </ShellLink>
       ) : null}
       {signOutPath === null ? null : (

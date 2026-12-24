@@ -30,7 +30,9 @@ export interface SignIn {
 export async function startSignIn(db: TestDb): Promise<SignIn> {
   const idp = await startIdentityProvider();
   const verify = createTokenVerifier({ issuer: ISSUER, jwksUrl: idp.jwksUrl, audience: AUDIENCE });
-  const authenticate = createAuthenticate(verify, (claims) => loadPrincipal(db, claims));
+  const authenticate = createAuthenticate(verify, (claims, asked) =>
+    loadPrincipal(db, claims, undefined, asked),
+  );
 
   const tokenFor = async (userId: string): Promise<string> => {
     const subject = `subject-${userId}`;

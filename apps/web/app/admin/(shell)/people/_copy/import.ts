@@ -6,7 +6,7 @@ import {
   type ImportReason,
   type ImportResponse,
 } from '@open-lms/contracts';
-import { CLOSED_MESSAGE } from '../../../_ui/state-copy';
+import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 
 export const IMPORT_CSV = 'Import CSV';
 export const IMPORT_TITLE = 'Import people';
@@ -171,6 +171,7 @@ const FILE_PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
 };
 const ANSWERS: Readonly<Record<string, string>> = {
   company_closed: CLOSED_MESSAGE,
+  company_changed: CHANGED_MESSAGE,
   payload_too_large: TOO_BIG,
   conflict:
     'Another change to people is still running, maybe an earlier import of this file. Nobody was added this time. Wait a minute, then check the file again.',

@@ -7,6 +7,7 @@ export type LearnerStateKind =
   | 'email_not_verified'
   | 'deactivated'
   | 'company_closed'
+  | 'company_changed'
   | 'company_people_limit'
   | 'auth_unavailable'
   | 'unreachable'
@@ -58,6 +59,7 @@ const ACCOUNT_STATES: Partial<Record<FailureCode, LearnerStateKind>> = {
   email_not_verified: 'email_not_verified',
   deactivated: 'deactivated',
   company_closed: 'company_closed',
+  company_changed: 'company_changed',
   auth_unavailable: 'auth_unavailable',
   unreachable: 'unreachable',
 };

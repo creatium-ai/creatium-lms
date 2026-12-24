@@ -14,6 +14,7 @@ export type AdminStateKind =
   | 'email_not_verified'
   | 'deactivated'
   | 'company_closed'
+  | 'company_changed'
   | 'company_people_limit'
   | 'no_admin_access'
   | 'admin_needs_code'

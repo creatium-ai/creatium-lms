@@ -2,7 +2,7 @@ import type { MakerIconName } from '@open-lms/maker-ui';
 import { COMPANY_STATES } from '../../admin/_ui/state-copy';
 import type { LearnerStateKind } from '../_guard/decide';
 
-export type LearnerAction = 'sign_in' | 'sign_out' | 'retry' | 'my_courses';
+export type LearnerAction = 'sign_in' | 'sign_out' | 'retry' | 'reload' | 'my_courses';
 
 /** Why one course cannot be shown, found when the page is drawn or while the learner is in it. */
 export type CourseStateKind =

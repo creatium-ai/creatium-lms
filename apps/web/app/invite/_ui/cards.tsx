@@ -18,11 +18,14 @@ export interface CardProps {
 export interface OpenCardProps extends CardProps {
   invite: InviteOpenResponse;
   signInPath: string;
+  /** Where sign-in comes back to when one account can be in several LMSs. */
+  joinPath?: string;
 }
 
-const signInOf = ({ invite, signInPath }: OpenCardProps) => ({
+const signInOf = ({ invite, signInPath, joinPath }: OpenCardProps) => ({
   signInPath,
-  returnTo: invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME,
+  // Through the link again, for an account that may be in another LMS already.
+  returnTo: joinPath ?? (invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME),
   email: invite.email,
 });
 
@@ -77,20 +80,22 @@ export function HasPasswordCard(props: OpenCardProps): JSX.Element {
 
 export interface JoinedCardProps extends CardProps {
   signInPath: string;
+  /** As on an open invite. */
+  joinPath?: string;
 }
 
 /**
  * The API says nothing about the person behind a used link, so sign-in starts from scratch and
  * the bare address then sends them to the area that is theirs.
  */
-export function JoinedCard({ signInPath, titleRef }: JoinedCardProps): JSX.Element {
+export function JoinedCard({ signInPath, joinPath, titleRef }: JoinedCardProps): JSX.Element {
   return (
     <InviteCard
       icon="checkCircle"
       from={PRODUCT_NAME}
       title={C.JOINED}
       titleRef={titleRef}
-      actions={<ToSignIn signInPath={signInPath} returnTo="/" label={C.SIGN_IN} />}
+      actions={<ToSignIn signInPath={signInPath} returnTo={joinPath ?? '/'} label={C.SIGN_IN} />}
     >
       {C.JOINED_NOTE}
     </InviteCard>

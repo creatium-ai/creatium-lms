@@ -60,7 +60,7 @@ export function signUpSetup(setup: InviteSetup, log: Log): SignUp | undefined {
   }
 }
 
-const taken = (slug: string) =>
+export const taken = (slug: string) =>
   new ApiError('conflict', 'That company address is taken.', [
     { path: 'body.slug', message: slug },
   ]);
@@ -129,6 +129,11 @@ export async function check(db: Database, setup: SignUp, { id, code }: CheckComp
   return { proof };
 }
 
+export const companiesFull = () =>
+  new ApiError('conflict', 'This site cannot accept more companies.', [
+    { path: 'companies', message: 'full' },
+  ]);
+
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
 const secretOf = ({ code, proof }: ConfirmCompanySignUpBody): string => proof ?? code ?? '';
 
@@ -170,9 +175,7 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
     throw invalidCode();
   }
   if (result === 'full') {
-    throw new ApiError('conflict', 'This site cannot accept more companies.', [
-      { path: 'companies', message: 'full' },
-    ]);
+    throw companiesFull();
   }
   if (result !== 'created') {
     throw taken(await nextCompanySlug(db, result.taken));

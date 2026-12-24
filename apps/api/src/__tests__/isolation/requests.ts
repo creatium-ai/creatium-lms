@@ -31,6 +31,11 @@ const APP = '/admin/connector-apps/google_drive';
  */
 const requests: Record<string, With | With[]> = {
   'GET /me': at(() => '/me'),
+  'GET /me/lms': at(() => '/me/lms'),
+  'POST /me/lms': at(
+    () => '/me/lms',
+    () => ({ name: 'New LMS', slug: 'new-lms' }),
+  ),
   'GET /me/profile': at(() => '/me/profile'),
   'GET /me/name': at(() => '/me/name'),
   'PUT /me/name': at(

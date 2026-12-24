@@ -1,7 +1,14 @@
-import { getMcpSettings, type Database } from '@open-lms/db';
+import {
+  CompanyClosedError,
+  findPersonBySubject,
+  getMcpSettings,
+  type Database,
+} from '@open-lms/db';
 import type { Express } from 'express';
 import { z } from 'zod';
 import { ASSISTANT_SCOPE } from '../auth/assistant-grant.js';
+import type { Principal } from '../auth/principal.js';
+import { signInOf } from '../auth/signed-in-at.js';
 import type { Api } from '../http/route.js';
 import type { AssistantAccess } from './access.js';
 
@@ -13,6 +20,23 @@ const Connection = z.object({
   providers: z.array(Provider),
 });
 
+// An assistant opens the first LMS an account was tied to. Offered in another one, it would show
+// the wrong company.
+async function assistantsOpenThis(db: Database, principal: Principal): Promise<boolean> {
+  const subject = signInOf(principal)?.subject;
+  if (subject === undefined) {
+    return true;
+  }
+  // The first one may be closed, which is no answer either.
+  const first = await findPersonBySubject(db, subject).catch((error: unknown) => {
+    if (error instanceof CompanyClosedError) {
+      return undefined;
+    }
+    throw error;
+  });
+  return first?.id === principal.id;
+}
+
 export function registerConnection(api: Api, db: () => Database, access?: AssistantAccess): void {
   api.route({
     method: 'get',
@@ -20,7 +44,7 @@ export function registerConnection(api: Api, db: () => Database, access?: Assist
     access: 'signed-in',
     response: Connection,
     handler: async ({ principal }) => {
-      if (!access) {
+      if (!access || !(await assistantsOpenThis(db(), principal))) {
         return { enabled: false, url: null, providers: [] };
       }
       const settings = await getMcpSettings(db(), principal.organisationId);

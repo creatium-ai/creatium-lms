@@ -1,0 +1,80 @@
+'use client';
+
+import type { PictureBody } from '@open-lms/contracts';
+import { useRef, useState } from 'react';
+import { STANDARD_LOOK } from '../../_brand/palette';
+import { openLmsPath } from '../../_lms/paths';
+import { lookOf } from '../../admin/_brand/pick-color';
+import { shrinkFor } from '../../admin/(shell)/brand/_screen/shrink';
+import { useAddress } from '../../start/useAddress';
+import { createLmsAction, type Created } from './actions';
+import type { Problem } from './copy';
+
+interface Fields {
+  name: string;
+  color: string;
+  logo: PictureBody | null;
+}
+
+const START: Fields = {
+  name: '',
+  color: STANDARD_LOOK.mainColor,
+  logo: null,
+};
+
+/** Leaves this page for the new LMS, whole: nothing of the one before may stay in the tab. */
+const open = (id: string): void => window.location.assign(openLmsPath({ id }));
+
+/** What is typed for a new LMS, and what came of making it. */
+export function useNewLms() {
+  const [fields, setFields] = useState(START);
+  const [problem, setProblem] = useState<Problem>();
+  const [busy, setBusy] = useState(false);
+  const sending = useRef(false);
+  const address = useAddress(fields.name, !busy);
+  const update = (changes: Partial<Fields>): void => {
+    setProblem(undefined);
+    setFields((now) => ({ ...now, ...changes }));
+  };
+  const pick = async (file: File): Promise<void> => {
+    const logo = await shrinkFor('logo', file);
+    if (logo) {
+      update({ logo });
+    } else {
+      setProblem('logo');
+    }
+  };
+  const send = (): Promise<Created> => {
+    const { name, color, logo } = fields;
+    return createLmsAction({
+      name,
+      slug: address.slug,
+      ...(color === START.color ? {} : { look: lookOf(color) }),
+      ...(logo ? { logo } : {}),
+    }).catch((): Created => ({ ok: false, why: 'unknown' }));
+  };
+  const create = async (): Promise<void> => {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
+    setBusy(true);
+    setProblem(undefined);
+    const result = await send();
+    if (result.ok) {
+      // Stays busy until the new LMS is on the screen.
+      open(result.id);
+      return;
+    }
+    sending.current = false;
+    setBusy(false);
+    setProblem(result.why);
+  };
+  const edit = (slug: string): void => {
+    setProblem(undefined);
+    address.edit(slug);
+  };
+  return { ...fields, address: { ...address, edit }, problem, busy, update, pick, create };
+}
+
+export type NewLms = ReturnType<typeof useNewLms>;

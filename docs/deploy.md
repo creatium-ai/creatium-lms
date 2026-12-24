@@ -938,6 +938,43 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+### Several LMSs with one account
+
+With sign-up on, one sign-in account can belong to several LMSs. A person who has more than one, or
+may make one, finds **My LMSs** in the account menu. Everyone else sees no change.
+
+**New LMS** asks for a name, an address, a logo and a main color. The person becomes its admin, and
+no code is sent, because their sign-in has proven the email.
+
+| Setting                           | Default  | Effect                                                                                                |
+| --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `COMPANY_SIGN_UP_MORE`            | `admins` | Who may make another LMS: `admins` of one they have, `anyone` with an account, or `off`.              |
+| `COMPANY_SIGN_UP_MAX_PER_ACCOUNT` | 10       | Open LMSs one account may make this way. Closing one frees its place.                                 |
+| `COMPANY_SIGN_UP_PROVIDERS`       | `google` | Outside sign-in services that may open every LMS of an account, by their Keycloak alias, with commas. |
+
+`COMPANY_SIGN_UP_MAX_COMPANIES` counts these LMSs too. An invalid value turns **New LMS** off with a
+warning in the log.
+
+**Being invited to a second LMS** works through the invite link. The person opens it and signs in
+with the invited email. Adding their email alone, by import or SCIM, does not let their account in.
+
+**What stays separate**
+
+- Each request is answered for one LMS, after checking that the person belongs to it. A page left
+  open for another one cannot change anything, and asks to be reloaded.
+- Roles, groups and records belong to one LMS. An admin can deactivate a person in their own LMS only.
+- An admin cannot change a sign-in account that is used in another LMS. When such a person gets an
+  admin role and the install [requires a code of every admin](#require-it-of-every-admin), the role
+  waits until they set up an authenticator themselves.
+- An outside sign-in service that is not listed in `COMPANY_SIGN_UP_PROVIDERS`, such as one school's
+  own, opens only the first LMS of the account. Whoever runs it can sign in as its people.
+- An assistant connected over MCP reaches only the first LMS of the account.
+
+When invite mail fails, the admin no longer gets the link to pass on by hand, only **Resend**.
+Links handed out before sign-up was turned on keep working until they end. Cancel the ones you do not trust.
+
+Only you can [close a company](#list-close-or-reopen-a-company). There is no button for it in the LMS.
+
 ## Uploaded videos
 
 Authors upload video files through the API, which keeps them in the S3 bucket. The bucket stays

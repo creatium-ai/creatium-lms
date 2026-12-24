@@ -524,7 +524,7 @@ describe('the failures', () => {
   it('of a signed-in route add not signed in, not let in and sign-in being down', () => {
     const { statuses, codes } = failuresOf(mine, '/mine');
 
-    expect(statuses).toEqual(['200', '401', '403', '503', 'default']);
+    expect(statuses).toEqual(['200', '401', '403', '409', '503', 'default']);
     expect(codes('401')).toEqual(['unauthenticated']);
     expect(codes('403')).toEqual([
       'not_registered',
@@ -532,6 +532,7 @@ describe('the failures', () => {
       'deactivated',
       'company_closed',
     ]);
+    expect(codes('409')).toEqual(['company_changed']);
     expect(codes('503')).toEqual(['auth_unavailable']);
   });
 
@@ -550,7 +551,7 @@ describe('the failures', () => {
   it('of a route with a path parameter add bad input', () => {
     const { statuses, codes } = failuresOf(person, '/people/{id}');
 
-    expect(statuses).toEqual(['200', '400', '401', '403', '503', 'default']);
+    expect(statuses).toEqual(['200', '400', '401', '403', '409', '503', 'default']);
     expect(codes('400')).toEqual(['validation_failed']);
   });
 
