@@ -10,7 +10,9 @@ import {
   ConfirmCompanySignUpBody,
   ConfirmCompanySignUpResponse,
 } from '@open-lms/contracts';
+import { cookies } from 'next/headers';
 import { askSignUp } from '../_api/company-sign-up';
+import { keepWanted } from '../_lms/wanted-lms';
 
 const invalid = (path: PropertyKey | undefined) => ({
   ok: false as const,
@@ -39,12 +41,21 @@ export async function sendCode(value: unknown) {
     : invalid(body.error.issues[0]?.path[0]);
 }
 
-/** A right code is used up here. What comes back takes its place in the next step. */
-export async function checkCode(value: unknown) {
+/**
+ * A right code is used up here. What comes back takes its place in the next step. Someone with an
+ * account signs in next, so the `company` they typed is kept until they are back.
+ */
+export async function checkCode(value: unknown, company: unknown) {
   const body = CheckCompanySignUpBody.safeParse(value);
-  return body.success
-    ? askSignUp('/check', CheckCompanySignUpResponse, body.data)
-    : invalid(body.error.issues[0]?.path[0]);
+  if (!body.success) {
+    return invalid(body.error.issues[0]?.path[0]);
+  }
+  const answer = await askSignUp('/check', CheckCompanySignUpResponse, body.data);
+  const wanted = CompanySignUpBody.safeParse(company);
+  if (answer.ok && 'existing' in answer.data && wanted.success) {
+    keepWanted(await cookies(), wanted.data);
+  }
+  return answer;
 }
 
 export async function confirmCompany(value: unknown) {

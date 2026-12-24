@@ -5,6 +5,7 @@ import { useRef, type JSX } from 'react';
 import { STANDARD_LOOK } from '../../_brand/palette';
 import { leaveFor } from '../../_lms/leave';
 import { MY_LMS_PATH } from '../../_lms/paths';
+import type { RefusedLms } from '../../_lms/wanted-lms';
 import type { EntryBrand } from '../../admin/_entry/BrandName';
 import { AdminTheme } from '../../admin/_look/AdminTheme';
 import { CompanyStep } from '../../admin/setup/CompanyStep';
@@ -38,15 +39,18 @@ export interface NewLmsWizardProps {
   firstName: string | null;
   /** The picture a new LMS starts with. */
   standard: string | null;
+  /** What could not be made a moment ago, to go on from. */
+  refused?: RefusedLms;
 }
 
 /**
  * The first step of setup, before there is an LMS. Making it opens the usual setup inside the new
  * LMS, so no later step can save anything in the one the person came from.
  */
-export function NewLmsWizard({ product, host, standard, ...who }: NewLmsWizardProps): JSX.Element {
+export function NewLmsWizard(props: NewLmsWizardProps): JSX.Element {
+  const { product, host, standard, refused, ...who } = props;
   const heading = useRef<HTMLHeadingElement>(null);
-  const form = useNewLms();
+  const form = useNewLms(refused);
   const { problem, busy } = form;
   return (
     <AdminTheme look={null}>

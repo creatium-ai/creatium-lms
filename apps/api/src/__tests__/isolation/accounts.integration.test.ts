@@ -679,7 +679,9 @@ describe('making another LMS', () => {
     app = open();
     const { claims, first } = await twoCompanies();
     const page = { opened: first, page: first };
-    expect((await call(claims, 'GET /me/lms', page)).body.canCreate).toBe(false);
+    const { canCreate, oneEach } = (await call(claims, 'GET /me/lms', page)).body;
+    expect(canCreate).toBe(false);
+    expect(oneEach).toBe(name === 'COMPANY_SIGN_UP_MORE' ? undefined : true);
     expect((await call(claims, 'POST /me/lms', page, lms())).code).toBe('forbidden');
   });
 });

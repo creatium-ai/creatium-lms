@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { leaveForGood } from '../../_lms/leave';
 import { openLmsPath } from '../../_lms/paths';
+import type { RefusedLms } from '../../_lms/wanted-lms';
 import { useAddress } from '../../start/useAddress';
 import { createLmsAction, type Created } from './actions';
 import type { Problem } from './copy';
@@ -14,8 +15,8 @@ const send = (name: string, slug: string, tried: readonly string[]): Promise<Cre
   createLmsAction({ name, slug }, tried).catch((): Created => ({ ok: false, why: 'unknown' }));
 
 /** The address, and those of every press that got no clear answer: an LMS may be there already. */
-function useTriedAddress(name: string, editing: boolean) {
-  const { slug, edit, alternative } = useAddress(name, editing);
+function useTriedAddress(name: string, editing: boolean, first?: string) {
+  const { slug, edit, alternative } = useAddress(name, editing, first);
   const [tried, setTried] = useState<readonly string[]>([]);
   const keep = (): void => {
     // Checked again, it would be taken by the LMS that was just made.
@@ -25,13 +26,16 @@ function useTriedAddress(name: string, editing: boolean) {
   return { slug, edit, alternative: tried.includes(slug) ? undefined : alternative, tried, keep };
 }
 
-/** What is typed for a new LMS, and what came of making it. */
-export function useNewLms() {
-  const [name, setName] = useState('');
-  const [problem, setProblem] = useState<Problem>();
+/**
+ * What is typed for a new LMS, and what came of making it. `refused` is what they typed on the
+ * sign-up page, and why it was not made.
+ */
+export function useNewLms(refused?: RefusedLms) {
+  const [name, setName] = useState(refused?.name ?? '');
+  const [problem, setProblem] = useState<Problem | undefined>(refused?.why);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const address = useTriedAddress(name, !busy);
+  const address = useTriedAddress(name, !busy, refused?.slug);
   const create = async (): Promise<void> => {
     if (sending.current) {
       return;

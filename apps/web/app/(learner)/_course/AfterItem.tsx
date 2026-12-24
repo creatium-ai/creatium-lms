@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  ArrowRightIcon,
-  CheckCircleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@open-lms/maker-ui';
+import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
@@ -13,7 +8,6 @@ import { LocalDate } from '../_courses/LocalDate';
 import { coursePath, itemPath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { Step, StepsRow } from './AfterItem.styles';
 import { DoneBanner, Outcome } from './CourseView.styles';
-import { useIsPlain } from './look';
 import { doneIn, itemsOf, type Place } from './outline-model';
 
 interface AfterItemProps {
@@ -52,8 +46,6 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
 export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
   const { item, previous, next } = place;
   const { courseId } = outline;
-  const isPlain = useIsPlain();
-  const name = isPlain ? 'item' : 'lesson';
   if (previous === null && next === null) {
     return null;
   }
@@ -66,9 +58,8 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
       {previous === null ? null : (
         <Step
           href={itemPath(courseId, previous.id)}
-          aria-label={`Previous ${name}: ${previous.title}`}
+          aria-label={`Previous lesson: ${previous.title}`}
           data-back
-          data-words={!isPlain || undefined}
         >
           <ChevronLeftIcon />
           <span>Previous</span>
@@ -77,11 +68,10 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
       {next === null ? null : (
         <Step
           href={itemPath(courseId, next.id)}
-          aria-label={`Next ${name}: ${next.title}`}
-          data-main={!isPlain || item.state === 'completed'}
+          aria-label={`Next lesson: ${next.title}`}
+          data-main="true"
         >
-          Next {name}
-          {isPlain ? <ChevronRightIcon /> : null}
+          Next lesson
         </Step>
       )}
     </StepsRow>

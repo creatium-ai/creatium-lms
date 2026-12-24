@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { leaveFor, leaveForGood } from '../../../_lms/leave';
 import type { Created } from '../actions';
-import { NewLmsWizard } from '../NewLmsWizard';
+import { NewLmsWizard, type NewLmsWizardProps } from '../NewLmsWizard';
 
 const PINE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 const create = vi.hoisted(() => vi.fn<(body: unknown, tried?: unknown) => Promise<Created>>());
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const show = () =>
+const show = (refused?: NewLmsWizardProps['refused']) =>
   renderInTheme(
     <NewLmsWizard
       product={{ name: 'Your LMS', picture: null }}
@@ -27,6 +27,7 @@ const show = () =>
       person="Ria Shah"
       firstName="Ria"
       standard={null}
+      refused={refused}
     />,
   );
 const field = (name: RegExp) => screen.getByRole<HTMLInputElement>('textbox', { name });
@@ -140,4 +141,15 @@ it('remembers every address that got no clear answer, also when the address is c
     ['pine-one'],
     ['pine-one', 'pine-two'],
   ]);
+});
+
+it('goes on from what sign-up could not make, with the reason', async () => {
+  create.mockResolvedValue({ ok: false, why: 'failed' });
+  show({ name: 'Birch Bay', slug: 'birch-bay', why: 'taken' });
+  expect(screen.getByText('This address is taken. Choose another one.')).toBeTruthy();
+  expect(field(/Company name/).value).toBe('Birch Bay');
+  await userEvent.type(field(/Address/), '-2');
+  expect(screen.queryByText(/address is taken/)).toBeNull();
+  await send();
+  expect(create).toHaveBeenLastCalledWith({ name: 'Birch Bay', slug: 'birch-bay-2' }, []);
 });
