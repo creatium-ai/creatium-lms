@@ -10,4 +10,8 @@
 
 `desk.webp` is also copied to `deploy/keycloak/themes/open-lms/login/resources/img`, for the password page.
 
+The five admin scenes are original AI-generated illustrations created for the LMS
+sign-in design. The project distributes their WebP versions under the
+[repository license](../../../../LICENSE) (AGPL-3.0).
+
 The photos may be published with this repository.

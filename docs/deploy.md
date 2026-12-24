@@ -1246,13 +1246,13 @@ one. It does not limit how many different addresses one visitor enters. If your 
 to the internet, limit requests to `/realms/lms/login-actions/reset-credentials` at your proxy.
 For one container, the public path is `/auth/realms/lms/login-actions/reset-credentials`.
 
-| Person                                                   | What happens                                                |
-| -------------------------------------------------------- | ----------------------------------------------------------- |
-| Signs in with a password                                 | Creates a new one                                           |
-| Has set up a one-time code                               | Enters a code first. The reset never removes or replaces it |
-| Is an admin without a one-time code                      | [Refused](#admins-without-a-one-time-code)                  |
-| Signs in through a school, company or LDAP directory     | Refused. They change their password there                   |
-| Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is             |
+| Person                                                   | What happens                                                                               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Signs in with a password                                 | Creates a new one                                                                          |
+| Has set up a one-time code                               | Enters a code first. The reset never removes or replaces it                                |
+| Is an admin without a one-time code                      | [Refused](#admins-without-a-one-time-code)                                                 |
+| Signs in through a school, company or LDAP directory     | Refused. They change their password there                                                  |
+| Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is                                            |
 | Was invited and has no password yet                      | Refused. Eligible email-only invitees request an email code. Others use their invite link. |
 
 If a one-time code was lost too, see [recover a lost authenticator](#recover-a-lost-authenticator).
