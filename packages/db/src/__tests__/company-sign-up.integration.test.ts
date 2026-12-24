@@ -67,11 +67,20 @@ it('creates one admin and a finished setup, leaving the first bootstrap admin al
   expect(provision.mock.calls).toEqual([
     [{ personId: person.id, organisationId: company.id, email: 'first@example.test' }],
   ]);
-  // A resend begun while the account was being made must not reopen the completed sign-up.
-  await saveCompanySignUp(t.db, { ...signUp, id: crypto.randomUUID() });
   expect(await t.db.select().from(companySignUps)).toMatchObject([
     { id: signUp.id, organisationId: company.id, personId: person.id },
   ]);
+  // A resend takes the row over. Its code can sign the person in, and never makes a second company.
+  const resent = { ...signUp, id: crypto.randomUUID() };
+  await saveCompanySignUp(t.db, resent);
+  expect(await confirmCompanySignUp(t.db, { ...request, id: resent.id }, callbacks)).toBe(
+    'invalid',
+  );
+  expect(await checkCompanySignUp(t.db, { ...swap, id: resent.id }, callbacks.verify)).toEqual({
+    right: true,
+    email: 'first@example.test',
+    known: true,
+  });
   // Setup is still to do, so the first visit opens it. The install is in use all the same.
   expect(await t.db.select().from(organisationSetups)).toHaveLength(0);
   expect(await firstAdminStanding(t.db)).toEqual({ kind: 'taken' });
@@ -224,6 +233,7 @@ it('rolls back the whole company if another person claims the email while it is 
 });
 
 const PROOF_HASH = 'b'.repeat(64);
+const WRONG = { right: false, email: 'first@example.test' };
 const swap = {
   id: signUp.id,
   maxTries: 5,
@@ -236,7 +246,9 @@ it('trades a right code for the proof once, and the old code is gone everywhere'
   const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
 
   const both = await Promise.all([check(), check()]);
-  expect(both.filter(Boolean)).toEqual([{ email: 'first@example.test', known: false }]);
+  expect(both.filter((one) => one?.right)).toEqual([
+    { right: true, email: 'first@example.test', known: false },
+  ]);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
   const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
   expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('created');
@@ -246,12 +258,12 @@ it('trades a right code for the proof once, and the old code is gone everywhere'
 it('counts a wrong check like a wrong confirmation, and gives a right one fresh time', async () => {
   await saveCompanySignUp(t.db, signUp);
   for (let i = 0; i < 4; i++) {
-    expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
+    expect(await checkCompanySignUp(t.db, swap, () => false)).toEqual(WRONG);
   }
   expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4 }]);
   const soon = new Date(Date.now() + 60_000);
   await t.db.update(companySignUps).set({ expiresAt: soon });
-  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBeDefined();
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toMatchObject({ right: true });
   const [row] = await t.db.select().from(companySignUps);
   expect(row).toMatchObject({ tries: 0, codeHash: PROOF_HASH });
   expect(row.expiresAt.getTime()).toBeGreaterThan(soon.getTime());
@@ -268,7 +280,7 @@ it('takes no code that is spent, too old, or for an email of a closed company', 
   const organisationId = await seedOrganisation(t.db);
   await seedPerson(t.db, organisationId, { email: 'first@example.test' });
   await t.db.update(organisations).set({ closedAt: new Date() });
-  expect(await check()).toBeUndefined();
+  expect(await check()).toEqual(WRONG);
   // In an open company as well, they can still sign in to that one.
   await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
   expect(await check()).toMatchObject({ known: true });
@@ -277,12 +289,13 @@ it('takes no code that is spent, too old, or for an email of a closed company', 
 it('says that the email is known only for a right code, and makes nothing for them', async () => {
   await saveCompanySignUp(t.db, signUp);
   await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
-  expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
+  expect(await checkCompanySignUp(t.db, swap, () => false)).toEqual(WRONG);
   expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toEqual({
+    right: true,
     email: 'first@example.test',
     known: true,
   });
-  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBeUndefined();
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toEqual(WRONG);
   const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
   expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('invalid');
   expect(provision).not.toHaveBeenCalled();

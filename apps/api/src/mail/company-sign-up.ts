@@ -22,34 +22,35 @@ function companyName(value: string): string {
   return /[@。]|[.:]\S|[\\/]{2}/u.test(name.normalize('NFKC')) ? 'your company' : name;
 }
 
-function wordsFor(input: SignUpMail): MailWords {
-  const greeting = 'Hi there,';
-  const footer = [
-    'This is an automated message. Please do not reply.',
-    'If you didn’t request this, you can ignore this email.',
-  ];
-  const lifetime = input.minutes === 1 ? '1 minute' : `${input.minutes} minutes`;
-  const expiry = { before: `This code expires in ${lifetime}. Don’t share it with anyone.` };
-  if (input.known) {
-    return {
-      title: 'Your sign-in code',
-      preheader: 'Enter the code on the page where you asked for it.',
-      greeting,
-      message: { before: 'Your sign-in code is ', strong: input.code, after: '.' },
-      details: [
-        {
-          before: 'You already have an account. Enter the code where you asked for it to sign in.',
-        },
-        expiry,
-      ],
-      footer,
-    };
-  }
+const GREETING = 'Hi there,';
+const FOOTER = [
+  'This is an automated message. Please do not reply.',
+  'If you didn’t request this, you can ignore this email.',
+];
+
+const expiry = ({ minutes }: SignUpMail) => {
+  const lifetime = minutes === 1 ? '1 minute' : `${minutes} minutes`;
+  return { before: `This code expires in ${lifetime}. Don’t share it with anyone.` };
+};
+
+const signInWords = (input: SignUpMail): MailWords => ({
+  title: 'Your sign-in code',
+  preheader: 'Enter the code on the page where you asked for it.',
+  greeting: GREETING,
+  message: { before: 'Your sign-in code is ', strong: input.code, after: '.' },
+  details: [
+    { before: 'You already have an account. Enter the code where you asked for it to sign in.' },
+    expiry(input),
+  ],
+  footer: FOOTER,
+});
+
+function signUpWords(input: SignUpMail): MailWords {
   const address = `${input.webOrigin}/${encodeURIComponent(oneLine(input.slug))}`;
   return {
     title: 'Your company sign-up code',
     preheader: 'Enter the code on the sign-up page to confirm your email.',
-    greeting,
+    greeting: GREETING,
     message: { before: 'Your sign-up code is ', strong: input.code, after: '.' },
     details: [
       {
@@ -58,14 +59,14 @@ function wordsFor(input: SignUpMail): MailWords {
         after: '.',
       },
       { before: `Your company address will be ${address}` },
-      expiry,
+      expiry(input),
     ],
-    footer,
+    footer: FOOTER,
   };
 }
 
 export function companySignUpMessage(input: SignUpMail): MailMessage {
-  const words = wordsFor(input);
+  const words = input.known ? signInWords(input) : signUpWords(input);
   const text = [
     words.greeting,
     ...[words.message, ...words.details].map(sentenceText),

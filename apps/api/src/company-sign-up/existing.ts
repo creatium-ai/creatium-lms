@@ -9,14 +9,18 @@ type Existing = Extract<CheckCompanySignUpResponse, { existing: true }>;
  *
  * The pass is for installs whose sign-in page takes an emailed code as well. Whenever there is
  * none, or the sign-in server is silent, the person goes to that page with their email filled in.
+ * So they do when too many codes were tried for the email (`trusted`): that page has its own lock.
  */
 export async function existingSignIn(
   { accounts, password }: Pick<SignUp, 'accounts' | 'password'>,
-  { email, known }: { email: string; known: boolean },
+  { email, known, trusted }: { email: string; known: boolean; trusted: boolean },
 ): Promise<Existing | undefined> {
   // With no answer they go on as someone new. The confirmation asks again before making anything.
   if (!known && !(await accounts.canSignIn(email).catch(() => false))) {
     return undefined;
+  }
+  if (!trusted) {
+    return { existing: true };
   }
   const signInPass = await password
     .mayBeSkipped()

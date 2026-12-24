@@ -1026,7 +1026,8 @@ and set its first password or its mark for emailed codes, or when someone with a
 typed the right code. The second needs [emailed codes](#sign-in-with-an-emailed-code) turned on and an
 account that could sign in with one: not one that a school, a company, Google or a directory signs in,
 nor an admin with a password who still has to set up an authenticator. They go to the usual sign-in page
-with their email filled in. Whoever has an authenticator is still asked for its code. The pass holds the user ID, a 60-second expiry and a random ID,
+with their email filled in. So does anyone whose email had 20 codes typed for it in a day, right or wrong,
+counted by each API instance. Whoever has an authenticator is still asked for its code. The pass holds the user ID, a 60-second expiry and a random ID,
 signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
 the account and email, and records use across the cluster. A refused or expired pass leaves
 the usual sign-in page with the email filled in.

@@ -136,10 +136,12 @@ export async function check(db: Database, setup: SignUp, { id, code }: CheckComp
     { id, maxTries, lifetimeMs: minutes * MINUTE_MS, codeHash: await codeHash(id, proof) },
     (hash) => matchesCode(hash, digest),
   );
-  if (!person) {
+  // Right or wrong, so that guessing goes on counting from one code to the next.
+  const trusted = person !== undefined && setup.limits.mayOpenAccount(person.email);
+  if (!person?.right) {
     throw invalidCode();
   }
-  return (await existingSignIn(setup, person)) ?? { proof };
+  return (await existingSignIn(setup, { ...person, trusted })) ?? { proof };
 }
 
 export const companiesFull = () =>

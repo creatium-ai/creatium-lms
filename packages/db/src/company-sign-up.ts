@@ -34,6 +34,8 @@ interface Account {
   provision: (person: NewAdmin) => Promise<void>;
 }
 
+type CheckedCode = { right: false; email: string } | { right: true; email: string; known: boolean };
+
 type Confirmed = 'created' | 'invalid' | { taken: string } | 'full';
 
 /** Sign-in sees the whole install. Even a deactivated person's email is still theirs. */
@@ -50,7 +52,11 @@ export async function companyEmailKnown(
   return found !== undefined;
 }
 
-/** A resend replaces the id as well as the hash. The unique email serialises it with confirmation. */
+/**
+ * A resend replaces the id as well as the hash. The unique email serialises it with confirmation.
+ * After a completed sign-up it takes the row over: the email is known by then, so the new code can
+ * sign that person in, and never makes a second company.
+ */
 export async function saveCompanySignUp(
   db: Database,
   { email, lifetimeMs, ...code }: NewCode,
@@ -72,8 +78,7 @@ export async function saveCompanySignUp(
     .values({ ...fresh, email: sql`lower(${email})` })
     .onConflictDoUpdate({
       target: signUps.email,
-      set: { ...fresh, tries: 0 },
-      setWhere: isNull(signUps.personId),
+      set: { ...fresh, tries: 0, organisationId: null, personId: null },
     });
 }
 
@@ -97,26 +102,27 @@ async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
 
 /**
  * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
- * the same step. A wrong one costs a try, as at confirmation. Undefined when it was not right, and
- * for a closed company's email. `known`: the email is somebody's here, and `confirmCompanySignUp`
- * makes no company for them.
+ * the same step. A wrong one costs a try, as at confirmation. Undefined when there was none to try.
+ * No code is right for a closed company's email. `known`: the email is somebody's here, and
+ * `confirmCompanySignUp` makes no company for them.
  */
 export function checkCompanySignUp(
   db: Database,
   { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
   verify: (codeHash: string) => boolean,
-): Promise<{ email: string; known: boolean } | undefined> {
+): Promise<CheckedCode | undefined> {
   return db.transaction(async (tx) => {
     const pending = await takeTry(tx, attempt);
-    if (!pending || !verify(pending.codeHash) || (await closedCompanyEmail(tx, pending.email))) {
+    if (!pending) {
       return undefined;
     }
+    const { id, email } = pending;
+    if (!verify(pending.codeHash) || (await closedCompanyEmail(tx, email))) {
+      return { right: false, email };
+    }
     const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
-    await tx
-      .update(signUps)
-      .set({ codeHash, tries: 0, expiresAt })
-      .where(eq(signUps.id, pending.id));
-    return { email: pending.email, known: await companyEmailKnown(tx, pending.email) };
+    await tx.update(signUps).set({ codeHash, tries: 0, expiresAt }).where(eq(signUps.id, id));
+    return { right: true, email, known: await companyEmailKnown(tx, email) };
   });
 }
 

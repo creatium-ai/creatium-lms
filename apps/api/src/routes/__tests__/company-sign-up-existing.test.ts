@@ -73,16 +73,25 @@ function account(facts: Partial<FakeUser> = {}): FakeUser {
 
 const inTheLms = async () => seedPerson(t.db, await seedOrganisation(t.db), { email });
 
-/** Asks for a code, reads it from the mail and types it. */
+type App = ReturnType<typeof server>;
+
+/** Asks for a code and reads it from the mail. */
+async function mailed(app: App) {
+  const before = mailer.sent.length;
+  const company = { name: 'Ash', slug: `ash-${serial}`, email };
+  const { body } = await localRequest(app, 'post', START, company);
+  await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
+  const { id } = CompanySignUpResponse.parse(body);
+  return { id, code: /\b\d{6}\b/.exec(mailer.sent[before].text)?.[0] };
+}
+
+const type = (app: App, typed: { id: string; code?: string }) =>
+  localRequest(app, 'post', `${START}/check`, typed);
+
 async function typedTheCode() {
   const app = server();
-  const slug = `ash-${serial}`;
-  const { body } = await localRequest(app, 'post', START, { name: 'Ash', slug, email });
-  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
-  const { id } = CompanySignUpResponse.parse(body);
-  const code = /\b\d{6}\b/.exec(mailer.sent[0].text)?.[0];
-  const check = () => localRequest(app, 'post', `${START}/check`, { id, code });
-  return { answer: await check(), check };
+  const typed = await mailed(app);
+  return { answer: await type(app, typed), check: () => type(app, typed) };
 }
 
 const writes = () =>
@@ -153,13 +162,26 @@ describe('the right code from someone who has an account', () => {
   it('does not lose them when the sign-in server is silent', async () => {
     await inTheLms();
     const app = server();
-    const { body } = await localRequest(app, 'post', START, { name: 'Ash', slug: 'ash', email });
-    await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+    const typed = await mailed(app);
     keycloak.failing = { status: 500 };
-    const code = /\b\d{6}\b/.exec(mailer.sent[0].text)?.[0];
-    const { id } = CompanySignUpResponse.parse(body);
-    const answer = await localRequest(app, 'post', `${START}/check`, { id, code });
+    const answer = await type(app, typed);
     expect(answer).toMatchObject({ status: 200, body: { existing: true } });
+    expect(answer.body).toEqual({ existing: true });
+  });
+
+  it('opens no account after twenty codes in a day, however many were mailed', async () => {
+    account();
+    await inTheLms();
+    const app = server();
+    for (let codes = 0; codes < 4; codes++) {
+      const { id, code } = await mailed(app);
+      const wrong = code === '100000' ? '200000' : '100000';
+      for (let tries = 0; tries < 5; tries++) {
+        expect((await type(app, { id, code: wrong })).status).toBe(400);
+      }
+    }
+    // The right one leads to the usual sign-in, which has its own limits and lock.
+    const answer = await type(app, await mailed(app));
     expect(answer.body).toEqual({ existing: true });
   });
 });
