@@ -526,7 +526,12 @@ describe('the failures', () => {
 
     expect(statuses).toEqual(['200', '401', '403', '503', 'default']);
     expect(codes('401')).toEqual(['unauthenticated']);
-    expect(codes('403')).toEqual(['not_registered', 'email_not_verified', 'deactivated']);
+    expect(codes('403')).toEqual([
+      'not_registered',
+      'email_not_verified',
+      'deactivated',
+      'company_closed',
+    ]);
     expect(codes('503')).toEqual(['auth_unavailable']);
   });
 
@@ -538,6 +543,7 @@ describe('the failures', () => {
       'not_registered',
       'email_not_verified',
       'deactivated',
+      'company_closed',
     ]);
   });
 

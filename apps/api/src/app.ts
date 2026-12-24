@@ -2,8 +2,9 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { httpLogger, type Logger } from '@open-lms/logger';
-import { signInNotWired } from './auth/authenticate.js';
+import { checkCompany, signInNotWired } from './auth/authenticate.js';
 import { ApiError } from './errors.js';
+import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
 import { assignRequestId, logTo, requestFields, silentLog } from './http/request-context.js';
 import { createApi, type Api, type Authenticate } from './http/route.js';
@@ -25,10 +26,13 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
+import { registerCompanySignUpRoutes } from './routes/company-sign-up.js';
+import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
 import { registerConnectorAppRoutes } from './routes/connector-apps.js';
 import { registerContextPolicyRoutes } from './routes/context-policy.js';
+import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
 import { registerInviteRoutes } from './routes/invites.js';
@@ -90,6 +94,8 @@ export interface AppOptions {
   scorm?: ScormContent;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
+  /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
+  firstAdminPage?: FirstAdminPage;
 }
 
 // Declared with or without a database, so the route list is the same however the app starts.
@@ -122,6 +128,10 @@ function registerDataRoutes(
   const invites = inviteSetup(options.invites);
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
+  if (options.firstAdminPage) {
+    registerFirstAdminRoutes(api, db, options.firstAdminPage);
+  }
+  registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
   registerProfileRoutes(api, db);
   registerMyNameRoutes(api, db);
   registerContextPolicyRoutes(api, db);
@@ -199,7 +209,7 @@ export function createApp(options: AppOptions = {}): Express {
   }
   app.use(helmet());
 
-  const authenticate = options.authenticate ?? signInNotWired;
+  const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
   const log = logger ? logTo(logger) : silentLog;
   const api = createApi(app, authenticate, log);
   registerStatusRoutes(api, options.readiness, notWorking(options));
@@ -210,6 +220,7 @@ export function createApp(options: AppOptions = {}): Express {
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
+  registerCompanyRoutes(api, databaseOf(options), app);
   registerConnectors(api, options);
   registerVideoRoutes(api, options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);

@@ -5,8 +5,9 @@ import { SectionCard, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { roleLabel } from '../../people/_copy/roles';
-import { MATRIX, MATRIX_ROLES, type MatrixRow } from '../_copy/matrix';
+import { MATRIX, type MatrixRow } from '../_copy/matrix';
 import * as C from '../_copy/screen';
+import { columnRoles } from '../_rules/shown';
 import type { RoleCount } from '../_state/load';
 import { Held } from './Held';
 import { RoleCards, type RoleCardsProps } from './RoleCards';
@@ -48,7 +49,7 @@ const columnsFor = ({ counts, learners }: RoleCardsProps): TableColumn<MatrixRow
     align: 'center',
     cell: (row) => <Held level={row.everyone ? 'all' : 'none'} />,
   },
-  ...MATRIX_ROLES.map((role): TableColumn<MatrixRow> => ({
+  ...columnRoles(counts).map((role): TableColumn<MatrixRow> => ({
     key: role,
     header: (
       <S.RoleHead>

@@ -6,7 +6,7 @@ import { readAnalytics } from './parts/analytics';
 import * as B from './parts/brand';
 import * as C from './parts/courses';
 import { keepAdmin } from './parts/kept';
-import { askForCode, createFirstAdmin } from './parts/keycloak';
+import { askForCode, createFirstAdmin, createSignIn } from './parts/keycloak';
 import * as L from './parts/lessons';
 import * as K from './parts/packages';
 import * as Lib from './parts/library';
@@ -127,7 +127,7 @@ test("the learner's own pages add up what the server recorded", async () => {
   await expect(figure('Finished')).toHaveText('2');
   await expect(figure('In progress')).toHaveText('0');
   await bothSizes(learner, 'my-analytics');
-  await learner.goto('/');
+  await learner.goto('/learner');
   await expect(learner.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
   await bothSizes(learner, 'my-home');
 });
@@ -167,8 +167,11 @@ test('the admin gives a creator, a manager and an admin their roles', async () =
   await R.addPerson(admin, P.MANAGER);
   await R.giveRoleOnRolesPage(admin, P.MANAGER);
   await bothSizes(admin, 'manager-role-given');
-  await R.addPerson(admin, P.ADMIN);
+  // An existing account would get OTP automatically when given the role. Keep the case
+  // below where someone makes the account by hand and forgets to set up its second step.
+  await R.addToList(admin, P.ADMIN);
   await R.giveRole(admin, P.ADMIN, 'Admin');
+  await createSignIn(P.ADMIN);
   await picture(admin, 'admin-role-given');
   await people.openList();
   await expect(people.people).toHaveCount(5);
@@ -253,7 +256,7 @@ test('the admin gives the LMS its own colors, logo and room, and the learner see
     await picture(learner, 'learner-cannot-open-brand');
   });
   await test.step('until then everyone has the standard look', async () => {
-    await learner.goto('/');
+    await learner.goto('/learner');
     await B.expectStandardLook(learner);
   });
   await test.step('the admin changes all three and publishes', async () => {
@@ -263,7 +266,7 @@ test('the admin gives the LMS its own colors, logo and room, and the learner see
     await bothSizes(admin, 'brand-admin-home');
   });
   await test.step('the learner sees them on Home, on My courses and on a course page', async () => {
-    await learner.goto('/');
+    await learner.goto('/learner');
     await B.expectOwnLook(learner);
     await bothSizes(learner, 'brand-learner-home');
     await learner.goto('/courses');
@@ -277,7 +280,7 @@ test('the admin gives the LMS its own colors, logo and room, and the learner see
 
 test('the admin goes back to the standard look, and so does the learner', async () => {
   await B.goBackToStandard(admin);
-  await learner.goto('/');
+  await learner.goto('/learner');
   await B.expectStandardLook(learner);
   await B.openFinishedCourse(learner, C.READING);
   await B.expectStandardLook(learner);
@@ -303,16 +306,14 @@ test('an invited admin gets in only with a one-time code', async () => {
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
     await bothSizes(second, 'invited-admin-home');
   });
-  await test.step('they run everything but the platform and the IT admin', async () => {
+  await test.step('they run everything the first admin does, and may change that admin', async () => {
     await expect.poll(() => shell.menuLabels()).toEqual(FULL_MENU);
     await S.expectNoNotice(second);
-    await R.expectRefused(second, ['/admin/setup']);
-    await R.expectRefused(second, ['/admin/settings/mcp']);
     const people = new PeoplePage(second);
     await people.openList();
     await people.person(P.nameOf(P.FIRST_ADMIN)).click();
-    await expect(people.main.getByText(/^This person has permissions you do not/)).toBeVisible();
-    await expect(people.main.getByRole('switch')).toHaveCount(0);
+    await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
+    await expect(people.role('Admin')).toBeEnabled();
     await C.enrol(second, BY_CREATOR, P.LEARNER);
   });
 });

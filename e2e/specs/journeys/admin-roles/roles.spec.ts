@@ -53,16 +53,16 @@ test.describe('the roles screen', () => {
         ).toBeVisible();
       } else {
         const table = main(page).getByRole('table', { name: HEADING });
-        await expect(table.getByRole('columnheader', { name: /^IT admin 2/ })).toBeVisible();
+        await expect(table.getByRole('columnheader', { name: /^Admin 3/ })).toBeVisible();
         await expect(table.getByRole('columnheader', { name: /^Learner \d+/ })).toBeVisible();
         await expect(table.getByRole('row', { name: /^Platform settings/ })).toBeVisible();
       }
       await expectSound(page);
     });
 
-    await test.step('the IT admins are listed, with where the role came from', async () => {
-      const list = main(page).getByRole('list', { name: 'People with the IT admin role' });
-      await expect(list.getByRole('listitem')).toHaveCount(2);
+    await test.step('the admins are listed once each, with where the role came from', async () => {
+      const list = main(page).getByRole('list', { name: 'People with the Admin role' });
+      await expect(list.getByRole('listitem')).toHaveCount(3);
       await expect(list.getByText('Deactivated')).toBeVisible();
       await expect(list.getByText(/Given by the first setup/)).toBeVisible();
     });
@@ -110,26 +110,19 @@ test.describe('the roles screen', () => {
     });
   });
 
-  test('an admin cannot give the IT admin role, nor change an IT admin', async ({
+  test('an admin takes the Admin role from the admin of the first setup', async ({
     page,
     signInAs,
   }) => {
     await signInAs('admin');
     await open(page);
+    const list = main(page).getByRole('list', { name: 'People with the Admin role' });
+    await list.getByRole('button', { name: 'Remove the Admin role from Asha Rao' }).click();
     await expect(
-      main(page).getByText(/This role allows more than your own roles do/),
+      main(page).getByRole('status').filter({ hasText: 'Asha Rao no longer has the Admin role.' }),
     ).toBeVisible();
-    await expect(main(page).getByRole('button', { name: /^Give the IT admin role/ })).toHaveCount(
-      0,
-    );
-    await expect(
-      main(page)
-        .getByText(/This person can do more than you/)
-        .first(),
-    ).toBeVisible();
-    await expect(main(page).getByRole('button', { name: /^Remove the IT admin role/ })).toHaveCount(
-      0,
-    );
+    await expect(list.getByRole('link', { name: 'Asha Rao' })).toHaveCount(0);
+    await expectSound(page);
   });
 
   test('an admin cannot remove their own last role that manages roles', async ({

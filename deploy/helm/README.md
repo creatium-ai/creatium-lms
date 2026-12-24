@@ -26,11 +26,11 @@ You need Kubernetes 1.27+, Helm 3.16+, `kubectl` configured for the cluster and 
 
 ## 2. Build the images
 
-On `linux/amd64`, you can skip the builds below and use `ghcr.io/profjim-inc/open-lms-api`
-and `ghcr.io/profjim-inc/open-lms-web` in step 6 with the same release number
+On `linux/amd64`, you can skip the builds below and use `ghcr.io/creatium-ai/open-lms-api`
+and `ghcr.io/creatium-ai/open-lms-web` in step 6 with the same release number
 (`v0.2.0`) or full commit SHA as the tag.
 The [publishing workflow](../../.github/workflows/publish-images.yml) also publishes
-`ghcr.io/profjim-inc/open-lms-keycloak` for external Keycloak deployments and updates the
+`ghcr.io/creatium-ai/open-lms-keycloak` for external Keycloak deployments and updates the
 `main` tag only on the `main` branch.
 These packages are private to the organisation, so configure the pull Secret from step 1
 with GHCR read access.
@@ -88,7 +88,7 @@ and skip the import. A realm holds users and sign-in rules.
 ## 5. Create the API Secret
 
 Save `$HOME/.config/open-lms/api.env` with your own values. URL-encode credentials in
-connection URLs. A fresh install needs `BOOTSTRAP_ADMIN_EMAIL` for the first IT admin.
+connection URLs. A fresh install needs `BOOTSTRAP_ADMIN_EMAIL` for the first admin.
 Use the email you will verify in Keycloak.
 
 ```dotenv
@@ -155,6 +155,13 @@ Helm sets `API_BASE_URL` to the internal API Service. Omit `ingress.api` to keep
 The example exposes all API paths, including health checks. Ingress forwards path prefixes
 unchanged. To limit access, list specific prefixes such as `paths: [/me, /groups]`.
 
+For [company sign-up](../../docs/deploy.md#let-a-company-sign-itself-up), set both
+`config.COMPANY_ADDRESSES` and `config.COMPANY_SIGN_UP` to `'true'`. Set up mail and put the
+[sign-in account settings](../../docs/deploy.md#accounts-made-by-an-invite) in the API Secret.
+To skip the second password prompt, install the sign-in add-on on your external Keycloak
+and give it the same `SIGN_IN_ACCOUNTS_CLIENT_SECRET` from a Secret in its namespace.
+The chart does not configure Keycloak or give this secret to the web app.
+
 SCORM courses are off by default. To turn them on, set `config.SCORM_CONTENT_ORIGIN` and
 `config.LMS_WEB_URL` (Helm fills in the web address for the web app only), and add the content
 host name to `ingress.api.hosts`. See [SCORM courses](../../docs/deploy.md#scorm-and-cmi5-courses).
@@ -188,11 +195,11 @@ within 24 hours.
    Run the bucket test from a pod that can reach your storage: an address such as
    `seaweedfs-s3.data.svc.cluster.local` works only inside the cluster.
 5. [Create the first admin](../../docs/deploy.md#create-the-first-admin) in your external
-   Keycloak console. Confirm IT admin access after signing back in with a new code.
+   Keycloak console. Confirm admin access after signing back in with a new code.
 
 ### Remove the bootstrap email
 
-After confirming IT admin access, delete the `BOOTSTRAP_ADMIN_EMAIL` line from
+After confirming admin access, delete the `BOOTSTRAP_ADMIN_EMAIL` line from
 `$HOME/.config/open-lms/api.env`.
 
 Remove the same key from the live Secret. If you use `devSecret` instead, delete it from
@@ -279,7 +286,7 @@ none of the three, the API makes no invite and says the web address is not set.
 use it. The chart does not run Keycloak, so its `config` cannot turn this on. Set it on your own
 Keycloak in one of two ways.
 
-**With our image,** `ghcr.io/profjim-inc/open-lms-keycloak`, add the mail settings to the container.
+**With our image,** `ghcr.io/creatium-ai/open-lms-keycloak`, add the mail settings to the container.
 Take the password from a Secret in Keycloak's own namespace. This example calls it `keycloak-mail`.
 
 ```yaml

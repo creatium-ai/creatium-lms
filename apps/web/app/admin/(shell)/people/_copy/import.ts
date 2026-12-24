@@ -1,10 +1,12 @@
 import {
+  companyLimitMessage,
   IMPORT_LIMITS,
   type ImportCheckResponse,
   type ImportFileProblem,
   type ImportReason,
   type ImportResponse,
 } from '@open-lms/contracts';
+import { CLOSED_MESSAGE } from '../../../_ui/state-copy';
 
 export const IMPORT_CSV = 'Import CSV';
 export const IMPORT_TITLE = 'Import people';
@@ -30,7 +32,7 @@ export const COLUMNS: readonly { name: string; about: string }[] = [
   { name: 'email', about: 'One person on each line.' },
   { name: 'name', about: 'As it should show in the LMS.' },
   { name: 'team', about: 'The name of a team you have. Leave it empty for no team.' },
-  { name: 'role', about: 'Learner, Manager, Creator, Auditor or Admin. Empty means learner.' },
+  { name: 'role', about: 'Learner, Manager, Creator or Admin. Empty means learner.' },
 ];
 export const GET_EXAMPLE = 'Download an example file';
 
@@ -58,6 +60,8 @@ export const COUNT_COPY = {
 
 export const REFUSED_TITLE = "Lines that can't be used";
 export const REFUSED_ABOUT = 'These are left out. Fix them in your file and import it again later.';
+export const REFUSED_FOR_LIMIT =
+  'For people over the limit, try those lines again when there is room. Fix any other errors in the file first.';
 /** Only a file with such a cell needs this said. */
 export const MARKED =
   "In the download, a cell that starts with =, +, - or @ has a ' before it, so that a spreadsheet does not run it as a formula. Take the ' out before you import that line again.";
@@ -73,6 +77,7 @@ export const notShown = (count: number): string => `${number(count)} more in the
 export const EMPTY_LINE = 'No email';
 
 export const REASONS: Readonly<Record<ImportReason, string>> = {
+  people_limit: 'This person would take the organisation over its people limit.',
   extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
   no_email: 'It has no email.',
   invalid_email: 'The email is not a valid address.',
@@ -165,6 +170,7 @@ const FILE_PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
   'file.lines': `It has more than ${number(IMPORT_LIMITS.lines)} people. Split it into smaller files.`,
 };
 const ANSWERS: Readonly<Record<string, string>> = {
+  company_closed: CLOSED_MESSAGE,
   payload_too_large: TOO_BIG,
   conflict:
     'Another change to people is still running, maybe an earlier import of this file. Nobody was added this time. Wait a minute, then check the file again.',
@@ -183,10 +189,17 @@ const known = (texts: Readonly<Record<string, string>>, code: string): string | 
 export function refusalText({
   code,
   problems,
+  limit,
+  refused,
 }: {
   code: string;
   problems: readonly string[];
+  limit?: number;
+  refused?: number;
 }): string {
+  if (code === 'company_people_limit' && limit) {
+    return companyLimitMessage('people', limit, refused);
+  }
   const named = problems.map((problem) => known(FILE_PROBLEMS, problem)).find(Boolean);
   return named ?? known(ANSWERS, code) ?? UNKNOWN;
 }

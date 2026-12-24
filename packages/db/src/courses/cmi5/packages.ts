@@ -1,4 +1,5 @@
 import { max } from 'drizzle-orm';
+import { holdCompanyStorage } from '../../company-storage.js';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
@@ -57,6 +58,7 @@ export async function addCmi5Package(
     if (placed.status !== 'placed') {
       return placed;
     }
+    await holdCompanyStorage(tx, organisationId, added.totalBytes);
     const { itemId } = placed;
     const version = await nextVersion(tx, added.courseId, itemId);
     const [row] = await tx

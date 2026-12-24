@@ -1,0 +1,4 @@
+build:
+  docker:
+    # Heroku uses the Dockerfile's directory as its build context. Keep the link at the root.
+    web: Dockerfile.heroku

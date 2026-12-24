@@ -1,3 +1,5 @@
+import { CompanyLimitError } from '../company-limits.js';
+
 /** Raised by the sample data itself, with a message written here that is safe to print. */
 export class SampleDataError extends Error {}
 
@@ -33,7 +35,7 @@ function coded(err: unknown): Coded | undefined {
  * by its message, which can quote the statement, a value in it or the address it connected to.
  */
 export function reasonOf(err: unknown): string {
-  if (err instanceof SampleDataError) {
+  if (err instanceof SampleDataError || err instanceof CompanyLimitError) {
     return err.message;
   }
   const found = coded(err);

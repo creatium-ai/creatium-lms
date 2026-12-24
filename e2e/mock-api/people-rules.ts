@@ -1,6 +1,8 @@
 // The people API's rules, in the order the real one checks them (packages/db/src/people and
 // apps/api/src/people/policy.ts). Typed against the contracts, so a changed shape fails type-check.
 import type {
+  ADMIN_ROLES as ContractAdminRoles,
+  ANY_ADMIN as ContractAnyAdmin,
   PEOPLE_LIMITS as ContractLimits,
   PERMISSIONS as ContractPermissions,
   ROLES as ContractRoles,
@@ -40,14 +42,16 @@ export const LIMITS = {
 
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   it_admin: PERMISSIONS,
-  admin: PERMISSIONS.filter((permission) => permission !== 'platform.manage'),
+  admin: PERMISSIONS,
   author: ['courses.manage'],
   manager: ['people.read', 'progress.read'],
   auditor: ['people.read', 'progress.read', 'audit.read'],
 };
 /** The source of a role an admin gave by hand: the only kind these routes ever remove. */
 export const BY_HAND = 'manual';
-const PROTECTED_ROLE: Role = 'it_admin';
+/** One active person keeps one of these. */
+const ADMIN_ROLES = ['it_admin', 'admin'] as const satisfies typeof ContractAdminRoles;
+const isAdminRole = (name: string): boolean => (ADMIN_ROLES as readonly string[]).includes(name);
 const MANAGES_ROLES: Permission = 'roles.manage';
 
 const isRole = (name: string): name is Role => (ROLES as readonly string[]).includes(name);
@@ -121,10 +125,15 @@ const isAfter = (person: Person, after: Position | undefined): boolean =>
 
 /** In the role filter: the people nobody gave a role (see `NO_ROLE` in the contracts). */
 export const NO_ROLE = 'none';
+/** In the same filter: whoever holds either of the admin roles. */
+export const ANY_ADMIN = 'any_admin' satisfies typeof ContractAnyAdmin;
 
 function holdsAsked(person: Person, role: string | undefined): boolean {
   if (role === NO_ROLE) {
     return person.roles.length === 0;
+  }
+  if (role === ANY_ADMIN) {
+    return roleNames(person).some(isAdminRole);
   }
   return role === undefined || roleNames(person).includes(role);
 }
@@ -184,13 +193,13 @@ export function change(scene: Scene, targetId: string, step: Step): Outcome {
 }
 
 // Active means signed in and not deactivated, as the first-admin setup counts it.
-function isLastActiveHolder(people: readonly Person[], target: Person, role: string): boolean {
+function isLastActiveAdmin(people: readonly Person[], target: Person): boolean {
   const active = (person: Person): boolean => person.hasSignedIn && person.status !== 'deactivated';
-  if (!active(target) || !roleNames(target).includes(role)) {
+  if (!active(target) || !roleNames(target).some(isAdminRole)) {
     return false;
   }
   return !people.some(
-    (person) => person.id !== target.id && active(person) && roleNames(person).includes(role),
+    (person) => person.id !== target.id && active(person) && roleNames(person).some(isAdminRole),
   );
 }
 
@@ -271,7 +280,7 @@ export function deactivatePerson(scene: Scene, id: string): Outcome {
     if (target.status === 'deactivated') {
       return undefined;
     }
-    if (isLastActiveHolder(people, target, PROTECTED_ROLE)) {
+    if (isLastActiveAdmin(people, target)) {
       return 'last_holder';
     }
     // The invite ends with the account, so reactivating brings no old link back.
@@ -323,8 +332,8 @@ function losingIt(scene: Scene, me: Person, target: Person, role: Role): Refusal
   if (target.id === me.id && !permissionsOf(left).includes(MANAGES_ROLES)) {
     return 'own_admin_role';
   }
-  const last = role === PROTECTED_ROLE && isLastActiveHolder(scene.people, target, role);
-  return last ? 'last_holder' : undefined;
+  const losesThemAll = isAdminRole(role) && !left.some(isAdminRole);
+  return losesThemAll && isLastActiveAdmin(scene.people, target) ? 'last_holder' : undefined;
 }
 
 export function removeRole(scene: Scene, id: string, role: Role): Outcome {

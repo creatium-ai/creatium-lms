@@ -102,11 +102,11 @@ export async function endSession(settings: SignInSettings, refreshToken: string)
 }
 
 /** Keycloak's own sign-out page, for when this server could not end the session itself. */
-export function signOutUrl(settings: SignInSettings): string {
+export function signOutUrl(settings: SignInSettings, returnTo: string): string {
   const url = new URL(`${settings.issuer}${ENDPOINTS}/logout`);
   url.search = new URLSearchParams({
     client_id: CLIENT_ID,
-    post_logout_redirect_uri: `${settings.webUrl}/`,
+    post_logout_redirect_uri: settings.webUrl + returnTo,
   }).toString();
   return url.href;
 }

@@ -1,6 +1,6 @@
 import { PERMISSIONS, ROLE_PERMISSIONS, ROLES } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { MATRIX, MATRIX_ROLES } from '../matrix';
+import { MATRIX } from '../matrix';
 import { learnerCount, learnerText } from '../screen';
 
 describe('who can do what', () => {
@@ -38,10 +38,6 @@ describe('who can do what', () => {
       manager: 'read',
       auditor: 'read',
     });
-  });
-
-  it('has a column for every role, from the one that adds least, with the auditor last', () => {
-    expect(MATRIX_ROLES).toEqual(['manager', 'author', 'admin', 'it_admin', 'auditor']);
   });
 });
 

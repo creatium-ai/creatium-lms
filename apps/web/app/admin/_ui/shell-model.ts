@@ -13,7 +13,7 @@ export interface ShellData {
 export interface ShellPerson {
   name: string;
   email: string;
-  /** Role names as shown to people, such as "IT admin". */
+  /** Role names as shown to people, such as "Admin". */
   roles: readonly string[];
 }
 

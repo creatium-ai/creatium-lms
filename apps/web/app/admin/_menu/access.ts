@@ -16,7 +16,7 @@ export interface Access {
 }
 
 export const ROLE_LABELS: Readonly<Record<Role, string>> = {
-  it_admin: 'IT admin',
+  it_admin: 'Admin',
   admin: 'Admin',
   author: 'Creator',
   manager: 'Manager',

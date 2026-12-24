@@ -24,6 +24,17 @@ function world(...answers: Parameters<typeof fakeHttp>) {
 }
 
 describe('ensureFor', () => {
+  it('keeps ordinary invite password choices separate from a recent account creation', async () => {
+    const w = world(
+      ok([]),
+      { ...ok(undefined, 201), location: `${ADMIN}/users/${ADA.id}` },
+      ...noPassword,
+      ok(undefined, 204),
+    );
+    await w.accounts.ensureFor(PERSON);
+    expect(await w.accounts.firstPassword.choose(PERSON, PASSWORD)).toEqual({ ok: true });
+  });
+
   it('makes the account when the server knows no such address', async () => {
     const w = world(ok([]), ok(undefined, 201));
 

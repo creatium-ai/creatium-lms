@@ -1,6 +1,6 @@
 # AI provider
 
-AI features use the organization's own account at a provider. An IT admin picks the provider and
+AI features use the organization's own account at a provider. An admin picks the provider and
 saves its key in **Settings > AI provider**. No AI feature uses this yet: it is the base for them.
 
 | Provider     | Where requests go                                                      |
@@ -51,7 +51,7 @@ keys, and each one has to be entered again. It is not the LTI key: see
 The suggested Anthropic model needs 30-day data retention at Anthropic. An account with zero data
 retention can enter `claude-opus-5-5` instead.
 
-Only an IT admin (`platform.manage`) sees this section. A saved key is never shown again, only its
+Only an admin (`platform.manage`) sees this section. A saved key is never shown again, only its
 last four characters. Saving, choosing and removing are in the audit log, without the key.
 Removing a key does not delete it at the provider, so delete it there too. When the provider in use
 is removed, no other one takes its place until someone chooses it.

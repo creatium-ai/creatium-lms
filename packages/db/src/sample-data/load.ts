@@ -1,4 +1,5 @@
 import { count, eq } from 'drizzle-orm';
+import { checkPeopleAdded } from '../people/capacity.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import {
@@ -78,6 +79,9 @@ export async function loadSampleData(db: Database, options: SampleOptions): Prom
     const counts: Record<string, number> = {};
     for (const part of SECTIONS) {
       counts[part.name] = await write(tx, part, options);
+      if (part.table === schema.users) {
+        await checkPeopleAdded(tx, SAMPLE_ORGANISATION_ID);
+      }
     }
     return { loaded: true, counts };
   });

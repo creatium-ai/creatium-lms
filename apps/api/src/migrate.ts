@@ -1,10 +1,19 @@
-import { createDb, ensureSchemas, runMigrations, type Db } from '@open-lms/db';
-import { extraSchemas } from './config.js';
+import {
+  createDb,
+  ensureSchemas,
+  runMigrations,
+  runMigrationsInPublic,
+  type Db,
+} from '@open-lms/db';
+import { extraSchemas, onlyPublicSchema } from './config.js';
 import { reasonOf } from './errors.js';
 import { logger } from './logger.js';
 
 /** Creates configured schemas and applies pending migrations for the Helm Job and API startup. */
 export async function migrate(db: Db): Promise<void> {
+  if (onlyPublicSchema()) {
+    return runMigrationsInPublic(db);
+  }
   await ensureSchemas(db, extraSchemas());
   await runMigrations(db);
 }

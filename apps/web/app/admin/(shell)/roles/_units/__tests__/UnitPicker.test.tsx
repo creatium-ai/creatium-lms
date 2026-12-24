@@ -21,7 +21,7 @@ it('reaches a unit whose exact name sorts after more than 20 other matches', asy
     kind: 'found',
     ...pageOf(units, after),
   }));
-  renderInTheme(<UnitPicker state={{ role: 'it_admin', after: null, unit: null }} chosen={null} />);
+  renderInTheme(<UnitPicker state={{ role: 'admin', after: null, unit: null }} chosen={null} />);
   const picker = { button: /^Choose a unit/, search: 'Choose a unit', find: findUnitsAction };
   await pickFromLaterPage(picker, 'Sales');
   expect(router.push).toHaveBeenCalledWith(`/admin/roles?unit=${units.at(-1)?.id}`, {

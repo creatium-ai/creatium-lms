@@ -1,3 +1,4 @@
+import { openOrganisation } from '../../company-access.js';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -64,7 +65,9 @@ export async function findCmi5AttemptId(
     .select({ attemptId: cmi5Registrations.attemptId })
     .from(cmi5Launches)
     .innerJoin(cmi5Registrations, eq(cmi5Registrations.id, cmi5Launches.registrationId))
-    .where(eq(cmi5Launches.grantId, grantId));
+    .where(
+      and(eq(cmi5Launches.grantId, grantId), openOrganisation(cmi5Registrations.organisationId)),
+    );
   return launch?.attemptId;
 }
 
@@ -96,7 +99,9 @@ export async function findCmi5Session(
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(courseItems, itemOfAttempt)
     .innerJoin(users, eq(users.id, enrolments.userId))
-    .where(eq(cmi5Launches.grantId, grantId));
+    .where(
+      and(eq(cmi5Launches.grantId, grantId), openOrganisation(cmi5Registrations.organisationId)),
+    );
   if (!row) {
     return undefined;
   }
@@ -191,7 +196,7 @@ export async function findCmi5File(
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(courseItems, itemOfAttempt)
-    .innerJoin(users, eq(users.id, enrolments.userId))
+    .innerJoin(users, and(eq(users.id, enrolments.userId), openOrganisation(users.organisationId)))
     .where(
       and(
         eq(cmi5Launches.tokenHash, tokenHash),

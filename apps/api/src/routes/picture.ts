@@ -1,4 +1,6 @@
-import { PICTURE_MAX_BYTES, type PictureBody, type PictureType } from '@open-lms/contracts';
+import { PICTURE_MAX_BYTES, PictureBody, type PictureType } from '@open-lms/contracts';
+import { checkCompanyStorage, type BrandPictureKind, type Database } from '@open-lms/db';
+import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -27,4 +29,14 @@ export function pictureOf({ contentType, data }: PictureBody) {
     throw refused('The file is not a picture of that type');
   }
   return { contentType, bytes };
+}
+
+/** The JSON envelope includes base64 padding. The write checks the decoded size. */
+export function pictureUpload(db: () => Database, kind: BrandPictureKind | 'coach') {
+  return {
+    body: PictureBody,
+    errors: ['company_storage_limit'] as const,
+    beforeBody: ({ organisationId }: Principal) =>
+      checkCompanyStorage(db(), organisationId, 1, kind),
+  };
 }

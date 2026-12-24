@@ -96,8 +96,8 @@ test('an IT admin adds AI provider keys and chooses one', async ({
     });
   });
 
-  await test.step('an admin, who does not set up the platform, is told so', async () => {
-    await signInAs('admin');
+  await test.step('a creator, who does not set up the platform, is told so', async () => {
+    await signInAs('author');
     await open(page);
     await expect(
       main(page).getByRole('heading', { name: 'You do not have access to this page' }),

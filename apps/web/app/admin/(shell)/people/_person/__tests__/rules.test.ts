@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { Role } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { personWith } from '../../../../../../test/me';
+import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import {
   abilitiesFor,
@@ -17,6 +17,7 @@ import {
 } from '../rules';
 
 const viewer = (...roles: Role[]): Viewer => personWith(...roles);
+const LESSER: Viewer = lesserAdmin();
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 const someone = (...roles: Role[]) =>
   aPerson({ id: OTHER_ID, roles: roles.map((role) => held(role)) });
@@ -38,9 +39,8 @@ describe('why the API said no (403), in the order the API checks', () => {
   });
 
   it('is "above you" for any change to a person who may do more', () => {
-    const admin = viewer('admin');
-    const actions = [DEACTIVATE, edit({ displayName: 'x' }), give('author'), remove('it_admin')];
-    expect(actions.map((action) => whyForbidden(action, admin, someone('it_admin')))).toEqual([
+    const actions = [DEACTIVATE, edit({ displayName: 'x' }), give('author'), remove('admin')];
+    expect(actions.map((action) => whyForbidden(action, LESSER, someone('admin')))).toEqual([
       'above_you',
       'above_you',
       'above_you',
@@ -56,7 +56,7 @@ describe('why the API said no (403), in the order the API checks', () => {
   });
 
   it('is "role above you" when the role allows more than the viewer may do', () => {
-    expect(whyForbidden(give('it_admin'), viewer('admin'), someone())).toBe('role_above_you');
+    expect(whyForbidden(give('admin'), LESSER, someone())).toBe('role_above_you');
   });
 
   it('is "your own last role" when the viewer removes a role from themself', () => {
@@ -130,7 +130,7 @@ describe('what the viewer can do with a person, before any click', () => {
   });
 
   it('locks a person who may do more than the viewer', () => {
-    expect(abilitiesFor(viewer('admin'), someone('it_admin'))).toEqual({
+    expect(abilitiesFor(LESSER, someone('admin'))).toEqual({
       canEdit: false,
       canSetStatus: false,
       canManageRoles: false,
@@ -165,7 +165,7 @@ describe('whether one role can be switched', () => {
   });
 
   it('cannot, for a role that allows more than the viewer may do', () => {
-    expect(roleBlocked(viewer('admin'), someone(), 'it_admin')).toBe('role_above_you');
+    expect(roleBlocked(LESSER, someone(), 'admin')).toBe('role_above_you');
   });
 
   it('cannot, for a role held only through another source', () => {
@@ -191,14 +191,12 @@ describe('whether one role can be switched', () => {
 
 // Who looks, at whose page, which switch, and why it is off (null: it can be used).
 const SWITCHES: [Role, 'own' | 'another', Role, RoleBlock | null][] = [
-  ['admin', 'own', 'it_admin', 'role_above_you'],
   ['admin', 'own', 'admin', 'own_last_manager'],
   ['admin', 'own', 'author', null],
   ['admin', 'own', 'manager', null],
   ['it_admin', 'own', 'it_admin', 'own_last_manager'],
   ['it_admin', 'own', 'admin', null],
   ['it_admin', 'own', 'author', null],
-  ['admin', 'another', 'it_admin', 'role_above_you'],
   ['admin', 'another', 'admin', null],
   ['admin', 'another', 'author', null],
   ['it_admin', 'another', 'it_admin', null],
@@ -309,8 +307,8 @@ describe('the invite of a person who has yet to sign in', () => {
   });
 
   it('is not offered for a person who may do more than the viewer: the API would refuse', () => {
-    expect(canChangeInvite(viewer('admin'), waiting('it_admin'))).toBe(false);
-    expect(canChangeInvite(viewer('it_admin'), waiting('it_admin'))).toBe(true);
+    expect(canChangeInvite(LESSER, waiting('admin'))).toBe(false);
+    expect(canChangeInvite(viewer('admin'), waiting('admin'))).toBe(true);
   });
 
   it('is not offered to a viewer who may only read people', () => {

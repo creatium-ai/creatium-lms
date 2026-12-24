@@ -18,6 +18,16 @@ describe('the Compose install of the web app', () => {
     expect(web?.environment?.[name]).toBeTruthy();
   });
 
+  it.each(['api', 'web'])('passes the company address setting to %s, off by default', (name) => {
+    expect(compose.services[name]?.environment?.COMPANY_ADDRESSES).toBe(
+      '${COMPANY_ADDRESSES:-false}',
+    );
+  });
+
+  it.each(['api', 'web'])('keeps company sign-up opt-in on %s', (name) => {
+    expect(compose.services[name]?.environment?.COMPANY_SIGN_UP).toBe('${COMPANY_SIGN_UP:-false}');
+  });
+
   it('points the web app at the API service, on the port the API listens on', () => {
     const address = new URL(web?.environment?.API_BASE_URL ?? 'http://missing');
     const api = compose.services[address.hostname];

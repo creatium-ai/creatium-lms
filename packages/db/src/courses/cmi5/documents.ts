@@ -1,9 +1,10 @@
 import { and, asc, count, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { holdDocumentStorage } from '../../company-storage.js';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 
-const { users, xapiDocuments } = schema;
+const { xapiDocuments } = schema;
 
 /** Whose documents: a registration's (State API), or with null the person's (Agent Profile). */
 export interface XapiDocumentOwner {
@@ -67,7 +68,11 @@ export async function listXapiDocumentIds(
  * them, and each holds only its own attempt.
  */
 export async function holdXapiProfile(tx: Transaction, userId: string): Promise<void> {
-  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('no key update');
+  // A profile lock independent of the person row avoids taking the person and company
+  // locks in opposite orders during a simultaneous account change.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended('xapi.profile:' || ${userId}::uuid::text, 0))`,
+  );
 }
 
 async function hasRoom(
@@ -100,6 +105,7 @@ export async function saveXapiDocument(
   if (!(await hasRoom(tx, owner, documentId, maxBytes - document.content.byteLength))) {
     return 'full';
   }
+  await holdDocumentStorage(tx, { ...owner, documentId }, document.content.byteLength);
   const { content, contentType, etag } = document;
   const values = { content, contentType, etag, updatedAt: sql`now()` };
   const updated = await tx

@@ -6,7 +6,7 @@ import { captureLogs } from '@open-lms/logger/testing';
 import { eq } from 'drizzle-orm';
 import { type Express } from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   AUDIENCE,
   ISSUER,
@@ -173,6 +173,8 @@ describe('tools/call', () => {
   it('answers a database failure as internal, and logs why without the SQL', async () => {
     const broken = await openTestDb();
     await broken.close();
+    // Let authentication read the company. The failure belongs to the tool's profile query.
+    vi.spyOn(broken.db, 'select').mockImplementationOnce(t.db.select.bind(t.db));
     const caller = { ...PERSON, id: ae.userId, organisationId: orgA };
     const { app, lines } = appWithLogs({
       db: broken.db as Database,

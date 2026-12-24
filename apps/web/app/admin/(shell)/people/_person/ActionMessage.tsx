@@ -51,12 +51,16 @@ function Reload({ hard, onReload }: { hard: boolean; onReload: () => void }): JS
   );
 }
 
+const failed = (id: string | null) => alert(id ? `${FAILED} Reference: ${id}` : FAILED);
+
 function messageOf({ action, result }: Outcome, clear: () => void): JSX.Element | null {
   switch (result.kind) {
     case 'done': {
       const said = doneCopy(action, result.person, result.signInCode);
       return isLeftToDo(result.signInCode) ? alert(said) : status(said);
     }
+    case 'company_limit':
+      return alert(result.message);
     case 'refused':
       return ON_THE_FIELD.includes(result.reason) ? null : alert(REASON_COPY[result.reason]);
     case 'unreachable':
@@ -64,7 +68,7 @@ function messageOf({ action, result }: Outcome, clear: () => void): JSX.Element 
     case 'not_sent':
       return alert(NOT_SENT, <Reload hard onReload={clear} />);
     case 'failed':
-      return alert(result.requestId ? `${FAILED} Reference: ${result.requestId}` : FAILED);
+      return failed(result.requestId);
     case 'signed_out':
       return status(SIGNED_OUT);
     default:

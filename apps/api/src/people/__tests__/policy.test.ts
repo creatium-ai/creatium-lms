@@ -26,25 +26,16 @@ describe('who may change whom', () => {
     ['an admin', ['admin'], 'an admin', ['admin'], true],
     ['an admin', ['admin'], 'an author and manager', ['author', 'manager'], true],
     ['an admin', ['admin'], 'someone with no role', [], true],
-    ['an admin', ['admin'], 'an IT admin', ['it_admin'], false],
-    ['an admin', ['admin'], 'an IT admin who is also an author', ['author', 'it_admin'], false],
+    ['an admin', ['admin'], 'an IT admin', ['it_admin'], true],
+    ['a manager', ['manager'], 'an admin', ['admin'], false],
   ])('%s may change %3$s: %5$s', (_a, actor, _t, target, allowed) => {
     expect(people.mayManage(actor, target)).toBe(allowed);
   });
 });
 
 describe('who may give or take away a role', () => {
-  it('lets an IT admin assign every role', () => {
-    expect(ROLES.filter((role) => roles.mayAssign(['it_admin'], role))).toEqual([...ROLES]);
-  });
-
-  it('lets an admin assign every role except IT admin', () => {
-    expect(ROLES.filter((role) => roles.mayAssign(['admin'], role))).toEqual([
-      'admin',
-      'author',
-      'manager',
-      'auditor',
-    ]);
+  it.each(['it_admin', 'admin'])('lets %s assign every role', (held) => {
+    expect(ROLES.filter((role) => roles.mayAssign([held], role))).toEqual([...ROLES]);
   });
 
   it('lets nobody without a role assign admin', () => {
@@ -63,7 +54,11 @@ describe('the roles that manage roles', () => {
     expect(roles.canManageRoles(held)).toBe(manages);
   });
 
-  it('protects the IT admin role', () => {
+  it('keeps the IT admin role out of a file', () => {
     expect(roles.protectedRole).toBe('it_admin');
+  });
+
+  it('keeps one active admin, whichever of the two roles they hold', () => {
+    expect(roles.keptRoles).toEqual(['it_admin', 'admin']);
   });
 });

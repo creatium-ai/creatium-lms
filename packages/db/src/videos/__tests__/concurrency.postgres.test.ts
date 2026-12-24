@@ -4,7 +4,11 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
+import { newPackage } from '../../__tests__/scorm-seeds.js';
+import { MiB } from '../../__tests__/video-seeds.js';
 import { type AuditActor } from '../../audit.js';
+import { addScormPackage } from '../../courses/scorm/packages.js';
+import { companyStorageBytes } from '../../company-storage.js';
 import { deleteCourse } from '../../courses/delete.js';
 import * as schema from '../../schema.js';
 import { attachVideo } from '../attach.js';
@@ -79,6 +83,46 @@ describe.skipIf(!url)('videos at the same moment, on real Postgres', { timeout: 
     const courseId = await emptyCourse();
     const results = await Promise.all(Array.from({ length: AT_ONCE }, () => start(courseId)));
     expect(results.filter(({ status }) => status === 'started')).toHaveLength(3);
+  });
+
+  it('serialises a video reservation and a package for different courses in the same company', async () => {
+    vi.stubEnv('COMPANY_MAX_STORAGE_MB', '1');
+    try {
+      const [first, second] = await db
+        .insert(organisations)
+        .values([{ name: 'Cedar' }, { name: 'Pine' }])
+        .returning();
+      const [film, lesson, other] = await db
+        .insert(courses)
+        .values([
+          { organisationId: first.id, title: 'Film' },
+          { organisationId: first.id, title: 'Lesson' },
+          { organisationId: second.id, title: 'Guide' },
+        ])
+        .returning();
+      const by = { id: null, organisationId: first.id, requestId: null };
+      const upload = { courseId: film.id, fileName: 'lesson.mp4', byteSize: MiB };
+      const race = await Promise.allSettled([
+        startVideoUpload(db, by, upload, { ...LIMITS, maxBytes: MiB }),
+        addScormPackage(db, by, newPackage(lesson.id, { totalBytes: MiB })),
+        addScormPackage(
+          db,
+          { ...by, organisationId: second.id },
+          newPackage(other.id, { totalBytes: MiB }),
+        ),
+      ]);
+      expect(race[2]).toMatchObject({ status: 'fulfilled', value: { status: 'added' } });
+      expect(race.filter((one) => one.status === 'rejected')).toMatchObject([
+        { reason: { kind: 'storage' } },
+      ]);
+      const [record] = await db
+        .select({ used: companyStorageBytes })
+        .from(organisations)
+        .where(eq(organisations.id, first.id));
+      expect(record.used).toBe(MiB);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('attaches a file or deletes its course, and neither waits for the other forever', async () => {

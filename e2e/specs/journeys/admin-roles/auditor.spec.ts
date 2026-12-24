@@ -76,7 +76,7 @@ test.describe('an auditor', () => {
   });
 });
 
-test('the roles page says what an auditor may do, and an admin gives the role', async ({
+test('the roles page says what an auditor may do, and offers the role to nobody new', async ({
   page,
   signInAs,
   isMobile,
@@ -91,11 +91,6 @@ test('the roles page says what an auditor may do, and an admin gives the role', 
     const heads = main.getByRole('table', { name: 'Who can do what' }).getByRole('columnheader');
     await expect(heads.last()).toContainText('Auditor');
   }
-  await main.getByRole('button', { name: /^Give the Auditor role/ }).click();
-  await page.getByRole('combobox', { name: 'Find a person' }).fill('mbeki');
-  await page.getByRole('option', { name: /Grace Mbeki/ }).click();
-  const dialog = page.getByRole('alertdialog');
-  await expect(dialog).toContainText('Can see people, see progress and read the audit log.');
-  await dialog.getByRole('button', { name: 'Give role' }).click();
-  await expect(main.getByText('Grace Mbeki now has the Auditor role.')).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Remove the Auditor role/ })).toHaveCount(1);
+  await expect(main.getByRole('button', { name: /^Give the Auditor role/ })).toHaveCount(0);
 });

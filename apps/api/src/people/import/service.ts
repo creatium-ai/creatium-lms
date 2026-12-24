@@ -1,5 +1,6 @@
 import {
   IMPORT_LIMITS,
+  NO_LONGER_GIVEN,
   type ImportCheckResponse,
   type ImportOutcome,
   type ImportResponse,
@@ -7,7 +8,9 @@ import {
   type Role,
 } from '@open-lms/contracts';
 import {
+  CompanyLimitError,
   importPeople,
+  peopleCapacity,
   listUnitNames,
   takenEmails,
   type AddedPerson,
@@ -28,11 +31,12 @@ import { teamFinder } from './teams.js';
 
 const RULES = { people: peoplePolicy('people.manage'), roles: peoplePolicy('roles.manage') };
 
-// As when a role is given by hand, and never the IT admin role: a file is too easy to get wrong.
+// As when a role is given on a page, and never the role of the first person: a file gives `admin`.
 const mayGive =
   ({ roles }: Principal) =>
   (role: Role): boolean =>
     role !== RULES.roles.protectedRole &&
+    role !== NO_LONGER_GIVEN &&
     RULES.roles.mayAct(roles) &&
     RULES.roles.mayAssign(roles, role);
 
@@ -66,6 +70,20 @@ const toRow = ({ line, outcome, reason }: Judged): ImportRow => ({
   ...(reason ? { reason } : {}),
 });
 
+async function capacityRefusals(db: Database, organisationId: string, judged: Judged[]) {
+  const room = await peopleCapacity(db, organisationId);
+  if (!room) {
+    return undefined;
+  }
+  const excess = judged.filter(({ outcome }) => outcome === 'new').slice(room.remaining);
+  for (const row of excess) {
+    row.outcome = 'refused';
+    row.reason = 'people_limit';
+    delete row.person;
+  }
+  return excess.length ? { peopleLimit: room.limit, overLimit: excess.length } : undefined;
+}
+
 /** What an import of this file would do. */
 export async function checkImport(
   db: Database,
@@ -74,11 +92,13 @@ export async function checkImport(
 ): Promise<ImportCheckResponse> {
   const file = readFile(await readUpload(raw));
   const judged = await judgeLines(db, principal, file.lines);
+  const capacity = await capacityRefusals(db, principal.organisationId, judged);
   const refused = judged.filter(({ outcome }) => outcome === 'refused');
   const others = judged.filter(({ outcome }) => outcome !== 'refused');
   const room = Math.max(0, IMPORT_LIMITS.rowsShown - refused.length);
   const shown = [...refused, ...others.slice(0, room)];
   return {
+    ...capacity,
     counts: {
       new: howMany(judged, 'new'),
       existing: howMany(judged, 'existing'),
@@ -117,17 +137,26 @@ async function importLines(
   const judged = await judgeLines(db, principal, lines);
   const skipped = howMany(judged, 'refused');
   if (skipped > 0 && !skipRefused) {
+    const capacity = await capacityRefusals(db, principal.organisationId, judged);
+    if (capacity) {
+      throw new CompanyLimitError('people', capacity.peopleLimit, capacity.overLimit);
+    }
     throw conflict('Some lines cannot be imported, so nothing was. Check the file again.')();
   }
   const people = judged.flatMap(({ person }) => person ?? []);
   const known = howMany(judged, 'existing');
-  const outcome = await importPeople(db, actor, RULES, { people, existing: known });
+  const outcome = await importPeople(db, actor, RULES, { people, existing: known, skipRefused });
   if (!outcome.ok) {
     return outcome.refused;
   }
-  const { added } = outcome;
+  const { added, peopleLimit, overLimit = 0 } = outcome;
   // Someone added since the lines were read is here already.
-  return { added, existing: known + people.length - added.length, skipped };
+  return {
+    added,
+    existing: known + people.length - added.length - overLimit,
+    skipped: skipped + overLimit,
+    ...(overLimit > 0 && { peopleLimit, overLimit }),
+  };
 }
 
 // How often the lines are read again because a team they name was deleted in between.

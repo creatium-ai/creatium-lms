@@ -7,6 +7,7 @@ import { answerAiProvider, isAiProviderPath } from './ai-provider.ts';
 import { answerAudit, isAuditPath } from './audit.ts';
 import { answerAiCoach, isAiCoachPath } from './ai-coach.ts';
 import { answerBrand, isBrandPath } from './brand.ts';
+import { answerSignUp, isSignUpPath } from './company-sign-up.ts';
 import { allowed, SIGN_IN_PATH } from './connections.ts';
 import { answerConnectorApps, isConnectorAppsPath } from './connector-apps.ts';
 import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
@@ -135,6 +136,8 @@ function answer(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const area = AREAS.find(({ holds }) => holds(url.pathname));
   if (fixed) {
     void fixed(req, res, url);
+  } else if (isSignUpPath(url.pathname)) {
+    void answerSignUp(req, url).then(({ status, body }) => send(res, status, body));
   } else if (isInviteLinkPath(url.pathname)) {
     void answerInviteLink(req, url.pathname).then(({ status, body }) => send(res, status, body));
   } else if (area) {

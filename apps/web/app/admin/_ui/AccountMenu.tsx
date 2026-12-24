@@ -13,7 +13,7 @@ import {
 import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import { useRef, type JSX } from 'react';
-import { LEARNER_HOME } from './brand';
+import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import type { ShellPerson } from './shell-model';
 
 const AVATAR = 36;

@@ -1,6 +1,6 @@
 import type { VideoUpload } from '@open-lms/contracts';
 import type { Course } from '../../../../_api/course-shape';
-import type { Answer, UploadApi } from './api';
+import type { Answer, UploadApi, UploadProblem } from './api';
 import { whatBecameOf, type RunEnd } from './ending';
 import { createPatience, reasonOf, type Waiting } from './passing';
 
@@ -82,18 +82,19 @@ function meter({ upload, onProgress }: RunOptions) {
 }
 type Meter = ReturnType<typeof meter>;
 
-/** Sends one part until it is there. Returns the code that says it never will be. */
-async function sendPart(options: RunOptions, part: number, count: Meter): Promise<string | null> {
+/** Sends one part until it is there. Returns the reason it never will be. */
+async function sendPart(
+  options: RunOptions,
+  part: number,
+  count: Meter,
+): Promise<UploadProblem | null> {
   const { upload, file, api, wait, signal } = options;
   const start = (part - 1) * upload.partSize;
   const bytes = file.slice(start, start + partBytes(upload, part));
   const mayPass = createPatience();
   for (let tries = 1; !signal.aborted; tries += 1) {
-    const answer = await api.send(
-      { uploadId: upload.uploadId, partNumber: part, bytes },
-      (sent) => count.moved(part, sent),
-      signal,
-    );
+    const piece = { uploadId: upload.uploadId, partNumber: part, bytes };
+    const answer = await api.send(piece, (sent) => count.moved(part, sent), signal);
     if (signal.aborted) {
       break;
     }
@@ -102,11 +103,11 @@ async function sendPart(options: RunOptions, part: number, count: Meter): Promis
       return null;
     }
     if (!mayPass(answer.code)) {
-      return answer.code;
+      return { code: answer.code, limit: answer.limit };
     }
     count.lost(part, reasonOf(answer.code));
     if (tries % ASK_AFTER === 0 && (await isGone(options))) {
-      return 'not_found';
+      return { code: 'not_found' };
     }
     await wait(waitFor(tries), signal);
   }
@@ -123,16 +124,16 @@ async function sendParts(
   options: RunOptions,
   parts: readonly number[],
   count: Meter,
-): Promise<string | null> {
+): Promise<UploadProblem | null> {
   const stop = new AbortController();
   const signal = AbortSignal.any([options.signal, stop.signal]);
   const queue = [...parts];
-  let refused: string | null = null;
+  let refused: UploadProblem | null = null;
   const worker = async () => {
     for (let part = queue.shift(); part !== undefined && !signal.aborted; part = queue.shift()) {
-      const code = await sendPart({ ...options, signal }, part, count);
-      if (code !== null) {
-        refused ??= code;
+      const problem = await sendPart({ ...options, signal }, part, count);
+      if (problem !== null) {
+        refused ??= problem;
         stop.abort();
       }
     }
@@ -144,18 +145,18 @@ async function sendParts(
 type Next = { end: RunEnd } | { missing: number[] } | { again: Waiting | null };
 type Patience = ReturnType<typeof createPatience>;
 
-const afterRefusal = (code: string, mayPass: Patience): Next =>
-  mayPass(code) ? { again: reasonOf(code) } : { end: { kind: 'stopped', code } };
+const afterRefusal = ({ code, limit }: UploadProblem, mayPass: Patience): Next =>
+  mayPass(code) ? { again: reasonOf(code) } : { end: { kind: 'stopped', code, limit } };
 
 /** What a refused "complete" means, which only the upload itself can tell. */
 async function afterConflict({ api, upload }: RunOptions, mayPass: Patience): Promise<Next> {
   const answer = await api.read(upload.uploadId);
   if (!answer.ok && answer.code === 'not_found') {
     const end = await whatBecameOf(api, upload.uploadId);
-    return end.kind === 'stopped' ? afterRefusal(end.code, mayPass) : { end };
+    return end.kind === 'stopped' ? afterRefusal(end, mayPass) : { end };
   }
   if (!answer.ok) {
-    return afterRefusal(answer.code, mayPass);
+    return afterRefusal(answer, mayPass);
   }
   if (answer.data.state === 'completing') {
     return { again: null };
@@ -172,10 +173,9 @@ async function nextAfter(
   if (answer.ok) {
     return { end: { kind: 'done', course: answer.data } };
   }
-  if (answer.code === 'conflict') {
-    return afterConflict(options, mayPass);
-  }
-  return afterRefusal(answer.code, mayPass);
+  return answer.code === 'conflict'
+    ? afterConflict(options, mayPass)
+    : afterRefusal(answer, mayPass);
 }
 
 /** Has the API check the file. A lost answer is asked for again: that is safe to do. */
@@ -212,8 +212,8 @@ export async function runUpload(options: RunOptions): Promise<RunEnd> {
   for (;;) {
     const refused = await sendParts(options, parts, count);
     // Not found is also what a second browser hears once the first has sent everything.
-    if (refused !== null && refused !== 'not_found') {
-      return { kind: 'stopped', code: refused };
+    if (refused !== null && refused.code !== 'not_found') {
+      return { kind: 'stopped', ...refused };
     }
     const result = options.signal.aborted
       ? ({ kind: 'left' } as const)

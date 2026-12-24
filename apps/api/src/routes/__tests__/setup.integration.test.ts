@@ -68,7 +68,13 @@ describe('organisation setup', () => {
     expect(history.text).not.toContain(first.name);
   });
 
-  it.each(['admin', 'author', 'manager', 'learner'] as const)(
+  it('lets an admin read it', async () => {
+    await as(await seedPrincipal(t, org, 'admin'))
+      .get(PATH)
+      .expect(200);
+  });
+
+  it.each(['author', 'manager', 'auditor', 'learner'] as const)(
     '%s cannot read or save setup',
     async (role) => {
       const caller = as(await seedPrincipal(t, org, ...(role === 'learner' ? [] : [role])));

@@ -1,10 +1,12 @@
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { alias, type PgDatabase, type PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { type Transaction } from './audit.js';
+import { CompanyClosedError, holdOpenCompany, openOrganisation } from './company-access.js';
 import * as schema from './schema.js';
 import { acceptLiveInvite } from './invites/end.js';
 import { grantsMatch, syncGroupRoles } from './sign-in-groups.js';
 
-const { roleAssignments, users } = schema;
+const { organisations, roleAssignments, users } = schema;
 
 /** Any Postgres driver Drizzle supports, so the same code runs on the server and in tests. */
 export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -43,8 +45,9 @@ function unitRolesIn(rows: RoleRow[]): UnitRoleRow[] {
 }
 
 async function signInRows(db: Database, subject: string) {
-  return db
+  const rows = await db
     .select({
+      closedAt: organisations.closedAt,
       id: users.id,
       organisationId: users.organisationId,
       email: users.email,
@@ -55,16 +58,28 @@ async function signInRows(db: Database, subject: string) {
       source: roleAssignments.source,
     })
     .from(users)
+    .innerJoin(organisations, eq(organisations.id, users.organisationId))
     .leftJoin(roleAssignments, eq(roleAssignments.userId, users.id))
     .where(eq(users.externalId, subject))
     .orderBy(asc(roleAssignments.role), asc(roleAssignments.orgUnitId));
+  // No synchronising roles or accepting an invitation for a closed company.
+  if (rows[0]?.closedAt) {
+    throw new CompanyClosedError();
+  }
+  return rows;
 }
 
 function personIn(rows: Awaited<ReturnType<typeof signInRows>>): SignedInPerson | undefined {
   if (rows.length === 0) {
     return undefined;
   }
-  const { role: _role, orgUnitId: _orgUnitId, source: _source, ...person } = rows[0];
+  const {
+    closedAt: _closed,
+    role: _role,
+    orgUnitId: _orgUnitId,
+    source: _source,
+    ...person
+  } = rows[0];
   const wide = rows.flatMap((row) =>
     row.role !== null && row.orgUnitId === null ? [row.role] : [],
   );
@@ -133,7 +148,7 @@ const mayTakeName = and(
  * one person who never signed in and is not deactivated has the email, so an email added twice
  * links nobody.
  */
-async function linkWaitingPerson(db: Database, signIn: FirstSignIn): Promise<string | undefined> {
+async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
   const candidate = alias(users, 'candidate');
   const waiting = and(
     eq(candidate.email, sql`lower(${signIn.email})`),
@@ -166,8 +181,13 @@ async function linkWaitingPerson(db: Database, signIn: FirstSignIn): Promise<str
         sql`(${matchCount}) = 1`,
       ),
     )
-    .returning({ id: users.id });
-  return linked.length === 1 ? linked[0].id : undefined;
+    .returning({ id: users.id, organisationId: users.organisationId });
+  if (linked.length !== 1) {
+    return undefined;
+  }
+  // The link is still inside the transaction. Refusing it rolls back the update too.
+  await holdOpenCompany(db, linked[0].organisationId, 'share');
+  return linked[0].id;
 }
 
 export interface FirstSignInLinked {
@@ -216,5 +236,7 @@ export async function markSignedIn(db: Database, id: string): Promise<void> {
   await db
     .update(users)
     .set({ status: 'active' })
-    .where(and(eq(users.id, id), eq(users.status, 'invited')));
+    .where(
+      and(eq(users.id, id), eq(users.status, 'invited'), openOrganisation(users.organisationId)),
+    );
 }

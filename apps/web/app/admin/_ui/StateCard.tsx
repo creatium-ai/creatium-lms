@@ -1,5 +1,6 @@
 'use client';
 
+import { companyLimitMessage } from '@open-lms/contracts';
 import { CopyButton, InlineCode } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode } from 'react';
 import type { AdminState } from '../_guard/decide';
@@ -66,6 +67,15 @@ export interface StateCardProps extends AuthPaths {
 /** Why the admin area cannot be shown, in plain words, with what to do next. */
 export function StateCard({ state, signInPath, signOutPath }: StateCardProps): JSX.Element {
   const copy = STATE_COPY[state.kind];
+  const body = state.limit ? companyLimitMessage('people', state.limit) : copy.body;
+  if (state.kind === 'company_closed') {
+    return (
+      <StateRoot>
+        <StateTitle>{copy.title}</StateTitle>
+        <StateBody>{body}</StateBody>
+      </StateRoot>
+    );
+  }
   const paths = { signInPath, signOutPath };
   const actions = availableActions(copy.actions, paths);
   const buttons = actions.map((action) => (
@@ -75,7 +85,7 @@ export function StateCard({ state, signInPath, signOutPath }: StateCardProps): J
     <MessageCard
       icon={copy.icon}
       title={copy.title}
-      body={state.kind === 'error' && state.requestId ? ERROR_BODY_WITH_REFERENCE : copy.body}
+      body={state.kind === 'error' && state.requestId ? ERROR_BODY_WITH_REFERENCE : body}
       reference={state.requestId}
       actions={buttons.length > 0 ? buttons : null}
     />

@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody } from '@open-lms/contracts';
 import {
   openWorld,
   seedTree,
@@ -20,7 +19,6 @@ afterAll(async () => {
   await w.close();
 });
 
-const ABOVE = 'You cannot change a person who may do more than you';
 const path = (userId: string) => `/org-units/${tree.sales}/roles/manager/people/${userId}`;
 
 async function managesSales(userId: string): Promise<boolean> {
@@ -44,7 +42,7 @@ const WHO_MAY: [Asks, About, number][] = [
   ['it_admin', 'admin', 200],
   ['it_admin', 'author', 200],
   ['it_admin', 'learner', 200],
-  ['admin', 'it_admin', 403],
+  ['admin', 'it_admin', 200],
   ['admin', 'admin', 200],
   ['admin', 'author', 200],
   ['admin', 'learner', 200],
@@ -78,19 +76,6 @@ describe('who may change the team-manager role of whom', () => {
 
       expect(res.status).toBe(status);
       expect(await managesSales(userId)).toBe(status !== 200);
-    },
-  );
-
-  it.each(['put', 'delete'] as const)(
-    'tells an admin why an IT admin is out of reach, on %s',
-    async (method) => {
-      const admin = await caller('admin');
-      const itAdmin = await person('it_admin');
-      await w.giveOver(tree.org, itAdmin, tree.sales);
-
-      const res = await w.as(admin)[method](path(itAdmin));
-
-      expect(ErrorBody.parse(res.body).error).toMatchObject({ code: 'forbidden', message: ABOVE });
     },
   );
 

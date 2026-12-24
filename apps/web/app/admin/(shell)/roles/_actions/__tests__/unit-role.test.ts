@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { Role } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { signedInAs } from '../../../../../../test/me';
+import { lesserAdmin, signedInAs } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import type { ApiResult } from '../../../../../_api/admin-call';
 import { loadMe } from '../../../../../_api/me';
@@ -89,8 +89,6 @@ describe('changing a role over a unit', () => {
 describe('why the API said no (403) to a change of a role over a unit', () => {
   // Who asked, what the person holds across the organisation, and the reason worked out.
   it.each<[Role, Role[], string]>([
-    ['admin', ['it_admin'], 'above_you'],
-    ['admin', ['it_admin', 'author'], 'above_you'],
     ['admin', ['admin'], 'refused'],
     ['admin', [], 'refused'],
     ['it_admin', ['it_admin'], 'refused'],
@@ -103,6 +101,14 @@ describe('why the API said no (403) to a change of a role over a unit', () => {
 
     expect(await changeUnitRole(UNIT, USER, 'give')).toEqual({ kind });
     expect(await changeUnitRole(UNIT, USER, 'remove')).toEqual({ kind });
+  });
+
+  it('names the one reason it can work out: the person may do more than the asker', async () => {
+    give.mockResolvedValue(FORBIDDEN);
+    fresh([], ['admin', 'author']);
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: lesserAdmin() });
+
+    expect(await changeUnitRole(UNIT, USER, 'give')).toEqual({ kind: 'above_you' });
   });
 
   it('gives no made-up reason when the person cannot be read', async () => {

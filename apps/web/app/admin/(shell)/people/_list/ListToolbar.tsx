@@ -5,13 +5,13 @@ import {
   PEOPLE_LIMITS,
   PEOPLE_ROLE_FILTERS,
   PERSON_STATUSES,
-  ROLES,
+  type Role,
 } from '@open-lms/contracts';
 import { Select, ToggleGroup, type SelectOption, type ToggleGroupOption } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ListSearch } from '../../../_list/ListSearch';
 import { STATUS_COPY } from '../_copy/people';
-import { LEARNER_LABEL, roleGroupLabel, roleLabel } from '../_copy/roles';
+import { LEARNER_LABEL, roleGroupLabel, roleLabel, rolesShown } from '../_copy/roles';
 import { withFilters, type Filters, type ListState } from './list-state';
 import type { Navigate } from './navigation';
 import * as S from './styles';
@@ -22,15 +22,15 @@ const STATUS_OPTIONS: readonly SelectOption[] = [
   { value: ANY, label: 'Any status' },
   ...PERSON_STATUSES.map((status) => ({ value: status, label: STATUS_COPY[status].label })),
 ];
-const ROLE_OPTIONS: readonly SelectOption[] = [
+const roleOptions = (roles: readonly Role[]): SelectOption[] => [
   { value: ANY, label: 'Any role' },
-  ...ROLES.map((role) => ({ value: role, label: roleLabel(role) })),
+  ...roles.map((role) => ({ value: role, label: roleLabel(role) })),
   { value: NO_ROLE, label: LEARNER_LABEL },
 ];
 
-const ROLE_CHOICES: readonly ToggleGroupOption[] = [
+const roleChoices = (roles: readonly Role[]): ToggleGroupOption[] => [
   { value: ANY, label: 'All' },
-  ...ROLES.map((role) => ({ value: role, label: roleGroupLabel(role) })),
+  ...roles.map((role) => ({ value: role, label: roleGroupLabel(role) })),
   { value: NO_ROLE, label: `${LEARNER_LABEL}s` },
 ];
 
@@ -48,6 +48,8 @@ interface RoleFilterProps {
 }
 
 function RoleFilter({ role, onRole }: RoleFilterProps): JSX.Element {
+  // An address can still ask for a role that is no longer given.
+  const roles = rolesShown((shown) => shown === role);
   const field = {
     'aria-label': 'Role',
     value: role ?? ANY,
@@ -56,10 +58,10 @@ function RoleFilter({ role, onRole }: RoleFilterProps): JSX.Element {
   return (
     <>
       <S.RoleChoices>
-        <ToggleGroup {...field} options={ROLE_CHOICES} />
+        <ToggleGroup {...field} options={roleChoices(roles)} />
       </S.RoleChoices>
       <S.RoleSelect>
-        <Select {...field} size="lg" options={ROLE_OPTIONS} active={role !== null} />
+        <Select {...field} size="lg" options={roleOptions(roles)} active={role !== null} />
       </S.RoleSelect>
     </>
   );

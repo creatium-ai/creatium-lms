@@ -109,37 +109,33 @@ test.describe('the admin shell on a desktop', () => {
     const shell = new AdminShellPage(page);
     const tabs = shell.settingsTabs.getByRole('tab');
 
-    await test.step('an IT admin can move between all settings tabs', async () => {
-      await signInAs('it-admin');
-      await shell.openShell();
-      await shell.menuLink('Settings').click();
-      await expect(shell.heading(/added, all read-only$/)).toBeVisible();
-      expect(await tabs.allInnerTexts()).toEqual([
-        'Connectors',
-        'MCP',
-        'Outside tools',
-        'Sign-in',
-        'AI provider',
-        'AI coach',
-        'Audit log',
-      ]);
-      await tabs.filter({ hasText: 'Audit log' }).click();
-      await expect(shell.heading('Every change, newest first')).toBeVisible();
-      await expect(shell.settingsTabs.getByRole('tab', { selected: true })).toHaveText('Audit log');
-      await expect(shell.menuLink('Settings')).toHaveAttribute('aria-current', 'page');
-      await expectNoA11yViolations(page);
-    });
+    for (const persona of ['it-admin', 'admin'] as const) {
+      await test.step(`${persona} can move between all settings tabs`, async () => {
+        await signInAs(persona);
+        await shell.openShell();
+        await shell.menuLink('Settings').click();
+        await expect(shell.heading(/added, all read-only$/)).toBeVisible();
+        expect(await tabs.allInnerTexts()).toEqual([
+          'Connectors',
+          'MCP',
+          'Outside tools',
+          'Sign-in',
+          'AI provider',
+          'AI coach',
+          'Audit log',
+        ]);
+        await tabs.filter({ hasText: 'Audit log' }).click();
+        await expect(shell.heading('Every change, newest first')).toBeVisible();
+        await expect(shell.settingsTabs.getByRole('tab', { selected: true })).toHaveText(
+          'Audit log',
+        );
+        await expect(shell.menuLink('Settings')).toHaveAttribute('aria-current', 'page');
+        await expectNoA11yViolations(page);
+      });
+    }
 
-    await test.step('an admin does not have the ones that set up the platform', async () => {
-      await signInAs('admin');
-      await shell.open('/admin/settings/connectors');
-      await expect(shell.heading(/added, all read-only$/)).toBeVisible();
-      expect(await tabs.allInnerTexts()).toEqual([
-        'Connectors',
-        'Sign-in',
-        'AI coach',
-        'Audit log',
-      ]);
+    await test.step('a creator has none of them', async () => {
+      await signInAs('author');
       await shell.open('/admin/settings/mcp');
       await expect(shell.heading('You do not have access to this page')).toBeVisible();
     });
@@ -166,7 +162,7 @@ test.describe('the admin shell on a desktop', () => {
     await shell.accountButton('Asha Rao').click();
     const menu = page.getByRole('menu');
     await expect(page.getByText('asha.rao@example.org')).toBeVisible();
-    await expect(menu).toContainText('Roles: IT admin, Creator');
+    await expect(menu).toContainText('Roles: Admin, Creator');
     await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
     await expectNoA11yViolations(page);
     await menu.getByRole('menuitem', { name: 'My learning' }).click();

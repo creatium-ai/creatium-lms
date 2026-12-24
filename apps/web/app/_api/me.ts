@@ -41,6 +41,8 @@ export type MeResult =
   | { kind: 'not_registered' }
   | { kind: 'email_not_verified' }
   | { kind: 'deactivated' }
+  | { kind: 'company_closed' }
+  | { kind: 'company_people_limit'; limit: number }
   | { kind: 'forbidden' }
   | { kind: 'unavailable'; reason: 'auth' | 'network' }
   | { kind: 'error'; requestId: string | null }
@@ -76,13 +78,18 @@ const MeBody = z.object({
 });
 
 const FailureBody = z.object({
-  error: z.object({ code: z.string(), requestId: z.string().optional() }),
+  error: z.object({
+    code: z.string(),
+    requestId: z.string().optional(),
+    limit: z.int().positive().optional().catch(undefined),
+  }),
 });
 
 const REFUSALS: Readonly<Record<string, MeResult>> = {
   not_registered: { kind: 'not_registered' },
   email_not_verified: { kind: 'email_not_verified' },
   deactivated: { kind: 'deactivated' },
+  company_closed: { kind: 'company_closed' },
   forbidden: { kind: 'forbidden' },
 };
 
@@ -146,6 +153,13 @@ function resultOf(response: Response, json: unknown): MeResult {
   }
   const parsed = FailureBody.safeParse(json);
   const failure = parsed.success ? parsed.data : null;
+  if (
+    response.status === 409 &&
+    failure?.error.code === 'company_people_limit' &&
+    failure.error.limit
+  ) {
+    return { kind: 'company_people_limit', limit: failure.error.limit };
+  }
   return (
     refusalOf(response.status, failure?.error.code) ?? {
       kind: 'error',

@@ -61,7 +61,7 @@ describe('filtering to learners', () => {
       .getAllByRole('button', HIDDEN)
       .map((option) => option.textContent);
     expect(labels.at(-1)).toBe('Learners');
-    expect(labels).toHaveLength(7);
+    expect(labels).toHaveLength(5);
   });
 
   it('asks for people who hold no role', async () => {

@@ -11,7 +11,7 @@ const NEEDS_CODE = 'Your role needs a one-time code';
 
 /** Opens the learner's home, then the account menu. */
 async function openMenu(page: Page) {
-  await page.goto('/');
+  await page.goto('/learner');
   await page.getByRole('banner').locator('summary').click();
   return page.getByRole('link', { name: 'Admin area' });
 }

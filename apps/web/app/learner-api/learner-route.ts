@@ -16,8 +16,7 @@ const ANSWER_HEADERS = {
   'cross-origin-resource-policy': SAME_ORIGIN,
   'x-content-type-options': 'nosniff',
 };
-const BAD_GATEWAY = 502;
-const GATEWAY_TIMEOUT = 504;
+const SERVER_ERROR = 500;
 const FIRST_FAILURE_STATUS = 400;
 
 function hostOf(origin: string | null): string | null {
@@ -56,13 +55,13 @@ const refuse = (
   paths?: readonly string[],
 ): Response => answer(status, { error: { code, requestId, ...(paths ? { paths } : {}) } });
 
-function statusOf(failure: ApiFailure): number {
-  if (failure.code === 'unreachable') {
-    return GATEWAY_TIMEOUT;
-  }
-  return failure.code !== 'unexpected' && failure.status >= FIRST_FAILURE_STATUS
-    ? failure.status
-    : BAD_GATEWAY;
+/**
+ * A failure of the server's own is always a 500 here, never a 502, 503 or 504: a host may put its
+ * own page in place of those (DigitalOcean does), and the page would lose the code it explains.
+ */
+function statusOf({ code, status }: ApiFailure): number {
+  const isRefusal = status >= FIRST_FAILURE_STATUS && status < SERVER_ERROR;
+  return isRefusal && code !== 'unexpected' && code !== 'unreachable' ? status : SERVER_ERROR;
 }
 
 async function jsonBody(request: Request): Promise<{ value: unknown } | null> {
@@ -114,17 +113,20 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
       if (result.ok) {
         return answer(200, result.data);
       }
-      const { code, requestId, paths } = result.failure;
+      const { code, requestId, paths, limit, refused } = result.failure;
+      if (limit !== undefined) {
+        return answer(statusOf(result.failure), { error: { code, requestId, limit, refused } });
+      }
       return refuse(statusOf(result.failure), code, requestId, options.paths ? paths : undefined);
     } catch (error) {
       logCrash(error);
-      return refuse(500, 'unexpected');
+      return refuse(SERVER_ERROR, 'unexpected');
     }
   };
 }
 
-// The address changes with the picture, so the browser may keep it; no shared cache may.
-const KEEP_A_DAY = 'private, max-age=86400';
+// Even a versioned link has to check again in case the organisation closed.
+const PICTURE_CACHE = 'private, no-store';
 
 /** Declares a learner route that answers a picture's own bytes. */
 export function learnerPicture(read: () => Promise<ApiResult<BrandPicture>>) {
@@ -139,11 +141,11 @@ export function learnerPicture(read: () => Promise<ApiResult<BrandPicture>>) {
       }
       const { contentType, data } = result.data;
       return new Response(Buffer.from(data, 'base64'), {
-        headers: { ...ANSWER_HEADERS, 'cache-control': KEEP_A_DAY, 'content-type': contentType },
+        headers: { ...ANSWER_HEADERS, 'cache-control': PICTURE_CACHE, 'content-type': contentType },
       });
     } catch (error) {
       logCrash(error);
-      return refuse(500, 'unexpected');
+      return refuse(SERVER_ERROR, 'unexpected');
     }
   };
 }

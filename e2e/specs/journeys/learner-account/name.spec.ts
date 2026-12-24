@@ -111,7 +111,7 @@ test.describe('the account menu', () => {
     await expectTouchTarget(menu.action('Cancel'), 'Cancel');
     await menu.action('Cancel').dblclick();
     await expect(menu.nameButton).toBeFocused();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/learner$/);
   });
 
   test('fits every screen with a very long name', async ({ page, signInAs }) => {

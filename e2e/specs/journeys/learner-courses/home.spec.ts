@@ -23,7 +23,7 @@ test.describe('the home of a learner with no skills', () => {
   }) => {
     const token = await signInAs('learner');
     await change(request, token, { action: 'no-skills' });
-    await new LearnerPage(page).open('/');
+    await new LearnerPage(page).open('/learner');
     const cards = cardsOf(page);
     await expect(cards.first()).toContainText('Fire safety basics');
     for (const [width, height] of [
@@ -44,12 +44,12 @@ test.describe('the home of a learner with no skills', () => {
     signInAs,
   }) => {
     await signInAs('package-learner');
-    await new LearnerPage(page).open('/');
+    await new LearnerPage(page).open('/learner');
     const list = page.getByRole('list', { name: 'Your courses' });
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await heightOf(list)).toBeGreaterThanOrEqual(TWO_ROWS_ON_A_PHONE);
     await signInAs('new-learner');
-    await new LearnerPage(page).open('/');
+    await new LearnerPage(page).open('/learner');
     const none = page.getByRole('heading', { name: 'No courses yet' }).locator('../..');
     expect(await heightOf(none)).toBeGreaterThanOrEqual(TWO_ROWS_ON_A_PHONE);
   });
@@ -60,7 +60,7 @@ test.describe('the home of a learner with no skills', () => {
   }) => {
     await page.setViewportSize({ width: 738, height: 769 });
     await signInAs('busy-learner');
-    await new LearnerPage(page).open('/');
+    await new LearnerPage(page).open('/learner');
     const cards = cardsOf(page);
     const next = page.getByRole('button', { name: 'Next', exact: true });
     const place = page.getByRole('status').filter({ hasText: /\d of \d/ });
@@ -86,7 +86,7 @@ test.describe('the home of a learner with no skills', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await change(request, token, { action: 'no-skills' });
-    await learner.open('/');
+    await learner.open('/learner');
     await page.getByRole('link', { name: 'Upskill in Lifting safely' }).click();
     await expect(learner.heading('Lifting safely')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Courses' })).toHaveAttribute(

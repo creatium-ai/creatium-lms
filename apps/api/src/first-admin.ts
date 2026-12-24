@@ -1,23 +1,28 @@
 import { z } from 'zod';
-import { type Role } from '@open-lms/contracts';
-import { bootstrapFirstAdmin, type Database, type FirstAdminResult } from '@open-lms/db';
+import { ADMIN_ROLES, type Role } from '@open-lms/contracts';
+import {
+  bootstrapFirstAdmin,
+  CompanyLimitError,
+  type Database,
+  type FirstAdminResult,
+} from '@open-lms/db';
 import { reasonOf } from './errors.js';
 import { type Log } from './http/request-context.js';
 
 type Env = Record<string, string | undefined>;
 
-const FIRST_ADMIN_ROLE: Role = 'it_admin';
+export const FIRST_ADMIN_ROLE: Role = 'it_admin';
 const Email = z.email();
 const SETTING = 'BOOTSTRAP_ADMIN_EMAIL';
 
 const OUTCOME: Record<FirstAdminResult, { level: 'info' | 'error'; msg: string }> = {
   granted: {
     level: 'info',
-    msg: `${SETTING}: that person is IT admin and can sign in. Remove the setting once they have.`,
+    msg: `${SETTING}: that person is an admin and can sign in. Remove the setting once they have.`,
   },
   ignored: {
     level: 'info',
-    msg: `${SETTING} ignored: an IT admin with a direct grant has already signed in. Remove the setting.`,
+    msg: `${SETTING} ignored: an admin with a direct grant has already signed in. Remove the setting.`,
   },
   deactivated: {
     level: 'error',
@@ -27,6 +32,10 @@ const OUTCOME: Record<FirstAdminResult, { level: 'info' | 'error'; msg: string }
     level: 'error',
     msg: `${SETTING} belongs to more than one person, so nobody can sign in with it. Use another address.`,
   },
+  closed: {
+    level: 'error',
+    msg: `${SETTING} ignored because the organisation is closed. No account was changed.`,
+  },
   sample: {
     level: 'error',
     msg: `${SETTING} names a person in the sample organisation, who cannot be the first admin. Use another address.`,
@@ -34,9 +43,9 @@ const OUTCOME: Record<FirstAdminResult, { level: 'info' | 'error'; msg: string }
 };
 
 /**
- * BOOTSTRAP_ADMIN_EMAIL names the person who sets the install up. They become IT admin and get
- * in once the identity provider confirms that email. Only a signed-in, active IT admin with a
- * direct grant stops recovery. Remove the setting after setup.
+ * BOOTSTRAP_ADMIN_EMAIL names the person who sets the install up. They become an admin (the role
+ * `it_admin`) and get in once the identity provider confirms that email. Only a signed-in, active
+ * admin, of either admin role, with a direct grant stops recovery. Remove the setting after setup.
  */
 export async function ensureFirstAdmin(db: Database, env: Env, log: Log): Promise<void> {
   const email = env[SETTING]?.trim();
@@ -51,8 +60,15 @@ export async function ensureFirstAdmin(db: Database, env: Env, log: Log): Promis
     email,
     organisationName: 'My organisation',
     role: FIRST_ADMIN_ROLE,
+    adminRoles: ADMIN_ROLES,
   }).catch((err: unknown) => {
+    if (err instanceof CompanyLimitError) {
+      log({ level: 'error', msg: `${SETTING} ignored because the people limit is ${err.limit}.` });
+      return undefined;
+    }
     throw new Error(`Could not set up the first admin: ${reasonOf(err)}`);
   });
-  log(OUTCOME[result]);
+  if (result) {
+    log(OUTCOME[result]);
+  }
 }

@@ -1,3 +1,4 @@
+import { openOrganisation } from '../../company-access.js';
 import { and, eq, gt, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
@@ -102,7 +103,8 @@ export async function findScormAttemptId(
   const [launch] = await db
     .select({ attemptId: scormLaunches.attemptId })
     .from(scormLaunches)
-    .where(isAt(address));
+    .innerJoin(attempts, eq(attempts.id, scormLaunches.attemptId))
+    .where(and(isAt(address), openOrganisation(attempts.organisationId)));
   return launch?.attemptId;
 }
 
@@ -139,7 +141,7 @@ const sessionQuery = (db: Database, address: ScormAddress) =>
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(courseItems, itemOfAttempt)
-    .innerJoin(users, eq(users.id, enrolments.userId))
+    .innerJoin(users, and(eq(users.id, enrolments.userId), openOrganisation(users.organisationId)))
     .where(isAt(address));
 
 /**
@@ -215,7 +217,7 @@ export async function findScormFile(
     .innerJoin(enrolments, eq(enrolments.id, attempts.enrolmentId))
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
     .leftJoin(courseItems, itemOfAttempt)
-    .innerJoin(users, eq(users.id, enrolments.userId))
+    .innerJoin(users, and(eq(users.id, enrolments.userId), openOrganisation(users.organisationId)))
     .where(
       and(
         isAt(address),

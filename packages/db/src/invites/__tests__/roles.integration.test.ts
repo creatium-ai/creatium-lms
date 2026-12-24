@@ -96,7 +96,7 @@ describe('a role given after the invite', () => {
 
   it('ends an existing invite when setup gives the first IT admin role', async () => {
     const { personId, email, tokenHash } = await inviteOne(w.db, inviter);
-    const first = { email, organisationName: 'School', role: 'it_admin' };
+    const first = { email, organisationName: 'School', role: 'it_admin', adminRoles: ['it_admin'] };
 
     expect(await bootstrapFirstAdmin(w.db, first)).toBe('granted');
 

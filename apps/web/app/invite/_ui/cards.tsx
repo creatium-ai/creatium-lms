@@ -2,7 +2,9 @@
 
 import type { InviteOpenResponse } from '@open-lms/contracts';
 import type { JSX, Ref } from 'react';
-import { LEARNER_HOME, PRODUCT_NAME } from '../../admin/_ui/brand';
+import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { ADMIN_HOME } from '../../admin/_menu/menu';
+import { PRODUCT_NAME } from '../../admin/_ui/brand';
 import { RetryButton } from '../../admin/_ui/StateActions';
 import * as C from './copy';
 import { InviteCard } from './InviteCard';
@@ -20,7 +22,7 @@ export interface OpenCardProps extends CardProps {
 
 const signInOf = ({ invite, signInPath }: OpenCardProps) => ({
   signInPath,
-  returnTo: invite.landing,
+  returnTo: invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME,
   email: invite.email,
 });
 
@@ -77,7 +79,10 @@ export interface JoinedCardProps extends CardProps {
   signInPath: string;
 }
 
-/** The API says nothing about the person behind a used link, so sign-in starts from scratch. */
+/**
+ * The API says nothing about the person behind a used link, so sign-in starts from scratch and
+ * the bare address then sends them to the area that is theirs.
+ */
 export function JoinedCard({ signInPath, titleRef }: JoinedCardProps): JSX.Element {
   return (
     <InviteCard
@@ -85,7 +90,7 @@ export function JoinedCard({ signInPath, titleRef }: JoinedCardProps): JSX.Eleme
       from={PRODUCT_NAME}
       title={C.JOINED}
       titleRef={titleRef}
-      actions={<ToSignIn signInPath={signInPath} returnTo={LEARNER_HOME} label={C.SIGN_IN} />}
+      actions={<ToSignIn signInPath={signInPath} returnTo="/" label={C.SIGN_IN} />}
     >
       {C.JOINED_NOTE}
     </InviteCard>

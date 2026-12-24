@@ -1,7 +1,14 @@
 // Reads a request the way the real API's shapes do (packages/contracts/src/people.ts), and
 // names what is wrong with the same `details[].path` the real API uses.
 import type { ErrorDetail, PersonStatus, Role } from '@open-lms/contracts';
-import { LIMITS, NO_ROLE, ROLES, type PeopleFilter, type Position } from './people-rules.ts';
+import {
+  ANY_ADMIN,
+  LIMITS,
+  NO_ROLE,
+  ROLES,
+  type PeopleFilter,
+  type Position,
+} from './people-rules.ts';
 
 export type Read<T> = { ok: true; value: T } | { ok: false; details: ErrorDetail[] };
 
@@ -82,7 +89,7 @@ export function readQuery(query: URLSearchParams): Read<PeopleFilter> {
   const filter: PeopleFilter = {
     q,
     status: readChoice(query, 'status', STATUSES, details),
-    role: readChoice(query, 'role', [...ROLES, NO_ROLE], details),
+    role: readChoice(query, 'role', [...ROLES, ANY_ADMIN, NO_ROLE], details),
     limit: readLimit(query.get('limit'), details),
   };
   const cursor = query.get('cursor');

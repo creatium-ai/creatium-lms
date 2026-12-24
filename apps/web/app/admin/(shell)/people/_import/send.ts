@@ -1,15 +1,14 @@
 import { IMPORT_MEDIA_TYPE, ImportCheckResponse, ImportResponse } from '@open-lms/contracts';
-import { z } from 'zod';
+import type { z } from 'zod';
+import { UploadRefusal } from '../../../../_api/upload-refusal';
 import { putFile } from '../../courses/_upload/put-file';
-
-const Refusal = z.object({
-  error: z.object({ code: z.string(), paths: z.array(z.string()).optional() }),
-});
 
 export interface Refused {
   ok: false;
   /** One of the API's codes, or `unreachable`, `unexpected` or `file_unreadable`. */
   code: string;
+  limit?: number;
+  refused?: number;
   problems: string[];
 }
 export type SendEnd<T> = { ok: true; answer: T } | Refused;
@@ -32,10 +31,12 @@ const sender =
       const answer = shape.safeParse(end.json);
       return answer.success ? { ok: true, answer: answer.data } : refusal('unexpected');
     }
-    const said = Refusal.safeParse(end.json);
-    return said.success
-      ? refusal(said.data.error.code, said.data.error.paths)
-      : refusal('unexpected');
+    const said = UploadRefusal.safeParse(end.json);
+    if (!said.success) {
+      return refusal('unexpected');
+    }
+    const { code, paths, limit, refused } = said.data.error;
+    return { ...refusal(code, paths), limit, refused };
   };
 
 export const sendCheck = sender('/admin-api/people/import/check', ImportCheckResponse);

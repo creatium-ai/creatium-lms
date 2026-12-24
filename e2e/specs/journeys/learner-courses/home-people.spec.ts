@@ -12,7 +12,7 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
   test('one new course: its card leads to it', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('starting-learner');
-    await learner.open('/');
+    await learner.open('/learner');
     await expect(cards(page)).toHaveCount(1);
     await expect(cards(page).getByRole('img', { name: 'Not started', exact: true })).toBeVisible();
     await atEverySize(page, () => expect(learner.link('Upskill in Lifting safely')).toBeVisible());
@@ -23,7 +23,7 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
   test('by keyboard: from the card to the course', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('starting-learner');
-    await learner.open('/');
+    await learner.open('/learner');
     const upskill = learner.link('Upskill in Lifting safely');
     // Until the card takes the placeholder's place it cannot take the focus.
     await expect(upskill).toBeVisible();
@@ -41,7 +41,7 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
   test('every course finished: all of them at 100%', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('finished-learner');
-    await learner.open('/');
+    await learner.open('/learner');
     await expect(cards(page)).toHaveCount(2);
     await atEverySize(page, async () => {
       await expect(cards(page).filter({ hasText: '100%' })).toHaveCount(2);
@@ -52,7 +52,7 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
   test('no course at all: it says what will show here', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
-    await learner.open('/');
+    await learner.open('/learner');
     await atEverySize(page, () => expect(learner.main).toContainText('No courses yet'));
     await expect(cards(page)).toHaveCount(0);
   });
@@ -63,7 +63,7 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
   }) => {
     const learner = new LearnerPage(page);
     await signInAs('modules-learner');
-    await learner.open('/');
+    await learner.open('/learner');
     const card = cards(page).filter({ hasText: 'Sales onboarding' });
     await expect(card).toContainText('16%');
     await atEverySize(page, () => expect(card).toBeVisible());
@@ -81,7 +81,7 @@ test.describe('the home of a learner with no skills, for each kind of learner', 
     const learner = new LearnerPage(page);
     const token = await signInAs('starting-learner');
     await change(request, token, { action: 'fail-lists', count: 1 });
-    await learner.open('/');
+    await learner.open('/learner');
     await expect(learner.heading('Home')).toBeAttached();
     await atEverySize(page, () =>
       expect(learner.main).toContainText('Your courses could not load.'),

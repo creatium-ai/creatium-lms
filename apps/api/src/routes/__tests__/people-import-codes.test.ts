@@ -74,7 +74,7 @@ const NOBODY = { serverRole: 'lms-admin', asked: 0, noAccount: 0, people: [], mo
 describe('an import that gives roles which need a one-time code', () => {
   it('has sign-in ask those with an account, and says who is left and why', async () => {
     const admin = account('admin@example.org');
-    const auditor = account('auditor@example.org');
+    const second = account('second@example.org');
     const pupil = account('school@example.org', { links: SCHOOL });
     const manager = account('manager@example.org');
 
@@ -83,7 +83,7 @@ describe('an import that gives roles which need a one-time code', () => {
         'email,name,role',
         'nobody@example.org,No Account,admin',
         'admin@example.org,,admin',
-        'auditor@example.org,,auditor',
+        'second@example.org,,admin',
         'school@example.org,At School,admin',
         'manager@example.org,,manager',
       ].join('\n'),
@@ -105,7 +105,7 @@ describe('an import that gives roles which need a one-time code', () => {
       more: 0,
     });
     expect(admin.roles).toContain('lms-admin');
-    expect(auditor.roles).toContain('lms-admin');
+    expect(second.roles).toContain('lms-admin');
     expect(pupil.roles).not.toContain('lms-admin');
     expect(manager.roles).not.toContain('lms-admin');
   });

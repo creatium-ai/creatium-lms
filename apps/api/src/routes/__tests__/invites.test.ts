@@ -175,27 +175,27 @@ describe('POST /invites', () => {
     expect(JSON.stringify(w.logged)).not.toContain(email);
   });
 
-  it('says of a deactivated person whether they signed in before, and whether the asker may reactivate them', async () => {
+  it('tells an admin and an IT admin that a deactivated IT admin signed in before and may be reactivated', async () => {
     const email = anAddress();
     const state = { email, status: 'deactivated' as const, deactivatedAt: new Date() };
     const goneId = await seedSignedIn(w.t, w.org, state);
     await giveRoleRow(w.t, w.org, goneId, 'it_admin');
-    const told = (canReactivate: boolean) => [
+    const told = [
       {
         email,
         outcome: 'already_member',
         personId: goneId,
         deactivated: true,
         hasSignedIn: true,
-        canReactivate,
+        canReactivate: true,
       },
     ];
 
     const byAdmin = await invite({ emails: [email] });
     const byItAdmin = await invite({ emails: [email] }, w.itAdmin);
 
-    expect(byAdmin.body.results).toEqual(told(false));
-    expect(byItAdmin.body.results).toEqual(told(true));
+    expect(byAdmin.body.results).toEqual(told);
+    expect(byItAdmin.body.results).toEqual(told);
     expect(InvitesResponse.parse(byAdmin.body)).toEqual(byAdmin.body);
   });
 
@@ -278,20 +278,11 @@ describe('POST /invites with a role or a unit', () => {
     ]);
   });
 
-  it('refuses the whole list for a role above the caller, and writes nothing', async () => {
-    const before = await peopleCount();
-    const mails = w.mailer.sent.length;
-
-    const res = await invite({ emails: [anAddress(), anAddress()], role: 'it_admin' });
-
-    expect(res.status).toBe(403);
-    expect(codeOf(res.body)).toBe('forbidden');
-    expect(await peopleCount()).toBe(before);
-    expect(w.mailer.sent).toHaveLength(mails);
-  });
-
-  it('lets an IT admin invite an IT admin', async () => {
-    const res = await invite({ emails: [anAddress()], role: 'it_admin' }, w.itAdmin);
+  it.each([
+    ['an admin', () => w.admin],
+    ['an IT admin', () => w.itAdmin],
+  ])('lets %s invite an IT admin', async (_who, by) => {
+    const res = await invite({ emails: [anAddress()], role: 'it_admin' }, by());
 
     expect(res.status).toBe(200);
     expect(await roleRows(w.t, res.body.results[0].personId)).toEqual([

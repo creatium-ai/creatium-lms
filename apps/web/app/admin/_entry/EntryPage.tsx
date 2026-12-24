@@ -41,7 +41,12 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
       <S.Column>
         <S.Logo>
           <BrandName {...brand} />
-          {brand.picture === null ? null : <S.Product>{C.product}</S.Product>}
+          {brand.picture &&
+            (brand.showName ? (
+              <span aria-hidden="true">{brand.name}</span>
+            ) : (
+              <S.Product>{C.product}</S.Product>
+            ))}
         </S.Logo>
         <S.Title>
           <ByWidth wide={title} phone={phoneTitle} />
