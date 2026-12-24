@@ -62,6 +62,12 @@ const uploads = (token: string): LibraryItem[] =>
     updatedAt: course.updatedAt,
   }));
 
+/** A link that is a video counts as one, as in the real API. */
+function shownAs(content: LibraryItem['content']): string {
+  const activity = content.kind === 'link' ? content.activity : undefined;
+  return activity && ['video', 'coach', 'roleplay'].includes(activity) ? activity : content.kind;
+}
+
 /** One page, newest first. The cursor is the place to start from. */
 function list({ items, empty }: State, token: string, query: URLSearchParams): Answer {
   const search = query.get('search')?.toLowerCase() ?? '';
@@ -72,7 +78,7 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
   const found = newest.filter(
     ({ title, content }) =>
       title.toLowerCase().includes(search) &&
-      (kind === null || content.kind === kind) &&
+      (kind === null || shownAs(content) === kind) &&
       (!forCourse || content.kind === 'link' || content.kind === 'video'),
   );
   const start = Number(query.get('cursor') ?? 0);

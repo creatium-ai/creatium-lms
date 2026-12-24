@@ -1,0 +1,186 @@
+import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import { type Transaction } from '../audit.js';
+import { SAMPLE_ORGANISATION_ID } from '../sample-data/ids.js';
+import * as schema from '../schema.js';
+import { type Database } from '../sign-in.js';
+import { countMovedRows, countRows, type MovedCounts } from './count.js';
+import { LEFT_TABLES } from './left-tables.js';
+import { type MovedRow } from './read.js';
+import { MOVED_TABLES } from './tables.js';
+import { type MovedTable } from './types.js';
+import { writeArrivingCompany } from './write.js';
+
+const { organisations, roleAssignments, users } = schema;
+
+/** What a new LMS has once its first admin has signed in and answered the questions of the setup. */
+const OF_A_NEW_LMS: readonly PgTable[] = [
+  organisations,
+  schema.organisationSetups,
+  users,
+  roleAssignments,
+  schema.learnerActivity,
+  schema.auditEvents,
+];
+
+const ofCompany = (table: PgTable): boolean =>
+  getTableConfig(table).columns.some(({ name }) => name === 'organisation_id');
+
+/** The tables that are empty in an LMS nobody has put anything in. */
+const TO_BE_EMPTY: readonly MovedTable[] = [
+  ...MOVED_TABLES.filter(({ table }) => !OF_A_NEW_LMS.includes(table)),
+  ...LEFT_TABLES.filter(({ is, table }) => is === 'stays' && ofCompany(table)).map(({ table }) => ({
+    table,
+    moves: [],
+  })),
+];
+
+interface Admin {
+  organisationId: string;
+  email: string;
+  subject: string | null;
+}
+
+/** The admin, if they are alone in a company nobody has put anything in. */
+async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefined> {
+  const [admin] = await tx
+    .select({
+      organisationId: users.organisationId,
+      email: users.email,
+      subject: users.externalId,
+    })
+    .from(users)
+    .innerJoin(organisations, eq(organisations.id, users.organisationId))
+    .where(and(eq(users.id, adminId), isNull(organisations.closedAt)))
+    // Until the transaction ends nothing can be added to the company: that needs a key on it.
+    .for('update');
+  if (!admin) {
+    return undefined;
+  }
+  const { organisationId } = admin;
+  const people = await tx.$count(users, eq(users.organisationId, organisationId));
+  const rows = Object.values(await countRows(tx, TO_BE_EMPTY, organisationId));
+  return people === 1 && rows.every((count) => count === 0) ? admin : undefined;
+}
+
+/** The admin of a new LMS, and which companies there are beside their own empty one. */
+async function newLms(tx: Transaction, adminId: string) {
+  const admin = await aloneIn(tx, adminId);
+  if (!admin) {
+    return undefined;
+  }
+  const others = await tx
+    .select({ id: organisations.id })
+    .from(organisations)
+    .where(
+      and(ne(organisations.id, admin.organisationId), ne(organisations.id, SAMPLE_ORGANISATION_ID)),
+    );
+  return { admin, others: others.map(({ id }) => id) };
+}
+
+/**
+ * Makes room for a company in an LMS that has only its first admin. The company arrives beside
+ * the admin's own empty one, and stays closed until `finishMoveIn`.
+ */
+export function startMoveIn(
+  db: Database,
+  { adminId, company }: { adminId: string; company: MovedRow },
+): Promise<'started' | 'not_empty'> {
+  return db.transaction(async (tx) => {
+    const lms = await newLms(tx, adminId);
+    if (!lms || lms.others.length > 0) {
+      return 'not_empty';
+    }
+    await writeArrivingCompany(tx, company);
+    return 'started';
+  });
+}
+
+/** Who the admin was on the old LMS: the person with the same email, if they are an admin there. */
+async function sameAdmin(tx: Transaction, organisationId: string, email: string, role: string) {
+  const [person] = await tx
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(roleAssignments, eq(roleAssignments.userId, users.id))
+    .where(
+      and(
+        eq(users.organisationId, organisationId),
+        eq(users.email, email),
+        ne(users.status, 'deactivated'),
+        eq(roleAssignments.role, role),
+        isNull(roleAssignments.orgUnitId),
+      ),
+    )
+    .limit(1);
+  return person?.id;
+}
+
+export interface MoveInEnd {
+  adminId: string;
+  organisationId: string;
+  /** The role that lets someone manage the whole platform. */
+  role: string;
+  /** What the old LMS counted. */
+  counts: MovedCounts;
+}
+
+/**
+ * `not_empty`: something was put in the admin's own company meanwhile, and finishing would delete
+ * it. `not_the_admin`: the admin was no admin of the arriving company, so nobody could manage it.
+ */
+export type MoveInFinished =
+  | { status: 'finished' | 'not_empty' | 'not_the_admin' }
+  | { status: 'incomplete'; tables: string[] };
+
+async function open(tx: Transaction, admin: Admin, organisationId: string, personId: string) {
+  // First: a sign-in account belongs to one person at a time.
+  await tx.delete(organisations).where(eq(organisations.id, admin.organisationId));
+  await tx
+    .update(users)
+    .set({ externalId: admin.subject, status: 'active' })
+    .where(eq(users.id, personId));
+  await tx
+    .update(organisations)
+    .set({ closedAt: null })
+    .where(eq(organisations.id, organisationId));
+}
+
+/**
+ * Opens the company once every row is there. In one step the admin becomes the person they were
+ * on the old LMS, and the empty company they began in goes.
+ */
+export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
+  const { adminId, organisationId, role, counts } = end;
+  return db.transaction(async (tx) => {
+    const lms = await newLms(tx, adminId);
+    if (lms?.others.join() !== organisationId) {
+      return { status: 'not_empty' };
+    }
+    const written = await countMovedRows(tx, organisationId);
+    const tables = Object.keys(written).filter((table) => written[table] !== counts[table]);
+    if (tables.length > 0) {
+      return { status: 'incomplete', tables };
+    }
+    const personId = await sameAdmin(tx, organisationId, lms.admin.email, role);
+    if (!personId) {
+      return { status: 'not_the_admin' };
+    }
+    await open(tx, lms.admin, organisationId, personId);
+    return { status: 'finished' };
+  });
+}
+
+/** Takes away a company that has not fully arrived. One that is open is never touched. */
+export function cancelMoveIn(db: Database, adminId: string): Promise<'canceled' | 'nothing'> {
+  return db.transaction(async (tx) => {
+    const lms = await newLms(tx, adminId);
+    if (lms?.others.length !== 1) {
+      return 'nothing';
+    }
+    const gone = await tx
+      .delete(organisations)
+      .where(and(eq(organisations.id, lms.others[0]), isNotNull(organisations.closedAt)))
+      .returning({ id: organisations.id });
+    return gone.length === 1 ? 'canceled' : 'nothing';
+  });
+}

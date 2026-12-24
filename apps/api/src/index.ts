@@ -23,6 +23,7 @@ import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { storageAnswers } from './readiness.js';
+import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
@@ -91,6 +92,7 @@ const media = storage && s3MediaStore(storage);
 if (!storage) {
   logger.warn('S3_ENDPOINT (or S3_HOST) and S3_BUCKET are not set. Videos cannot be uploaded.');
 }
+const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
 const app = createApp({
   db,
   readiness: {
@@ -118,7 +120,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
-  sampleCourses: await loadSampleCourses(process.env, logTo(logger)),
+  sampleCourses,
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 
@@ -135,6 +137,9 @@ process.once('SIGTERM', () => {
   server.close();
 });
 
+if (sampleCourses) {
+  startReadyCourses(db, sampleCourses, logTo(logger));
+}
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }

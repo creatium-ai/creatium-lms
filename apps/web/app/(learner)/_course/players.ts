@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import type { MyCourseKind } from '../../_api/my-course';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { CoachPlayer, RoleplayPlayer } from '../_practice/PracticePlayer';
-import { LinkPlayer } from './LinkPlayer';
+import { LinkedPlayer } from './LinkedPlayer';
 import { NoPlayerYet } from './NoPlayerYet';
 import { PackagePlayer } from './PackagePlayer';
 import type { LivePlayable } from './use-course';
@@ -15,7 +15,7 @@ export interface PlayerProps {
 
 /** The player of each kind of course. A new kind adds its player here and nowhere else. */
 export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>> = {
-  link: LinkPlayer,
+  link: LinkedPlayer,
   video: VideoPlayer,
   coach: CoachPlayer,
   roleplay: RoleplayPlayer,

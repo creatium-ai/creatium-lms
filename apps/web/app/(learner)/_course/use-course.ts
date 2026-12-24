@@ -1,7 +1,8 @@
 'use client';
 
-import type { AttemptProgress, LaunchResponse } from '@open-lms/contracts';
+import type { AttemptProgress, LaunchResponse, LinkOpening } from '@open-lms/contracts';
 import { useCallback } from 'react';
+import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourse } from '../../_api/my-course';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
@@ -10,7 +11,8 @@ import { useLive, type Midway, type Refusal } from './use-live';
 
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<MyCourse, 'state' | 'available' | 'completedAt' | 'attempt'> & {
-  course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'>;
+  /** Only a link that is an item says what it is and where it opens. */
+  course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'> & LinkShown;
 };
 
 /** How far, 0 to 1. Something completed at a part of it, such as half a video, is all done. */
@@ -24,8 +26,11 @@ export interface LivePlayable {
   picture: string;
   /** Its address under `/me/courses/`. It also names it between the tabs of this browser. */
   at: string;
-  /** Starts it or carries on with it. Only ever on the learner's press. */
-  launch(): Promise<ClientResult<LaunchResponse>>;
+  /**
+   * Starts it or carries on with it. Only ever on the learner's press. Said where it is about to
+   * open, it is refused as a `conflict` once its author chose another place.
+   */
+  launch(openIn?: LinkOpening): Promise<ClientResult<LaunchResponse>>;
   /** Reads it, and changes nothing here. */
   read(): Promise<ClientResult<Playable>>;
   /** Takes the server's answer about the attempt, from a launch, a report or a confirmation. */

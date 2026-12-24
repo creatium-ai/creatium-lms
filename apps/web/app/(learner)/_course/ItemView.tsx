@@ -4,7 +4,7 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { durationText, ITEM_KIND_LABEL } from '../_courses/course-row';
+import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
@@ -39,7 +39,7 @@ function Where({ outline, place: { item } }: { outline: MyOutline; place: Place 
   const isPlain = useIsPlain();
   const all = itemsOf(outline);
   if (isPlain || all.length === 1) {
-    const facts = [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)];
+    const facts = [itemLabel(item), durationText(item.durationSeconds)];
     return <p>{facts.filter(Boolean).join(' · ')}</p>;
   }
   return (

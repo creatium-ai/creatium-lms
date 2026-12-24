@@ -3,6 +3,7 @@ import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type AttemptState } from '../attempt-state.js';
 import { type CourseKindName } from '../authoring.js';
+import { type LinkActivityName, type LinkOpeningName } from '../content-values.js';
 import { type LaunchRequest } from '../launch.js';
 import {
   attemptStateOf,
@@ -28,6 +29,9 @@ export interface MyItem {
   kind: CourseKindName;
   durationSeconds: number | null;
   linkHost: string | null;
+  /** What a link is, and where it opens. Left out for a plain web page in a new tab. */
+  activity?: LinkActivityName;
+  openIn?: LinkOpeningName;
   completion: LearnerCompletion;
   video?: VideoBefore;
   state: LearnerState;
@@ -66,6 +70,8 @@ const toMyItem = (item: ItemRow, attempt: AttemptRecord | null): MyItem => ({
   kind: item.kind,
   durationSeconds: item.durationSeconds,
   linkHost: linkHostOf(item),
+  ...(item.activity === null ? {} : { activity: item.activity }),
+  ...(item.openIn === 'tab' ? {} : { openIn: item.openIn }),
   completion: completionOf(item),
   ...videoBeforeOf(item, attempt),
   state: stateOf(attempt),

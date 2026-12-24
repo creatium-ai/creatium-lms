@@ -153,7 +153,7 @@ describe('one item', () => {
     vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
     show(ITEMS.objections);
     await press('Play video');
-    expect(launchItem).toHaveBeenCalledWith(COURSE_ID, ITEMS.objections);
+    expect(launchItem).toHaveBeenCalledWith(COURSE_ID, ITEMS.objections, undefined);
     expect(launch).not.toHaveBeenCalled();
     expect(document.querySelector('video')?.getAttribute('aria-label')).toBe('Price objections');
   });

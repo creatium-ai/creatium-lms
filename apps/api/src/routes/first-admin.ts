@@ -2,6 +2,8 @@ import { FIRST_ADMIN_ERRORS, FirstAdminBody, FirstAdminResponse } from '@open-lm
 import { type Database } from '@open-lms/db';
 import { type FirstAdminPage } from '../first-admin-page.js';
 import { type Api } from '../http/route.js';
+import { giveToNewCompany } from '../sample-courses/give.js';
+import { type SampleCourses } from '../sample-courses/settings.js';
 
 const PATH = '/first-admin';
 
@@ -9,7 +11,12 @@ const PATH = '/first-admin';
  * There only on an install that turns the page on. Nobody can sign in yet, so nobody is asked to:
  * the page decides by itself whether it is still open.
  */
-export function registerFirstAdminRoutes(api: Api, db: () => Database, page: FirstAdminPage): void {
+export function registerFirstAdminRoutes(
+  api: Api,
+  db: () => Database,
+  page: FirstAdminPage,
+  sampleCourses?: SampleCourses,
+): void {
   api.route({
     method: 'get',
     path: PATH,
@@ -29,7 +36,8 @@ export function registerFirstAdminRoutes(api: Api, db: () => Database, page: Fir
     cacheControl: 'no-store',
     errors: FIRST_ADMIN_ERRORS,
     handler: async ({ body, log }) => {
-      await page.create(db(), log, body);
+      const organisationId = await page.create(db(), log, body);
+      await giveToNewCompany(db(), organisationId, sampleCourses, log);
       return { state: 'done' as const };
     },
   });

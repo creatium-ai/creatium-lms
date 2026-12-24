@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { type LibraryField } from '../audit-library.js';
-import { placedColumns } from '../courses/content-values.js';
+import { linkColumns, placedColumns } from '../courses/content-values.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findLibraryItem, inLibrary } from './read.js';
@@ -16,7 +16,8 @@ import {
 function columnsOf(content: LibraryContentValues) {
   // The library has no LTI tools and no uploaded videos, and its table has no column for either.
   const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns(content);
-  return { ...columns, kind: content.kind, contentUrl: content.contentUrl };
+  const { kind, contentUrl } = content;
+  return { ...columns, ...linkColumns(content), kind, contentUrl };
 }
 
 export const addLibraryItem = (

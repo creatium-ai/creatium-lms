@@ -2,22 +2,22 @@
 
 import { CheckIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import type { LinkShown } from '../../_api/link-activity';
 import type { MyItem } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
-import { durationText, ITEM_KIND_LABEL, percentOf } from '../_courses/course-row';
+import { durationText, itemLabel, percentOf } from '../_courses/course-row';
 import { Aside, Facts, KindBox, Name, Row, Tick, Words } from './Curriculum.styles';
-import { LESSON_ICONS } from './LessonMark';
+import { iconOf } from './LessonMark';
 import { shareOf } from './use-course';
 
 const ICON = 20;
 const CHECK = 18;
 
-export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'>;
+export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
+  Pick<LinkShown, 'activity'>;
 
 const kindOf = (lesson: Lesson, between: string): string =>
-  [ITEM_KIND_LABEL[lesson.kind], durationText(lesson.durationSeconds)]
-    .filter(Boolean)
-    .join(between);
+  [itemLabel(lesson), durationText(lesson.durationSeconds)].filter(Boolean).join(between);
 
 /** All of it for a screen reader, which sees no mark and no color. */
 function factsOf(lesson: Lesson): string {
@@ -55,7 +55,7 @@ interface CurriculumRowProps {
 /** One lesson of the list: done, open now, started or still to do. */
 export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
   const { lesson, href, isCurrent, isOnly = false } = props;
-  const Icon = LESSON_ICONS[lesson.kind];
+  const Icon = iconOf(lesson);
   return (
     <li>
       <Row href={href} aria-current={isCurrent ? 'true' : undefined}>
