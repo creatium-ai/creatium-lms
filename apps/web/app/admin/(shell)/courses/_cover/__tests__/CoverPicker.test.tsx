@@ -1,4 +1,4 @@
-import { act, cleanup, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -16,6 +16,7 @@ vi.mock('../defaults', () => ({
     { name: 'notebook-window', src: '/three.webp', shows: 'Photo three' },
     { name: 'team-table', src: '/four.webp', shows: 'Photo four' },
     { name: 'two-people-notes', src: '/five.webp', shows: 'Photo five' },
+    { name: 'desk-sunset', src: '/six.webp', shows: 'Photo six' },
   ],
 }));
 
@@ -28,6 +29,12 @@ const PROPS: CoverPickerProps = { title: TITLE, photo: '', own: null, onPhoto, o
 
 const show = (props: Partial<CoverPickerProps> = {}) =>
   renderInTheme(<CoverPicker {...PROPS} {...props} />);
+const change = () => screen.getByRole('button', { name: C.changeLabel });
+const showOpen = (props?: Partial<CoverPickerProps>) => {
+  const shown = show(props);
+  fireEvent.click(change());
+  return shown;
+};
 const radios = () => screen.getAllByRole<HTMLInputElement>('radio');
 const big = (container: HTMLElement) => container.querySelector('img')?.getAttribute('src');
 const chooseFile = (container: HTMLElement) =>
@@ -36,25 +43,61 @@ const chooseFile = (container: HTMLElement) =>
     new File(['x'], 'me.png', { type: 'image/png' }),
   );
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
 });
 
 describe('choosing the picture of a course', () => {
-  it('is one group of four named choices, with the default chosen', () => {
-    const { container } = show();
+  it('starts as the picture alone, with one button on it', () => {
+    show();
+    const [first] = choicesOf(TITLE, '');
     expect(screen.getByRole('group', { name: C.title })).toBeTruthy();
-    expect(radios().map(({ checked }) => checked)).toEqual([true, false, false, false]);
+    expect(screen.getByRole('img', { name: C.now(first?.shows ?? '') })).toBeTruthy();
+    expect(screen.getAllByRole('button')).toEqual([change()]);
+    expect(change().textContent).toBe(C.change);
+    expect(change().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('opens at the chosen one of five named photos, with an upload beside them', () => {
+    const { container } = showOpen();
+    expect(change().getAttribute('aria-expanded')).toBe('true');
+    expect(document.getElementById(change().getAttribute('aria-controls') ?? '')).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: C.pictures })).toBeTruthy();
+    expect(screen.getByRole('button', { name: C.uploadLabel })).toBeTruthy();
+    expect(document.activeElement).toBe(radios()[0]);
+    expect(radios().map(({ checked }) => checked)).toEqual([true, false, false, false, false]);
     expect(radios().every((radio) => (radio.getAttribute('aria-label') ?? '').length > 5)).toBe(
       true,
     );
     expect(big(container)).toBe(defaultPictureOf(TITLE));
   });
 
+  it('closes on Escape, with the focus back on the button', () => {
+    showOpen();
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(document.activeElement).toBe(change());
+  });
+
+  it('closes on the button and on a press elsewhere, but not on one inside', () => {
+    showOpen();
+    fireEvent.click(change());
+    expect(screen.queryByRole('radio')).toBeNull();
+    fireEvent.click(change());
+    fireEvent.click(radios()[1] as HTMLInputElement);
+    expect(radios()).toHaveLength(5);
+    fireEvent.click(document.body);
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
   it('takes one press, or an arrow key', async () => {
-    show();
+    showOpen();
     const [, second, third] = choicesOf(TITLE, '');
     await userEvent.click(radios()[2] as HTMLInputElement);
     expect(onPhoto).toHaveBeenLastCalledWith(third?.name);
@@ -66,7 +109,7 @@ describe('choosing the picture of a course', () => {
   it('shows the chosen one big, and it stays there when the name changes', () => {
     vi.useFakeTimers();
     const [, second] = choicesOf(TITLE, '');
-    const { container, rerender } = show({ photo: second?.name });
+    const { container, rerender } = showOpen({ photo: second?.name });
     const before = radios().map((radio) => radio.getAttribute('aria-label'));
     rerender(<CoverPicker {...PROPS} photo={second?.name ?? ''} title="Something else" />);
     act(() => vi.runAllTimers());
@@ -89,23 +132,24 @@ describe('choosing the picture of a course', () => {
 describe('a picture of the person’s own', () => {
   it('is made small and handed on', async () => {
     vi.mocked(shrink).mockResolvedValue(PICTURE);
-    const { container } = show();
-    expect(screen.getByRole('button', { name: C.upload })).toBeTruthy();
+    const { container } = showOpen();
     await chooseFile(container);
     expect(onUpload).toHaveBeenCalledExactlyOnceWith(PICTURE);
+    expect(screen.getByText(C.chosen).closest('[aria-live]')).toBeTruthy();
   });
 
-  it('is the fifth choice, chosen and big, and can be changed', () => {
-    const { container } = show({ own: OWN });
+  it('takes the place of the fifth photo, chosen and big, and can be changed again', () => {
+    const { container } = showOpen({ own: OWN });
+    expect(screen.getByRole('img', { name: C.now(C.own) })).toBeTruthy();
     expect(radios()).toHaveLength(5);
     expect(screen.getByRole<HTMLInputElement>('radio', { name: C.own }).checked).toBe(true);
     expect(big(container)).toBe(OWN);
-    expect(screen.getByRole('button', { name: C.change })).toBeTruthy();
+    expect(screen.getByRole('button', { name: C.uploadLabel })).toBeTruthy();
   });
 
   it('can be gone back to after a photo', async () => {
     const [first] = choicesOf(TITLE, '');
-    show({ own: OWN, photo: first?.name });
+    showOpen({ own: OWN, photo: first?.name });
     expect(radios()[0]?.checked).toBe(true);
     await userEvent.click(screen.getByRole('radio', { name: C.own }));
     expect(onPhoto).toHaveBeenCalledWith('');
@@ -113,7 +157,7 @@ describe('a picture of the person’s own', () => {
 
   it('is told apart from a file that is no picture', async () => {
     vi.mocked(shrink).mockResolvedValue(null);
-    const { container } = show();
+    const { container } = showOpen();
     await chooseFile(container);
     expect(screen.getByText(C.unreadable).closest('[aria-live]')).toBeTruthy();
     expect(onUpload).not.toHaveBeenCalled();

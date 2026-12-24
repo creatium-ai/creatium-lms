@@ -644,11 +644,17 @@ describe('what people will learn', () => {
 
 describe('the cover picture of a new course', () => {
   const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
+  const change = () =>
+    fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
   const start = () => {
     const shown = renderInTheme(<NewCourse owner={ADMIN} />);
     fill('Course name', 'Price talk');
+    change();
     return shown;
   };
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   const upload = async (container: HTMLElement) => {
     vi.mocked(shrink).mockResolvedValue(PICTURE);
     const input = container.querySelector<HTMLInputElement>('input[type=file]');
@@ -709,6 +715,7 @@ describe('the cover picture of a new course', () => {
     await userEvent.click(screen.getByRole('radio', { name: second?.shows }));
     cleanup();
     const { container } = renderInTheme(<NewCourse owner={ADMIN} />);
+    change();
     const again = screen.getByRole<HTMLInputElement>('radio', { name: second?.shows });
     expect(again.checked).toBe(true);
     expect(screen.queryByText(new RegExp(NEW_COPY.pictureLost))).toBeNull();
@@ -717,6 +724,6 @@ describe('the cover picture of a new course', () => {
     cleanup();
     renderInTheme(<NewCourse owner={ADMIN} />);
     expect(screen.getByText(new RegExp(NEW_COPY.pictureLost))).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: COVER_COPY.own })).toBeNull();
+    expect(screen.queryByRole('img', { name: COVER_COPY.now(COVER_COPY.own) })).toBeNull();
   });
 });

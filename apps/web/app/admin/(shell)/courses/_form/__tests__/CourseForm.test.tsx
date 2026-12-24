@@ -267,10 +267,17 @@ describe('changing the picture of a course', () => {
     );
   };
 
-  beforeEach(() => vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID }));
+  const change = () =>
+    fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+  });
 
   it('starts from the one it has, and sends another photo with the rest', async () => {
     show({ ...NONE, coverPhoto: 'desk-sunset' });
+    change();
     const [chosen] = screen.getAllByRole<HTMLInputElement>('radio').filter((one) => one.checked);
     expect(chosen?.getAttribute('aria-label')).toContain('city at sunset');
     const other = choicesOf(NONE.title, 'desk-sunset').find(({ name }) => name !== 'desk-sunset');
@@ -297,6 +304,7 @@ describe('changing the picture of a course', () => {
   it('sends an uploaded one after the rest, and offers it again when only that failed', async () => {
     vi.mocked(sendPictureAction).mockResolvedValueOnce({ kind: 'failed', requestId: null });
     const { container } = show();
+    change();
     await upload(container);
     expect(screen.getByRole<HTMLInputElement>('radio', { name: COVER_COPY.own }).checked).toBe(
       true,

@@ -28,7 +28,10 @@ for (const size of [WIDE, PHONE]) {
     await courses.field('What will people learn').fill(LEARN.join('\n'));
 
     const radios = courses.covers.getByRole('radio');
-    await expect(radios).toHaveCount(4);
+    await expect(radios).toHaveCount(0);
+    await courses.openCovers();
+    await expect(radios).toHaveCount(5);
+    await expect(courses.button('Upload your own picture')).toBeInViewport({ ratio: 1 });
     await expect(radios.first()).toBeChecked();
     await radios.nth(2).check();
     const chosen = await courses.pictureIn(courses.covers.locator('label').nth(2));
@@ -58,15 +61,20 @@ test('the arrow keys choose, and a reload keeps the choice', async ({ page, sign
   await courses.open('/admin/courses/new');
   await courses.field('Course name').fill('Discovery calls');
   const radios = courses.covers.getByRole('radio');
-  await radios.first().focus();
+  await courses.openCovers();
+  await expect(radios.first()).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(radios.nth(1)).toBeChecked();
   await expect(radios.nth(1)).toBeFocused();
   const name = await radios.nth(1).getAttribute('aria-label');
   await page.keyboard.press('Tab');
-  await expect(courses.button('Upload your own')).toBeFocused();
+  await expect(courses.button('Upload your own picture')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(radios).toHaveCount(0);
+  await expect(courses.button('Change cover picture')).toBeFocused();
 
   await page.reload();
+  await courses.openCovers();
   await expect(courses.covers.getByRole('radio', { name: name ?? '', exact: true })).toBeChecked();
 });
 
@@ -78,10 +86,12 @@ test('an uploaded picture is the course’s own, and can be changed later', asyn
   await signInAs('author');
   await courses.open('/admin/courses/new');
   await courses.field('Course name').fill('Discovery calls');
-  await courses.uploadCover(await page.screenshot());
+  const picture = await page.screenshot();
+  await courses.openCovers();
+  await courses.uploadCover(picture);
   await expect(courses.covers.getByRole('radio')).toHaveCount(5);
   await expect(courses.covers.getByRole('radio', { name: 'Your own picture' })).toBeChecked();
-  await expect(courses.button('Change')).toBeVisible();
+  await expect(courses.button('Upload your own picture')).toBeVisible();
 
   await courses.button('Next: add content').click();
   await courses.addPage(PAGE);
@@ -94,6 +104,7 @@ test('an uploaded picture is the course’s own, and can be changed later', asyn
 
   await courses.openTab('Details');
   await courses.link('Edit details').click();
+  await courses.openCovers();
   await expect(courses.covers.getByRole('radio', { name: 'Your own picture' })).toBeChecked();
   await courses.covers.getByRole('radio').first().check();
   await courses.button('Save changes').click();

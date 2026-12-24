@@ -100,9 +100,20 @@ export class CoursesPage {
     return this.main.getByRole('group', { name: 'Course details' });
   }
 
-  /** The pictures a course can be given. */
+  /** The picture of a course, and those it can be given once `openCovers` was called. */
   get covers(): Locator {
     return this.main.getByRole('group', { name: 'Cover picture' });
+  }
+
+  /** The page starts to react a moment after the shell around it: see `openTab`. */
+  async openCovers(): Promise<void> {
+    const button = this.button('Change cover picture');
+    await expect(async () => {
+      if ((await button.getAttribute('aria-expanded')) === 'false') {
+        await button.click();
+      }
+      await expect(this.covers.getByRole('radio').first()).toBeVisible({ timeout: 500 });
+    }).toPass();
   }
 
   /** The address of the first picture in a part of the page, once it is drawn. */
@@ -114,10 +125,10 @@ export class CoursesPage {
     return (await picture.getAttribute('src')) ?? '';
   }
 
-  /** Uploads a PNG as the picture of the course. */
+  /** Uploads a PNG as the picture of the course, once its pictures are open. */
   async uploadCover(buffer: Buffer): Promise<void> {
     const chooser = this.page.waitForEvent('filechooser');
-    await this.button(/^(Upload your own|Change)$/).click();
+    await this.button('Upload your own picture').click();
     await (await chooser).setFiles({ name: 'cover.png', mimeType: 'image/png', buffer });
   }
 
