@@ -61,8 +61,7 @@ const nextAfter = (added: Filled<ItemValues>): Filled<ItemValues> => ({
 
 /** What is typed about an item, what is wrong with it, and handing it over. */
 export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const [filled, setFilled] = useState(() => startOf(item));
-  const { values } = filled;
+  const [{ values }, setFilled] = useState(() => startOf(item));
   const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { wentIn, ...added } = useAdded(into);
@@ -87,7 +86,7 @@ export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
     onSave(checked.item);
     if (item === null) {
       // Ready for the next one, as several usually go in at once.
-      setFilled(nextAfter(filled));
+      setFilled(nextAfter);
       wentIn(checked.item.title);
       document.getElementById(fieldId('url'))?.focus();
     }
