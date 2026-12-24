@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CourseProgress, PersonCourseList, type ReportedScore } from '@open-lms/contracts';
-import { launchCourse, recordLtiScore, recordSignedResult, schema } from '@open-lms/db';
+import {
+  keepSignedLaunch,
+  launchCourse,
+  recordLtiScore,
+  recordSignedResult,
+  schema,
+} from '@open-lms/db';
 import {
   LINK_CONTENT,
   seedCourse,
@@ -160,12 +166,14 @@ describe('the score a coach, roleplay or assessment signed', () => {
     const { id: userId } = await w.actor(['learner']);
     const courseId = await seedCourse(w.db, w.org, LINK_CONTENT);
     await w.db.insert(schema.enrolments).values({ organisationId: w.org, userId, courseId });
-    const at = await launchCourse(w.db, { organisationId: w.org, userId, courseId });
+    const asked = { organisationId: w.org, userId, courseId };
+    const at = await launchCourse(w.db, asked, keepSignedLaunch);
     if (at.status !== 'launched') {
       throw new Error(at.status);
     }
     const launch = { attemptId: at.attempt.id, launchId: at.launchId };
-    await recordSignedResult(w.db, { ...launch, score: 0.75, isFrom: () => true });
+    const said = { score: 0.75, signedAt: new Date(), isFrom: () => true };
+    await recordSignedResult(w.db, { ...launch, ...said });
     expect(await scoresOf(courseId, userId)).toEqual([{ ...NONE, scaled: 0.75, final: true }]);
   });
 });
