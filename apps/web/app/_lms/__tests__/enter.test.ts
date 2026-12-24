@@ -50,6 +50,17 @@ it.each([`id=${PINE}`, 'address=pine'])('opens an LMS of the account by %s', asy
   expect(cookieOf(response)).toMatch(new RegExp(`lms_company=${PINE};.*HttpOnly`, 'i'));
 });
 
+it.each([
+  ['/learner', ['people.read'], '/learner'],
+  ['/admin', ['people.read'], '/admin'],
+  ['/admin', [], '/learner'],
+  ['//evil.example', ['people.read'], '/admin'],
+])('keeps the home the person signed in at: %s with %j', async (to, permissions, home) => {
+  api.fetchMe.mockResolvedValue(personIn(PINE, permissions));
+  const response = await opening(new URLSearchParams({ id: PINE, to }).toString());
+  expect(response.headers.get('location')).toBe(home);
+});
+
 it('opens none that is not in the account, and forgets nothing', async () => {
   const response = await opening('id=0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a99');
   expect(response.headers.get('location')).toBe('/account/lms');
