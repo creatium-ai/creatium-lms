@@ -157,7 +157,7 @@ describe('a course that reports no score', () => {
 
 describe('the score a coach, roleplay or assessment signed', () => {
   it('is final and has no pass mark', async () => {
-    const { userId } = await w.actor(['learner']);
+    const { id: userId } = await w.actor(['learner']);
     const courseId = await seedCourse(w.db, w.org, LINK_CONTENT);
     await w.db.insert(schema.enrolments).values({ organisationId: w.org, userId, courseId });
     const at = await launchCourse(w.db, { organisationId: w.org, userId, courseId });
