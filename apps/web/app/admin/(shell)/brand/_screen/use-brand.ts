@@ -4,6 +4,7 @@ import { BRAND_PICTURE_KINDS, type BrandLook, type PictureBody } from '@open-lms
 import { useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook, STANDARD_LOOK } from '../../../../_brand/palette';
+import { lookOf } from '../../../_brand/pick-color';
 import { changeLookAction, changePictureAction } from './actions';
 import type { BrandResult } from './change';
 import { COPY, wordsFor } from './copy';
@@ -20,7 +21,8 @@ export interface BrandDraft {
   changed: boolean;
   busy: boolean;
   message: Message;
-  setLook: (change: Partial<BrandLook>) => void;
+  /** Going back to the color in use brings back the accent in use with it. */
+  setColor: (mainColor: string) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
   remove: (kind: PictureKind) => void;
   /** True once nothing is left to save. */
@@ -124,9 +126,9 @@ export function useBrand(current: BrandView): BrandDraft {
     look,
     pictures: picturesOf(picked, saved),
     changed: parts.length > 0,
-    setLook: (change) => {
+    setColor: (mainColor) => {
       setMessage(null);
-      setLook((now) => ({ ...now, ...change }));
+      setLook(saved.look?.mainColor === mainColor ? saved.look : lookOf(mainColor));
     },
     pick,
     // With none in use, taking back the one just chosen changes nothing.

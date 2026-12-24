@@ -7,7 +7,6 @@ import { VisuallyHidden } from '../../../_ui/parts';
 import adminHome from '../../../_ui/photos/home.webp';
 import { SIGN_IN_PHOTO } from '../../../_entry/photo';
 import { ColorDots } from '../../../_brand/ColorDots';
-import { lookOf } from '../../../_brand/pick-color';
 import { COPY, PICTURE_NAMES } from './copy';
 import { PictureRow } from './PictureRow';
 import * as S from './styles';
@@ -47,7 +46,7 @@ export function BrandFields({
           labelledBy={COLOR_ID}
           value={brand.look.mainColor}
           logo={brand.pictures.logo}
-          onChange={(color) => brand.setLook(lookOf(color))}
+          onChange={brand.setColor}
         />
       </SectionCard>
       <SectionCard title={COPY.pictures}>

@@ -97,6 +97,22 @@ describe('the Brand page', () => {
     expect(publish()?.disabled).toBe(true);
   });
 
+  it('keeps the accent in use when Escape puts the color back', async () => {
+    show({ look: { mainColor: '#7A1F2B', accentColor: '#2255CC' } });
+    await userEvent.click(screen.getByRole('button', { name: /^Your own color/ }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Color code' }), {
+      target: { value: '#1D2424' },
+    });
+    // Behind the open picker the page is hidden from assistive technology.
+    const behind = screen.getByRole<HTMLButtonElement>('button', {
+      name: COPY.publish,
+      hidden: true,
+    });
+    await waitFor(() => expect(behind.disabled).toBe(false));
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(publish()?.disabled).toBe(true));
+  });
+
   it('publishes a logo and every picture together', async () => {
     const brand = { look: null, logo: '/logo', background: '/b', signIn: '/s', adminHome: '/a' };
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
