@@ -43,6 +43,7 @@ async function enrolledAgain(courseId: string, row: LearnerRow): Promise<Learner
 export function useLearnerActions(courseId: string) {
   const router = useRouter();
   const [asking, setAsking] = useState<LearnerRow | null>(null);
+  const [dating, setDating] = useState<LearnerRow | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<LearnerMessage | null>(null);
   const sending = useRef(false);
@@ -63,6 +64,10 @@ export function useLearnerActions(courseId: string) {
 
   return {
     asking,
+    /** Whose due date is being changed. */
+    dating,
+    changeDue: setDating,
+    say: (text: string) => setMessage({ ok: true, text }),
     busy,
     message,
     cancel: () => setAsking(null),

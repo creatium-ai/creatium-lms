@@ -207,14 +207,14 @@ describe('making a course from a tool', () => {
   it('leads to the form with this tool chosen', async () => {
     show({ kind: 'list', tools: [aTool()], sharesPersonData: true }, true);
     await open();
-    await actor.click(screen.getByRole('menuitem', { name: 'Make a course' }));
-    expect(navigation.push).toHaveBeenCalledWith(`/admin/courses/new/tool?tool=${TOOL_ID}`);
+    await actor.click(screen.getByRole('menuitem', { name: 'Add to library' }));
+    expect(navigation.push).toHaveBeenCalledWith(`/admin/courses/library/tool?tool=${TOOL_ID}`);
   });
 
   it('is not offered to someone who may not make courses', async () => {
     list();
     await open();
-    expect(screen.queryByRole('menuitem', { name: 'Make a course' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Add to library' })).toBeNull();
   });
 });
 

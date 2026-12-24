@@ -1,5 +1,5 @@
 {
-  "id": "54d30617-c988-465a-b144-42a5dbc0d25e",
+  "id": "481ac063-4893-44f2-ae42-47887e7f1443",
   "prevId": "c26b940b-d052-4e02-972e-981134877e4e",
   "version": "7",
   "dialect": "postgresql",
@@ -4453,6 +4453,106 @@
       },
       "isRLSEnabled": false
     },
+    "public.launch_results": {
+      "name": "launch_results",
+      "schema": "",
+      "columns": {
+        "launch_id": {
+          "name": "launch_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "score": {
+          "name": "score",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recorded_at": {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "launch_results_attempt_recorded": {
+          "name": "launch_results_attempt_recorded",
+          "columns": [
+            {
+              "expression": "attempt_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "recorded_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "launch_results_organisation_id_organisations_id_fk": {
+          "name": "launch_results_organisation_id_organisations_id_fk",
+          "tableFrom": "launch_results",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "launch_results_attempt_organisation_fk": {
+          "name": "launch_results_attempt_organisation_fk",
+          "tableFrom": "launch_results",
+          "tableTo": "attempts",
+          "columnsFrom": [
+            "attempt_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "launch_results_score_is_a_share": {
+          "name": "launch_results_score_is_a_share",
+          "value": "\"launch_results\".\"score\" between 0 and 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.scorm_attempts": {
       "name": "scorm_attempts",
       "schema": "",
@@ -7811,74 +7911,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.admin_home_pictures": {
-      "name": "admin_home_pictures",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "admin_home_pictures_organisation_id_organisations_id_fk": {
-          "name": "admin_home_pictures_organisation_id_organisations_id_fk",
-          "tableFrom": "admin_home_pictures",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "admin_home_pictures_content_type_known": {
-          "name": "admin_home_pictures_content_type_known",
-          "value": "\"admin_home_pictures\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
-        },
-        "admin_home_pictures_size": {
-          "name": "admin_home_pictures_size",
-          "value": "octet_length(\"admin_home_pictures\".\"bytes\") between 1 and 614400"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.brand_logos": {
       "name": "brand_logos",
       "schema": "",
@@ -8068,74 +8100,6 @@
         "learner_backgrounds_size": {
           "name": "learner_backgrounds_size",
           "value": "octet_length(\"learner_backgrounds\".\"bytes\") between 1 and 614400"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.sign_in_pictures": {
-      "name": "sign_in_pictures",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "version": {
-          "name": "version",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "content_type": {
-          "name": "content_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "sign_in_pictures_organisation_id_organisations_id_fk": {
-          "name": "sign_in_pictures_organisation_id_organisations_id_fk",
-          "tableFrom": "sign_in_pictures",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "sign_in_pictures_content_type_known": {
-          "name": "sign_in_pictures_content_type_known",
-          "value": "\"sign_in_pictures\".\"content_type\" in ('image/webp', 'image/jpeg', 'image/png')"
-        },
-        "sign_in_pictures_size": {
-          "name": "sign_in_pictures_size",
-          "value": "octet_length(\"sign_in_pictures\".\"bytes\") between 1 and 614400"
         }
       },
       "isRLSEnabled": false

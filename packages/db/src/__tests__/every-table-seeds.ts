@@ -1,0 +1,226 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { recordAudit } from '../audit.js';
+import { recordConsent } from '../consents.js';
+import { type PeoplePolicy } from '../people/index.js';
+import * as schema from '../schema.js';
+import { createScimToken } from '../scim-tokens.js';
+import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
+import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
+import { seedEveryLtiTable } from './lti-seeds.js';
+import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
+import { launchScorm, seedScormPackage } from './scorm-seeds.js';
+import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
+import { seedFileEnrolment, seedVideo } from './video-seeds.js';
+
+// The people functions take their rules from the API; any rule will do to make one change.
+export const anyone: PeoplePolicy = {
+  mayAct: () => true,
+  mayManage: () => true,
+  mayAssign: () => true,
+  canManageRoles: () => true,
+  protectedRole: 'it_admin',
+  keptRoles: ['it_admin'],
+};
+// Worked out here: a stored token is only ever the digest of a secret nobody keeps.
+export const tokenFor = (label: string) => ({
+  id: randomUUID(),
+  tokenHash: createHash('sha256').update(label).digest('hex'),
+  label,
+});
+
+// Someone watching an uploaded file: a course that plays it, and an address it loads from.
+async function someoneWatching(db: TestDb, org: string): Promise<void> {
+  const { id: enrolmentId, videoId } = await seedFileEnrolment(db, org);
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId: org, enrolmentId })
+    .returning();
+  await db.insert(schema.videoPlaybackGrants).values({
+    organisationId: org,
+    attemptId: attempt.id,
+    videoId,
+    tokenHash: tokenFor(`playing ${org}`).tokenHash,
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+}
+
+/** An organisation with at least one row in every table that belongs to one. */
+export async function seedEveryTable(db: TestDb): Promise<string> {
+  const org = await seedOrganisation(db);
+  await db.insert(schema.organisationSetups).values({ organisationId: org });
+  const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  const unit = await seedUnit(db, org);
+  await db
+    .insert(schema.orgUnitMembers)
+    .values({ orgUnitId: unit, userId: lead, organisationId: org });
+  await db
+    .insert(schema.roleAssignments)
+    .values({ organisationId: org, userId: lead, role: 'admin' });
+  const [course] = await db
+    .insert(schema.courses)
+    .values({ organisationId: org, title: 'Real course', published: true, ...LINK_CONTENT })
+    .returning();
+  const [enrolment] = await db
+    .insert(schema.enrolments)
+    .values({ organisationId: org, userId: lead, courseId: course.id })
+    .returning();
+  const [attempt] = await db
+    .insert(schema.attempts)
+    .values({ organisationId: org, enrolmentId: enrolment.id })
+    .returning();
+  await db
+    .insert(schema.launchResults)
+    .values({ launchId: randomUUID(), organisationId: org, attemptId: attempt.id, score: 0.8 });
+  await someoneWatching(db, org);
+  await seedVideo(db, org, course.id, { uploadedBy: lead, storageUploadId: 'open' });
+  const played = await seedEnrolment(db, org);
+  await seedScormPackage(db, org, played.courseId);
+  await launchScorm(db, played);
+  const told = await seedEnrolment(db, org);
+  await seedCmi5Package(db, org, told.courseId);
+  await launchCmi5(db, told);
+  const [divided] = await db
+    .insert(schema.courses)
+    .values({ organisationId: org, title: 'Real course of modules' })
+    .returning();
+  await seedItem(db, await seedModule(db, { organisationId: org, courseId: divided.id }));
+  await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
+  await db.insert(schema.learnerActivity).values({
+    organisationId: org,
+    userId: lead,
+    lastActiveAt: new Date(),
+  });
+  await db
+    .insert(schema.enrolmentRules)
+    .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
+  const [path] = await db
+    .insert(schema.learningPaths)
+    .values({ organisationId: org, title: 'Real path' })
+    .returning();
+  await db
+    .insert(schema.learningPathCourses)
+    .values({ organisationId: org, pathId: path.id, courseId: course.id, position: 0 });
+  await db
+    .insert(schema.learningPathAssignments)
+    .values({ organisationId: org, pathId: path.id, kind: 'person', userId: lead });
+  const [skill] = await db
+    .insert(schema.skills)
+    .values({ organisationId: org, name: 'Real skill' })
+    .returning();
+  const [job] = await db
+    .insert(schema.jobRoles)
+    .values({ organisationId: org, name: 'Real job' })
+    .returning();
+  await db
+    .insert(schema.roleSkillTargets)
+    .values({ organisationId: org, jobRoleId: job.id, skillId: skill.id, targetLevel: 3 });
+  await db.insert(schema.learnerProfiles).values({ organisationId: org, userId: lead });
+  await db
+    .insert(schema.learnerSkillLevels)
+    .values({ organisationId: org, userId: lead, skillId: skill.id, level: 3, source: 'manual' });
+  await recordConsent(db, {
+    organisationId: org,
+    userId: lead,
+    source: 'hr',
+    granted: true,
+    noticeVersion: 'v1',
+  });
+  await db.insert(schema.aiProviderKeys).values({
+    organisationId: org,
+    provider: 'openai',
+    model: 'm1',
+    sealedKey: 'sealed',
+    sealedWith: 'k1',
+    lastFour: '0001',
+    inUse: true,
+  });
+  const [connection] = await db
+    .insert(schema.connectorConnections)
+    .values({ organisationId: org, provider: 'hubspot', sealedKey: 'sealed', sealedWith: 'k1' })
+    .returning();
+  const sealed = { provider: 'google_drive', sealedKey: 'sealed', sealedWith: 'k1' };
+  await db
+    .insert(schema.connectorApps)
+    .values({ organisationId: org, clientId: 'client', ...sealed });
+  await db.insert(schema.connectorSignIns).values({
+    organisationId: org,
+    userId: lead,
+    stateHash: 'a'.repeat(64),
+    expiresAt: new Date(),
+    ...sealed,
+  });
+  await db.insert(schema.connectorRecords).values({
+    connectionId: connection.id,
+    organisationId: org,
+    kind: 'deal',
+    externalId: '1',
+    title: 'A deal',
+    allowedPrincipals: ['email:someone@example.test'],
+  });
+  await db
+    .insert(schema.contextPolicies)
+    .values({ organisationId: org, itemId: course.id, allowedFields: ['role', 'team'] });
+  const [group] = await db
+    .insert(schema.groups)
+    .values({ organisationId: org, name: 'Real group' })
+    .returning();
+  await db
+    .insert(schema.groupMembers)
+    .values({ organisationId: org, groupId: group.id, userId: lead });
+  await db
+    .insert(schema.groupRoleMappings)
+    .values({ organisationId: org, groupPath: '/Real', role: 'author' });
+  await db
+    .insert(schema.mcpSettings)
+    .values({ organisationId: org, enabled: true, chatgpt: false, claude: true, version: 1 });
+  const picture = {
+    organisationId: org,
+    contentType: 'image/png',
+    bytes: Buffer.from('x'),
+  } as const;
+  await db.insert(schema.learnerBackgrounds).values(picture);
+  await db.insert(schema.signInPictures).values(picture);
+  await db.insert(schema.adminHomePictures).values(picture);
+  await db.insert(schema.brandLogos).values(picture);
+  await db.insert(schema.aiCoaches).values({
+    organisationId: org,
+    name: 'Ada',
+    pictureVersion: randomUUID(),
+    pictureType: picture.contentType,
+    pictureBytes: picture.bytes,
+  });
+  await db
+    .insert(schema.brandLooks)
+    .values({ organisationId: org, mainColor: '#7A1F2B', accentColor: '#C2410C' });
+  await db.insert(schema.companySignUps).values({
+    id: randomUUID(),
+    organisationId: org,
+    personId: lead,
+    name: 'Another school',
+    slug: `school-${org}`,
+    email: `${lead}@example.test`,
+    codeHash: createHash('sha256').update(lead).digest('hex'),
+    expiresAt: new Date('2026-12-21T00:00:00Z'),
+  });
+  await db.insert(schema.personInvites).values({
+    organisationId: org,
+    userId: lead,
+    tokenHash: createHash('sha256').update(org).digest('hex'),
+    expiresAt: new Date('2026-12-21T00:00:00Z'),
+  });
+  await db.transaction((tx) =>
+    recordAudit(
+      tx,
+      { id: lead, organisationId: org, requestId: 'req-real' },
+      { action: 'person.created', targetId: lead, details: {} },
+    ),
+  );
+  await createScimToken(
+    db,
+    { id: lead, organisationId: org, requestId: 'req-real' },
+    anyone,
+    tokenFor('Real directory'),
+  );
+  await seedEveryLtiTable(db, org);
+  return org;
+}

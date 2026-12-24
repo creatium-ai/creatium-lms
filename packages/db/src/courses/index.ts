@@ -19,6 +19,7 @@ export {
   type LaunchRequest,
   type LaunchResult,
 } from './launch.js';
+export * from './launch-result.js';
 export * from './lists.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';

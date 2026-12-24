@@ -1,7 +1,8 @@
-import { eq, lte, sql } from 'drizzle-orm';
+import { and, eq, lte, sql } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type CourseRow } from './authoring.js';
+import { isSingle } from './course-list.js';
 
 const { courses } = schema;
 
@@ -17,6 +18,7 @@ export async function listCourseCategories(
   db: Database,
   organisationId: string,
   perCategory: number,
+  single?: boolean,
 ): Promise<CourseCategoryRow[]> {
   const key = sql`lower(${courses.category})`;
   const ranked = db.$with('ranked').as(
@@ -32,7 +34,7 @@ export async function listCourseCategories(
           .as('place'),
       })
       .from(courses)
-      .where(eq(courses.organisationId, organisationId)),
+      .where(and(eq(courses.organisationId, organisationId), isSingle(single))),
   );
   const rows = await db
     .with(ranked)

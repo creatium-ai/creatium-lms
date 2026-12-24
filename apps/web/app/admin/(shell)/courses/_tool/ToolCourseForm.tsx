@@ -24,7 +24,6 @@ export interface ToolCourseFormProps {
   initial: FormValues;
   categories?: readonly string[];
   cancelHref: string;
-  onSaved: () => void;
 }
 
 /** The tool beside the course's own fields: the course cannot be sent without one. */
@@ -45,7 +44,7 @@ function useTool(chosen: string | null, isGone: boolean) {
   return { tool, setTool, isMissing, isShownMissing, isRefused, setRefused, ask };
 }
 
-function useToolCourse({ initial, chosen, isGone, onSaved }: ToolCourseFormProps) {
+function useToolCourse({ initial, chosen, isGone }: ToolCourseFormProps) {
   const tool = useTool(chosen, isGone);
   const form = useCourseForm({
     initial,
@@ -57,9 +56,6 @@ function useToolCourse({ initial, chosen, isGone, onSaved }: ToolCourseFormProps
       const result = await addToolCourseAction(values, tool.tool);
       if (result.kind === 'conflict') {
         tool.setRefused(tool.tool);
-      }
-      if (result.kind === 'saved') {
-        onSaved();
       }
       return result;
     },

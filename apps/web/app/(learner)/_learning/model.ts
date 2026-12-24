@@ -23,7 +23,7 @@ export interface Course {
   id: string;
   title: string;
   summary: string | null;
-  /** `YYYY-MM-DD`. */
+  /** `YYYY-MM-DD`, or the moment that day ends. */
   due: string | null;
   /** The moment it was completed. It stays, also when an item is added later. */
   finishedOn: string | null;

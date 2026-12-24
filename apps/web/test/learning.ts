@@ -33,6 +33,7 @@ export function myCourse(over: Partial<MyCourse> = {}): MyCourse {
     enrolmentId: ENROLMENT_ID,
     enrolledAt: STARTED,
     completedAt: null,
+    dueAt: null,
     state: 'not_started',
     available: true,
     course: {

@@ -1,29 +1,34 @@
 'use client';
 
+import type { LibraryKind } from '@open-lms/contracts';
 import { Button, Dialog } from '@open-lms/maker-ui';
-import { useId, type JSX } from 'react';
+import { useId, type JSX, type RefObject } from 'react';
 import { failureText } from '../_copy/reasons';
 import { Problem } from '../_form/CourseForm';
 import { Form } from '../_form/styles';
-import { ITEM_COPY as C, NOT_ADDED } from './copy';
+import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED } from './copy';
 import { ItemFields } from './ItemFields';
 import { useAddItem } from './useAddItem';
 
 export interface AddItemDialogProps {
+  kind: LibraryKind;
   onAdded: (title: string) => void;
   onClose: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
 }
 
 /** Asks what to add to the library: something that exists already, by its address. */
-export function AddItemDialog({ onAdded, onClose }: AddItemDialogProps): JSX.Element {
+export function AddItemDialog(props: AddItemDialogProps): JSX.Element {
+  const { kind, onAdded, onClose, returnFocus } = props;
   const formId = useId();
-  const { problem, submit, ...form } = useAddItem(onAdded);
+  const { problem, submit, ...form } = useAddItem(kind, onAdded);
   return (
     <Dialog
       open
-      title={C.title}
+      title={ITEM_TITLE[kind]}
       busy={form.busy}
       onClose={onClose}
+      returnFocus={returnFocus}
       actions={
         <Button
           type="submit"

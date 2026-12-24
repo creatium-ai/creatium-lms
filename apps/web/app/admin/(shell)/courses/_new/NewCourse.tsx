@@ -27,7 +27,6 @@ interface CategoryProps {
 interface NewCourseProps extends CategoryProps {
   /** Whose course it is, so nobody else gets it back. */
   owner: string;
-  hasTools?: boolean;
 }
 
 interface TitleProps {
@@ -104,7 +103,7 @@ function StepTitle({ at, step, title }: HeadingProps): JSX.Element {
 }
 
 /** A new course in three steps. Nothing is sent before the last one. */
-export function NewCourse({ owner, categories, hasTools = false }: NewCourseProps): JSX.Element {
+export function NewCourse({ owner, categories }: NewCourseProps): JSX.Element {
   const course = useNewCourse(owner);
   const { step, values } = course;
   const { draft } = course.edit;
@@ -130,7 +129,7 @@ export function NewCourse({ owner, categories, hasTools = false }: NewCourseProp
         ) : (
           <StepTitle at={title} step={step} title={values.title} />
         )}
-        {step === 'content' ? <ContentStep {...{ course, saved, hasTools }} /> : null}
+        {step === 'content' ? <ContentStep {...{ course, saved }} /> : null}
         {step === 'preview' ? <PreviewStep {...{ values, draft, failed, go }} /> : null}
       </NoticedBody>
       <StepButtons

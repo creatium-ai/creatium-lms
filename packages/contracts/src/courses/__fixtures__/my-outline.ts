@@ -29,6 +29,7 @@ export const OUTLINE: MyOutline = {
   title: COURSE_TITLE,
   state: 'in_progress',
   completedAt: null,
+  dueAt: null,
   available: true,
   itemCounts: { total: 3, completed: 1 },
   attempt: progress(id(500), 0.5, null),

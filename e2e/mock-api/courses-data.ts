@@ -129,28 +129,31 @@ const NAMED: Course[] = [
   course({ id: COURSES.manyModules, title: 'Everything about the product', content: null }),
 ];
 
+// Most courses are made of modules: these too (see modules-data.ts).
 const TOPICS = ['Discovery calls', 'Giving feedback', 'Fire safety', 'Expense rules', 'First week'];
 const OTHERS = 30;
+const generatedId = (index: number): string =>
+  `33333333-3333-4333-8333-${String(index).padStart(12, '0')}`;
+export const GENERATED_IDS = Array.from({ length: OTHERS }, (_unused, index) => generatedId(index));
 const generated = (index: number): Course =>
   course({
-    id: `33333333-3333-4333-8333-${String(index).padStart(12, '0')}`,
+    id: generatedId(index),
     title: `${TOPICS[index % TOPICS.length] ?? 'Course'}, part ${Math.floor(index / TOPICS.length) + 1}`,
     published: index % THIRD !== 0,
-    content: index % 2 === 0 ? video(`part-${index}`, 300) : link(`part-${index}`),
+    content: null,
   });
 
 export const seedCourses = (): Course[] =>
-  structuredClone([
-    ...NAMED,
-    ...Array.from({ length: OTHERS }, (_unused, index) => generated(index)),
-  ]);
+  structuredClone([...NAMED, ...GENERATED_IDS.map((_id, index) => generated(index))]);
 
+/** A course made of modules with a small class, among the first few on Home. */
+export const CLASS = { id: GENERATED_IDS[5] ?? '', title: 'Discovery calls, part 2' } as const;
 /** How many are enrolled in some of the generated courses, and how many of them completed it. */
 export const SMALL_CLASSES: Readonly<Record<string, readonly [number, number]>> = {
   'Discovery calls, part 2': [25, 21],
-  'Discovery calls, part 3': [40, 31],
   'Discovery calls, part 5': [32, 21],
   'Discovery calls, part 6': [18, 7],
+  'Fire safety, part 2': [40, 31],
   'Expense rules, part 2': [60, 60],
 };
 
@@ -187,6 +190,10 @@ export const enrolled = (courseId: string, person: Named, enrolmentId: string): 
   enrolledAt: ADDED,
   removedAt: null,
   completedAt: null,
+  dueAt: null,
+  overdue: false,
+  byHand: true,
+  ownDueAt: null,
   attempt: null,
   scores: [],
 });

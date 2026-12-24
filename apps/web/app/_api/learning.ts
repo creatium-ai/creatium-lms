@@ -1,9 +1,12 @@
 import 'server-only';
 import {
   AttemptProgress,
+  ContextLaunchResponse,
   DEFAULT_PAGE_SIZE,
   ItemLaunchResponse,
   LaunchResponse,
+  LaunchResultBody,
+  LaunchResultResponse,
   LearnerProfile,
   MyLearningSummary,
   Playback,
@@ -161,4 +164,33 @@ export async function confirmCompletion(
     { method: 'POST', path: `/me/attempts/${attemptId}/complete`, shape: AttemptProgress },
     context,
   );
+}
+
+/** Opens a coach or roleplay course: its address, and the person's signed context for it. */
+export async function launchContext(
+  courseId: string,
+  context?: ApiCallContext,
+): Promise<ApiResult<ContextLaunchResponse>> {
+  if (!isId(courseId)) {
+    return noSuchThing();
+  }
+  const path = `/me/courses/${courseId}/context-launch`;
+  return callApi({ method: 'POST', path, shape: ContextLaunchResponse }, context);
+}
+
+/** Records that the session of one launch is over, with its score when there is one. */
+export async function recordResult(
+  launchId: string,
+  result: unknown,
+  context?: ApiCallContext,
+): Promise<ApiResult<LaunchResultResponse>> {
+  if (!isId(launchId)) {
+    return noSuchThing();
+  }
+  const body = LaunchResultBody.strip().safeParse(result);
+  if (!body.success) {
+    return refused('validation_failed', 400);
+  }
+  const path = `/me/launches/${launchId}/result`;
+  return callApi({ method: 'POST', path, body: body.data, shape: LaunchResultResponse }, context);
 }

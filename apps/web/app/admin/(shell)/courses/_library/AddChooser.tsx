@@ -1,0 +1,70 @@
+'use client';
+
+import type { LibraryKind } from '@open-lms/contracts';
+import { Dialog } from '@open-lms/maker-ui';
+import { useRouter } from 'next/navigation';
+import { useId, type JSX, type RefObject } from 'react';
+import { KindIcon } from '../_outline/KindIcon';
+import { newFilePath } from '../_own/paths';
+import { TOOL_COURSE_PATH } from '../_tool/paths';
+import * as S from './add-styles';
+import { ADD_COPY as C, KIND_CHOICES } from './copy';
+
+type Icon = Parameters<typeof KindIcon>[0]['kind'];
+
+/** What cannot be added by its link alone, on a page of its own. */
+const OWN_PAGES: readonly { id: 'tool' | 'video' | 'package'; icon: Icon; href: string }[] = [
+  { id: 'tool', icon: 'lti', href: TOOL_COURSE_PATH },
+  { id: 'video', icon: 'video', href: newFilePath('video') },
+  { id: 'package', icon: 'scorm', href: newFilePath('package') },
+];
+
+interface TileProps {
+  icon: Icon;
+  label: string;
+  onClick: () => void;
+}
+
+const Tile = ({ icon, label, onClick }: TileProps): JSX.Element => (
+  <li>
+    <S.Tile type="button" onClick={onClick}>
+      <S.Round>
+        <KindIcon kind={icon} />
+      </S.Round>
+      {label}
+    </S.Tile>
+  </li>
+);
+
+export interface AddChooserProps {
+  onKind: (kind: LibraryKind) => void;
+  onClose: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
+}
+
+/** Asks what to add: an item by its link, or something that is assigned on its own for now. */
+export function AddChooser({ onKind, onClose, returnFocus }: AddChooserProps): JSX.Element {
+  const router = useRouter();
+  const [byLink, alone, note] = [useId(), useId(), useId()];
+  return (
+    <Dialog open size="lg" title={C.title} onClose={onClose} returnFocus={returnFocus}>
+      <S.Group>
+        <S.GroupTitle id={byLink}>{C.byLink}</S.GroupTitle>
+        <S.Tiles aria-labelledby={byLink} data-across={4}>
+          {KIND_CHOICES.map(({ value, label }) => (
+            <Tile key={value} icon={value} label={label} onClick={() => onKind(value)} />
+          ))}
+        </S.Tiles>
+      </S.Group>
+      <S.Group>
+        <S.GroupTitle id={alone}>{C.alone}</S.GroupTitle>
+        <S.Tiles aria-labelledby={alone} aria-describedby={note} data-across={3}>
+          {OWN_PAGES.map(({ id, icon, href }) => (
+            <Tile key={id} icon={icon} label={C[id]} onClick={() => router.push(href)} />
+          ))}
+        </S.Tiles>
+        <S.Note id={note}>{C.aloneNote}</S.Note>
+      </S.Group>
+    </Dialog>
+  );
+}

@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { CoursesPage, COURSES_PATH } from './courses-page';
+import { LIBRARY_PATH } from './library-page';
 
 /** Page object for the page that uploads a course's video. */
 export class VideoUploadPage {
@@ -13,14 +14,13 @@ export class VideoUploadPage {
     return this.courses.open(`${COURSES_PATH}/${courseId}/video`);
   }
 
-  /** Saves a course with nothing in it yet, and goes on to its upload. */
+  /** Names a video that is assigned on its own, from the library, and goes on to its upload. */
   async startWith(name: string): Promise<void> {
-    await this.courses.startCourse(name);
-    // The page takes a quick second press on its buttons for a double tap, unless one is between.
-    await this.courses.main.getByText('Nothing in this module yet').click();
-    await this.courses.toPreview(name);
-    await this.button('Save as draft').click();
-    await this.courses.link('Upload a video').click();
+    await this.courses.open(LIBRARY_PATH);
+    await this.button('Add to library').click();
+    await this.page.getByRole('button', { name: 'Upload a video', exact: true }).click();
+    await this.courses.field('Course name').fill(name);
+    await this.button('Next: choose the file').click();
   }
 
   /** Opens the picker as a person does. Until the page reacts to input the button does nothing. */

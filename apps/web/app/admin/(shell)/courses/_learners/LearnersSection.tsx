@@ -4,6 +4,9 @@ import { ConfirmDialog, EmptyState, SectionCard, UsersIcon } from '@open-lms/mak
 import type { JSX } from 'react';
 import type { Abilities } from '../_course/abilities';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
+import { changeOwnDueAction } from '../_actions/actions';
+import { ChangeDue } from '../_due/ChangeDue';
+import { dueChanged } from '../_due/due-copy';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import { Pager } from '../_list/Pager';
 import { LEARNERS_COPY as C, learnersCount, learnersProblem, removeTitle } from './learners-copy';
@@ -48,6 +51,29 @@ function Learners({ view, base, actions }: LearnersProps): JSX.Element {
   );
 }
 
+interface OwnDueProps {
+  courseId: string;
+  actions: LearnerActions;
+}
+
+function OwnDue({ courseId, actions }: OwnDueProps): JSX.Element | null {
+  const { dating: row, changeDue, say } = actions;
+  const close = () => changeDue(null);
+  return row?.own ? (
+    <ChangeDue
+      name={row.name}
+      due={row.own.due}
+      note={row.own.note}
+      send={(due) => changeOwnDueAction(courseId, row.userId, due)}
+      onSaved={() => {
+        say(dueChanged(row.name));
+        close();
+      }}
+      onClose={close}
+    />
+  ) : null;
+}
+
 export interface LearnersSectionProps {
   course: { id: string; title: string };
   view: Exclude<LearnersView, { kind: 'missing' }>;
@@ -75,6 +101,7 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
       ) : (
         <Learners view={view} base={base} actions={abilities.remove ? actions : undefined} />
       )}
+      <OwnDue courseId={course.id} actions={actions} />
       <ConfirmDialog
         open={actions.asking !== null}
         onClose={actions.cancel}

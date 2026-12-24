@@ -2,7 +2,7 @@ import type { Failure } from '../_actions/outcome';
 
 /** One item is in the way of the whole save, so its name is what helps. */
 export const notInLibrary = (title: string | null): string =>
-  `${title ? `“${title}”` : 'An item you added'} is no longer in the library.`;
+  `${title ? `“${title}”` : 'A lesson you added'} is no longer in the library.`;
 
 /** Why an action did not happen, as one plain sentence. `conflict` is worded per action. */
 export function failureText(failure: Failure, conflict: string): string {

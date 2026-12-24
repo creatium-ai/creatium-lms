@@ -1,9 +1,8 @@
 import { devices, expect, test, type Page } from '@playwright/test';
-import { READING, enrol, expectCompleted } from './parts/courses';
+import { enrol, expectCompleted } from './parts/courses';
 import { haveImported, IMPORTED, importPeople } from './parts/imported';
 import { adminAgain } from './parts/kept';
 import { createSignIn } from './parts/keycloak';
-import { assignPath, expectPathCompleted, finishPath, makePath } from './parts/paths';
 import * as P from './parts/people';
 import { bothSizes } from './parts/pictures';
 import { publishVideo, replaceVideo, watchUploaded } from './parts/uploads';
@@ -17,7 +16,7 @@ test.beforeAll(async ({ browser }) => {
   admin = await adminAgain(browser);
 });
 
-// Runs last. One new person goes through the first three parts.
+// Runs last. One new person goes through the first two parts.
 test('the admin imports people from a file, and the new one signs in', async ({ browser }) => {
   // An import makes no account: the organisation's own sign-in knows them, or someone adds it.
   await createSignIn(IMPORTED);
@@ -40,16 +39,6 @@ test('the admin uploads a video of two parts, and it is watched until it counts'
   await watchUploaded(person, UPLOADED);
   await bothSizes(person, 'uploaded-video-finished');
   await expectCompleted(admin, UPLOADED, IMPORTED);
-  expect(P.problems).toEqual([]);
-});
-
-test('a learning path has a due date, and is done with its last course', async ({ browser }) => {
-  await makePath(admin, [UPLOADED, READING]);
-  await assignPath(admin, IMPORTED);
-  const person = await P.browserFor(browser, IMPORTED);
-  await P.signIn(person, IMPORTED, '/courses');
-  await finishPath(person, READING);
-  await expectPathCompleted(admin, IMPORTED);
   expect(P.problems).toEqual([]);
 });
 

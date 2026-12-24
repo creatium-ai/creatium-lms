@@ -44,7 +44,9 @@ describe('the enrolment rules API', () => {
 
   it('saves a rule and says whether it is new', async () => {
     const { session, sent } = answering(201, { ...aRule(), created: true });
-    expect(await createRule(COURSE_ID, TARGET, session)).toMatchObject({ data: { created: true } });
+    expect(await createRule(COURSE_ID, { target: TARGET }, session)).toMatchObject({
+      data: { created: true },
+    });
     expect(sent()).toEqual(['POST', RULES, { target: TARGET }]);
   });
 

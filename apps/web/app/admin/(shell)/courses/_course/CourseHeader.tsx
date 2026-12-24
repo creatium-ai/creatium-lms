@@ -35,11 +35,7 @@ export const Trail = ({ current }: { current: string }): JSX.Element => (
   />
 );
 
-/** What has to be added before the course can be published. Other changes start at its details. */
-const EDIT_LABEL: Readonly<Partial<Record<CourseState, string>>> = {
-  needs_length: 'Add the length',
-  no_content: 'Add a link or video',
-};
+const ADD_LENGTH = 'Add the length';
 const ADD_CONTENT = 'Add content';
 
 /** Who does not see the course, and what is in the way of publishing it. Usually nothing. */
@@ -65,45 +61,48 @@ interface Way {
   href: string;
 }
 
-/** The upload that fits: a package into an empty course, or a new one for the one it has. */
-const uploadInto = ({ id, content }: Course): Way[] => {
-  const href = packagePath(id);
-  if (content === null) {
-    return [{ label: PACKAGE_COPY.upload, href }];
-  }
-  return isPackageKind(content.kind) ? [{ label: PACKAGE_COPY.replace, href }] : [];
-};
-
-/** A video file goes into a course that is one part, or has nothing in it yet. */
-const videoInto = ({ id, content, moduleCounts }: Course): Way[] => {
-  const href = videoPath(id);
-  if (content === null) {
-    return moduleCounts ? [] : [{ label: UPLOAD_COPY.upload, href }];
-  }
-  return content.kind === 'video' ? [{ label: UPLOAD_COPY.replace, href }] : [];
-};
-
 export interface CourseHeaderProps {
   course: Course;
   state: CourseState;
-  /** What it opens is changed on the page of its modules. Not so for a course that is one part. */
-  hasModules: boolean;
   /** How many learners it has, for a draft. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
   /** What it is made of, for the facts about it. */
   content?: ModulesView;
 }
 
-/** What to do next with what the course opens, for as long as something is missing or to replace. */
-function waysOf({ course, state, hasModules }: CourseHeaderProps): Way[] {
-  const needed = EDIT_LABEL[state];
-  if (hasModules) {
-    const label = state === 'no_content' ? ADD_CONTENT : needed;
-    const add = label ? [{ label, href: contentPath(course.id) }] : [];
-    return [...add, ...videoInto(course)];
+/** What a course that opens one thing of its own can have in its place: a file of the same type. */
+function replacedIn({ id, content }: Course): Way[] {
+  if (content?.kind === 'video') {
+    return [{ label: UPLOAD_COPY.replace, href: videoPath(id) }];
   }
-  const edit = needed ? [{ label: needed, href: editPath(course.id) }] : [];
-  return [...videoInto(course), ...uploadInto(course), ...edit];
+  return content !== null && isPackageKind(content.kind)
+    ? [{ label: PACKAGE_COPY.replace, href: packagePath(id) }]
+    : [];
+}
+
+/**
+ * A library item starts as an empty course that waits for its file. Whoever leaves before the file
+ * is in finds the way back here; the video page then carries on with what was sent.
+ */
+function uploadsInto({ id, moduleCounts }: Course): Way[] {
+  return moduleCounts === undefined
+    ? [
+        { label: UPLOAD_COPY.upload, href: videoPath(id) },
+        { label: PACKAGE_COPY.upload, href: packagePath(id) },
+      ]
+    : [];
+}
+
+/** What to do next with what the course opens. One with nothing in it yet gets modules or a file. */
+function waysOf({ course, state }: CourseHeaderProps): Way[] {
+  const length = state === 'needs_length' ? [ADD_LENGTH] : [];
+  if (course.content === null) {
+    const labels = state === 'no_content' ? [ADD_CONTENT] : length;
+    const add = labels.map((label) => ({ label, href: contentPath(course.id) }));
+    return [...add, ...uploadsInto(course)];
+  }
+  const edit = length.map((label) => ({ label, href: editPath(course.id) }));
+  return [...replacedIn(course), ...edit];
 }
 
 /** The way back, then the course and what can be done with it. */

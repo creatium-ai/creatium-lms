@@ -67,6 +67,7 @@ const enrolled = (held: MockCourse, completedAt: string | null): MockEnrolment =
   enrolmentId: randomUUID(),
   enrolledAt: JOINED,
   completedAt,
+  dueAt: null,
   removed: false,
   course: held,
   attempt: null,
@@ -74,7 +75,7 @@ const enrolled = (held: MockCourse, completedAt: string | null): MockEnrolment =
 
 function made(
   key: keyof typeof NUMBER,
-  about: { title: string; description?: string; completedAt?: string },
+  about: { title: string; description?: string; completedAt?: string; dueAt?: string },
   modules: readonly { title: string; items: readonly Item[] }[],
 ): MockEnrolment {
   const { title, description = null, completedAt = null } = about;
@@ -82,6 +83,7 @@ function made(
   let place = 0;
   return {
     ...enrolled({ ...base, id: MODULE_COURSES[key], title, description }, completedAt),
+    dueAt: about.dueAt ?? null,
     modules: modules.map((module, index) => ({
       id: id('a', NUMBER[key], index + 1),
       title: module.title,
@@ -102,6 +104,7 @@ const onboarding = (): MockEnrolment =>
     {
       title: 'Sales onboarding',
       description: 'Handle price push-back and close renewals with confidence.',
+      dueAt: new Date(Date.now() + 19 * 86_400_000).toISOString(),
     },
     [
       {

@@ -3,9 +3,9 @@ import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
-import { COURSES } from '../../../mock-api/courses-data';
+import { CLASS, COURSES } from '../../../mock-api/courses-data';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
-import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
+import { CoursesPage, COURSES_PATH, OWN_PATH } from '../../../pages/courses-page';
 
 const LONG = 240_000;
 /** One learner, part of the way. */
@@ -45,18 +45,18 @@ test('a draft with learners says that they do not see it, until it is published'
   });
 
   await test.step('on Home, in place of how far they are', async () => {
+    await unpublish(courses, CLASS.id);
     await courses.open('/admin');
-    const sale = home.getByRole('link', { name: SALE.title });
-    await expect(sale).toContainText(ONE);
-    await expect(sale).not.toContainText('done');
-    await expect(home.getByRole('link', { name: PRIVACY.title })).toContainText(SOME);
+    const course = home.getByRole('link', { name: CLASS.title });
+    await expect(course).toContainText(SOME);
+    await expect(course).not.toContainText('done');
     await expectSound(page);
   });
 
-  await test.step('in Courses, as a card and as a row', async () => {
-    await courses.open(`${COURSES_PATH}?q=sale`);
+  await test.step('in its list, as a card and as a row', async () => {
+    await courses.open(`${OWN_PATH}?q=sale`);
     await expect(courses.course(SALE.title)).toContainText(ONE);
-    await courses.open(`${COURSES_PATH}?q=sale&view=list`);
+    await courses.open(`${OWN_PATH}?q=sale&view=list`);
     await expect(courses.main.getByText(ONE).filter({ visible: true })).toHaveCount(1);
     await expectSound(page);
   });
@@ -83,7 +83,7 @@ test('an author, who may not know how many learn it, sees a plain draft', async 
   await signInAs('author');
   await unpublish(courses, SALE.id);
   await expect(courses.main.getByText(/Not visible/)).toHaveCount(0);
-  await courses.open(`${COURSES_PATH}?q=sale`);
+  await courses.open(`${OWN_PATH}?q=sale`);
   await expect(courses.course(SALE.title)).toContainText('Draft');
   await expect(courses.course(SALE.title)).not.toContainText('Not visible');
 });
@@ -95,11 +95,12 @@ test('the hint fits at every size', async ({ page, signInAs, isMobile }) => {
   await signInAs('admin');
   await unpublish(courses, SALE.id);
   await unpublish(courses, PRIVACY.id);
+  await unpublish(courses, CLASS.id);
   const places = [
     `${COURSES_PATH}/${PRIVACY.id}`,
     '/admin',
-    `${COURSES_PATH}?q=a&status=draft`,
-    `${COURSES_PATH}?q=a&status=draft&view=list`,
+    `${OWN_PATH}?q=a&status=draft`,
+    `${OWN_PATH}?q=a&status=draft&view=list`,
   ];
   for (const place of places) {
     await test.step(place, async () => {

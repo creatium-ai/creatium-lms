@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, RowList } from '@open-lms/maker-ui';
+import { Button, Menu, RowList } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { ASSIGN_COPY as C, showAllText } from './assign-copy';
+import { DUE_COPY } from '../_due/due-copy';
+import { actionsFor, ASSIGN_COPY as C, showAllText } from './assign-copy';
 import type { AssignedRow } from './model';
 import * as S from './styles';
 import type { Unassign } from './useUnassign';
@@ -14,10 +15,24 @@ export interface AssignedListProps {
   rows: readonly AssignedRow[];
   more: boolean;
   unassign: Unassign;
+  onChangeDue: (row: AssignedRow) => void;
 }
 
+type RowMenuProps = Pick<AssignedListProps, 'unassign' | 'onChangeDue'> & { row: AssignedRow };
+
+const RowMenu = ({ row, unassign, onChangeDue }: RowMenuProps): JSX.Element => (
+  <Menu
+    label={actionsFor(row.name)}
+    items={[
+      { id: 'due', label: DUE_COPY.change, onSelect: () => onChangeDue(row) },
+      { id: 'remove', label: C.remove, danger: true, onSelect: () => unassign.ask(row) },
+    ]}
+  />
+);
+
 /** The groups and teams that get the course, newest first. */
-export function AssignedList({ rows, more, unassign }: AssignedListProps): JSX.Element {
+export function AssignedList(props: AssignedListProps): JSX.Element {
+  const { rows, more, unassign, onChangeDue } = props;
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, SHOWN_FIRST);
   return (
@@ -31,16 +46,7 @@ export function AssignedList({ rows, more, unassign }: AssignedListProps): JSX.E
             key: row.id,
             title: row.name,
             caption: row.caption,
-            badge: (
-              <Button
-                size="sm"
-                variant="tertiary"
-                aria-label={`${C.remove}: ${row.name}`}
-                onClick={() => unassign.ask(row)}
-              >
-                {C.remove}
-              </Button>
-            ),
+            badge: <RowMenu row={row} unassign={unassign} onChangeDue={onChangeDue} />,
           }))}
         />
       )}

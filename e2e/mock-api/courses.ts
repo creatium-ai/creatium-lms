@@ -34,6 +34,7 @@ export interface MockEnrolment {
   enrolledAt: string;
   completedAt: string | null;
   removed: boolean;
+  dueAt: string | null;
   course: MockCourse;
   attempt: MockAttempt | null;
   /** What the course is made of, each item an enrolment of its own. Left out: it holds one thing. */
@@ -185,7 +186,7 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
     published: true,
     ownWindow: true,
   },
-  // A coach runs on its own server, and the learner's pages have no player for it yet.
+  // A coach runs on its own server; this one is the mock's (see coach.ts).
   feedback: {
     id: COURSE_IDS.feedback,
     title: 'Giving feedback',
@@ -210,6 +211,8 @@ const COURSES: Record<keyof typeof COURSE_IDS, MockCourse> = {
 };
 
 const DAY_MS = 86_400_000;
+/** Whole days from now, for due dates. */
+const daysFromNow = (days: number): string => new Date(Date.now() + days * DAY_MS).toISOString();
 const NEWEST = Date.parse('2026-12-14T09:00:00.000Z');
 const daysBefore = (days: number): string => new Date(NEWEST - days * DAY_MS).toISOString();
 const numbered = (prefix: string, index: number): string =>
@@ -236,6 +239,7 @@ function enrolled(index: number, course: MockCourse, over: Partial<MockEnrolment
     enrolmentId: numbered('2b2b2b2b', index),
     enrolledAt: daysBefore(index),
     completedAt: null,
+    dueAt: null,
     removed: false,
     course: { ...course },
     attempt: null,
@@ -256,8 +260,8 @@ function done(index: number, course: MockCourse): MockEnrolment {
 function mixed(): MockEnrolment[] {
   const third = { progress: 20 / 60, timeSpentSeconds: 20, positionSeconds: 20 };
   return [
-    enrolled(1, COURSES.fire, { attempt: attempt(1, third) }),
-    enrolled(2, COURSES.lifting),
+    enrolled(1, COURSES.fire, { attempt: attempt(1, third), dueAt: daysFromNow(19) }),
+    enrolled(2, COURSES.lifting, { dueAt: daysFromNow(-4) }),
     enrolled(3, COURSES.conduct),
     enrolled(4, COURSES.handbook),
     enrolled(5, COURSES.height),

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   Course,
+  DueDate,
   Enrolment,
   EnrolmentRule,
   Permission,
@@ -14,11 +15,13 @@ import {
   addModuleBehind,
   canOpen,
   counted,
+  isDivided,
   readModules,
   saveModules,
   stored,
 } from './admin-modules.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
+import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
   COURSES,
   completedEarlier,
@@ -33,8 +36,9 @@ import {
   watched,
   type Enrolled,
 } from './courses-data.ts';
+import { dueProblem, ownDueOf } from './due-body.ts';
 import { hasUnitNow } from './org-tree.ts';
-import { createRule, deleteRule, dryRun, isCovered, type RuleBook } from './enrolment-rules.ts';
+import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
 import { countUses } from './org-tree.ts';
 import { FIXTURES } from './people-data.ts';
 import {
@@ -70,7 +74,7 @@ interface Call {
   token: string;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course>;
+  body: Partial<Course> & { due?: DueDate };
 }
 interface Route {
   method: string;
@@ -84,6 +88,8 @@ const LOG_PATH = '/__courses/log';
 const CREATED = 201;
 const DEFAULT_LIMIT = 25;
 const GRACE = { id: FIXTURES.plain, displayName: 'Grace Mbeki', email: 'grace.mbeki@example.org' };
+// Days from today, by place in the crowded course. The first two have not completed it.
+const DUE_IN: Readonly<Record<number, number>> = { 0: -4, 1: 19, 2: -4 };
 const STAGES = [notOpened, opened, confirmed, completedEarlier];
 const states = new Map<string, State>();
 
@@ -109,6 +115,8 @@ function seedEnrolments(token: string): Enrolled[] {
     opened(enrolled(COURSES.link, GRACE, idOf('44444444', 0))),
     ...crowd.map((person, index) => {
       const row = enrolled(COURSES.crowded, person, idOf('44444445', index));
+      const days = DUE_IN[index];
+      row.ownDueAt = days === undefined ? null : daysFromNow(days);
       return STAGES[index % STAGES.length]?.(row) ?? row;
     }),
     ...smallClasses(crowd),
@@ -152,12 +160,22 @@ export function pageOf<Item>(items: readonly Item[], query: URLSearchParams): An
   return ok({ items: items.slice(start, end), nextCursor });
 }
 
-function found({ state, query }: Call): Course[] {
+/** `single=true`: only courses that open one thing of their own. `false`: only the others. */
+function listed({ token, state, query }: Call): Course[] {
+  const single = query.get('single');
+  return state.courses.filter(
+    ({ id, content }) =>
+      single === null || String(content !== null && !isDivided(token, id)) === single,
+  );
+}
+
+function found(call: Call): Course[] {
+  const { query } = call;
   const search = query.get('search')?.toLowerCase() ?? '';
   const published = query.get('published');
   const kind = query.get('kind');
   const category = query.get('category')?.toLowerCase() ?? null;
-  return state.courses
+  return listed(call)
     .filter(
       (course) =>
         course.title.toLowerCase().includes(search) &&
@@ -206,10 +224,19 @@ const enrolmentOf = ({
   scores: _scores,
   displayName: _name,
   email: _email,
+  dueAt: _dueAt,
+  overdue: _overdue,
   ...row
-}: Enrolled) => ({ id: enrolmentId, byHand: true, ...row }) satisfies Enrolment;
+}: Enrolled) => ({ id: enrolmentId, ...row }) satisfies Enrolment;
+
+const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
+  state.enrolments.find((row) => row.courseId === course.id && row.userId === userId);
+
+const shown = (call: Call, row: Enrolled): Enrolled =>
+  withDue(bookOf(call), call.state.courses, row);
 
 function enrol(call: Call, course: Course, userId: string | undefined): Answer {
+  const { due } = call.body;
   const person = peopleNow(call.token).find((candidate) => candidate.id === userId);
   if (!person) {
     return failure('not_found');
@@ -217,30 +244,34 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   if (person.status === 'deactivated') {
     return failure('conflict');
   }
-  const known = call.state.enrolments.find(
-    (row) => row.courseId === course.id && row.userId === person.id,
-  );
-  if (known) {
-    known.removedAt = null;
-    call.state.byRule.delete(known.enrolmentId);
-    return ok(enrolmentOf(known));
+  const problem = due && dueProblem(due, false);
+  if (problem) {
+    return problem;
   }
-  const row = enrolled(course.id, person, randomUUID());
-  call.state.enrolments.push(row);
-  return ok(enrolmentOf(row));
+  const known = rowOf(call, course, person.id);
+  const row = known ?? enrolled(course.id, person, randomUUID());
+  if (!known) {
+    call.state.enrolments.push(row);
+  }
+  row.removedAt = null;
+  row.ownDueAt = due ? ownDueOf(due) : row.ownDueAt;
+  call.state.byRule.delete(row.enrolmentId);
+  return ok(enrolmentOf(shown(call, row)));
 }
 
 function remove(call: Call, course: Course, userId: string | undefined): Answer {
-  const row = call.state.enrolments.find(
-    (candidate) => candidate.courseId === course.id && candidate.userId === userId,
-  );
+  const row = rowOf(call, course, userId);
   if (!row) {
     return failure('not_found');
   }
-  if (!isCovered(bookOf(call), course.id, row.userId)) {
-    row.removedAt ??= new Date().toISOString();
-  }
-  return ok(enrolmentOf(row));
+  removeOwn(bookOf(call), row);
+  return ok(enrolmentOf(shown(call, row)));
+}
+
+function redate(call: Call, course: Course, userId: string | undefined): Answer {
+  const row = rowOf(call, course, userId);
+  const refused = changeOwnDue(bookOf(call), row, call.body.due);
+  return refused || !row ? (refused ?? failure('not_found')) : ok(enrolmentOf(shown(call, row)));
 }
 
 function create({ state, body }: Call): Answer {
@@ -263,21 +294,22 @@ function create({ state, body }: Call): Answer {
 const SECTION = 4;
 
 /** Every category by name with its first courses; those without one last. */
-function byCategory({ token, state }: Call): Answer {
+function byCategory(call: Call): Answer {
+  const courses = listed(call);
   // As the API does: `Sales` and `sales` are one category.
   const same = (category: string | null) => category?.toLowerCase() ?? null;
-  const named = new Map(state.courses.map((course) => [same(course.category), course.category]));
+  const named = new Map(courses.map((course) => [same(course.category), course.category]));
   const names = [...named.values()].sort((a, b) =>
     a === null || b === null ? Number(a === null) - Number(b === null) : a.localeCompare(b),
   );
   const items = names.map((category) => {
-    const all = state.courses
+    const all = courses
       .filter((course) => same(course.category) === same(category))
       .sort((a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()));
     return {
       category,
       count: all.length,
-      courses: all.slice(0, SECTION).map((course) => counted(token, course)),
+      courses: all.slice(0, SECTION).map((course) => counted(call.token, course)),
     };
   });
   return ok({ items });
@@ -291,11 +323,13 @@ const ENROL: Permission = 'enrolments.manage';
 const REPORT: Permission = 'progress.read';
 
 /** The courses one person was given, each with how far they are. */
-function coursesOf({ state }: Call, personId: string | undefined) {
-  return state.enrolments
+function coursesOf(call: Call, personId: string | undefined) {
+  return call.state.enrolments
     .filter((row) => row.userId === personId)
+    .map((row) => shown(call, row))
+    .flatMap(({ byHand: _byHand, ownDueAt: _own, ...row }) => [row])
     .flatMap(({ userId: _userId, displayName: _name, email: _email, courseId, ...row }) => {
-      const course = state.courses.find(({ id }) => id === courseId);
+      const course = call.state.courses.find(({ id }) => id === courseId);
       return course === undefined
         ? []
         : [{ ...row, course: { id: course.id, title: course.title, published: course.published } }];
@@ -373,6 +407,12 @@ const ROUTES: readonly Route[] = [
     run: (call, [id, userId]) => withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
+    method: 'PATCH',
+    pattern: at(`${ONE}\\/enrolments\\/([^/]+)`),
+    access: ENROL,
+    run: (call, [id, userId]) => withCourse(call, id, (course) => redate(call, course, userId)),
+  },
+  {
     method: 'DELETE',
     pattern: at(`${ONE}\\/enrolments\\/([^/]+)`),
     access: ENROL,
@@ -403,6 +443,15 @@ const ROUTES: readonly Route[] = [
     access: ENROL,
     run: (call, [id]) =>
       withCourse(call, id, (course) => createRule(bookOf(call), course.id, call.body)),
+  },
+  {
+    method: 'PATCH',
+    pattern: at(`${RULES}\\/([^/]+)`),
+    access: ENROL,
+    run: (call, [id, ruleId]) =>
+      withCourse(call, id, (course) =>
+        changeRuleDue(bookOf(call), course.id, ruleId, call.body.due),
+      ),
   },
   {
     method: 'DELETE',
@@ -440,6 +489,7 @@ const ROUTES: readonly Route[] = [
         pageOf(
           call.state.enrolments
             .filter((row) => row.courseId === id)
+            .map((row) => shown(call, row))
             .map(({ courseId: _courseId, ...row }) => row),
           call.query,
         ),

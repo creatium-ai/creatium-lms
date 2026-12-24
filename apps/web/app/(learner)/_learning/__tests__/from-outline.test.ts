@@ -22,6 +22,12 @@ describe('a course of the API on the course screen', () => {
     });
   });
 
+  it('keeps the day it is due', () => {
+    const dueAt = '2027-01-08T23:59:59.000Z';
+    expect(toCourse(outline({ dueAt }), null).due).toBe(dueAt);
+    expect(toCourse(outline({ dueAt: null }), null).due).toBeNull();
+  });
+
   it('locks nothing: items open in any order', () => {
     const waits = toCourse(outline(), null).modules.map(({ opensAfter }) => opensAfter);
     expect(waits).toEqual([null, null]);

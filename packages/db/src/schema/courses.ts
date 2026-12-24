@@ -175,6 +175,8 @@ export const enrolments = pgTable(
     removedAt: timestamp('removed_at', { withTimezone: true }),
     /** Enrolled by a person, not only by a rule. Unknown writers count as by hand, so the row stays. */
     byHand: boolean('by_hand').notNull().default(true),
+    /** By when, for this person alone. Counts while `byHand` is true; a rule has its own. */
+    dueAt: timestamp('due_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   // The composite keys make Postgres reject a user and course from different organisations.

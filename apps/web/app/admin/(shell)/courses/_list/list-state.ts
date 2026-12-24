@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 export const COURSES_PATH = '/admin/courses';
 export const ADD_PATH = `${COURSES_PATH}/new`;
+/** The courses that open one thing of their own. They are no part of the list of courses. */
+export const OWN_PATH = `${COURSES_PATH}/library/own`;
 export const PROGRESS_PATH = '/admin/analytics';
 /** A multiple of the 2, 3 and 4 column grids, so every full page fills its last row. */
 export const PAGE_SIZE = 24;
@@ -56,7 +58,8 @@ export function parseListState(params: AddressParams, base: string = COURSES_PAT
   return {
     q: read(search, params.q),
     status: read(Status, params.status),
-    type: read(CourseKind, params.type),
+    // A course made of modules has no type.
+    type: base === COURSES_PATH ? null : read(CourseKind, params.type),
     category: read(category, params.category),
     after: read(cursor, params.after),
     look: read(View, params.view) ?? usualLook(base),
@@ -84,11 +87,12 @@ export function listHref(state: ListState, base: string = COURSES_PATH): string 
 const publishedOf = (status: CourseStatusFilter | null): string | null =>
   status === null ? null : String(status === 'published');
 
-/** The query the API is asked with: the same state, one page. */
-export function toApiQuery(state: ListState): string {
+/** The query the API is asked with: the same state, one page. `single` as the API means it. */
+export function toApiQuery(state: ListState, single?: boolean): string {
   return new URLSearchParams(
     keep([
       ['search', state.q],
+      ['single', single === undefined ? null : String(single)],
       ['published', publishedOf(state.status)],
       ['kind', state.type],
       ['category', state.category],

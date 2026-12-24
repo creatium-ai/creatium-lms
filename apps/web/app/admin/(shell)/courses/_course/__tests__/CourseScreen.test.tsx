@@ -176,7 +176,9 @@ describe('publishing', () => {
     cleanup();
     show({ view: { kind: 'course', course: aCourse({ published: false, content: null }) } });
     expect(button(TO_PUBLISH)).toBeNull();
-    expect(screen.getByRole('link', { name: 'Add a link or video' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Add content' }).getAttribute('href')).toBe(
+      `/admin/courses/${COURSE_ID}/content`,
+    );
   });
 
   it('says at the top who does not see the draft, with the way to publish it', () => {
@@ -244,12 +246,16 @@ describe('the link for learners', () => {
 });
 
 describe('removing a learner', () => {
+  const askToRemove = () => {
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Actions for Grace Mbeki' })[0] as HTMLElement,
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+  };
   it('asks first, then says what was kept', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
     show();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Remove: Grace Mbeki' })[0] as HTMLElement,
-    );
+    askToRemove();
     expect(removeLearnerAction).not.toHaveBeenCalled();
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
@@ -261,9 +267,7 @@ describe('removing a learner', () => {
   it('says so when an enrolment rule keeps them enrolled', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'kept' });
     show();
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Remove: Grace Mbeki' })[0] as HTMLElement,
-    );
+    askToRemove();
     fireEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
     );
@@ -318,11 +322,11 @@ describe('a course made of modules', () => {
     expect(screen.queryByText('Nothing in this course yet.')).toBeNull();
     expect(screen.getByText('req-9')).toBeTruthy();
     const details = within(screen.getByRole('group', { name: 'Course details' }));
-    expect(details.getByText('Items').nextSibling?.textContent).toBe('2');
+    expect(details.getByText('Lessons').nextSibling?.textContent).toBe('2');
     expect(linkTo('Edit content')).toBeUndefined();
   });
 
-  it('leads an empty course to its content, for everything that can go in', () => {
+  it('leads an empty course to its content, and back to an upload that was not finished', () => {
     const empty = aCourse({ content: null, published: false });
     const modules = theModules({ revision: 0, modules: [] });
     showDivided({
@@ -330,8 +334,8 @@ describe('a course made of modules', () => {
       content: { kind: 'modules', modules },
     });
     expect(linkTo('Add content')).toBe(edit);
-    expect(linkTo('Upload a video')).toBe(`/admin/courses/${COURSE_ID}/video`);
-    expect(linkTo('Upload a package')).toBeUndefined();
+    expect(linkTo('Upload a video')).toBe(edit.replace(/content$/, 'video'));
+    expect(linkTo('Upload a package')).toBe(edit.replace(/content$/, 'package'));
   });
 
   it('has no video to upload once it is divided, also with nothing in its modules', () => {

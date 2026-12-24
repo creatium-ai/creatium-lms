@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { MAX_DUE_DAYS } from '../../due-date.js';
 import {
   ChangeAssignmentBody,
   CreatePathBody,
-  MAX_DUE_DAYS,
   MAX_PATH_COURSES,
   NewAssignmentBody,
   PathLearnersQuery,

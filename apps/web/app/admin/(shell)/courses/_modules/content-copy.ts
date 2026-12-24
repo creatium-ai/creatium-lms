@@ -60,7 +60,7 @@ export function contentFailure(failure: Failure, isLive: boolean): string {
     case 'conflict':
       return isLive
         ? 'This was refused. A published course needs something to open, and each video in it needs its length. Put that right, then save again.'
-        : 'This was refused. Check the modules and items, then save again.';
+        : 'This was refused. Check the modules and lessons, then save again.';
     case 'not_in_library':
       return `${notInLibrary(failure.title)} Nothing was saved. Take it out of the course, then save again.`;
     case 'unreachable':

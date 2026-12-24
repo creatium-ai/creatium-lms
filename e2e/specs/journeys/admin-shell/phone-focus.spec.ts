@@ -45,6 +45,8 @@ test.describe('the keyboard on a phone', () => {
       for (const size of SIZES) {
         await page.setViewportSize(size);
         await shell.openShell(path);
+        // The page can still be loading, with nothing in it to stop at.
+        await expect(shell.main.locator('a[href], button, input').first()).toBeVisible();
         await shell.main.focus();
         for (const key of ['Tab', 'Shift+Tab']) {
           let inside = 0;

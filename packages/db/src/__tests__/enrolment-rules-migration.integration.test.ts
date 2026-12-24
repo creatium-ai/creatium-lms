@@ -120,6 +120,7 @@ describe('an install at the migration before enrolment rules', () => {
             and (tgname like '%apply_rules%' or tgname like 'enrolment_rules_apply%') order by tgname`,
     );
     expect(relations.map((row) => row.relname)).toEqual([
+      'enrolment_rule_coverage',
       'enrolment_rule_matches',
       'enrolment_rule_versions',
       'enrolment_rules',

@@ -4,6 +4,7 @@ import {
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
+  type OwnDueDate,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
@@ -19,11 +20,17 @@ const enrolmentOf = (courseId: string, userId: string): string =>
 export const fetchCourses = (query: string, session?: ApiSession): Promise<ApiResult<CoursePage>> =>
   callAdminApi({ path: `${COURSES}?${query}`, shape: CoursePage }, session);
 
-/** Every category in use with its first courses. Null when it could not be read. */
-export const loadCourseCategories = cache(async (): Promise<CategoryPage['items'] | null> => {
-  const answer = await callAdminApi({ path: '/course-categories', shape: CategoryPage });
-  return answer.ok ? answer.data.items : null;
-});
+/**
+ * Every category in use with its first courses. Null when it could not be read. `single` keeps the
+ * courses that open one thing of their own, or only the others.
+ */
+export const loadCourseCategories = cache(
+  async (single?: boolean): Promise<CategoryPage['items'] | null> => {
+    const path = `/course-categories${single === undefined ? '' : `?single=${single}`}`;
+    const answer = await callAdminApi({ path, shape: CategoryPage });
+    return answer.ok ? answer.data.items : null;
+  },
+);
 
 /** The names in use, to offer them in the course form. */
 export const loadCategoryNames = async (): Promise<string[]> =>
@@ -58,13 +65,37 @@ export const setCoursePublished = (
     session,
   );
 
-/** Enrols one person. Asking again for someone already enrolled changes nothing. */
+/**
+ * Enrols one person. Asking again for someone already enrolled changes nothing but the due date,
+ * and that only when one is given.
+ */
 export const enrolPerson = (
   courseId: string,
   userId: string,
+  due?: OwnDueDate,
   session?: ApiSession,
 ): Promise<ApiResult<Enrolment>> =>
-  callAdminApi({ method: 'PUT', path: enrolmentOf(courseId, userId), shape: Enrolment }, session);
+  callAdminApi(
+    {
+      method: 'PUT',
+      path: enrolmentOf(courseId, userId),
+      shape: Enrolment,
+      ...(due ? { body: { due } } : {}),
+    },
+    session,
+  );
+
+/** Another due date, or none, for one person who was enrolled by hand. */
+export const changeOwnDue = (
+  courseId: string,
+  userId: string,
+  due: OwnDueDate,
+  session?: ApiSession,
+): Promise<ApiResult<Enrolment>> =>
+  callAdminApi(
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body: { due }, shape: Enrolment },
+    session,
+  );
 
 /** Takes the course away from one person. What they did stays recorded. */
 export const removeEnrolment = (
