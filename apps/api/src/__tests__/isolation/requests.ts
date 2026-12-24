@@ -1,0 +1,472 @@
+import { type Ask } from './two-organisations.js';
+import { type Things } from './things.js';
+
+type With = Ask['with'];
+
+const at =
+  (path: (ids: Things) => string, body?: (ids: Things) => object, type?: string): With =>
+  (ids) => ({ path: path(ids), ...(body && { body: body(ids) }), type });
+
+const LINK = { kind: 'link', url: 'https://learn.example.test/a' };
+const NEW_ITEM = { title: 'New', content: { ...LINK } };
+const PICTURE = { contentType: 'image/png', data: 'iVBORw0KGgo=' };
+const DUE = { kind: 'none' };
+const CSV = Buffer.from('email,name\nnew@example.test,New\n');
+const FILE = Buffer.from('not a zip');
+const TOOL = {
+  name: 'Tool',
+  loginUrl: 'https://tool.example.test/login',
+  redirectUris: ['https://tool.example.test/launch'],
+  targetLinkUri: 'https://tool.example.test/launch',
+  key: { kind: 'jwks_url', url: 'https://tool.example.test/jwks' },
+};
+// Only ever compared with the one on the attempt.
+const LAUNCH = '7d6f5c1e-3f0a-4c8e-9a51-0c2b4e8f1a90';
+const PROVIDER = '/admin/ai-provider/openai';
+const APP = '/admin/connector-apps/google_drive';
+
+/**
+ * Every route of the API with a session. A new route fails the test until it is here, with each
+ * id it takes: in the path, the query or the body.
+ */
+const requests: Record<string, With | With[]> = {
+  'GET /me': at(() => '/me'),
+  'GET /me/profile': at(() => '/me/profile'),
+  'GET /me/name': at(() => '/me/name'),
+  'PUT /me/name': at(
+    () => '/me/name',
+    () => ({ displayName: 'New name' }),
+  ),
+  'GET /me/consents': at(() => '/me/consents'),
+  'PUT /me/consents/:source': at(
+    () => '/me/consents/crm',
+    () => ({ granted: false, noticeVersion: 'v2' }),
+  ),
+  'GET /admin/learners/:userId/profile': at((a) => `/admin/learners/${a.person}/profile`),
+  'GET /people': [at(() => '/people'), at(() => '/people?q=example')],
+  'GET /people/:id': at((a) => `/people/${a.person}`),
+  'POST /people': at(
+    () => '/people',
+    () => ({ email: 'new@example.test', displayName: 'New' }),
+  ),
+  'PATCH /people/:id': at(
+    (a) => `/people/${a.person}`,
+    () => ({ displayName: 'New' }),
+  ),
+  'POST /people/:id/deactivate': at((a) => `/people/${a.person}/deactivate`),
+  'POST /people/:id/reactivate': at((a) => `/people/${a.person}/reactivate`),
+  'PUT /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
+  'DELETE /people/:id/roles/:role': at((a) => `/people/${a.person}/roles/author`),
+  'GET /people/:id/unit-roles': at((a) => `/people/${a.person}/unit-roles`),
+  'POST /people/import/check': at(
+    () => '/people/import/check',
+    () => CSV,
+    'text/csv',
+  ),
+  'POST /people/import': at(
+    () => '/people/import',
+    () => CSV,
+    'text/csv',
+  ),
+  'POST /invites': at(
+    () => '/invites',
+    (a) => ({ emails: ['new@example.test'], role: 'manager', unitId: a.unit }),
+  ),
+  'POST /people/:id/invite/resend': at((a) => `/people/${a.person}/invite/resend`),
+  'POST /people/:id/invite/cancel': at((a) => `/people/${a.person}/invite/cancel`),
+
+  'GET /groups': at(() => '/groups'),
+  'GET /groups/:id': at((a) => `/groups/${a.group}`),
+  'POST /groups': at(
+    () => '/groups',
+    () => ({ name: 'New' }),
+  ),
+  'PATCH /groups/:id': at(
+    (a) => `/groups/${a.group}`,
+    () => ({ name: 'New' }),
+  ),
+  'DELETE /groups/:id': at((a) => `/groups/${a.group}`),
+  'GET /groups/:id/members': at((a) => `/groups/${a.group}/members`),
+  'GET /people/:id/groups': at((a) => `/people/${a.person}/groups`),
+  'POST /groups/:id/members/add': at(
+    (a) => `/groups/${a.group}/members/add`,
+    (a) => ({ personIds: [a.person] }),
+  ),
+  'POST /groups/:id/members/remove': at(
+    (a) => `/groups/${a.group}/members/remove`,
+    (a) => ({ personIds: [a.person] }),
+  ),
+  'GET /admin/group-role-mappings': at(() => '/admin/group-role-mappings'),
+  'POST /admin/group-role-mappings': at(
+    () => '/admin/group-role-mappings',
+    (a) => ({ groupPath: '/New', role: 'manager', orgUnitId: a.unit }),
+  ),
+  'GET /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'PATCH /admin/group-role-mappings/:id': at(
+    (a) => `/admin/group-role-mappings/${a.mapping}`,
+    (a) => ({ role: 'manager', orgUnitId: a.unit }),
+  ),
+  'DELETE /admin/group-role-mappings/:id': at((a) => `/admin/group-role-mappings/${a.mapping}`),
+  'GET /org-units': [at(() => '/org-units'), at((a) => `/org-units?parentId=${a.unit}`)],
+  'GET /org-units/:id': at((a) => `/org-units/${a.unit}`),
+  'POST /org-units': at(
+    () => '/org-units',
+    (a) => ({ name: 'New', kind: 'team', parentId: a.unit }),
+  ),
+  'PATCH /org-units/:id': at(
+    (a) => `/org-units/${a.unit}`,
+    () => ({ name: 'New' }),
+  ),
+  'DELETE /org-units/:id': at((a) => `/org-units/${a.unit}`),
+  'GET /org-units/:id/members': at((a) => `/org-units/${a.unit}/members`),
+  'PUT /org-units/:id/members/:userId': at((a) => `/org-units/${a.unit}/members/${a.person}`),
+  'DELETE /org-units/:id/members/:userId': at((a) => `/org-units/${a.unit}/members/${a.person}`),
+  'GET /org-units/:id/roles': at((a) => `/org-units/${a.unit}/roles`),
+  'PUT /org-units/:id/roles/:role/people/:userId': at(
+    (a) => `/org-units/${a.unit}/roles/manager/people/${a.person}`,
+  ),
+  'DELETE /org-units/:id/roles/:role/people/:userId': at(
+    (a) => `/org-units/${a.unit}/roles/manager/people/${a.person}`,
+  ),
+
+  'GET /admin/setup': at(() => '/admin/setup'),
+  'PUT /admin/setup': at(
+    () => '/admin/setup',
+    () => ({
+      name: 'New name',
+      choices: { signIn: 'password', people: 'csv', content: 'empty' },
+      version: 0,
+    }),
+  ),
+  'GET /me/brand': at(() => '/me/brand'),
+  'GET /me/brand/logo': at(() => '/me/brand/logo'),
+  'GET /me/brand/background': at(() => '/me/brand/background'),
+  'PUT /admin/brand/logo': at(
+    () => '/admin/brand/logo',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/logo': at(() => '/admin/brand/logo'),
+  'PUT /admin/brand/background': at(
+    () => '/admin/brand/background',
+    () => PICTURE,
+  ),
+  'DELETE /admin/brand/background': at(() => '/admin/brand/background'),
+  'PUT /admin/brand/look': at(
+    () => '/admin/brand/look',
+    () => ({ mainColor: '#123456', accentColor: '#654321' }),
+  ),
+  'GET /me/ai-coach': at(() => '/me/ai-coach'),
+  'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
+  'PUT /admin/ai-coach': at(
+    () => '/admin/ai-coach',
+    () => ({ isOn: false, name: 'New', url: null }),
+  ),
+  'PUT /admin/ai-coach/picture': at(
+    () => '/admin/ai-coach/picture',
+    () => PICTURE,
+  ),
+  'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
+
+  'POST /courses': [
+    at(
+      () => '/courses',
+      () => ({ title: 'New', content: LINK }),
+    ),
+    at(
+      () => '/courses',
+      (a) => ({ title: 'New', content: { kind: 'lti', toolId: a.ltiTool } }),
+    ),
+  ],
+  'GET /courses': at(() => '/courses'),
+  'GET /course-categories': at(() => '/course-categories'),
+  'GET /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'PATCH /courses/:courseId': [
+    at(
+      (a) => `/courses/${a.course}`,
+      () => ({ title: 'New' }),
+    ),
+    at(
+      (a) => `/courses/${a.ltiCourse}`,
+      (a) => ({ content: { kind: 'lti', toolId: a.ltiTool } }),
+    ),
+  ],
+  'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
+  'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
+  'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
+  'PUT /courses/:courseId/modules': [
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [{ id: a.module, title: 'New', items: [{ id: a.item, ...NEW_ITEM }] }],
+      }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/modules`,
+      (a) => ({
+        revision: 0,
+        modules: [{ title: 'New', items: [{ libraryItemId: a.libraryItem }] }],
+      }),
+    ),
+  ],
+  'PUT /courses/:courseId/scorm-package': at(
+    (a) => `/courses/${a.course}/scorm-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/scorm-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/scorm-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'PUT /courses/:courseId/items/:itemId/scorm-package': at(
+    (a) => `/courses/${a.dividedCourse}/items/${a.item}/scorm-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'PUT /courses/:courseId/cmi5-package': at(
+    (a) => `/courses/${a.course}/cmi5-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'POST /courses/:courseId/modules/:moduleId/cmi5-package': at(
+    (a) => `/courses/${a.dividedCourse}/modules/${a.module}/cmi5-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'PUT /courses/:courseId/items/:itemId/cmi5-package': at(
+    (a) => `/courses/${a.dividedCourse}/items/${a.item}/cmi5-package`,
+    () => FILE,
+    'application/zip',
+  ),
+  'GET /library-items': [at(() => '/library-items'), at(() => '/library-items?forCourse=true')],
+  'POST /library-items': at(
+    () => '/library-items',
+    () => NEW_ITEM,
+  ),
+  'PATCH /library-items/:libraryItemId': at(
+    (a) => `/library-items/${a.libraryItem}`,
+    () => ({ title: 'New' }),
+  ),
+  'POST /library-items/:libraryItemId/archive': at(
+    (a) => `/library-items/${a.libraryItem}/archive`,
+  ),
+  'POST /library-items/:libraryItemId/restore': at(
+    (a) => `/library-items/${a.libraryItem}/restore`,
+  ),
+
+  'PUT /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+  ),
+  'DELETE /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+  ),
+  'GET /courses/:courseId/enrolment-rules': at((a) => `/courses/${a.course}/enrolment-rules`),
+  'POST /courses/:courseId/enrolment-rules/dry-run': [
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      (a) => ({ target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules/dry-run`,
+      () => ({ target: { kind: 'organisation' } }),
+    ),
+  ],
+  'POST /courses/:courseId/enrolment-rules': [
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'group', groupId: a.group } }),
+    ),
+    at(
+      (a) => `/courses/${a.course}/enrolment-rules`,
+      (a) => ({ target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true } }),
+    ),
+    at(
+      (a) => `/courses/${a.dividedCourse}/enrolment-rules`,
+      () => ({ target: { kind: 'organisation' } }),
+    ),
+  ],
+  'DELETE /courses/:courseId/enrolment-rules/:ruleId': at(
+    (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
+  ),
+  'POST /learning-paths': at(
+    () => '/learning-paths',
+    () => ({ title: 'New' }),
+  ),
+  'GET /learning-paths': at(() => '/learning-paths'),
+  'GET /learning-paths/:pathId': at((a) => `/learning-paths/${a.path}`),
+  'PATCH /learning-paths/:pathId': at(
+    (a) => `/learning-paths/${a.path}`,
+    () => ({ title: 'New' }),
+  ),
+  'DELETE /learning-paths/:pathId': at((a) => `/learning-paths/${a.path}`),
+  'PUT /learning-paths/:pathId/courses': at(
+    (a) => `/learning-paths/${a.path}/courses`,
+    (a) => ({ courseIds: [a.course, a.dividedCourse] }),
+  ),
+  'GET /learning-paths/:pathId/assignments': at((a) => `/learning-paths/${a.path}/assignments`),
+  'POST /learning-paths/:pathId/assignments': [
+    at(
+      (a) => `/learning-paths/${a.path}/assignments`,
+      (a) => ({ target: { kind: 'person', userId: a.person }, due: DUE }),
+    ),
+    at(
+      (a) => `/learning-paths/${a.path}/assignments`,
+      (a) => ({ target: { kind: 'group', groupId: a.group }, due: DUE }),
+    ),
+    at(
+      (a) => `/learning-paths/${a.path}/assignments`,
+      (a) => ({ target: { kind: 'unit', orgUnitId: a.unit, includeDescendants: true }, due: DUE }),
+    ),
+  ],
+  'PATCH /learning-paths/:pathId/assignments/:assignmentId': at(
+    (a) => `/learning-paths/${a.path}/assignments/${a.assignment}`,
+    () => ({ due: { kind: 'relative', days: 9 } }),
+  ),
+  'DELETE /learning-paths/:pathId/assignments/:assignmentId': at(
+    (a) => `/learning-paths/${a.path}/assignments/${a.assignment}`,
+  ),
+
+  'GET /me/courses': at(() => '/me/courses'),
+  'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
+  'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
+  'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
+  'POST /me/courses/:courseId/items/:itemId/launch': at(
+    (a) => `/me/courses/${a.dividedCourse}/items/${a.item}/launch`,
+  ),
+  'POST /me/courses/:courseId/context-launch': at((a) => `/me/courses/${a.course}/context-launch`),
+  'GET /me/learning-paths': at(() => '/me/learning-paths'),
+  'GET /me/learning-paths/:pathId': at((a) => `/me/learning-paths/${a.path}`),
+  'GET /me/progress': [at(() => '/me/progress'), at((a) => `/me/progress?courseId=${a.course}`)],
+  'GET /me/progress/summary': at(() => '/me/progress/summary'),
+  'POST /me/attempts/:attemptId/progress': at(
+    (a) => `/me/attempts/${a.attempt}/progress`,
+    () => ({ launchId: LAUNCH, positionSeconds: 1, watchedSeconds: 1 }),
+  ),
+  'POST /me/attempts/:attemptId/complete': at((a) => `/me/attempts/${a.attempt}/complete`),
+  'POST /me/attempts/:attemptId/playback': at(
+    (a) => `/me/attempts/${a.attempt}/playback`,
+    () => ({ launchId: LAUNCH }),
+  ),
+  'POST /courses/:courseId/video-uploads': at(
+    (a) => `/courses/${a.videoCourse}/video-uploads`,
+    () => ({ fileName: 'a.mp4', byteSize: 100 }),
+  ),
+  'GET /courses/:courseId/video-uploads': at((a) => `/courses/${a.videoCourse}/video-uploads`),
+  'GET /video-uploads/:uploadId': at((a) => `/video-uploads/${a.video}`),
+  'PUT /video-uploads/:uploadId/parts/:partNumber': at(
+    (a) => `/video-uploads/${a.video}/parts/1`,
+    () => FILE,
+    'application/octet-stream',
+  ),
+  'POST /video-uploads/:uploadId/complete': at((a) => `/video-uploads/${a.video}/complete`),
+  'DELETE /video-uploads/:uploadId': at((a) => `/video-uploads/${a.video}`),
+
+  'GET /admin/overview': at(() => '/admin/overview'),
+  'GET /audit-events': [
+    at(() => '/audit-events'),
+    at((a) => `/audit-events?subjectType=person&subjectId=${a.lead}`),
+    at((a) => `/audit-events?actorType=person&actorId=${a.lead}`),
+  ],
+  'GET /audit-events/export': [
+    at(() => '/audit-events/export'),
+    at((a) => `/audit-events/export?subjectType=person&subjectId=${a.lead}`),
+  ],
+  'GET /progress/courses': [
+    at(() => '/progress/courses'),
+    at((a) => `/progress/courses?unit=${a.unit}`),
+  ],
+  'GET /progress/courses/:courseId/learners': at((a) => `/progress/courses/${a.course}/learners`),
+  'GET /progress/people/:id/courses': at((a) => `/progress/people/${a.person}/courses`),
+  'GET /progress/summary': [
+    at(() => '/progress/summary'),
+    at((a) => `/progress/summary?unit=${a.unit}`),
+  ],
+  'GET /progress/units': [
+    at(() => '/progress/units'),
+    at((a) => `/progress/units?parentId=${a.unit}`),
+  ],
+  'GET /progress/learning-paths': at(() => '/progress/learning-paths'),
+  'GET /progress/learning-paths/:pathId': at((a) => `/progress/learning-paths/${a.path}`),
+  'GET /progress/learning-paths/:pathId/learners': at(
+    (a) => `/progress/learning-paths/${a.path}/learners`,
+  ),
+
+  'GET /me/mcp-connection': at(() => '/me/mcp-connection'),
+  'GET /admin/mcp': at(() => '/admin/mcp'),
+  'PATCH /admin/mcp': at(
+    () => '/admin/mcp',
+    () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+  ),
+  'POST /admin/scim/tokens': at(
+    () => '/admin/scim/tokens',
+    () => ({ label: 'New' }),
+  ),
+  'GET /admin/scim/tokens': at(() => '/admin/scim/tokens'),
+  'DELETE /admin/scim/tokens/:id': at((a) => `/admin/scim/tokens/${a.scimToken}`),
+  'POST /admin/lti/tools': at(
+    () => '/admin/lti/tools',
+    () => TOOL,
+  ),
+  'GET /admin/lti/tools': at(() => '/admin/lti/tools'),
+  'GET /lti-tools': at(() => '/lti-tools'),
+  'GET /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
+  'PATCH /admin/lti/tools/:toolId': at(
+    (a) => `/admin/lti/tools/${a.ltiTool}`,
+    () => ({ name: 'New' }),
+  ),
+  'DELETE /admin/lti/tools/:toolId': at((a) => `/admin/lti/tools/${a.ltiTool}`),
+  'POST /admin/lti/tools/:toolId/test': at((a) => `/admin/lti/tools/${a.ltiTool}/test`),
+  'GET /admin/items/:itemId/context-policy': at((a) => `/admin/items/${a.course}/context-policy`),
+  'PUT /admin/items/:itemId/context-policy': at(
+    (a) => `/admin/items/${a.course}/context-policy`,
+    () => ({ allowedFields: ['role'] }),
+  ),
+  'GET /admin/ai-provider': at(() => '/admin/ai-provider'),
+  'PUT /admin/ai-provider/:provider': at(
+    () => PROVIDER,
+    () => ({ model: 'm2', key: 'a-made-up-key-0002' }),
+  ),
+  'DELETE /admin/ai-provider/:provider': at(() => PROVIDER),
+  'POST /admin/ai-provider/:provider/use': at(() => PROVIDER + '/use'),
+  'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
+  'PUT /admin/connector-apps/:provider': at(
+    () => APP,
+    () => ({ clientId: 'new', clientSecret: 'made-up' }),
+  ),
+  'DELETE /admin/connector-apps/:provider': at(() => APP),
+  'GET /me/connectors': at(() => '/me/connectors'),
+  'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
+};
+
+/** One entry for each request, some routes having several. */
+export const asks = Object.entries(requests).flatMap(([route, given]) =>
+  [given].flat().map((one, i): Ask & { label: string } => ({
+    route,
+    with: one,
+    label: i === 0 ? route : `${route} (${i + 1})`,
+  })),
+);
+
+/** Routes with nothing here to swap, each with the reason. */
+export const leftOut: Record<string, string> = {
+  'GET /health': 'whether the process is up',
+  'GET /ready': 'whether the install is ready',
+  'GET /.well-known/jwks.json': 'public keys of the install',
+  'GET /openapi.json': 'the API document',
+  'GET /mail/status': 'whether the install can send mail',
+  'GET /invites/open/:token': 'the secret link is the credential',
+  'POST /invites/open/:token/password': 'the secret link is the credential',
+  'GET /media/videos/:token': 'the secret link is the credential',
+  'GET /admin/lti/keys': 'the public keys of the install',
+  'POST /admin/lti/keys/rotate': 'the keys of the install',
+  'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
+  'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',
+  'POST /me/connectors/finish': 'the secret state is the credential, and it is one person’s',
+  'POST /me/connectors/:provider/sync': 'calls the provider for the caller',
+};
