@@ -1,0 +1,56 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
+import type { Course } from '../../../../_api/course-shape';
+import { deleteCourseAction } from '../_actions/actions';
+import type { DeleteResult } from '../_actions/delete';
+import { DELETE_COPY as C } from '../_copy/delete';
+import { failureText } from '../_copy/reasons';
+import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
+
+/** The list a course is in: one that opens a single thing of its own has another. */
+const listOf = ({ content, moduleCounts }: Course): string =>
+  content !== null && moduleCounts === undefined ? OWN_PATH : COURSES_PATH;
+
+export interface Deleting {
+  busy: boolean;
+  /** Why it was not deleted. Null again once the course is published or unpublished. */
+  refused: string | null;
+  confirm: () => Promise<void>;
+}
+
+/**
+ * Deletes one course, then goes back to its list. `onLeaving` is told from the moment the delete is
+ * sent: the page may then find no course before it leaves.
+ */
+export function useDeleteCourse(course: Course, onLeaving: (leaving: boolean) => void): Deleting {
+  const router = useRouter();
+  const { id, published } = course;
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<{ text: string; published: boolean } | null>(null);
+  const sending = useRef(false);
+  const confirm = async () => {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
+    setBusy(true);
+    setRefusal(null);
+    onLeaving(true);
+    const result = await deleteCourseAction(id).catch((): DeleteResult => ({
+      kind: 'unreachable',
+    }));
+    if (result.kind === 'deleted') {
+      // Busy until the list is there.
+      router.push(`${listOf(course)}?deleted=1`);
+      return;
+    }
+    sending.current = false;
+    setBusy(false);
+    onLeaving(false);
+    const conflict = published ? C.keptPublished : C.keptDraft;
+    setRefusal({ text: failureText(result, conflict), published });
+  };
+  return { busy, refused: refusal?.published === published ? refusal.text : null, confirm };
+}
