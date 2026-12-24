@@ -15,6 +15,13 @@ export interface MovedPage {
   next: string[] | null;
 }
 
+/** Asked to go on from a place that a page of this table never ends at. */
+export class NoSuchPlace extends Error {
+  constructor(table: string) {
+    super(`That is not a place in ${table}`);
+  }
+}
+
 const orderOf = (moved: MovedTable): NonNullable<MovedTable['order']> =>
   moved.order ?? keysOf(moved).map((key) => ({ by: sql`${key}`, type: key.getSQLType() }));
 
@@ -44,7 +51,7 @@ export async function readMovedPage(
 ): Promise<MovedPage> {
   const moved = movedTable(table);
   if (after && after.length !== orderOf(moved).length) {
-    throw new Error(`That is not a place in ${table}`);
+    throw new NoSuchPlace(table);
   }
   const found = await db.transaction(async (tx) => {
     // Another style writes a day as 03/04, and drops the parts of a second Postgres keeps.

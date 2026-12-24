@@ -191,7 +191,7 @@ export const errorsOfPaths = (paths: readonly string[]): FieldErrors =>
   firstPerField(paths.map((path) => path.split('.').slice(1)));
 
 /** A length as it is typed. No length yet: both left empty. */
-const typedLength = (total: number | null): Pick<FormValues, 'minutes' | 'seconds'> =>
+export const typedLength = (total: number | null): Pick<FormValues, 'minutes' | 'seconds'> =>
   total === null
     ? { minutes: '', seconds: '' }
     : { minutes: String(Math.floor(total / 60)), seconds: String(total % 60) };

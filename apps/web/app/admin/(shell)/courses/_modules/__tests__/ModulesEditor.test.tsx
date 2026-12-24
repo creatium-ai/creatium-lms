@@ -129,6 +129,30 @@ describe('the items of a module', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('go in once on a double click, and nothing is said to be missing', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://learn.example.org/one');
+    await userEvent.dblClick(button(C.add));
+    expect(outline()).toEqual(['Untitled: learn.example.org/one']);
+    expect(screen.queryByText(FIELD_ERRORS.url)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /^Address/ }));
+    // What is typed next is checked at once, also while the button still says "Added".
+    type(/^Title/, 'No address');
+    await press(C.added);
+    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
+  });
+
+  it('are asked for again once the button no longer says "Added"', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://learn.example.org/one');
+    await press(C.add);
+    await screen.findByRole('button', { name: C.add }, { timeout: 3000 });
+    await press(C.add);
+    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
+  });
+
   it('take an embed code, and keep only the address in it', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled');

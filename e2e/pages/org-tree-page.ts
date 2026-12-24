@@ -113,6 +113,21 @@ export class OrgTreePage {
     return this.main.getByRole('list', { name: 'Managers of this team' }).getByRole('listitem');
   }
 
+  /** The line over the teams inside. A few are open under it, and its arrow opens many. */
+  get teamsInsideLine(): Locator {
+    return this.main.getByRole('button', { name: /^Teams inside/ });
+  }
+
+  get teamsInside(): Locator {
+    return this.main.getByRole('list', { name: 'Teams inside' }).getByRole('link');
+  }
+
+  teamInside(name: string): Locator {
+    return this.main
+      .getByRole('list', { name: 'Teams inside' })
+      .getByRole('link', { name, exact: true });
+  }
+
   button(name: string): Locator {
     return this.main.getByRole('button', { name, exact: true });
   }

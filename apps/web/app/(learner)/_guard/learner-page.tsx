@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ReactNode } from 'react';
+import { loadBrand } from '../../_api/brand';
 import type { ApiFailure } from '../../_api/call';
 import type { Me } from '../../_api/me';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
@@ -69,7 +70,10 @@ export function learnerTitle<P = object>(name: string | null | ((props: P) => Pr
     if (decision.kind === 'state') {
       return { title: tabTitle(LEARNER_COPY[decision.state.kind].title) };
     }
-    const title = typeof name === 'function' ? await name(props) : name;
-    return { title: tabTitle(title ?? NOT_FOUND_TITLE) };
+    const [title, brand] = await Promise.all([
+      typeof name === 'function' ? name(props) : name,
+      loadBrand(),
+    ]);
+    return { title: tabTitle(title ?? NOT_FOUND_TITLE, brand.name) };
   };
 }

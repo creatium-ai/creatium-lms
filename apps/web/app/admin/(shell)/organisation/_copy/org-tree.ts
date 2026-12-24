@@ -36,6 +36,11 @@ export const unitCount = (count: number): string => counted(count, 'team', 'team
 export const peopleNumber = (count: number): string => count.toLocaleString('en-GB');
 export const peopleCount = (count: number): string => counted(count, 'person', 'people');
 
+export const INSIDE = 'Teams inside';
+/** Which teams are inside, short enough for one line. */
+export const teamsLine = (first: string | undefined, count: number): string | undefined =>
+  first === undefined || count === 1 ? first : `${first} and ${count - 1} more`;
+
 /** Where a unit sits, as one line: the units above it, or the top. */
 export const placeOf = (unit: OrgUnit): string =>
   unit.path.length === 0 ? 'At the top' : unit.path.map((step) => step.name).join(' / ');

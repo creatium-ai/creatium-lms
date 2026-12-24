@@ -36,6 +36,32 @@ export class LibraryPage {
     return this.main.getByRole('list', { name: 'Library' }).getByRole('listitem');
   }
 
+  /** The menu of an item, by the item's title. */
+  itemMenu(title: string): Locator {
+    return this.button(`Actions for ${title}`);
+  }
+
+  async chooseAction(title: string, action: string): Promise<void> {
+    await this.itemMenu(title).click();
+    await this.page.getByRole('menuitem', { name: action, exact: true }).click();
+  }
+
+  /** The form that changes an item. */
+  get editDialog(): Locator {
+    return this.page.getByRole('dialog', { name: /^Edit / });
+  }
+
+  /** The question before an item is archived. */
+  get question(): Locator {
+    return this.page.getByRole('alertdialog');
+  }
+
+  /** Chooses between what is offered and what was archived. */
+  async show(name: 'Available' | 'Archived'): Promise<void> {
+    await this.main.getByRole('combobox', { name: 'Show' }).click();
+    await this.page.getByRole('option', { name, exact: true }).click();
+  }
+
   button(name: string): Locator {
     return this.main.getByRole('button', { name, exact: true });
   }

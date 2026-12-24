@@ -28,6 +28,7 @@ function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
   if (id === null) {
     return { kind: 'none' };
   }
+  const inside = api.units.filter(({ parentId }) => parentId === id);
   return unit
     ? {
         kind: 'unit',
@@ -38,6 +39,10 @@ function viewOf(api: FakeTreeApi, managers?: UnitRoleHolder[]): UnitView {
             items: api.members.slice(0, 25),
             nextCursor: api.members.length > 25 ? '25' : null,
           },
+        },
+        inside: {
+          ok: true,
+          data: { items: inside.slice(0, 25), nextCursor: inside.length > 25 ? '25' : null },
         },
         managers: managers ? { ok: true, data: { items: managers, nextCursor: null } } : null,
       }

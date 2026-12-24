@@ -30,6 +30,7 @@ import { AddMember } from './AddMember';
 import type { UnitView } from './load';
 import { ManagersSection } from './ManagersSection';
 import { PeopleSection } from './PeopleSection';
+import { TeamsInside } from './TeamsInside';
 import { Actions, Back, CardTop, UnitTop } from './styles';
 import { UnitMenu } from './UnitMenu';
 import { usePeople } from './usePeople';
@@ -58,9 +59,9 @@ interface OpenUnitProps {
   managesPeople: boolean;
 }
 
-/** The team's name with its main button, then who manages it and who is in it. */
+/** The team's name with its main button, then who manages it, the teams inside and its people. */
 function OpenUnit({ view, seesPeople, managesPeople }: OpenUnitProps): JSX.Element {
-  const { unit, managers } = view;
+  const { unit, managers, inside } = view;
   const { canManage } = useOrgTree();
   const people = usePeople(unit, view.members);
   const [adding, setAdding] = useState(false);
@@ -78,6 +79,7 @@ function OpenUnit({ view, seesPeople, managesPeople }: OpenUnitProps): JSX.Eleme
       </UnitTop>
       {adding ? null : <MemberNote changes={people.changes} />}
       {managers ? <ManagersSection unit={unit} first={managers} linked={seesPeople} /> : null}
+      {unit.childCount === 0 ? null : <TeamsInside unit={unit} first={inside} />}
       <PeopleSection unit={unit} people={people} linked={seesPeople} canManage={managesPeople} />
     </>
   );

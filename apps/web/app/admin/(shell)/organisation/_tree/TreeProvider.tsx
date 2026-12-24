@@ -18,7 +18,7 @@ import {
 import { VisuallyHidden } from '../../../_ui/parts';
 import type { Answer } from '../_data/answer';
 import { askData } from '../_data/client';
-import { ORGANISATION_PATH } from '../_actions/rules';
+import { ORGANISATION_PATH, unitHref } from '../_actions/rules';
 import { rowsOf } from './rows';
 import { useTreeStore, type TreeStore } from './useTreeStore';
 
@@ -78,9 +78,9 @@ function useChoice(): Choice {
   const [pending, startOpening] = useTransition();
   const select = useCallback(
     (id: string | null) => {
-      const query = id === null ? '' : `?unit=${encodeURIComponent(id)}`;
       setAsked(id);
-      startOpening(() => router.push(`${ORGANISATION_PATH}${query}`, { scroll: false }));
+      const href = id === null ? ORGANISATION_PATH : unitHref(id);
+      startOpening(() => router.push(href, { scroll: false }));
     },
     [router],
   );

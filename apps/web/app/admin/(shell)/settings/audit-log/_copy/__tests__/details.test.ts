@@ -146,6 +146,11 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
+  'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
+  'mail_settings.removed': [
+    'organisation',
+    { host: 'smtp.example.test', sender: 'a@example.test' },
+  ],
   'mcp.settings_updated': ['organisation', { changed: ['enabled', 'chatgpt', 'claude'] }],
   'context_policy.updated': [
     'course',
@@ -157,6 +162,10 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
   'organisation.renamed': ['organisation', {}],
+  'organisation.move_code_made': ['organisation', {}],
+  'organisation.move_connected': ['organisation', {}],
+  'organisation.move_paused': ['organisation', {}],
+  'organisation.move_canceled': ['organisation', {}],
   'organisation.account_released': ['organisation', { account: ID }],
   'organisation.setup_completed': [
     'organisation',

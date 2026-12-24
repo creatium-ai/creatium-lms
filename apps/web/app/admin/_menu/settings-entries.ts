@@ -32,6 +32,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'What your company is called.',
   },
   {
+    key: 'email',
+    label: 'Email',
+    path: '/admin/settings/email',
+    icon: 'inbox',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'company',
+    summary: 'The account that sends invites and other email.',
+  },
+  {
     key: 'audit',
     label: 'Audit log',
     path: '/admin/settings/audit-log',
