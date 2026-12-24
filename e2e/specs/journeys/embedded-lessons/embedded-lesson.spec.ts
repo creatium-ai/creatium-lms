@@ -48,6 +48,9 @@ test('an author adds an embed code, and the lesson is listed as a video', async 
   await courses.toPreview('Selling with questions');
   await courses.button('Publish').click();
   await courses.button('Open the course page').click();
+  const curriculum = courses.main.getByRole('region', { name: 'Curriculum' });
+  await expect(curriculum.getByRole('listitem')).toContainText('Video');
+  await courses.openTab('Details');
   await expect(courses.details).toContainText('Video');
 });
 
@@ -69,17 +72,25 @@ test('a labelled link of the library is found with its type', async ({ page, sig
   await expect(courses.dialog.getByRole('listitem').first()).toContainText('Video');
 });
 
-test('a learner plays it inside the course page, and finishes it', async ({ page, signInAs }) => {
+test('a learner plays it inside the course page, and finishes it', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
   const learner = new LearnerModulesPage(page);
   await answerLessons(page);
   await signInAs('linked-learner');
   await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', 1)}`);
+  await learner.showItems();
   await expect(learner.inOutline('Check what you know')).toContainText('Assessment');
   await learner.button('Start the video').click();
 
   const frame = learner.main.locator('iframe');
   await expect(frame).toHaveAttribute('src', VIDEO);
-  await page.frameLocator('iframe').getByRole('button', { name: 'Play' }).click();
+  const play = page.frameLocator('iframe').getByRole('button', { name: 'Play' });
+  // Chrome loses clicks in a rounded frame of another site while it only imitates a phone's screen
+  // density. A real screen of that density takes them, so the phone project presses a key instead.
+  await (isMobile ? play.press('Enter') : play.click());
   await expect(page.frameLocator('iframe').getByRole('button')).toHaveText('Playing');
   await expect(learner.main.getByRole('link', { name: 'Open in a new tab' })).toBeVisible();
   const box = await frame.boundingBox();
