@@ -42,8 +42,13 @@ test('an admin adds a coach to the library and finds it again', async ({
   });
 
   await test.step('an item that is not finished says what is missing', async () => {
-    await library.startItem();
-    await library.dialogButton('Coach').click();
+    await library.button('Add to library').click();
+    await expect(library.choice('Upload a package')).toBeVisible();
+    await expectSound(page);
+    if (isMobile) {
+      await expectTouchTarget(library.choice('Coach'), 'coach');
+    }
+    await library.choice('Coach').click();
     await expectSound(page);
     await library.dialogButton('Add to library').click();
     await expect(library.field('Link')).toBeFocused();
@@ -119,8 +124,10 @@ test('the library and its popup fit every size', async ({ page, signInAs, isMobi
       await library.open();
       await expect(library.button('Add to library')).toBeInViewport();
       await expectSound(page);
-      await library.startItem();
-      await library.dialogButton('Video').click();
+      await library.button('Add to library').click();
+      await expect(library.choice('Video')).toBeInViewport();
+      await expectSound(page);
+      await library.choice('Video').click();
       await expect(library.dialogButton('Add to library')).toBeInViewport();
       await expectSound(page);
     });

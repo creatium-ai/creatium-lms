@@ -36,8 +36,9 @@ test.describe('a course from an outside tool', () => {
     const shell = new AdminShellPage(page);
     await shell.openShell(LIBRARY_PATH);
     await page.getByRole('button', { name: 'Add to library' }).click();
-    const entry = page.getByRole('menuitem', { name: /^Assessment or outside tool/ });
-    await expect(entry).toContainText('Assigned on its own for now');
+    const popup = page.getByRole('dialog', { name: 'What do you want to add?' });
+    const entry = popup.getByRole('button', { name: 'Assessment', exact: true });
+    await expect(popup).toContainText('assigned on their own for now');
     await expectNoA11yViolations(page);
     await entry.click();
     await expect(toolField(page)).toBeVisible();

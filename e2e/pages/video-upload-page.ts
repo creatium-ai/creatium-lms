@@ -18,7 +18,7 @@ export class VideoUploadPage {
   async startWith(name: string): Promise<void> {
     await this.courses.open(LIBRARY_PATH);
     await this.button('Add to library').click();
-    await this.page.getByRole('menuitem', { name: /^Uploaded video/ }).click();
+    await this.page.getByRole('button', { name: 'Upload a video', exact: true }).click();
     await this.courses.field('Course name').fill(name);
     await this.button('Next: choose the file').click();
   }

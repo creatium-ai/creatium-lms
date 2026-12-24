@@ -2,8 +2,8 @@ import type { LibraryKind } from '@open-lms/contracts';
 import type { ShownLibraryKind } from './load';
 
 const KIND_LABEL: Readonly<Record<LibraryKind, string>> = {
-  link: 'Web page',
   video: 'Video',
+  link: 'Web page',
   coach: 'Coach',
   roleplay: 'Roleplay',
 };
@@ -61,13 +61,15 @@ export const LIBRARY_COPY = {
   loading: 'Loading the library.',
 } as const;
 
-/** What can be added. The last two are courses by themselves until a course can hold them. */
+/** What can be added. What is not added by its link is a course by itself for now. */
 export const ADD_COPY = {
-  item: 'Web page, video, coach or roleplay',
-  tool: 'Assessment or outside tool',
-  package: 'Uploaded package',
-  video: 'Uploaded video',
-  alone: 'Assigned on its own for now, not in a course.',
+  title: 'What do you want to add?',
+  byLink: 'By link',
+  alone: 'Other ways',
+  aloneNote: 'These are assigned on their own for now, not inside a course.',
+  tool: 'Assessment',
+  video: 'Upload a video',
+  package: 'Upload a package',
 } as const;
 
 export const showAllText = (total: number): string => `Show all ${total}`;
@@ -79,8 +81,6 @@ export const ITEM_FIELDS = ['url', 'targetId', 'length', 'title', 'description']
 export type ItemField = (typeof ITEM_FIELDS)[number];
 
 export const ITEM_COPY = {
-  title: 'Add an item',
-  type: 'Type',
   url: 'Link',
   urlExample: 'https://',
   name: 'Title',
@@ -95,6 +95,14 @@ export const ITEM_COPY = {
   add: 'Add to library',
   adding: 'Adding…',
 } as const;
+
+/** The title of the form, by what is added. */
+export const ITEM_TITLE: Readonly<Record<LibraryKind, string>> = {
+  link: 'Add a web page',
+  video: 'Add a video',
+  coach: 'Add a coach',
+  roleplay: 'Add a roleplay',
+};
 
 export const URL_HINT: Readonly<Record<LibraryKind, string>> = {
   link: 'The page or PDF people open.',

@@ -47,12 +47,13 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
 const show = (view: LibraryView, refusedSearch = false) =>
   renderInTheme(<LibraryScreen view={view} refusedSearch={refusedSearch} />);
 const button = (name: string) => screen.getByRole('button', { name });
-const dialog = () => within(screen.getByRole('dialog', { name: 'Add an item' }));
-const openMenu = () => userEvent.click(button('Add to library'));
-const choose = (name: RegExp) => userEvent.click(screen.getByRole('menuitem', { name }));
-const openForm = async () => {
-  await openMenu();
-  await choose(/^Web page, video/);
+const dialog = () => within(screen.getByRole('dialog', { name: /^Add a / }));
+const chooser = () => within(screen.getByRole('dialog', { name: 'What do you want to add?' }));
+const openChooser = () => userEvent.click(button('Add to library'));
+const choose = (name: string) => userEvent.click(chooser().getByRole('button', { name }));
+const openForm = async (kind = 'Web page') => {
+  await openChooser();
+  await choose(kind);
 };
 const type = (name: RegExp, value: string) =>
   userEvent.type(dialog().getByRole('textbox', { name }), value);
@@ -153,19 +154,27 @@ describe('what is assigned on its own', () => {
   });
 
   it.each([
-    ['tool', /^Assessment or outside tool/],
-    ['package', /^Uploaded package/],
-    ['video', /^Uploaded video/],
+    ['tool', 'Assessment'],
+    ['package', 'Upload a package'],
+    ['video', 'Upload a video'],
   ])('has a page of its own to add a %s, and says so first', async (page, name) => {
     show(rows());
-    await openMenu();
-    expect(screen.getByRole('menuitem', { name }).textContent).toContain('on its own for now');
+    await openChooser();
+    expect(chooser().getByText(/assigned on their own for now/)).toBeTruthy();
     await choose(name);
     expect(navigation.push).toHaveBeenCalledWith(`${HOME}/${page}`);
   });
 });
 
 describe('adding an item', () => {
+  it('goes back to its button when nothing is chosen', async () => {
+    show(rows());
+    await openChooser();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(button('Add to library')));
+  });
+
   it('adds a web page, says so and closes', async () => {
     actions.addItemAction.mockResolvedValue({ kind: 'added', title: 'Price talk' });
     show(rows());
@@ -197,16 +206,16 @@ describe('adding an item', () => {
 
   it('asks a coach for its ID and a video for its length', async () => {
     show(rows());
-    await openForm();
-    expect(dialog().queryByRole('textbox', { name: /^ID/ })).toBeNull();
-    await userEvent.click(dialog().getByRole('button', { name: 'Coach' }));
+    await openForm('Coach');
+    expect(screen.getByRole('dialog', { name: 'Add a coach' })).toBeTruthy();
     expect(dialog().getByRole('textbox', { name: /^ID/ })).toBeTruthy();
-    await userEvent.click(dialog().getByRole('button', { name: 'Video' }));
+    await userEvent.click(dialog().getByRole('button', { name: 'Close' }));
+    await openForm('Video');
     expect(dialog().queryByRole('textbox', { name: /^ID/ })).toBeNull();
     expect(dialog().getByRole('textbox', { name: 'Minutes' })).toBeTruthy();
   });
 
-  it('says what is wrong and goes to the first wrong field; a new type starts clean', async () => {
+  it('says what is wrong and goes to the first wrong field', async () => {
     show(rows());
     await openForm();
     await send();
@@ -216,8 +225,6 @@ describe('adding an item', () => {
       expect(document.activeElement).toBe(dialog().getByRole('textbox', { name: /^Link/ })),
     );
     expect(actions.addItemAction).not.toHaveBeenCalled();
-    await userEvent.click(dialog().getByRole('button', { name: 'Video' }));
-    expect(dialog().queryByText(ITEM_ERRORS.url)).toBeNull();
   });
 
   it('keeps what was typed when it could not be sent', async () => {
