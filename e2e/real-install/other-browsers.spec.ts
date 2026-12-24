@@ -16,7 +16,7 @@ for (const { name, engine, who, looks, prefs } of P.OTHER_BROWSERS) {
     }) => {
       const browser = await playwright[engine].launch({ firefoxUserPrefs: prefs });
       const page = await P.browserFor(browser, who, devices[looks]);
-      await P.signIn(page, who, '/');
+      await P.signIn(page, who, '/learner');
       const scripts: string[] = [];
       page.on('request', (asked) => {
         if (new URL(asked.url()).pathname.startsWith('/_lms/')) {

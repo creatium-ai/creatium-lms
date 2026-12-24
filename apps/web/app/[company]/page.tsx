@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { learnerNotFoundPage, learnerTitle } from '../(learner)/_guard/learner-page';
 import { tabTitle } from '../(learner)/_home/brand';
+import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
 import { loadMe } from '../_api/me';
@@ -9,7 +10,6 @@ import { ENTRY_COPY } from '../admin/_entry/copy';
 import { signInPage } from '../admin/_entry/state-screen';
 import { offersAdminArea } from '../admin/_guard/two-step';
 import { ADMIN_HOME } from '../admin/_menu/menu';
-import { LEARNER_HOME } from '../admin/_ui/brand';
 import { CompanyMessage } from './message';
 
 const MissingPage = learnerNotFoundPage();
