@@ -45,7 +45,10 @@ async function invite(page: Page, email: string, role?: string): Promise<string>
   return inOnlyMail(email, /http:\/\/localhost:3000\/willow-works\/invite\/[\w-]+/);
 }
 
-/** Opens the link in a browser of their own and gives a name, and no password. */
+/**
+ * Opens the link in a browser of their own and gives a name and a password. This
+ * install emails no sign-in codes, so it asks for one.
+ */
 async function join(browser: Browser, link: string, name: string): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -53,6 +56,7 @@ async function join(browser: Browser, link: string, name: string): Promise<Page>
   await page.goto(link);
   await expect(invited.heading).toHaveText(`Join ${COMPANY}`);
   await invited.name.fill(name);
+  await invited.password.fill(process.env.PERSON_PASSWORD ?? '');
   await invited.joinButton.click();
   return page;
 }
