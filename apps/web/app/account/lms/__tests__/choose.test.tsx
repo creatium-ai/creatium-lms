@@ -69,6 +69,16 @@ it('keeps the usual order after signing out, whichever one the API opened', asyn
   expect(screen.getAllByRole('listitem')[0]?.textContent).toContain('Cedar Health');
 });
 
+it('opens the home they signed in at, and passes on no other address', async () => {
+  answer([CEDAR, PINE]);
+  render(await page({ to: '/learner' }));
+  const links = () => screen.getAllByRole('listitem').map((row) => row.querySelector('a')?.search);
+  expect(links()[0]).toBe(`?id=${CEDAR.id}&to=%2Flearner`);
+  cleanup();
+  render(await page({ to: 'https://evil.example' }));
+  expect(links()[0]).toBe(`?id=${CEDAR.id}`);
+});
+
 it('offers a new one to those who may make it', async () => {
   answer([CEDAR, PINE], true);
   render(await page());

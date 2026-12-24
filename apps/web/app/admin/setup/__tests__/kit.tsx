@@ -16,6 +16,7 @@ export const FRESH: Setup = {
 };
 export const DONE: Setup = { ...FRESH, version: 1, completedAt: '2026-12-22T10:00:00Z' };
 export const PLAIN: BrandView = {
+  name: null,
   look: null,
   theme: null,
   logo: null,
@@ -49,6 +50,7 @@ export function openWizard(step = '', props: Partial<SetupWizardProps> = {}) {
       firstName="Ria"
       address="https://learn.example.org/north-school"
       mailReady
+      mail={null}
       {...props}
     />,
   );

@@ -8,8 +8,9 @@ import {
   ErrorBody,
   LEARNER_THEMES,
   PICTURE_TYPES,
+  UNNAMED_ORGANISATION,
 } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { SAMPLE_ORGANISATION_ID, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { type Principal } from '../../auth/principal.js';
 import { auditAbout, seedPrincipal } from '../../__tests__/people.js';
@@ -24,6 +25,7 @@ const bodyOf = (bytes: Buffer, contentType = 'image/png') => ({
   data: bytes.toString('base64'),
 });
 const NO_PICTURE = {
+  name: null,
   look: null,
   logo: null,
   background: null,
@@ -38,6 +40,7 @@ const LOOK = {
 
 let t: OpenTestDb;
 let org: string;
+let otherOrg: string;
 let admin: Principal;
 let learner: Principal;
 let otherAdmin: Principal;
@@ -51,14 +54,37 @@ const brandOf = async (principal: Principal) =>
   Brand.parse((await as(principal).get('/me/brand')).body);
 const pictureOf = (principal: Principal) => as(principal).get('/me/brand/background');
 
+const call = (id: string, name: string) =>
+  t.db.update(schema.organisations).set({ name }).where(eq(schema.organisations.id, id));
+
 beforeAll(async () => {
   t = await openTestDb();
   org = await seedOrganisation(t.db);
+  otherOrg = await seedOrganisation(t.db);
   admin = await seedPrincipal(t, org, 'admin');
   learner = await seedPrincipal(t, org);
-  otherAdmin = await seedPrincipal(t, await seedOrganisation(t.db), 'admin');
+  otherAdmin = await seedPrincipal(t, otherOrg, 'admin');
+  await call(org, UNNAMED_ORGANISATION);
+  await call(otherOrg, UNNAMED_ORGANISATION);
 });
 afterAll(() => t.close());
+
+describe('the name of the company', () => {
+  it('is told to its own people once somebody has chosen it', async () => {
+    expect((await brandOf(learner)).name).toBeNull();
+    await call(org, 'Maple Works');
+    expect((await brandOf(learner)).name).toBe('Maple Works');
+    expect((await brandOf(otherAdmin)).name).toBeNull();
+    await call(org, UNNAMED_ORGANISATION);
+  });
+
+  it('is not that of the sample data', async () => {
+    const { organisations } = schema;
+    await t.db.insert(organisations).values({ id: SAMPLE_ORGANISATION_ID, name: 'Sample' });
+    const someone = await seedPrincipal(t, SAMPLE_ORGANISATION_ID);
+    expect((await brandOf(someone)).name).toBeNull();
+  });
+});
 
 describe('the picture behind the learner screens', () => {
   it('is the theme’s own until an admin sets one', async () => {

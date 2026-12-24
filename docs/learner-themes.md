@@ -65,8 +65,13 @@ the install decides again. When the brand cannot be read, a learner keeps the th
 
 ## Name the install
 
-Set `LMS_NAME` to show your organisation's name beside the menu, in the footer and in the browser
-tab. AI assistants get it for the connector, with "LMS" after it: `Acme` becomes "Acme LMS"
+Without any setting, learners see the name an admin gave the company, during setup or later in Settings,
+beside the menu, in the footer and in the browser tab. Until there is one they see "Your LMS".
+
+On a site for many companies (`COMPANY_ADDRESSES=true`) each company's learners see their own company:
+its logo, or else its name. The settings below are then for the site, on pages where nobody has signed in.
+
+Set `LMS_NAME` to show another name than the company's in those places. AI assistants get it for the connector, with "LMS" after it: `Acme` becomes "Acme LMS"
 ([MCP server](architecture/mcp-server.md)). A connector that was added before the name changed can keep its old name until it is added again.
 
 Set `LMS_LOGO` to show a logo beside the menu in place of the name. Give the https address of a

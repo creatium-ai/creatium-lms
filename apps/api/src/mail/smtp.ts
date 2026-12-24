@@ -17,8 +17,15 @@ const LATE: MailResult = { outcome: 'failed', reason: 'DEADLINE' };
 
 // The library's code and the server's number say enough; its message can hold the address.
 function reasonOf(err: unknown): string {
-  const { code, responseCode } = (err ?? {}) as { code?: unknown; responseCode?: unknown };
-  const name = typeof code === 'string' && CODE.test(code) ? code : 'ERROR';
+  const { code, responseCode, command } = (err ?? {}) as {
+    code?: unknown;
+    responseCode?: unknown;
+    command?: unknown;
+  };
+  // EENVELOPE also covers a refused recipient. Never return the actual command or reply.
+  const classification = code === 'EENVELOPE' && command === 'MAIL FROM' ? 'ESENDER' : code;
+  const name =
+    typeof classification === 'string' && CODE.test(classification) ? classification : 'ERROR';
   return typeof responseCode === 'number' ? `${name} ${responseCode}` : name;
 }
 
