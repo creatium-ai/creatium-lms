@@ -2,6 +2,7 @@ import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import { findCourse } from '../courses/authoring.js';
 import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
+import { dueOf } from '../learning-paths/assignment-read.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type NamedRuleTarget, type RuleKey, type RuleRecord } from './types.js';
@@ -32,6 +33,7 @@ const toRule = (row: NamedRow): RuleRecord => ({
   id: row.rule.id,
   courseId: row.rule.courseId,
   target: targetOf(row),
+  due: dueOf(row.rule),
   createdAt: row.rule.createdAt,
 });
 

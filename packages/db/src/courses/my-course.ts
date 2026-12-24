@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
+import { dueOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -73,6 +74,8 @@ export interface MyCourse {
   enrolmentId: string;
   enrolledAt: Date;
   completedAt: Date | null;
+  /** The earliest due date of what gives the person the course. */
+  dueAt: Date | null;
   state: 'not_started' | 'in_progress' | 'completed';
   /** False once the course is unpublished: it is shown because it was completed. */
   available: boolean;
@@ -97,6 +100,7 @@ interface MyCourseRow {
   course: CourseRecord;
   attempt: AttemptRecord | null;
   itemCounts: ItemCounts | null;
+  due: DueJson;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -141,6 +145,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
+    dueAt: toDue(row.due).dueAt,
     state: stateOf(row),
     available: course.published,
     course: {
@@ -164,7 +169,13 @@ export type MyCourseResult =
 /** One of the person's courses as their list shows it. It only reads: nothing starts or completes. */
 export async function findMyCourse(db: Database, request: LaunchRequest): Promise<MyCourseResult> {
   const [row] = await db
-    .select({ course: courses, enrolment: enrolments, attempt: attempts, itemCounts })
+    .select({
+      course: courses,
+      enrolment: enrolments,
+      attempt: attempts,
+      itemCounts,
+      due: dueOfEnrolment,
+    })
     .from(courses)
     .leftJoin(
       enrolments,

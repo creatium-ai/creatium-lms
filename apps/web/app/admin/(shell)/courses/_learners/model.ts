@@ -1,7 +1,9 @@
-import type { LearnerProgress } from '@open-lms/contracts';
+import type { DueDate, LearnerProgress } from '@open-lms/contracts';
 import { percentSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
 import { readableDate } from '../_course/model';
+import { dueOn, earlierDue } from '../_due/due-copy';
+import { dueAtOf } from '../_due/model';
 
 export type LearnerStatus = 'completed' | 'in_progress' | 'not_started';
 
@@ -19,6 +21,11 @@ export interface LearnerRow {
   watched: string;
   lastActive: string;
   enrolled: string;
+  /** "Due 12 Jan 2027". Null without a due date. */
+  due: string | null;
+  overdue: boolean;
+  /** Left out where the due date is not this person's own: a rule or a learning path has it. */
+  own?: { due: DueDate; note?: string };
   removed: boolean;
 }
 
@@ -56,6 +63,14 @@ function lastActiveOf({ completedAt, attempt }: LearnerProgress): string {
   return at === null ? NOTHING_YET : readableDate(at);
 }
 
+function ownOf({ byHand, removedAt, dueAt, ownDueAt }: LearnerProgress): LearnerRow['own'] {
+  if (!byHand || removedAt !== null) {
+    return undefined;
+  }
+  const note = dueAt === null || dueAt === ownDueAt ? undefined : earlierDue(dueAt);
+  return { due: dueAtOf(ownDueAt), note };
+}
+
 export function toRow(learner: LearnerProgress): LearnerRow {
   const { attempt } = learner;
   const watched = attempt?.timeSpentSeconds ?? 0;
@@ -69,6 +84,9 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     watched: watched >= 1 ? readableTime(watched) : NOTHING_YET,
     lastActive: lastActiveOf(learner),
     enrolled: readableDate(learner.enrolledAt),
+    due: learner.dueAt === null ? null : dueOn(learner.dueAt),
+    overdue: learner.overdue,
+    own: ownOf(learner),
     removed: learner.removedAt !== null,
   };
 }

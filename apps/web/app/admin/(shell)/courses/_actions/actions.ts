@@ -18,6 +18,7 @@ import {
   type PublishResult,
   type SaveResult,
 } from './change';
+import { setOwnDue, setRuleDue, type DueResult } from './due';
 import {
   enrolRound,
   removeLearner,
@@ -71,8 +72,28 @@ export async function searchPeopleAction(input: {
   return searchPeople(input);
 }
 
-export async function enrolRoundAction(courseId: string, userIds: string[]): Promise<Enrolled[]> {
-  return enrolRound(courseId, userIds);
+export async function enrolRoundAction(
+  courseId: string,
+  userIds: string[],
+  due?: unknown,
+): Promise<Enrolled[]> {
+  return enrolRound(courseId, userIds, due);
+}
+
+export async function changeOwnDueAction(
+  courseId: string,
+  userId: string,
+  due: unknown,
+): Promise<DueResult> {
+  return setOwnDue(courseId, userId, due);
+}
+
+export async function changeRuleDueAction(
+  courseId: string,
+  ruleId: string,
+  due: unknown,
+): Promise<DueResult> {
+  return setRuleDue(courseId, ruleId, due);
 }
 
 export async function removeLearnerAction(courseId: string, userId: string): Promise<RemoveResult> {
@@ -93,8 +114,9 @@ export async function countAssignmentAction(
 export async function assignCourseAction(
   courseId: unknown,
   target: unknown,
+  due: unknown,
 ): Promise<AssignResult> {
-  return assignCourse(courseId, target);
+  return assignCourse(courseId, target, due);
 }
 
 export async function unassignCourseAction(

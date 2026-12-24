@@ -2,6 +2,7 @@ import 'server-only';
 import {
   CourseParams,
   EnrolmentRuleParams,
+  DueDate,
   EnrolmentRuleTarget,
   GroupsQuery,
   type EnrolmentRuleDryRun,
@@ -19,6 +20,7 @@ import {
   type FoundPage,
 } from '../../people/_pick/find';
 import { findUnits } from '../../roles/_actions/find-units';
+import { isPast } from './due';
 import { failureOf, type Failure } from './outcome';
 
 /** A group, division or team that a course can be assigned to. */
@@ -29,9 +31,10 @@ export type Audience =
 
 export type CountResult = ({ kind: 'counted' } & EnrolmentRuleDryRun) | Failure;
 /** `created` is false when the course was assigned to them already. */
-export type AssignResult = { kind: 'assigned'; created: boolean } | Failure;
+export type AssignResult = { kind: 'assigned'; created: boolean } | { kind: 'past' } | Failure;
 export type UnassignResult = { kind: 'done' } | Failure;
 
+const NO_DUE = { kind: 'none' } as const;
 const BROKEN = { kind: 'failed', requestId: null } as const;
 const GroupSearch = GroupsQuery.shape.q.unwrap();
 const GroupCursor = GroupsQuery.shape.cursor.unwrap();
@@ -114,13 +117,22 @@ export async function countAssignment(courseId: unknown, target: unknown): Promi
 }
 
 /** Gives the course to everyone in a group or team, now and as they join. */
-export async function assignCourse(courseId: unknown, target: unknown): Promise<AssignResult> {
+export async function assignCourse(
+  courseId: unknown,
+  target: unknown,
+  rawDue: unknown = NO_DUE,
+): Promise<AssignResult> {
   const given = read(courseId, target);
-  if (given === null) {
+  const due = DueDate.safeParse(rawDue);
+  if (given === null || !due.success) {
     return BROKEN;
   }
-  const answer = await createRule(given.courseId, given.target);
-  return answer.ok ? { kind: 'assigned', created: answer.data.created } : failureOf(answer);
+  const dated = due.data.kind === 'none' ? {} : { due: due.data };
+  const answer = await createRule(given.courseId, { target: given.target, ...dated });
+  if (answer.ok) {
+    return { kind: 'assigned', created: answer.data.created };
+  }
+  return isPast(answer) ? { kind: 'past' } : failureOf(answer);
 }
 
 /** Takes the course from a group or team. */

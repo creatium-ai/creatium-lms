@@ -1,7 +1,9 @@
 'use client';
 
-import { Button, Lozenge, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
+import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { actionsFor } from '../_assigned/assign-copy';
+import { DUE_COPY } from '../_due/due-copy';
 import { LEARNERS_COPY as C, STATUS_TONE } from './learners-copy';
 import type { LearnerRow } from './model';
 import * as S from './styles';
@@ -15,26 +17,41 @@ export interface LearnersListProps {
 }
 
 function RowAction({ row, actions }: { row: LearnerRow; actions: LearnerActions }): JSX.Element {
-  const label = row.removed ? C.enrolAgain : C.remove;
-  return (
-    <Button
-      size="sm"
-      variant="tertiary"
-      aria-disabled={actions.busy || undefined}
-      aria-label={`${label}: ${row.name}`}
-      onClick={() => actions.start(row)}
-    >
-      {label}
-    </Button>
-  );
+  if (row.removed) {
+    return (
+      <Button
+        size="sm"
+        variant="tertiary"
+        aria-disabled={actions.busy || undefined}
+        aria-label={`${C.enrolAgain}: ${row.name}`}
+        onClick={() => actions.start(row)}
+      >
+        {C.enrolAgain}
+      </Button>
+    );
+  }
+  const change = { id: 'due', label: DUE_COPY.change, onSelect: () => actions.changeDue(row) };
+  const remove = {
+    id: 'remove',
+    label: C.remove,
+    danger: true,
+    onSelect: () => actions.start(row),
+  };
+  return <Menu label={actionsFor(row.name)} items={row.own ? [change, remove] : [remove]} />;
 }
 
 const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   <S.Name>
     {row.name}
     {row.removed ? <Lozenge tone="warning">{C.removed}</Lozenge> : null}
+    {row.overdue ? <Lozenge tone="error">{DUE_COPY.overdue}</Lozenge> : null}
   </S.Name>
 );
+
+const captionOf = ({ progress, due, watched, enrolled }: LearnerRow): string =>
+  [progress, due, `Time spent: ${watched}`, `Enrolled ${enrolled}`]
+    .filter((part) => part !== null)
+    .join(' • ');
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
@@ -43,15 +60,23 @@ const COLUMNS: TableColumn<LearnerRow>[] = [
     header: 'Progress',
     cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{row.progress}</Lozenge>,
   },
+  { key: 'due', header: 'Due date', cell: (row) => row.due },
   { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
   { key: 'active', header: 'Last active', cell: (row) => row.lastActive },
   { key: 'enrolled', header: 'Enrolled', cell: (row) => row.enrolled },
 ];
 
-const columnsFor = (actions?: LearnerActions): TableColumn<LearnerRow>[] =>
+// No column for due dates while nobody shown has one.
+const factsFor = (rows: readonly LearnerRow[]): TableColumn<LearnerRow>[] =>
+  COLUMNS.filter(({ key }) => key !== 'due' || rows.some((row) => row.due !== null));
+
+const columnsFor = (
+  rows: readonly LearnerRow[],
+  actions?: LearnerActions,
+): TableColumn<LearnerRow>[] =>
   actions
     ? [
-        ...COLUMNS,
+        ...factsFor(rows),
         {
           key: 'action',
           header: 'Change',
@@ -60,7 +85,7 @@ const columnsFor = (actions?: LearnerActions): TableColumn<LearnerRow>[] =>
           cell: (row) => <RowAction row={row} actions={actions} />,
         },
       ]
-    : COLUMNS;
+    : factsFor(rows);
 
 /** The learners: a table where there is room, a list of rows on a phone. */
 export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.Element {
@@ -69,7 +94,7 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
       <S.WideOnly>
         <Table
           caption={C.table}
-          columns={columnsFor(actions)}
+          columns={columnsFor(rows, actions)}
           rows={rows}
           getRowId={(row) => row.key}
           busy={busy}
@@ -81,7 +106,7 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
           items={rows.map((row) => ({
             key: row.key,
             title: <Name row={row} />,
-            caption: `${row.progress} • Time spent: ${row.watched} • Enrolled ${row.enrolled}`,
+            caption: captionOf(row),
             meter: row.share,
             badge: actions ? <RowAction row={row} actions={actions} /> : undefined,
           }))}

@@ -1,28 +1,32 @@
 import { z } from 'zod';
 import {
+  ChangeEnrolmentRuleBody,
   CourseRulesParams,
+  EnrolmentRule,
   EnrolmentRuleDryRun,
+  EnrolmentRuleDryRunBody,
   EnrolmentRuleParams,
   EnrolmentRuleSaved,
   EnrolmentRulesPage,
   EnrolmentRulesQuery,
   NewEnrolmentRuleBody,
-  type EnrolmentRule,
   type EnrolmentRuleTarget,
 } from '@open-lms/contracts';
 import {
+  changeRuleDue,
   createEnrolmentRule,
   deleteEnrolmentRule,
   dryRunEnrolmentRule,
   listEnrolmentRules,
   type Database,
+  type RuleCreateResult,
   type RuleRecord,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import { EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
+import { duePassed, EnrolmentListKey, iso, noSuchCourse } from './course-shapes.js';
 
 const ACCESS = 'enrolments.manage';
 const RULES = '/courses/:courseId/enrolment-rules';
@@ -37,6 +41,25 @@ function missing(what: 'course_not_found' | 'target_not_found', target: Enrolmen
     'not_found',
     target.kind === 'group' ? 'There is no such group' : 'There is no such unit',
   );
+}
+
+const noSuchRule = () => new ApiError('not_found', 'There is no such rule on this course');
+
+function notSaved(
+  { status }: Exclude<RuleCreateResult, { rule: unknown }>,
+  target: EnrolmentRuleTarget,
+): ApiError {
+  switch (status) {
+    case 'due_passed':
+      return duePassed();
+    case 'differs':
+      return new ApiError(
+        'conflict',
+        'They have this course already, with another due date. Change that rule instead.',
+      );
+    default:
+      return missing(status, target);
+  }
 }
 
 function registerList(api: Api, db: () => Database): void {
@@ -71,7 +94,7 @@ function registerDryRun(api: Api, db: () => Database): void {
     path: `${RULES}/dry-run`,
     access: ACCESS,
     params: CourseRulesParams,
-    body: NewEnrolmentRuleBody,
+    body: EnrolmentRuleDryRunBody,
     response: EnrolmentRuleDryRun,
     errors: ['not_found'],
     handler: async ({ principal, params, body }) => {
@@ -86,9 +109,31 @@ function registerDryRun(api: Api, db: () => Database): void {
   });
 }
 
+function registerChange(api: Api, db: () => Database): void {
+  /** Another due date, or none, for everyone the rule covers. Who it covers never changes. */
+  api.route({
+    method: 'patch',
+    path: `${RULES}/:ruleId`,
+    access: ACCESS,
+    params: EnrolmentRuleParams,
+    body: ChangeEnrolmentRuleBody,
+    response: EnrolmentRule,
+    errors: ['not_found', 'conflict'],
+    handler: async ({ principal, requestId, params, body }) => {
+      const actor = actorOf(principal, requestId);
+      const result = await changeRuleDue(db(), actor, { ...params, ...body });
+      if (result.status !== 'changed') {
+        throw result.status === 'not_found' ? noSuchRule() : duePassed();
+      }
+      return toRule(result.rule);
+    },
+  });
+}
+
 export function registerEnrolmentRuleRoutes(api: Api, db: () => Database): void {
   registerList(api, db);
   registerDryRun(api, db);
+  registerChange(api, db);
 
   /**
    * Saves a rule and enrols everyone it covers before answering. From then on people are enrolled
@@ -108,7 +153,7 @@ export function registerEnrolmentRuleRoutes(api: Api, db: () => Database): void 
       const actor = actorOf(principal, requestId);
       const result = await createEnrolmentRule(db(), actor, { ...params, ...body });
       if (!('rule' in result)) {
-        throw missing(result.status, body.target);
+        throw notSaved(result, body.target);
       }
       return { ...toRule(result.rule), created: result.status === 'created' };
     },
@@ -126,7 +171,7 @@ export function registerEnrolmentRuleRoutes(api: Api, db: () => Database): void 
     handler: async ({ principal, requestId, params }) => {
       const actor = actorOf(principal, requestId);
       if ((await deleteEnrolmentRule(db(), actor, params)) === 'not_found') {
-        throw new ApiError('not_found', 'There is no such rule on this course');
+        throw noSuchRule();
       }
       return null;
     },

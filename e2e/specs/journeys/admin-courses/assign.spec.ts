@@ -52,16 +52,28 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await expectSound(page);
   });
 
+  await test.step('its due date is set from its row, and shown there', async () => {
+    await courses.assigned.getByRole('button', { name: 'Actions for Book club' }).click();
+    await page.getByRole('menuitem', { name: 'Change due date' }).click();
+    await courses.dialog.getByRole('checkbox', { name: 'Set a due date' }).check();
+    await courses.dialog.getByLabel('Due date', { exact: true }).fill('2999-01-12');
+    await expectSound(page);
+    await courses.dialogButton('Save').click();
+    await expect(courses.assigned.getByText('Group • Due 12 Jan 2999')).toBeVisible();
+    await expect(courses.learners.getByText(/Due 12 Jan 2999/).first()).toBeVisible();
+  });
+
   await test.step('it is taken from the group only after a question', async () => {
-    const remove = courses.assigned.getByRole('button', { name: 'Remove: Book club' });
+    const actions = courses.assigned.getByRole('button', { name: 'Actions for Book club' });
     if (isMobile) {
-      await expectTouchTarget(remove, 'remove a group');
+      await expectTouchTarget(actions, 'actions for a group');
     }
-    await remove.click();
+    await actions.click();
+    await page.getByRole('menuitem', { name: 'Remove' }).click();
     await expectSound(page);
     await courses.confirm('Remove').click();
     await expect(courses.assigned.getByText('Book club no longer has this course.')).toBeVisible();
-    await expect(remove).toHaveCount(0);
+    await expect(actions).toHaveCount(0);
     await expect(courses.assigned.getByRole('listitem')).toHaveCount(1);
   });
 

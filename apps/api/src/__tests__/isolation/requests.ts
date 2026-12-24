@@ -259,6 +259,10 @@ const requests: Record<string, With | With[]> = {
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
+  'PATCH /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+    () => ({ due: { kind: 'none' } }),
+  ),
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
@@ -291,6 +295,10 @@ const requests: Record<string, With | With[]> = {
       () => ({ target: { kind: 'organisation' } }),
     ),
   ],
+  'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
+    (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
+    () => ({ due: { kind: 'none' } }),
+  ),
   'DELETE /courses/:courseId/enrolment-rules/:ruleId': at(
     (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
   ),

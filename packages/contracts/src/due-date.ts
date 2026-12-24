@@ -1,0 +1,34 @@
+import { z } from 'zod';
+
+/** The longest relative due date, in days. */
+export const MAX_DUE_DAYS = 3650;
+
+const FIRST_YEAR = 2000;
+const LAST_YEAR = 2999;
+
+// The database and the pages ordered by due date take these years, whatever the offset says.
+const DueInstant = z.iso.datetime({ offset: true }).refine((at) => {
+  const year = new Date(at).getUTCFullYear();
+  return year >= FIRST_YEAR && year <= LAST_YEAR;
+}, `The due date has to be between the years ${FIRST_YEAR} and ${LAST_YEAR}`);
+
+const NoDue = z.strictObject({ kind: z.literal('none') });
+const FixedDue = z.strictObject({ kind: z.literal('fixed'), at: DueInstant });
+
+/**
+ * `fixed`: one instant for everyone, with its offset, kept in UTC; it must be later than now.
+ * `relative`: this many days of 24 hours after each person is given the path or course.
+ */
+export const DueDate = z.discriminatedUnion('kind', [
+  NoDue,
+  FixedDue,
+  z.strictObject({
+    kind: z.literal('relative'),
+    days: z.number().int().min(1).max(MAX_DUE_DAYS),
+  }),
+]);
+export type DueDate = z.infer<typeof DueDate>;
+
+/** For one person assigned by hand: a day, or none. */
+export const OwnDueDate = z.discriminatedUnion('kind', [NoDue, FixedDue]);
+export type OwnDueDate = z.infer<typeof OwnDueDate>;

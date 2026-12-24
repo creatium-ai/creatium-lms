@@ -1,5 +1,11 @@
 import 'server-only';
-import { CourseParams, EnrolmentParams, PeopleQuery, type Person } from '@open-lms/contracts';
+import {
+  CourseParams,
+  EnrolmentParams,
+  OwnDueDate,
+  PeopleQuery,
+  type Person,
+} from '@open-lms/contracts';
 import { z } from 'zod';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import { enrolPerson, removeEnrolment } from '../../../../_api/courses';
@@ -59,15 +65,20 @@ function outcomeOf(failure: ApiFailure): EnrolOutcome {
  * Enrols up to one round of people at once, one answer each. A round is safe to send again:
  * enrolling a person who is already enrolled changes nothing.
  */
-export async function enrolRound(courseId: unknown, userIds: unknown): Promise<Enrolled[]> {
+export async function enrolRound(
+  courseId: unknown,
+  userIds: unknown,
+  rawDue?: unknown,
+): Promise<Enrolled[]> {
   const course = CourseParams.safeParse({ courseId });
   const round = Round.safeParse(userIds);
-  if (!course.success || !round.success) {
+  const due = OwnDueDate.optional().safeParse(rawDue);
+  if (!course.success || !round.success || !due.success) {
     return [];
   }
   return Promise.all(
     round.data.map(async (userId): Promise<Enrolled> => {
-      const answer = await enrolPerson(course.data.courseId, userId);
+      const answer = await enrolPerson(course.data.courseId, userId, due.data);
       return { userId, outcome: answer.ok ? 'enrolled' : outcomeOf(answer) };
     }),
   );

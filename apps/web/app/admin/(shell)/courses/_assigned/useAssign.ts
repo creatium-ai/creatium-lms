@@ -1,10 +1,11 @@
 'use client';
 
+import type { DueDate } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { assignCourseAction, countAssignmentAction } from '../_actions/actions';
-import type { Audience, CountResult } from '../_actions/assign';
-import type { Failure } from '../_actions/outcome';
+import type { AssignResult, Audience, CountResult } from '../_actions/assign';
+import { useDue } from '../_due/useDue';
 import { targetOf } from './model';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
@@ -31,14 +32,20 @@ function useCount(courseId: string) {
   return { count, ask };
 }
 
+type Refused = Exclude<AssignResult, { kind: 'assigned' }>;
+
 export type OnAssigned = (name: string, created: boolean) => void;
+
+const send = (courseId: string, { audience, includeBelow }: Choice, due: DueDate) =>
+  assignCourseAction(courseId, targetOf(audience, includeBelow), due).catch(() => UNREACHABLE);
 
 /** Choosing who gets the course: every choice is counted first, and can be saved only then. */
 export function useAssign(courseId: string, onAssigned: OnAssigned) {
   const router = useRouter();
   const { count, ask } = useCount(courseId);
   const [choice, setChoice] = useState<Choice | null>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
+  const due = useDue();
+  const [failure, setFailure] = useState<Refused | null>(null);
   const [saving, setSaving] = useState(false);
   const sending = useRef(false);
   const unsure = useRef(false);
@@ -50,14 +57,14 @@ export function useAssign(courseId: string, onAssigned: OnAssigned) {
   };
 
   const save = async (): Promise<void> => {
-    if (sending.current || choice === null || count?.kind !== 'counted') {
+    const by = due.read();
+    if (sending.current || choice === null || count?.kind !== 'counted' || by === null) {
       return;
     }
     sending.current = true;
     setSaving(true);
     setFailure(null);
-    const target = targetOf(choice.audience, choice.includeBelow);
-    const result = await assignCourseAction(courseId, target).catch(() => UNREACHABLE);
+    const result = await send(courseId, choice, by);
     sending.current = false;
     setSaving(false);
     if (result.kind === 'assigned') {
@@ -79,7 +86,7 @@ export function useAssign(courseId: string, onAssigned: OnAssigned) {
     }
   };
 
-  return { choice, count, failure, saving, choose, save, leave };
+  return { choice, count, due, failure, saving, choose, save, leave };
 }
 
 export type Assign = ReturnType<typeof useAssign>;
