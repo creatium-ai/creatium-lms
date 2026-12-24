@@ -400,6 +400,13 @@
       "when": 1798149522439,
       "tag": "0056_move_finished",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798150228996,
+      "tag": "0057_company_arrivals",
+      "breakpoints": true
     }
   ]
 }
