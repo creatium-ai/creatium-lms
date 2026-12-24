@@ -58,6 +58,7 @@ config:
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.
   # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
+  # MOVE_PAUSE_HOURS: '12' # Most hours an LMS stays paused while it moves to another server.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
   # COMPANY_SHARED_ACCOUNTS: 'true' # One account, several LMSs. Turn on last. See docs/deploy.md.
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
