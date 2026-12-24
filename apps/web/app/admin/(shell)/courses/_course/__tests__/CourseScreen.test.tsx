@@ -119,7 +119,14 @@ describe('uploading from a course', () => {
       .map((link) => [link.textContent, link.getAttribute('href')]);
 
   it.each([
-    ['an empty course', aCourse({ content: null, published: false }), []],
+    [
+      'an empty course',
+      aCourse({ content: null, published: false }),
+      [
+        ['Upload a video', `/admin/courses/${COURSE_ID}/video`],
+        ['Upload a package', `/admin/courses/${COURSE_ID}/package`],
+      ],
+    ],
     ['a link', aCourse(), []],
     [
       'a video from its address',
@@ -319,7 +326,7 @@ describe('a course made of modules', () => {
     expect(linkTo('Edit content')).toBeUndefined();
   });
 
-  it('leads an empty course to its content, for everything that can go in', () => {
+  it('leads an empty course to its content, and back to an upload that was not finished', () => {
     const empty = aCourse({ content: null, published: false });
     const modules = theModules({ revision: 0, modules: [] });
     showDivided({
@@ -327,8 +334,8 @@ describe('a course made of modules', () => {
       content: { kind: 'modules', modules },
     });
     expect(linkTo('Add content')).toBe(edit);
-    expect(linkTo('Upload a video')).toBeUndefined();
-    expect(linkTo('Upload a package')).toBeUndefined();
+    expect(linkTo('Upload a video')).toBe(edit.replace(/content$/, 'video'));
+    expect(linkTo('Upload a package')).toBe(edit.replace(/content$/, 'package'));
   });
 
   it('has no video to upload once it is divided, also with nothing in its modules', () => {

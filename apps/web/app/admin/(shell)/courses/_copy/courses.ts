@@ -63,7 +63,7 @@ export const STATE_COPY: Readonly<Record<CourseState, StateCopy>> = {
   no_content: {
     label: 'Draft',
     tone: 'warning',
-    meaning: 'This course has nothing to open yet. Add a lesson before you publish it.',
+    meaning: 'This course has nothing to open yet. Add a lesson or a file before you publish it.',
   },
 };
 
