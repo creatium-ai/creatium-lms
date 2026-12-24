@@ -1,7 +1,7 @@
 'use client';
 
 import { keyframes, styled, type Theme } from '@mui/material/styles';
-import { GLASS_EDGE, TEAL } from './tones';
+import { GLASS_EDGE } from './tones';
 
 /** Its lessons are one line each. On a short screen the player needs all of the width. */
 export const CURRICULUM_BESIDE = '@media (min-width: 1000px) and (min-height: 500px)';
