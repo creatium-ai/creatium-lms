@@ -16,7 +16,7 @@ async function openLongTree(org: OrgTreePage): Promise<void> {
   await org.row(LOW).scrollIntoViewIfNeeded();
 }
 
-test('a unit low in a long tree opens at its top, and the way back returns to its row', async ({
+test('a team low in a long tree opens at its top, and the way back returns to its row', async ({
   page,
   signInAs,
 }) => {
@@ -27,7 +27,7 @@ test('a unit low in a long tree opens at its top, and the way back returns to it
   await expect(org.card(LOW)).toBeVisible();
   await expect(org.tree).toBeHidden();
   await expect(org.back).toBeInViewport({ ratio: FULLY });
-  await expect(org.button('Rename')).toBeInViewport({ ratio: FULLY });
+  await expect(org.more).toBeInViewport({ ratio: FULLY });
   await org.back.click();
   await expect(org.row(LOW)).toBeFocused();
   await expect(org.row(LOW)).toBeInViewport({ ratio: FULLY });

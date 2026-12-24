@@ -1,29 +1,27 @@
 import type { OrgUnit, OrgUnitKind } from '@open-lms/contracts';
 import type { Problem } from '../_data/answer';
 
-export const INTRO = 'Divisions and teams, who is in each, and who manages it.';
-export const TREE_HINT = 'People are counted where they are placed, not in the teams inside.';
-export const TREE_LABEL = 'Organization tree';
-export const SEARCH_LABEL = 'Search divisions and teams';
-export const SEARCH_HINT = 'Search by name';
-export const RESULTS_LABEL = 'Divisions and teams found';
+export const INTRO = 'Your teams, and who is in each.';
+export const TREE_LABEL = 'All teams';
+export const SEARCH_LABEL = 'Search teams';
+export const RESULTS_LABEL = 'Teams found';
 /** The page's name, for the heading of one that shows no unit. */
 export const TEAMS = 'Teams';
 export const BACK = 'Back to teams';
 export const CHOOSE = {
-  title: 'Choose a division or team',
+  title: 'Choose a team',
   body: 'Its people and managers show here.',
 };
 export const NO_UNITS = {
-  title: 'No divisions or teams yet',
-  manage: 'Add the first one, then put more under it.',
+  title: 'No teams yet',
+  manage: 'Add your first team, then put people in it.',
   read: 'They show here once an admin adds them.',
 };
-export const NOTHING_FOUND = 'No division or team you can see has this in its name.';
+export const NOTHING_FOUND = 'No team you can see has this in its name.';
 export const nothingFoundFor = (search: string): string => `Nothing found for "${search}"`;
 export const CLEAR_SEARCH = 'Clear search';
 export const GONE = {
-  title: 'This unit was not found',
+  title: 'This team was not found',
   body: 'It may have been deleted, or it may be outside the part of the organization you can see.',
 };
 
@@ -34,7 +32,7 @@ export const KIND_LABELS: Readonly<Record<OrgUnitKind, string>> = {
 
 const counted = (count: number, one: string, many: string): string =>
   `${count.toLocaleString('en-GB')} ${count === 1 ? one : many}`;
-export const unitCount = (count: number): string => counted(count, 'unit', 'units');
+export const unitCount = (count: number): string => counted(count, 'team', 'teams');
 export const peopleNumber = (count: number): string => count.toLocaleString('en-GB');
 export const peopleCount = (count: number): string => counted(count, 'person', 'people');
 
@@ -48,9 +46,8 @@ export const rowWords = (unit: OrgUnit): { kind: string; people: string } => ({
   people: unit.memberCount === 1 ? ' person' : ' people',
 });
 
-/** How many units are right under it, after the people. */
-export const insideCount = (unit: OrgUnit): string =>
-  `, ${unit.childCount.toLocaleString('en-US')} inside`;
+/** How many teams are right under it, after the people. */
+export const insideCount = (unit: OrgUnit): string => `, ${unitCount(unit.childCount)}`;
 
 const SOURCE_LABELS: Readonly<Record<string, string>> = {
   scim: 'your identity provider',
@@ -60,9 +57,9 @@ export const sourceName = (source: string): string =>
   Object.hasOwn(SOURCE_LABELS, source) ? (SOURCE_LABELS[source] ?? source) : source;
 
 export const ROW_COPY = {
-  loading: 'Loading units',
-  failed: 'These units could not be loaded. Try again',
-  more: 'Show more units',
+  loading: 'Loading teams',
+  failed: 'These teams could not be loaded. Try again',
+  more: 'Show more teams',
 };
 export const loadedMore = (count: number): string => `${unitCount(count)} loaded`;
 

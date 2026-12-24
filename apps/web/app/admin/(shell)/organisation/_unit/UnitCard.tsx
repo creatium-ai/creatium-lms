@@ -7,10 +7,9 @@ import {
   Button,
   EmptyState,
   InlineCode,
-  Notice,
   PageHeader,
 } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { Card, PageStack, VisuallyHidden } from '../../../_ui/parts';
 import { RetryButton } from '../../../_ui/StateActions';
 import { BY_HAND } from '../_actions/rules';
@@ -25,57 +24,62 @@ import {
   problemCopy,
   unitCount,
 } from '../_copy/org-tree';
+import { MemberNote } from '../_parts/MemberNote';
 import { useOrgTree } from '../_tree/TreeProvider';
-import { AddUnit } from './AddUnit';
-import { DeleteUnit } from './DeleteUnit';
+import { AddMember } from './AddMember';
 import type { UnitView } from './load';
 import { ManagersSection } from './ManagersSection';
-import { MoveUnit } from './MoveUnit';
 import { PeopleSection } from './PeopleSection';
-import { RenameUnit } from './RenameUnit';
-import { Actions, Back, CardTop, UnitParts, UnitTop } from './styles';
+import { Actions, Back, CardTop, UnitTop } from './styles';
+import { UnitMenu } from './UnitMenu';
+import { usePeople } from './usePeople';
 
-interface FactsProps {
-  unit: OrgUnit;
-  /** Whether the page lists someone who manages the unit. */
-  managed: boolean;
-}
-
-function Changes({ unit, managed }: FactsProps): JSX.Element {
-  return (
-    <Actions>
-      <AddUnit parent={unit} />
-      {unit.source === BY_HAND ? (
-        <>
-          <RenameUnit unit={unit} />
-          <MoveUnit unit={unit} />
-          <DeleteUnit unit={unit} managed={managed} />
-        </>
-      ) : null}
-    </Actions>
-  );
-}
-
-/** What the unit is, where it sits and what is in it, as one line. */
+/** What is in the team and where it sits, as one line. Nothing is said of what is not there. */
 const factsOf = (unit: OrgUnit): string =>
   [
-    `${KIND_LABELS[unit.kind]}, ${unit.path.length === 0 ? 'at the top' : `in ${placeOf(unit)}`}`,
-    `${peopleCount(unit.memberCount)} in it, ${unitCount(unit.childCount)} under it`,
-  ].join('. ');
+    unit.kind === 'division' ? KIND_LABELS.division : null,
+    peopleCount(unit.memberCount),
+    unit.childCount === 0 ? null : `${unitCount(unit.childCount)} inside`,
+    unit.path.length === 0 ? null : `In ${placeOf(unit)}`,
+    unit.source === BY_HAND ? null : syncedCopy(unit),
+  ]
+    .filter((fact) => fact !== null)
+    .join(' · ');
 
-function UnitFacts({ unit, managed }: FactsProps): JSX.Element {
+type Managers = Extract<UnitView, { kind: 'unit' }>['managers'];
+const anyIn = (managers: Managers): boolean =>
+  managers?.ok === true && managers.data.items.length > 0;
+
+interface OpenUnitProps {
+  view: Extract<UnitView, { kind: 'unit' }>;
+  /** Whether the viewer may open a person's own page. */
+  seesPeople: boolean;
+  /** Whether the viewer may place people in a unit and remove them. */
+  managesPeople: boolean;
+}
+
+/** The team's name with its main button, then who manages it and who is in it. */
+function OpenUnit({ view, seesPeople, managesPeople }: OpenUnitProps): JSX.Element {
+  const { unit, managers } = view;
   const { canManage } = useOrgTree();
+  const people = usePeople(unit, view.members);
+  const [adding, setAdding] = useState(false);
   return (
-    <PageStack as="section" aria-label={unit.name}>
-      <UnitTop>
+    <>
+      <UnitTop aria-label={unit.name}>
         <PageHeader title={unit.name} />
-        <p>{factsOf(unit)}.</p>
-        {canManage ? <Changes unit={unit} managed={managed} /> : null}
+        <p>{factsOf(unit)}</p>
+        <Actions>
+          {managesPeople ? (
+            <AddMember unit={unit} changes={people.changes} open={adding} onOpen={setAdding} />
+          ) : null}
+          {canManage ? <UnitMenu unit={unit} managed={anyIn(managers)} /> : null}
+        </Actions>
       </UnitTop>
-      {canManage && unit.source !== BY_HAND ? (
-        <Notice tone="info">{syncedCopy(unit)}</Notice>
-      ) : null}
-    </PageStack>
+      {adding ? null : <MemberNote changes={people.changes} />}
+      {managers ? <ManagersSection unit={unit} first={managers} linked={seesPeople} /> : null}
+      <PeopleSection unit={unit} people={people} linked={seesPeople} canManage={managesPeople} />
+    </>
   );
 }
 
@@ -135,16 +139,8 @@ function CardFrame({ shown, label, children }: CardFrameProps): JSX.Element {
   );
 }
 
-type Managers = Extract<UnitView, { kind: 'unit' }>['managers'];
-const anyIn = (managers: Managers): boolean =>
-  managers?.ok === true && managers.data.items.length > 0;
-
-interface UnitCardProps {
+interface UnitCardProps extends Omit<OpenUnitProps, 'view'> {
   view: UnitView;
-  /** Whether the viewer may open a person's own page. */
-  seesPeople: boolean;
-  /** Whether the viewer may place people in a unit and remove them. */
-  managesPeople: boolean;
 }
 
 /** The page of the chosen unit: where it sits, what can be changed, its people and who manages it. */
@@ -163,27 +159,10 @@ export function UnitCard({ view, seesPeople, managesPeople }: UnitCardProps): JS
       </CardFrame>
     );
   }
-  const { unit, members, managers } = view;
+  const { unit } = view;
   return (
     <CardFrame shown={unit.id} label={unit.name}>
-      <UnitFacts key={`facts ${unit.id}`} unit={unit} managed={anyIn(managers)} />
-      <UnitParts data-managers={managers !== null}>
-        <PeopleSection
-          key={`people ${unit.id}`}
-          unit={unit}
-          first={members}
-          linked={seesPeople}
-          canManage={managesPeople}
-        />
-        {managers ? (
-          <ManagersSection
-            key={`managers ${unit.id}`}
-            unit={unit}
-            first={managers}
-            linked={seesPeople}
-          />
-        ) : null}
-      </UnitParts>
+      <OpenUnit key={unit.id} view={view} seesPeople={seesPeople} managesPeople={managesPeople} />
     </CardFrame>
   );
 }

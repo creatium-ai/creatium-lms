@@ -14,7 +14,7 @@ const RAW_API_TEXT = 'must never reach the page';
 
 test.skip(noMockApi, 'signing in needs the mock API');
 
-test('an admin adds a division, renames it past a taken name, then deletes it', async ({
+test('an admin adds a team, renames it past a taken name, then deletes it', async ({
   page,
   signInAs,
 }) => {
@@ -23,10 +23,10 @@ test('an admin adds a division, renames it past a taken name, then deletes it', 
   await org.open();
 
   await test.step('add', async () => {
-    await org.button('Add division').click();
+    await org.button('Add team').click();
     await expectNoA11yViolations(page);
     await org.dialogButton('Add').click();
-    await expect(org.dialog().getByText('Give the unit a name.')).toBeVisible();
+    await expect(org.dialog().getByText('Give the team a name.')).toBeVisible();
     await expect(org.nameField).toBeFocused();
     await org.nameField.fill('Legal');
     await org.dialogButton('Add').click();
@@ -35,7 +35,7 @@ test('an admin adds a division, renames it past a taken name, then deletes it', 
   });
 
   await test.step('rename: a taken name is refused and kept in the field', async () => {
-    await org.button('Rename').click();
+    await org.choose('Rename');
     await org.nameField.fill('support');
     await org.dialogButton('Save name').click();
     await expect(org.dialog().getByRole('alert')).toContainText('already has this name');
@@ -47,12 +47,12 @@ test('an admin adds a division, renames it past a taken name, then deletes it', 
   });
 
   await test.step('delete: asked first, and Cancel keeps it', async () => {
-    await org.button('Delete').click();
+    await org.choose('Delete');
     await expectNoA11yViolations(page);
     await org.dialogButton('Cancel', 'alertdialog').click();
     await expect(org.card('Legal and risk')).toBeVisible();
-    await org.button('Delete').click();
-    await org.dialogButton('Delete unit', 'alertdialog').click();
+    await org.choose('Delete');
+    await org.dialogButton('Delete team', 'alertdialog').click();
     await expect(org.said('Legal and risk deleted.')).toHaveCount(1);
     await expect(org.tree).toBeVisible();
     await expect(org.row('Legal and risk')).toHaveCount(0);
@@ -67,15 +67,15 @@ test('a move into its own part of the tree is refused, and a sound one lands', a
   const org = new OrgTreePage(page);
   const token = await signInAs('it-admin');
   await org.open(UNITS.sales);
-  await org.button('Move').click();
+  await org.choose('Move');
 
   await test.step('places inside it are closed off, with the reason', async () => {
     await org.placeSearch.fill('enterprise');
     await expect(org.place(/^Enterprise/)).toHaveAttribute('aria-disabled', 'true');
     await expect(
-      org.dialog().getByText('A unit cannot go under itself or inside itself'),
+      org.dialog().getByText('A team cannot go under itself or inside itself'),
     ).toBeVisible();
-    await expect(org.dialogButton('Move unit')).toBeDisabled();
+    await expect(org.dialogButton('Move team')).toBeDisabled();
     await expectNoA11yViolations(page);
   });
 
@@ -87,7 +87,7 @@ test('a move into its own part of the tree is refused, and a sound one lands', a
       id: UNITS.finance,
       patch: { parentId: UNITS.sales },
     });
-    await org.dialogButton('Move unit').click();
+    await org.dialogButton('Move team').click();
     await expect(org.dialog().getByRole('alert')).toContainText('cannot go under itself');
     await expect(page.getByText(RAW_API_TEXT)).toHaveCount(0);
   });
@@ -95,7 +95,7 @@ test('a move into its own part of the tree is refused, and a sound one lands', a
   await test.step('another place works, and the tree shows it there', async () => {
     await org.placeSearch.fill('engineering');
     await org.place(/^Engineering/).click();
-    await org.dialogButton('Move unit').click();
+    await org.dialogButton('Move team').click();
     await expect(org.dialog()).toHaveCount(0);
     await expect(org.said('Sales moved. It is now here: Engineering.')).toHaveCount(1);
     await expect(org.card('Sales')).toContainText('Engineering');
@@ -104,7 +104,7 @@ test('a move into its own part of the tree is refused, and a sound one lands', a
   });
 });
 
-test('a unit someone else moved is drawn once, where it is now', async ({
+test('a team someone else moved is drawn once, where it is now', async ({
   page,
   request,
   signInAs,
@@ -127,20 +127,20 @@ test('a unit in use is not deleted, and the reasons are named', async ({ page, s
   const org = new OrgTreePage(page);
   await signInAs('it-admin');
   await org.open(UNITS.engineering);
-  await org.button('Delete').click();
+  await org.choose('Delete');
   const dialog = org.dialog('alertdialog');
   await expect(dialog).toContainText('Engineering cannot be deleted yet');
-  await expect(dialog).toContainText('2 units under it, 3 people in it and someone who manages it');
+  await expect(dialog).toContainText('2 teams under it, 3 people in it and someone who manages it');
   await expect(dialog).toContainText('on the Roles page, under "Managers over a unit"');
-  await expect(org.dialogButton('Delete unit', 'alertdialog')).toHaveCount(0);
+  await expect(org.dialogButton('Delete team', 'alertdialog')).toHaveCount(0);
   await expectNoA11yViolations(page);
   await org.dialogButton('Close', 'alertdialog').click();
   await expect(dialog).toHaveCount(0);
-  await expect(org.button('Delete')).toBeFocused();
+  await expect(org.more).toBeFocused();
   await expect(org.card('Engineering')).toBeVisible();
 });
 
-test('a unit only its manager keeps cannot be deleted, which the API says and the page repeats', async ({
+test('a team only its manager keeps cannot be deleted, which the API says and the page repeats', async ({
   page,
   request,
   signInAs,
@@ -153,12 +153,12 @@ test('a unit only its manager keeps cannot be deleted, which the API says and th
     `${MOCK_API_URL}/org-units/${UNITS.facilities}/roles/manager/people/${FIXTURES.plain}`,
     { headers: { authorization: `Bearer ${token}` } },
   );
-  await org.button('Delete').click();
-  await org.dialogButton('Delete unit', 'alertdialog').click();
+  await org.choose('Delete');
+  await org.dialogButton('Delete team', 'alertdialog').click();
   await expect(org.dialog('alertdialog').getByRole('alert')).toContainText(
     'someone who manages it',
   );
-  await expect(org.dialogButton('Delete unit', 'alertdialog')).toHaveCount(0);
+  await expect(org.dialogButton('Delete team', 'alertdialog')).toHaveCount(0);
   await org.dialogButton('Close', 'alertdialog').click();
   expect(await orgTreeRequests(request, token)).toContain(`DELETE /org-units/${UNITS.facilities}`);
 });
@@ -189,8 +189,8 @@ test('a team with a course and a sign-in group on it says both, and where each i
   const dialog = org.dialog('alertdialog');
 
   await test.step('the refusal names both, and does not ask to try again', async () => {
-    await org.button('Delete').click();
-    await org.dialogButton('Delete unit', 'alertdialog').click();
+    await org.choose('Delete');
+    await org.dialogButton('Delete team', 'alertdialog').click();
     const alert = dialog.getByRole('alert');
     await expect(alert).toContainText(
       'courses assigned to it and sign-in groups that give a role over it',
@@ -198,7 +198,7 @@ test('a team with a course and a sign-in group on it says both, and where each i
     await expect(alert).toContainText('on each course\'s page, under "Assigned to"');
     await expect(alert).toContainText('in the sign-in settings, under "Groups to roles"');
     await expect(alert).not.toContainText('Try again');
-    await expect(org.dialogButton('Delete unit', 'alertdialog')).toHaveCount(0);
+    await expect(org.dialogButton('Delete team', 'alertdialog')).toHaveCount(0);
     await expect(page.getByText(RAW_API_TEXT)).toHaveCount(0);
     await expectNoA11yViolations(page);
     await org.dialogButton('Close', 'alertdialog').click();
@@ -208,8 +208,8 @@ test('a team with a course and a sign-in group on it says both, and where each i
     for (const url of made) {
       expect((await page.request.delete(url, { headers })).ok()).toBe(true);
     }
-    await org.button('Delete').click();
-    await org.dialogButton('Delete unit', 'alertdialog').click();
+    await org.choose('Delete');
+    await org.dialogButton('Delete team', 'alertdialog').click();
     await expect(org.said('Facilities deleted.')).toHaveCount(1);
   });
 });
@@ -218,23 +218,21 @@ test('a move past the deepest level says the limit', async ({ page, signInAs }) 
   const org = new OrgTreePage(page);
   await signInAs('it-admin');
   await org.open(UNITS.engineering);
-  await org.button('Move').click();
+  await org.choose('Move');
   await org.placeSearch.fill('Ledger level 14');
   await org.place(/^Ledger level 14/).click();
-  await org.dialogButton('Move unit').click();
+  await org.dialogButton('Move team').click();
   await expect(org.dialog().getByRole('alert')).toContainText(
-    'The tree can be at most 16 levels deep',
+    'Teams can be at most 16 levels deep',
   );
   await expect(page.getByText(RAW_API_TEXT)).toHaveCount(0);
 });
 
-test('a unit a sync keeps offers no rename, move or delete', async ({ page, signInAs }) => {
+test('a team a sync keeps offers only to add another inside', async ({ page, signInAs }) => {
   const org = new OrgTreePage(page);
   await signInAs('it-admin');
   await org.open(UNITS.contractors);
-  await expect(org.card('Contractors')).toContainText('kept by your identity provider');
-  await expect(org.button('Add under it')).toBeVisible();
-  for (const name of ['Rename', 'Move', 'Delete']) {
-    await expect(org.button(name)).toHaveCount(0);
-  }
+  await expect(org.card('Contractors')).toContainText('Synced from your identity provider');
+  await org.more.click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Add a team inside']);
 });

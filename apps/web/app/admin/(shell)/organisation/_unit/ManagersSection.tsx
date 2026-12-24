@@ -1,18 +1,17 @@
 'use client';
 
 import type { OrgUnit, UnitRoleHolder, UnitRoleHolderList } from '@open-lms/contracts';
-import { ArrowRightIcon } from '@open-lms/maker-ui';
 import { useRef, type JSX } from 'react';
-import { RowsCard, Section, SectionHead, SectionTitle } from '../../../_ui/home-styles';
-import { ActionLink } from '../../../_ui/parts';
+import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
 import { unitManagersHref } from '../../roles/_state/address';
-import { givenBy, holderRoles, MANAGERS_COPY } from '../_copy/people';
+import { givenBy, holderRoles, MANAGERS_COPY, managersLine, personName } from '../_copy/people';
 import type { Answer } from '../_data/answer';
 import { usePages } from '../_data/usePages';
+import { Fold } from '../_parts/Fold';
 import { ListEnd } from '../_parts/ListEnd';
 import { Quiet } from '../_tree/styles';
 import { PersonRow } from './PersonRow';
-import { People } from './styles';
+import { ManagersCard, People } from './styles';
 
 interface ManagersSectionProps {
   unit: OrgUnit;
@@ -20,18 +19,20 @@ interface ManagersSectionProps {
   linked: boolean;
 }
 
-/** Who holds a role over exactly this unit, and the way to where that is changed. */
+/**
+ * Who manages the team, as one line. Its arrow opens each of them, and the way to where that is
+ * changed.
+ */
 export function ManagersSection({ unit, first, linked }: ManagersSectionProps): JSX.Element {
   const holders = usePages<UnitRoleHolder>({ view: 'managers', id: unit.id }, first);
-  const { items } = holders;
+  const { items, hasMore, problem } = holders;
   const list = useRef<HTMLUListElement>(null);
   return (
-    <Section aria-label={MANAGERS_COPY.title}>
-      <SectionHead>
-        <SectionTitle>{MANAGERS_COPY.title}</SectionTitle>
-      </SectionHead>
-      <Quiet>{MANAGERS_COPY.hint}</Quiet>
-      <RowsCard>
+    <ManagersCard aria-label={MANAGERS_COPY.title}>
+      <Fold
+        title={MANAGERS_COPY.title}
+        line={problem ? undefined : managersLine(items.map(personName), hasMore)}
+      >
         <People ref={list} aria-label={MANAGERS_COPY.list}>
           {items.map((holder) => (
             <PersonRow
@@ -46,13 +47,11 @@ export function ManagersSection({ unit, first, linked }: ManagersSectionProps): 
           <Quiet>{MANAGERS_COPY.empty}</Quiet>
         ) : null}
         <ListEnd pages={holders} moreLabel={MANAGERS_COPY.more} list={list} />
-      </RowsCard>
-      <div>
         <ActionLink href={unitManagersHref(unit.id)}>
           {MANAGERS_COPY.change}
-          <ArrowRightIcon />
+          <VisuallyHidden>{MANAGERS_COPY.changeWhat}</VisuallyHidden>
         </ActionLink>
-      </div>
-    </Section>
+      </Fold>
+    </ManagersCard>
   );
 }

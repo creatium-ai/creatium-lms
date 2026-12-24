@@ -39,9 +39,9 @@ const VIEWERS = {
   'an IT admin': personWith('it_admin'),
   'an admin': personWith('admin'),
   'a manager of everyone': personWith('manager'),
-  'a manager over this unit': managerOver(TEAM.id),
-  'a manager over the unit above': managerOver(DIVISION.id),
-  'a manager over another unit': managerOver(OTHER.id),
+  'a manager over this team': managerOver(TEAM.id),
+  'a manager over the team above': managerOver(DIVISION.id),
+  'a manager over another team': managerOver(OTHER.id),
   'a creator': personWith('author'),
   'a learner': personWith(),
 } satisfies Record<string, Me>;
@@ -55,7 +55,7 @@ async function open(viewer: Viewer): Promise<void> {
   await act(async () => renderInTheme(await OrganisationLayout({ children: card })));
 }
 
-const people = () => within(screen.getByRole('list', { name: 'People in this unit' }));
+const people = () => within(screen.getByRole('list', { name: 'People in this team' }));
 
 beforeEach(() => {
   resetNavigation('/admin/organisation');
@@ -73,8 +73,8 @@ describe('opening a person from the card of a unit', () => {
     'an IT admin',
     'an admin',
     'a manager of everyone',
-    'a manager over this unit',
-    'a manager over the unit above',
+    'a manager over this team',
+    'a manager over the team above',
   ])('%s gets each name as a link to the person', async (viewer) => {
     await open(viewer);
     const link = people().getByRole('link', { name: 'Tomas Lindqvist' });
@@ -82,21 +82,21 @@ describe('opening a person from the card of a unit', () => {
   });
 
   it('a manager over another unit gets names that are not links', async () => {
-    await open('a manager over another unit');
+    await open('a manager over another team');
     expect(people().getByText('Tomas Lindqvist')).toBeTruthy();
     expect(people().queryByRole('link')).toBeNull();
   });
 
   it.each<Viewer>(['a creator', 'a learner'])('%s is not shown the card at all', async (viewer) => {
     await open(viewer);
-    expect(screen.queryByRole('list', { name: 'People in this unit' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'People in this team' })).toBeNull();
     expect(fetchMembers).not.toHaveBeenCalled();
   });
 });
 
 describe('changing who is in a unit from its card', () => {
   const addPeople = () => screen.queryByRole('button', { name: /^Add people/ });
-  const remove = () => screen.queryByRole('button', { name: /^Remove from unit/ });
+  const remove = () => screen.queryByRole('button', { name: /^Options for/ });
 
   it.each<Viewer>(['an IT admin', 'an admin'])(
     '%s may add people and remove them',
@@ -109,9 +109,9 @@ describe('changing who is in a unit from its card', () => {
 
   it.each<Viewer>([
     'a manager of everyone',
-    'a manager over this unit',
-    'a manager over the unit above',
-    'a manager over another unit',
+    'a manager over this team',
+    'a manager over the team above',
+    'a manager over another team',
   ])('%s reads the people and is offered no change', async (viewer) => {
     await open(viewer);
     expect(people().getByText('Tomas Lindqvist')).toBeTruthy();
@@ -121,10 +121,12 @@ describe('changing who is in a unit from its card', () => {
 });
 
 describe('the way from a unit to changing who manages it', () => {
-  const toRoles = () => screen.queryByRole('link', { name: 'Change managers on the Roles page' });
+  // Behind the arrow of the line that says who manages the team, so it may be closed.
+  const toRoles = () =>
+    screen.queryByRole('link', { name: 'Change managers on the Roles page', hidden: true });
 
   it.each<Viewer>(['an IT admin', 'an admin'])(
-    '%s gets a link to this unit on the Roles page',
+    '%s gets a link to this team on the Roles page',
     async (viewer) => {
       await open(viewer);
       expect(toRoles()?.getAttribute('href')).toBe(
@@ -135,9 +137,9 @@ describe('the way from a unit to changing who manages it', () => {
 
   it.each<Viewer>([
     'a manager of everyone',
-    'a manager over this unit',
-    'a manager over the unit above',
-    'a manager over another unit',
+    'a manager over this team',
+    'a manager over the team above',
+    'a manager over another team',
   ])('%s gets no such link, and the managers are not read for them', async (viewer) => {
     await open(viewer);
     expect(toRoles()).toBeNull();

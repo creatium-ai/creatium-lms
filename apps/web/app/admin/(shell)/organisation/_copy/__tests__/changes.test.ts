@@ -37,7 +37,7 @@ describe('the words for a change that was not made', () => {
     [{ mappings: true }, 'sign-in groups that give a role over it', GROUPS],
   ])('says what is in the way and where it is removed: %j', (inUse, what, where) => {
     expect(inUseCopy(inUse)).toBe(
-      `This unit still has ${what}. Move or remove them first. ${where}`,
+      `This team still has ${what}. Move or remove them first. ${where}`,
     );
   });
 
@@ -50,24 +50,24 @@ describe('the words for a change that was not made', () => {
   it('is honest about something it does not know, and blames nobody', () => {
     const text = refusalCopy({ reason: 'in_use', inUse: { ...NOTHING, other: true } });
     expect(text).toBe(
-      'Something this page cannot name still uses this unit, so it cannot be deleted yet.',
+      'Something this page cannot name still uses this team, so it cannot be deleted yet.',
     );
     expect(text).not.toMatch(/someone else/i);
     expect(inUseCopy({ rules: true, other: true })).toBe(
-      `This unit still has courses assigned to it. Move or remove them first. ${COURSES} Something else that this page cannot name uses it as well.`,
+      `This team still has courses assigned to it. Move or remove them first. ${COURSES} Something else that this page cannot name uses it as well.`,
     );
   });
 
   it('names one thing alone', () => {
     expect(inUseCopy({ units: 0, people: 1, roles: false })).toBe(
-      'This unit still has 1 person in it. Move or remove them first.',
+      'This team still has 1 person in it. Move or remove them first.',
     );
   });
 
   it('falls back to the general words when the counts have since gone to zero', () => {
     const refusal = { reason: 'in_use', inUse: NOTHING } as const;
     expect(refusalCopy(refusal)).toBe(
-      'This unit is still in use. Move or remove what is in it first.',
+      'This team is still in use. Move or remove what is in it first.',
     );
   });
 

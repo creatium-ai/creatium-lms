@@ -26,7 +26,7 @@ test.skip(noMockApi, 'signing in needs the mock API');
 test.skip(({ isMobile }) => !isMobile, 'sets its own sizes, and thumbs need a touch screen');
 
 for (const { name, width, height } of SIZES) {
-  test(`the tree, a unit and a dialog all fit ${name} (${width} x ${height})`, async ({
+  test(`the tree, a team and a dialog all fit ${name} (${width} x ${height})`, async ({
     page,
     signInAs,
   }) => {
@@ -37,29 +37,32 @@ for (const { name, width, height } of SIZES) {
     await org.toggle('Engineering').click();
     await expect(org.row('Platform')).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await expectTouchTarget(org.button('Add division'), 'add division');
-    await expectTouchTarget(org.row('Platform'), 'a unit');
-    await expectTouchTarget(org.toggle('Platform'), 'open a unit');
+    await expectTouchTarget(org.button('Add team'), 'add team');
+    await expectTouchTarget(org.row('Platform'), 'a team');
+    await expectTouchTarget(org.toggle('Platform'), 'open a team');
     await expectTouchTarget(org.search, 'search');
 
     await org.open(UNITS.longName);
-    await expect(org.people.or(org.main.getByText('No one is in this unit yet.'))).toBeVisible();
+    await expect(org.people.or(org.main.getByText('No one is in this team yet.'))).toBeVisible();
     await expect(org.chosen).toBeAttached();
     await expectNoHorizontalOverflow(page);
 
     await org.open(UNITS.support);
-    for (const action of ['Add under it', 'Rename', 'Move', 'Delete']) {
-      await expectTouchTarget(org.button(action), action);
+    await expectTouchTarget(org.addPeople, 'add people');
+    await expectTouchTarget(org.more, 'the menu');
+    await org.more.click();
+    for (const action of ['Add a team inside', 'Rename', 'Move', 'Delete']) {
+      await expectTouchTarget(org.entry(action), action);
     }
-    await org.button('Move').click();
+    await org.entry('Move').click();
     await expect(org.place(/^Finance/)).toBeVisible();
-    await expect(org.dialogButton('Move unit')).toBeInViewport({ ratio: FULLY });
+    await expect(org.dialogButton('Move team')).toBeInViewport({ ratio: FULLY });
     await expect(org.dialogButton('Cancel')).toBeInViewport({ ratio: FULLY });
     await expectNoHorizontalOverflow(page);
   });
 }
 
-test('the buttons that change a unit are drawn at thumb size on a small phone', async ({
+test('the buttons that change a team are drawn at thumb size on a small phone', async ({
   page,
   signInAs,
 }) => {
@@ -67,11 +70,9 @@ test('the buttons that change a unit are drawn at thumb size on a small phone', 
   await page.setViewportSize({ width: 360, height: 800 });
   await signInAs('it-admin');
   await org.open(UNITS.support);
-  for (const action of ['Add under it', 'Rename', 'Move', 'Delete']) {
-    const box = await org.button(action).boundingBox();
-    expect(Math.round(box?.height ?? 0), `${action} drawn height`).toBeGreaterThanOrEqual(
-      MIN_TOUCH_TARGET,
-    );
+  for (const button of [org.addPeople, org.more]) {
+    const box = await button.boundingBox();
+    expect(Math.round(box?.height ?? 0), 'drawn height').toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
   }
   await expectNoHorizontalOverflow(page);
 });
@@ -94,7 +95,7 @@ test('turning the phone keeps the dialog and what was typed', async ({ page, sig
   await page.setViewportSize({ width: 390, height: 844 });
   await signInAs('it-admin');
   await org.open(UNITS.support);
-  await org.button('Rename').click();
+  await org.choose('Rename');
   await org.nameField.fill('Customer care');
   await page.setViewportSize({ width: 844, height: 390 });
   await expect(org.nameField).toHaveValue('Customer care');
@@ -103,7 +104,7 @@ test('turning the phone keeps the dialog and what was typed', async ({ page, sig
   await expect(org.nameField).toHaveValue('Customer care');
 });
 
-test('a phone on its side gives a unit the page too, and has room for its name in the tree', async ({
+test('a phone on its side gives a team the page too, and has room for its name in the tree', async ({
   page,
   signInAs,
 }) => {
