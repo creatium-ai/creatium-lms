@@ -1,0 +1,12 @@
+export const MY_LMS_PATH = '/account/lms';
+export const MY_LMS_TITLE = 'My LMSs';
+export const OPEN_NOW = 'Open now';
+export const NEW_LMS_PATH = `${MY_LMS_PATH}/new`;
+export const NEW_LMS_TITLE = 'New LMS';
+
+/**
+ * Opens one of the account's LMSs. Always a link the browser follows itself, never a page Next.js
+ * reads ahead or puts in place: everything on the screen belongs to the LMS before it.
+ */
+export const openLmsPath = (which: { id: string } | { address: string }): string =>
+  `${MY_LMS_PATH}/open?${new URLSearchParams(which).toString()}`;

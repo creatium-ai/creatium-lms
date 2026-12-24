@@ -1,13 +1,23 @@
-import { type Page } from '@playwright/test';
+import { type Page, type Request } from '@playwright/test';
 
 const FIRST_ERROR_STATUS = 400;
 
 const aborted = (url: string): string => `request failed: ${url} (net::ERR_ABORTED)`;
 
+/**
+ * The page that answers a sign-in with an email sends its own form on at once. The browser can leave
+ * it before it has noted the end of the answer, and then calls the load aborted.
+ */
+const isHandOver = (request: Request): boolean =>
+  request.method() === 'POST' &&
+  request.isNavigationRequest() &&
+  new URL(request.url()).pathname === '/auth/sign-in';
+
 /** Records every console error, uncaught exception and failed request the page produces. */
 export function collectPageProblems(page: Page): string[] {
   const problems: string[] = [];
   const downloads = new Set<string>();
+  const handedOver = new Set<Request>();
   page.on('console', (message) => {
     if (message.type() === 'error') {
       problems.push(`console error: ${message.text()}`);
@@ -24,13 +34,16 @@ export function collectPageProblems(page: Page): string[] {
   });
   page.on('requestfailed', (request) => {
     const problem = `request failed: ${request.url()} (${request.failure()?.errorText})`;
-    if (!(downloads.has(request.url()) && problem === aborted(request.url()))) {
+    const expected = downloads.has(request.url()) || handedOver.has(request);
+    if (!(expected && problem === aborted(request.url()))) {
       problems.push(problem);
     }
   });
   page.on('response', (response) => {
     if (response.status() >= FIRST_ERROR_STATUS) {
       problems.push(`HTTP ${response.status()}: ${response.url()}`);
+    } else if (isHandOver(response.request())) {
+      handedOver.add(response.request());
     }
   });
   return problems;

@@ -14,6 +14,8 @@ export interface ToSignInProps {
   /** Only after company sign-up. May travel with the email in a POST body only. */
   signInPass?: string;
   label: string;
+  /** The press says yes to an invite, so our own server has to hear of it: see invite-consent. */
+  agrees?: boolean;
   /** Goes on by itself once, when there is nothing left to read first. The button stays. */
   auto?: boolean;
 }
@@ -28,6 +30,7 @@ export function ToSignIn({
   email,
   signInPass,
   label,
+  agrees,
   auto,
 }: ToSignInProps): JSX.Element {
   const form = useRef<HTMLFormElement>(null);
@@ -39,7 +42,11 @@ export function ToSignIn({
     }
   }, [auto]);
   return (
-    <ActionForm ref={form} action={signInPath} method={email === undefined ? 'get' : 'post'}>
+    <ActionForm
+      ref={form}
+      action={signInPath}
+      method={email === undefined && !agrees ? 'get' : 'post'}
+    >
       <input type="hidden" name="returnTo" value={returnTo} />
       {email === undefined ? null : <input type="hidden" name="email" value={email} />}
       {email && signInPass && <input type="hidden" name="signInPass" value={signInPass} />}

@@ -1,7 +1,7 @@
 import type { AdminIconName } from '../_menu/menu';
 import type { AdminStateKind } from '../_guard/decide';
 
-export type StateAction = 'sign_in' | 'sign_out' | 'retry' | 'learning';
+export type StateAction = 'sign_in' | 'sign_out' | 'retry' | 'reload' | 'learning';
 
 export interface StateCopy {
   icon: AdminIconName;
@@ -17,6 +17,13 @@ export const COMPANY_STATES = {
     body: 'Ask the person who runs it.',
     actions: [],
   },
+  company_changed: {
+    icon: 'alert',
+    title: 'You opened another LMS',
+    body: 'This page belongs to the one you had open before. Nothing was changed.',
+    reload: 'Reload this page',
+    actions: ['reload'],
+  },
   company_people_limit: {
     icon: 'alert',
     title: 'This LMS has reached its people limit',
@@ -25,6 +32,7 @@ export const COMPANY_STATES = {
   },
 } as const;
 export const CLOSED_MESSAGE = `${COMPANY_STATES.company_closed.title} ${COMPANY_STATES.company_closed.body}`;
+export const CHANGED_MESSAGE = `${COMPANY_STATES.company_changed.title}. Reload this page. Nothing was changed.`;
 
 export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   signed_out: {

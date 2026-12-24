@@ -269,6 +269,9 @@ it('takes no code that is spent, too old, or for an email of a closed company', 
   await seedPerson(t.db, organisationId, { email: 'first@example.test' });
   await t.db.update(organisations).set({ closedAt: new Date() });
   expect(await check()).toBeUndefined();
+  // In an open company as well, they can still sign in to that one.
+  await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
+  expect(await check()).toMatchObject({ known: true });
 });
 
 it('says that the email is known only for a right code, and makes nothing for them', async () => {
