@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import { signUpStatus } from '../../../_api/company-sign-up';
 import { loadMe } from '../../../_api/me';
 import { keptSignInWays } from '../../../_auth/kept-sign-in-ways';
 import type { SignInWays } from '../../../_auth/sign-in-ways';
@@ -14,8 +15,12 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/company-sign-up', () => ({ signUpStatus: vi.fn() }));
 vi.mock('../../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 
+const OPEN = { enabled: true, passwordRequired: false } as const;
+const closed = (code: string, status: number) =>
+  ({ ok: false, failure: { code, status, requestId: null } }) as const;
 const GOOGLE = { alias: 'google', label: 'Google' };
 const COMPANY = { alias: 'okta-main', label: 'Company SSO' };
 
@@ -36,7 +41,10 @@ function pressed(name: string, method = 'get'): URL {
   return sent;
 }
 
-beforeEach(() => resetNavigation('/admin/people'));
+beforeEach(() => {
+  resetNavigation('/admin/people');
+  vi.mocked(signUpStatus).mockResolvedValue(closed('not_found', 404));
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
@@ -164,6 +172,29 @@ describe('the sign-up page', () => {
     ]);
     expect(screen.getByText(/Ask your administrator for an invite/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/admin');
+  });
+
+  it('leads a new company to Start free where companies sign up by themselves', async () => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(signUpStatus).mockResolvedValue({ ok: true, data: OPEN });
+    await expect(SignUpPage()).rejects.toThrow('NEXT_REDIRECT /start');
+  });
+
+  it.each([
+    ['is off', 'not_found', 404],
+    ['cannot be checked', 'unreachable', 0],
+  ])('stays as it is when company sign-up %s', async (_name, code, status) => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(signUpStatus).mockResolvedValue(closed(code, status));
+    renderInTheme(await SignUpPage());
+    expect(screen.getByRole('button', { name: 'Start setup' })).toBeTruthy();
+  });
+
+  it('sends nobody to Start free who has a session already', async () => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'not_registered' });
+    vi.mocked(signUpStatus).mockResolvedValue({ ok: true, data: OPEN });
+    renderInTheme(await SignUpPage());
+    expect(screen.getByRole('button', { name: 'Start setup' })).toBeTruthy();
   });
 
   it('is not for a person who is signed in', async () => {
