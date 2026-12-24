@@ -7,7 +7,7 @@ import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourseKind } from '../../_api/my-course';
 import { PanelTitle } from './CourseView.styles';
 import { Mark } from './LessonMark.styles';
-import { useIsPlain } from './look';
+import { useLessonFrame } from './look';
 import type { Playable } from './use-course';
 
 const LESSON_ICONS: Readonly<Record<MyCourseKind | LinkActivity, typeof BookIcon>> = {
@@ -38,9 +38,9 @@ interface LessonMarkProps {
 
 /** What a lesson that is not a video looks like before it opens: its icon and its name. */
 export function LessonMark({ course: { course }, plain }: LessonMarkProps): JSX.Element | null {
-  const isPlain = useIsPlain();
+  const isFramed = useLessonFrame() !== null;
   const Icon = iconOf(course);
-  if (isPlain) {
+  if (isFramed) {
     return plain === undefined ? null : <PanelTitle>{plain}</PanelTitle>;
   }
   // The page's own heading under the player says the name to a screen reader.

@@ -1,5 +1,6 @@
 import { BlockList, isIP } from 'node:net';
 import { type SMTPPoolOptions } from 'nodemailer';
+import { guardedSocket } from './guarded-socket.js';
 import { type SmtpSettings } from './settings.js';
 
 const loopback = new BlockList();
@@ -24,7 +25,7 @@ export const MAX_REQUEUES = 2;
 
 /** What the mail library is given for these settings: a few connections, kept open. */
 export function transportOptions(settings: SmtpSettings): SMTPPoolOptions & { pool: true } {
-  const { host, port, secure, user, password } = settings;
+  const { host, port, secure, user, password, typedIn } = settings;
   return {
     host,
     port,
@@ -32,6 +33,7 @@ export function transportOptions(settings: SmtpSettings): SMTPPoolOptions & { po
     // Neither a password nor an invite link crosses a network before the connection is encrypted.
     requireTLS: !secure && (user !== undefined || !isThisMachine(host)),
     ...(user === undefined ? {} : { auth: { user, pass: password } }),
+    ...(typedIn && { getSocket: guardedSocket() }),
     pool: true,
     maxConnections: 5,
     maxRequeues: MAX_REQUEUES,

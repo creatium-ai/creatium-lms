@@ -12,6 +12,7 @@ export const NEEDS_ACCOUNT =
   "New people also need a sign-in account, unless your organisation's own sign-in already knows them.";
 /** The one phrase for an install whose outgoing email was never configured. */
 export const MAIL_NOT_SET_UP = 'Email configuration is not set up';
+export const SET_UP_MAIL = 'Set up email';
 export const NO_MAIL = `${MAIL_NOT_SET_UP}. You'll get a link to copy for each person.`;
 export const EMAILS_LABEL = 'Emails';
 export const EMAILS_HINT = `One per line, or separated by commas. Up to ${INVITE_LIMITS.emails}.`;

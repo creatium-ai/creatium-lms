@@ -5,14 +5,13 @@ import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
-import { coursePath } from '../_ui/routes';
+import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
-import { useIsPlain } from './look';
+import { useLessonFrame } from './look';
 import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
-import { Outline } from './Outline';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
@@ -34,11 +33,10 @@ export interface ItemViewProps {
 
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
-/** Under the title: where it is in the course. Alone or in a plain list, what it is. */
+/** Under the title: where it is in the course. Alone, what it is. */
 function Where({ outline, place: { item } }: { outline: MyOutline; place: Place }): JSX.Element {
-  const isPlain = useIsPlain();
   const all = itemsOf(outline);
-  if (isPlain || all.length === 1) {
+  if (all.length === 1) {
     const facts = [itemLabel(item), durationText(item.durationSeconds)];
     return <p>{facts.filter(Boolean).join(' · ')}</p>;
   }
@@ -69,16 +67,18 @@ interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
   openFailed: boolean;
 }
 
-function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX.Element {
+const TO_COURSES = { title: MY_COURSES_TITLE, href: MY_COURSES_PATH };
+
+/** The player and what has to be said before it, in the frame of a theme that has one. */
+function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element {
+  const Frame = useLessonFrame();
   const outline = live.now;
-  const { item } = place;
   const single = isSingle(outline);
+  const { item } = place;
   const played = useItem(live, item);
   const Player = PLAYERS[item.kind];
-  const text = about ?? item.description;
-  return (
-    <Column>
-      {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
+  const player = (
+    <>
       <AddedLater outline={outline} place={place} />
       {openFailed ? <OpenFailed /> : null}
       {outline.available ? (
@@ -86,6 +86,29 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
       ) : (
         <Notice tone="neutral">This course is no longer available.</Notice>
       )}
+    </>
+  );
+  if (Frame === null) {
+    return player;
+  }
+  const title = single ? outline.title : item.title;
+  return (
+    <Frame title={title} lesson={played.course} back={single ? TO_COURSES : linkTo(outline)}>
+      {player}
+    </Frame>
+  );
+}
+
+function OpenItem(props: OpenItemProps): JSX.Element {
+  const { live, place, about } = props;
+  const outline = live.now;
+  const { item } = place;
+  const single = isSingle(outline);
+  const text = about ?? item.description;
+  return (
+    <Column>
+      {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
+      <Opened {...props} />
       <TitleRow>
         <Title>
           <h1>{single ? outline.title : item.title}</h1>
@@ -105,25 +128,27 @@ interface ItemPageProps extends OpenItemProps {
 }
 
 /** What stands beside the player: the whole course, which can be this one lesson. */
-function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.Element | null {
-  const isPlain = useIsPlain();
+function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.Element {
   const { title, courseId } = outline;
   if (isSingle(outline)) {
-    return isPlain ? null : <OneLesson lesson={{ ...item, title }} href={coursePath(courseId)} />;
+    return <OneLesson lesson={{ ...item, title }} href={coursePath(courseId)} />;
   }
-  const List = isPlain ? Outline : Curriculum;
-  return <List outline={outline} currentId={item.id} />;
+  return <Curriculum outline={outline} currentId={item.id} />;
 }
 
-/** The player and its title, with the whole course beside them. */
+/** The player and its title, with the whole course beside them. In a frame, the player alone. */
 function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
-  const single = isSingle(outline);
+  const isFramed = useLessonFrame() !== null;
   return (
-    <PlayedContext value={single ? 'course' : 'item'}>
-      <Split>
-        <OpenItem {...open} />
-        <Beside outline={outline} item={open.place.item} />
-      </Split>
+    <PlayedContext value={isSingle(outline) ? 'course' : 'item'}>
+      {isFramed ? (
+        <Opened {...open} />
+      ) : (
+        <Split>
+          <OpenItem {...open} />
+          <Beside outline={outline} item={open.place.item} />
+        </Split>
+      )}
     </PlayedContext>
   );
 }
