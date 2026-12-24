@@ -5,6 +5,8 @@ import { expectSound } from '../../../helpers/sound';
 import { CoursesPage } from '../../../pages/courses-page';
 
 const LEARN = ['Open a call with a question that matters', 'Stay calm when a buyer pushes back'];
+const PAGE = 'https://learn.example.org/discovery-calls';
+const SAVED = /Course saved as a draft/;
 const WIDE = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
@@ -35,10 +37,11 @@ for (const size of [WIDE, PHONE]) {
     await expectSound(page);
 
     await courses.button('Next: add content').click();
+    await courses.addPage(PAGE);
     await courses.toPreview('Discovery calls');
     expect(await courses.pictureIn(courses.details)).toBe(chosen);
     await courses.button(/^Save/).click();
-    await expect(courses.heading('Discovery calls')).toBeVisible();
+    await expect(courses.main.getByText(SAVED)).toBeVisible();
     for (const line of LEARN) {
       await expect(courses.main.getByText(line)).toBeVisible();
     }
@@ -81,9 +84,10 @@ test('an uploaded picture is the course’s own, and can be changed later', asyn
   await expect(courses.button('Change')).toBeVisible();
 
   await courses.button('Next: add content').click();
+  await courses.addPage(PAGE);
   await courses.toPreview('Discovery calls');
   await courses.button(/^Save/).click();
-  await expect(courses.heading('Discovery calls')).toBeVisible();
+  await expect(courses.main.getByText(SAVED)).toBeVisible();
   await expect
     .poll(() => courses.pictureIn(courses.main))
     .toMatch(/^\/admin-api\/courses\/.+\/picture\?v=/);
@@ -93,6 +97,6 @@ test('an uploaded picture is the course’s own, and can be changed later', asyn
   await expect(courses.covers.getByRole('radio', { name: 'Your own picture' })).toBeChecked();
   await courses.covers.getByRole('radio').first().check();
   await courses.button('Save changes').click();
-  await expect(courses.heading('Discovery calls')).toBeVisible();
+  await expect(courses.main.getByRole('tab', { name: 'Course' })).toBeVisible();
   await expect.poll(() => courses.pictureIn(courses.main)).not.toContain('/admin-api/');
 });

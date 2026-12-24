@@ -322,6 +322,12 @@ describe('the routes', () => {
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
+      'get /courses/:courseId/picture': {
+        anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
+      },
+      'get /me/courses/:courseId/picture': 'signed-in',
+      'put /courses/:courseId/picture': 'courses.manage',
+      'delete /courses/:courseId/picture': 'courses.manage',
       'post /courses/:courseId/video-uploads': 'courses.manage',
       'get /courses/:courseId/video-uploads': 'courses.manage',
       'get /video-uploads/:uploadId': 'courses.manage',
