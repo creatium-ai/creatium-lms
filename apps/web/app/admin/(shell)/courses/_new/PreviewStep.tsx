@@ -5,7 +5,9 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { STATE_COPY } from '../_copy/courses';
 import { stateOfContents, type CourseState } from '../_course/model';
+import { CoverAnswer } from '../_cover/CoverAnswer';
 import { addressOf } from '../_cover/own-picture';
+import type { Reading } from '../_cover/useReading';
 import type { FormValues } from '../_form/course-form';
 import { linesOf } from '../_form/objectives';
 import { nameOf, type Draft } from '../_modules/draft';
@@ -20,7 +22,9 @@ import type { SaveProblem } from './useSaveCourse';
 export interface PreviewStepProps {
   values: FormValues;
   /** The person's own picture, when that is the chosen one. */
-  upload: PictureBody | null;
+  picture: PictureBody | null;
+  /** A file they chose, which may turn out only here to be no picture. */
+  reading: Pick<Reading, 'answer'>;
   draft: Draft;
   failed: SaveProblem | null;
   go: (step: Step) => void;
@@ -34,20 +38,22 @@ export const stateOfDraft = (draft: Draft): Exclude<CourseState, 'published'> =>
 const MISSING = { no_content: C.needsContent, needs_length: C.needsLength, ready: null } as const;
 
 /** The last step: the course as it will be saved. */
-export function PreviewStep({ values, upload, draft, failed, go }: PreviewStepProps): JSX.Element {
+export function PreviewStep(props: PreviewStepProps): JSX.Element {
+  const { values, picture, reading, draft, failed, go } = props;
   const reason = MISSING[stateOfDraft(draft)];
   const isEmpty = draft.every(({ items }) => items.length === 0);
   const modules = draft.map((module) => ({ ...module, title: nameOf(module) }));
   return (
     <>
       <SaveAlert failed={failed} />
+      <CoverAnswer answer={reading.answer} />
       {reason ? <Notice tone="info">{reason}</Notice> : null}
       <CourseOutline
         title={values.title.trim()}
         description={values.description}
         objectives={linesOf(values.objectives).filter(Boolean)}
         category={values.category.trim() || null}
-        cover={{ thumbnailUrl: addressOf(upload), coverPhoto: values.coverPhoto }}
+        cover={{ thumbnailUrl: addressOf(picture), coverPhoto: values.coverPhoto }}
         status={STATE_COPY.ready.label}
         modules={isEmpty && draft.length === 1 ? [] : curriculumOfModules(modules)}
         editContent={

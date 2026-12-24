@@ -22,18 +22,20 @@ export const words = ({ full, short }: { full: string; short: string }): ReactNo
 
 interface FinishProps {
   canPublish: boolean;
+  /** The picture the course is saved with is not ready yet. */
+  isWaiting: boolean;
   saving: Saving | null;
   save: (how: Finishing) => Promise<void>;
 }
 
-function Finish({ canPublish, saving, save }: FinishProps): JSX.Element {
+function Finish({ canPublish, isWaiting, saving, save }: FinishProps): JSX.Element {
   return (
     <>
       <Button
         size="lg"
         variant={canPublish ? 'secondary' : 'primary'}
-        loading={saving === 'draft'}
-        disabled={saving === 'publish'}
+        loading={saving === 'draft' || (isWaiting && !canPublish)}
+        disabled={saving === 'publish' || (isWaiting && canPublish)}
         onClick={() => void save('draft')}
       >
         {words(C.draft)}
@@ -41,7 +43,7 @@ function Finish({ canPublish, saving, save }: FinishProps): JSX.Element {
       {canPublish ? (
         <Button
           size="lg"
-          loading={saving === 'publish'}
+          loading={saving === 'publish' || isWaiting}
           disabled={saving === 'draft'}
           onClick={() => void save('publish')}
         >
@@ -80,11 +82,12 @@ function NextButton({ step, go }: Moving): JSX.Element {
   );
 }
 
-export interface StepButtonsProps extends FinishProps, Moving, Leaving {}
+export interface StepButtonsProps
+  extends Omit<FinishProps, 'isWaiting'>, Moving, Leaving, Pick<NewCourseState, 'reading'> {}
 
 /** Cancel or Back on the left; what comes next on the right. */
 export function StepButtons(props: StepButtonsProps): JSX.Element {
-  const { step, go, touched, courseId, forget, canPublish, saving, save } = props;
+  const { step, go, touched, courseId, forget, canPublish, reading, saving, save } = props;
   return (
     <F.Buttons {...{ [BAR]: true }}>
       <F.BackCell>
@@ -96,7 +99,7 @@ export function StepButtons(props: StepButtonsProps): JSX.Element {
       </F.BackCell>
       <F.NextCell>
         {step === 'preview' ? (
-          <Finish canPublish={canPublish} saving={saving} save={save} />
+          <Finish {...{ canPublish, saving, save }} isWaiting={reading.isReading} />
         ) : (
           <NextButton step={step} go={go} />
         )}

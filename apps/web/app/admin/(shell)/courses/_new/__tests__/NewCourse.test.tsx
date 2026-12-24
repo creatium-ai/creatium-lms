@@ -644,11 +644,17 @@ describe('what people will learn', () => {
 
 describe('the cover picture of a new course', () => {
   const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
+  const change = () =>
+    fireEvent.click(screen.getByRole('button', { name: COVER_COPY.changeLabel }));
   const start = () => {
     const shown = renderInTheme(<NewCourse owner={ADMIN} />);
     fill('Course name', 'Price talk');
+    change();
     return shown;
   };
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
   const upload = async (container: HTMLElement) => {
     vi.mocked(shrink).mockResolvedValue(PICTURE);
     const input = container.querySelector<HTMLInputElement>('input[type=file]');
@@ -703,12 +709,51 @@ describe('the cover picture of a new course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
+  const chooseLarge = (container: HTMLElement) => {
+    let answer: (picture: typeof PICTURE | null) => void = () => undefined;
+    vi.mocked(shrink).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    fireEvent.change(container.querySelector('input[type=file]') as HTMLInputElement, {
+      target: { files: [new File(['x'], 'large.png', { type: 'image/png' })] },
+    });
+    return (picture: typeof PICTURE | null) => act(async () => answer(picture));
+  };
+  const isBusy = () =>
+    screen.getByRole('button', { name: NEW_COPY.draft.full }).getAttribute('aria-busy') === 'true';
+
+  it('is waited for at the last step while it is made smaller', async () => {
+    vi.mocked(sendPictureAction).mockResolvedValue({ kind: 'saved', id: ID });
+    const { container } = start();
+    const finish = chooseLarge(container);
+    await saveDraft();
+    expect(isBusy()).toBe(true);
+    expect(addCourseAction).not.toHaveBeenCalled();
+
+    await finish(PICTURE);
+    expect(isBusy()).toBe(false);
+    await press(NEW_COPY.draft.full);
+    expect(sendPictureAction).toHaveBeenCalledExactlyOnceWith(ID, PICTURE);
+  });
+
+  it('is said to be unreadable at the last step too', async () => {
+    const { container } = start();
+    const finish = chooseLarge(container);
+    await saveDraft();
+    await finish(null);
+    expect(screen.getByText(COVER_COPY.unreadable)).toBeTruthy();
+    expect(isBusy()).toBe(false);
+  });
+
   it('is kept by the tab as a photo, and an upload is said to be lost', async () => {
     const [, second] = choicesOf('', '');
     start();
     await userEvent.click(screen.getByRole('radio', { name: second?.shows }));
     cleanup();
     const { container } = renderInTheme(<NewCourse owner={ADMIN} />);
+    change();
     const again = screen.getByRole<HTMLInputElement>('radio', { name: second?.shows });
     expect(again.checked).toBe(true);
     expect(screen.queryByText(new RegExp(NEW_COPY.pictureLost))).toBeNull();
@@ -717,6 +762,6 @@ describe('the cover picture of a new course', () => {
     cleanup();
     renderInTheme(<NewCourse owner={ADMIN} />);
     expect(screen.getByText(new RegExp(NEW_COPY.pictureLost))).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: COVER_COPY.own })).toBeNull();
+    expect(screen.queryByRole('img', { name: COVER_COPY.now(COVER_COPY.own) })).toBeNull();
   });
 });
