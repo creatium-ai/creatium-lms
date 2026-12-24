@@ -272,7 +272,13 @@ test('Caddy keeps the Compose allowlists, the web auth routes and the public HTT
   ]);
   assert.match(config, /:18080 \{/);
   assert.match(config, /respond \/health 200/);
-  assert.match(config, new RegExp(`handle /up \\{\\s+reverse_proxy 127\\.0\\.0\\.1:${web.PORT} `));
+  // The front page answers with a redirect, so it can't say that the web app is ready.
+  assert.match(
+    config,
+    new RegExp(
+      `handle /up \\{\\s+reverse_proxy 127\\.0\\.0\\.1:${web.PORT} \\{\\s+rewrite /health\n`,
+    ),
+  );
   assert.match(config, /header_up X-Forwarded-Host learn\.example\.org/);
   assert.match(config, /header_up X-Forwarded-Proto https/);
   assert.match(config, /header_up X-Forwarded-Port 443/);
