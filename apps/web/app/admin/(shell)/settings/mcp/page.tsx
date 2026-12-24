@@ -1,12 +1,11 @@
-import { McpSettings } from '@open-lms/contracts';
-import { callAdminApi } from '../../../../_api/admin-call';
+import { fetchMcpSettings } from '../../../../_api/mcp-settings';
 import { adminPage, adminTitle } from '../../../_guard/admin-page';
 import { problemOf } from '../../../_list/problem';
 import { Screen } from './Screen';
 
 export const generateMetadata = adminTitle('mcp');
 export default adminPage('mcp', async ({ entry }) => {
-  const result = await callAdminApi({ path: '/admin/mcp', shape: McpSettings });
+  const result = await fetchMcpSettings();
   return (
     <Screen
       entry={entry}

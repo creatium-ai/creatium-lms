@@ -360,8 +360,12 @@ function addSample(call: Call): Answer {
   }
   const url = 'http://localhost/entry/sample.html';
   const content = { kind: 'link', url, completionRule: 'on_open' } as const;
-  const made = create({ ...call, body: { title: SAMPLE_TITLE, content } });
-  return ok({ ...Object.assign(made.body as Course, { published: true }) });
+  const made = create({ ...call, body: { title: SAMPLE_TITLE } });
+  const { id } = made.body as Course;
+  const course = call.state.courses.find((one) => one.id === id)!;
+  const modules = [{ title: 'Start here', items: [{ title: 'A quick look around', content }] }];
+  saveModules(call.token, course, false, { revision: 0, modules });
+  return ok(counted(call.token, Object.assign(course, { published: true })));
 }
 
 const SECTION = 4;

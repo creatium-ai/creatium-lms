@@ -72,7 +72,13 @@ describe('POST /courses/sample', () => {
     expect(course).toMatchObject({
       title: 'Welcome to your LMS',
       published: true,
-      content: { kind: 'link', url: 'http://localhost:3000/entry/sample.html' },
+      content: null,
+      moduleCounts: { modules: 1, items: 1 },
+    });
+    const { body } = await author.call('get', `/courses/${course.id}/modules`);
+    expect(body.modules[0].items[0].content).toMatchObject({
+      kind: 'link',
+      url: 'http://localhost:3000/entry/sample.html',
     });
     expect((await stored(course.id)).organisationId).toBe(w.org);
     expect((await add(author)).body).toEqual(course);

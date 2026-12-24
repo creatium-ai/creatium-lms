@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Card } from '../../../_ui/parts';
+import { rowLine } from '../../../_ui/settings-styles';
 
 export const Cards = styled('div')({
   display: 'grid',
@@ -11,24 +11,30 @@ export const Cards = styled('div')({
   '& > div:not(:has(> div > *))': { position: 'absolute' },
 });
 
-/** One thing about the account: its name, how it stands, and one button. */
-export const Setting = styled(Card)({
+/** One thing about the account: its icon, its name, how it stands, and one button. */
+export const Setting = styled('li')(({ theme }) => rowLine(theme));
+
+/** The name and how it stands: on one line, or one under the other on a phone. */
+export const Words = styled('div')(({ theme }) => ({
   display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
+  flex: '1 1 0',
+  alignItems: 'baseline',
   justifyContent: 'space-between',
-  gap: '12px 20px',
-  padding: '22px 26px',
-  '@media (max-width: 859.95px)': { padding: 20 },
-});
+  gap: '2px 20px',
+  minWidth: 0,
+  [theme.breakpoints.down('sm')]: { display: 'grid', justifyContent: 'start' },
+}));
 
 export const Name = styled('h2')(({ theme }) => ({
   ...theme.typography.sectionHeader,
   margin: 0,
-  color: theme.maker.scale.teal['700'],
+  letterSpacing: '-0.015em',
+  [theme.breakpoints.down('sm')]: { fontSize: 16 },
 }));
 
 export const State = styled('p')(({ theme }) => ({
-  margin: '2px 0 0',
+  ...theme.typography.body,
+  margin: 0,
   color: theme.maker.text.secondary,
+  [theme.breakpoints.down('sm')]: { fontSize: 14 },
 }));
