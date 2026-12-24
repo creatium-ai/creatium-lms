@@ -10,8 +10,8 @@ export interface InvitedPerson {
    * has to be one the sign-in server asks for it.
    */
   secondStep: boolean;
-  /** Known when they typed it themselves. Without it the sign-in server asks at the first sign-in. */
-  name?: { first: string; last: string };
+  /** Given when the account is made. Without it the sign-in server asks at the first sign-in. */
+  name?: { firstName: string; lastName: string };
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */
@@ -56,6 +56,8 @@ export interface CodeLater {
  */
 export interface SignInAccounts {
   ensureFor(person: InvitedPerson): Promise<void>;
+  /** Read-only lookup before a person exists here, for public company sign-up. */
+  canSignIn?(email: string): Promise<boolean>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
   /** There only when the sign-in server can be told to ask someone for a one-time code. */

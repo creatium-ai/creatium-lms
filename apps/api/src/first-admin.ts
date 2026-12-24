@@ -6,7 +6,7 @@ import { type Log } from './http/request-context.js';
 
 type Env = Record<string, string | undefined>;
 
-const FIRST_ADMIN_ROLE: Role = 'it_admin';
+export const FIRST_ADMIN_ROLE: Role = 'it_admin';
 const Email = z.email();
 const SETTING = 'BOOTSTRAP_ADMIN_EMAIL';
 

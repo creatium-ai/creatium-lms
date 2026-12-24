@@ -1,5 +1,5 @@
-import { type AdminCall } from './admin-api.js';
 import { type InvitedPerson } from '../invites/accounts.js';
+import { type AdminCall } from './admin-api.js';
 import { AccountsFault, type Step } from './fault.js';
 
 /** An account on the sign-in server, as far as this module needs to know it. */
@@ -71,18 +71,17 @@ export async function accountById(call: AdminCall, id: string): Promise<Account>
 }
 
 /**
- * A new account with no credential. A clash means someone made it a moment ago. A person whose
- * name is not known gives it at the first sign-in. Asked for here, because the server's own check for a missing
+ * A new account with no credential. A clash means someone made it a moment ago. Without a name
+ * the person gives it at the first sign-in. Asked for here, because the server's own check for a missing
  * name opens the same page with both fields already marked as wrong.
  */
 export async function createAccount(
   call: AdminCall,
-  { email, name }: Pick<InvitedPerson, 'email' | 'name'>,
+  email: string,
+  name?: InvitedPerson['name'],
 ): Promise<'created' | 'exists'> {
-  const known = name
-    ? { firstName: name.first, lastName: name.last }
-    : { requiredActions: ['UPDATE_PROFILE'] };
-  const body = { username: email, email, emailVerified: true, enabled: true, ...known };
+  const profile = name ?? { requiredActions: ['UPDATE_PROFILE'] };
+  const body = { username: email, email, emailVerified: true, enabled: true, ...profile };
   const { status } = await call({ method: 'POST', path: '/users', body });
   if (status === 201) {
     return 'created';

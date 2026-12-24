@@ -803,6 +803,50 @@ digits and single hyphens. Start and end with a letter or digit.
 Anyone with the address can see the organisation's name, logo and colours. After sign-in,
 people go to their usual home and keep access to their own organisation.
 
+### Let a company sign itself up
+
+Set `COMPANY_ADDRESSES=true` and `COMPANY_SIGN_UP=true` on the web app and API.
+With Compose, set both in `.env` and recreate both services. Configure the same public
+`LMS_WEB_URL` on both, [mail](#email-invites) on the API and
+[account creation](#accounts-made-by-an-invite) on the sign-in server and API.
+Sign-up defaults to off. If requested without these prerequisites, the API logs one
+sign-up warning and leaves the routes out. The web app shows its missing page at
+`/start`. Existing startup checks for malformed or incomplete mail settings still apply.
+
+**Create the install's own admin first**, and turn sign-up on after that person has signed in.
+A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
+your admin.
+
+Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
+Requesting a new code ends the old one. An address already in use gets a sign-in link
+instead. After confirmation the person signs in as the admin of their new organisation
+and goes straight to `/admin`. Their name comes from the email
+address until they change it. If the sign-in server is unavailable or refuses the
+password, they can retry with the same unexpired code. The browser keeps the password
+in memory until confirmation. Keep request bodies out of proxy logs.
+
+Use HTTPS. Keep the web app behind a trusted proxy that replaces `X-Forwarded-For`
+with the client IP, as the Compose HTTPS proxy does. Keep the API private to the web
+app for these routes. The web app forwards only the last IP and the API accepts a single
+forwarded IP only from a private or loopback peer. Otherwise it counts the connecting
+address, which can cause visitors behind one proxy to share a limit.
+
+All limits below are optional positive whole numbers on the API. An invalid value
+disables sign-up with a warning. The database enforces the code and company limits
+across API instances and clears expired sign-ups on the next code request.
+
+| Setting                           | Default | Effect                                                                                                                                                    |
+| --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMPANY_SIGN_UP_MAX_COMPANIES`   | No cap  | Stops new companies once the total reaches this number, including existing organisations without a slug.                                                  |
+| `COMPANY_SIGN_UP_CODE_MINUTES`    | 15      | Lifetime of one code in minutes, up to 15.                                                                                                                |
+| `COMPANY_SIGN_UP_CODE_TRIES`      | 5       | Guesses per code, up to 5.                                                                                                                                |
+| `COMPANY_SIGN_UP_WINDOW_MINUTES`  | 15      | Window for the following counters, per API process.                                                                                                       |
+| `COMPANY_SIGN_UP_MAILS_PER_EMAIL` | 5       | Mail requests for the same email, including resends.                                                                                                      |
+| `COMPANY_SIGN_UP_MAILS_PER_IP`    | 20      | Mail requests from one client address.                                                                                                                    |
+| `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Confirmations from one client address.                                                                                                                    |
+| `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
+| `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
+
 ## Uploaded videos
 
 Authors upload video files through the API, which keeps them in the S3 bucket. The bucket stays

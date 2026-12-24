@@ -1,0 +1,18 @@
+import { randomInt, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+
+const derive = promisify(scrypt);
+
+export const newCode = (): string => randomInt(1_000_000).toString().padStart(6, '0');
+
+/** Each request gets its own random UUID, also used as the salt for its short code. */
+export async function codeHash(id: string, code: string): Promise<string> {
+  const digest = (await derive(code, id, 32)) as Buffer;
+  return digest.toString('hex');
+}
+
+export function matchesCode(stored: string, tried: string): boolean {
+  const expected = Buffer.from(stored, 'hex');
+  const actual = Buffer.from(tried, 'hex');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}

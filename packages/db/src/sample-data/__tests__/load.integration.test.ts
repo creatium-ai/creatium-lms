@@ -239,6 +239,16 @@ async function anotherOrganisation(): Promise<string> {
   await t.db
     .insert(schema.brandLooks)
     .values({ organisationId: org, mainColor: '#7A1F2B', accentColor: '#C2410C' });
+  await t.db.insert(schema.companySignUps).values({
+    id: randomUUID(),
+    organisationId: org,
+    personId: lead,
+    name: 'Another school',
+    slug: 'another-school',
+    email: `${lead}@example.test`,
+    codeHash: createHash('sha256').update(lead).digest('hex'),
+    expiresAt: TODAY,
+  });
   await t.db.insert(schema.personInvites).values({
     organisationId: org,
     userId: lead,
@@ -395,6 +405,8 @@ describe('loading', () => {
       org_unit_members: counts['unit members'],
       org_units: counts.units,
       organisation_setups: counts['completed setup'],
+      // The sample is loaded directly, without a public sign-up or an emailed code.
+      company_sign_ups: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,
       role_assignments: counts.roles,

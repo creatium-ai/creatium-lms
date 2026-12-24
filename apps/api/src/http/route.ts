@@ -6,6 +6,7 @@ import { ApiError } from '../errors.js';
 import { answer } from './answer.js';
 import { whoMayCall, type Access, type Authenticate, type Reach } from './access.js';
 import { checkMediaType, readBody } from './body.js';
+import { clientAddress } from './client-address.js';
 import { checkCacheControl } from './cache-control.js';
 import { checkMcpFlag, type McpFlag } from './mcp-flag.js';
 import { rawBodyOf, type RawBody } from './raw-body.js';
@@ -21,6 +22,8 @@ export interface RouteInput<A extends Access, P, Q, B> extends Reach<A> {
   principal: A extends 'public' ? undefined : Principal;
   /** The id this request is logged under, for records that must be traced back to it. */
   requestId: string;
+  /** For public rate limits only. Never use this as proof of identity. */
+  readonly clientAddress: string;
   params: P;
   query: Q;
   body: B;
@@ -165,7 +168,15 @@ function routeRunner<A extends Access, P, Q, B, R>(
     const refused = () => logRefusal(routeLog, spec, sources.params);
     const caller = await whoMayCall(spec.access, req, res, as, refused);
     const input = await readInput(spec, req, res, sources);
-    const context = { ...caller, requestId: requestIdOf(res), ...input, log: routeLog };
+    const context = {
+      ...caller,
+      requestId: requestIdOf(res),
+      ...input,
+      log: routeLog,
+      get clientAddress() {
+        return clientAddress(req.socket.remoteAddress ?? '', req.get('x-forwarded-for'));
+      },
+    };
     const result = await spec.handler(context as RouteInput<A, P, Q, B>);
     return spec.response.parse(result);
   };
