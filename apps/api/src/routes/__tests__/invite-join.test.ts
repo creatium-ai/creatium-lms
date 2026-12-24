@@ -187,6 +187,39 @@ describe('an invited person who goes to the sign-in page first', () => {
   });
 });
 
+describe('the mail to someone who can sign in already', () => {
+  const START = 'Add your name and you can start.';
+
+  it('has no account to make in it, and the inviter is not told', async () => {
+    const first = await invited();
+    expect(mailTo(w, first.email)?.text).toContain(START);
+    await join(first.token, { password: PASSWORD });
+    await changeInvite(w, first.personId, { lastSentAt: new Date(Date.now() - 3_600_000) });
+
+    const res = await as(w, w.itAdmin, { accounts }).post(
+      `/people/${first.personId}/invite/resend`,
+    );
+
+    expect(res.status).toBe(200);
+    const mail = mailTo(w, first.email)?.text;
+    expect(mail).not.toContain(START);
+    expect(mail).toContain('Open the LMS:');
+    secrets.push(tokenIn(mailTo(w, first.email)));
+    expect(JSON.stringify([res.body, w.logged])).not.toMatch(/hasAccount|ready/);
+  });
+
+  it('is the usual one when the sign-in server cannot say', async () => {
+    const first = await invited();
+    await join(first.token, { password: PASSWORD });
+    await changeInvite(w, first.personId, { lastSentAt: new Date(Date.now() - 3_600_000) });
+    server.failing = { status: 500 };
+
+    await as(w, w.itAdmin, { accounts }).post(`/people/${first.personId}/invite/resend`);
+
+    expect(mailTo(w, first.email)?.text).toContain(START);
+  });
+});
+
 describe('the name of a person who joins', () => {
   it('is not asked for when the LMS has it, and one that is sent changes nothing', async () => {
     const first = await invited();

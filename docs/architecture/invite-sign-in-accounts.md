@@ -155,6 +155,8 @@ address stops the start, naming the setting and not its value. Compose passes th
   company with its own sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
   person, and the LMS refuses them however they signed in. A wrong code changes nothing. The first sign-in
   by code asks for their name on the sign-in server's own page.
+- **The mail to someone who can sign in already** says who invited them and to which LMS, and names no
+  account to make. Only that person's mailbox hears it: the answer to whoever invited is the same for everyone.
 - **The pass goes only to someone who could sign in anyway.** Whoever holds a working link can set
   the first password and sign in with it. The pass saves that step and gives nothing more. It is
   made for the account that was given its first way in a moment before, by its id, and works once,
