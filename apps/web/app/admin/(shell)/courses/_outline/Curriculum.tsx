@@ -1,6 +1,7 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import { ChevronDownIcon } from '@open-lms/maker-ui';
+import { useId, useState, type JSX, type ReactNode } from 'react';
 import { kindLabel } from '../_copy/courses';
 import { defaultPictureOf } from '../_cover/picture';
 import type { CurriculumItem, CurriculumModule } from './course-modules';
@@ -49,15 +50,46 @@ function Item({ item }: { item: CurriculumItem }): JSX.Element {
   );
 }
 
-function ModuleHead({ title, place, count }: { title: string; place: number; count: number }) {
+/** One module, closed until it is asked for. What has no name of its own, or stands alone, is open. */
+function Module({
+  module,
+  place,
+  alone,
+}: {
+  module: CurriculumModule;
+  place: number;
+  alone: boolean;
+}) {
+  const { title, items } = module;
+  const list = useId();
+  const [open, setOpen] = useState(alone);
+  const isOpen = open || title === null;
   return (
-    <S.ModuleHead>
-      <S.ModuleName>
-        <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
-        {title}
-      </S.ModuleName>
-      <S.Soft>{itemsText(count)}</S.Soft>
-    </S.ModuleHead>
+    <S.Module>
+      {title === null ? null : (
+        <S.ModuleName>
+          <S.ModuleToggle
+            type="button"
+            aria-expanded={isOpen}
+            aria-controls={list}
+            onClick={() => setOpen(!open)}
+          >
+            <S.ModulePlace>{`Module ${place}`}</S.ModulePlace>
+            <span>{title}</span>
+            <S.ModuleCount>{itemsText(items.length)}</S.ModuleCount>
+            <ChevronDownIcon />
+          </S.ModuleToggle>
+        </S.ModuleName>
+      )}
+      <S.ModuleBody id={list} hidden={!isOpen} data-named={title !== null}>
+        <S.Items>
+          {items.map((item) => (
+            <Item key={item.key} item={item} />
+          ))}
+        </S.Items>
+        {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}
+      </S.ModuleBody>
+    </S.Module>
   );
 }
 
@@ -69,7 +101,7 @@ export interface CurriculumProps {
   problem?: ReactNode;
 }
 
-/** What the course is made of: one card for each module, with its items in order. */
+/** What the course is made of: one card for each module, which opens to its items in order. */
 export function Curriculum({ modules, labelledBy, problem }: CurriculumProps): JSX.Element {
   return (
     <S.Modules aria-labelledby={labelledBy}>
@@ -79,18 +111,8 @@ export function Curriculum({ modules, labelledBy, problem }: CurriculumProps): J
           <S.Soft>{COPY.empty}</S.Soft>
         </S.Empty>
       ) : null}
-      {modules.map(({ key, title, items }, index) => (
-        <S.Module key={key}>
-          {title === null ? null : (
-            <ModuleHead title={title} place={index + 1} count={items.length} />
-          )}
-          <S.Items>
-            {items.map((item) => (
-              <Item key={item.key} item={item} />
-            ))}
-          </S.Items>
-          {items.length === 0 ? <EmptyModule>{COPY.emptyModule}</EmptyModule> : null}
-        </S.Module>
+      {modules.map((module, index) => (
+        <Module key={module.key} module={module} place={index + 1} alone={modules.length === 1} />
       ))}
     </S.Modules>
   );

@@ -9,8 +9,8 @@ import * as S from './outline-styles';
 export interface CourseOutlineProps extends DetailsCardProps, Pick<CurriculumProps, 'problem'> {
   /** The way to change what it is made of, for someone who can. */
   editContent?: ReactNode;
-  /** Without the card of its details, where the page already leads with them. */
-  alone?: boolean;
+  /** What follows the curriculum, beside the details. */
+  children?: ReactNode;
 }
 
 /**
@@ -20,13 +20,16 @@ export interface CourseOutlineProps extends DetailsCardProps, Pick<CurriculumPro
 export function CourseOutline(props: CourseOutlineProps): JSX.Element {
   const id = useId();
   return (
-    <S.Outline data-alone={props.alone || undefined}>
-      {props.alone ? null : <DetailsCard {...props} />}
+    <S.Outline>
+      <DetailsCard {...props} />
       <TitleRow>
         <S.Title id={id}>Curriculum</S.Title>
         {props.editContent}
       </TitleRow>
-      <Curriculum modules={props.modules} labelledBy={id} problem={props.problem} />
+      <S.Main>
+        <Curriculum modules={props.modules} labelledBy={id} problem={props.problem} />
+        {props.children}
+      </S.Main>
     </S.Outline>
   );
 }

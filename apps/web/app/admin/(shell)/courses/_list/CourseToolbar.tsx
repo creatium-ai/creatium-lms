@@ -9,6 +9,8 @@ import type { ListNavigation } from './navigation';
 import * as S from './styles';
 
 const ALL = 'all';
+/** Next to "All". The rest are in a menu, so the row stays short. */
+const MOST_PILLS = 4;
 
 // The address parser is the one place that knows what the API accepts.
 const read = (name: 'status' | 'type', value: string): Partial<Filters> =>
@@ -117,20 +119,55 @@ interface CategoriesProps {
   change: Change;
 }
 
+/** The categories past the first few, in a menu that names the chosen one. */
+function MoreCategories({ names, at, choose }: MoreCategoriesProps): JSX.Element {
+  const rest = names.slice(MOST_PILLS);
+  const chosen = at >= MOST_PILLS;
+  return (
+    <S.MoreCategories>
+      <Select
+        aria-label={LIST_COPY.moreCategories}
+        options={[
+          { value: ALL, label: LIST_COPY.more },
+          ...rest.map((label, index) => ({ value: String(index + MOST_PILLS), label })),
+        ]}
+        value={chosen ? String(at) : ALL}
+        active={chosen}
+        onChange={(value) => choose(value ?? ALL)}
+      />
+    </S.MoreCategories>
+  );
+}
+
+interface MoreCategoriesProps {
+  names: readonly string[];
+  /** The place of the chosen one. */
+  at: number;
+  choose: (value: string) => void;
+}
+
 /** The categories in use. A name is any text, so each is told apart from "All" by its place. */
 function Categories({ names, chosen, change }: CategoriesProps): JSX.Element {
   const at = names.findIndex((name) => name.toLowerCase() === chosen?.toLowerCase());
+  const choose = (value: string) => change({ category: names[Number(value)] ?? null }, 'push');
+  // A menu with one entry would take more room than that entry.
+  const shown = names.length > MOST_PILLS + 1 ? names.slice(0, MOST_PILLS) : names;
   return (
-    <S.Pills
-      aria-label={LIST_COPY.category}
-      options={[
-        { value: ALL, label: LIST_COPY.allCategories },
-        ...names.map((label, index) => ({ value: String(index), label })),
-      ]}
-      // None of these for the courses without a category, so "All" can be pressed from there.
-      value={chosen === null ? ALL : String(at)}
-      onChange={(value) => change({ category: names[Number(value)] ?? null }, 'push')}
-    />
+    <S.Categories>
+      <S.Pills
+        aria-label={LIST_COPY.category}
+        options={[
+          { value: ALL, label: LIST_COPY.allCategories },
+          ...shown.map((label, index) => ({ value: String(index), label })),
+        ]}
+        // None of these for the courses without a category, so "All" can be pressed from there.
+        value={chosen === null ? ALL : String(at)}
+        onChange={choose}
+      />
+      {shown.length < names.length ? (
+        <MoreCategories names={names} at={at} choose={choose} />
+      ) : null}
+    </S.Categories>
   );
 }
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { Breadcrumbs, CopyButton, Notice } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { isPackageKind } from '../../../../_api/package-kind';
 import { ActionLink, ShellLink } from '../../../_ui/parts';
@@ -22,11 +22,12 @@ import {
 } from './model';
 import { PublishControl, PublishMessage } from './PublishControl';
 import type { ModulesView } from '../_modules/load';
-import { CourseHero } from './CourseHero';
-import { WHOLE } from './SavedOutline';
+import { SavedOutline, WHOLE } from './SavedOutline';
 import * as S from './styles';
 import { useCopyLink } from './useCopyLink';
-import { usePublish } from './usePublish';
+import { usePublish, type Publishing } from './usePublish';
+
+type Copying = ReturnType<typeof useCopyLink>['copying'];
 
 export const Trail = ({ current }: { current: string }): JSX.Element => (
   <Breadcrumbs
@@ -39,7 +40,7 @@ const ADD_LENGTH = 'Add the length';
 const ADD_CONTENT = 'Add content';
 
 /** Who does not see the course, and what is in the way of publishing it. Usually nothing. */
-function Standing({ course, state, counts }: CourseHeaderProps): JSX.Element | null {
+function Standing({ course, state, counts }: CourseSummaryProps): JSX.Element | null {
   const hidden = hiddenText({ state, counts });
   const missing = state === 'needs_length' || state === 'no_content';
   if (hidden === null && !missing) {
@@ -61,13 +62,17 @@ interface Way {
   href: string;
 }
 
-export interface CourseHeaderProps {
+export interface CourseSummaryProps {
   course: Course;
   state: CourseState;
   /** How many learners it has, for a draft. Null or left out when that is not known. */
   counts?: LearnerCounts | null;
-  /** What it is made of, for the facts about it. */
+  /** What it is made of. */
   content?: ModulesView;
+  /** What was just done. */
+  notice?: ReactNode;
+  /** What follows the curriculum. */
+  children?: ReactNode;
 }
 
 /** What a course that opens one thing of its own can have in its place: a file of the same type. */
@@ -94,7 +99,7 @@ function uploadsInto({ id, moduleCounts }: Course): Way[] {
 }
 
 /** What to do next with what the course opens. One with nothing in it yet gets modules or a file. */
-function waysOf({ course, state }: CourseHeaderProps): Way[] {
+function waysOf({ course, state }: CourseSummaryProps): Way[] {
   const length = state === 'needs_length' ? [ADD_LENGTH] : [];
   if (course.content === null) {
     const labels = state === 'no_content' ? [ADD_CONTENT] : length;
@@ -105,35 +110,49 @@ function waysOf({ course, state }: CourseHeaderProps): Way[] {
   return [...replacedIn(course), ...edit];
 }
 
-/** The way back, then the course and what can be done with it. */
-export function CourseHeader(props: CourseHeaderProps): JSX.Element {
-  const { course, state, content = WHOLE } = props;
+/** What can be done with the course, under the facts about it. */
+function Actions(props: CourseSummaryProps & { publishing: Publishing; copying: Copying }) {
+  const { course, state, publishing, copying } = props;
+  return (
+    <>
+      {waysOf(props).map(({ label, href }) => (
+        <ActionLink key={href} href={href}>
+          {label}
+        </ActionLink>
+      ))}
+      {state === 'published' ? (
+        <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
+      ) : null}
+      <PublishControl id={course.id} state={state} publishing={publishing} />
+    </>
+  );
+}
+
+/** The way back, what is in the way, then the course as its last step showed it. */
+export function CourseSummary(props: CourseSummaryProps): JSX.Element {
+  const { course, state, content = WHOLE, notice, children } = props;
   const publishing = usePublish(course.id);
   const { copying, refused } = useCopyLink(course.id);
-  const live = state === 'published';
   return (
     <>
       <Trail current={course.title} />
-      <CourseHero course={course} content={content}>
-        {waysOf(props).map(({ label, href }) => (
-          <ActionLink key={href} href={href}>
-            {label}
-          </ActionLink>
-        ))}
-        {live ? (
-          <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
-        ) : null}
-        <PublishControl id={course.id} state={state} publishing={publishing} />
-      </CourseHero>
       <S.Messages>
         <Standing {...props} />
         <PublishMessage outcome={publishing.outcome} />
-        {live && refused ? (
+        {state === 'published' && refused ? (
           <div role="alert">
             <Notice tone="warning">{refused}</Notice>
           </div>
         ) : null}
+        {notice}
       </S.Messages>
+      <SavedOutline
+        course={course}
+        content={content}
+        actions={<Actions {...props} publishing={publishing} copying={copying} />}
+      >
+        {children}
+      </SavedOutline>
     </>
   );
 }

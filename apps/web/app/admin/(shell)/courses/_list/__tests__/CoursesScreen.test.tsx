@@ -183,6 +183,25 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
   });
 
+  it('keeps four categories in the row, and the rest in a menu', async () => {
+    const categories = ['A', 'B', 'C', 'D', 'E', 'F'];
+    const { rerender } = show(view({ categories }));
+    expect(screen.getByRole('button', { name: 'D' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'E' })).toBeNull();
+    await userEvent.click(screen.getByLabelText('More categories'));
+    await userEvent.click(await screen.findByRole('option', { name: 'F' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?category=F', { scroll: false });
+    const state = { ...FIRST, category: 'F' };
+    rerender(<CoursesScreen view={view({ categories, state })} />);
+    expect(screen.getByLabelText('More categories').textContent).toContain('F');
+  });
+
+  it('shows a fifth category itself, not a menu with one entry', () => {
+    show(view({ categories: ['A', 'B', 'C', 'D', 'E'] }));
+    expect(screen.getByRole('button', { name: 'E' })).toBeTruthy();
+    expect(screen.queryByLabelText('More categories')).toBeNull();
+  });
+
   it('goes back to all from the courses without a category', async () => {
     show(view({ state: { ...FIRST, category: '' }, categories: ['Sales'] }));
     const all = screen.getByRole('button', { name: 'All' });

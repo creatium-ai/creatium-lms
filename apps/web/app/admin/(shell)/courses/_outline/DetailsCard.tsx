@@ -22,6 +22,8 @@ export interface DetailsCardProps {
   modules: readonly CurriculumModule[];
   /** How many it has, where that is all that is known of them. */
   counts?: { modules: number; items: number };
+  /** What can be done with the course, on its own page. */
+  actions?: ReactNode;
   /** The way to change these details, for someone who can. */
   edit?: ReactNode;
 }
@@ -57,7 +59,7 @@ export function factsOf({
 
 /** The course's picture, its name, what it is about and the facts about it. */
 export function DetailsCard(props: DetailsCardProps): JSX.Element {
-  const { title, heading, description, category, thumbnailUrl, edit } = props;
+  const { title, heading, description, category, thumbnailUrl, actions, edit } = props;
   const picture = useCoursePicture({ title, thumbnailUrl });
   return (
     <S.Details role="group" aria-label={COPY.label}>
@@ -76,6 +78,7 @@ export function DetailsCard(props: DetailsCardProps): JSX.Element {
             </div>
           ))}
         </S.Rows>
+        {actions ? <S.Actions>{actions}</S.Actions> : null}
         {edit ? <S.Edit>{edit}</S.Edit> : null}
       </S.About>
     </S.Details>

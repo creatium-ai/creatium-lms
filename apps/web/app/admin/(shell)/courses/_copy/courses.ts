@@ -118,6 +118,8 @@ export const LIST_COPY = {
   grid: 'Courses',
   category: 'Category',
   allCategories: 'All',
+  more: 'More',
+  moreCategories: 'More categories',
   noCategory: 'Other courses',
   seeAll: 'See all',
   filters: 'Filters',

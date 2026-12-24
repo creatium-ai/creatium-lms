@@ -16,10 +16,10 @@ import type { MayReadView } from '../_mayread/load';
 import { MayReadSection } from '../_mayread/MayReadSection';
 import type { ModulesView } from '../_modules/load';
 import type { Abilities } from './abilities';
-import { CourseHeader, Trail } from './CourseHeader';
+import { CourseSummary, Trail } from './CourseSummary';
 import type { CourseView } from './load';
 import { coursePath, stateOf, type LearnerCounts } from './model';
-import { contentsOf, SavedOutline, WHOLE } from './SavedOutline';
+import { contentsOf, WHOLE } from './SavedOutline';
 import * as S from './styles';
 
 /** Why the page was opened: after saving, or to enrol people straight away. */
@@ -77,16 +77,16 @@ function OneCourse(props: CourseScreenProps & { course: Course }): JSX.Element {
   const hasModules = course.moduleCounts !== undefined;
   return (
     <S.CoursePage>
-      <CourseHeader
+      <CourseSummary
         course={course}
         state={stateOf(course, hasModules ? contentsOf(content) : undefined)}
         counts={props.counts}
         content={content}
-      />
-      <MarkNotice mark={mark} />
-      <SavedOutline alone course={course} content={content} />
-      <MayReadSection courseId={course.id} view={props.mayRead} />
-      <AssignedSection courseId={course.id} view={props.assigned} canAssign={abilities.enrol} />
+        notice={<MarkNotice mark={mark} />}
+      >
+        <MayReadSection courseId={course.id} view={props.mayRead} />
+        <AssignedSection courseId={course.id} view={props.assigned} canAssign={abilities.enrol} />
+      </CourseSummary>
       {learners === null || learners.kind === 'missing' ? (
         <SectionCard title={LEARNERS_COPY.title}>
           <S.Standing>{LEARNERS_COPY.hidden}</S.Standing>
