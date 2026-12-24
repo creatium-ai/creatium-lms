@@ -66,7 +66,9 @@ describe('a whole move from one LMS to another', () => {
     expect(await lmses.isClosed()).toBe(true);
     const [move] = await from.db.select().from(companyMoves);
     expect(move.finishedAt).not.toBeNull();
-    expect(await countMovedRows(to.db, id)).toEqual(await countMovedRows(from.db, id));
+    // The old LMS wrote down the end of the move after everything was copied.
+    const { audit_events: events, ...rows } = await countMovedRows(from.db, id);
+    expect(await countMovedRows(to.db, id)).toEqual({ ...rows, audit_events: events - 1 });
     for (const { key, size } of files) {
       expect(await deps.store.sizeOf(key)).toBe(size);
     }
