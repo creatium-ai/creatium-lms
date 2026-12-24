@@ -1,6 +1,8 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedInModules } from '../../__tests__/course-item-seeds.js';
 import { applyAll, joinGroup } from '../../__tests__/enrolment-rules.js';
+import { seedLibraryItem } from '../../__tests__/library-seeds.js';
 import {
   openTestDb,
   reasonOf,
@@ -20,6 +22,7 @@ import { addRules } from './rules-company.js';
 
 const { auditEvents, courses, enrolments, organisations, roleAssignments, users } = schema;
 const EMAIL = 'mover@example.test';
+const FRAMED = { activity: 'coach', openIn: 'frame', mayRecord: true } as const;
 
 let old: OpenTestDb;
 let t: OpenTestDb;
@@ -40,6 +43,8 @@ beforeAll(async () => {
     externalId: 'account-on-the-old-server',
   });
   await old.db.insert(roleAssignments).values({ organisationId: oak, userId: mover, role: ROLE });
+  await seedInModules(old.db, oak, [{ title: 'First call', ...FRAMED }]);
+  await seedLibraryItem(old.db, oak, { title: 'First call', ...FRAMED });
   rules = await addRules(old.db, oak);
   copy = await copyOf(old.db, oak);
   counts = await countMovedRows(old.db, oak);
@@ -78,6 +83,14 @@ describe('writing a company into a new LMS', () => {
       expect(written[table], table).toEqual(copy[table]);
     }
     expect(await countMovedRows(t.db, oak)).toEqual(counts);
+  });
+
+  it.each(['course_items', 'library_items'])('keeps how a lesson of %s is shown', async (table) => {
+    await arrive(t.db, adminId, copy);
+    const written = (await copyOf(t.db, oak))[table];
+    const shown = written.find(({ title }) => title === 'First call');
+    expect(shown).toMatchObject({ activity: 'coach', open_in: 'frame' });
+    expect(String(shown?.may_record)).toMatch(/^t/);
   });
 
   it('makes the same of the rules from then on as the old LMS does', async () => {
