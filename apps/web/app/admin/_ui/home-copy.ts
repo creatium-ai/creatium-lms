@@ -12,7 +12,7 @@ export const HOME_COPY = {
   coursesFailedBody: 'Open Courses to try again.',
   resultsFailedBody: 'Open Analytics to try again.',
   activity: 'Recent activity',
-  auditLog: 'Audit log',
+  allActivity: 'See all: Recent activity',
   auditEmptyTitle: 'No changes yet',
   auditEmptyBody: 'Changes to people, roles and groups will show here.',
   activityFailedTitle: 'Recent activity did not load',

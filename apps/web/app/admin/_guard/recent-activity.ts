@@ -5,9 +5,11 @@ import { toActivity, type ActivityResult } from '../_ui/activity';
 
 const ROWS = 5;
 
-async function load(): Promise<ActivityResult> {
+async function load(permissions: Me['permissions']): Promise<ActivityResult> {
   const result = await fetchRecentEvents(ROWS);
-  return result.ok ? { kind: 'ok', rows: result.data.items.map(toActivity) } : { kind: 'failed' };
+  return result.ok
+    ? { kind: 'ok', rows: result.data.items.map((event) => toActivity(event, permissions)) }
+    : { kind: 'failed' };
 }
 
 /**
@@ -15,4 +17,4 @@ async function load(): Promise<ActivityResult> {
  * not asked. Not awaited by the page, so a slow log never holds Home back.
  */
 export const recentActivityFor = (me: Me): Promise<ActivityResult> | null =>
-  me.permissions.includes('audit.read') ? load() : null;
+  me.permissions.includes('audit.read') ? load(me.permissions) : null;
