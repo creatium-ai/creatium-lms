@@ -11,6 +11,7 @@ import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { useIsPlain } from './look';
 import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
+import { Outcomes } from './Outcomes';
 import { Outline } from './Outline';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -94,6 +95,7 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
       </TitleRow>
       <AfterItem outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
+      {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>
   );
 }

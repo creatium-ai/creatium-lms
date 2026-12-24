@@ -107,6 +107,15 @@ describe('the list of a course', () => {
     expect(goesTo('My courses')).toBe('/courses');
     expect(screen.getByText(/^It opens in a new tab at/)).toBeTruthy();
   });
+
+  it('says what the course teaches only where the item reads as the course', () => {
+    const source = outline({ objectives: ['Agree on the next step'] });
+    show(ITEMS.pricing, only(ITEMS.pricing, source));
+    expect(screen.getByText('Agree on the next step')).toBeTruthy();
+    cleanup();
+    show(ITEMS.pricing, source);
+    expect(screen.queryByText('Agree on the next step')).toBeNull();
+  });
 });
 
 describe('one item', () => {
