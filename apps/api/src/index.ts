@@ -7,6 +7,7 @@ import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { adminMfaLine } from './auth/settings.js';
 import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
 import { ensureFirstAdmin } from './first-admin.js';
+import { startFirstAdminPage } from './first-admin-page.js';
 import { logTo } from './http/request-context.js';
 import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
@@ -107,6 +108,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
+  firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 
 const port = Number(process.env.PORT ?? 4000);
