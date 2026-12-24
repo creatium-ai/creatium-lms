@@ -1,14 +1,9 @@
-import { createHash } from 'node:crypto';
 import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
 import { closedCompanyEmail, openOrganisation } from './company-access.js';
+import { countWrongCode, forgetOldWrongCodes, guessedTooOften } from './company-sign-up-guesses.js';
 import { insertRole } from './people/roles.js';
-import {
-  companySignUps as signUps,
-  companySignUpWrongCodes as wrongCodes,
-  organisations,
-  users,
-} from './schema.js';
+import { companySignUps as signUps, organisations, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 type Pending = typeof signUps.$inferSelect;
@@ -73,7 +68,7 @@ export async function saveCompanySignUp(
   db: Database,
   { email, lifetimeMs, ...code }: NewCode,
 ): Promise<void> {
-  await db.delete(wrongCodes).where(lte(wrongCodes.typedAt, aDayAgo));
+  await forgetOldWrongCodes(db);
   await db
     .delete(signUps)
     .where(
@@ -113,19 +108,6 @@ async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
   return held;
 }
 
-/** As the sign-in page locks an account for a while, but nobody is locked out by this one. */
-const MOST_WRONG = 10;
-const aDayAgo = sql`clock_timestamp() - interval '1 day'`;
-const digestOf = (email: string): string => createHash('sha256').update(email).digest('hex');
-
-async function guessedTooOften(tx: Transaction, email: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ wrong: count() })
-    .from(wrongCodes)
-    .where(and(eq(wrongCodes.emailHash, digestOf(email)), gt(wrongCodes.typedAt, aDayAgo)));
-  return row.wrong >= MOST_WRONG;
-}
-
 /**
  * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
  * the same step. A wrong one costs a try, as at confirmation. Undefined when it was not right, and
@@ -144,7 +126,7 @@ export function checkCompanySignUp(
     }
     const { id, email } = pending;
     if (!verify(pending.codeHash)) {
-      await tx.insert(wrongCodes).values({ emailHash: digestOf(email) });
+      await countWrongCode(tx, email);
       return undefined;
     }
     if (await closedCompanyEmail(tx, email)) {
