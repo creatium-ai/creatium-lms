@@ -12,6 +12,7 @@ const COPY = {
 /** How many a phone shows before "Show all". A wider screen has room for every one. */
 const FIRST = 3;
 const FROM_TABLET = '@media (width >= 700px)';
+const WORDS_TONE = 'var(--teal, var(--ink))';
 
 /** Light teal glass. A theme that puts everything on one card of its own takes the box away. */
 const Root = styled('section')({
@@ -24,7 +25,7 @@ const Root = styled('section')({
   [FROM_TABLET]: { padding: 'var(--outcomes-space, 26px 28px)' },
   '& h2': {
     margin: 0,
-    color: 'var(--teal, var(--ink))',
+    color: WORDS_TONE,
     fontSize: 18,
     fontWeight: 500,
     lineHeight: '24px',
@@ -55,7 +56,7 @@ const List = styled('ul')({
     width: 20,
     height: 20,
     marginTop: 1,
-    color: 'var(--teal, var(--ink))',
+    color: WORDS_TONE,
     background: 'var(--gold-tint, rgb(255 255 255 / 18%))',
     borderRadius: '50%',
   },
@@ -66,7 +67,7 @@ const List = styled('ul')({
 const ShowAll = styled('button')({
   minHeight: 44,
   margin: '0 0 -12px 30px',
-  color: 'var(--teal, var(--ink))',
+  color: WORDS_TONE,
   fontSize: 14,
   fontWeight: 500,
   [FROM_TABLET]: { display: 'none' },
