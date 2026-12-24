@@ -120,16 +120,24 @@ describe('a company on its way from another LMS', () => {
   });
 
   it.each([
-    ['finishing', null, 'too_late'],
-    ['finishing', 'later', 'too_late'],
-    ['opening', 'gone', 'too_late'],
-  ] as const)('is not canceled when it is %s with trouble %s', async (step, trouble, answer) => {
+    ['finishing', null],
+    ['finishing', 'gone'],
+    ['opening', null],
+  ] as const)('is not canceled when it is %s with trouble %s', async (step, trouble) => {
     await t.db.update(companyArrivals).set({ step, trouble });
-    expect(await cancelArrival(t.db, mine)).toBe(answer);
+    expect(await cancelArrival(t.db, mine)).toBe('too_late');
+    expect(await now()).toMatchObject({ step, trouble });
   });
 
-  it('can still be canceled when the old LMS said that the move had ended', async () => {
+  it('is never canceled once the old LMS has closed for good, whatever is said later', async () => {
+    await t.db.update(companyArrivals).set({ step: 'opening' });
+    expect(await cancelArrival(t.db, mine, { canceledThere: true })).toBe('too_late');
+  });
+
+  it('can still be canceled when the old LMS said that the move is canceled there', async () => {
     await t.db.update(companyArrivals).set({ step: 'finishing', trouble: 'gone' });
-    expect(await cancelArrival(t.db, mine)).toMatchObject({ step: 'finishing' });
+    expect(await cancelArrival(t.db, mine, { canceledThere: true })).toMatchObject({
+      step: 'finishing',
+    });
   });
 });
