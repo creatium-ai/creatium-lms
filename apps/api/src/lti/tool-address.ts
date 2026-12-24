@@ -39,18 +39,36 @@ addIpv4(never, '100.100.100.200');
 addIpv4(never, '168.63.129.16');
 addIpv4(never, '192.0.0.192');
 
+const inside = new BlockList();
+addIpv4(inside, '10.0.0.0', 8);
+addIpv4(inside, '172.16.0.0', 12);
+addIpv4(inside, '192.168.0.0', 16);
+// Between a provider and its customers, and the network that is only for measuring.
+addIpv4(inside, '100.64.0.0', 10);
+addIpv4(inside, '198.18.0.0', 15);
+inside.addSubnet('fc00::', 7, IPV6);
+
 export interface AddressRules {
   /** A tool on the same machine, for development only. */
   allowThisMachine: boolean;
+  /** For a server that has to be on the internet: no private network either. */
+  publicOnly?: boolean;
 }
 
 /**
  * Whether the server may call this IP address. Private networks (10.x, 192.168.x) are allowed: on
  * an install inside a company the tools often are there too.
  */
-export function mayCall(address: string, { allowThisMachine }: AddressRules): boolean {
+export function mayCall(
+  address: string,
+  { allowThisMachine, publicOnly = false }: AddressRules,
+): boolean {
   const family = isIP(address) === 6 ? IPV6 : 'ipv4';
-  return !never.check(address, family) && (allowThisMachine || !thisMachine.check(address, family));
+  return (
+    !never.check(address, family) &&
+    (allowThisMachine || !thisMachine.check(address, family)) &&
+    !(publicOnly && inside.check(address, family))
+  );
 }
 
 /**
