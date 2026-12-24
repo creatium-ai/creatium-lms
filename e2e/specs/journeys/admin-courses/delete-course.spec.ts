@@ -96,6 +96,35 @@ test('a course people are enrolled in stays, and the page points to unpublishing
   });
 });
 
+for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
+  test(`the reason a course stays is brought into view, clear of the bar: ${name} height`, async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    const courses = new CoursesPage(page);
+    await page.setViewportSize({ width: isMobile ? 390 : 1440, height });
+    await signInAs('admin');
+    await courses.openCourse(COURSES.link);
+    await courses.openTab('Details');
+    await courses.button(DELETE).click();
+    await courses.confirm(DELETE).click();
+
+    const reason = courses.details.getByRole('alert').filter({ hasText: 'cannot be deleted' });
+    await expect(courses.confirm(DELETE)).toHaveCount(0);
+    await expect(courses.button(DELETE)).toBeFocused();
+    const bar = page.locator('[data-phone-tabs]');
+    const foot = isMobile ? ((await bar.boundingBox())?.y ?? 0) : height;
+    await expect
+      .poll(async () => {
+        const box = await reason.boundingBox();
+        return box !== null && box.y >= 0 && box.y + box.height <= foot;
+      })
+      .toBe(true);
+    await expectSound(page);
+  });
+}
+
 test('the ways to change a course fit every size', async ({ page, signInAs, isMobile }) => {
   test.skip(isMobile, 'sets its own sizes');
   test.setTimeout(240_000);
