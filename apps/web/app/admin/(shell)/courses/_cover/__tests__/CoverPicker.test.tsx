@@ -170,7 +170,8 @@ describe('a picture of the person’s own', () => {
     vi.mocked(shrink).mockResolvedValue(null);
     const { container } = showOpen();
     await chooseFile(container);
-    expect(screen.getByText(C.unreadable).closest('[aria-live]')).toBeTruthy();
+    const answer = screen.getByText(C.unreadable).closest('[aria-live]');
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1)).toBe(answer);
     expect(onUpload).not.toHaveBeenCalled();
   });
 });
