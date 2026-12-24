@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
 trap 'rm -r "$work"' EXIT
 libs="$keycloak/lib/lib/main/*:$keycloak/lib/lib/boot/*"
-compile=(javac --release 21 -proc:none -Xlint:all,-classfile,-path -Werror)
+compile=(javac --release 21 -proc:none '-Xlint:all,-classfile,-path' -Werror)
 cp -r "$here/resources" "$work/add-on"
 "${compile[@]}" -d "$work/add-on" -cp "$libs" "$here"/java/openlms/signin/*.java
 "${compile[@]}" -d "$work/tests" -cp "$work/add-on:$libs" "$here"/__tests__/*.java
