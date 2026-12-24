@@ -83,7 +83,10 @@ const LinkInput = z.strictObject({
   completionRule: LinkCompletionRule.default('on_confirm'),
 });
 
-/** A browser shows no http page inside an https one, so a frame needs https. */
+/**
+ * A browser shows no http page inside an https one, so a frame needs https. A site can refuse the
+ * frame without a word to this page, so opening one never completes it.
+ */
 export const ItemLinkInput = LinkInput.extend(linkShown)
   .refine(({ url, openIn }) => openIn !== 'frame' || url.startsWith('https:'), {
     path: ['url'],
@@ -92,6 +95,10 @@ export const ItemLinkInput = LinkInput.extend(linkShown)
   .refine((link) => !link.mayRecord || canRecord(link), {
     path: ['mayRecord'],
     message: 'Only a roleplay, coach or simulation inside the course page can record',
+  })
+  .refine(({ openIn, completionRule }) => openIn !== 'frame' || completionRule === 'on_confirm', {
+    path: ['completionRule'],
+    message: 'Inside the course page, a lesson is done when the learner says so',
   });
 
 const VideoInput = z.strictObject({
