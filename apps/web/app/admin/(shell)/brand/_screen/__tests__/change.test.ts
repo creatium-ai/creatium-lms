@@ -18,22 +18,24 @@ const LOOK = {
   accentColor: '#C2410C',
 } as const;
 const VERSION = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
-const NONE = { look: null, logo: null, background: null };
+const NONE = { look: null, logo: null, background: null, signIn: null, adminHome: null };
 
 beforeEach(() => vi.resetAllMocks());
 
 describe('changing the brand', () => {
-  it.each(['logo', 'background'] as const)(
-    'saves the %s, gives its new address and redraws every page',
-    async (kind) => {
-      const data = { ...NONE, [kind]: { version: VERSION } };
-      vi.mocked(savePicture).mockResolvedValue({ ok: true, data });
-      const brand = { ...NONE, [kind]: `/learner-api/me/${kind}?v=${VERSION}` };
-      expect(await changePicture(kind, BODY)).toEqual({ kind: 'done', brand });
-      expect(savePicture).toHaveBeenCalledWith(kind, BODY);
-      expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
-    },
-  );
+  it.each([
+    ['logo', 'logo'],
+    ['background', 'background'],
+    ['signIn', 'sign-in'],
+    ['adminHome', 'admin-home'],
+  ] as const)('saves the %s, gives its new address and redraws every page', async (kind, end) => {
+    const data = { ...NONE, [kind]: { version: VERSION } };
+    vi.mocked(savePicture).mockResolvedValue({ ok: true, data });
+    const brand = { ...NONE, [kind]: `/learner-api/me/${end}?v=${VERSION}` };
+    expect(await changePicture(kind, BODY)).toEqual({ kind: 'done', brand });
+    expect(savePicture).toHaveBeenCalledWith(kind, BODY);
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
 
   it('takes a picture away', async () => {
     vi.mocked(removePicture).mockResolvedValue({ ok: true, data: NONE });

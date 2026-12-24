@@ -179,6 +179,8 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     bytes: Buffer.from('x'),
   } as const;
   await db.insert(schema.learnerBackgrounds).values(picture);
+  await db.insert(schema.signInPictures).values(picture);
+  await db.insert(schema.adminHomePictures).values(picture);
   await db.insert(schema.brandLogos).values(picture);
   await db.insert(schema.aiCoaches).values({
     organisationId: org,

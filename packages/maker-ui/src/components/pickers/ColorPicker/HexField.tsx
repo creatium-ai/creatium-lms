@@ -5,6 +5,9 @@ import { HexInput, HexRow, PreviewSwatch } from './ColorPicker.styles';
 import { parseHex } from './colorModel';
 import type { HexDraft } from './useHexDraft';
 
+/** Room for a pasted code with spaces in it, which are dropped. */
+const PASTED_MAX = 24;
+
 export interface HexFieldProps {
   id: string;
   value: string;
@@ -34,7 +37,7 @@ export function HexField({
           id={`${id}-hex`}
           aria-label={labels.hex}
           value={draft.text}
-          maxLength={7}
+          maxLength={PASTED_MAX}
           spellCheck={false}
           autoComplete="off"
           disabled={disabled}

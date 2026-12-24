@@ -57,6 +57,8 @@ beforeEach(() => {
         picture: null,
         look: null,
         background: null,
+        signIn: null,
+        adminHome: null,
         logo: null,
       });
     }

@@ -177,6 +177,8 @@ describe('loading', () => {
       launch_results: 0,
       // None: without a row the organisation has the theme's own look.
       learner_backgrounds: 0,
+      sign_in_pictures: 0,
+      admin_home_pictures: 0,
       brand_logos: 0,
       ai_coaches: 0,
       brand_looks: 0,

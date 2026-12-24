@@ -1,5 +1,5 @@
 import 'server-only';
-import { BrandLook, PictureBody, type Brand } from '@open-lms/contracts';
+import { BRAND_PICTURES, BrandLook, PictureBody, type Brand } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
 import {
@@ -58,7 +58,8 @@ function outcomeOf(answer: ApiResult<Brand>): BrandResult {
   return { kind: 'done', brand: viewOf(answer.data) };
 }
 
-const isKind = (kind: unknown): kind is PictureKind => kind === 'logo' || kind === 'background';
+const isKind = (kind: unknown): kind is PictureKind =>
+  typeof kind === 'string' && Object.hasOwn(BRAND_PICTURES, kind);
 
 // The inputs are read as untrusted, like any server action's.
 
