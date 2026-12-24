@@ -30,6 +30,12 @@ const News = styled('p')(({ theme }) => ({
   '&:focus': { outline: 'none' },
 }));
 
+const Quiet = styled('p')(({ theme }) => ({
+  ...theme.typography.body,
+  margin: 0,
+  color: theme.maker.text.secondary,
+}));
+
 const EMPTY = {
   none: {
     title: 'No apps yet',
@@ -102,11 +108,14 @@ function Sources({ entry, sources }: PartProps & { sources: readonly Source[] })
       {sources.length === 0 ? (
         <Empty entry={entry} why="none" />
       ) : (
-        <SourceList
-          sources={sources}
-          onSetUp={(source) => ask({ what: 'set_up', source })}
-          onRemove={(source) => ask({ what: 'remove', source })}
-        />
+        <>
+          <SourceList
+            sources={sources}
+            onSetUp={(source) => ask({ what: 'set_up', source })}
+            onRemove={(source) => ask({ what: 'remove', source })}
+          />
+          <Quiet>All of them only read.</Quiet>
+        </>
       )}
       <Dialogs {...state} />
     </Page>
