@@ -17,9 +17,9 @@ import * as S from './parts/setup';
 
 const VIDEO = 'Product tour, new';
 const BY_CREATOR = 'Greeting a guest';
-// Everyone has Settings, for their own account.
-const CREATOR_MENU = ['Home', 'Courses', 'Library', 'Settings'];
-const MANAGER_MENU = ['Home', 'People', 'Teams', 'Analytics', 'Settings'];
+// Their own account opens from their picture, so only who runs the install has Settings.
+const CREATOR_MENU = ['Home', 'Courses', 'Library'];
+const MANAGER_MENU = ['Home', 'People', 'Teams', 'Analytics'];
 const FULL_MENU = [
   'Home',
   'Courses',
@@ -114,8 +114,8 @@ test('the learner reads the page and says it is finished', async () => {
 
 test('the learner watches the video until it counts', async () => {
   await L.openFromMyCourses(learner, VIDEO);
-  await learner.getByRole('button', { name: 'Start the video' }).click();
-  const video = learner.locator('video');
+  await learner.getByRole('button', { name: 'Play video' }).click();
+  const video = learner.locator('video[controls]');
   await expect(video).toBeVisible();
   await video.evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined));
   await expect(learner.getByText('Course completed')).toBeVisible({ timeout: 60_000 });

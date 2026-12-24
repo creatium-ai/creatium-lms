@@ -1,10 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 import { type Express } from 'express';
 import { schema } from '@open-lms/db';
-import { COACH_CONTENT, type OpenTestDb } from '@open-lms/db/testing';
+import {
+  COACH_CONTENT,
+  seedCourseFile,
+  VIDEO_CONTENT,
+  type OpenTestDb,
+} from '@open-lms/db/testing';
 import { type MultipartStore } from '../../storage/multipart-store.js';
+import { type ObjectStore } from '../../storage/object-store.js';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -28,6 +35,8 @@ export interface Things {
   assignment: string;
   libraryItem: string;
   attempt: string;
+  /** The caller's, playing a file that is in storage. */
+  playedCourse: string;
   /** The caller's, of a coach. */
   launch: string;
   video: string;
@@ -36,11 +45,14 @@ export interface Things {
   scimToken: string;
 }
 
+/** What `seedEveryTable` leaves to be found. */
+type Found = Omit<Things, 'launch' | 'playedCourse'>;
+
 export type Db = OpenTestDb['db'];
 export type Server = Express;
 
 /** Finds them among the rows of `seedEveryTable`. `lead` is its admin, `person` someone else. */
-async function thingsOf(db: Db, org: string): Promise<Omit<Things, 'launch'>> {
+async function thingsOf(db: Db, org: string): Promise<Found> {
   const first = async (table: unknown, is: (row: Row) => boolean = () => true) => {
     const rows = (await db.select().from(table as typeof schema.users)) as unknown as Row[];
     const row = rows.find((one) => one.organisationId === org && is(one));
@@ -85,7 +97,7 @@ async function thingsOf(db: Db, org: string): Promise<Omit<Things, 'launch'>> {
 }
 
 /** `seedEveryTable` leaves these apart. Joined, a request that parts them has work to do. */
-async function join(db: Db, organisationId: string, things: Omit<Things, 'launch'>): Promise<void> {
+async function join(db: Db, organisationId: string, things: Found): Promise<void> {
   const { lead, person, unit, group, scimGroup, dividedCourse } = things;
   const held = { organisationId, userId: person };
   await db.insert(schema.orgUnitMembers).values({ ...held, orgUnitId: unit });
@@ -131,6 +143,30 @@ async function launchCoach(db: Db, organisationId: string, userId: string): Prom
   return launchId;
 }
 
+/** An uploaded video the person may watch. */
+async function videoToWatch(db: Db, organisationId: string, userId: string): Promise<string> {
+  const values = { organisationId, title: 'Real video', ...VIDEO_CONTENT, published: false };
+  const [course] = await db.insert(schema.courses).values(values).returning();
+  await seedCourseFile(db, organisationId, course.id);
+  const isIt = eq(schema.courses.id, course.id);
+  await db.update(schema.courses).set({ published: true }).where(isIt);
+  await db.insert(schema.enrolments).values({ organisationId, userId, courseId: course.id });
+  return course.id;
+}
+
+/** Puts the bytes of `playedCourse` in storage. */
+export async function storeVideo(db: Db, media: ObjectStore, things: Things): Promise<void> {
+  const isIts = eq(schema.videos.courseId, things.playedCourse);
+  const bytes = Buffer.from('video');
+  const [{ storageKey }] = await db
+    .update(schema.videos)
+    .set({ byteSize: bytes.length })
+    .where(isIts)
+    .returning();
+  const contentType = 'application/octet-stream';
+  await media.put(storageKey, Readable.from([bytes]), { length: bytes.length, contentType });
+}
+
 /** One of each thing of an organisation made by `seedEveryTable`. */
 export async function seedThings(db: Db, organisationId: string): Promise<Things> {
   await db
@@ -138,7 +174,12 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .values({ organisationId, name: 'Directory', source: 'scim', sourceId: 'directory' });
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
-  return { ...things, launch: await launchCoach(db, organisationId, things.lead) };
+  const { lead } = things;
+  return {
+    ...things,
+    playedCourse: await videoToWatch(db, organisationId, lead),
+    launch: await launchCoach(db, organisationId, lead),
+  };
 }
 
 /** Storage has to know the upload too, or it is given up. */

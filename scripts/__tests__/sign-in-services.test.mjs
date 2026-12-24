@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addMappers, keepLinks, listAliases } from '../sign-in-services.mjs';
+import { addMappers, keepLinks, listAccounts, listAliases } from '../sign-in-services.mjs';
 
 function realm({ scope = true, mappers = [] } = {}) {
   const models = { web: [...mappers], mcp: [] };
@@ -54,6 +54,29 @@ test('lists every service, page by page', async () => {
   const listed = await listAliases(api);
   assert.equal(listed.length, 131);
   assert.equal(listed.at(-1), 'directory:d-1');
+});
+
+test('lists the accounts of every service and directory, once each, and says that it is whole', async () => {
+  const north = Array.from({ length: 101 }, (_, i) => ({ id: 'n-' + i }));
+  const answers = {
+    '/identity-provider/instances': [{ alias: 'north' }, { alias: 'empty' }],
+    '/users?idpAlias=north': north,
+    '/users?idpAlias=empty': [],
+    '/users?briefRepresentation=false': [{ id: 'n-1' }, { id: 'd', federationLink: 'd-1' }],
+  };
+  const api = async (path) => {
+    if (path.startsWith('/components')) {
+      return [{ id: 'd-1' }];
+    }
+    const [, key, first] = path.match(/^(.*?)[?&]first=(\d+)&max=100$/);
+    // A directory can answer with a short page and still have more, or the same account again.
+    const again = first === '100' && key.includes('brief') ? answers[key].slice(1) : [];
+    return [...answers[key].slice(Number(first), Number(first) + 100), ...again];
+  };
+  const lines = await listAccounts(api);
+  assert.deepEqual(lines.slice(0, 4), ['north', 'empty', 'directory:d-1', 'north\tn-0']);
+  assert.deepEqual(lines.slice(-3), ['north\tn-100', 'directory:d-1\td', 'end']);
+  assert.equal(lines.length, 3 + 101 + 1 + 1);
 });
 
 test('takes the right to unlink a service from everybody, and only that', async () => {

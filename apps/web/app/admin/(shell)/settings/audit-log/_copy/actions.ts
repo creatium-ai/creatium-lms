@@ -94,6 +94,7 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'organisation.reopened': 'Reopened the organisation',
   'organisation.setup_completed': 'Completed organisation setup',
   'organisation.renamed': 'Changed the company name',
+  'organisation.account_released': 'Released a sign-in account of the company',
 };
 
 /** The API may record an action this build has never heard of; its own name is spelt out then. */

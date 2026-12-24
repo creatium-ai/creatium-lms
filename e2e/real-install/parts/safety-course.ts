@@ -177,7 +177,7 @@ export class SafetyLearner {
     await expect(this.learner.details).toContainText('3 of 4 lessons done');
     await this.learner.details.getByRole('link', { name: 'Continue' }).click();
     await expect(this.learner.heading(VIDEO)).toBeVisible();
-    await upToDateAfter(this.page, () => this.learner.button('Start the video').click());
+    await upToDateAfter(this.page, () => this.learner.button('Play video').click());
     await upToDateAfter(this.page, () =>
       this.learner.video.evaluate((v: HTMLVideoElement) => (v.paused ? v.play() : undefined)),
     );

@@ -2,9 +2,10 @@ import { expect, it } from 'vitest';
 import config from '../next.config.mjs';
 
 it('answers for an uploaded video beside the other learner addresses', async () => {
-  expect(await config.rewrites?.()).toEqual([
-    { source: '/learner-api/media/videos/:token', destination: '/api/media/videos/:token' },
-  ]);
+  expect(await config.rewrites?.()).toContainEqual({
+    source: '/learner-api/media/videos/:token',
+    destination: '/api/media/videos/:token',
+  });
 });
 
 it.each([

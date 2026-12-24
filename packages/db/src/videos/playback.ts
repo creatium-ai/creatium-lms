@@ -26,11 +26,13 @@ export type PlaybackResult =
 
 // Who may watch, written once for granting and for every range request. A finished attempt may
 // watch again: rewatching is allowed, only reports stop counting.
-const MAY_WATCH = sql`e.id = a.enrolment_id and e.removed_at is null
+const WATCHABLE = sql`e.removed_at is null
   and c.id = e.course_id and c.published and c.kind = 'video'
-  and u.id = e.user_id and u.organisation_id = a.organisation_id and u.status = 'active'
-  and exists (select 1 from organisations o where o.id = a.organisation_id and o.closed_at is null)
+  and u.id = e.user_id and u.organisation_id = e.organisation_id and u.status = 'active'
+  and exists (select 1 from organisations o where o.id = e.organisation_id and o.closed_at is null)
   and v.id = c.video_id and v.state = 'ready'`;
+const MAY_WATCH = sql`e.id = a.enrolment_id and e.organisation_id = a.organisation_id
+  and ${WATCHABLE}`;
 
 interface Granted {
   videoId: string;
@@ -116,16 +118,42 @@ export interface MediaFile {
   contentType: string;
 }
 
+const MEDIA_FILE = sql`u.id::text as "userId", v.storage_key as "storageKey",
+  v.byte_size::float8 as "byteSize", v.content_type as "contentType"`;
+
+const toMediaFile = (file: MediaFile | undefined): MediaFile | undefined =>
+  file && { ...file, byteSize: Number(file.byteSize) };
+
 /** The file a token may load right now, or nothing: one statement for each range request. */
 export async function mediaFor(db: Database, token: string): Promise<MediaFile | undefined> {
   const [file] = await rowsOf<MediaFile>(
     db,
-    sql`select u.id::text as "userId", v.storage_key as "storageKey",
-               v.byte_size::float8 as "byteSize", v.content_type as "contentType"
+    sql`select ${MEDIA_FILE}
         from video_playback_grants g, attempts a, enrolments e, courses c, users u, videos v
         where g.token_hash = ${tokenHashOf(token)} and g.expires_at > now()
           and a.id = g.attempt_id and a.organisation_id = g.organisation_id
           and v.id = g.video_id and ${MAY_WATCH}`,
   );
-  return file ? { ...file, byteSize: Number(file.byteSize) } : undefined;
+  return toMediaFile(file);
+}
+
+export interface PreviewRequest {
+  organisationId: string;
+  userId: string;
+  courseId: string;
+}
+
+/** The file a picture of the video is drawn from, for whoever may watch it. It starts no attempt. */
+export async function previewFor(
+  db: Database,
+  { organisationId, userId, courseId }: PreviewRequest,
+): Promise<MediaFile | undefined> {
+  const [file] = await rowsOf<MediaFile>(
+    db,
+    sql`select ${MEDIA_FILE}
+        from enrolments e, courses c, users u, videos v
+        where e.course_id = ${courseId} and e.user_id = ${userId}
+          and e.organisation_id = ${organisationId} and ${WATCHABLE}`,
+  );
+  return toMediaFile(file);
 }

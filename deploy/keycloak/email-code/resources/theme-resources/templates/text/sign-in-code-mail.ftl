@@ -1,10 +1,12 @@
 <#ftl output_format="plainText">
-${msg("emailCodeGreeting")}
+${msg("emailCodeIntro")} ${realmName}.
 
-${msg("emailCodeIntro")} ${realmName}: ${code}
+${code}
+${msg("emailCodeIs")}
 
-${msg("emailCodeFor", user.email)}
 ${msg("emailCodeExpires", minutes)}
+${msg("emailCodeRenew")}
 
-${msg("emailCodeIgnore")}
 ${msg("emailCodeAutomated")}
+${msg("emailCodeFor", user.email, realmName)}
+${msg("emailCodeIgnore")}

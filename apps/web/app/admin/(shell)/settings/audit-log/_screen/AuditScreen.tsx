@@ -1,12 +1,12 @@
 'use client';
 
-import { Button, EmptyState, Notice, PageHeader, SearchIcon } from '@open-lms/maker-ui';
+import { Button, EmptyState, Notice, SearchIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Pager } from '../../../../_list/Pager';
 import { useCleanAddress } from '../../../../_list/paging';
 import { ListStack } from '../../../../_list/styles';
-import { ActionLink, Card, PageStack, VisuallyHidden } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
+import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import * as C from '../_copy/screen';
 import { AUDIT_PATH, auditHref, hasFilters, type AuditState } from '../_state/address';
 import { isWithinWeek, lastWeek } from '../_state/dates';
@@ -100,10 +100,9 @@ function Head({ view }: { view: AuditView }): JSX.Element {
   const nothing = view.kind === 'problem' || view.records.length === 0;
   return (
     <>
-      <PageHeader
-        tabs={<SettingsTabs current="audit" />}
-        title={C.TITLE}
-        description={C.INTRO}
+      <SettingsPageTop
+        entry={{ key: 'audit', label: C.TITLE }}
+        fact={C.FACT}
         actions={
           <Button variant="secondary" onClick={run} loading={busy} disabled={nothing}>
             {C.EXPORT}
@@ -127,7 +126,7 @@ export function AuditScreen({ view }: { view: AuditView }): JSX.Element {
     nav.filter(lastWeek());
   };
   return (
-    <PageStack>
+    <SettingsStack data-wide>
       <Head view={view} />
       <ListStack>
         <Filters
@@ -146,6 +145,6 @@ export function AuditScreen({ view }: { view: AuditView }): JSX.Element {
           <Shown view={view} nav={nav} />
         )}
       </ListStack>
-    </PageStack>
+    </SettingsStack>
   );
 }
