@@ -9,6 +9,7 @@ import {
   type ClientFailure,
   type ClientResult,
 } from '../_client/learner-api';
+import { answerOrder, type AnswerOrder } from '../_player/answer-order';
 import { launchAlone } from '../_player/launch-alone';
 import { openingOf, type PackageOpening } from '../_player/package-launch';
 import { rereader, type Rereader } from '../_player/rereader';
@@ -83,14 +84,19 @@ function refusalOf(result: ClientResult<Playable>, open: boolean) {
 }
 
 /** Reads what the content saved. It saves by itself: nothing goes through this page. */
-function useReads({ read, took, fail }: LivePlayable, marks: RefObject<Marks>) {
+function useReads(live: LivePlayable, marks: RefObject<Marks>, order: AnswerOrder) {
+  const { read, took, fail } = live;
   const drawn = useRef(true);
   const check = useCallback(async () => {
+    const isNews = order.ask();
     const result = await read();
     if (!drawn.current) {
       return true;
     }
     const refusal = refusalOf(result, marks.current.open);
+    if (!isNews()) {
+      return refusal === null;
+    }
     if (refusal !== null) {
       marks.current.gone = true;
       fail(refusal);
@@ -98,8 +104,8 @@ function useReads({ read, took, fail }: LivePlayable, marks: RefObject<Marks>) {
       took(result.data.attempt);
     }
     return refusal === null;
-  }, [read, marks, took, fail]);
-  const again = useMemo(() => rereader(() => void check()), [check]);
+  }, [read, marks, took, fail, order]);
+  const again = useMemo(() => rereader(check), [check]);
   useEffect(() => {
     drawn.current = true;
     return () => {
@@ -130,11 +136,14 @@ export function usePackage(live: LivePlayable): PackageCourse {
   const [state, setState] = useState(COVER);
   const marks = useRef<Marks>({ open: false, launched: false, gone: false });
   const busy = useRef(false);
-  const { check, again } = useReads(live, marks);
+  const [order] = useState(answerOrder);
+  const { check, again } = useReads(live, marks, order);
   useStalePages(marks);
   const { at, launch, took, fail } = live;
   const launchAndShow = useCallback(async () => {
     const result = await launchAlone(at, launch);
+    // A read sent before this answer came may hold how it was before the launch.
+    order.ask()();
     setState((now) => afterLaunch(now, result));
     if (!result.ok) {
       return problemOf(result.failure) === null ? fail(result.failure) : undefined;
@@ -143,7 +152,7 @@ export function usePackage(live: LivePlayable): PackageCourse {
     marks.current = { open, launched: true, gone: false };
     // Another kind of content by now: the page draws the player for it.
     return open ? took(result.data.attempt) : router.refresh();
-  }, [at, launch, took, fail, router]);
+  }, [at, launch, took, fail, router, order]);
   const begin = useCallback(() => {
     if (busy.current) {
       return;

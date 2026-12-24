@@ -10,6 +10,7 @@ import { LocalDate } from '../_courses/LocalDate';
 import { MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
+import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useCourse, type Playable } from './use-course';
@@ -82,6 +83,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
         </TitleRow>
         <Completed course={course} />
         {course.course.description ? <Description>{course.course.description}</Description> : null}
+        <Outcomes objectives={source.course.objectives} />
       </Column>
     </Split>
   );

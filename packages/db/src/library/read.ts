@@ -57,8 +57,8 @@ export interface LibraryPage extends Page<LibraryItemRecord, LibraryListKey> {
   total: number;
 }
 
-/** Newest first, searched by title. */
-export async function listLibraryItems(db: Database, filter: LibraryFilter): Promise<LibraryPage> {
+/** One item more than the limit when there is a next page, newest first, searched by title. */
+export async function libraryRows(db: Database, filter: LibraryFilter) {
   const { after } = filter;
   const fits = and(
     eq(libraryItems.organisationId, filter.organisationId),
@@ -76,6 +76,12 @@ export async function listLibraryItems(db: Database, filter: LibraryFilter): Pro
     .where(and(fits, further))
     .orderBy(desc(libraryItems.createdAt), desc(libraryItems.id))
     .limit(filter.limit + 1);
+  return { rows, total };
+}
+
+/** Newest first, searched by title. */
+export async function listLibraryItems(db: Database, filter: LibraryFilter): Promise<LibraryPage> {
+  const { rows, total } = await libraryRows(db, filter);
   const page = toPage(rows, filter.limit, (row) => ({ at: row.at, id: row.item.id }));
   return { items: page.items.map((row) => row.item), next: page.next, total };
 }

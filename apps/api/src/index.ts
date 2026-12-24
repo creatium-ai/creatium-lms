@@ -7,6 +7,7 @@ import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
 import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
+import { reasonOf } from './errors.js';
 import { ensureFirstAdmin } from './first-admin.js';
 import { startFirstAdminPage } from './first-admin-page.js';
 import { logTo } from './http/request-context.js';
@@ -59,7 +60,9 @@ const invites = ((): StartedInvites => {
 const { mailer } = invites;
 const tiedTo = askTiedTo(invites.accounts.own);
 
-const db = createDb();
+const db = createDb(process.env.DATABASE_URL, (reason) =>
+  logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
+);
 if (process.env.MIGRATE_ON_START === 'true') {
   await migrate(db);
   logger.info('migrations applied');

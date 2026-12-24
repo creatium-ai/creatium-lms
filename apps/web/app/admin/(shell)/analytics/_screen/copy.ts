@@ -1,5 +1,5 @@
 import type { PeriodDays } from './address';
-import { LOW_PERCENT } from './numbers';
+import { LOW_PERCENT, NOT_CURRENT } from './numbers';
 
 export const TITLE = 'Analytics';
 export const FOR_EVERYONE = 'How learning is going, across every team.';
@@ -27,6 +27,8 @@ export const NOTICES = {
 } as const;
 
 export const FIGURES = 'Learning in numbers';
+/** Why the two can differ: what happened in the period, beside what is there now. */
+export const WHAT_COUNTS = `Enrolled and Completed include enrollments removed since. Completion rate leaves out ${NOT_CURRENT}.`;
 export const LOW_NOTE = `Gold is under ${LOW_PERCENT}%`;
 
 export const ACTIVITY = {
@@ -108,4 +110,16 @@ export const COURSES: ListWords = {
   title: 'By course',
   list: 'Courses',
   search: 'Search courses by title',
+};
+
+/** The same list for a manager of some teams. */
+export const COURSES_OF_TEAMS: ListWords = {
+  ...COURSES,
+  empty: {
+    ...COURSES.empty,
+    none: {
+      ...COURSES.empty.none,
+      body: 'They show here once someone in your teams is enrolled.',
+    },
+  },
 };

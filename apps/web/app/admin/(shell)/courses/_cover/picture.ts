@@ -33,13 +33,14 @@ export const defaultPhotoOf = (title: string): Photo | undefined =>
 export const photoNamed = (name: string | null | undefined): Photo | undefined =>
   DEFAULT_PICTURES.find((photo) => photo.name === name);
 
-const CHOICES = 4;
+/** With the upload tile they fill two rows of three; so do one fewer and the person's own. */
+export const PHOTOS = 5;
 
 /** The photos to choose from: the one that goes with the name first, and always the chosen one. */
-export function choicesOf(title: string, chosen: string): Photo[] {
+export function choicesOf(title: string, chosen: string, count = PHOTOS): Photo[] {
   const start = placeOf(title);
   const turned = [...DEFAULT_PICTURES.slice(start), ...DEFAULT_PICTURES.slice(0, start)];
-  const row = turned.slice(0, CHOICES);
+  const row = turned.slice(0, count);
   const picked = photoNamed(chosen);
   return picked && !row.includes(picked) ? [...row.slice(0, -1), picked] : row;
 }

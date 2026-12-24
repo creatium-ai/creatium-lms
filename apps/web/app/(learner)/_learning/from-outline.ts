@@ -31,6 +31,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     id: courseId,
     title,
     summary,
+    objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
     due: dueAt,

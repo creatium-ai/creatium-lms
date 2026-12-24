@@ -1,7 +1,6 @@
 import 'server-only';
 import type { ApiResult } from '../../../../_api/admin-call';
 import { fetchReportCourses } from '../../../../_api/courses';
-import type { Me } from '../../../../_api/me';
 import { fetchLearningSummary, fetchUnitProgress } from '../../../../_api/progress';
 import type { PageOf } from '../../../_list/load-page';
 import {
@@ -52,17 +51,15 @@ export const exportRefused = (): Response =>
 
 /**
  * The page's numbers as a CSV file. Each read is one the page makes too, so the API decides whose
- * numbers are in it: a manager of some teams gets those teams and no courses.
+ * numbers are in it: a manager of some teams gets those teams and their courses.
  */
-export async function exportLearning(params: URLSearchParams, me: Me): Promise<Response> {
+export async function exportLearning(params: URLSearchParams): Promise<Response> {
   const counted = countedOf(Object.fromEntries(params));
   const { team } = counted;
   const [summary, teams, courses] = await Promise.all([
     fetchLearningSummary(summaryApiQuery(counted)),
     everyPage((after) => fetchUnitProgress(teamsApiQuery(team, { after, limit: PAGE }))),
-    me.permissions.includes('progress.read')
-      ? everyPage((after) => fetchReportCourses(coursesApiQuery({ q: null, team, after }, PAGE)))
-      : [],
+    everyPage((after) => fetchReportCourses(coursesApiQuery({ q: null, team, after }, PAGE))),
   ]);
   if (!summary.ok || teams === null || courses === null) {
     return sentBack(counted);

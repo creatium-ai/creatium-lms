@@ -1115,6 +1115,10 @@ the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, n
 open every LMS of an account. Never list one there that a single company runs. When a service is in
 both places, its company wins.
 
+When you disconnect a company's service, **disable it in Keycloak and keep it**. Deleting it also deletes
+its links, and the API can then no longer tell which accounts the company could have set up for itself:
+a password or another linked account would open every LMS of that person.
+
 #### Go back to an older version
 
 First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. Accounts

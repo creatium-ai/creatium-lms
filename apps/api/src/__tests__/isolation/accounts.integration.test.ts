@@ -305,7 +305,8 @@ describe('an account that a company can sign in', () => {
   it('opens that company alone, also with a password chosen since', async () => {
     const { claims, first, second } = await twoCompanies();
     const { saml_idp: alias } = await serviceOf(second);
-    tied.set(claims.sub, [alias]);
+    // With another account of whoever set this up linked to it as well.
+    tied.set(claims.sub, [alias, 'google']);
     for (const by of [claims, { ...claims, saml_idp: 'google' }]) {
       const { body } = await call(by, 'GET /me', { opened: first });
       expect(body).toMatchObject({ organisationId: second, ...NONE });
