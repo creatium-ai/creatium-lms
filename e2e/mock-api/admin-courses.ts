@@ -9,6 +9,7 @@ import type {
   EnrolmentRule,
   Permission,
   Person,
+  PersonCourse,
   ReportCourse,
 } from '@open-lms/contracts';
 import {
@@ -322,8 +323,11 @@ const MANAGE: Permission = 'courses.manage';
 const ENROL: Permission = 'enrolments.manage';
 const REPORT: Permission = 'progress.read';
 
-/** The courses one person was given, each with how far they are. */
-function coursesOf(call: Call, personId: string | undefined) {
+/**
+ * The courses one person was given, each with how far they are. Typed as the API answers it: with
+ * a field missing, the person's page can only say that the courses could not be loaded.
+ */
+function coursesOf(call: Call, personId: string | undefined): PersonCourse[] {
   return call.state.enrolments
     .filter((row) => row.userId === personId)
     .map((row) => shown(call, row))
