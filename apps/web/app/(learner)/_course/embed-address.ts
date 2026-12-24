@@ -1,4 +1,8 @@
 const VIDEO_ID = /^[\w-]{11}$/;
+const PLAYLIST = 'videoseries';
+/** YouTube's own words where a video's ID goes, and as long as one. They need the rest of the address. */
+const WORDS = new Set([PLAYLIST, 'live_stream']);
+const LIST_ID = /^[\w-]+$/;
 const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
 const PLAYER = 'https://www.youtube.com/embed/';
 const PLAYERS = new Set([...YOUTUBE, 'www.youtube-nocookie.com']);
@@ -6,9 +10,11 @@ const PLAYERS = new Set([...YOUTUBE, 'www.youtube-nocookie.com']);
 const START = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/;
 const MINUTE = 60;
 const HOUR = 3600;
+/** No video is longer. A later start is a slip. */
+const LONGEST = 24 * HOUR;
 
 const videoId = (text: string | null | undefined): string | null =>
-  text && VIDEO_ID.test(text) ? text : null;
+  text && VIDEO_ID.test(text) && !WORDS.has(text) ? text : null;
 
 /** The video of a page that YouTube lets nobody frame, or null for any other address. */
 function watched({ hostname, pathname, searchParams }: URL): string | null {
@@ -28,7 +34,8 @@ function watched({ hostname, pathname, searchParams }: URL): string | null {
 function startOf({ searchParams }: URL): number {
   const [, hours, minutes, seconds] =
     START.exec(searchParams.get('t') ?? searchParams.get('start') ?? '') ?? [];
-  return Number(hours ?? 0) * HOUR + Number(minutes ?? 0) * MINUTE + Number(seconds ?? 0);
+  const start = Number(hours ?? 0) * HOUR + Number(minutes ?? 0) * MINUTE + Number(seconds ?? 0);
+  return start <= LONGEST ? start : 0;
 }
 
 /** What a frame shows of an address: the player of a YouTube link, whose own page refuses one. */
@@ -42,11 +49,23 @@ export function frameAddress(address: string): string {
   return `${PLAYER}${id}${start > 0 ? `?start=${start}` : ''}`;
 }
 
+/** The page of a playlist's player. A channel's live stream has no such page, so it stays. */
+function playlistPage(address: string, { searchParams }: URL): string {
+  const list = searchParams.get('list');
+  return list && LIST_ID.test(list) ? `https://www.youtube.com/playlist?list=${list}` : address;
+}
+
 /** What a new tab opens of an address: the page of a YouTube player, which plays only in a frame. */
 export function tabAddress(address: string): string {
   const url = new URL(address);
   const [first, second] = url.pathname.split('/').filter(Boolean);
-  const id = PLAYERS.has(url.hostname) && first === 'embed' ? videoId(second) : null;
+  if (!PLAYERS.has(url.hostname) || first !== 'embed') {
+    return address;
+  }
+  if (second === PLAYLIST) {
+    return playlistPage(address, url);
+  }
+  const id = videoId(second);
   if (id === null) {
     return address;
   }
