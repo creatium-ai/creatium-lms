@@ -48,6 +48,11 @@ export class LearnerModulesPage extends PackagePage {
     await expect(module).toHaveAttribute('aria-expanded', 'true');
   }
 
+  /** What the learner can do after the course. */
+  get outcomes(): Locator {
+    return this.main.getByRole('region', { name: 'After this course you can' });
+  }
+
   /** The picture with the facts, above the modules of a course. */
   get details(): Locator {
     return this.main.getByRole('region', { name: 'Course details' });

@@ -29,6 +29,11 @@ describe('a course of the API on the course screen', () => {
     expect(toCourse(timed, null).duration).toBe('1 h');
   });
 
+  it('keeps what the learner can do after it', () => {
+    const objectives = ['Open a call well', 'Agree on the next step'];
+    expect(toCourse(outline({ objectives }), null).objectives).toEqual(objectives);
+  });
+
   it('keeps the day it is due', () => {
     const dueAt = '2027-01-08T23:59:59.000Z';
     expect(toCourse(outline({ dueAt }), null).due).toBe(dueAt);

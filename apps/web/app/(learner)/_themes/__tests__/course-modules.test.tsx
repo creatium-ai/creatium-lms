@@ -39,6 +39,15 @@ describe.each(THEMES)('the modules of a course, in $name', ({ id, Course }) => {
     expect(lessons()).toEqual([]);
   });
 
+  it('stand beside what the learner can do after it, when the course says it', () => {
+    show(outline({ objectives: ['Agree on the next step'] }));
+    const outcomes = screen.getByRole('region', { name: 'After this course you can' });
+    expect(outcomes.textContent).toContain('Agree on the next step');
+    cleanup();
+    show(outline());
+    expect(screen.queryByText('After this course you can')).toBeNull();
+  });
+
   it('start open when there is only one', () => {
     show(only(ITEMS.pricing));
     expect(lessons()).toHaveLength(1);

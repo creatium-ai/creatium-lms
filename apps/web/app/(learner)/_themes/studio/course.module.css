@@ -64,6 +64,10 @@
   border-radius: var(--corner-small);
 }
 
+.outcomes {
+  margin-top: 20px;
+}
+
 .modules {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -249,6 +253,10 @@
 
   .facts dd {
     margin: 0;
+  }
+
+  .outcomes {
+    margin-top: 0;
   }
 
   .go {

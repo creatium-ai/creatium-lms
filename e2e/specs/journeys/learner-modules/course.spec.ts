@@ -23,6 +23,7 @@ test.describe('a course made of modules', () => {
 
     await expect(learner.heading('Sales onboarding')).toBeVisible();
     await expect(learner.details).toContainText('1 of 6 lessons done');
+    await expect(learner.outcomes.getByRole('listitem')).toHaveCount(4);
     await expectNoA11yViolations(page);
     await learner.details.getByRole('link', { name: 'Continue' }).click();
 

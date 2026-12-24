@@ -12,6 +12,10 @@
   --line-strong: rgb(255 255 255 / 60%);
   --edge: rgb(255 255 255 / 50%);
   --gap: 10px;
+  /* What a course teaches stands on the card of its page, without a box of its own. */
+  --outcomes-fill: none;
+  --outcomes-edge: 0;
+  --outcomes-space: 0;
   --tabs: 54px;
   /* The colours of the photo from top to bottom, for as long as it takes to load. */
   --room: linear-gradient(
