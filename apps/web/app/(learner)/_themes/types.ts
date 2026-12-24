@@ -53,6 +53,8 @@ export interface CoursesProps {
   next?: MyCourse | null;
   /** The id of the course the address asks to have as the active one. */
   asked?: string | null;
+  /** That course, when `first` does not hold it. */
+  askedCourse?: MyCourse | null;
 }
 
 /** The shapes a page can have while it loads. Pages with the same layout share one. */

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { pickFile } from '../../../helpers/files';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { HOME_HEADING } from '../../../pages/admin-shell-page';
@@ -41,8 +42,11 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
 
   await test.step('a file that is no picture is refused in words', async () => {
     const text = { name: 'notes.png', mimeType: 'image/png', buffer: Buffer.from('not a picture') };
-    await fileOf(page, 'Learner home').setInputFiles(text);
-    await expect(page.getByText('This file could not be used')).toBeVisible();
+    await pickFile(
+      fileOf(page, 'Learner home'),
+      text,
+      page.getByText('This file could not be used'),
+    );
   });
 
   await test.step('a picture is shown in its row, then saved', async () => {
@@ -77,10 +81,12 @@ test('the picture on admin home is changed right where it is', async ({ page, si
   await page.goto('/admin');
   await expect(page.getByRole('heading', { level: 1, name: HOME_HEADING })).toBeVisible();
   const buffer = await photo(page);
-  await page
-    .locator('input[type=file][aria-label="Change picture"]')
-    .setInputFiles({ name: 'office.png', mimeType: 'image/png', buffer });
   const banner = page.locator('[data-home-banner]');
+  await pickFile(
+    page.locator('input[type=file][aria-label="Change picture"]'),
+    { name: 'office.png', mimeType: 'image/png', buffer },
+    page.locator('[data-home-banner][style*="/me/admin-home"]'),
+  );
   await expect(banner).toHaveAttribute('style', /\/learner-api\/me\/admin-home\?v=/);
   await expectNoHorizontalOverflow(page);
   await expectNoA11yViolations(page);

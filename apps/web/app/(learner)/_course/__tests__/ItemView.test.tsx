@@ -205,6 +205,14 @@ describe('finishing an item', () => {
     expect(goesTo('Back to My courses')).toBe('/courses');
   });
 
+  it('is said in a place that screen readers knew of before', () => {
+    const { rerender } = show(ITEMS.pricing);
+    const isShown = (each: HTMLElement) => getComputedStyle(each.parentElement!).display !== 'none';
+    const waiting = screen.getAllByRole('status', { hidden: true }).filter(isShown);
+    rerender(view(ITEMS.pricing, finished()));
+    expect(waiting).toContain(screen.getByText('Course completed').closest('[role="status"]'));
+  });
+
   it('names the day the course was completed, not the day of the item on screen', () => {
     show(ITEMS.welcome, finished());
     const banner = screen.getByText('Course completed').closest('[role="status"]');

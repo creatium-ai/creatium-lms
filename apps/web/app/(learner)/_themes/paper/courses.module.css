@@ -207,7 +207,7 @@ input.find:not(:placeholder-shown) {
 }
 
 .card:has(.open:focus-visible) {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--teal);
   outline-offset: 2px;
   border-radius: 18px;
 }

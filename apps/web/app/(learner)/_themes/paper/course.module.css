@@ -38,6 +38,46 @@
   display: none;
 }
 
+.about {
+  margin: 6px 4px -14px;
+}
+
+.about summary {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--teal);
+  cursor: pointer;
+  list-style: none;
+}
+
+.about summary::-webkit-details-marker {
+  display: none;
+}
+
+.about svg {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.about[open] svg {
+  rotate: 180deg;
+}
+
+.about p {
+  padding-bottom: 10px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
 .summary {
   max-width: 44ch;
   margin-top: 8px;
@@ -138,6 +178,10 @@
 
   .wide {
     display: revert;
+  }
+
+  .about {
+    display: none;
   }
 
   .facts {

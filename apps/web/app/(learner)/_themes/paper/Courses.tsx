@@ -27,11 +27,12 @@ function useFocusPicked(root: Root, picked: string | null): void {
 }
 
 /** The active course first, then the rest. */
-function Listed({ first, due, paths, next, asked = null }: CoursesProps): JSX.Element {
+function Listed(props: CoursesProps): JSX.Element {
+  const { first, due, paths, next, asked = null, askedCourse } = props;
   const { pages, more } = useCoursePages(first);
   const root = useRef<HTMLDivElement>(null);
   useFocusAdded(root, pages);
-  const grouped = groupCourses(next ? [...pages.items, next] : pages.items, paths);
+  const grouped = groupCourses([...pages.items, next, askedCourse], paths);
   const active = useActiveCourse(first, grouped, asked);
   useFocusPicked(root, active.pickedHere);
   const showMore = (): void => {

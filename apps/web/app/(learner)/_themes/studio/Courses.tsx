@@ -89,11 +89,12 @@ function Assigned(props: AssignedProps): JSX.Element {
 }
 
 /** One active course at the top, the rest below. */
-function Listed({ first, due, paths, next, asked = null }: CoursesProps): JSX.Element {
+function Listed(props: CoursesProps): JSX.Element {
+  const { first, due, paths, next, asked = null, askedCourse } = props;
   const { pages, more } = useCoursePages(first);
   const root = useRef<HTMLDivElement>(null);
   useFocusAdded(root, pages);
-  const grouped = groupCourses(next ? [...pages.items, next] : pages.items, paths);
+  const grouped = groupCourses([...pages.items, next, askedCourse], paths);
   const { row: active, pick, hold } = useActiveCourse(first, grouped, asked);
   const showMore = (): void => {
     hold();

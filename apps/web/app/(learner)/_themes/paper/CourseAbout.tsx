@@ -90,21 +90,38 @@ function Go({ course }: { course: Course }): JSX.Element | null {
   );
 }
 
+/** On a phone what the course is about waits behind a small arrow, so the lessons come first. */
+function About({ summary }: { summary: string }): JSX.Element {
+  return (
+    <details className={styles.about}>
+      <summary>
+        About
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <p>{summary}</p>
+    </details>
+  );
+}
+
 /** The course's picture with its name, the facts and the one thing to do next. */
 export function CourseAbout({ course }: { course: Course }): JSX.Element {
+  const { title, summary } = course;
   return (
-    <section className={styles.hero} aria-label="Course details">
-      <Cover title={course.title} />
-      <div className={styles.words}>
-        <h1 className={ui.title}>{course.title}</h1>
-        {course.summary ? (
-          <p className={`${styles.summary} ${styles.wide}`}>{course.summary}</p>
-        ) : null}
-        <Facts course={course} />
-        <Finished course={course} />
-        <Progress course={course} />
-        <Go course={course} />
+    <section aria-label="Course details">
+      <div className={styles.hero}>
+        <Cover title={title} />
+        <div className={styles.words}>
+          <h1 className={ui.title}>{title}</h1>
+          {summary ? <p className={`${styles.summary} ${styles.wide}`}>{summary}</p> : null}
+          <Facts course={course} />
+          <Finished course={course} />
+          <Progress course={course} />
+          <Go course={course} />
+        </div>
       </div>
+      {summary ? <About summary={summary} /> : null}
     </section>
   );
 }

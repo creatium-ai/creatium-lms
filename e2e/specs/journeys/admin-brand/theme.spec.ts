@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
+import { pickFile } from '../../../helpers/files';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
@@ -89,8 +90,8 @@ test('a logo and a color reach the learner screens', async ({ page, signInAs }) 
 
   await test.step('are chosen', async () => {
     const file = { name: 'logo.svg', mimeType: 'image/svg+xml', buffer: LOGO };
-    await page.locator('input[type=file][aria-label="Change Your logo"]').setInputFiles(file);
-    await expect(page.getByRole('button', { name: 'Reset: use the original logo' })).toBeVisible();
+    const input = page.locator('input[type=file][aria-label="Change Your logo"]');
+    await pickFile(input, file, page.getByRole('button', { name: 'Reset: use the original logo' }));
     await setColor(page, '#7A1F2B');
     await expectNoA11yViolations(page);
   });

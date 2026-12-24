@@ -141,6 +141,15 @@ describe('its modules', () => {
     expect(screen.queryByRole('list', { name: 'Modules' })).toBeNull();
     expect(container.querySelector('[data-modules="off"]')).toBeTruthy();
   });
+
+  it('leaves Upskill to the course itself where no card is the current one', () => {
+    show({ active: { ...ACTIVE, modules: [] } });
+    expect(course().getByRole('link', { name: 'Upskill in Fire safety' })).toBeTruthy();
+    expect(hrefOf('Upskill in Fire safety')).toBe('/courses/a/upskill');
+    cleanup();
+    show({ active: { ...ACTIVE, modules: [], state: 'completed', action: 'Open' } });
+    expect(screen.queryByRole('link', { name: 'Upskill in Fire safety' })).toBeNull();
+  });
 });
 
 describe('with no course to show', () => {

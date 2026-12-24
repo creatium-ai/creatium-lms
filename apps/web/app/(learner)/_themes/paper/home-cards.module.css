@@ -49,7 +49,7 @@
 }
 
 .card:has(h3 a:focus-visible) {
-  outline: 3px solid var(--gold);
+  outline: 3px solid var(--teal);
   outline-offset: 3px;
 }
 

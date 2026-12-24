@@ -13,6 +13,7 @@ import { loadLearner } from './_guard/who';
 import { brandOf } from './_home/brand';
 import { loadCoach } from './_home/coach';
 import { currentTheme } from './_themes/current';
+import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
 
@@ -66,6 +67,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
       coach={coach}
     >
       <OrganizationIcon logo={logo} />
+      <KeepTheme id={id} />
       <FrameTheme value={id}>{children}</FrameTheme>
     </Shell>
   );

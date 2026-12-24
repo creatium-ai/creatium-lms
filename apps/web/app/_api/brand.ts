@@ -21,6 +21,8 @@ export type BrandView = {
   look: BrandLook | null;
   /** The learner theme that was picked; null while none was. */
   theme: LearnerThemeId | null;
+  /** The API gave no usable answer, so nothing here says what was picked. */
+  isUnread?: true;
 } & Record<PictureKind, string | null>;
 
 const PLAIN: BrandView = {
@@ -61,7 +63,7 @@ export const readPicture = (
  */
 export const loadBrand = cache(async (): Promise<BrandView> => {
   const brand = await readBrand();
-  return brand.ok ? viewOf(brand.data) : PLAIN;
+  return brand.ok ? viewOf(brand.data) : { ...PLAIN, isUnread: true };
 });
 
 /** The saved look for the page that changes it, which must know when it could not be read. */

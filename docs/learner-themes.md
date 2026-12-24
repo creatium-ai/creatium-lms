@@ -60,7 +60,8 @@ Learners have no choice of their own. The API gives the choice with the rest of 
 and its loading screen are drawn in the right theme from the start.
 
 Until an admin has picked one, the install decides: set `LEARNER_THEME` to `paper` or `studio`. Empty,
-or an unknown id, is `paper`. A saved theme that no longer exists also becomes `paper`.
+or an unknown id, is `paper`. A saved theme that no longer exists counts as none picked, so
+the install decides again. When the brand cannot be read, a learner keeps the theme they last saw.
 
 ## Name the install
 

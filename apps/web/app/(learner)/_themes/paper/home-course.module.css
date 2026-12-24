@@ -65,6 +65,12 @@
   display: none;
 }
 
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .course .go {
   min-height: 40px;
   padding: 0 22px;
@@ -150,7 +156,7 @@
   }
 
   [data-modules='on'] > .course .go {
-    width: 100%;
+    flex: 1 1 auto;
   }
 }
 
@@ -202,7 +208,7 @@
   }
 
   .course .go {
-    width: 100%;
+    flex: 1 1 auto;
     min-height: 46px;
     font-size: 15px;
   }

@@ -25,9 +25,38 @@ function useFocusOnChange(courseId: string): RefObject<HTMLHeadingElement | null
   return title;
 }
 
+/** The card of the current module offers Upskill. A course without such a card offers it here. */
+const offersUpskill = ({ state, modules }: Course): boolean =>
+  state !== 'completed' && !modules?.some((module) => module.state === 'current');
+
+function Ways({ course }: { course: Course }): JSX.Element {
+  const { title, action, href, upskillHref } = course;
+  return (
+    <div className={styles.ways}>
+      <ShellLink
+        className={`${ui.button} ${styles.go}`}
+        data-solid
+        href={href}
+        aria-label={`${action} ${title}`}
+      >
+        {action}
+      </ShellLink>
+      {offersUpskill(course) ? (
+        <ShellLink
+          className={`${ui.button} ${styles.go}`}
+          href={upskillHref}
+          aria-label={`Upskill in ${title}`}
+        >
+          Upskill
+        </ShellLink>
+      ) : null}
+    </div>
+  );
+}
+
 /** The course the person is on: its picture, how far they are, and the way to go on. */
 export function HomeCourse({ home, course }: { home: LearnerHome; course: Course }): JSX.Element {
-  const { id, title, state, percent, action, href } = course;
+  const { id, title, state, percent } = course;
   const heading = useFocusOnChange(id);
   const words = home.hasFinishedAll ? 'You have finished all your courses' : courseWords(course);
   return (
@@ -44,14 +73,7 @@ export function HomeCourse({ home, course }: { home: LearnerHome; course: Course
         <div className={styles.meter} aria-hidden="true">
           <i style={{ width: `${percent ?? 0}%` }} />
         </div>
-        <ShellLink
-          className={`${ui.button} ${styles.go}`}
-          data-solid
-          href={href}
-          aria-label={`${action} ${title}`}
-        >
-          {action}
-        </ShellLink>
+        <Ways course={course} />
       </div>
     </section>
   );

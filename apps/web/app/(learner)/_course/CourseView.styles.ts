@@ -104,7 +104,8 @@ export const Outcome = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: `0 ${theme.maker.space.lg}px`,
-  '&:not(:has(b, a))': { display: 'none' },
+  // Empty it takes no place, but it stays for screen readers: they read out what comes into it.
+  '&:not(:has(b, a))': { position: 'absolute' },
 }));
 
 /** Words of any length inside a row, such as a title in a link. */

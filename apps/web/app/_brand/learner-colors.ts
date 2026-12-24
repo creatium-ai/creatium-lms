@@ -19,11 +19,12 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
   }
   const { rail, accent, page } = paletteOf(look);
   const { h, s, l } = toHsl(rail);
-  const tealMid = toHex({ h, s, l: Math.min(l + 0.06, 0.4) });
   const gold = readable(look.accentColor, page, SHAPE_ON_PAPER);
-  const goldOnTeal = readable(look.accentColor, tealMid, SHAPE_ON_TEAL);
   const hue = toHsl(look.accentColor);
   const cream = toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 });
+  // Also the words of small buttons, so it must read on the darkest of the papers.
+  const tealMid = readable(toHex({ h, s, l: Math.min(l + 0.06, 0.4) }), cream);
+  const goldOnTeal = readable(look.accentColor, tealMid, SHAPE_ON_TEAL);
   return {
     '--teal': rail,
     '--teal-mid': tealMid,

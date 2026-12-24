@@ -143,6 +143,8 @@ describe('a look', () => {
       [at('--on-gold-on-teal'), at('--gold-on-teal')],
       [at('--teal'), paper],
       [at('--teal'), at('--cream')],
+      [at('--teal-mid'), paper],
+      [at('--teal-mid'), at('--cream')],
       [at('--number'), paper],
       [at('--number'), at('--cream')],
       [LEARNER_INK, paper],
