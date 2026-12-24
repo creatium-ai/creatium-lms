@@ -372,6 +372,13 @@
       "when": 1798137419298,
       "tag": "0052_many_lms",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798140904333,
+      "tag": "0053_company_moves",
+      "breakpoints": true
     }
   ]
 }
