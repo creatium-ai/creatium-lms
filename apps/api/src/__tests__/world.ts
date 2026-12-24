@@ -55,7 +55,9 @@ export async function openWorld({ mcp = false, ...options }: WorldOptions = {}):
   const otherOrg = await seedOrganisation(t.db);
   const capture = captureLogs();
   const verify = createTokenVerifier({ issuer: ISSUER, jwksUrl: idp.jwksUrl, audience: AUDIENCE });
-  const authenticate = createAuthenticate(verify, (claims) => loadPrincipal(t.db, claims));
+  const authenticate = createAuthenticate(verify, (claims, asked) =>
+    loadPrincipal(t.db, claims, undefined, asked),
+  );
   const server = createApp({
     mcp: mcp ? testAccess(authenticate) : undefined,
     authenticate,

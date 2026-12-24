@@ -27,6 +27,8 @@ export const users = pgTable(
       .references(() => organisations.id, { onDelete: 'cascade' }),
     /** Subject from Keycloak (OIDC `sub`). Empty until the person first signs in. */
     externalId: text('external_id'),
+    /** When this account was tied to the person. Empty for those tied before accounts could have several. */
+    linkedAt: timestamp('linked_at', { withTimezone: true }),
     email: text('email').notNull(),
     displayName: text('display_name'),
     status: text('status', { enum: ['invited', 'active', 'deactivated'] })
@@ -48,7 +50,8 @@ export const users = pgTable(
       .$onUpdate(() => new Date()),
   },
   (t) => [
-    uniqueIndex('users_external_id').on(t.externalId),
+    // One account can be in several organisations, and is one person in each.
+    uniqueIndex('users_external_id_org').on(t.externalId, t.organisationId),
     uniqueIndex('users_org_email').on(t.organisationId, t.email),
     uniqueIndex('users_org_source_source_id').on(t.organisationId, t.source, t.sourceId),
     uniqueIndex('users_org_scim_user_name').on(

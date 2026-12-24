@@ -86,6 +86,11 @@ describe('the top of an opened page', () => {
     expect(screen.queryByRole('tablist')).toBeNull();
   });
 
+  it('marks what the page promises as a fact, so a phone shows it too', async () => {
+    await open(<SettingsPageTop entry={AUDIT} fact="Records stay." />);
+    expect(screen.getByText('Records stay.').hasAttribute('data-fact')).toBe(true);
+  });
+
   it('has no way back for a person whose Settings are only that page', async () => {
     await open(<SettingsPageTop entry={AUDIT} />, [AUDIT]);
     expect(screen.queryByRole('link')).toBeNull();

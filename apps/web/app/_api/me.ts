@@ -12,6 +12,7 @@ import {
 import { cache } from 'react';
 import { z } from 'zod';
 import { apiBaseUrl, getAccessToken, isRenewalPending } from '../_auth/session';
+import { companyHeaders } from '../_lms/open-lms';
 import { toSafeReference } from './reference';
 
 /** The signed-in person, holding only the role and permission names this build knows. */
@@ -26,6 +27,8 @@ export interface Me {
   unitRoles?: UnitRoleHeld[];
   /** Set when an admin role is held but left out: this sign-in did not prove a one-time code. */
   adminNeedsCode?: AdminNeedsCode;
+  /** Set when the account has, or may make, more than this one LMS. */
+  manyLms?: true;
 }
 
 /** A role over one unit, with only the permissions this build knows a unit role can give. */
@@ -42,6 +45,9 @@ export type MeResult =
   | { kind: 'email_not_verified' }
   | { kind: 'deactivated' }
   | { kind: 'company_closed' }
+  | { kind: 'company_changed' }
+  /** Only for a request that carries an invite. */
+  | { kind: 'invite_not_accepted' }
   | { kind: 'company_people_limit'; limit: number }
   | { kind: 'forbidden' }
   | { kind: 'unavailable'; reason: 'auth' | 'network' }
@@ -53,12 +59,15 @@ export interface MeRequest {
   /** The sign-in could not be renewed just now, which is not the same as being signed out. */
   renewalPending?: boolean;
   baseUrl: string | null;
+  /** Which LMS is meant: see `companyHeaders`. */
+  company?: Readonly<Record<string, string>>;
   fetch?: typeof fetch;
 }
 
 const TIMEOUT_MS = 8000;
 const UNAUTHENTICATED = 401;
 const FORBIDDEN = 403;
+const CONFLICT = 409;
 const UNAVAILABLE = 503;
 const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -75,6 +84,7 @@ const MeBody = z.object({
     .array(z.object({ orgUnitId: z.string(), role: z.string(), permissions: z.array(z.string()) }))
     .optional(),
   adminNeedsCode: z.string().optional(),
+  manyLms: z.boolean().optional(),
 });
 
 const FailureBody = z.object({
@@ -91,6 +101,8 @@ const REFUSALS: Readonly<Record<string, MeResult>> = {
   deactivated: { kind: 'deactivated' },
   company_closed: { kind: 'company_closed' },
   forbidden: { kind: 'forbidden' },
+  company_changed: { kind: 'company_changed' },
+  invite_not_accepted: { kind: 'invite_not_accepted' },
 };
 
 const known = <T extends string>(all: readonly T[], given: readonly string[]): T[] =>
@@ -113,6 +125,7 @@ function toMe(body: z.infer<typeof MeBody>): Me {
     ...(body.adminNeedsCode
       ? { adminNeedsCode: body.adminNeedsCode === 'school' ? 'school' : 'local' }
       : {}),
+    ...(body.manyLms ? { manyLms: true as const } : {}),
   };
 }
 
@@ -135,7 +148,7 @@ function refusalOf(status: number, code: string | undefined): MeResult | null {
   if (status === UNAUTHENTICATED) {
     return { kind: 'signed_out' };
   }
-  if (status === FORBIDDEN) {
+  if (status === FORBIDDEN || status === CONFLICT) {
     return code !== undefined && Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] ?? null) : null;
   }
   if (status === UNAVAILABLE && code === 'auth_unavailable') {
@@ -154,7 +167,7 @@ function resultOf(response: Response, json: unknown): MeResult {
   const parsed = FailureBody.safeParse(json);
   const failure = parsed.success ? parsed.data : null;
   if (
-    response.status === 409 &&
+    response.status === CONFLICT &&
     failure?.error.code === 'company_people_limit' &&
     failure.error.limit
   ) {
@@ -170,7 +183,7 @@ function resultOf(response: Response, json: unknown): MeResult {
 
 /** Asks the API who is signed in and turns every answer, or none, into one of the shell's states. */
 export async function fetchMe(request: MeRequest): Promise<MeResult> {
-  const { token, renewalPending, baseUrl, fetch: send = fetch } = request;
+  const { token, renewalPending, baseUrl, company, fetch: send = fetch } = request;
   if (token === null) {
     return renewalPending ? { kind: 'unavailable', reason: 'auth' } : { kind: 'signed_out' };
   }
@@ -185,7 +198,7 @@ export async function fetchMe(request: MeRequest): Promise<MeResult> {
   let text: string;
   try {
     response = await send(`${baseUrl}/me`, {
-      headers: { authorization: `Bearer ${token}`, accept: 'application/json' },
+      headers: { ...company, authorization: `Bearer ${token}`, accept: 'application/json' },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -203,5 +216,6 @@ export const loadMe = cache(async (): Promise<MeResult> =>
     token: await getAccessToken(),
     renewalPending: await isRenewalPending(),
     baseUrl: apiBaseUrl(),
+    company: await companyHeaders(),
   }),
 );

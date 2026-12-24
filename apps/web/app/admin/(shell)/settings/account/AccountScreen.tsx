@@ -118,6 +118,8 @@ export interface AccountScreenProps {
   addresses: AccountAddresses;
   /** The person asked for the form before they had to sign in again. */
   openPassword: boolean;
+  /** What stands below the cards. */
+  children?: ReactNode;
 }
 
 /** One card: the password, and the second step. */
@@ -133,6 +135,7 @@ export function AccountScreen(props: AccountScreenProps): JSX.Element {
         <Outcome message={said === null ? null : { tone: 'done', text: said }} />
         <Settings signIn={signIn} turnOnHref={addresses.turnOn} onAsk={ask} />
       </S.Cards>
+      {props.children}
       {open === 'password' ? (
         <PasswordDialog
           {...dialog}

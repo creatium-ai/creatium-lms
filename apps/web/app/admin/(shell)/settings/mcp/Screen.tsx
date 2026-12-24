@@ -7,11 +7,13 @@ import type { ShellEntry } from '../../../_ui/shell-model';
 import { Controls } from './Controls';
 import { Guide } from './Guide';
 
+const FACT = 'Learners connect these to their own learning data.';
+
 type View = { settings: McpSettings } | { problem: ListProblem };
 export function Screen({ entry, view }: { entry: ShellEntry; view: View }) {
   return (
     <SettingsStack>
-      <SettingsPageTop entry={entry} actions={<Guide />} />
+      <SettingsPageTop entry={entry} fact={FACT} actions={<Guide />} />
       {'settings' in view ? (
         <Controls key={JSON.stringify(view.settings)} settings={view.settings} />
       ) : (

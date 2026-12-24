@@ -8,6 +8,9 @@ on:
       - 'deploy/docker/keycloak.Dockerfile'
       - 'deploy/docker/keycloak-start.sh'
       - 'scripts/__tests__/email-code-*'
+      - 'scripts/__tests__/keep-links-test.sh'
+      - 'scripts/sign-in-service-mappers.mjs'
+      - 'scripts/sign-in-services.mjs'
       - '.github/workflows/email-code.yml'
   workflow_call:
   workflow_dispatch:
@@ -23,5 +26,5 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with: { persist-credentials: false }
-      - run: shellcheck scripts/__tests__/email-code-test.sh deploy/keycloak/email-code/build.sh
+      - run: shellcheck scripts/__tests__/email-code-test.sh scripts/__tests__/keep-links-test.sh deploy/keycloak/email-code/build.sh
       - run: bash scripts/__tests__/email-code-test.sh

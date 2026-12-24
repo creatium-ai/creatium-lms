@@ -102,6 +102,7 @@ function Head({ view }: { view: AuditView }): JSX.Element {
     <>
       <SettingsPageTop
         entry={{ key: 'audit', label: C.TITLE }}
+        fact={C.FACT}
         actions={
           <Button variant="secondary" onClick={run} loading={busy} disabled={nothing}>
             {C.EXPORT}

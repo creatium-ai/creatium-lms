@@ -30,11 +30,7 @@ const News = styled('p')(({ theme }) => ({
   '&:focus': { outline: 'none' },
 }));
 
-const Quiet = styled('p')(({ theme }) => ({
-  ...theme.typography.body,
-  margin: 0,
-  color: theme.maker.text.secondary,
-}));
+const FACT = 'Learners only see the apps you connect here. All of them only read.';
 
 const EMPTY = {
   none: {
@@ -63,7 +59,7 @@ interface PageProps extends PartProps {
 
 const Page = ({ entry, children }: PageProps): JSX.Element => (
   <SettingsStack>
-    <SettingsPageTop entry={entry} />
+    <SettingsPageTop entry={entry} fact={FACT} />
     {children}
   </SettingsStack>
 );
@@ -108,14 +104,11 @@ function Sources({ entry, sources }: PartProps & { sources: readonly Source[] })
       {sources.length === 0 ? (
         <Empty entry={entry} why="none" />
       ) : (
-        <>
-          <SourceList
-            sources={sources}
-            onSetUp={(source) => ask({ what: 'set_up', source })}
-            onRemove={(source) => ask({ what: 'remove', source })}
-          />
-          <Quiet>All of them only read.</Quiet>
-        </>
+        <SourceList
+          sources={sources}
+          onSetUp={(source) => ask({ what: 'set_up', source })}
+          onRemove={(source) => ask({ what: 'remove', source })}
+        />
       )}
       <Dialogs {...state} />
     </Page>

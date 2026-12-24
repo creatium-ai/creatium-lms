@@ -9,7 +9,7 @@ import { ProviderSection, type AiProviderView } from './_provider/ProviderSectio
 export function AiScreen({ provider }: { provider: AiProviderView }): JSX.Element {
   return (
     <SettingsStack>
-      <SettingsPageTop entry={{ key: 'ai', label: C.TITLE }} />
+      <SettingsPageTop entry={{ key: 'ai', label: C.TITLE }} fact={C.FACT} />
       <ProviderSection view={provider} />
     </SettingsStack>
   );

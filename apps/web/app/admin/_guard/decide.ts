@@ -16,6 +16,7 @@ export type AdminStateKind =
   | 'email_not_verified'
   | 'deactivated'
   | 'company_closed'
+  | 'company_changed'
   | 'company_people_limit'
   | 'no_admin_access'
   | 'admin_needs_code'
@@ -53,6 +54,7 @@ function refusal(result: Exclude<MeResult, { kind: 'ok' }>): ShellDecision {
     case 'company_people_limit':
       return { kind: 'state', state: { ...result, requestId: null } };
     case 'forbidden':
+    case 'invite_not_accepted':
       return state('no_admin_access');
     case 'unavailable':
       return state(result.reason === 'auth' ? 'auth_unavailable' : 'unreachable');

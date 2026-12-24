@@ -13,6 +13,8 @@ import { useRouter } from 'next/navigation';
 import { useRef, type JSX } from 'react';
 import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
+import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
+import type { AdminIconName } from '../_menu/menu';
 import { AdminIcon } from './AdminIcon';
 import type { ShellPerson } from './shell-model';
 
@@ -30,20 +32,24 @@ export interface AccountMenuProps {
 interface Handlers {
   openAccount: () => void;
   openLearning: () => void;
+  openMyLms: () => void;
   signOut: (() => void) | null;
 }
 
-function accountItems({ openAccount, openLearning, signOut }: Handlers): MenuEntry[] {
-  const icon = (name: 'lock' | 'play' | 'signOut'): JSX.Element => (
-    <AdminIcon name={name} size={18} />
-  );
+const icon = (name: AdminIconName): JSX.Element => <AdminIcon name={name} size={18} />;
+
+function accountItems(person: ShellPerson, go: Handlers): MenuEntry[] {
   const items: MenuEntry[] = [
-    { id: 'account', label: 'Your account', icon: icon('lock'), onSelect: openAccount },
-    { id: 'learning', label: 'My learning', icon: icon('play'), onSelect: openLearning },
+    { id: 'account', label: 'Your account', icon: icon('lock'), onSelect: go.openAccount },
+    { id: 'learning', label: 'My learning', icon: icon('play'), onSelect: go.openLearning },
   ];
-  return signOut
-    ? [...items, { id: 'sign-out', label: 'Sign out', icon: icon('signOut'), onSelect: signOut }]
-    : items;
+  if (person.manyLms) {
+    items.push({ id: 'lms', label: MY_LMS_TITLE, icon: icon('bookOpen'), onSelect: go.openMyLms });
+  }
+  if (go.signOut) {
+    items.push({ id: 'sign-out', label: 'Sign out', icon: icon('signOut'), onSelect: go.signOut });
+  }
+  return items;
 }
 
 /** The signed-in person in the top bar: their name and roles, their account, the way to learning, sign out. */
@@ -52,9 +58,10 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
   const signOutForm = useRef<HTMLFormElement>(null);
   // At the rail's foot the menu opens beside the rail; in the phone bar it drops down.
   const isPhone = useShellLayout() === 'phone';
-  const items = accountItems({
+  const items = accountItems(person, {
     openAccount: () => router.push(ACCOUNT_PATH),
     openLearning: () => router.push(LEARNER_HOME),
+    openMyLms: () => router.push(MY_LMS_PATH),
     signOut: signOutPath === null ? null : () => signOutForm.current?.requestSubmit(),
   });
   return (

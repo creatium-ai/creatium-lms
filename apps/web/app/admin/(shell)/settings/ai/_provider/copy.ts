@@ -9,6 +9,7 @@ import {
 import type { AiField, AiProviderFailure } from './change';
 
 export const TITLE = 'AI provider';
+export const FACT = 'AI features use your own account at one of these providers.';
 export const CARD_TITLE = 'Provider and key';
 export const PICK = 'Provider';
 export const UNREADABLE_LIST = 'The AI provider settings could not be read. Reload to try again.';

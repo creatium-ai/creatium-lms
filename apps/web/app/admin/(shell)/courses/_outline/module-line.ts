@@ -1,13 +1,16 @@
+import type { LinkActivity } from '@open-lms/contracts';
 import type { ShownKind } from '../../../../_api/course-shape';
 import type { CurriculumModule } from './course-modules';
 
 const PACKAGE = ['a package', 'packages'] as const;
 /** One of a kind, and several. A type this page does not know has no word here. */
-const WORDS: Readonly<Partial<Record<ShownKind, readonly [string, string]>>> = {
+const WORDS: Readonly<Partial<Record<ShownKind | LinkActivity, readonly [string, string]>>> = {
   link: ['a web page', 'web pages'],
   video: ['a video', 'videos'],
   coach: ['a coach', 'coaches'],
   roleplay: ['a roleplay', 'roleplays'],
+  assessment: ['an assessment', 'assessments'],
+  simulation: ['a simulation', 'simulations'],
   lti: ['an outside tool', 'outside tools'],
   scorm: PACKAGE,
   cmi5: PACKAGE,
@@ -30,7 +33,7 @@ export function moduleLine({ title, items }: CurriculumModule): string | null {
   if (others.length === 0) {
     return title !== null && sameText(title, first.name) ? null : first.name;
   }
-  const words = items.map(({ kind }) => WORDS[kind]);
+  const words = items.map(({ kind, activity }) => WORDS[activity ?? kind]);
   const kinds = [...new Set(words)].map(
     (word) => word?.[words.filter((one) => one === word).length === 1 ? 0 : 1],
   );

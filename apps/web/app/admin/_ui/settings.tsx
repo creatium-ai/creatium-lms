@@ -4,7 +4,7 @@ import { ChevronLeftIcon, ChevronRightIcon, PageHeader, SegmentedTabs } from '@o
 import { Suspense, use, type JSX, type ReactNode } from 'react';
 import { SETTINGS_TABS, tabsWith, type SettingsTabKey } from '../_menu/settings-tabs';
 import { AdminIcon } from './AdminIcon';
-import { ShellLink } from './parts';
+import { Fact, ShellLink } from './parts';
 import * as S from './settings-styles';
 import { useShellMenu } from './shell-menu';
 import type { ShellEntry } from './shell-model';
@@ -52,12 +52,21 @@ function useWayBack(key: string): JSX.Element | null {
 
 export interface SettingsPageTopProps {
   entry: Pick<ShellEntry, 'key' | 'label'>;
+  /** What the page promises about safety, privacy or cost. Phones show it too. */
+  fact?: string;
   actions?: ReactNode;
 }
 
 /** The top of a page opened from Settings: the way back, its name, and what can be done there. */
-export function SettingsPageTop({ entry, actions }: SettingsPageTopProps): JSX.Element {
-  return <PageHeader breadcrumbs={useWayBack(entry.key)} title={entry.label} actions={actions} />;
+export function SettingsPageTop({ entry, fact, actions }: SettingsPageTopProps): JSX.Element {
+  return (
+    <PageHeader
+      breadcrumbs={useWayBack(entry.key)}
+      title={entry.label}
+      description={fact ? <Fact>{fact}</Fact> : undefined}
+      actions={actions}
+    />
+  );
 }
 
 /** How each page's setting stands, by the page's key. Null when that could not be read. */

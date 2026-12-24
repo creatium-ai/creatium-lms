@@ -16,6 +16,8 @@ export interface ShellPerson {
   email: string;
   /** Role names as shown to people, such as "Admin". */
   roles: readonly string[];
+  /** Set when their account has, or may make, more than this one LMS. */
+  manyLms?: true;
 }
 
 export interface ShellEntry {
