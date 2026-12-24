@@ -55,7 +55,7 @@ export const Row = styled(ShellLink)(({ theme }) => ({
   '&:hover': { background: 'var(--hover)' },
   '&[aria-current]': {
     '--track': 'rgb(255 255 255 / 25%)',
-    '--ring': 'var(--gold-soft)',
+    '--ring': 'var(--gold-on-teal, var(--gold-soft))',
     color: 'var(--on-here, var(--on-teal))',
     fontWeight: 500,
     background: 'var(--here, var(--teal))',

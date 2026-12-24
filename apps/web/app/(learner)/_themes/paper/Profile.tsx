@@ -34,7 +34,7 @@ function Known({ own, email }: { own: OwnName; email: string | null }): JSX.Elem
           ref={button}
           type="button"
           className={`${ui.button} ${styles.edit}`}
-          aria-label={NAME_COPY.change(own.name)}
+          aria-label={NAME_COPY.edit}
           onClick={own.edit}
         >
           Edit

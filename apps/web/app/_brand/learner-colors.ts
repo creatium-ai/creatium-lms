@@ -20,8 +20,10 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
   const { rail, accent, page } = paletteOf(look);
   const { h, s, l } = toHsl(rail);
   const tealMid = toHex({ h, s, l: Math.min(l + 0.06, 0.4) });
-  const gold = readable(readable(look.accentColor, tealMid, SHAPE_ON_TEAL), page, SHAPE_ON_PAPER);
+  const gold = readable(look.accentColor, page, SHAPE_ON_PAPER);
+  const goldOnTeal = readable(look.accentColor, tealMid, SHAPE_ON_TEAL);
   const hue = toHsl(look.accentColor);
+  const cream = toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 });
   return {
     '--teal': rail,
     '--teal-mid': tealMid,
@@ -29,8 +31,12 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--gold': gold,
     '--gold-soft': gold,
     '--on-gold': wordsOn(gold),
-    '--number': accent,
+    '--gold-on-teal': goldOnTeal,
+    '--on-gold-on-teal': wordsOn(goldOnTeal),
+    '--number': readable(accent, cream),
     '--paper': page,
-    '--cream': toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 }),
+    '--cream': cream,
+    '--warm': cream,
+    '--gold-tint': cream,
   };
 }

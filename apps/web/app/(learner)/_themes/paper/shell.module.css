@@ -8,7 +8,11 @@
   --gold: #e2bc6a;
   --gold-soft: #f3d084;
   --on-gold: #10454b;
-  --number: #96702a;
+  /* The same gold where it stands on teal: a brand's accent may need another shade there. */
+  --gold-on-teal: var(--gold-soft);
+  --on-gold-on-teal: var(--on-gold);
+  --gold-tint: rgb(243 210 139 / 50%);
+  --number: #7e5f2c;
   --paper: #fcf5ea;
   --veil: color-mix(in srgb, var(--paper) 90%, transparent);
   --cream: #f8ebd0;
@@ -21,6 +25,7 @@
     rgb(255 249 238 / 58%)
   );
   --glass-solid: #fffaf2;
+  --warm: color-mix(in srgb, var(--gold-soft) 26%, var(--glass-solid));
   --glass-edge: rgb(234 217 186 / 60%);
   --hover: rgb(255 252 245 / 80%);
   --white: #fffbf5;
@@ -219,7 +224,7 @@
 }
 
 .nav a[aria-current] svg {
-  color: var(--gold-soft);
+  color: var(--gold-on-teal);
 }
 
 /* A quick second press must not select the menu's text, nor a tap flash it blue. */

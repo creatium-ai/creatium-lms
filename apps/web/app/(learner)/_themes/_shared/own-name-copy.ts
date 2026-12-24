@@ -3,6 +3,7 @@ import { isTransient, type ClientFailure } from '../../_client/learner-api';
 
 export const NAME_COPY = {
   change: (name: string) => `${name}, change your name`,
+  edit: 'Edit your name',
   label: 'Your name',
   save: 'Save',
   saving: 'Saving',

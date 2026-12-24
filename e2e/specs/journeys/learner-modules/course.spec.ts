@@ -43,6 +43,7 @@ test.describe('a course made of modules', () => {
     await learner.button('Start the video').click();
     await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
     await expect(learner.outline).toContainText('2 of 6 done');
+    await learner.showItems();
     await expect(learner.inOutline('Why price objections happen')).toContainText('Done');
     await expect
       .poll(() => learner.video.evaluate((video: HTMLVideoElement) => video.ended), SAVE_WITHIN)
@@ -104,6 +105,7 @@ test.describe('a course made of modules', () => {
     const learner = new LearnerModulesPage(page);
     await signInAs('modules-learner');
     await learner.open(item(2));
+    await learner.showItems();
     const module = learner.module('Before you go');
     await expect(learner.inOutline('Sales handbook')).toBeHidden();
     await module.focus();
@@ -123,6 +125,7 @@ test.describe('a course made of modules', () => {
     await learner.open(item(2));
     await expectTouchTarget(learner.next, 'Next item');
     await expectTouchTarget(learner.previous, 'Previous');
+    await learner.showItems();
     await expectTouchTarget(learner.module('Practice'), 'a module');
     await expectTouchTarget(learner.inOutline('Welcome'), 'an item');
     await expectTouchTarget(learner.link('Sales onboarding'), 'the way back');

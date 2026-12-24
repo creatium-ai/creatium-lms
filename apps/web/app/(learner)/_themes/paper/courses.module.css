@@ -301,7 +301,7 @@ input.find:not(:placeholder-shown) {
 
   .tabs [aria-pressed='true'],
   .tabs [aria-pressed='true']:hover {
-    background: rgb(243 210 139 / 50%);
+    background: var(--gold-tint);
   }
 
   .find,

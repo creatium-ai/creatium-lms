@@ -381,8 +381,9 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* The time spent, which has no number for most people: not in the loading shape either. */
-  .stats > div:has(.dash),
+  /* The time spent, which has no number for most people: not in the loading shape either.
+     The three figures of a skill always show, also to say that it is not measured yet. */
+  .stats:not([data-three]) > div:has(.dash),
   .stats:has([data-maker-skeleton]) > div:last-child {
     display: none;
   }

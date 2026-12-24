@@ -140,9 +140,11 @@ describe('a look', () => {
       [at('--on-teal'), at('--teal-mid')],
       [at('--on-gold'), at('--gold')],
       [at('--on-gold'), at('--gold-soft')],
+      [at('--on-gold-on-teal'), at('--gold-on-teal')],
       [at('--teal'), paper],
       [at('--teal'), at('--cream')],
       [at('--number'), paper],
+      [at('--number'), at('--cream')],
       [LEARNER_INK, paper],
       [LEARNER_SOFT_INK, paper],
       // Also over a picture of the organization's own, black or white, under its layer of paper.
@@ -154,7 +156,7 @@ describe('a look', () => {
       expect(contrastRatio(words, ground), `${words} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
     // Shapes without words: a button on a teal card, and a progress bar on paper.
-    expect(contrastRatio(at('--gold'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
+    expect(contrastRatio(at('--gold-on-teal'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
     expect(contrastRatio(at('--gold'), paper)).toBeGreaterThanOrEqual(1.5);
   });
 
@@ -162,5 +164,9 @@ describe('a look', () => {
     const style = learnerStyle(own(['#10445A', '#E9A13B']));
     expect(style['--teal']).toBe('#10445A');
     expect(style['--gold']).toBe('#E9A13B');
+    // Too dark to be seen on teal, so only there it gets another shade.
+    const dark = learnerStyle(own([STANDARD_LOOK.mainColor, '#C2410C']));
+    expect(dark['--gold']).toBe('#C2410C');
+    expect(dark['--gold-on-teal']).not.toBe('#C2410C');
   });
 });

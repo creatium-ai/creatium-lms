@@ -47,7 +47,7 @@ test.describe('the learner frame', () => {
     await expect(item('Home')).not.toHaveAttribute('aria-current');
     await expect(learner.main).toBeFocused();
 
-    await learner.link('Continue Fire safety basics').click();
+    await learner.courseLink('Fire safety basics').click();
     await expect(learner.heading('Fire safety basics')).toBeVisible();
     await expect(item('Courses')).toHaveAttribute('aria-current', 'true');
     await expect(learner.main).toBeFocused();

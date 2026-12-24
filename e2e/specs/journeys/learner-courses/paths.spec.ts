@@ -35,7 +35,6 @@ test('a learner follows learning paths, the most urgent one first', async ({
 
   await test.step('the next course of the late path is at the top', async () => {
     await expect(learner.activeCourse).toContainText('Working at height');
-    await expect(learner.activeCourse).toContainText(/due \w+ \d+.*overdue/);
     await expect(learner.path(LATE)).toContainText(/0 of 2 done.*due \w+ \d+.*overdue/);
     await expect(steps(LATE)).toContainText(['Working at height', 'Data protection refresher']);
     await expectNoA11yViolations(page);

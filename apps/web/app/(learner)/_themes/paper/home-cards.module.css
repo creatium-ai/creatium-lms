@@ -8,15 +8,15 @@
   color: var(--teal);
   background: linear-gradient(
     140deg,
-    color-mix(in srgb, var(--gold-soft) 26%, var(--glass-solid)),
-    color-mix(in srgb, var(--gold-soft) 6%, var(--glass-solid))
+    var(--warm),
+    color-mix(in srgb, var(--warm) 24%, var(--glass-solid))
   );
   border: 1px solid color-mix(in srgb, var(--gold) 34%, transparent);
   border-radius: var(--corner);
 }
 
 .card:hover {
-  background: color-mix(in srgb, var(--gold-soft) 30%, var(--glass-solid));
+  background: var(--warm);
 }
 
 .card h3 {
@@ -90,6 +90,10 @@
   color: var(--on-teal);
   background: var(--teal-glow);
   border-color: rgb(255 255 255 / 30%);
+
+  --gold: var(--gold-on-teal);
+  --gold-soft: var(--gold-on-teal);
+  --on-gold: var(--on-gold-on-teal);
 }
 
 .card[data-current] .low p {

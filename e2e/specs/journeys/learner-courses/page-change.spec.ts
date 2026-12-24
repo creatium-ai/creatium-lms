@@ -18,6 +18,17 @@ const SHAPES_OF_A_CARD = 3;
 /** Slow enough that every page is seen while it loads. */
 const SLOW = { action: 'slow-answers', count: 300 } as const;
 
+/** Settings opens from the account menu, every other page from the menu. */
+async function press(page: Page, name: string): Promise<void> {
+  if (name === 'Settings') {
+    const header = page.getByRole('banner');
+    await header.locator('summary').click();
+    await header.getByRole('link', { name, exact: true }).click();
+    return;
+  }
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+}
+
 /** Goes to another page by the menu; returns how many shapes the page had while it loaded. */
 async function shapesOnTheWayTo(page: Page, name: string): Promise<number> {
   const { main } = new LearnerPage(page);
@@ -31,7 +42,7 @@ async function shapesOnTheWayTo(page: Page, name: string): Promise<number> {
     }).observe(root, { childList: true, subtree: true });
     return shapes;
   });
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name }).click();
+  await press(page, name);
   await expect.poll(() => seen.evaluate((shapes) => Math.max(0, ...shapes))).toBeGreaterThan(0);
   await expect(loading).toHaveCount(0);
   return seen.evaluate((shapes) => Math.max(...shapes));

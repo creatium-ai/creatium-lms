@@ -34,7 +34,7 @@ function open(name = 'Li Wei', canChangeName = true) {
   );
   return within(screen.getByRole('region', { name: 'Your profile' }));
 }
-const EDIT = { name: 'Li Wei, change your name' };
+const EDIT = { name: 'Edit your name' };
 
 beforeEach(() => {
   resetNavigation('/settings');
