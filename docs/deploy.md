@@ -175,7 +175,7 @@ Learner records are stored in the Render account that deploys it. For production
 infrastructure you control. On an existing install, redeploy `auth` from the updated
 Dockerfile to get the fix for CVE-2026-127227.
 
-1. [Open the Render deployment](https://render.com/deploy?repo=https://github.com/ProfJim-Inc/open-lms)
+1. [Open the Render deployment](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms)
    with access to the repository.
 2. Enter the first admin's real email address. It is the only thing Render asks for, as
    `BOOTSTRAP_ADMIN_EMAIL`. An invalid address stops the API before `auth` can start.
@@ -1017,7 +1017,7 @@ one click away. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
-   `KEYCLOAK_IMAGE=ghcr.io/profjim-inc/open-lms-keycloak:main`, because this needs a small add-on that
+   `KEYCLOAK_IMAGE=ghcr.io/creatium-ai/open-lms-keycloak:main`, because this needs a small add-on that
    Keycloak's own image does not have. Render and Railway use our image already.
 3. Restart Keycloak. The sign-in page then says **Send code** within a minute.
 
