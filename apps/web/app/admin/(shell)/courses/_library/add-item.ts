@@ -1,5 +1,5 @@
 import 'server-only';
-import { LibraryKind } from '@open-lms/contracts';
+import { LibraryKind, LinkActivity, LinkOpening } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { addLibraryItem } from '../../../../_api/library';
@@ -20,6 +20,9 @@ const Values = z.strictObject({
   seconds: Text,
   title: Text,
   description: Text,
+  activity: LinkActivity.or(z.literal('page')),
+  openIn: LinkOpening,
+  mayRecord: z.boolean(),
 });
 
 /** Adds an item to the library from the form. */

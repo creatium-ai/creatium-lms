@@ -1,6 +1,6 @@
 {
-  "id": "9c38266f-4e65-4bfb-bd37-8aafb4191222",
-  "prevId": "3de29e33-38f2-4ea1-9d2f-b03992ecb7c5",
+  "id": "5c092e30-50f0-4bfc-ac84-f7f524a8870e",
+  "prevId": "011e2a8a-b4c4-46ed-a5bd-d59e31cd0a4f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2782,6 +2782,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_in": {
+          "name": "open_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "thumbnail_url": {
           "name": "thumbnail_url",
           "type": "text",
@@ -2932,6 +2952,18 @@
           "name": "library_items_launch_target_fits_kind",
           "value": "(\"library_items\".\"launch_target_id\" is not null) = (\"library_items\".\"kind\" in ('coach', 'roleplay'))"
         },
+        "library_items_activity_fits_kind": {
+          "name": "library_items_activity_fits_kind",
+          "value": "\"library_items\".\"activity\" is null or (\"library_items\".\"kind\" = 'link'\n      and \"library_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+        },
+        "library_items_open_in_fits_kind": {
+          "name": "library_items_open_in_fits_kind",
+          "value": "\"library_items\".\"open_in\" = 'tab' or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"kind\" = 'link')"
+        },
+        "library_items_may_record_fits_activity": {
+          "name": "library_items_may_record_fits_activity",
+          "value": "not \"library_items\".\"may_record\" or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"activity\" is not null\n      and \"library_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
+        },
         "library_items_launch_target_plain": {
           "name": "library_items_launch_target_plain",
           "value": "\"library_items\".\"launch_target_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
@@ -3021,6 +3053,26 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_in": {
+          "name": "open_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "library_item_id": {
           "name": "library_item_id",
@@ -3208,6 +3260,18 @@
         "course_items_launch_target_fits_kind": {
           "name": "course_items_launch_target_fits_kind",
           "value": "(\"course_items\".\"launch_target_id\" is not null) = (\"course_items\".\"kind\" in ('coach', 'roleplay'))"
+        },
+        "course_items_activity_fits_kind": {
+          "name": "course_items_activity_fits_kind",
+          "value": "\"course_items\".\"activity\" is null or (\"course_items\".\"kind\" = 'link'\n      and \"course_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+        },
+        "course_items_open_in_fits_kind": {
+          "name": "course_items_open_in_fits_kind",
+          "value": "\"course_items\".\"open_in\" = 'tab' or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"kind\" = 'link')"
+        },
+        "course_items_may_record_fits_activity": {
+          "name": "course_items_may_record_fits_activity",
+          "value": "not \"course_items\".\"may_record\" or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"activity\" is not null\n      and \"course_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
         },
         "course_items_launch_target_plain": {
           "name": "course_items_launch_target_plain",

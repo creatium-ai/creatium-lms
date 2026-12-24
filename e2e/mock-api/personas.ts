@@ -224,6 +224,15 @@ export const PEOPLE = {
     roles: [],
     permissions: [],
   },
+  // Enrolled in one course of lessons on another site.
+  'linked-learner': {
+    id: '6a7b8c9d-0e1f-4a2b-93c4-5e6f7a8b9c0d',
+    organisationId: ORGANISATION,
+    email: 'noor.haddad@example.org',
+    displayName: 'Noor Haddad',
+    roles: [],
+    permissions: [],
+  },
   // On one path of courses made of modules.
   'modules-path-learner': {
     id: '7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e',

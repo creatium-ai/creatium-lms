@@ -21,7 +21,7 @@ function Tile({ item }: { item: LibraryCard }): JSX.Element {
       image={useCoursePicture(item)}
       title={item.title}
       meta={item.description ?? undefined}
-      note={item.courseId ? C.uploaded : kindAndUse(item.kind, item.usedInCourses)}
+      note={item.courseId ? C.uploaded : kindAndUse(item, item.usedInCourses)}
       {...(item.courseId ? uploaded(item.courseId) : {})}
     />
   );

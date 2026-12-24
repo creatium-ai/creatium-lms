@@ -353,9 +353,16 @@
       "breakpoints": true
     },
     {
+      "idx": 50,
+      "version": "7",
+      "when": 1798120623887,
+      "tag": "0050_embedded_lessons",
+      "breakpoints": true
+    },
+    {
       "idx": 54,
       "version": "7",
-      "when": 1798135414620,
+      "when": 1798137811362,
       "tag": "0054_signed_launches",
       "breakpoints": true
     }

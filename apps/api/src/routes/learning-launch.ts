@@ -1,4 +1,10 @@
-import { CourseParams, ItemLaunchResponse, ItemParams, LaunchResponse } from '@open-lms/contracts';
+import {
+  CourseParams,
+  ItemLaunchQuery,
+  ItemLaunchResponse,
+  ItemParams,
+  LaunchResponse,
+} from '@open-lms/contracts';
 import {
   type Alongside,
   type CourseKindName,
@@ -110,10 +116,11 @@ export function registerLaunch(api: Api, db: () => Database, players: Players): 
     path: '/me/courses/:courseId/items/:itemId/launch',
     access: 'signed-in',
     params: ItemParams,
+    query: ItemLaunchQuery,
     response: ItemLaunchResponse,
-    handler: ({ principal, params }) => {
+    handler: ({ principal, params, query }) => {
       const { organisationId, id: userId } = principal;
-      const request = { organisationId, userId, ...params, kinds: PLAYED_KINDS };
+      const request = { organisationId, userId, ...params, ...query, kinds: PLAYED_KINDS };
       return launched(servers, request, (alongside) => launchItem(db(), request, alongside));
     },
   });

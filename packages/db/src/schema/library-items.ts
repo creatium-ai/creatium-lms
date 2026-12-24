@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
-import { contentChecks } from './content-checks.js';
+import { contentChecks, linkShownColumns } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES } from './courses.js';
 import { organisations } from './organisations.js';
@@ -28,6 +28,7 @@ export const libraryItems = pgTable(
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
     completionPercent: integer('completion_percent'),
     launchTargetId: text('launch_target_id'),
+    ...linkShownColumns(),
     /** A picture on another site, as for a course. The LMS never requests it itself. */
     thumbnailUrl: text('thumbnail_url'),
     addedBy: uuid('added_by').references(() => users.id, { onDelete: 'set null' }),
