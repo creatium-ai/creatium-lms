@@ -1,3 +1,10 @@
+import { readdirSync } from 'node:fs';
+
+const siteFiles = (folder) =>
+  readdirSync(new URL(`./public/assets/site/${folder}/`, import.meta.url)).map(
+    (file) => `/assets/site/${folder}/${file}`,
+  );
+
 /** @type {import('next').NextConfig} */
 export default {
   output: 'standalone',
@@ -45,9 +52,10 @@ export default {
         { key: 'Permissions-Policy', value: 'unload=*' },
       ],
     },
-    {
-      source: '/assets/site/:folder(img|fonts)/:path*',
+    // File by file: a rule for the whole folder would also keep the 404 of a missing file for a week.
+    ...['img', 'fonts'].flatMap(siteFiles).map((source) => ({
+      source,
       headers: [{ key: 'Cache-Control', value: 'public, max-age=604800' }],
-    },
+    })),
   ],
 };

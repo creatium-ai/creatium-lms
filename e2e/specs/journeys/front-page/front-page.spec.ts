@@ -86,7 +86,9 @@ test('a missing file of the page is a 404, and other addresses there are pages',
 }) => {
   const file = await request.get('/assets/site/img/missing.svg');
   expect(file.status()).toBe(404);
-  expect(file.headers()['cache-control'] ?? '').not.toContain('max-age=6');
+  expect(file.headers()['cache-control']).toBe('no-store');
+  const picture = await request.get('/assets/site/img/dusk.webp');
+  expect(picture.headers()['cache-control']).toBe('public, max-age=604800');
   const page = await request.get('/assets/unknown');
   expect(page.headers()['x-robots-tag']).toBe('noindex');
 });
