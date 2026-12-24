@@ -12,7 +12,7 @@ const REGIONS = 40;
 
 test.skip(noMockApi, 'signing in needs the mock API');
 
-test('an IT admin opens the tree piece by piece, and one unit in it', async ({
+test('an IT admin opens the tree piece by piece, and one team in it', async ({
   page,
   request,
   signInAs,
@@ -32,7 +32,7 @@ test('an IT admin opens the tree piece by piece, and one unit in it', async ({
   await test.step('a long group comes a page at a time', async () => {
     await org.toggle('Operations').click();
     await expect(org.rows).toHaveCount(TOP + FIRST_PAGE + 1);
-    await org.otherRow('Show more units').click();
+    await org.otherRow('Show more teams').click();
     await expect(org.rows).toHaveCount(TOP + REGIONS);
     await expect(org.row('Region 26')).toBeFocused();
   });
@@ -52,13 +52,15 @@ test('an IT admin opens the tree piece by piece, and one unit in it', async ({
     await expect(page).toHaveURL(new RegExp(`unit=${UNITS.engineering}$`));
     await expect(org.card('Engineering')).toBeVisible();
     await expect(org.people).toHaveCount(3);
+    await expect(org.managersLine).toContainText('Tomas Varga');
+    await org.managersLine.click();
     await expect(org.managers).toHaveText([/Tomas Varga/]);
     await expectNoA11yViolations(page);
     await expectNoHorizontalOverflow(page);
   });
 
   await test.step('the people of the units below are listed when asked', async () => {
-    await org.main.getByRole('switch', { name: 'Include units below' }).click();
+    await org.main.getByRole('switch', { name: 'Include teams inside' }).click();
     await expect(org.people).toHaveCount(22);
   });
 

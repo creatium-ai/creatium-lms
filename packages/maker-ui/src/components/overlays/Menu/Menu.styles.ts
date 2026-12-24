@@ -48,7 +48,8 @@ export const MenuList = styled('div')(({ theme }) => ({
   '&:focus-visible': { boxShadow: theme.maker.ring.focused },
 }));
 
-// v14 `.menu button`: 40px rows, 8px corners, gold hover wash, inset teal focus ring.
+// v14 `.menu button`: 40px rows (44px for a thumb), 8px corners, gold hover wash, inset teal
+// focus ring.
 export const MenuRow = styled('button')(({ theme }) => {
   const { controlHeight, space, corner, text, input, border, status, focusRing } = theme.maker;
   return {
@@ -60,6 +61,7 @@ export const MenuRow = styled('button')(({ theme }) => {
     gap: space.sm,
     width: '100%',
     height: controlHeight.md,
+    '@media (pointer: coarse)': { minHeight: 44 },
     padding: `0 ${space.sm}px`,
     borderRadius: corner.default,
     textAlign: 'left',
@@ -80,6 +82,7 @@ export const MenuRow = styled('button')(({ theme }) => {
     '&[data-hint="true"]': {
       height: 'auto',
       minHeight: controlHeight.md,
+      '@media (pointer: coarse)': { minHeight: 44 },
       padding: `${space.xs}px ${space.sm}px`,
     },
   };

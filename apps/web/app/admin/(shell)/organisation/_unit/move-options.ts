@@ -9,7 +9,7 @@ export type Place = OrgUnit | typeof TO_TOP | null;
 
 const HERE = 'It is here now';
 const SHORT: Partial<Record<UnitReason, string>> = {
-  inside_itself: 'A unit cannot go under itself or inside itself',
+  inside_itself: 'A team cannot go under itself or inside itself',
   division_under_team: 'A division cannot go under a team',
 };
 
@@ -29,7 +29,7 @@ export function moveOptions(unit: OrgUnit, found: readonly OrgUnit[], place: Pla
   return [
     {
       value: TO_TOP,
-      label: 'The top of the tree',
+      label: 'At the top, in no other team',
       disabled: atTop,
       description: atTop ? HERE : undefined,
     },
