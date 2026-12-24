@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
 import type { CompleteSetup, Setup } from '@open-lms/contracts';
 import { failure } from './answers.ts';
+import { madeLms } from './my-lms.ts';
 import { permissionsNow, readJson, send, tokenOf } from './people.ts';
 
 const unfinished: Setup = {
@@ -14,8 +15,11 @@ const unfinished: Setup = {
 // An organisation from before setup existed: finished, with no saved choices.
 const finished: Setup = { ...unfinished, completedAt: '2026-12-01T09:00:00.000Z' };
 const setups = new Map<string, Setup>();
-const setupFor = (token: string): Setup =>
-  setups.get(token) ?? (token.startsWith('new-admin') ? unfinished : finished);
+const setupFor = (token: string): Setup => {
+  const { name, slug } = madeLms(token) ?? unfinished;
+  const fresh = { ...unfinished, name, slug };
+  return setups.get(token) ?? (token.startsWith('new-admin') ? fresh : finished);
+};
 
 export async function answerSetup(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const token = tokenOf(req);

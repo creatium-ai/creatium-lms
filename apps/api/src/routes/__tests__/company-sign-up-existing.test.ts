@@ -237,6 +237,7 @@ describe('the right code from an account that is in no LMS', () => {
   it.each([
     ['is linked to a company or Google', { links: [{ identityProvider: 'company' }] }],
     ['comes from a directory', { federationLink: 'ldap-1' }],
+    ['has an address that is not confirmed', { emailVerified: false }],
     ['is disabled', { enabled: false }],
     ['is disabled and signs in by code', { enabled: false, credentials: [], roles: [MARK] }],
   ])('makes nothing when the account %s', async (_why, facts) => {

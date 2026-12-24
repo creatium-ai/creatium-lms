@@ -14,7 +14,7 @@ it.each([
   [failure('conflict', ['companies']), 'account_limit'],
   [failure('conflict'), 'failed'],
   [failure('validation_failed', ['body.name']), 'name'],
-  [failure('validation_failed', ['body.logo.data']), 'logo'],
+  [failure('validation_failed', ['body.look']), 'failed'],
   [failure('company_changed'), 'company_changed'],
   // It may be there all the same, so nobody is told to try again at once.
   [failure('unreachable'), 'unknown'],

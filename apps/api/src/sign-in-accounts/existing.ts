@@ -21,7 +21,8 @@ export async function passForExisting(
 ): Promise<{ signInId: string; signInPass?: string } | undefined> {
   const { adminRole } = settings;
   const found = await findAccount(call, email);
-  if (!found || found.disabled) {
+  // An address that is not confirmed yet is confirmed on the sign-in page, with a code, first.
+  if (!found || found.disabled || !found.confirmed) {
     return undefined;
   }
   const account = await ownAccounts(call, adminRole).look(found.id);
