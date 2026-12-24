@@ -83,7 +83,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
         </TitleRow>
         <Completed course={course} />
         {course.course.description ? <Description>{course.course.description}</Description> : null}
-        <Outcomes objectives={course.course.objectives} />
+        <Outcomes objectives={source.course.objectives} />
       </Column>
     </Split>
   );
