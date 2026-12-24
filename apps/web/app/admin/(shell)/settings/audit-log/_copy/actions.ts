@@ -3,6 +3,8 @@ import { AuditAction } from '@open-lms/contracts';
 /** What was done, as the log says it. An action added to the contract fails type-check here. */
 const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'mcp.settings_updated': 'Changed MCP settings',
+  'mail_settings.saved': 'Changed the mail server',
+  'mail_settings.removed': 'Removed the mail server',
   'ai_provider.saved': 'Changed an AI provider',
   'ai_provider.removed': 'Removed the key of an AI provider',
   'ai_provider.chosen': 'Chose the AI provider to use',
@@ -136,6 +138,7 @@ export const ACTION_GROUPS = {
   connectors: startingWith('connector.', 'connector_app.'),
   tools: startingWith('lti_'),
   organisation: startingWith('organisation.'),
+  email: startingWith('mail_settings.'),
   mcp: startingWith('mcp.'),
   ai: startingWith('context_policy.', 'ai_provider.'),
 } as const;
@@ -153,6 +156,7 @@ export const GROUP_KEYS = [
   'connectors',
   'tools',
   'organisation',
+  'email',
   'mcp',
   'ai',
 ] as const satisfies ActionGroup[];
@@ -170,6 +174,7 @@ export const GROUP_LABELS: Readonly<Record<ActionGroup, string>> = {
   connectors: 'Connectors',
   tools: 'Outside tools',
   organisation: 'Organisation',
+  email: 'Email',
   mcp: 'MCP',
   ai: 'AI and data',
 };

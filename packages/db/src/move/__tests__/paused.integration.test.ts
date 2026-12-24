@@ -8,7 +8,6 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
-import { type WhichOrganisation } from '../../sign-in.js';
 import { makeMoveCode } from '../leave.js';
 import { connectMove, pauseForMove } from '../new-server.js';
 import { findPersonOfPausedCompany } from '../paused.js';
@@ -40,7 +39,7 @@ afterAll(() => t.close());
 
 describe('a sign-in that may open one company only when the account has no other', () => {
   const alone = () => {
-    const which = { in: oak, alone: true } as WhichOrganisation;
+    const which = { in: oak, alone: true } as const;
     return findPersonOfPausedCompany(t.db, SUBJECT, [], which);
   };
 

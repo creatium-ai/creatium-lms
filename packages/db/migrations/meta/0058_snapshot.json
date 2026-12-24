@@ -1,6 +1,6 @@
 {
-  "id": "e0c145b0-2631-4d69-b6c8-462178f80c98",
-  "prevId": "2a268411-ac1e-458f-907c-5998355acf77",
+  "id": "213ebda3-c02b-4cc2-acf4-51888eeb4a4c",
+  "prevId": "5738efc5-3937-481b-a66e-c862a905d05c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -222,6 +222,185 @@
           "tableTo": "organisations",
           "columnsFrom": [
             "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.mail_settings": {
+      "name": "mail_settings",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "host": {
+          "name": "host",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "port": {
+          "name": "port",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "secure": {
+          "name": "secure",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed_password": {
+          "name": "sealed_password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sealed_with": {
+          "name": "sealed_with",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_name": {
+          "name": "from_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_address": {
+          "name": "from_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "mail_settings_updated_by_users_id_fk": {
+          "name": "mail_settings_updated_by_users_id_fk",
+          "tableFrom": "mail_settings",
+          "tableTo": "users",
+          "columnsFrom": [
+            "updated_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "mail_settings_singleton": {
+          "name": "mail_settings_singleton",
+          "value": "\"mail_settings\".\"id\" = 1"
+        },
+        "mail_settings_port": {
+          "name": "mail_settings_port",
+          "value": "\"mail_settings\".\"port\" between 1 and 65535"
+        },
+        "mail_settings_login": {
+          "name": "mail_settings_login",
+          "value": "(\"mail_settings\".\"username\" = '') = (\"mail_settings\".\"sealed_password\" is null)\n        and (\"mail_settings\".\"sealed_password\" is null) = (\"mail_settings\".\"sealed_with\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.mail_test_attempts": {
+      "name": "mail_test_attempts",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempted_at": {
+          "name": "attempted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "clock_timestamp()"
+        }
+      },
+      "indexes": {
+        "mail_test_attempts_user": {
+          "name": "mail_test_attempts_user",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "mail_test_attempts_expiry": {
+          "name": "mail_test_attempts_expiry",
+          "columns": [
+            {
+              "expression": "attempted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "mail_test_attempts_user_id_users_id_fk": {
+          "name": "mail_test_attempts_user_id_users_id_fk",
+          "tableFrom": "mail_test_attempts",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
           ],
           "columnsTo": [
             "id"
@@ -917,169 +1096,6 @@
         "company_sign_ups_created_together": {
           "name": "company_sign_ups_created_together",
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.company_arrivals": {
-      "name": "company_arrivals",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "admin_id": {
-          "name": "admin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company": {
-          "name": "company",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_key": {
-          "name": "sealed_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step": {
-          "name": "step",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'connected'"
-        },
-        "arriving_id": {
-          "name": "arriving_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "place": {
-          "name": "place",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counts": {
-          "name": "counts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "files": {
-          "name": "files",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "copied_rows": {
-          "name": "copied_rows",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "copied_files": {
-          "name": "copied_files",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "trouble": {
-          "name": "trouble",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "worker": {
-          "name": "worker",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "worker_until": {
-          "name": "worker_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "company_arrivals_organisation_id_organisations_id_fk": {
-          "name": "company_arrivals_organisation_id_organisations_id_fk",
-          "tableFrom": "company_arrivals",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "company_arrivals_admin_organisation_fk": {
-          "name": "company_arrivals_admin_organisation_fk",
-          "tableFrom": "company_arrivals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "admin_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "company_arrivals_known_step": {
-          "name": "company_arrivals_known_step",
-          "value": "\"company_arrivals\".\"step\" in ('connected', 'copying', 'finishing', 'opening')"
-        },
-        "company_arrivals_worker_for_a_while": {
-          "name": "company_arrivals_worker_for_a_while",
-          "value": "(\"company_arrivals\".\"worker\" is null) = (\"company_arrivals\".\"worker_until\" is null)"
         }
       },
       "isRLSEnabled": false

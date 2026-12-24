@@ -3,10 +3,12 @@ import { permissionsOf, ROLES, type Permission } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchMailStatus } from '../../../../../_api/invites';
 import { fetchUnits } from '../../../../../_api/org-units';
+import { mayOpenEmail } from '../../../../_guard/mail';
 import { loadInviteSetup } from '../setup';
 
 vi.mock('server-only', () => ({}));
 vi.mock('../../../../../_api/invites', () => ({ fetchMailStatus: vi.fn() }));
+vi.mock('../../../../_guard/mail', () => ({ mayOpenEmail: vi.fn() }));
 vi.mock('../../../../../_api/org-units', () => ({ fetchUnits: vi.fn() }));
 
 const mail = vi.mocked(fetchMailStatus);
@@ -57,6 +59,19 @@ describe('the teams', () => {
   it('says it does not know when they could not be read, so nothing false is shown', async () => {
     units.mockResolvedValue(FAILED);
     expect((await loadInviteSetup(viewer('people.manage'))).teams).toBe('unknown');
+  });
+});
+
+describe('where to set up mail', () => {
+  it('is the Email page, for an admin this install lets change it', async () => {
+    vi.mocked(mayOpenEmail).mockResolvedValue(true);
+    const setup = await loadInviteSetup(viewer('people.manage', 'platform.manage'));
+    expect(setup.mailPath).toBe('/admin/settings/email');
+  });
+
+  it('is left out for everyone else', async () => {
+    vi.mocked(mayOpenEmail).mockResolvedValue(false);
+    expect(await loadInviteSetup(viewer('people.manage'))).not.toHaveProperty('mailPath');
   });
 });
 

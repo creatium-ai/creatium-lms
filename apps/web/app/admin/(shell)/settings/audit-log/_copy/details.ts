@@ -127,6 +127,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   previousOrgUnitId: (unit, units) => `Covered before: ${unitText(unit, units)}`,
   previousGroupPath: ([path]) => `Group before: ${path}`,
   status: ([status]) => (status === 'invited' ? 'Has not signed in yet' : 'Can sign in again'),
+  host: ([host]) => `Mail server: ${host}`,
+  sender: ([sender]) => `Sender: ${sender}`,
   provider: ([provider = '']) => providerDetail(provider),
   allowedFields: (fields) => `May read: ${learnerFields(fields)}`,
   previousAllowedFields: (fields) => `Could read before: ${learnerFields(fields)}`,

@@ -1,0 +1,89 @@
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COURSE_ID } from '../../../../../test/learning';
+import { resetNavigation } from '../../../../../test/next-navigation';
+import { changed, coached, done, itemAnswer, ITEMS, outline } from '../../../../../test/outline';
+import { renderInTheme } from '../../../../../test/render';
+import { launchItem } from '../../../_client/learner-api';
+import { ItemView } from '../../../_course/ItemView';
+import { LessonsIn } from '../../../_course/look';
+import { Lesson } from '../Lesson';
+
+vi.mock('next/navigation', async () => {
+  const { navigation, navigationMock } = await import('../../../../../test/next-navigation');
+  return { ...navigationMock, useRouter: () => navigation };
+});
+vi.mock('../../../_client/learner-api', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../../_client/learner-api')),
+  launchItem: vi.fn(),
+  sendProgress: vi.fn(),
+}));
+
+const COURSE = `/courses/${COURSE_ID}`;
+const PATHS = { signInPath: null, signOutPath: null };
+const show = (itemId: string, source = outline()) =>
+  act(async () =>
+    renderInTheme(
+      <LessonsIn frame={Lesson}>
+        <ItemView outline={source} itemId={itemId} paths={PATHS} />
+      </LessonsIn>,
+    ),
+  );
+const pressed = (hasBeenActive: boolean) =>
+  Object.defineProperty(navigator, 'userActivation', {
+    configurable: true,
+    value: { hasBeenActive },
+  });
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => new EventTarget());
+  vi.stubGlobal('BroadcastChannel', undefined);
+  HTMLMediaElement.prototype.pause = vi.fn();
+  HTMLMediaElement.prototype.load = vi.fn();
+  resetNavigation(COURSE);
+  vi.mocked(launchItem).mockReset().mockResolvedValue({ ok: true, data: itemAnswer() });
+});
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(navigator, 'userActivation');
+  vi.unstubAllGlobals();
+});
+
+describe('a lesson in the Room', () => {
+  it('is the player and a way back, without the list of the course', async () => {
+    await show(ITEMS.objections);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Price objections');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    const back = screen.getByRole('link', { name: 'Close and go back to Sales onboarding' });
+    expect(back.getAttribute('href')).toBe(COURSE);
+    expect(screen.getByText('Watch 90% to complete')).toBeTruthy();
+  });
+
+  it('plays its video at once for a learner who opened it', async () => {
+    pressed(true);
+    await show(ITEMS.objections);
+    expect(launchItem).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('video')).not.toBeNull();
+  });
+
+  it('waits for a press where the page was loaded anew', async () => {
+    pressed(false);
+    await show(ITEMS.objections);
+    expect(launchItem).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Play video' })));
+    expect(document.querySelector('video')).not.toBeNull();
+  });
+
+  it('says when it was completed', async () => {
+    await show(ITEMS.welcome, changed(outline(), done));
+    // The player has a status line of its own, empty here.
+    const said = screen.getAllByRole('status').map((line) => line.textContent);
+    expect(said).toContainEqual(expect.stringMatching(/^Completed on /));
+  });
+
+  it('is left by an arrow where the learner talks', async () => {
+    const coach = changed(outline(), (item) => (item.id === ITEMS.game ? coached(item) : item));
+    await show(ITEMS.game, coach);
+    expect(screen.getByRole('link', { name: 'Back to Sales onboarding' })).toBeTruthy();
+  });
+});
