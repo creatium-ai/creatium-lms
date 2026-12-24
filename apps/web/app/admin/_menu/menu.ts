@@ -1,6 +1,7 @@
 import type { Permission } from '@open-lms/contracts';
 import type { MakerIconName } from '@open-lms/maker-ui';
 import { MODULE_ENTRIES } from './extensions';
+import { SETTINGS_ENTRIES } from './settings-entries';
 
 /** A design-system glyph, or one of the few the admin area draws itself (see `_ui/AdminIcon`). */
 export type AdminOwnIconName = 'orgTree' | 'cog' | 'bars' | 'bookOpen' | 'books' | 'shieldCheck';
@@ -49,11 +50,10 @@ export const ADMIN_SECTIONS: Readonly<Record<AdminSectionKey, AdminSection>> = {
     label: 'Settings',
     path: '/admin/settings',
     icon: 'cog',
-    summary: 'Connectors, sign-in, AI and the audit log.',
+    summary: 'Your account, your company, sign-in, AI and the audit log.',
   },
 };
 
-const PLATFORM = 'platform.manage';
 const CORE_ENTRIES: readonly AdminMenuEntry[] = [
   {
     key: 'overview',
@@ -122,79 +122,7 @@ const CORE_ENTRIES: readonly AdminMenuEntry[] = [
     permission: 'org.manage',
     summary: 'How the learning site looks to your people.',
   },
-  {
-    key: 'connectors',
-    label: 'Connectors',
-    path: '/admin/settings/connectors',
-    icon: 'sliders',
-    permission: 'context.manage',
-    section: 'settings',
-    summary: 'The tools this LMS reads from, and what it may share with them.',
-  },
-  {
-    key: 'mcp',
-    label: 'MCP',
-    path: '/admin/settings/mcp',
-    icon: 'sliders',
-    permission: PLATFORM,
-    section: 'settings',
-    summary: 'Manage how learners connect external tools to their learning data.',
-  },
-  {
-    key: 'outside-tools',
-    label: 'Outside tools',
-    path: '/admin/settings/outside-tools',
-    icon: 'expand',
-    permission: PLATFORM,
-    section: 'settings',
-    summary: 'Learning tools outside this LMS that a course can open, and what each may know.',
-  },
-  {
-    key: 'sign-in',
-    label: 'Sign-in',
-    path: '/admin/settings/sign-in',
-    icon: 'key',
-    // The sync tokens on it still need `platform.manage` (settings/sign-in/_state/load.ts).
-    permission: 'roles.manage',
-    section: 'settings',
-    summary: 'How people sign in: with your company account or a password.',
-  },
-  {
-    key: 'email',
-    label: 'Email',
-    path: '/admin/settings/email',
-    icon: 'inbox',
-    permission: PLATFORM,
-    section: 'settings',
-    summary: 'The account that sends invites and other email.',
-  },
-  {
-    key: 'ai',
-    label: 'AI provider',
-    path: '/admin/settings/ai',
-    icon: 'chat',
-    permission: PLATFORM,
-    section: 'settings',
-    summary: 'Whose AI your AI features use, and its key.',
-  },
-  {
-    key: 'ai-coach',
-    label: 'AI coach',
-    path: '/admin/settings/ai-coach',
-    icon: 'chat',
-    permission: 'org.manage',
-    section: 'settings',
-    summary: 'The coach your people see on every learning page.',
-  },
-  {
-    key: 'audit',
-    label: 'Audit log',
-    path: '/admin/settings/audit-log',
-    icon: 'clock',
-    permission: 'audit.read',
-    section: 'settings',
-    summary: 'A record of who changed what, and when.',
-  },
+  ...SETTINGS_ENTRIES,
 ];
 
 /** The whole admin menu. The shell, the guard and the home page all read this one list. */

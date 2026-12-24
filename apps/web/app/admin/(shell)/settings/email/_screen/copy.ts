@@ -1,5 +1,5 @@
 import type { MailTestResult } from '@open-lms/contracts';
-import type { MailFailure, MailField } from './change';
+import type { MailAnswer, MailFailure, MailField } from './change';
 
 export const PICK = 'Who sends your email?';
 export const OPTIONAL =
@@ -34,3 +34,18 @@ export const FAILURES: Readonly<Record<MailFailure['kind'], string>> = {
   too_many: 'You can send up to 5 test emails in 15 minutes. Wait a little and try again.',
   failed: 'That did not work. Reload to see what is saved now.',
 };
+
+/** What to say after a save, a test or a removal: good news, or what to do about it. */
+export function feedback(answer: MailAnswer | null) {
+  if (!answer) {
+    return {};
+  }
+  if (answer.kind === 'saved') {
+    return { status: answer.settings.source === 'none' ? 'Removed.' : 'Saved.' };
+  }
+  if (answer.kind === 'tested') {
+    const message = TESTED[answer.result];
+    return answer.result === 'ok' ? { status: message } : { problem: message };
+  }
+  return { problem: FAILURES[answer.kind] };
+}

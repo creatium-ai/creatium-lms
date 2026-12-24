@@ -298,7 +298,7 @@ it('creates one company on simultaneous confirmations and signs the new IT admin
   expect(await companies()).toHaveLength(1);
   expect(await getSetup(t.db, organisationId)).toMatchObject({
     choices: null,
-    completedAt: expect.any(Date),
+    completedAt: null,
   });
   vi.stubEnv('REQUIRE_ADMIN_MFA', 'false');
   const person = await loadPrincipal(t.db, {

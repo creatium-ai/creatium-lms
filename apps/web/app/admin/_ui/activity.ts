@@ -56,6 +56,7 @@ const DID: Readonly<Record<string, string>> = {
   'organisation.closed': 'closed',
   'organisation.reopened': 'reopened',
   'organisation.setup_completed': 'completed setup for',
+  'organisation.renamed': 'changed the name of',
   'course.created': 'created',
   'course.updated': 'changed',
   'course.published': 'published',

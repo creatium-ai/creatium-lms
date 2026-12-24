@@ -7,6 +7,9 @@ import { BrandName, type EntryBrand } from '../_entry/BrandName';
 
 const Corner = styled('span')(({ theme }) => ({
   position: 'absolute',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
   top: 26,
   left: 32,
   fontSize: 17,
@@ -28,6 +31,6 @@ export const CornerBrand = ({
   brand: EntryBrand;
 }): JSX.Element => (
   <Corner>
-    <BrandName name={brand.name} picture={logo ?? brand.picture} />
+    <BrandName name={brand.name} picture={logo ?? brand.picture} markSize={24} />
   </Corner>
 );

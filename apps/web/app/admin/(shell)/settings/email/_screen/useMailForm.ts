@@ -8,14 +8,14 @@ import type { MailAction, MailAnswer, MailFailure, MailField } from './change';
 
 type Doing = MailAction['do'];
 
-function useAccount(initial: MailSettings, clear: () => void) {
+function useAccount(initial: MailSettings, company: string, clear: () => void) {
   const [settings, setSettings] = useState(initial);
   const [provider, setProvider] = useState(() => providerOf(initial.settings));
-  const [values, setValues] = useState(() => valuesOf(initial.settings));
+  const [values, setValues] = useState(() => valuesOf(initial.settings, undefined, company));
   const show = (next: MailSettings, picked = providerOf(next.settings)): void => {
     setSettings(next);
     setProvider(picked);
-    setValues(valuesOf(next.settings, picked));
+    setValues(valuesOf(next.settings, picked, company));
   };
   const type = (field: MailField, value: string) => {
     clear();
@@ -69,19 +69,19 @@ function loginProblem(account: ReturnType<typeof useAccount>): MailFailure | nul
 }
 
 /** Only one request can be in flight. Saving clears the password, testing keeps the draft. */
-export function useMailForm(initial: MailSettings) {
+export function useMailForm(initial: MailSettings, company = '') {
   const busy = useRef(false);
   const [doing, setDoing] = useState<Doing | null>(null);
   const [answer, setAnswer] = useState<MailAnswer | null>(null);
-  const account = useAccount(initial, () => setAnswer(null));
-  const run = async (what: Doing): Promise<void> => {
+  const account = useAccount(initial, company, () => setAnswer(null));
+  const run = async (what: Doing): Promise<MailAnswer | null> => {
     if (busy.current) {
-      return;
+      return null;
     }
     const problem = what === 'remove' ? null : loginProblem(account);
     if (problem) {
       setAnswer(problem);
-      return;
+      return problem;
     }
     const body = bodyOf(account.settings.settings, account.values);
     const input: MailAction = what === 'remove' ? { do: what } : { do: what, body };
@@ -97,6 +97,7 @@ export function useMailForm(initial: MailSettings) {
     } else if (said.kind === 'server') {
       account.show({ source: 'server' });
     }
+    return said;
   };
   return { ...account, doing, answer, run };
 }

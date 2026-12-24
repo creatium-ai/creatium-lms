@@ -161,6 +161,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'organisation.closed': ['organisation', {}],
   'organisation.reopened': ['organisation', {}],
+  'organisation.renamed': ['organisation', {}],
   'organisation.setup_completed': [
     'organisation',
     { changed: ['name', 'signIn', 'people', 'content'] },

@@ -14,24 +14,9 @@ import { Fact, PageStack } from '../../../../_ui/parts';
 import { SettingsTabs } from '../../../../_ui/settings';
 import { Actions, Form, ProviderCards, Said } from '../../_shared/provider-styles';
 import { PROVIDERS } from './account';
-import type { MailAnswer } from './change';
 import * as C from './copy';
 import { MailFields } from './MailFields';
 import { useMailForm, type MailForm } from './useMailForm';
-
-function feedback(answer: MailAnswer | null) {
-  if (!answer) {
-    return {};
-  }
-  if (answer.kind === 'saved') {
-    return { status: answer.settings.source === 'none' ? 'Removed.' : 'Saved.' };
-  }
-  if (answer.kind === 'tested') {
-    const message = C.TESTED[answer.result];
-    return answer.result === 'ok' ? { status: message } : { problem: message };
-  }
-  return { problem: C.FAILURES[answer.kind] };
-}
 
 function FormActions({ form }: { form: MailForm }): JSX.Element {
   const { doing, answer, run } = form;
@@ -39,7 +24,7 @@ function FormActions({ form }: { form: MailForm }): JSX.Element {
     loading: doing === what,
     disabled: doing !== null && doing !== what,
   });
-  const { status, problem } = feedback(answer);
+  const { status, problem } = C.feedback(answer);
   return (
     <>
       {problem ? (

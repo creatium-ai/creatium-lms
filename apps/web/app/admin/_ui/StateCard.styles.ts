@@ -47,8 +47,11 @@ export const StateTile = styled('span')(({ theme }) => ({
 
 export const StateProduct = styled('p')(({ theme }) => ({
   ...theme.typography.eyebrow,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
   margin: 0,
-  color: theme.maker.text.secondary,
+  color: theme.maker.surface.action,
 }));
 
 export const StateTitle = styled('h1')(({ theme }) => ({

@@ -1,4 +1,5 @@
 import { useTheme } from '@mui/material/styles';
+import { Button } from '@open-lms/maker-ui';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
@@ -30,4 +31,35 @@ it("wears the organisation's own colors, and the usual ones without any", () => 
     '#691B4F',
   );
   expect(usual).not.toBe('#691B4F');
+});
+
+it('draws the book beside the name, and only for whoever has no logo', () => {
+  const cardOf = (brand: EntryBrand) => {
+    const { container } = renderInTheme(
+      <EntryPage brand={brand} label="Sign in">
+        <p>Form</p>
+      </EntryPage>,
+    );
+    const card = { books: container.querySelectorAll('svg').length, words: container.textContent };
+    cleanup();
+    return card;
+  };
+  const standard = cardOf(BRAND);
+  expect(standard.books).toBe(1);
+  expect(standard.words).toContain('Your LMS');
+  expect(cardOf({ ...BRAND, picture: '/logo.png' }).books).toBe(0);
+});
+
+it('has white words on the main button only, so the other ways to sign in can be read', () => {
+  renderInTheme(
+    <EntryPage brand={BRAND} label="Sign in">
+      <Button type="submit">Continue</Button>
+      <Button type="submit" variant="secondary">
+        Google
+      </Button>
+    </EntryPage>,
+  );
+  const colorOf = (name: string) => getComputedStyle(screen.getByRole('button', { name })).color;
+  expect(colorOf('Continue')).toBe('rgb(253, 251, 247)');
+  expect(colorOf('Google')).not.toBe(colorOf('Continue'));
 });

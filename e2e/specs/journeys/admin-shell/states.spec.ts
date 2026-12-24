@@ -42,7 +42,7 @@ for (const [persona, title, heading = title] of STATES) {
       await expect(card).toHaveCSS('justify-items', 'center');
       await expect(card).toHaveCSS('text-align', 'center');
     }
-    await expect(page).toHaveTitle(`${title} · Open LMS admin`);
+    await expect(page).toHaveTitle(`${title} · Your LMS admin`);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('navigation')).toHaveCount(0);
     await expect(page.getByText('People', { exact: true })).toHaveCount(0);
@@ -105,7 +105,7 @@ test('a manager who types the address of a page they may not open is refused', a
     const response = await shell.open(path);
     expect(response?.status()).toBe(HTTP_OK);
     await expect(shell.heading('You do not have access to this page')).toBeVisible();
-    await expect(page).toHaveTitle('No access · Open LMS admin');
+    await expect(page).toHaveTitle('No access · Your LMS admin');
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   }
   await expectNoA11yViolations(page);
@@ -135,7 +135,7 @@ test('an address nothing lives at says so, but only to a person with admin acces
   await signInAs('manager');
   await shell.open('/admin/nothing-here');
   await expect(shell.heading('This page does not exist')).toBeVisible();
-  await expect(page).toHaveTitle('Page not found · Open LMS admin');
+  await expect(page).toHaveTitle('Page not found · Your LMS admin');
   const html = await (await page.request.get('/admin/nothing-here')).text();
   expect(html, 'the page is in the HTML, not only drawn by script').toContain(
     'This page does not exist',

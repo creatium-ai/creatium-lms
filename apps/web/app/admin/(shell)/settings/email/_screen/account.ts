@@ -35,7 +35,8 @@ export function providerOf(saved: Stored) {
   );
 }
 
-export function valuesOf(saved: Stored, provider = providerOf(saved)): Values {
+/** A new account sends as the company, unless someone types another name. */
+export function valuesOf(saved: Stored, provider = providerOf(saved), company = ''): Values {
   const { host, port, username } =
     saved && provider === providerOf(saved) ? saved : { ...provider, username: '' };
   return {
@@ -43,7 +44,7 @@ export function valuesOf(saved: Stored, provider = providerOf(saved)): Values {
     port: String(port),
     username,
     password: '',
-    fromName: saved?.fromName ?? '',
+    fromName: saved?.fromName ?? company,
     fromAddress: saved?.fromAddress ?? '',
   };
 }

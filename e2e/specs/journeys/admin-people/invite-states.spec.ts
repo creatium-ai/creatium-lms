@@ -109,7 +109,8 @@ test.describe('the invite card', () => {
       const top = page.getByRole('main').locator('p').first().locator('..');
 
       await atEverySize(page, async () => {
-        await expectMiddle(top.locator('svg'), top);
+        // The second one, if any, is the book beside the name.
+        await expectMiddle(top.locator('svg').first(), top);
         await expectMiddle(top.locator('p'), top);
         for (const text of [top.locator('p'), invite.heading, invite.lead]) {
           await expect(text).toHaveCSS('text-align', 'center');

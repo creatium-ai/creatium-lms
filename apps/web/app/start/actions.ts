@@ -1,6 +1,8 @@
 'use server';
 
 import {
+  CheckCompanySignUpBody,
+  CheckCompanySignUpResponse,
   CompanyAddressSuggestion,
   CompanySignUpBody,
   CompanySignUpResponse,
@@ -34,6 +36,14 @@ export async function sendCode(value: unknown) {
   const body = CompanySignUpBody.safeParse(value);
   return body.success
     ? askSignUp('', CompanySignUpResponse, body.data)
+    : invalid(body.error.issues[0]?.path[0]);
+}
+
+/** A right code is used up here. What comes back takes its place in the next step. */
+export async function checkCode(value: unknown) {
+  const body = CheckCompanySignUpBody.safeParse(value);
+  return body.success
+    ? askSignUp('/check', CheckCompanySignUpResponse, body.data)
     : invalid(body.error.issues[0]?.path[0]);
 }
 

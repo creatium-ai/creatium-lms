@@ -153,16 +153,18 @@ describe('a page', () => {
 });
 
 describe("a section's own address", () => {
-  it.each<[Role, string]>([
-    ['it_admin', '/admin/settings/connectors'],
-    ['admin', '/admin/settings/connectors'],
-    ['auditor', '/admin/settings/audit-log'],
-  ])('leads a person who is %s to the first of its pages they may open', (role, path) => {
-    expect(decideSection(ok(role), 'settings')).toEqual({ kind: 'go', path });
-  });
+  it.each<Role>(['it_admin', 'admin', 'auditor', 'manager', 'author'])(
+    'leads a person who is %s to their own account, which comes first',
+    (role) => {
+      const path = '/admin/settings/account';
+      expect(decideSection(ok(role), 'settings')).toEqual({ kind: 'go', path });
+    },
+  );
 
-  it.each<Role>(['manager', 'author'])('is refused to a person who is %s', (role) => {
-    expect(decideSection(ok(role), 'settings')).toEqual({ kind: 'page_refused' });
+  it.each<Role>(['auditor', 'manager', 'author'])('opens no company setting to %s', (role) => {
+    for (const key of ['general', 'connectors', 'mcp', 'sign-in', 'ai']) {
+      expect(decidePage(ok(role), entryByKey(key)).kind, key).toBe('page_refused');
+    }
   });
 
   it('gives a person with no admin access the no-access state', () => {

@@ -11,6 +11,12 @@ export const FIRST_ADMIN_COPY = {
   email: 'Work email',
   password: 'Password',
   passwordHint: PASSWORD_RULE,
+  examples: {
+    firstName: 'Your first name',
+    lastName: 'Your last name',
+    email: 'you@company.com',
+    password: 'Create a password',
+  },
   show: 'Show',
   hide: 'Hide',
   create: 'Create account',

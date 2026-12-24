@@ -189,6 +189,7 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-coach/picture': at(() => '/admin/ai-coach/picture'),
 
+  'POST /courses/sample': at(() => '/courses/sample'),
   'POST /courses': [
     at(
       () => '/courses',

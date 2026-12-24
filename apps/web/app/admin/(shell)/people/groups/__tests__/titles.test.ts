@@ -28,7 +28,7 @@ describe.each([
 ])('the browser-tab title of %s', (_page, { generateMetadata }, name) => {
   it('names the page, not the People page above it', async () => {
     answer(signedInAs('admin'));
-    expect((await generateMetadata()).title).toBe(`${name} · Open LMS admin`);
+    expect((await generateMetadata()).title).toBe(`${name} · Your LMS admin`);
   });
 
   it.each<[string, MeResult, string]>([
@@ -37,6 +37,6 @@ describe.each([
     ['who is signed out', { kind: 'signed_out' }, 'You are signed out'],
   ])('does not name it to a person %s', async (_who, result, title) => {
     answer(result);
-    expect((await generateMetadata()).title).toBe(`${title} · Open LMS admin`);
+    expect((await generateMetadata()).title).toBe(`${title} · Your LMS admin`);
   });
 });

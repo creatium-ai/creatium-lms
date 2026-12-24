@@ -13,6 +13,9 @@ export const AUDIT_SEARCH_TIMEOUT_MS = 3000;
 
 const CANCELLED = '57014';
 
+/** The organisation's name is what these changed, so the record does not show one. */
+const NAMELESS = new Set(['organisation.setup_completed', 'organisation.renamed']);
+
 interface DriverError {
   code?: unknown;
   cause?: DriverError;
@@ -42,10 +45,9 @@ async function readPage(
         at: row.at,
         action: row.action,
         actor: row.actorId === null ? null : partyOf(row.actorType, row.actorId),
-        subject:
-          row.action === 'organisation.setup_completed'
-            ? { ...partyOf(row.targetType, row.targetId), name: null }
-            : partyOf(row.targetType, row.targetId),
+        subject: NAMELESS.has(row.action)
+          ? { ...partyOf(row.targetType, row.targetId), name: null }
+          : partyOf(row.targetType, row.targetId),
         ...(within && { within: partyOf(within.type, within.id) }),
         details: row.details,
         requestId: row.requestId,

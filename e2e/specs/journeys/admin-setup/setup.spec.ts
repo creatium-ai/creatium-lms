@@ -1,76 +1,127 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
+import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { HOME_HEADING } from '../../../pages/admin-shell-page';
 
-test('an IT admin can return to a draft and finish setup', async ({ page, signInAs }) => {
-  test.skip(noMockApi, 'signs in through the mock API');
+test.skip(noMockApi, 'signs in through the mock API');
+
+// The page ignores a second press within 0.4 seconds, as a double tap.
+const READ_MS = 500;
+const heading = (page: Page) => page.getByRole('heading', { level: 1 });
+
+async function press(page: Page, name: string, next: string): Promise<void> {
+  await page.waitForTimeout(READ_MS);
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(heading(page)).toHaveText(next);
+  await expect(heading(page)).toBeFocused();
+}
+
+test('setup opens by itself, can be put off, and is finished in three steps', async ({
+  page,
+  signInAs,
+}) => {
   await signInAs('new-admin');
   const first = await page.goto('/admin');
-  // The first visit opens setup by itself. Going back leaves it for later, with a link.
   await expect(page).toHaveURL('/admin/setup');
   // The server sends the browser on, so Home is never drawn for a moment.
   expect(first?.request().redirectedFrom()?.url()).toMatch(/\/admin$/);
-  await page.getByRole('link', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL('/admin');
   const open = page.getByRole('link', { name: 'Open setup' });
-  await expect(open).toBeVisible();
-  await page.reload();
   await open.click();
-  const next = page.getByRole('button', { name: 'Continue' });
-  const password = page.getByRole('radio', { name: /Email and password/ });
-  const name = page.getByRole('textbox', { name: /name/i });
-  const heading = page.getByRole('heading', { level: 1 });
-  const step = async (id: string, number: number) => {
-    await expect(page).toHaveURL(`/admin/setup?step=${id}`);
-    await expect(page.getByRole('list', { name: `Step ${number} of 4` })).toBeVisible();
-    await expect(heading).toBeFocused();
-  };
 
-  await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/admin');
-  await password.check();
-  await next.click();
-  await step('name', 2);
-  await name.click();
-  await name.fill('North School');
-  await next.click();
-  await step('people', 3);
-  await page.goBack();
-  await step('name', 2);
-  await page.reload();
-  await expect(name).toHaveValue('North School');
-  await next.click();
-  await step('people', 3);
-  await page.getByRole('radio', { name: 'Link on first sign-in' }).check();
-  await next.click();
-  await step('content', 4);
-  await page.getByRole('radio', { name: 'Start empty' }).check();
-  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
-  const finish = page.getByRole('button', { name: 'Finish setup' });
-  await expect(finish).toHaveCSS('transition-duration', '0s');
+  await expect(heading(page)).toHaveText('Make it yours');
+  await expectNoA11yViolations(page);
+  await page.getByLabel('Company name').fill('North School');
+  await page.getByRole('radio', { name: 'Ink' }).check();
+  await press(page, 'Continue', 'Start with a course');
   for (const width of [1440, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 800 });
     await expectNoHorizontalOverflow(page);
   }
   await expectSound(page);
-  await finish.click();
-  await expect(page).toHaveURL('/admin/setup?step=ready');
-  await expect(heading).toHaveText('Setup saved for North School');
-  await expect(heading).toBeFocused();
-  await expect(page.getByRole('link', { name: 'Choose colors and a logo' })).toHaveCount(0);
+  await expectNoA11yViolations(page);
+  await press(page, 'Continue', 'Invite your team');
+  await expect(page.getByText('Separate emails with commas.')).toBeVisible();
+  await page
+    .getByRole('textbox', { name: 'Emails' })
+    .pressSequentially('jo@example.org, noah.berg@example.org');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove jo@example.org' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove noah.berg@example.org' })).toBeVisible();
+  await expectNoA11yViolations(page);
+  await page.goBack();
+  await expect(heading(page)).toHaveText('Start with a course');
+  await page.goForward();
+  await press(page, 'Skip', 'Your LMS is ready');
+  // The address keeps the sample course, so a reload still offers to open it.
+  await expect(page).toHaveURL(/\/admin\/setup\?step=ready&course=[\w-]+$/);
+  await expect(page.getByRole('link', { name: 'Open the sample course' })).toBeVisible();
   await expectSound(page);
+  await expectNoA11yViolations(page);
 
-  await page.getByRole('link', { name: 'Open sign-in settings' }).click();
-  await expect(page).toHaveURL('/admin/settings/sign-in');
-  await page.goBack();
-  await page.getByRole('link', { name: 'Add a person' }).click();
-  await expect(page).toHaveURL('/admin/people/new');
-  await page.goBack();
-  await page.getByRole('link', { name: 'Go to admin home' }).click();
-  await expect(page).toHaveURL('/admin');
+  await page.getByRole('link', { name: 'Open my LMS' }).click();
   await expect(page.getByRole('heading', { name: HOME_HEADING })).toBeVisible();
   await expect(open).toHaveCount(0);
+  await page.goto('/admin/settings/general');
+  await expect(page.getByLabel('Company name')).toHaveValue('North School');
+});
+
+test('every step can be skipped with the keyboard', async ({ page, signInAs }) => {
+  await signInAs('new-admin');
   await page.goto('/admin/setup');
-  await expect(password).toBeChecked();
+  const titles = ['Start with a course', 'Invite your team', 'Your LMS is ready'];
+  for (const title of titles) {
+    await page.waitForTimeout(READ_MS);
+    await page.getByRole('button', { name: 'Skip' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(heading(page)).toHaveText(title);
+    await expect(heading(page)).toBeFocused();
+  }
+});
+
+test('someone who makes their own course finds it as the next thing to do', async ({
+  page,
+  signInAs,
+}) => {
+  await signInAs('new-admin');
+  await page.goto('/admin/setup?step=content');
+  await page.getByRole('radio', { name: 'Create a course' }).check();
+  await page.reload();
+  await expect(page.getByRole('radio', { name: 'Create a course' })).toBeChecked();
+  await press(page, 'Continue', 'Invite your team');
+  await press(page, 'Skip', 'Your LMS is ready');
+  await page.getByRole('link', { name: 'Create my course' }).click();
+  await expect(page).toHaveURL(/\/admin\/courses\/new/);
+});
+
+test('a company without email can set it up on the way, or skip it', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const token = await signInAs('new-admin');
+  await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
+  await page.goto('/admin/setup?step=content');
+  await press(page, 'Skip', 'Send email from your company');
+  for (const width of [1440, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoHorizontalOverflow(page);
+  }
+  await expectSound(page);
+  await expectNoA11yViolations(page);
+  await press(page, 'Skip', 'Invite your team');
+  await expect(page.getByText('You get a link to copy for each person.')).toBeVisible();
+  await press(page, 'Back', 'Send email from your company');
+
+  await page.getByLabel('Email address', { exact: true }).fill('courses@example.org');
+  await page.getByLabel('App password', { exact: true }).fill('only for the mock');
+  await page.getByRole('button', { name: 'Send me a test email' }).click();
+  await expect(page.getByRole('status')).toContainText('Test email sent');
+  await press(page, 'Continue', 'Invite your team');
+  await expect(page.getByText('They get an email with a link to join.')).toBeVisible();
 });

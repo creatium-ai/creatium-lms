@@ -242,7 +242,7 @@ test('the sign-in page uses our theme, and both Keycloak setups carry it', () =>
   );
 });
 
-test('the sign-in theme takes its colors from the Maker tokens', () => {
+test('the sign-in theme takes its colors from the Maker tokens and the web card', () => {
   const tokens = JSON.parse(
     readFileSync('packages/maker-ui/src/theme/tokens/maker-tokens.json', 'utf8'),
   );
@@ -250,7 +250,10 @@ test('the sign-in theme takes its colors from the Maker tokens', () => {
     `deploy/keycloak/themes/${realm.loginTheme}/login/resources/css/open-lms.css`,
     'utf8',
   );
-  const { surface, text, border } = tokens;
-  for (const color of [surface.page, surface.action, text.primary, border.input, border.danger])
+  // The two grays of the web app's sign-in card.
+  const words = readFileSync('apps/web/app/admin/_look/words.ts', 'utf8');
+  const grays = ['INK', 'SOFT'].map((name) => words.match(new RegExp(`${name} = '(#\\w+)'`))[1]);
+  const { surface, border, input } = tokens;
+  for (const color of [surface.page, border.danger, input.color.placeholder, ...grays])
     assert.ok(css.includes(color.toLowerCase()), color);
 });

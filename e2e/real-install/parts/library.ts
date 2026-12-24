@@ -40,7 +40,7 @@ export async function courseFromLibrary(page: Page): Promise<void> {
   await modules.expectOutline([['Untitled', GUIDE, TOUR]]);
   await bothSizes(page, 'course-from-library');
   await toPreview(page);
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(courses.heading('Your course is live')).toBeVisible();
 }
 
