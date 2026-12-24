@@ -52,7 +52,7 @@ export function registerCompanySignUpRoutes(
     ...read,
     path,
     response: CompanySignUpStatus,
-    handler: () => ({ enabled: true as const }),
+    handler: () => ({ enabled: true as const, passwordRequired: true }),
   });
   api.route({
     ...read,

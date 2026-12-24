@@ -3,6 +3,8 @@ import { Permission, UnitPermission } from './access.js';
 
 export const ERROR_CODES = [
   'unauthenticated',
+  /** Signed in, but too long ago for this change. Send the person through sign-in, then retry. */
+  'sign_in_again',
   'forbidden',
   'not_registered',
   'email_not_verified',

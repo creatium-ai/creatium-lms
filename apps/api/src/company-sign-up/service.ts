@@ -12,6 +12,7 @@ import { ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
 import { type IssueSignInPass, type SignInAccounts } from '../invites/accounts.js';
+import { passwordRefused } from '../invites/refusals.js';
 import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
 import { type Mailer } from '../mail/mailer.js';
@@ -108,6 +109,12 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
 
 export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanySignUpBody) {
   const { id, code, password } = body;
+  if (code === undefined) {
+    throw invalidCode();
+  }
+  if (password === undefined) {
+    throw passwordRefused();
+  }
   const { maxCompanies, maxTries } = setup.limits;
   const digest = await codeHash(id, code);
   let issuePass: IssueSignInPass | undefined;

@@ -14,6 +14,7 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   bad_json: 'the body is not JSON that can be read.',
   payload_too_large: 'the body is too large.',
   unauthenticated: 'no sign-in was sent, or it is not valid or has ended.',
+  sign_in_again: 'the sign-in is too old for this change, so sign in again first.',
   forbidden: 'the person does not hold the permission.',
   not_registered: 'nobody has added this person.',
   email_not_verified: 'the email of this sign-in is not verified yet.',

@@ -166,7 +166,10 @@ it('exposes only public, documented routes and never takes a password in step on
   const app = server();
   expect(routes(app).map((r) => r.access)).toEqual(Array(4).fill('public'));
   expect(buildApiDocument(routes(app)).problems).toEqual([]);
-  expect(await call(app, START)).toEqual({ status: 200, body: { enabled: true } });
+  expect(await call(app, START)).toEqual({
+    status: 200,
+    body: { enabled: true, passwordRequired: true },
+  });
   expect((await call(app, START, { ...company, password: PASSWORD })).status).toBe(400);
   expect(mailer.sent).toHaveLength(0);
   expect(JSON.stringify(logs.lines())).not.toContain(PASSWORD);

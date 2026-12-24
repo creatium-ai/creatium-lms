@@ -1,6 +1,7 @@
 import { ROLES, type AuditEvent } from '@open-lms/contracts';
 import { ROLE_LABELS } from '../_menu/access';
 import { MEMBERSHIP_AFTER, MEMBERSHIP_DID, type AfterName } from './membership-words';
+import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 
 /** One change as a sentence: who, did what, to whom, and what follows the name. */
@@ -56,6 +57,7 @@ const DID: Readonly<Record<string, string>> = {
   'library_item.archived': 'archived',
   'library_item.restored': 'restored',
   ...MEMBERSHIP_DID,
+  ...OWN_SIGN_IN_DID,
   'ai_coach.changed': 'changed the AI coach of',
   'brand.look_changed': 'changed the colors of',
   'brand.logo_changed': 'changed the logo of',
@@ -173,9 +175,6 @@ function afterName({ action, details, within }: AuditEvent): string {
     action === 'group_role_mapping.created' && (details.orgUnitId ?? ORGANISATION) !== ORGANISATION;
   return forTeam ? `${text} in a team` : text;
 }
-
-const changedThemselves = ({ action, actor, subject }: AuditEvent): boolean =>
-  action === 'person.updated' && actor?.type === 'person' && actor.id === subject.id;
 
 // A sign-in group rule that is gone has no name, but its record keeps the group's path.
 function knownName({ subject, details }: AuditEvent): string | undefined {
