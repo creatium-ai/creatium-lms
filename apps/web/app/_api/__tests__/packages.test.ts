@@ -14,6 +14,10 @@ import { MAX_PACKAGE_BYTES } from '../package-kind';
 import { forwardItemPackage, forwardPackage } from '../packages';
 
 vi.mock('../../_auth/stream-token', () => ({ streamToken: vi.fn() }));
+vi.mock('../../_lms/open-lms', () => ({ companyHeaders: async () => LMS }));
+
+/** Which LMS the page was made for. Without it the API refuses an account that has several. */
+const LMS = vi.hoisted(() => ({ 'x-lms-of-the-page': 'pine' }));
 
 const COURSE = '22222222-2222-4222-8222-222222222201';
 const TO = { courseId: COURSE, kind: 'scorm' };
@@ -174,6 +178,15 @@ describe('passing a package on to the API', () => {
     const result = await forwardPackage(upload(CHUNK).request, TO, context);
     expect(result).toMatchObject({ ok: false, failure: { code: 'unreachable' } });
   });
+});
+
+it('says which LMS the page was made for', async () => {
+  const file = upload(CHUNK);
+  const { seen, context } = await api(file.given, 201, ADDED);
+  vi.stubEnv('API_BASE_URL', context.baseUrl);
+  vi.mocked(streamToken).mockResolvedValue({ kind: 'token', token: 'new.token' });
+  await forwardPackage(file.request, TO);
+  expect(seen.headers).toMatchObject({ authorization: 'Bearer new.token', ...LMS });
 });
 
 describe('a package that is refused here, without calling the API', () => {

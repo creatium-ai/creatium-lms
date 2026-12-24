@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { FIELD_ERRORS } from '../../_form/form-copy';
+import { FIELD_ERRORS, FORM_COPY as F } from '../../_form/form-copy';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { applyChange } from '../changes';
@@ -129,6 +129,30 @@ describe('the items of a module', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('go in once on a double click, and nothing is said to be missing', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://learn.example.org/one');
+    await userEvent.dblClick(button(C.add));
+    expect(outline()).toEqual(['Untitled: learn.example.org/one']);
+    expect(screen.queryByText(FIELD_ERRORS.url)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /^Address/ }));
+    // What is typed next is checked at once, also while the button still says "Added".
+    type(/^Title/, 'No address');
+    await press(C.added);
+    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
+  });
+
+  it('are asked for again once the button no longer says "Added"', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://learn.example.org/one');
+    await press(C.add);
+    await screen.findByRole('button', { name: C.add }, { timeout: 3000 });
+    await press(C.add);
+    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
+  });
+
   it('take an embed code, and keep only the address in it', async () => {
     show(FIRST_DRAFT);
     await openNew('Untitled');
@@ -149,6 +173,33 @@ describe('the items of a module', () => {
       openIn: 'frame',
     });
     expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
+  });
+
+  it('are done when the learner says so while they show inside the course page', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.queryByRole('radio', { name: F.onOpen })).toBeNull();
+    const confirm = screen.getByRole('radio', { name: F.onConfirm });
+    expect(confirm.getAttribute('aria-checked')).toBe('true');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({
+      openIn: 'frame',
+      completionRule: 'on_confirm',
+    });
+  });
+
+  it('are done once opened again when they go back to a new tab', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('switch'));
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({ completionRule: 'on_open' });
   });
 
   it('take a second embed code as what the first was asked for', async () => {
@@ -209,7 +260,7 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Why price comes up'), C.remove);
     expect(outline()[0]).toBe('The basics: Data safety');
     await fromMenu(C.itemActions('Data safety'), C.remove);
-    expect(screen.getByText(C.removePackage)).toBeTruthy();
+    expect(screen.getByText(C.removePackage(true))).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
   });
 });

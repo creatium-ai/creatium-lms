@@ -21,7 +21,7 @@ test('a manager over one team sees that part of the tree and cannot change it', 
   await expect(org.rows).toHaveCount(1);
   await expect(org.row('Engineering')).toHaveAttribute('aria-level', '1');
   if (!isMobile) {
-    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics', 'Settings']);
+    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics']);
   }
 
   await expect(org.search).toHaveCount(0);

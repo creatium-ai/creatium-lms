@@ -1,6 +1,6 @@
 {
-  "id": "bdb4d33a-04d8-41bd-9cb2-87fbd9f1f8d8",
-  "prevId": "011e2a8a-b4c4-46ed-a5bd-d59e31cd0a4f",
+  "id": "bc9a44b5-86a8-4c1a-8d43-99ec2416f9a1",
+  "prevId": "20509096-d00b-4790-8814-a63e39c9898f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -33,6 +33,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "created_by_subject": {
+          "name": "created_by_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ready_courses": {
+          "name": "ready_courses",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "learner_theme": {
           "name": "learner_theme",
           "type": "text",
@@ -47,7 +60,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "organisations_created_by_subject": {
+          "name": "organisations_created_by_subject",
+          "columns": [
+            {
+              "expression": "created_by_subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -230,6 +259,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -302,11 +337,17 @@
         }
       },
       "indexes": {
-        "users_external_id": {
-          "name": "users_external_id",
+        "users_external_id_org": {
+          "name": "users_external_id_org",
           "columns": [
             {
               "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -689,6 +730,76 @@
       },
       "isRLSEnabled": false
     },
+    "public.company_sign_up_wrong_codes": {
+      "name": "company_sign_up_wrong_codes",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email_hash": {
+          "name": "email_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "typed_at": {
+          "name": "typed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_sign_up_wrong_codes_email": {
+          "name": "company_sign_up_wrong_codes_email",
+          "columns": [
+            {
+              "expression": "email_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "typed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_sign_up_wrong_codes_age": {
+          "name": "company_sign_up_wrong_codes_age",
+          "columns": [
+            {
+              "expression": "typed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.company_sign_ups": {
       "name": "company_sign_ups",
       "schema": "",
@@ -808,6 +919,307 @@
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.company_moves": {
+      "name": "company_moves",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_by": {
+          "name": "started_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_hash": {
+          "name": "code_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_expires_at": {
+          "name": "code_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "connected_at": {
+          "name": "connected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paused_at": {
+          "name": "paused_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "canceled_at": {
+          "name": "canceled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "company_moves_one_at_a_time": {
+          "name": "company_moves_one_at_a_time",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"company_moves\".\"canceled_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "company_moves_started_by": {
+          "name": "company_moves_started_by",
+          "columns": [
+            {
+              "expression": "started_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "company_moves_organisation_id_organisations_id_fk": {
+          "name": "company_moves_organisation_id_organisations_id_fk",
+          "tableFrom": "company_moves",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "company_moves_started_by_organisation_fk": {
+          "name": "company_moves_started_by_organisation_fk",
+          "tableFrom": "company_moves",
+          "tableTo": "users",
+          "columnsFrom": [
+            "started_by",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "company_moves_code_hash_unique": {
+          "name": "company_moves_code_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "code_hash"
+          ]
+        },
+        "company_moves_key_hash_unique": {
+          "name": "company_moves_key_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "company_moves_key_with_connection": {
+          "name": "company_moves_key_with_connection",
+          "value": "(\"company_moves\".\"key_hash\" is null) = (\"company_moves\".\"connected_at\" is null)"
+        },
+        "company_moves_connected_before_paused": {
+          "name": "company_moves_connected_before_paused",
+          "value": "\"company_moves\".\"paused_at\" is null or \"company_moves\".\"connected_at\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_services": {
+      "name": "sign_in_services",
+      "schema": "",
+      "columns": {
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accounts_kept_at": {
+          "name": "accounts_kept_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sign_in_services_organisation": {
+          "name": "sign_in_services_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sign_in_services_organisation_id_organisations_id_fk": {
+          "name": "sign_in_services_organisation_id_organisations_id_fk",
+          "tableFrom": "sign_in_services",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.vouched_accounts": {
+      "name": "vouched_accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "vouched_accounts_once": {
+          "name": "vouched_accounts_once",
+          "columns": [
+            {
+              "expression": "subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "alias",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.org_unit_members": {

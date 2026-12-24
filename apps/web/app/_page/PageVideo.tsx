@@ -33,6 +33,7 @@ export function PageVideo({ url, isStill = false }: PageVideoProps): JSX.Element
         loading="lazy"
         allowFullScreen
         tabIndex={isStill ? -1 : undefined}
+        data-wide
         data-still={isStill || undefined}
       />
       {/* For a site that refuses to be framed: nothing tells this page that one did. */}

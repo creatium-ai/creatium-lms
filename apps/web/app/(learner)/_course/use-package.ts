@@ -52,6 +52,7 @@ const GONE = new Set([
   'not_found',
   'deactivated',
   'company_closed',
+  'company_changed',
 ]);
 const LAST_SAVE_WITHIN_MS = 1000;
 

@@ -13,6 +13,14 @@ const OWN_GLYPHS: Record<AdminOwnIconName, string> = {
   bookOpen:
     'M12 6.5C10.5 5 8 4.5 4 4.5v13c4 0 6.5.5 8 2 1.5-1.5 4-2 8-2v-13c-4 0-6.5.5-8 2zM12 6.5v13',
   books: 'M4 5h4v14H4zM8 5h4v14H8zM13.6 6.2l3.8-1.1 3.5 13.4-3.8 1.1z',
+  building: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  signOut: 'M10 5H5v14h5M14 8l4 4-4 4M18 12H9',
+  sparkle: 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8zM18.5 16v4M16.5 18h4',
+  talk: 'M5 5h14v11h-7l-4 3.5V16H5zM9 10.5h.01M12 10.5h.01M15 10.5h.01',
+  plug: 'M9 4v5M15 4v5M6.5 9h11v3a5.5 5.5 0 0 1-11 0zM12 17.5V21',
+  chip: 'M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4',
+  openOut: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
   shieldCheck: 'M12 3L5 6v5.5c0 4.5 3 7.7 7 9c4-1.3 7-4.5 7-9V6zM9 12l2.2 2.2L15 10',
 };
 

@@ -9,6 +9,9 @@ import {
 } from '../../../_list/search-state';
 
 export const LIBRARY_PATH = '/admin/courses/library';
+export const ARCHIVED_PATH = `${LIBRARY_PATH}?archived=1`;
+/** The items, for focus to go to when the card it was on is gone. */
+export const LIBRARY_LIST_ID = 'library-items';
 /** Where this tab keeps the trail of pages of the library. */
 export const LIBRARY_TRAIL = 'lms_library_trail';
 /** Two rows of three. The rest comes when it is asked for. */
@@ -21,6 +24,8 @@ export interface LibraryState extends SearchState {
   type: LibraryKind | null;
   /** Every item, page by page, in place of the first few. */
   all: boolean;
+  /** What was put away, in place of what is offered. */
+  archived: boolean;
 }
 
 const { search, cursor, kind } = LibraryListQuery.shape;
@@ -29,7 +34,8 @@ export const parseLibraryState = (params: AddressParams): LibraryState => {
   const { q, after } = parseSearchState(params, { q: search, cursor });
   // Only the full list has pages, so an address with a page is one of it.
   const all = first(params.show) === 'all' || after !== null;
-  return { q, after, all, type: readParam(kind, params.type) };
+  const archived = first(params.archived) === '1';
+  return { q, after, all, archived, type: readParam(kind, params.type) };
 };
 
 export const librarySearchRefused = (params: AddressParams): boolean =>
@@ -41,10 +47,11 @@ const query = (entries: readonly [string, string | null][]): string =>
   ).toString();
 
 /** The address of the library in this state. */
-export function libraryHref({ q, type, after, all }: LibraryState): string {
+export function libraryHref({ q, type, after, all, archived }: LibraryState): string {
   const asked = query([
     ['q', q],
     ['type', type],
+    ['archived', archived ? '1' : null],
     ['show', all ? 'all' : null],
     ['after', after],
   ]);
@@ -52,18 +59,22 @@ export function libraryHref({ q, type, after, all }: LibraryState): string {
 }
 
 /** The query the API is asked with: the same state, one page. */
-export const libraryApiQuery = ({ q, type, after, all }: LibraryState): string =>
+export const libraryApiQuery = ({ q, type, after, all, archived }: LibraryState): string =>
   query([
     ['search', q],
     ['kind', type],
+    ['archived', archived ? 'true' : null],
     ['cursor', after],
     ['limit', String(all ? PAGE_SIZE : FIRST_ITEMS)],
   ]);
 
+/** Whether the library has anything put away: one item of it is enough to know. */
+export const ANY_ARCHIVED_QUERY = 'archived=true&limit=1';
+
 /** A new search or type starts again with the first few. */
 export const withFilters = (
   state: LibraryState,
-  change: Partial<Pick<LibraryState, 'q' | 'type'>>,
+  change: Partial<Pick<LibraryState, 'q' | 'type' | 'archived'>>,
 ): LibraryState => ({ ...state, ...change, after: null, all: false });
 
 export const isFiltered = ({ q, type }: LibraryState): boolean => q !== null || type !== null;

@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
 import { defaultPictureOf } from '../_cover/picture';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import { isPackage, type DraftItem, type DraftModule } from './draft';
 import type { Drag, Mark } from './drop';
 import { EDITOR_COPY as C } from './editor-copy';
@@ -57,13 +58,17 @@ interface ItemRowProps extends RowProps {
   module: DraftModule;
 }
 
-function entriesOf({ item, module, editor, hasOthers }: ItemRowProps): MenuEntry[] {
+function entriesOf(
+  { item, module, editor, hasOthers }: ItemRowProps,
+  takesPackages: boolean,
+): MenuEntry[] {
   const at = module.items.indexOf(item);
   const move = (index: number) => editor.moveItem(item, { moduleKey: module.key, index });
   const askReplace = () => editor.ask({ kind: 'replace', key: item.key });
-  const replace: MenuEntry[] = isPackage(item.content)
-    ? [{ id: 'replace', label: C.replace, onSelect: askReplace }]
-    : [];
+  const replace: MenuEntry[] =
+    takesPackages && isPackage(item.content)
+      ? [{ id: 'replace', label: C.replace, onSelect: askReplace }]
+      : [];
   const isLast = at === module.items.length - 1;
   return [
     {
@@ -97,6 +102,7 @@ function entriesOf({ item, module, editor, hasOthers }: ItemRowProps): MenuEntry
 /** One item of a module, with everything that can be done with it in its menu. */
 export function ItemRow(props: ItemRowProps): JSX.Element {
   const { item, start, drag, mark, busy } = props;
+  const entries = entriesOf(props, useTakesPackages());
   const about = aboutItem(item);
   const type = itemLabel(item.content);
   return (
@@ -111,7 +117,7 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
         </S.Soft>
       </S.ItemText>
       <span data-menu={item.key}>
-        <Menu label={C.itemActions(item.title)} items={entriesOf(props)} disabled={busy} />
+        <Menu label={C.itemActions(item.title)} items={entries} disabled={busy} />
       </span>
     </S.Item>
   );

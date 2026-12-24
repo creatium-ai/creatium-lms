@@ -3,7 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
-import { ADMIN_SIGN_IN, ADMIN_SIGN_UP, AdminShellPage } from '../../../pages/admin-shell-page';
+import { ADMIN_SIGN_IN, AdminShellPage } from '../../../pages/admin-shell-page';
 
 test.skip(noMockApi, 'reads the ways to sign in from the mock sign-in server');
 
@@ -45,17 +45,16 @@ test('the company sign-in needs no email, and leaves out one that was typed', as
   expect(addresses.filter((address) => address.includes(EMAIL))).toEqual([]);
 });
 
-test('sign-up leads the first admin through sign-in, and back to sign-in', async ({ page }) => {
+// Company sign-up is on here. The first-admin journey has it off, and stays on the page itself.
+test('sign-up leads a new company to its own page, and back to sign-in', async ({ page }) => {
   const shell = new AdminShellPage(page);
   await shell.open('/admin');
-  await page.getByRole('link', { name: /^(Sign up|Start setup)$/ }).click();
-  await expect(page).toHaveURL('/admin/sign-up');
-  await expect(shell.heading(ADMIN_SIGN_UP)).toBeVisible();
+  await page.getByRole('link', { name: 'Sign up' }).click();
+  await expect(page).toHaveURL('/sign-up');
+  await expect(shell.heading('Sign up')).toBeVisible();
   await expectNoA11yViolations(page);
   await expectNoHorizontalOverflow(page);
   await page.getByRole('link', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL('/admin');
-  await page.getByRole('link', { name: /^(Sign up|Start setup)$/ }).click();
-  await page.getByRole('button', { name: 'Start setup' }).click();
-  await expect(page).toHaveURL(KEYCLOAK);
+  await expect(page).toHaveURL('/sign-in');
+  await expect(shell.heading(ADMIN_SIGN_IN)).toBeVisible();
 });

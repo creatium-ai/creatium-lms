@@ -6,7 +6,7 @@ import { cache } from 'react';
 import type { ZodType } from 'zod';
 import { apiBaseUrl } from '../_auth/session';
 import { readAnswer, type ApiResult } from './call';
-import { companyAddresses } from './company';
+import { companySignUp } from './company';
 
 const TIMEOUT_MS = 30_000;
 
@@ -26,7 +26,7 @@ export async function askSignUp<T>(
   shape: ZodType<T>,
   body?: unknown,
 ): Promise<ApiResult<T>> {
-  if (process.env.COMPANY_SIGN_UP !== 'true' || !companyAddresses()) {
+  if (!companySignUp()) {
     return { ok: false, failure: { code: 'not_found', status: 404, requestId: null } };
   }
   const base = apiBaseUrl();

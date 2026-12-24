@@ -10,6 +10,10 @@ export const ERROR_CODES = [
   'email_not_verified',
   'deactivated',
   'company_closed',
+  /** The page was made for another of this account's LMSs. Reload it; nothing was changed. */
+  'company_changed',
+  /** The invite is not for this account, where one account opens one LMS. */
+  'invite_not_accepted',
   'company_people_limit',
   'company_storage_limit',
   'not_found',
@@ -97,5 +101,7 @@ export const MeResponse = z.object({
    * prove one: `school` for a sign-in through a school's or company's own page, else `local`.
    */
   adminNeedsCode: AdminNeedsCode.optional(),
+  /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
+  manyLms: z.literal(true).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;

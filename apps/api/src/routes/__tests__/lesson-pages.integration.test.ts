@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   CourseModules,
@@ -68,6 +69,61 @@ describe('a lesson that is a page', () => {
       learner.call('post', '/lesson-pictures', PNG),
     ]);
     expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+  });
+});
+
+const says = (text: string, more: object = {}) => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text, ...more }],
+});
+const linkTo = (href: string) => says('x', { marks: [{ type: 'link', attrs: { href } }] });
+const video = (url: string) => ({ type: 'video', attrs: { url } });
+
+/** What would run in the browser of a learner, if a page could hold it. */
+const HARMFUL: [string, unknown][] = [
+  ['a script', { type: 'script', content: [{ type: 'text', text: 'alert(1)' }] }],
+  ['HTML', { type: 'html', html: '<img src=x onerror=alert(1)>' }],
+  ['an event attribute', { ...says('x'), attrs: { onclick: 'alert(1)' } }],
+  ['a javascript: link', linkTo('javascript:alert(1)')],
+  ['one with a line break in it', linkTo('java\nscript:alert(1)')],
+  ['a data: link', linkTo('data:text/html,<script>alert(1)</script>')],
+  ['a javascript: video', video('javascript:alert(1)')],
+  ['a data: video', video('data:text/html,<script>alert(1)</script>')],
+  ['a video by HTML', { type: 'video', attrs: { url: 'https://e.org/', srcdoc: '<script>' } }],
+  ['a picture by its address', { type: 'image', attrs: { src: 'https://e.org/a.svg' } }],
+];
+const pageOf = (block: unknown) => ({ type: 'doc' as const, content: [block] });
+
+describe('what could run in the browser of a learner', () => {
+  it.each(HARMFUL)('takes no page with %s, new or changed', async (_name, block) => {
+    const doc = pageOf(block);
+    const { body } = await author.call('post', '/lesson-pages', { doc: pageDoc('One') });
+    const { id, revision } = SavedPage.parse(body);
+    const added = await author.call('post', '/lesson-pages', { doc });
+    const changed = await author.call('put', `/lesson-pages/${id}`, { revision, doc });
+    for (const answer of [added, changed]) {
+      expect(answer).toMatchObject({ status: 400, body: { error: { code: 'validation_failed' } } });
+    }
+    const kept = LessonPage.parse((await author.call('get', `/lesson-pages/${id}`)).body);
+    expect(kept.doc).toEqual(pageDoc('One'));
+  });
+
+  it('sends on no page with it, even one put into the database by hand', async () => {
+    const { page, courseId, itemId, learner } = await readable();
+    for (const [, block] of HARMFUL) {
+      await w.db
+        .update(schema.lessonPages)
+        .set({ doc: pageOf(block) as never })
+        .where(eq(schema.lessonPages.id, page.id));
+      const answers = [
+        await learner.call('post', `/me/courses/${courseId}/items/${itemId}/launch`),
+        await author.call('get', `/lesson-pages/${page.id}`),
+      ];
+      for (const { status, body } of answers) {
+        expect(status).toBe(500);
+        expect(JSON.stringify(body)).not.toMatch(/alert|script|e\.org/);
+      }
+    }
   });
 });
 

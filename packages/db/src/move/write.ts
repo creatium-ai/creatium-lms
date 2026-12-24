@@ -4,7 +4,7 @@ import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { organisations } from '../schema.js';
 import { type MovedRow } from './read.js';
-import { MOVED_TABLES, movedTable } from './tables.js';
+import { keysOf, MOVED_TABLES, movedTable } from './tables.js';
 import { type MovedTable } from './types.js';
 
 const list = (parts: SQL[]): SQL => sql.join(parts, sql`, `);
@@ -70,7 +70,29 @@ async function holdArriving(tx: Transaction, organisationId: string): Promise<vo
   }
 }
 
-/** Writes a page that `readMovedPage` gave. The tables come in the order of `movedTableNames`. */
+/**
+ * Whether this very page was written before. A page goes in as a whole or not at all, so finding
+ * only some of its rows means that it is another page than the one that was written.
+ */
+async function isIn(tx: Transaction, moved: MovedTable, rows: readonly MovedRow[]) {
+  const keys = keysOf(moved).map(({ name }) => name);
+  const { from, value } = given(moved, keys, rows);
+  const same = keys.map((name) => sql`present.${named(name)} = ${value(name)}`);
+  const [{ found }] = await rowsOf<{ found: number }>(
+    tx,
+    sql`select count(*)::int as found from ${moved.table} present
+      join ${from} on ${sql.join(same, sql` and `)}`,
+  );
+  if (found > 0 && found < rows.length) {
+    throw new Error(`Only some of these rows of ${getTableName(moved.table)} are here already`);
+  }
+  return found > 0;
+}
+
+/**
+ * Writes a page that `readMovedPage` gave. The tables come in the order of `movedTableNames`.
+ * A page may be sent again, as when the answer to the first time was lost: it goes in once.
+ */
 export async function writeMovedPage(
   tx: Transaction,
   organisationId: string,
@@ -87,6 +109,9 @@ export async function writeMovedPage(
   }
   const names = namesIn(moved, rows);
   requireCompany(rows, organisationId);
+  if (await isIn(tx, moved, rows)) {
+    return;
+  }
   const { from, value } = given(moved, names, rows);
   const now = names.filter((name) => !moved.later?.includes(name));
   const triggers = await enrollingTriggers(tx, table);
@@ -123,13 +148,19 @@ export async function tieMovedPage(
   );
 }
 
-/** The company's own row, which every other one needs. It is closed until the move is finished. */
-export async function writeArrivingCompany(tx: Transaction, row: MovedRow): Promise<void> {
+/**
+ * The company's own row, which every other one needs. It is closed until the move is finished.
+ * False when another company already uses its address.
+ */
+export async function writeArrivingCompany(tx: Transaction, row: MovedRow): Promise<boolean> {
   const moved = movedTable(getTableName(organisations));
   const names = namesIn(moved, [row]);
   const { from, value } = given(moved, names, [row]);
-  await tx.execute(
+  const written = await rowsOf<{ id: string }>(
+    tx,
     sql`insert into organisations (${list(names.map(named))}, closed_at)
-      select ${list(names.map(value))}, now() from ${from}`,
+      select ${list(names.map(value))}, now() from ${from}
+      on conflict (slug) do nothing returning organisations.id::text as id`,
   );
+  return written.length === 1;
 }

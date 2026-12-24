@@ -76,6 +76,27 @@ export function completionOf(content: CourseContent | null): MyCourse['course'][
   return { rule: isPackage(content) ? 'content_reports' : 'on_result' };
 }
 
+function placeIn(attempt: MockAttempt, videoId: string | null, length: number | null): number {
+  const at = attempt.positionSeconds;
+  const isOver = attempt.completedAt !== null || at >= (length ?? 0) - 2;
+  return isOver || attempt.videoId !== videoId ? 0 : at;
+}
+
+/** What a page may show of a video before it opens. Nothing for any other kind. */
+export function videoBefore({ course, attempt }: MockEnrolment): Pick<MyCourse['course'], 'video'> {
+  const { content } = course;
+  if (content?.kind !== 'video') {
+    return {};
+  }
+  const { file, durationSeconds } = content;
+  return {
+    video: {
+      uploaded: file !== null,
+      resumeAtSeconds: attempt ? placeIn(attempt, file?.videoId ?? null, durationSeconds) : 0,
+    },
+  };
+}
+
 /** The attempt of a course or an item; a course made of modules follows from its items. */
 export function attemptOf(enrolment: MockEnrolment): AttemptProgress | null {
   const items = itemsOf(enrolment);
@@ -141,6 +162,7 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
       linkHost:
         content?.kind === 'link' || content?.kind === 'lti' ? new URL(content.url).hostname : null,
       completion: completionOf(content),
+      ...videoBefore(enrolment),
     },
     attempt: attemptOf(enrolment),
     ...(items.length > 0 ? { itemCounts: { total: items.length, completed } } : {}),

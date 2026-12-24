@@ -35,6 +35,11 @@ const APP = '/admin/connector-apps/google_drive';
  */
 const requests: Record<string, With | With[]> = {
   'GET /me': at(() => '/me'),
+  'GET /me/lms': at(() => '/me/lms'),
+  'POST /me/lms': at(
+    () => '/me/lms',
+    () => ({ name: 'New LMS', slug: 'new-lms' }),
+  ),
   'GET /me/profile': at(() => '/me/profile'),
   'GET /me/name': at(() => '/me/name'),
   'PUT /me/name': at(
@@ -46,6 +51,7 @@ const requests: Record<string, With | With[]> = {
     () => '/me/password',
     () => ({ password: 'a made-up password' }),
   ),
+  'PUT /me/two-step': at(() => '/me/two-step'),
   'DELETE /me/two-step': at(() => '/me/two-step'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
@@ -417,6 +423,9 @@ const requests: Record<string, With | With[]> = {
 
   'GET /me/courses': at(() => '/me/courses'),
   'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
+  'GET /me/courses/:courseId/video-preview': at(
+    (a) => `/me/courses/${a.playedCourse}/video-preview`,
+  ),
   'GET /me/courses/:courseId/picture': at((a) => `/me/courses/${a.course}/picture`),
   'GET /me/courses/:courseId/outline': at((a) => `/me/courses/${a.course}/outline`),
   'POST /me/courses/:courseId/launch': at((a) => `/me/courses/${a.course}/launch`),
@@ -551,6 +560,7 @@ export const leftOut: Record<string, string> = {
   'GET /.well-known/jwks.json': 'public keys of the install',
   'GET /openapi.json': 'the API document',
   'GET /mail/status': 'whether the install can send mail',
+  'GET /packages/status': 'whether the install takes packages',
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',

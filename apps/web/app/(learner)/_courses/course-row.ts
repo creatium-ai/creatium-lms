@@ -67,6 +67,16 @@ export function durationText(seconds: number | null): string | null {
   return parts.filter(Boolean).join(' ');
 }
 
+/** A place in a video, or its length, as a player shows it: "3:20" or "1:05:09". */
+export function clockText(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const hours = Math.floor(whole / (MINUTE * MINUTE));
+  const minutes = Math.floor(whole / MINUTE) % MINUTE;
+  const two = (part: number): string => String(part).padStart(2, '0');
+  const rest = two(whole % MINUTE);
+  return hours > 0 ? `${hours}:${two(minutes)}:${rest}` : `${minutes}:${rest}`;
+}
+
 /** The server's 0 to 1 as a whole percent, rounded down so 100 only shows when it is all done. */
 export function percentOf(progress: number): number {
   return Math.min(FULL, Math.max(0, Math.floor(progress * FULL)));

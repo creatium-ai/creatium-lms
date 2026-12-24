@@ -6,6 +6,7 @@ import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
+import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 const { attempts, courses, enrolments } = schema;
 
@@ -91,6 +92,7 @@ export interface MyCourse {
     /** The site a link or LTI tool opens, for the page to name before the click. Null for other kinds. */
     linkHost: string | null;
     completion: LearnerCompletion | null;
+    video?: VideoBefore;
   };
   /** How far the person is with the course as a whole. */
   attempt: AttemptState | null;
@@ -161,6 +163,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
       durationSeconds: course.durationSeconds,
       linkHost: linkHostOf(course),
       completion: kind === null ? null : completionOf({ ...course, kind }),
+      ...videoBeforeOf(course, attempt),
     },
     attempt: attemptStateOf(attempt),
     ...(counts ? { itemCounts: counts } : {}),

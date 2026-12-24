@@ -8,7 +8,7 @@ import {
 } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { answerVideo } from '../answer-video';
+import { answerPreview, answerVideo } from '../answer-video';
 
 const TOKEN = 'invented-address';
 const servers: Server[] = [];
@@ -101,4 +101,22 @@ describe('what reaches the player', () => {
     answer.destroy();
     await left;
   });
+});
+
+it('asks for a still picture as the person signed in, in the LMS they opened last', async () => {
+  const lms = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+  const course = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a02';
+  const baseUrl = await listen((req, res) => {
+    const known =
+      req.headers['x-lms-company'] === lms && req.headers.authorization === 'Bearer theirs';
+    res.writeHead(known ? 200 : 404, { 'content-type': 'video/mp4' }).end();
+  });
+  const statusFor = async (cookies: Record<string, string>) => {
+    const address = await listen(
+      (req, res) => void answerPreview(Object.assign(req, { cookies }), res, course, { baseUrl }),
+    );
+    return (await fetch(address)).status;
+  };
+  expect(await statusFor({ lms_access_token: 'theirs', lms_company: lms })).toBe(200);
+  expect(await statusFor({ lms_access_token: 'theirs', lms_company: 'x' })).not.toBe(200);
 });

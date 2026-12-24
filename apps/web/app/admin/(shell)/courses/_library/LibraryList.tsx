@@ -11,9 +11,12 @@ import { Results } from '../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
 import { OWN_PATH } from '../_list/list-state';
 import { ListStack } from '../_list/styles';
+import type { AskItem } from './change/ItemMenu';
 import { itemsText, LIBRARY_COPY as C, showAllText } from './copy';
 import {
+  ARCHIVED_PATH,
   isFiltered,
+  LIBRARY_LIST_ID,
   LIBRARY_PATH,
   LIBRARY_TRAIL,
   libraryHref,
@@ -26,7 +29,28 @@ import * as S from './styles';
 
 type Items = Extract<LibraryView, { kind: 'rows' }>;
 
-function Empty({ state }: { state: LibraryState }): JSX.Element {
+/** Nothing is offered, or nothing was archived: each says the way to the other. */
+function Nothing({ archived, hasArchived }: { archived: boolean; hasArchived?: boolean }) {
+  return archived ? (
+    <EmptyState
+      icon={<BookIcon />}
+      title={C.noneArchivedTitle}
+      body={C.noneArchivedBody}
+      action={<ActionLink href={LIBRARY_PATH}>{C.back}</ActionLink>}
+    />
+  ) : (
+    <EmptyState
+      icon={<BookIcon />}
+      title={C.emptyTitle}
+      body={C.emptyBody}
+      action={
+        hasArchived ? <ActionLink href={ARCHIVED_PATH}>{C.seeArchived}</ActionLink> : undefined
+      }
+    />
+  );
+}
+
+function Empty({ view: { state, hasArchived } }: { view: LibraryView }): JSX.Element {
   if (state.after !== null) {
     const start = libraryHref({ ...state, after: null });
     return (
@@ -46,16 +70,18 @@ function Empty({ state }: { state: LibraryState }): JSX.Element {
       action={<ActionLink href={LIBRARY_PATH}>{C.clear}</ActionLink>}
     />
   ) : (
-    <EmptyState icon={<BookIcon />} title={C.emptyTitle} body={C.emptyBody} />
+    <Nothing archived={state.archived} hasArchived={hasArchived} />
   );
 }
 
-interface ShownProps extends Pick<LibraryListProps, 'view' | 'onWrite'> {
+interface ShownProps {
+  view: LibraryView;
   busy: boolean;
+  onAsk: AskItem;
 }
 
 /** What stands where the list goes: the items, that there are none, or why they are missing. */
-function Shown({ view, busy, onWrite }: ShownProps): JSX.Element {
+function Shown({ view, busy, onAsk }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
@@ -64,10 +90,10 @@ function Shown({ view, busy, onWrite }: ShownProps): JSX.Element {
     );
   }
   return view.rows.length > 0 ? (
-    <LibraryGrid items={view.rows} busy={busy} onWrite={onWrite} />
+    <LibraryGrid items={view.rows} archived={view.state.archived} {...{ busy, onAsk }} />
   ) : (
     <Card>
-      <Empty state={view.state} />
+      <Empty view={view} />
     </Card>
   );
 }
@@ -136,8 +162,9 @@ function AddressNotice({ view, refused }: { view: Items; refused: boolean }): JS
   ) : null;
 }
 
-/** A type that has no items still needs the way to another type. */
-const canSearch = (view: LibraryView): boolean => searchable(view) || view.state.type !== null;
+/** A type that has no items still needs the way to another type, and the archive the way out. */
+const canSearch = (view: LibraryView): boolean =>
+  searchable(view) || view.state.type !== null || view.state.archived;
 
 /** The way to what is assigned on its own, for as long as there is any. */
 const Own = ({ isShown }: { isShown: boolean }): JSX.Element | null =>
@@ -148,13 +175,13 @@ export interface LibraryListProps {
   /** The address asked for a search the API would refuse. */
   refusedSearch: boolean;
   hasOwn: boolean;
-  /** Opens a page of the library to go on writing it. */
-  onWrite: (item: LibraryCard) => void;
+  /** An action was chosen from the menu of an item. */
+  onAsk: AskItem;
 }
 
 /** The library: search and type, the first few items, then all of them when asked for. */
 export function LibraryList(props: LibraryListProps): JSX.Element {
-  const { view, refusedSearch, hasOwn, onWrite } = props;
+  const { view, refusedSearch, hasOwn, onAsk } = props;
   const { state } = view;
   const items = view.kind === 'rows' ? view : null;
   const shown = items && `${itemsText(items.rows.length)} shown.`;
@@ -167,8 +194,14 @@ export function LibraryList(props: LibraryListProps): JSX.Element {
       {canSearch(view) ? <LibraryToolbar state={state} go={paging.change} /> : null}
       <Own isShown={hasOwn} />
       {items ? <AddressNotice view={items} refused={refusedSearch} /> : null}
-      <Results ref={paging.results} tabIndex={-1} role="region" aria-label={C.region}>
-        <Shown view={view} busy={pending} onWrite={onWrite} />
+      <Results
+        ref={paging.results}
+        id={LIBRARY_LIST_ID}
+        tabIndex={-1}
+        role="region"
+        aria-label={C.region}
+      >
+        <Shown view={view} busy={pending} onAsk={onAsk} />
       </Results>
       {items?.rows.length ? (
         <More view={items} pending={pending} paging={paging} onShowAll={showAll} />

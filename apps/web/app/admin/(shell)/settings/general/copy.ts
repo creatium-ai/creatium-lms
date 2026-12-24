@@ -2,6 +2,7 @@ import type { SaveProblem } from '../../../setup/actions';
 
 export const COPY = {
   name: 'Company name',
+  example: 'Example School',
   hint: 'People see it in emails and on the sign-in page.',
   save: 'Save',
   saving: 'Saving…',

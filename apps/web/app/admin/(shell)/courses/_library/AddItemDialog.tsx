@@ -1,12 +1,9 @@
 'use client';
 
-import { Button, Dialog } from '@open-lms/maker-ui';
-import { useId, type JSX, type RefObject } from 'react';
+import type { JSX, RefObject } from 'react';
 import { failureText } from '../_copy/reasons';
-import { Problem } from '../_form/CourseForm';
-import { Form } from '../_form/styles';
 import { ITEM_COPY as C, ITEM_TITLE, NOT_ADDED, type LinkedKind } from './copy';
-import { ItemFields } from './ItemFields';
+import { ItemFormDialog } from './ItemFormDialog';
 import { useAddItem } from './useAddItem';
 
 export interface AddItemDialogProps {
@@ -19,40 +16,14 @@ export interface AddItemDialogProps {
 /** Asks what to add to the library: something that exists already, by its address. */
 export function AddItemDialog(props: AddItemDialogProps): JSX.Element {
   const { kind, onAdded, onClose, returnFocus } = props;
-  const formId = useId();
-  const { problem, submit, ...form } = useAddItem(kind, onAdded);
+  const form = useAddItem(kind, onAdded);
   return (
-    <Dialog
-      open
+    <ItemFormDialog
       title={ITEM_TITLE[kind]}
-      busy={form.busy}
-      onClose={onClose}
-      returnFocus={returnFocus}
-      actions={
-        <Button
-          type="submit"
-          form={formId}
-          size="lg"
-          fullWidth
-          loading={form.busy}
-          busyLabel={C.adding}
-        >
-          {C.add}
-        </Button>
-      }
-    >
-      <Form
-        id={formId}
-        noValidate
-        data-in-dialog
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <ItemFields {...form} />
-        <Problem text={problem ? failureText(problem, NOT_ADDED) : null} />
-      </Form>
-    </Dialog>
+      form={form}
+      problem={form.problem && failureText(form.problem, NOT_ADDED)}
+      submit={{ label: C.add, busy: C.adding }}
+      {...{ onClose, returnFocus }}
+    />
   );
 }

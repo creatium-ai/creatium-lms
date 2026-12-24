@@ -148,9 +148,12 @@ export async function hasWayIn(call: AdminCall, account: Account): Promise<boole
 }
 
 /** Whether someone else's sign-in, such as a school's, can sign this account in. */
-export async function isLinked(call: AdminCall, { id }: Account): Promise<boolean> {
-  return (await listFrom(call, `${userPath(id)}/federated-identity`, 'links')).length > 0;
+export async function isLinked(call: AdminCall, { id }: Pick<Account, 'id'>): Promise<boolean> {
+  return (await linksOf(call, id)).length > 0;
 }
+
+export const linksOf = (call: AdminCall, id: string): Promise<unknown[]> =>
+  listFrom(call, `${userPath(id)}/federated-identity`, 'links');
 
 function ruleIn(body: unknown): string | undefined {
   const { error_description: described, errorMessage } = isObject(body) ? body : {};

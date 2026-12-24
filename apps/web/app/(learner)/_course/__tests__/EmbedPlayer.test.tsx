@@ -22,6 +22,7 @@ vi.mock('../../_client/learner-api', async () => ({
 
 const URL_OF_IT = 'https://lessons.example.org/1?embed=true';
 const FINISHED = 'I have finished';
+const NEW_TAB = 'Open it in a new tab.';
 const PLAYS = 'autoplay; fullscreen';
 const RECORDS = 'microphone; camera; autoplay; fullscreen; display-capture';
 const PATHS = { signInPath: null, signOutPath: null };
@@ -75,10 +76,8 @@ describe('a lesson shown inside the page, before it is started', () => {
     expect(launchItem).not.toHaveBeenCalled();
   });
 
-  it('is named by its label, on the page and in the list', () => {
+  it('is named by its label in the list', () => {
     show('assessment');
-    const title = screen.getByRole('heading', { level: 1 });
-    expect(title.nextElementSibling?.textContent).toBe('Assessment');
     expect(screen.getByRole('link', { name: /^Our pricing page Assessment/ })).toBeTruthy();
   });
 });
@@ -132,10 +131,19 @@ describe('a lesson shown inside the page, once started', () => {
   it('can be opened in a new tab, for a site that refuses to be framed', async () => {
     show('video');
     await press('Start the video');
-    const link = screen.getByRole('link', { name: 'Open in a new tab' });
+    const link = screen.getByRole('link', { name: NEW_TAB });
     expect(link.getAttribute('href')).toBe(URL_OF_IT);
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
+  });
+
+  it('plays a YouTube link in its player, and opens its page in a new tab', async () => {
+    const url = 'https://www.youtube.com/watch?v=abcDEF123_-';
+    answers({ url });
+    show('video');
+    await press('Start the video');
+    expect(frame()?.getAttribute('src')).toBe('https://www.youtube.com/embed/abcDEF123_-');
+    expect(screen.getByRole('link', { name: NEW_TAB }).getAttribute('href')).toBe(url);
   });
 
   it('is done when the learner says so, and stays on screen', async () => {
@@ -149,7 +157,7 @@ describe('a lesson shown inside the page, once started', () => {
     expect(screen.getByText('Item completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
     expect(frame()).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open in a new tab' }));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: NEW_TAB }));
   });
 
   it('is done at once when opening it is enough', async () => {
@@ -176,7 +184,7 @@ describe('a lesson that cannot be shown inside the page', () => {
     show('video');
     await press('Start the video');
     expect(frame()).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open in a new tab' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: NEW_TAB })).toBeTruthy();
   });
 
   it('starts nothing for a page of this site, and offers the new tab instead', async () => {

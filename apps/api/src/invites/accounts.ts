@@ -67,11 +67,20 @@ export interface OwnAccounts {
     password: string,
   ): Promise<{ ok: true } | { ok: false; rule?: string }>;
   turnOffTwoStep(signInId: string): Promise<void>;
+  /**
+   * Who else can sign this account in: the alias of each service linked to it, and
+   * `directory:<id>` for a directory it comes from. Undefined when there is no such account.
+   */
+  tiedTo(signInId: string): Promise<string[] | undefined>;
+  /** Has sign-in ask for the code in the way that counts for an admin role. */
+  askForCode(signInId: string): Promise<void>;
 }
 
 /** Whose account it is. `signInId` is the one their sign-in carries, null before the first. */
 export interface PersonLater extends Pick<InvitedPerson, 'personId' | 'email'> {
   signInId: string | null;
+  /** Answer as for anybody, but leave the account alone: it is used in another LMS too. */
+  leaveAsIs?: boolean;
 }
 
 /** For someone given a role that needs a code after their account was made. */
@@ -93,6 +102,11 @@ export interface SignInAccounts {
   ensureFor(person: InvitedPerson): Promise<void | FirstPassword>;
   /** Read-only lookup before a person exists here, for public company sign-up. */
   canSignIn?(email: string): Promise<boolean>;
+  /**
+   * A way in to an account that exists, right after a code from its mailbox was typed. Undefined
+   * when that must not be enough. Reads only.
+   */
+  passFor?(email: string): Promise<{ signInId: string; signInPass: string } | undefined>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
   /** There only when accounts can be made that need no password. */

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AttemptProgress, ItemCounts, LaunchResponse, LearnerCompletion } from './attempt.js';
 import { CourseKind, LinkActivity, LinkOpening } from './content.js';
 import { CourseCover } from './cover.js';
+import { VideoBefore } from './video.js';
 
 export const LearnerState = z.enum(['not_started', 'in_progress', 'completed']);
 export type LearnerState = z.infer<typeof LearnerState>;
@@ -19,6 +20,8 @@ export const MyItem = z.object({
   activity: LinkActivity.optional(),
   openIn: LinkOpening.optional(),
   completion: LearnerCompletion,
+  /** Left out unless the item is a video. */
+  video: VideoBefore.optional(),
   state: LearnerState,
   /** The person's own attempt at this item. Reports and "I have finished" go to its id. */
   attempt: AttemptProgress.nullable(),

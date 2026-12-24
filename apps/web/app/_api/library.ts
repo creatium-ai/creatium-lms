@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
 
 const LIBRARY = '/library-items';
+const one = (id: string): string => `${LIBRARY}/${encodeURIComponent(id)}`;
 const isKnown = (kind: string): boolean => LIBRARY_KINDS.some((known) => known === kind);
 
 // An API newer than this build can have more types. One such item must not cost people the list.
@@ -37,12 +38,25 @@ export const addLibraryItem = (
 ): Promise<ApiResult<LibraryItem>> =>
   callAdminApi({ method: 'POST', path: LIBRARY, body, shape: LibraryItem }, session);
 
-export const updateLibraryItem = (
+/** Changes the library alone: courses that have the item keep the copy they took. */
+export const changeLibraryItem = (
   id: string,
   body: UpdateLibraryItemBody,
   session?: ApiSession,
 ): Promise<ApiResult<LibraryItem>> =>
+  callAdminApi({ method: 'PATCH', path: one(id), body, shape: LibraryItem }, session);
+
+/** Puts an item away, or offers it again. */
+export const setLibraryItemArchived = (
+  id: string,
+  archived: boolean,
+  session?: ApiSession,
+): Promise<ApiResult<LibraryItem>> =>
   callAdminApi(
-    { method: 'PATCH', path: `${LIBRARY}/${encodeURIComponent(id)}`, body, shape: LibraryItem },
+    {
+      method: 'POST',
+      path: `${one(id)}/${archived ? 'archive' : 'restore'}`,
+      shape: LibraryItem,
+    },
     session,
   );

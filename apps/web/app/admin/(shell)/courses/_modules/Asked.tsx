@@ -2,6 +2,7 @@
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import { itemAt, placeOf } from './changes';
 import type { Draft, DraftItem, DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
@@ -43,12 +44,13 @@ function WritePage({ draft, editor, module, itemKey }: WriteProps): JSX.Element 
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 
 function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
+  const takesPackages = useTakesPackages();
   return (
     <ConfirmDialog
       open
       tone="danger"
       title={C.removeItemTitle(item.title)}
-      message={C.removePackage}
+      message={C.removePackage(takesPackages)}
       confirmLabel={C.remove}
       onClose={editor.close}
       onConfirm={() => editor.removeItem(item)}

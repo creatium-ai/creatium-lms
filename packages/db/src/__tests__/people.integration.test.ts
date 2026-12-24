@@ -68,13 +68,17 @@ describe('sign-in id', () => {
     expect(await sqlStateOf(addPerson(orgA, {}))).toBeUndefined();
   });
 
-  it.each([
-    ['the same organisation', () => orgA],
-    ['another organisation', () => orgB],
-  ])('cannot be on two people in %s', async (_, otherOrg) => {
+  it('cannot be on two people in one organisation', async () => {
     const externalId = `sub-${crypto.randomUUID()}`;
     await seedPerson(t.db, orgA, { externalId });
-    expect(await sqlStateOf(addPerson(otherOrg(), { externalId }))).toBe(SQLSTATE.unique);
+    expect(await sqlStateOf(addPerson(orgA, { externalId }))).toBe(SQLSTATE.unique);
+  });
+
+  it('can be on one person in each organisation, and on no second one there', async () => {
+    const externalId = `sub-${crypto.randomUUID()}`;
+    await seedPerson(t.db, orgA, { externalId });
+    expect(await sqlStateOf(addPerson(orgB, { externalId }))).toBeUndefined();
+    expect(await sqlStateOf(addPerson(orgB, { externalId }))).toBe(SQLSTATE.unique);
   });
 });
 

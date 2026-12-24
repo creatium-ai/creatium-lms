@@ -4,6 +4,7 @@ import { companyLimits, createDb, ping } from '@open-lms/db';
 import { createApp } from './app.js';
 import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
+import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
 import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
 import { reasonOf } from './errors.js';
@@ -14,6 +15,7 @@ import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
 import { ltiSettings } from './lti/settings.js';
 import { logger } from './logger.js';
+import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
@@ -23,6 +25,7 @@ import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { storageAnswers } from './readiness.js';
+import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
@@ -58,6 +61,7 @@ const invites = ((): StartedInvites => {
   }
 })();
 const { mailer } = invites;
+const tiedTo = askTiedTo(invites.accounts.own);
 
 const db = createDb(process.env.DATABASE_URL, (reason) =>
   logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
@@ -70,7 +74,7 @@ await ensureFirstAdmin(db, process.env, logTo(logger));
 
 const mcp = startAssistantAccess(
   process.env,
-  (claims) => loadAssistantPrincipal(db, claims),
+  (claims) => loadAssistantPrincipal(db, claims, tiedTo),
   (line) => logger.error(line),
 );
 logTo(logger)(mcpSwitchLine(!!mcp.access));
@@ -92,6 +96,7 @@ const media = storage && s3MediaStore(storage);
 if (!storage) {
   logger.warn('S3_ENDPOINT (or S3_HOST) and S3_BUCKET are not set. Videos cannot be uploaded.');
 }
+const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
 const app = createApp({
   db,
   readiness: {
@@ -100,7 +105,7 @@ const app = createApp({
   },
   authenticate: startSignIn(
     process.env,
-    (claims) => loadPrincipal(db, claims, logTo(logger)),
+    (claims, asked) => loadPrincipal(db, claims, logTo(logger), asked, tiedTo),
     logTo(logger),
   ),
   logger,
@@ -119,7 +124,7 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
-  sampleCourses: await loadSampleCourses(process.env, logTo(logger)),
+  sampleCourses,
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 
@@ -137,9 +142,13 @@ process.once('SIGTERM', () => {
 });
 
 startPageSweep(db, logTo(logger));
+if (sampleCourses) {
+  startReadyCourses(db, sampleCourses, logTo(logger));
+}
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
+void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 
 if (storage && media) {

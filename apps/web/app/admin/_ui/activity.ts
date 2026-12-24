@@ -8,6 +8,7 @@ import {
   MEMBERSHIP_DID,
   type AfterName,
 } from './membership-words';
+import { ORGANISATION_DID } from './organisation-words';
 import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 
@@ -53,10 +54,7 @@ const DID: Readonly<Record<string, string>> = {
   'group_role_mapping.deleted': 'removed the role of',
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
-  'organisation.closed': 'closed',
-  'organisation.reopened': 'reopened',
-  'organisation.setup_completed': 'completed setup for',
-  'organisation.renamed': 'changed the name of',
+  ...ORGANISATION_DID,
   'course.created': 'created',
   'course.updated': 'changed',
   'course.published': 'published',

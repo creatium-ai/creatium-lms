@@ -2,16 +2,18 @@
 
 import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { MyOutline } from '../../_api/my-outline';
+import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
-import { isSingle, placeOf, type Place } from './outline-model';
+import { useIsPlain } from './look';
+import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Outline } from './Outline';
+import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
 import { useItem, useOutline } from './use-item';
@@ -32,9 +34,24 @@ export interface ItemViewProps {
 
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
-/** Its place in the course is in the list, so here it is only what it is. */
-const factsOf = ({ item }: Place): string =>
-  [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · ');
+/** Under the title: where it is in the course. Alone or in a plain list, what it is. */
+function Where({ outline, place: { item } }: { outline: MyOutline; place: Place }): JSX.Element {
+  const isPlain = useIsPlain();
+  const all = itemsOf(outline);
+  if (isPlain || all.length === 1) {
+    const facts = [itemLabel(item), durationText(item.durationSeconds)];
+    return <p>{facts.filter(Boolean).join(' · ')}</p>;
+  }
+  return (
+    <p>
+      <span data-wide>
+        <b>{outline.title}</b>
+        {' · '}
+      </span>
+      Lesson {all.indexOf(item) + 1} of {all.length}
+    </p>
+  );
+}
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
@@ -45,10 +62,10 @@ function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): J
   ) : null;
 }
 
-const ItemTitle = ({ title, place }: { title: string; place: Place }): JSX.Element => (
+const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
   <Title>
-    <h1>{title}</h1>
-    <p>{factsOf(place)}</p>
+    <h1>{isSingle(outline) ? outline.title : place.item.title}</h1>
+    <Where outline={outline} place={place} />
   </Title>
 );
 
@@ -68,7 +85,7 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
   const text = about ?? item.description;
   // What is played has its title under it. What is read begins with it.
   const isRead = item.kind === 'page';
-  const title = <ItemTitle title={single ? outline.title : item.title} place={place} />;
+  const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>
       {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
@@ -95,6 +112,17 @@ interface ItemPageProps extends OpenItemProps {
   outline: MyOutline;
 }
 
+/** What stands beside the player: the whole course, which can be this one lesson. */
+function Beside({ outline, item }: { outline: MyOutline; item: MyItem }): JSX.Element | null {
+  const isPlain = useIsPlain();
+  const { title, courseId } = outline;
+  if (isSingle(outline)) {
+    return isPlain ? null : <OneLesson lesson={{ ...item, title }} href={coursePath(courseId)} />;
+  }
+  const List = isPlain ? Outline : Curriculum;
+  return <List outline={outline} currentId={item.id} />;
+}
+
 /** The player and its title, with the whole course beside them. */
 function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
   const single = isSingle(outline);
@@ -102,7 +130,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
     <PlayedContext value={single ? 'course' : 'item'}>
       <Split>
         <OpenItem {...open} />
-        {single ? null : <Outline outline={outline} currentId={open.place.item.id} />}
+        <Beside outline={outline} item={open.place.item} />
       </Split>
     </PlayedContext>
   );

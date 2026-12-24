@@ -5,6 +5,7 @@ on:
       - 'deploy/compose/**'
       - 'deploy/keycloak/**'
       - 'scripts/*ldap*'
+      - 'scripts/sign-in-services.mjs'
       - 'scripts/__tests__/*ldap*'
       - 'docs/sign-in-ldap.md'
       - 'deploy/docker/keycloak-start.sh'

@@ -2,7 +2,7 @@ import 'server-only';
 import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { addLibraryItem, updateLibraryItem } from '../../../../_api/library';
+import { addLibraryItem, changeLibraryItem } from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { checkItem, errorsOfPaths, type ItemErrors } from './item-form';
 import { LIBRARY_PATH } from './library-state';
@@ -45,7 +45,7 @@ export async function keepPage(input: unknown): Promise<KeepPageResult> {
   const answer =
     id === null
       ? await addLibraryItem({ title, description: null, content, thumbnailUrl: null })
-      : await updateLibraryItem(id, { title, content });
+      : await changeLibraryItem(id, { title, content });
   if (!answer.ok) {
     return failureOf(answer);
   }

@@ -11,6 +11,7 @@ import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
+import { ACCOUNT_PATH } from '../_menu/settings-entries';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
 import { ADMIN_BAR_NAME } from './brand';
@@ -34,6 +35,8 @@ import makerGround from './maker-ground.webp';
 const OWN_LOGO = { width: 32, height: 32, objectFit: 'contain' } as const;
 /** The places a phone keeps along its bottom edge; the rest are behind "More". */
 const PHONE_TABS = { keys: ['overview', 'courses', 'people'], more: 'More' };
+/** Opened from the person's picture, so it lights nothing in the menu. */
+const ACCOUNT = { key: 'account', label: 'Your account', path: ACCOUNT_PATH };
 /** Making a course fills the screen: its steps have their own way back and out. */
 const FULL_SCREEN = /^\/admin\/courses\/(new|[^/]+\/(content|publish))$/;
 const MENU_LABELS = { openMenu: 'Open menu', closeMenu: 'Close menu' };
@@ -125,7 +128,7 @@ export function AdminShell({
   const navMode = useNavMode(data.initialLayout);
   const isFullScreen = FULL_SCREEN.test(pathname);
   const { person, signOutPath } = data;
-  const entries = data.groups.flatMap((group) => [...group.entries]);
+  const entries = [...data.groups.flatMap((group) => [...group.entries]), ACCOUNT];
   const activeKey = activeKeyFor(pathname, entries);
   const section = entries.find((entry) => entry.key === activeKey)?.label;
   return (
@@ -137,7 +140,9 @@ export function AdminShell({
       phoneTitle={section ?? ADMIN_BAR_NAME}
       account={<AccountMenu person={person} signOutPath={signOutPath} />}
       accountPlacement="rail"
-      drawerAccount={<DrawerAccount person={person} signOutPath={signOutPath} />}
+      drawerAccount={
+        <DrawerAccount person={person} signOutPath={signOutPath} onLeave={closeDrawerAround} />
+      }
       navMode={navMode}
       phoneTabs={PHONE_TABS}
       chrome={isFullScreen ? 'none' : 'all'}

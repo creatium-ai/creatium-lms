@@ -1,5 +1,6 @@
 import { MeResponse } from '@open-lms/contracts';
 import { type Api } from '../http/route.js';
+import { type Principal } from '../auth/principal.js';
 import { shortCache, type ShortCache } from '../overview/cache.js';
 
 // The web asks on every page. One line per person is enough for as long as a sign-in can last.
@@ -8,6 +9,7 @@ const MAX_PEOPLE = 1000;
 
 export function registerMeRoutes(
   api: Api,
+  showsMyLms: (principal: Principal) => boolean = () => false,
   told: ShortCache<void> = shortCache({ keepMs: QUIET_MS, maxEntries: MAX_PEOPLE }),
 ): void {
   /** Who is signed in and what they may do; the web app reads it to decide what to show. */
@@ -16,6 +18,7 @@ export function registerMeRoutes(
     path: '/me',
     access: 'signed-in',
     response: MeResponse,
+    errors: ['invite_not_accepted'],
     mcp: {
       name: 'get_current_user',
       description:
@@ -31,7 +34,7 @@ export function registerMeRoutes(
           ),
         );
       }
-      return principal;
+      return showsMyLms(principal) ? { ...principal, manyLms: true as const } : principal;
     },
   });
 }

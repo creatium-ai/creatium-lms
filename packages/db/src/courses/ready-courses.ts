@@ -1,18 +1,27 @@
-import { inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { createOnce } from '../create-once.js';
 import { courseItems, courseModules, libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
-import { type CourseRow } from './content-values.js';
+import {
+  type CourseRow,
+  linkColumns,
+  type LinkActivityName,
+  type LinkOpeningName,
+} from './content-values.js';
 import { addPublished, sameId } from './sample.js';
 
-/** One link to open. `type` is what the operator calls it, such as `video` or `assessment`. */
+/** One link to open. `type` is what someone does there; `link` is a web page. */
 export interface ReadyItem {
-  type: string;
+  type: 'link' | LinkActivityName;
   title: string;
   description: string | null;
   url: string;
+  /** Left out, it opens in a new tab. Not every site can be shown inside the course page. */
+  openIn?: LinkOpeningName;
+  /** Its frame may use the microphone, the camera and the screen: a coach, roleplay or simulation. */
+  mayRecord?: boolean;
 }
 
 /** A course the operator wrote down, with every lesson as a link. */
@@ -22,20 +31,32 @@ export interface ReadyCourse {
   category: string | null;
   objectives: string[];
   modules: { title: string; items: ReadyItem[] }[];
+  /**
+   * The ids of the only companies it is for. Left out, it is for every company. Never an address:
+   * whoever signs up first can take one.
+   */
+  onlyFor?: string[];
 }
 
-/**
- * How an item is kept. Every type is a link for now, done when the learner says so: a video needs
- * its length, and an assessment on another site has no type of its own. Look at `type` here once
- * there is one.
- */
-const contentOf = ({ url }: ReadyItem) =>
-  ({ kind: 'link', contentUrl: url, completionRule: 'on_confirm' }) as const;
+/** Every type is kept as a link, done when the learner says so, and labelled with what it is. */
+const contentOf = ({ type, url, openIn, mayRecord }: ReadyItem) =>
+  ({
+    kind: 'link',
+    contentUrl: url,
+    completionRule: 'on_confirm',
+    ...linkColumns({ activity: type === 'link' ? null : type, openIn, mayRecord }),
+  }) as const;
 
-const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
+export const readyCourseId = (organisationId: string, { title }: ReadyCourse): string =>
   sameId('ready-course', organisationId, title);
 
-/** Puts each link in the library once. Answers the library's id for each address it still has. */
+/** What makes two links the same one in the library: where it leads, what it is and how it opens. */
+function linkKey(url: string | null, shown: ReturnType<typeof linkColumns>): string {
+  return [url, shown.activity ?? 'link', shown.openIn, shown.mayRecord].join(' ');
+}
+const keyOfItem = (item: ReadyItem): string => linkKey(item.url, contentOf(item));
+
+/** Puts each link in the library once. Answers the library's id for each link it still has. */
 async function addToLibrary(
   tx: Transaction,
   actor: AuditActor,
@@ -44,7 +65,7 @@ async function addToLibrary(
   const { organisationId } = actor;
   const byId = new Map<string, ReadyItem>();
   for (const item of items) {
-    const id = sameId('ready-item', organisationId, item.url);
+    const id = sameId('ready-item', organisationId, keyOfItem(item));
     byId.set(id, byId.get(id) ?? item);
   }
   const addedBy = actor.type === 'scim_token' ? null : actor.id;
@@ -60,12 +81,12 @@ async function addToLibrary(
   for (const { id } of added) {
     await recordAudit(tx, actor, { action: 'library_item.created', targetId: id, details: {} });
   }
-  // One that was there before may have been given another address since.
+  // One that was there before may have been changed since.
   const kept = await tx
-    .select({ id: libraryItems.id, url: libraryItems.contentUrl })
+    .select()
     .from(libraryItems)
-    .where(inArray(libraryItems.id, [...byId.keys()]));
-  return new Map(kept.flatMap(({ id, url }) => (url === null ? [] : [[url, id]])));
+    .where(and(inArray(libraryItems.id, [...byId.keys()]), eq(libraryItems.kind, 'link')));
+  return new Map(kept.map((row) => [linkKey(row.contentUrl, row), row.id]));
 }
 
 async function addModules(
@@ -92,17 +113,16 @@ async function addModules(
         position,
         title: item.title,
         description: item.description,
-        libraryItemId: library.get(item.url) ?? null,
+        libraryItemId: library.get(keyOfItem(item)) ?? null,
       })),
     ),
   );
 }
 
 async function addOne(tx: Transaction, actor: AuditActor, ready: ReadyCourse): Promise<void> {
-  // `objectives` are saved here once a course has a place for them.
-  const { title, description, category, modules } = ready;
+  const { title, description, category, objectives, modules } = ready;
   const id = readyCourseId(actor.organisationId, ready);
-  const values = { id, title, description, category, hasModules: true };
+  const values = { id, title, description, category, objectives, hasModules: true };
   const course = await addPublished(tx, actor, values);
   if (course) {
     const items = modules.flatMap((module) => module.items);
@@ -112,7 +132,8 @@ async function addOne(tx: Transaction, actor: AuditActor, ready: ReadyCourse): P
 
 /**
  * Adds every course the operator wrote down, published: all of them, or none. One that is there
- * stays as its authors left it. Answers the first. Nobody is enrolled, so each can be deleted.
+ * stays as its authors left it, and one that was deleted comes back: `giveReadyCourses` is what
+ * gives them only once. Answers the first. Nobody is enrolled, so each can be deleted.
  */
 export async function addReadyCourses(
   db: Database,

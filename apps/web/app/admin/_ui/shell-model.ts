@@ -1,5 +1,6 @@
 import type { ShellLayout } from '@open-lms/maker-ui';
 import { ADMIN_HOME, type AdminIconName } from '../_menu/menu';
+import type { SettingsTabKey } from '../_menu/settings-tabs';
 
 /** Everything the shell draws, as plain data the server hands to the browser. */
 export interface ShellData {
@@ -15,6 +16,8 @@ export interface ShellPerson {
   email: string;
   /** Role names as shown to people, such as "Admin". */
   roles: readonly string[];
+  /** Set when their account has, or may make, more than this one LMS. */
+  manyLms?: true;
 }
 
 export interface ShellEntry {
@@ -23,8 +26,12 @@ export interface ShellEntry {
   path: string;
   icon: AdminIconName;
   summary: string;
-  /** A section's pages, drawn as tabs on each of them; the rail links to the first. */
-  tabs?: readonly ShellEntry[];
+  /** A section's pages, all under the one item. */
+  pages?: readonly ShellEntry[];
+  /** The Settings tab that lists the page. */
+  tab?: SettingsTabKey;
+  /** The page's name in that list, when it is shorter there. */
+  rowLabel?: string;
 }
 
 export interface ShellPage {
@@ -46,14 +53,14 @@ export const SHELL_LAYOUTS: readonly ShellLayout[] = ['phone', 'rail', 'full'];
 const within = (pathname: string, path: string): boolean =>
   pathname === path || (path !== ADMIN_HOME && pathname.startsWith(`${path}/`));
 
-/** The entry the address belongs to: the longest path it sits under, a section's tabs included. */
+/** The entry the address belongs to: the longest path it sits under, a section's pages included. */
 export function activeKeyFor(
   pathname: string,
-  entries: readonly (ShellPage & { tabs?: readonly ShellPage[] })[],
+  entries: readonly (ShellPage & { pages?: readonly ShellPage[] })[],
 ): string | undefined {
   const pages = entries.flatMap((entry) => [
     entry,
-    ...(entry.tabs ?? []).map((tab) => ({ key: entry.key, path: tab.path })),
+    ...(entry.pages ?? []).map((page) => ({ key: entry.key, path: page.path })),
   ]);
   const matches = pages.filter((entry) => within(pathname, entry.path));
   matches.sort((a, b) => b.path.length - a.path.length);

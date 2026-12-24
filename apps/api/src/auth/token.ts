@@ -26,6 +26,12 @@ export interface TokenClaims {
   otpVerified?: boolean;
   /** Set when another sign-in service, such as a school's, vouched for this session. */
   throughSchool?: true;
+  /** Which service that was, by its alias on the sign-in server. */
+  provider?: string;
+  /** The realm says that it names such a service whenever there was one, so none means none. */
+  serviceReported?: true;
+  /** The id of the session on the sign-in server. */
+  session?: string;
   /** When the person last proved who they are, in seconds. A renewed token keeps it. */
   authTime?: number;
 }
@@ -89,12 +95,24 @@ function isAccessToken(payload: JWTPayload, header: JWTHeaderParameters): boolea
 }
 
 // The mapper on `lms-web` that copies Keycloak's note of which provider signed the person in.
-const throughSchool = ({ saml_idp: provider }: JWTPayload): true | undefined =>
-  (typeof provider === 'string' && provider !== '') || undefined;
+const throughSchool = ({
+  saml_idp: provider,
+}: JWTPayload): Pick<TokenClaims, 'throughSchool' | 'provider'> =>
+  typeof provider === 'string' && provider !== '' ? { throughSchool: true, provider } : {};
+
+// A fixed claim beside that mapper. A realm or client without the mapper cannot be told from a
+// person's own sign-in otherwise.
+const serviceReported = (payload: JWTPayload): Pick<TokenClaims, 'serviceReported'> =>
+  payload.sign_in_service_reported === true ? { serviceReported: true } : {};
 
 /** When the person last typed a password or code. Left out when the token does not say. */
-const signedInAt = ({ auth_time: authTime }: JWTPayload): Pick<TokenClaims, 'authTime'> =>
-  typeof authTime === 'number' ? { authTime } : {};
+const signedInAt = ({
+  auth_time: authTime,
+  sid: session,
+}: JWTPayload): Pick<TokenClaims, 'authTime' | 'session'> => ({
+  ...(typeof authTime === 'number' ? { authTime } : {}),
+  ...(typeof session === 'string' && session !== '' ? { session } : {}),
+});
 
 function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettings): TokenClaims {
   if (!acceptsGrant(payload, audience, assistant)) {
@@ -114,7 +132,8 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
     email: typeof email === 'string' && email !== '' ? email : undefined,
     emailVerified: verified === true,
     otpVerified: Array.isArray(payload.amr) && payload.amr.includes('otp'),
-    throughSchool: throughSchool(payload),
+    ...throughSchool(payload),
+    ...serviceReported(payload),
     ...signedInAt(payload),
   };
 }

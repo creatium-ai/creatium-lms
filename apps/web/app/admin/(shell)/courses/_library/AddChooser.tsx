@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useId, type JSX, type RefObject } from 'react';
 import { KindIcon } from '../_outline/KindIcon';
 import { newFilePath } from '../_own/paths';
+import { useTakesPackages } from '../_package/PackagesStatus';
 import { TOOL_COURSE_PATH } from '../_tool/paths';
 import { WriteTile } from '../_write/WriteTile';
 import * as S from './add-styles';
@@ -47,6 +48,8 @@ export interface AddChooserProps {
 export function AddChooser(props: AddChooserProps): JSX.Element {
   const { onKind, onWrite, onClose, returnFocus } = props;
   const router = useRouter();
+  const takesPackages = useTakesPackages();
+  const pages = OWN_PAGES.filter(({ id }) => id !== 'package' || takesPackages);
   const [byLink, alone, note] = [useId(), useId(), useId()];
   return (
     <Dialog open size="lg" title={C.title} onClose={onClose} returnFocus={returnFocus}>
@@ -63,8 +66,8 @@ export function AddChooser(props: AddChooserProps): JSX.Element {
       </S.Group>
       <S.Group>
         <S.GroupTitle id={alone}>{C.alone}</S.GroupTitle>
-        <S.Tiles aria-labelledby={alone} aria-describedby={note} data-across={3}>
-          {OWN_PAGES.map(({ id, icon, href }) => (
+        <S.Tiles aria-labelledby={alone} aria-describedby={note} data-across={pages.length}>
+          {pages.map(({ id, icon, href }) => (
             <Tile key={id} icon={icon} label={C[id]} onClick={() => router.push(href)} />
           ))}
         </S.Tiles>

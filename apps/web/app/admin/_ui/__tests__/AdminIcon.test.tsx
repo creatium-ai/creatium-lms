@@ -12,7 +12,7 @@ const drawn = (name: Parameters<typeof AdminIcon>[0]['name']): string | null | u
     ?.getAttribute('data-icon');
 
 describe('AdminIcon', () => {
-  it.each(['cog', 'orgTree', 'bars', 'bookOpen', 'shieldCheck'] as const)(
+  it.each(['cog', 'orgTree', 'bars', 'bookOpen', 'shieldCheck', 'building', 'plug'] as const)(
     'draws its own %s',
     (name) => {
       expect(drawn(name)).toBe(name);
@@ -31,6 +31,8 @@ describe('AdminIcon', () => {
     ['courses', 'bookOpen'],
     ['analytics', 'bars'],
     ['roles', 'shieldCheck'],
+    ['general', 'building'],
+    ['mcp', 'chip'],
   ])('gives %s the %s glyph', (key, icon) => {
     expect(entriesOf(ADMIN_MENU).find((entry) => entry.key === key)?.icon).toBe(icon);
   });

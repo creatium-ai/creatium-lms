@@ -1,6 +1,6 @@
 # Audit log
 
-The audit log says who changed what, and when. Open it at **Settings > Audit log**. Admins, IT
+The audit log says who changed what, and when. Open it at **Settings > Company > Audit log**. Admins, IT
 admins and auditors can read it. Nobody can change or delete a record from the LMS.
 
 ## What is recorded

@@ -4,6 +4,6 @@ import { loadSignIn } from './_state/load';
 
 export const generateMetadata = adminTitle('sign-in');
 
-export default adminPage('sign-in', async ({ me, entry }) => (
-  <SignInScreen title={entry.label} view={await loadSignIn(me.permissions)} />
+export default adminPage('sign-in', async ({ me }) => (
+  <SignInScreen view={await loadSignIn(me.permissions)} />
 ));

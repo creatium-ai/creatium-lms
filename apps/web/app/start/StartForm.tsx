@@ -4,6 +4,7 @@ import { InvitePasswordBody } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
 import type { EntryBrand } from '../admin/_entry/BrandName';
+import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { EntryPage } from '../admin/_entry/EntryPage';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
@@ -42,7 +43,7 @@ function useFocus(form: SignUpForm, screen: string) {
 
 function wordsOf(form: SignUpForm, required: boolean): { title: string; lead: ReactNode } {
   if (form.created) {
-    return { title: PASSWORD.done, lead: '' };
+    return { title: PASSWORD.done, lead: form.created.existing ? PASSWORD.existing : '' };
   }
   if (form.step === 'code') {
     const email = form.email.trim();
@@ -125,7 +126,8 @@ export function StartForm(props: StartFormProps): JSX.Element {
           signInPath={signInPath}
           email={form.email.trim()}
           signInPass={form.created.signInPass}
-          returnTo={ADMIN_HOME}
+          // It sends each person to their own home: someone with an account may be no admin.
+          returnTo={form.created.existing ? SITE_SIGN_IN_PATH : ADMIN_HOME}
           label={PASSWORD.open}
         />
       ) : (

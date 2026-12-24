@@ -9,10 +9,8 @@ import {
   ConfirmCompanySignUpResponse,
 } from '@open-lms/contracts';
 import { nextCompanySlug, type Database } from '@open-lms/db';
-import { check, confirm, sendCode, signUpSetup, type SignUp } from '../company-sign-up/service.js';
-import { type Log } from '../http/request-context.js';
+import { check, confirm, sendCode, type SignUp } from '../company-sign-up/service.js';
 import { type Api } from '../http/route.js';
-import { type InviteSetup } from '../invites/setup.js';
 
 const path = '/company-sign-up';
 const read = { method: 'get', access: 'public', cacheControl: 'no-store' } as const;
@@ -32,9 +30,9 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
     errors: ['too_many_requests'],
     body: CheckCompanySignUpBody,
     response: CheckCompanySignUpResponse,
-    handler: ({ clientAddress, body }) => {
+    handler: ({ clientAddress, body, log }) => {
       setup.limits.confirm(clientAddress);
-      return check(db(), setup, body);
+      return check(db(), setup, { body, log });
     },
   });
   api.route({
@@ -43,9 +41,9 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
     errors: [...post.errors, 'auth_unavailable'],
     body: ConfirmCompanySignUpBody,
     response: ConfirmCompanySignUpResponse,
-    handler: ({ clientAddress, body }) => {
+    handler: ({ clientAddress, body, log }) => {
       setup.limits.confirm(clientAddress);
-      return confirm(db(), setup, body);
+      return confirm(db(), setup, body, log);
     },
   });
 }
@@ -53,14 +51,12 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
 export function registerCompanySignUpRoutes(
   api: Api,
   db: () => Database,
-  invites: InviteSetup,
-  log: Log,
+  setup: SignUp | undefined,
 ) {
-  const setup = signUpSetup(invites, log);
   if (!setup) {
     return;
   }
-  // The web app checks this before showing /start. No account or company details are sent.
+  // The web app checks this before showing /sign-up. No account or company details are sent.
   api.route({
     ...read,
     path,

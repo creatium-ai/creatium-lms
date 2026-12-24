@@ -1,10 +1,11 @@
-import type { LibraryKind } from '@open-lms/contracts';
+import type { LibraryContent, LibraryKind } from '@open-lms/contracts';
 import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import { LINK_COPY } from '../_form/link-shown';
 import type { ShownLibraryKind } from './load';
 
 /** What is added by its address. A page is written instead. */
 export type LinkedKind = Exclude<LibraryKind, 'page'>;
+export type LinkedContent = Exclude<LibraryContent, { kind: 'page' }>;
 
 const LINKED_LABEL: Readonly<Record<LinkedKind, string>> = {
   video: 'Video',
@@ -38,6 +39,12 @@ export const KIND_FILTERS: readonly { value: LibraryKind; label: string }[] = [
   { value: 'link', label: 'Web pages' },
 ];
 
+/** What is offered, or what was put away. */
+export const PLACES = [
+  { value: 'offered', label: 'Available' },
+  { value: 'archived', label: 'Archived' },
+] as const;
+
 /** What an item is and how many courses have it. */
 export const kindAndUse = (item: Labelled, courses: number): string => {
   const label = libraryLabel(item);
@@ -58,6 +65,7 @@ export const LIBRARY_COPY = {
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',
+  show: 'Show',
   list: 'Library',
   region: 'Library items',
   pages: 'Pages of the library',
@@ -67,6 +75,10 @@ export const LIBRARY_COPY = {
   emptyBody: 'Write a page, or add a web page or a video, and it can go in any course.',
   noMatchTitle: 'Nothing matches that search',
   noMatchBody: 'Try another word or type, or add it to the library.',
+  noneArchivedTitle: 'Nothing is archived',
+  noneArchivedBody: 'What you archive is kept here, and you can restore it.',
+  back: 'Back to the library',
+  seeArchived: 'Show archived items',
   pastEndTitle: 'No more items',
   pastEndBody: 'This page is past the end of the library.',
   firstPage: 'Go to the first page',

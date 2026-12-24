@@ -1,8 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { getTableConfig } from 'drizzle-orm/pg-core';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
-import { movedTable, rowsOfCompany } from './tables.js';
+import { keysOf, movedTable, rowsOfCompany } from './tables.js';
 import { type MovedTable } from './types.js';
 
 const ROWS = 500;
@@ -16,15 +15,8 @@ export interface MovedPage {
   next: string[] | null;
 }
 
-function orderOf({ table, order }: MovedTable): NonNullable<MovedTable['order']> {
-  const { columns, primaryKeys } = getTableConfig(table);
-  // By name: what a key of several columns lists are not the columns themselves, and asking those
-  // for their type never ends.
-  const keys = primaryKeys[0]
-    ? primaryKeys[0].columns.flatMap(({ name }) => columns.filter((c) => c.name === name))
-    : columns.filter((column) => column.primary);
-  return order ?? keys.map((key) => ({ by: sql`${key}`, type: key.getSQLType() }));
-}
+const orderOf = (moved: MovedTable): NonNullable<MovedTable['order']> =>
+  moved.order ?? keysOf(moved).map((key) => ({ by: sql`${key}`, type: key.getSQLType() }));
 
 const list = (parts: SQL[]): SQL => sql.join(parts, sql`, `);
 

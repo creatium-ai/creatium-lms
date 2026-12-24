@@ -58,4 +58,22 @@ describe('a page as it is read', () => {
     show({ type: 'image', attrs: { pictureId: 'one', alt: 'A desk' } });
     expect(screen.getByRole('img', { name: 'A desk' }).getAttribute('src')).toBe('/pictures/one');
   });
+
+  it.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
+    'plays nothing from %s',
+    (url) => {
+      const page = show({ type: 'video', attrs: { url } });
+      expect(page.querySelector('iframe, video, a')).toBeNull();
+      expect(page.textContent).toBe('This video cannot be shown here.');
+    },
+  );
+
+  it('gives a part no attribute of its own', () => {
+    const more = { onclick: 'alert(1)', srcdoc: '<b>', dangerouslySetInnerHTML: { __html: '<b>' } };
+    const page = show(
+      { type: 'paragraph', content: [text('Words')], ...more, attrs: more } as never,
+      { type: 'video', attrs: { url: 'https://videos.example.org/1', ...more } },
+    );
+    expect(page.innerHTML).not.toMatch(/onclick|srcdoc|<b>/);
+  });
 });

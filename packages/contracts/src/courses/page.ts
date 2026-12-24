@@ -128,7 +128,15 @@ export const PageDocInput = docWith(ContentUrl, PageVideoUrl)
   .refine((doc) => countOf(doc, 'image') <= MAX_PAGE_PICTURES, 'The page has too many pictures')
   .refine((doc) => countOf(doc, 'video') <= MAX_PAGE_VIDEOS, 'The page has too many videos');
 
-export const PageDoc = docWith(z.string(), z.string());
+/**
+ * A page as it is kept. It is read by this shape each time it is sent on, so a row that did not
+ * come in through the API, as one moved from another server, reaches no one with an address that
+ * runs something. What a new address must be can get stricter; what is kept stays readable.
+ */
+export const PageDoc = docWith(
+  z.string().regex(/^https?:\/\//i, 'Not the address of a web page'),
+  z.string().regex(/^https:\/\//i, 'Not the https address of a video'),
+);
 
 export const pagePictures = ({ content }: PageDoc): string[] => [
   ...new Set(

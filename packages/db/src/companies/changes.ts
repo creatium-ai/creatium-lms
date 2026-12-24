@@ -1,6 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { recordAudit } from '../audit.js';
 import { companyStorageBytes } from '../company-storage.js';
+import { giveUpMove, isPausedForMove } from '../move/move-out.js';
 import { organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
@@ -22,7 +23,10 @@ export function listCompanies(db: Database) {
     .orderBy(asc(name), asc(organisations.id));
 }
 
-/** Repeat requests leave the original timestamp and audit record intact. */
+/**
+ * Repeat requests leave the original timestamp and audit record intact. A move of the company ends
+ * with the operator's decision, so nothing the new LMS asks for later can undo it.
+ */
 export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
   return db.transaction(async (tx) => {
     const [company] = await tx
@@ -33,9 +37,12 @@ export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
     if (!company) {
       return 'missing';
     }
-    if ((company.closedAt !== null) === closed) {
+    const asWanted = (company.closedAt !== null) === closed;
+    // Closed only for a move, so not by the operator yet.
+    if (asWanted && !(await isPausedForMove(tx, company.id))) {
       return 'unchanged';
     }
+    await giveUpMove(tx, company.id);
     await tx
       .update(organisations)
       .set({ closedAt: closed ? sql`clock_timestamp()` : null })

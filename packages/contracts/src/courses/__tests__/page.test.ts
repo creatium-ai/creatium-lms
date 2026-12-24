@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_LIST_DEPTH,
   MAX_PAGE_LENGTH,
+  PageDoc,
   PageDocInput,
   pagePictures,
   type PageList,
@@ -24,7 +25,24 @@ function nested(depth: number): PageList {
     content: [{ type: 'listItem', content: [{ type: 'paragraph' }, ...inside] }],
   };
 }
+const HTTPS = 'https://example.org/talk.mp4';
 const takes = (value: unknown): boolean => PageDocInput.safeParse(value).success;
+
+const HARMFUL = [
+  'javascript:alert(1)',
+  'JaVaScRiPt:alert(1)',
+  ' javascript:alert(1)',
+  '\u0001javascript:alert(1)',
+  'java\nscript:alert(1)',
+  'javascript://example.org/%0aalert(1)',
+  'data:text/html,<script>alert(1)</script>',
+  'blob:https://example.org/1',
+  'vbscript:x',
+  'file:///etc/passwd',
+  '//example.org',
+  '/admin',
+  '',
+];
 
 describe('a page as its author sends it', () => {
   it('takes every part a page can have', () => {
@@ -51,6 +69,9 @@ describe('a page as its author sends it', () => {
       'an attribute on a link',
       doc(says('x', [{ type: 'link', attrs: { href: 'https://example.org/', onclick: 'x' } }])),
     ],
+    ['an attribute on a video', doc({ type: 'video', attrs: { url: HTTPS, srcdoc: '<b>' } })],
+    ['an attribute on a picture', doc(picture({ onerror: 'alert(1)' }))],
+    ['a picture whose id is not one', doc(picture({ pictureId: '../../me' }))],
     ['a heading of the level of the title', doc({ type: 'heading', attrs: { level: 1 } })],
     [
       'a picture by its address',
@@ -69,21 +90,13 @@ describe('a page as its author sends it', () => {
     expect(takes(page)).toBe(false);
   });
 
-  it.each([
-    'javascript:alert(1)',
-    'JaVaScRiPt:alert(1)',
-    ' javascript:alert(1)',
-    'java\nscript:alert(1)',
-    'data:text/html,<script>alert(1)</script>',
-    'vbscript:x',
-    'file:///etc/passwd',
-    'https://name:word@example.org/',
-    '//example.org',
-    '',
-  ])('refuses %j as a link and as a video', (address) => {
-    expect(takes(linkTo(address))).toBe(false);
-    expect(takes(video(address))).toBe(false);
-  });
+  it.each([...HARMFUL, 'https://name:word@example.org/'])(
+    'refuses %j as a link and as a video',
+    (address) => {
+      expect(takes(linkTo(address))).toBe(false);
+      expect(takes(video(address))).toBe(false);
+    },
+  );
 
   it('takes a video over https only', () => {
     expect(takes(video('http://example.org/talk.mp4'))).toBe(false);
@@ -93,5 +106,27 @@ describe('a page as its author sends it', () => {
   it('names each picture once', () => {
     const page = PageDocInput.parse(doc(picture(), picture({ pictureId: PICTURE.toUpperCase() })));
     expect(pagePictures(page)).toEqual([PICTURE]);
+  });
+});
+
+describe('a page as it is sent on', () => {
+  const reads = (value: unknown): boolean => PageDoc.safeParse(value).success;
+
+  it('reads what was kept, whatever a new address must be', () => {
+    expect(reads(linkTo('http://example.org/'))).toBe(true);
+    expect(reads(video(HTTPS))).toBe(true);
+  });
+
+  it.each(HARMFUL)('stops at %j, however it got into the database', (address) => {
+    expect(reads(linkTo(address))).toBe(false);
+    expect(reads(video(address))).toBe(false);
+  });
+
+  it.each([
+    ['a part it does not know', doc({ type: 'script' })],
+    ['an attribute it does not know', doc({ ...says('x'), attrs: { onclick: 'alert(1)' } })],
+    ['HTML', '<p>words</p>'],
+  ])('stops at %s', (_name, page) => {
+    expect(reads(page)).toBe(false);
   });
 });
