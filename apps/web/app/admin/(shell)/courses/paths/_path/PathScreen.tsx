@@ -8,6 +8,7 @@ import { PageStack, ShellLink } from '../../../../_ui/parts';
 import type { Abilities } from '../../_course/abilities';
 import { CoursePage } from '../../_course/styles';
 import type { AssignmentsView } from '../_assigned/load';
+import { PathNews } from '../_assigned/path-news';
 import { PathAssigned } from '../_assigned/PathAssigned';
 import { PATHS_COPY as C } from '../_copy/paths';
 import type { PathLearnersView } from '../_learners/load';
@@ -126,5 +127,9 @@ export function PathScreen(props: PathScreenProps): JSX.Element {
       </PageStack>
     );
   }
-  return <OnePath {...props} path={view.path} />;
+  return (
+    <PathNews>
+      <OnePath {...props} path={view.path} />
+    </PathNews>
+  );
 }

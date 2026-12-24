@@ -28,7 +28,20 @@
         "variant": "outlined"
       },
       "styleOverrides": {
-        "root": "[fn]"
+        "root": {
+          "borderRadius": 20,
+          "backgroundColor": "transparent",
+          "backgroundImage": "linear-gradient(150deg, #FEFDFB, #FDFAF4)",
+          "border": "1px solid rgba(30, 124, 138, 0.18)",
+          "boxShadow": "none",
+          "&:has(.MuiCardActionArea-root:hover)": {
+            "borderColor": "#254f59"
+          },
+          "&:has(.MuiCardActionArea-root:focus-visible)": {
+            "borderColor": "#3d7f8f",
+            "boxShadow": "0px 0px 0px 3px #a8c4cb"
+          }
+        }
       }
     },
     "MuiCardMedia": {
@@ -55,7 +68,37 @@
     },
     "MuiCardActionArea": {
       "styleOverrides": {
-        "root": "[fn]"
+        "root": {
+          "borderRadius": "inherit",
+          "& .MuiCardActionArea-focusHighlight": {
+            "background": "transparent"
+          },
+          "& .MuiCardMedia-root": {
+            "transition": "filter 0.2s ease"
+          },
+          "&:hover": {
+            "backgroundColor": "#f0ebe4",
+            "& .MuiCardMedia-root": {
+              "filter": "brightness(0.92)"
+            }
+          },
+          "&:focus-visible": {
+            "backgroundColor": "transparent"
+          },
+          "&:active": {
+            "backgroundColor": "#e6dfd1"
+          },
+          "&.Mui-disabled": {
+            "& .MuiCardMedia-root": {
+              "opacity": 0.5
+            }
+          },
+          "@media (prefers-reduced-motion: reduce)": {
+            "& .MuiCardMedia-root": {
+              "transition": "none"
+            }
+          }
+        }
       }
     }
   },

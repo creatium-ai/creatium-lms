@@ -98,17 +98,25 @@ test.describe('the admin shell on a desktop', () => {
     );
     await expect(shell.section('Recent activity').getByRole('listitem')).toHaveCount(5);
 
+    await test.step('a name in the activity opens that person', async () => {
+      const activity = shell.section('Recent activity');
+      await activity.getByRole('link', { name: 'Daniel Okafor' }).first().click();
+      await expect(shell.heading('Daniel Okafor')).toBeVisible();
+      await page.goBack();
+      await expect(shell.heading(HOME_HEADING)).toBeVisible();
+    });
+
     await test.step('the logo is a picture that loads, not a broken one', async () => {
       const width = await shell.logoImage.evaluate((image: HTMLImageElement) => image.naturalWidth);
       expect(width).toBeGreaterThan(0);
     });
 
-    await test.step('"New course" and "Audit log" lead to real pages', async () => {
+    await test.step('"New course" and all the activity lead to real pages', async () => {
       await shell.main.getByRole('button', { name: 'New course' }).click();
       await expect(shell.heading('Name your course')).toBeVisible();
       // The steps of a new course have no menu.
       await page.goBack();
-      await shell.main.getByRole('link', { name: 'Audit log' }).click();
+      await shell.main.getByRole('link', { name: 'See all: Recent activity' }).click();
       await expect(shell.heading('Audit log')).toBeVisible();
     });
   });

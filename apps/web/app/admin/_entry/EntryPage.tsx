@@ -33,9 +33,7 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
         <S.Card aria-label={label}>
           <S.Logo>
             <BrandName {...brand} />
-            {brand.picture && brand.showName ? (
-              <span aria-hidden="true">{brand.name}</span>
-            ) : null}
+            {brand.picture && brand.showName ? <span aria-hidden="true">{brand.name}</span> : null}
           </S.Logo>
           <S.Head>
             <S.Title>{title}</S.Title>

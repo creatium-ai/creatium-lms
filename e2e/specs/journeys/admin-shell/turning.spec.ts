@@ -42,6 +42,33 @@ test.describe('the admin shell on a short screen', () => {
     await expect(shell.drawer).toBeVisible();
   });
 
+  test('a phone already on its side can see and open the menu', async ({ page, signInAs }) => {
+    const shell = new AdminShellPage(page);
+    await page.setViewportSize(PORTRAIT);
+    await signInAs('it-admin');
+    await shell.openShell('/admin/people');
+    await page.setViewportSize(LANDSCAPE);
+    await expect(shell.openMenuButton).toBeInViewport({ ratio: 1 });
+    const [icon, bar] = await shell.openMenuButton.evaluate((button) => {
+      const canvas = document.createElement('canvas').getContext('2d');
+      const lightness = (color: string): number => {
+        if (canvas === null) {
+          return 0;
+        }
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [red = 0, green = 0, blue = 0] = canvas.getImageData(0, 0, 1, 1).data;
+        return (red + green + blue) / 3;
+      };
+      const page = getComputedStyle(document.body).backgroundColor;
+      return [lightness(getComputedStyle(button).color), lightness(page)];
+    });
+    expect((bar ?? 0) - (icon ?? 0), 'dark lines on the light bar').toBeGreaterThan(120);
+    await shell.openMenuButton.click();
+    await expect(shell.drawer).toBeVisible();
+    await expect(shell.menuLink('People')).toBeFocused();
+  });
+
   test('the bar names the section, and scrolls away when the phone is on its side', async ({
     page,
     signInAs,

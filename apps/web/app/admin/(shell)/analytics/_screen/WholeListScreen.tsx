@@ -1,7 +1,7 @@
 'use client';
 
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useMemo, type JSX, type ReactNode } from 'react';
 import type { PageLoad } from '../../../_list/load-page';
 import type { ListNavigation } from '../../../_list/navigation';
 import { PageStack, ShellLink } from '../../../_ui/parts';
@@ -25,16 +25,23 @@ export interface WholeListScreenProps {
   /** The team chosen, and whether there is one to choose. */
   team: TeamPick | null;
   hasTeams: boolean;
-  intro: string | undefined;
+  intro: ReactNode;
+  /** What could not be done as the address asked. */
+  notices: ReactNode;
   refusedSearch: boolean;
   nav: ListNavigation<AnalyticsState>;
 }
 
 /** One of the overview's two lists with a page to itself. */
 export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
-  const { view, team, hasTeams, intro, refusedSearch, nav } = props;
+  const { view, team, hasTeams, intro, notices, refusedSearch, nav } = props;
   const { state, teams, courses } = view;
   const isCourses = state.show === 'courses' && courses !== null;
+  // The same rows stay the same view: another one tells the list that its next page is here.
+  const shown = useMemo(
+    () => (isCourses ? asBars(courses, barOf) : asBars(teams, teamBarOf)),
+    [isCourses, courses, teams],
+  );
   const words = isCourses ? COURSES : TEAMS;
   const back = { label: TITLE, href: analyticsHref({ ...state, ...OVERVIEW }) };
   return (
@@ -47,8 +54,9 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
         description={intro}
         actions={hasTeams ? <TeamFilter team={team} go={nav.go} /> : undefined}
       />
+      {notices}
       <WholeList
-        view={isCourses ? asBars(courses, barOf) : asBars(teams, teamBarOf)}
+        view={shown}
         words={words}
         refusedSearch={refusedSearch}
         nav={nav}

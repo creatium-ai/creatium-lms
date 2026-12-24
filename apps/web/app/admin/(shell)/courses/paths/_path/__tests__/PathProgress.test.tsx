@@ -35,3 +35,8 @@ it('says all finished only when all did', () => {
     percentOf(reportOf(4, 4)),
   ]).toEqual([0, 99, 100]);
 });
+
+it('says a whole share as it is', () => {
+  const whole = Array.from({ length: 101 }, (_, completed) => completed);
+  expect(whole.map((completed) => percentOf(reportOf(100, completed)))).toEqual(whole);
+});

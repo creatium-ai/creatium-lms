@@ -8,7 +8,6 @@ import {
   useReturnFocus,
   useScrollLock,
 } from '../../internal';
-import type { ShellLayout } from './AppShell.types';
 
 export interface Drawer {
   open: boolean;
@@ -30,14 +29,17 @@ function useStartLink(open: boolean, panelRef: RefObject<HTMLElement | null>) {
   return start;
 }
 
-/** Phone nav drawer on the shared overlay hooks: a modal layer with trap, Escape and scroll lock. */
-export function useDrawer(layout: ShellLayout): Drawer {
+/**
+ * Phone nav drawer on the shared overlay hooks: a modal layer with trap, Escape and scroll lock.
+ * `available`: the page has the drawer, which only a phone's menu does.
+ */
+export function useDrawer(available: boolean): Drawer {
   const [requested, setRequested] = useState(false);
-  // Leaving the phone layout drops the request, so the drawer never reopens by itself.
-  if (requested && layout !== 'phone') {
+  // Without a drawer on the page the request is dropped, so it never reopens by itself.
+  if (requested && !available) {
     setRequested(false);
   }
-  const open = requested && layout === 'phone';
+  const open = requested && available;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const isTop = useLayer(open);

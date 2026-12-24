@@ -103,6 +103,14 @@ function counted(state: TreeState, id: string | undefined, by: number): TreeStat
   return { ...state, units: { ...state.units, [unit.id]: { ...unit, childCount } } };
 }
 
+/** What a unit counts inside it, from what was just found there: its own count may be older. */
+function countedAnew(state: TreeState, id: string): TreeState {
+  const found = itemsOf(state, id).length;
+  const count = state.units[id]?.childCount ?? 0;
+  const isWhole = groupOf(state, id).next === null;
+  return counted(state, id, isWhole ? found - count : Math.max(0, found - count));
+}
+
 function loaded(state: TreeState, action: Extract<TreeAction, { type: 'loaded' }>): TreeState {
   const ids = action.units.map((unit) => unit.id);
   const before = action.more ? groupOf(state, action.group).ids : [];
@@ -110,7 +118,8 @@ function loaded(state: TreeState, action: Extract<TreeAction, { type: 'loaded' }
   const pinned = groupOf(state, action.group).pinned.filter((id) => !all.includes(id));
   const placed = followPath(state, action.units[0]?.path ?? []);
   const next = withUnits(placed, action.units, action.group);
-  return withGroup(next, action.group, { status: 'loaded', ids: all, pinned, next: action.next });
+  const page = { status: 'loaded', ids: all, pinned, next: action.next } as const;
+  return countedAnew(withGroup(next, action.group, page), action.group);
 }
 
 function pin(state: TreeState, key: string, unit: OrgUnit): TreeState {

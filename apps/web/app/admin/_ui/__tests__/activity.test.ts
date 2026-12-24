@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { AUDIT_ACTIONS, type AuditEvent } from '@open-lms/contracts';
+import { AUDIT_ACTIONS, type AuditEvent, type Permission } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { toActivity } from '../activity';
 
@@ -18,8 +18,9 @@ const event = (extra: Partial<AuditEvent> = {}): AuditEvent => ({
   requestId: null,
   ...extra,
 });
+const READER = ['audit.read', 'people.read', 'courses.manage'] as const;
 const sentence = (given: AuditEvent): string => {
-  const { who, did, to, after } = toActivity(given);
+  const { who, did, to, after } = toActivity(given, READER);
   return [who, did, to, after].filter(Boolean).join(' ');
 };
 
@@ -338,5 +339,90 @@ describe('an audit record as a sentence', () => {
     const within = { ...PERSON, type: 'group', name };
     const details = { groupId: within.id };
     expect(sentence(event({ action, details, within }))).toBe(expected);
+  });
+});
+
+describe('how many people a change was about', () => {
+  const GROUP = { type: 'group', id: PERSON.id, status: 'active', name: 'Warehouse team' } as const;
+
+  it.each([
+    ['group.members_added', '12', 'Asha Rao added 12 people to the group Warehouse team'],
+    ['group.members_added', '1', 'Asha Rao added 1 person to the group Warehouse team'],
+    [
+      'group.members_removed',
+      '1200',
+      'Asha Rao removed 1,200 people from the group Warehouse team',
+    ],
+  ])('counts them for %s (%s)', (action, people, expected) => {
+    expect(sentence(event({ action, subject: GROUP, details: { people } }))).toBe(expected);
+  });
+
+  it.each([undefined, 'many'])('says no number for an older record (%s)', (people) => {
+    const details: AuditEvent['details'] = people === undefined ? {} : { people };
+    const given = event({ action: 'group.members_added', subject: GROUP, details });
+    expect(sentence(given)).toBe('Asha Rao added people to the group Warehouse team');
+  });
+});
+
+describe('the page a name leads to', () => {
+  const { id } = PERSON;
+  const href = (subject: Partial<AuditEvent['subject']>, may: readonly Permission[] = READER) =>
+    toActivity(event({ subject: { ...PERSON, name: 'Li Wei', ...subject } }), may).href;
+
+  it.each([
+    ['person', `/admin/people/${id}`],
+    ['group', `/admin/people/groups/${id}`],
+    ['unit', `/admin/organisation?unit=${id}`],
+    ['course', `/admin/courses/${id}`],
+    ['organisation', null],
+    ['constructor', null],
+  ])('is the page of a %s', (type, expected) => {
+    expect(href({ type })).toBe(expected);
+  });
+
+  it.each(['removed', 'deleted', 'revoked', 'unknown'] as const)(
+    'is none for something that is %s',
+    (status) => {
+      expect(href({ status })).toBeNull();
+    },
+  );
+
+  it('is none for a reader who may not open it', () => {
+    expect(href({}, ['audit.read'])).toBeNull();
+    expect(href({ type: 'course' }, ['audit.read', 'people.read'])).toBeNull();
+  });
+});
+
+describe('the mark beside a change', () => {
+  const mark = (action: string) => toActivity(event({ action }), READER).mark;
+
+  it.each([
+    ['role.given', 'shieldCheck'],
+    ['unit.role_given', 'shieldCheck'],
+    ['person.created', 'person'],
+    ['group.members_added', 'users'],
+    ['unit.created', 'orgTree'],
+    ['course.published', 'bookOpen'],
+    ['course.newer_than_this', 'bookOpen'],
+    ['brand.look_changed', 'palette'],
+    ['constructor', 'cog'],
+  ])('shows what %s was about', (action, icon) => {
+    expect(mark(action)).toEqual({ icon, ends: false });
+  });
+
+  it.each(['person.removed', 'person.deactivated', 'role.removed', 'course.deleted'])(
+    'stands out when %s takes something away',
+    (action) => {
+      expect(mark(action).ends).toBe(true);
+    },
+  );
+
+  it('tells a directory or a sign-in rule from a person', () => {
+    const by = (actor: AuditEvent['actor'], details = {}) =>
+      toActivity(event({ actor, details }), READER).automatic;
+    expect(by({ ...PERSON, name: 'Asha Rao' })).toBe(false);
+    expect(by({ ...PERSON, type: 'scim_token', name: 'Head office directory' })).toBe(true);
+    expect(by(null, { mappingId: PERSON.id })).toBe(true);
+    expect(by(null)).toBe(false);
   });
 });

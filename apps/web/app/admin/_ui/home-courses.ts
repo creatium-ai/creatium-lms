@@ -1,13 +1,14 @@
 import { hiddenText, learnersText } from '../(shell)/courses/_copy/hidden';
 import type { CourseLine } from '../(shell)/courses/_list/CourseGrid';
 import type { HomeCourse } from '../(shell)/courses/_list/load';
+import { percentOfAll } from './percent';
 
 /** Kept on one line, so a narrow card breaks between the two figures and not inside one. */
 const together = (words: string): string => words.replaceAll(' ', '\u00a0');
 
 /** Rounded down, so it says 100% only when everyone is done, and 0% only when nobody is. */
 function percentDone(completed: number, learners: number): number {
-  const percent = Math.floor((completed / learners) * 100);
+  const percent = percentOfAll(completed, learners);
   return completed > 0 ? Math.max(1, percent) : percent;
 }
 

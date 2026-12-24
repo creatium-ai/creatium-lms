@@ -1,4 +1,5 @@
 import type { LearnerProgress } from '@open-lms/contracts';
+import { percentSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
 import { readableDate } from '../_course/model';
 
@@ -23,7 +24,6 @@ export interface LearnerRow {
 
 const NO_NAME = 'Name not given';
 const NOTHING_YET = 'None';
-const HUNDRED = 100;
 
 /** An invited person has no name yet, so their email tells them apart. */
 export const shownName = ({
@@ -38,9 +38,6 @@ function statusOf({ completedAt, attempt }: LearnerProgress): LearnerStatus {
   return attempt === null ? 'not_started' : 'in_progress';
 }
 
-// Rounded down, so nobody reads 100% before the course says it is done.
-const percentOf = (share: number): number => Math.floor(share * HUNDRED + Number.EPSILON * HUNDRED);
-
 function progressOf({ completedAt, attempt }: LearnerProgress): string {
   if (completedAt !== null) {
     return `Completed ${readableDate(completedAt)}`;
@@ -49,7 +46,7 @@ function progressOf({ completedAt, attempt }: LearnerProgress): string {
     return 'Not started';
   }
   // A link tells nothing between being opened and being completed.
-  const percent = percentOf(attempt.progress);
+  const percent = percentSoFar(attempt.progress);
   return percent === 0 ? 'Started' : `${percent}% done`;
 }
 

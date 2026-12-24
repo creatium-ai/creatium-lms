@@ -100,7 +100,9 @@ describe('the analytics page', () => {
   it('shows a manager of some teams their figures and no courses', () => {
     const summary = aSummary({ covers: { units: [TEAM_ID] } });
     show({ figures: { kind: 'figures', summary }, courses: null });
-    expect(screen.getByText(/in the teams you manage/)).toBeTruthy();
+    // As a fact, which a phone shows too.
+    const whose = screen.getByText(/in the teams you manage/);
+    expect(whose.closest('[data-fact]')).not.toBeNull();
     expect(screen.queryByText('By course')).toBeNull();
   });
 });

@@ -79,6 +79,16 @@ describe('how a person is doing', () => {
     expect(facts()).toMatch(/^Added · Invited 3 days ago/);
   });
 
+  it('still says how many courses are done of who cannot learn now', () => {
+    const invite = { text: 'Invited 3 days ago', exact: 'Sent 18 Dec 2026', problem: false };
+    const some = learning({ given: 4, done: 3 });
+    show({ ...PRIYA, status: 'invited', invite, ...some });
+    expect(facts()).toMatch(/^Added · Invited 3 days ago.* · 3 of 4 courses done$/);
+    cleanup();
+    show({ ...PRIYA, status: 'deactivated', ...some });
+    expect(facts()).toBe('Deactivated, 3 of 4 courses done');
+  });
+
   it('comes after the status of a person who was deactivated', () => {
     show({ ...PRIYA, status: 'deactivated', ...learning({ lastActive: justNow() }) });
     expect(facts()).toBe('Deactivated, last active today');

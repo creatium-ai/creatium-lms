@@ -92,3 +92,26 @@ describe('the whole list of teams or courses', () => {
     expect(screen.getByText(/That page link no longer works/)).toBeTruthy();
   });
 });
+
+it('says that the team in the address is gone, and takes it out of the address', () => {
+  const replaced = vi.spyOn(window.history, 'replaceState');
+  show({ ...COURSES, q: 'price' }, { teamGone: true });
+  expect(screen.getByText(/That team is gone/)).toBeTruthy();
+  expect(replaced).toHaveBeenCalledWith(null, '', '/admin/analytics?show=courses&q=price');
+  replaced.mockRestore();
+});
+
+it('keeps the focus on Next until the new rows are there', async () => {
+  const view: AnalyticsView = {
+    state: TEAMS,
+    figures: { kind: 'figures', summary: aSummary() },
+    teams: listed(TEAMS, [aTeam()], 'more'),
+    courses: null,
+    teamGone: false,
+  };
+  const { rerender } = renderInTheme(<AnalyticsScreen view={view} />);
+  const next = screen.getByRole('button', { name: 'Next' });
+  await userEvent.click(next);
+  rerender(<AnalyticsScreen view={view} />);
+  expect(document.activeElement).toBe(next);
+});

@@ -32,7 +32,7 @@ function useNow(): Date | null {
 
 function HomeSection(props: {
   title: string;
-  link: { label: string; href: string };
+  link: { label: string; href: string; ariaLabel?: string };
   boxed?: boolean;
   children: ReactNode;
 }): JSX.Element {
@@ -40,7 +40,9 @@ function HomeSection(props: {
   const head = (
     <SectionHead>
       <SectionTitle>{title}</SectionTitle>
-      <SeeAll href={link.href}>{link.label}</SeeAll>
+      <SeeAll href={link.href} aria-label={link.ariaLabel}>
+        {link.label}
+      </SeeAll>
     </SectionHead>
   );
   return (
@@ -102,7 +104,7 @@ function Changes({ audit, now }: { audit: AuditActivity; now: Date | null }): JS
     <HomeSection
       boxed
       title={HOME_COPY.activity}
-      link={{ label: HOME_COPY.auditLog, href: audit.path }}
+      link={{ label: HOME_COPY.seeAll, href: audit.path, ariaLabel: HOME_COPY.allActivity }}
     >
       <ActivityList result={audit.result} now={now} />
     </HomeSection>
@@ -127,7 +129,7 @@ function CourseSection(
   props: Pick<HomeProps, 'coursesPath' | 'analyticsPath' | 'courses'>,
 ): JSX.Element | null {
   const { coursesPath, analyticsPath, courses } = props;
-  const path = coursesPath ?? analyticsPath;
+  const path = coursesPath ?? (analyticsPath && `${analyticsPath}?show=courses`);
   if (path === null || courses === undefined) {
     return null;
   }

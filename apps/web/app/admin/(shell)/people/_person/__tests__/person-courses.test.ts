@@ -48,3 +48,32 @@ describe('the courses of a person', () => {
     expect(await load()).toEqual({ kind: 'problem' });
   });
 });
+
+describe('a person whose newest courses were all taken away', () => {
+  it('still has the older one', async () => {
+    const removed = Array.from({ length: 50 }, (_, at) => ({
+      ...TAKEN_AWAY,
+      course: course(`removed-${at}`),
+    }));
+    vi.mocked(callAdminApi)
+      .mockResolvedValueOnce({ ok: true, data: { items: removed, nextCursor: 'more' } } as never)
+      .mockResolvedValueOnce({ ok: true, data: { items: [BEGUN], nextCursor: null } } as never);
+    expect(await load()).toMatchObject({ kind: 'given', courses: [{ id: 'b' }] });
+    expect(vi.mocked(callAdminApi).mock.calls[1]?.[0].path).toMatch(/limit=50&cursor=more$/);
+  });
+
+  it('is not said to have none when the reading stops before the end', async () => {
+    answer({ ok: true, data: { items: [TAKEN_AWAY], nextCursor: 'more' } });
+    expect(await load()).toEqual({ kind: 'given', courses: [], more: true });
+    expect(callAdminApi).toHaveBeenCalledTimes(10);
+  });
+
+  it('is not said to have none when a later page cannot be read', async () => {
+    answer({ ok: false, kind: 'unavailable', reason: 'network' });
+    vi.mocked(callAdminApi).mockResolvedValueOnce({
+      ok: true,
+      data: { items: [TAKEN_AWAY], nextCursor: 'more' },
+    } as never);
+    expect(await load()).toEqual({ kind: 'problem' });
+  });
+});

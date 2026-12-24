@@ -53,7 +53,7 @@ test('an admin reads the figures for a period and opens the learners of a course
     await quarter.click();
     await expect(page).toHaveURL(/\?days=90$/);
     await expect(figure(page, 'Enrolled')).toContainText('on the 90 days before');
-    await expect(figure(page, 'Active learners')).toContainText('last 30 days');
+    await expect(figure(page, 'Active learners, last 30 days')).toBeVisible();
   });
 
   await test.step('See all opens every course, for the same period', async () => {
@@ -146,7 +146,7 @@ test('a manager of one team sees the figures of that team, and no course list', 
   const courses = new CoursesPage(page);
   await signInAs('unit-manager');
   await courses.open(REPORT_PATH);
-  await expect(courses.main.getByText(/in the teams you manage/)).toBeAttached();
+  await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
   await expect(figure(page, 'Completion rate')).toContainText('enrollments');
   await expect(courses.main.getByRole('list', { name: 'Teams' })).toContainText('Engineering');
   await expect(courses.main.getByText('By course')).toHaveCount(0);

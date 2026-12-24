@@ -107,7 +107,9 @@ test.describe('the admin shell on a phone', () => {
     await shell.openShell();
     await expectTouchTarget(shell.openMenuButton, 'open menu button');
     await expectTouchTarget(shell.accountButton('Asha Rao'), 'account button');
-    await expectTouchTarget(shell.main.getByRole('link', { name: 'See all' }), 'see all link');
+    for (const link of await shell.main.getByRole('link', { name: /^See all/ }).all()) {
+      await expectTouchTarget(link, 'see all link');
+    }
     await expectTouchTarget(
       shell.main.getByRole('button', { name: 'New course' }),
       'new course button',

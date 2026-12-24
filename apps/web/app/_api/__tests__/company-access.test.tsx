@@ -141,19 +141,22 @@ it.each([
 ])('names %s in both the audit log and recent activity', (action, verb) => {
   expect(actionLabel(action)).toBe(verb + ' the organisation');
   expect(
-    toActivity({
-      action,
-      id: '11111111-1111-4111-8111-111111111101',
-      at: '2026-12-22T19:00:00.000Z',
-      actor: null,
-      subject: {
-        type: 'organisation',
-        name: 'Birch',
-        id: '11111111-1111-4111-8111-111111111102',
-        status: 'active',
+    toActivity(
+      {
+        action,
+        id: '11111111-1111-4111-8111-111111111101',
+        at: '2026-12-22T19:00:00.000Z',
+        actor: null,
+        subject: {
+          type: 'organisation',
+          name: 'Birch',
+          id: '11111111-1111-4111-8111-111111111102',
+          status: 'active',
+        },
+        details: {},
+        requestId: null,
       },
-      details: {},
-      requestId: null,
-    }),
+      [],
+    ),
   ).toMatchObject({ did: verb.toLowerCase(), to: 'Birch' });
 });
