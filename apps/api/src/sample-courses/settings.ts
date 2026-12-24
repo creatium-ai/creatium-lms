@@ -3,6 +3,9 @@ import {
   ContentUrl,
   CreateCourseBody,
   ItemDescription,
+  LINK_ACTIVITIES,
+  LinkOpening,
+  canRecord,
   MAX_COURSE_ITEMS,
   MAX_COURSE_MODULES,
   MAX_MODULE_ITEMS,
@@ -14,24 +17,36 @@ import { type Log } from '../http/request-context.js';
 
 const FILE_VAR = 'LMS_SAMPLE_COURSE_FILE';
 const MAX_COURSES = 20;
-const MAX_OBJECTIVES = 20;
+const MAX_COMPANIES = 100;
 
-const Item = z.strictObject({
-  /** All are kept as links today. The word stays in the file for when each has a type of its own. */
-  type: z.enum(['link', 'video', 'assessment']),
-  title: Title,
-  description: ItemDescription.default(null),
-  url: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address'),
-});
+const Item = z
+  .strictObject({
+    type: z.enum(['link', ...LINK_ACTIVITIES]),
+    title: Title,
+    description: ItemDescription.default(null),
+    url: ContentUrl.refine((url) => url.startsWith('https:'), 'Give an https address'),
+    openIn: LinkOpening.optional(),
+    mayRecord: z.boolean().optional(),
+  })
+  .refine(
+    ({ type, openIn, mayRecord }) =>
+      !mayRecord || (type !== 'link' && canRecord({ activity: type, openIn })),
+    { path: ['mayRecord'], message: 'Only a coach, roleplay or simulation in a frame can record' },
+  );
 
-const { description, category } = CreateCourseBody.shape;
+/** Not its address: that belongs to whoever signs up with it first. */
+const CompanyId = z.guid('Give the id of a company, not its address').toLowerCase();
+
+const { description, category, objectives } = CreateCourseBody.shape;
 
 const SampleCourse = z
   .strictObject({
     title: Title,
     description: description.transform((text) => text || null),
     category: category.transform((text) => text || null),
-    objectives: z.array(Title).max(MAX_OBJECTIVES).default([]),
+    /** An empty list is refused: it would be easy to take for "every company". */
+    onlyFor: z.array(CompanyId).min(1).max(MAX_COMPANIES).optional(),
+    objectives: objectives.transform((lines) => lines ?? []),
     modules: z
       .array(z.strictObject({ title: Title, items: z.array(Item).min(1).max(MAX_MODULE_ITEMS) }))
       .min(1)
@@ -60,7 +75,7 @@ function problemIn({ issues: [issue] }: z.ZodError): string {
 }
 
 /**
- * The courses behind "Try a sample course", from a file the operator keeps. A file that cannot be
+ * The ready-made courses, from a file the operator keeps. A file that cannot be
  * used leaves the built-in sample in place, and the log says what to fix.
  */
 export async function loadSampleCourses(
