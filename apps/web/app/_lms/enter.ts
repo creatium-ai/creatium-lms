@@ -9,6 +9,14 @@ import { offersAdminArea } from '../admin/_guard/two-step';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { rememberLms } from './open-lms';
 
+/** A call about one LMS that is named here, whatever the browser says. */
+export const askingAs = async (company: Record<string, string>) => ({
+  token: await getAccessToken(),
+  renewalPending: await isRenewalPending(),
+  baseUrl: apiBaseUrl(),
+  company,
+});
+
 /** Asks who the person is in one LMS: the one of an invite they take, else the one named open. */
 export async function whoIn({
   open,
@@ -21,12 +29,7 @@ export async function whoIn({
     ...(open ? { [COMPANY_HEADERS.open]: open } : {}),
     ...(invite ? { [COMPANY_HEADERS.invite]: invite } : {}),
   };
-  return fetchMe({
-    token: await getAccessToken(),
-    renewalPending: await isRenewalPending(),
-    baseUrl: apiBaseUrl(),
-    company,
-  });
+  return fetchMe(await askingAs(company));
 }
 
 /** Opens the LMS the API answered for, at the admin area when the person has one there. */

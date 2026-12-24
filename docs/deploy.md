@@ -1000,11 +1000,15 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
-leads to the first. The old address `/start` still works. The first email contains a six-digit code. Requesting a new code ends the old one.
+leads to the first. The old address `/start` still works. The first email contains a six-digit code.
+Requesting a new code ends the old one.
 
-Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
-second account or company is made. The page looks the same for everyone until the right code is
-typed. A closed company's people get no email.
+Someone who already has an account gets a code too, and no second account is made. After they sign in,
+the company they typed opens if they are in it. Otherwise it is made for them, when they may have
+another LMS: see [several LMSs with one account](#several-lmss-with-one-account). If they may not,
+the page says so, and the LMS they have stays one press away. For everyone to make a company here, set
+`COMPANY_SHARED_ACCOUNTS=true` and `COMPANY_SIGN_UP_MORE=anyone`. The page looks the same for everyone
+until the right code is typed. A closed company's people get no email.
 
 The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
