@@ -25,6 +25,18 @@ export const lesserAdmin = (): Me => {
   };
 };
 
+/** Someone with no role across the organization who manages one team. */
+export const managerOfATeam = (): Me => ({
+  ...personWith(),
+  unitRoles: [
+    {
+      orgUnitId: 'aaaaaaaa-0000-4000-8000-000000000005',
+      role: 'manager',
+      permissions: ['people.read', 'progress.read'],
+    },
+  ],
+});
+
 export const signedInAs = (...roles: Role[]): MeResult => ({
   kind: 'ok',
   me: personWith(...roles),
