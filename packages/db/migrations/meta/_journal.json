@@ -407,6 +407,13 @@
       "when": 1798152455807,
       "tag": "0058_move_finished",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798152618731,
+      "tag": "0059_company_arrivals",
+      "breakpoints": true
     }
   ]
 }
