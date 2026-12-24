@@ -11,7 +11,7 @@ name: open-lms
 services:
   postgres:
     restart: unless-stopped
-    image: postgres:17
+    image: postgres:18
     environment:
       POSTGRES_USER: lms
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -51,7 +51,7 @@ services:
   # Runs once and ends. It must not restart: any other policy would run it over and over.
   keycloak-db:
     restart: 'no'
-    image: postgres:17
+    image: postgres:18
     depends_on:
       postgres: { condition: service_healthy }
     entrypoint: ['/bin/bash', '/keycloak-db.sh']
