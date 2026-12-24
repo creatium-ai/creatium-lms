@@ -76,8 +76,11 @@ it('outlives the service, its company, and a move to another one', async () => {
   const known = await rememberVouched(t.db, ADA, []);
   expect(known).toHaveLength(2);
   expect(known.map(({ organisationId }) => organisationId)).toEqual(
-    expect.arrayContaining([null, willow]),
+    expect.arrayContaining([gone, willow]),
   );
+  // Nothing is left there to have the record of it.
+  expect((await run(['account-release', ADA], { reply: ADA })).code).toBe(0);
+  expect(await kept(ADA)).toEqual([]);
 });
 
 it('releases an account once the operator types it again, on the record of each company', async () => {

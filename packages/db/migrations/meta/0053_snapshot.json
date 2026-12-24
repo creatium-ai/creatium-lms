@@ -1,5 +1,5 @@
 {
-  "id": "f612cfa1-a7f7-4c31-bac7-bcb1857b4ff6",
+  "id": "db58b119-9b7c-40b0-aad4-f15ecf105225",
   "prevId": "656434c6-1712-4690-89e1-5fa794dbc523",
   "version": "7",
   "dialect": "postgresql",
@@ -985,21 +985,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "vouched_accounts_organisation_id_organisations_id_fk": {
-          "name": "vouched_accounts_organisation_id_organisations_id_fk",
-          "tableFrom": "vouched_accounts",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

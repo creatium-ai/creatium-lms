@@ -52,7 +52,10 @@ async function everTied(db: Database, subject: string, services: string[]): Prom
       now.push(vouched(alias, reach));
     }
   }
-  return rememberVouched(db, subject, now);
+  const kept = await rememberVouched(db, subject, now);
+  // Kept before the service got its company, or after it was taken off. The company is known.
+  const known = new Set(kept.flatMap((one) => (one.organisationId ? one.alias : [])));
+  return [...now, ...kept.filter((one) => one.organisationId || !known.has(one.alias))];
 }
 
 /** The company of a service that had none when it was kept may be known by now. */

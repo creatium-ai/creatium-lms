@@ -7,5 +7,4 @@ CREATE TABLE "vouched_accounts" (
 );
 --> statement-breakpoint
 ALTER TABLE "sign_in_services" ADD COLUMN "accounts_kept_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "vouched_accounts" ADD CONSTRAINT "vouched_accounts_organisation_id_organisations_id_fk" FOREIGN KEY ("organisation_id") REFERENCES "public"."organisations"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "vouched_accounts_once" ON "vouched_accounts" USING btree ("subject","alias","organisation_id");

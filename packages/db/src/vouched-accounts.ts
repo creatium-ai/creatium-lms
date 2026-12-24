@@ -1,4 +1,4 @@
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq, inArray, isNull } from 'drizzle-orm';
 import { recordAudit } from './audit.js';
 import { organisations, signInServices, vouchedAccounts } from './schema.js';
 import { type Database } from './sign-in.js';
@@ -91,8 +91,16 @@ export function releaseAccount(db: Database, account: string): Promise<void> {
       .delete(vouchedAccounts)
       .where(eq(vouchedAccounts.subject, account))
       .returning({ organisationId: vouchedAccounts.organisationId });
-    const companies = new Set(gone.flatMap(({ organisationId }) => organisationId ?? []));
-    for (const organisationId of companies) {
+    const companies = await tx
+      .select({ organisationId: organisations.id })
+      .from(organisations)
+      .where(
+        inArray(
+          organisations.id,
+          gone.flatMap(({ organisationId }) => organisationId ?? []),
+        ),
+      );
+    for (const { organisationId } of companies) {
       await recordAudit(
         tx,
         { organisationId, id: null, requestId: null },

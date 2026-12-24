@@ -394,6 +394,24 @@ describe('an account that a company could sign in before', () => {
     expect(second).toBeDefined();
   });
 
+  it('opens that company alone when its service got it only after the first sign-in', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const alias = `late-${++serial}`;
+    const mapped = eq(schema.signInServices.alias, alias);
+    const seen = async () => (await call(claims, 'GET /me', { opened: first })).body;
+    tied.set(claims.sub, [alias]);
+    expect((await seen()).error.code).toBe('not_registered');
+    await t.db.insert(schema.signInServices).values({ alias, organisationId: second });
+    expect(await seen()).toMatchObject({ organisationId: second, ...NONE });
+
+    // Still linked to a service that is nobody's now: whoever runs it is not known.
+    await t.db.delete(schema.signInServices).where(mapped);
+    expect((await seen()).error.code).toBe('not_registered');
+    tied.set(claims.sub, []);
+    expect(await seen()).toMatchObject({ organisationId: second, ...NONE });
+    expect((await call(claims, 'GET /people', { opened: first })).code).toBe('forbidden');
+  });
+
   it('counts for an assistant, and opens nothing while nobody can tell who signed in', async () => {
     const { claims, first, second } = await twoCompanies();
     await allowAssistants(first);
