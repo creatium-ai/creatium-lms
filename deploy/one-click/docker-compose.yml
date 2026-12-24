@@ -32,7 +32,7 @@ services:
 
   files:
     <<: *service
-    image: ${OPEN_LMS_IMAGES:-ghcr.io/profjim-inc/open-lms}-files:${OPEN_LMS_VERSION:-main}
+    image: ${OPEN_LMS_IMAGES:-ghcr.io/creatium-ai/open-lms}-files:${OPEN_LMS_VERSION:-main}
     environment:
       S3_ACCESS_KEY_ID: lms
       S3_SECRET_ACCESS_KEY: ${SERVICE_PASSWORD_FILES:?}
@@ -44,7 +44,7 @@ services:
 
   api:
     <<: *service
-    image: ${OPEN_LMS_IMAGES:-ghcr.io/profjim-inc/open-lms}-api:${OPEN_LMS_VERSION:-main}
+    image: ${OPEN_LMS_IMAGES:-ghcr.io/creatium-ai/open-lms}-api:${OPEN_LMS_VERSION:-main}
     environment:
       MIGRATE_ON_START: 'true'
       DB_EXTRA_SCHEMAS: keycloak
@@ -93,7 +93,7 @@ services:
 
   auth:
     <<: *service
-    image: ${OPEN_LMS_IMAGES:-ghcr.io/profjim-inc/open-lms}-keycloak:${OPEN_LMS_VERSION:-main}
+    image: ${OPEN_LMS_IMAGES:-ghcr.io/creatium-ai/open-lms}-keycloak:${OPEN_LMS_VERSION:-main}
     environment:
       - SERVICE_URL_AUTH_8080 # Coolify: this service's public address, routed to port 8080
       - DATABASE_URL=postgres://lms:${SERVICE_PASSWORD_DB}@db:5432/lms
@@ -132,7 +132,7 @@ services:
 
   web:
     <<: *service
-    image: ${OPEN_LMS_IMAGES:-ghcr.io/profjim-inc/open-lms}-web:${OPEN_LMS_VERSION:-main}
+    image: ${OPEN_LMS_IMAGES:-ghcr.io/creatium-ai/open-lms}-web:${OPEN_LMS_VERSION:-main}
     environment:
       - SERVICE_URL_WEB_3000 # Coolify: this service's public address, routed to port 3000
       - HOSTNAME=0.0.0.0

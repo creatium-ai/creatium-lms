@@ -16,5 +16,5 @@ export const WHERE =
   "Ways to sign in are added, changed and turned off in this install's identity provider (Keycloak), not in the LMS. Two-step sign-in for admins and how long people stay signed in are set there too.";
 export const GUIDE = 'How to add Google, Microsoft Entra or Okta';
 export const GUIDE_URL =
-  'https://github.com/ProfJim-Inc/open-lms/blob/main/docs/sign-in-providers.md';
+  'https://github.com/creatium-ai/creatium-lms/blob/main/docs/sign-in-providers.md';
 export const NEW_TAB = '(opens in a new tab)';

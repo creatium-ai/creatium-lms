@@ -43,7 +43,7 @@ docker compose -f deploy/compose/docker-compose.yml \
 
 ## Releases
 
-Every [release](https://github.com/ProfJim-Inc/open-lms/releases) has a number and ready images for
+Every [release](https://github.com/creatium-ai/creatium-lms/releases) has a number and ready images for
 `linux/amd64`. Get its files and upgrade to it. Read
 [the manual changes](#manual-realm-changes-by-release) for every release you skip.
 

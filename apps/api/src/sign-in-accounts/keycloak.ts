@@ -52,7 +52,7 @@ async function logged<T>(log: Log, { personId }: InvitedPerson, job: () => Promi
 
 async function ensure({ call, log }: RoleGiver, person: InvitedPerson) {
   const found = await findAccount(call, person.email);
-  const outcome = found ? 'exists' : await createAccount(call, person.email);
+  const outcome = found ? 'exists' : await createAccount(call, person);
   log({ level: 'info', msg: `invite account ${outcome}`, personId: person.personId });
   return found;
 }

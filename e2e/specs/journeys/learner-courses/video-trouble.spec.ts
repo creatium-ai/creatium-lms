@@ -55,7 +55,7 @@ test.describe('a video course when things go wrong', () => {
     request,
     signInAs,
   }) => {
-    const page = await pageExpecting([...failed(500), ...failed(502)]);
+    const page = await pageExpecting(failed(500));
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
