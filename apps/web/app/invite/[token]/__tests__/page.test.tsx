@@ -98,6 +98,10 @@ describe('the invite page', () => {
     expect(create.mock.calls[0]).toEqual([LINK_PART, TYPED]);
   });
 
+  it('keeps the origin for form posts without sending the invite token', () => {
+    expect(metadata.referrer).toBe('strict-origin');
+  });
+
   it('is read afresh each time and kept out of search results', () => {
     expect(dynamic).toBe('force-dynamic');
     expect(metadata.robots).toEqual({ index: false, follow: false });

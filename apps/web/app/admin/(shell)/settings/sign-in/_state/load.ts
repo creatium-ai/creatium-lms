@@ -3,6 +3,7 @@ import type { GroupRoleMapping, Permission, Role, ScimToken } from '@open-lms/co
 import { SignInSettings } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult } from '../../../../../_api/admin-call';
 import { fetchGroupRoleMappings } from '../../../../../_api/group-role-mappings';
+import { asShown } from '../../../../../_api/one-admin';
 import { fetchUnit } from '../../../../../_api/org-units';
 import { fetchScimTokens } from '../../../../../_api/scim-tokens';
 import { fetchSignInWays, type SignInWays } from '../../../../../_auth/sign-in-ways';
@@ -68,6 +69,7 @@ async function loadMappings(permissions: readonly Permission[]): Promise<Mapping
   const rows = loaded(answer, (items) =>
     items.map((mapping) => ({
       ...mapping,
+      role: asShown(mapping.role),
       unitName: names.get(mapping.orgUnitId ?? '') ?? null,
     })),
   );

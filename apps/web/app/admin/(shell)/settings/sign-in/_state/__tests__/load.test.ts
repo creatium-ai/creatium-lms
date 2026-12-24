@@ -41,12 +41,19 @@ describe('reading the sign-in settings', () => {
     expect(await loadSignIn(BOTH)).toEqual({
       ways: WAYS,
       mappings: {
-        roles: ['it_admin', 'admin', 'author', 'manager', 'auditor'],
+        roles: ['admin', 'author', 'manager', 'auditor'],
         rows: { kind: 'list', items: [{ ...aMapping(), unitName: null }] },
       },
       sync: { address: ADDRESS, tokens: { kind: 'list', items: [aToken()] } },
     });
     expect(api.fetchUnit).not.toHaveBeenCalled();
+  });
+
+  it('shows a mapping to the other admin role as the one admin role', async () => {
+    api.fetchGroupRoleMappings.mockResolvedValue(list(aMapping({ role: 'it_admin' })));
+    expect((await loadSignIn(BOTH)).mappings).toMatchObject({
+      rows: { items: [{ role: 'admin' }] },
+    });
   });
 
   it('names the team a mapping gives its role over, asking once for each team', async () => {

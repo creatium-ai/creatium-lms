@@ -52,7 +52,7 @@ async function open(render = vi.fn((_: LearnerPageContext) => <h1>{SECRET}</h1>)
 }
 
 beforeEach(() => {
-  resetNavigation('/');
+  resetNavigation('/learner');
   resetRequest();
   vi.mocked(loadMe).mockReset();
 });

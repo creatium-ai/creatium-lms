@@ -100,7 +100,7 @@ describe('next steps', () => {
   it('points a person with no admin access to their learning', () => {
     renderInTheme(<StateCard state={state('no_admin_access')} {...NO_PATHS} />);
     const link = screen.getByRole('link', { name: 'Go to my learning' });
-    expect(link.getAttribute('href')).toBe('/');
+    expect(link.getAttribute('href')).toBe('/learner');
   });
 
   it('tells an administrator who just set up a one-time code how to get in', () => {

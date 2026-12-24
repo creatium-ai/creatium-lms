@@ -41,7 +41,6 @@ test('an admin decides what a coach and a roleplay may read', async ({
   isMobile,
 }) => {
   test.slow();
-  // An admin does not set up the platform, but does decide what learner data is shared.
   const token = await signInAs('admin');
 
   await test.step('nothing is shared until it is allowed', async () => {

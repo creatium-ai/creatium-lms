@@ -1,6 +1,6 @@
 'use client';
 
-import { ROLES, type Role } from '@open-lms/contracts';
+import type { Role } from '@open-lms/contracts';
 import { Notice, SectionCard, SegmentedTabs } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type JSX } from 'react';
@@ -9,10 +9,12 @@ import { Pager, type PagerProps } from '../../../_list/Pager';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { TouchSized } from '../../../_list/TouchSized';
 import { Results } from '../../../_list/styles';
+import { isGiven } from '../../people/_copy/roles';
 import type { Viewer } from '../../people/_person/rules';
 import { ProblemCard } from '../../people/_list/ListProblem';
 import * as C from '../_copy/screen';
 import { giveBlocked } from '../_rules/holders';
+import { tabRoles } from '../_rules/shown';
 import { rolesHref, type RolesState } from '../_state/address';
 import type { HoldersView, RoleCount } from '../_state/load';
 import { GiveRole, type Say } from './GiveRole';
@@ -122,18 +124,33 @@ export interface HoldersCardProps {
   viewer: Viewer;
 }
 
+interface GiveProps {
+  role: Role;
+  viewer: Viewer;
+  changes: number;
+  onDone: Say;
+}
+
+/** The way to give the role, or why this viewer has none. Nothing for a role nobody is newly given. */
+function Give({ role, viewer, changes, onDone }: GiveProps): JSX.Element | null {
+  if (!isGiven(role)) {
+    return null;
+  }
+  const block = giveBlocked(viewer, role);
+  return block === null ? (
+    <GiveRole role={role} viewer={viewer} changes={changes} onDone={onDone} />
+  ) : (
+    <S.Small>{C.BLOCK_COPY[block]}</S.Small>
+  );
+}
+
 /** One role's holders and Give. Drawn afresh for each role, so nothing said carries over. */
 function RolePanel({ state, view, viewer }: Omit<HoldersCardProps, 'counts'>): JSX.Element {
   const { said, leftToDo, changes, say } = useAnnouncement();
-  const block = giveBlocked(viewer, state.role);
   return (
     <S.Stack id={PANEL_ID} role="tabpanel" aria-labelledby={tabId(state.role)}>
       <Said text={said} leftToDo={leftToDo} />
-      {block === null ? (
-        <GiveRole role={state.role} viewer={viewer} changes={changes} onDone={say} />
-      ) : (
-        <S.Small>{C.BLOCK_COPY[block]}</S.Small>
-      )}
+      <Give role={state.role} viewer={viewer} changes={changes} onDone={say} />
       {view.kind === 'problem' ? (
         <ProblemCard problem={view.problem} />
       ) : (
@@ -143,8 +160,8 @@ function RolePanel({ state, view, viewer }: Omit<HoldersCardProps, 'counts'>): J
   );
 }
 
-const tabsOf = (counts: readonly RoleCount[]) =>
-  ROLES.map((role) => ({
+const tabsOf = (roles: readonly Role[], counts: readonly RoleCount[]) =>
+  roles.map((role) => ({
     value: role,
     id: tabId(role),
     controls: PANEL_ID,
@@ -157,8 +174,9 @@ export function HoldersCard({ counts, ...panel }: HoldersCardProps): JSX.Element
   const router = useRouter();
   const [, startTransition] = useTransition();
   const { state } = panel;
+  const roles = tabRoles(counts, state.role);
   const choose = (value: string): void => {
-    const role = ROLES.find((name) => name === value) ?? state.role;
+    const role = roles.find((name) => name === value) ?? state.role;
     startTransition(() =>
       router.push(rolesHref({ ...state, role, after: null }), { scroll: false }),
     );
@@ -168,7 +186,7 @@ export function HoldersCard({ counts, ...panel }: HoldersCardProps): JSX.Element
       <S.Stack>
         <SegmentedTabs
           aria-label={C.HOLDERS_TITLE}
-          items={tabsOf(counts)}
+          items={tabsOf(roles, counts)}
           value={state.role}
           activation="manual"
           onChange={choose}

@@ -24,7 +24,7 @@ afterEach(cleanup);
 
 it.each<[MeResult, string]>([
   [signedInAs(), 'You do not have admin access'],
-  [signedInAs('admin'), 'You do not have access to this page'],
+  [signedInAs('manager'), 'You do not have access to this page'],
   [{ kind: 'deactivated' }, 'Your account is turned off'],
   [{ kind: 'unavailable', reason: 'auth' }, 'The sign-in server is not answering'],
   [{ kind: 'error', requestId: 'req-1' }, 'Something went wrong'],

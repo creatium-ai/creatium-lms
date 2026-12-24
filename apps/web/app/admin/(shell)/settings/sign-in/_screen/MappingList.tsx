@@ -61,7 +61,7 @@ function MappingItem({ row, mayChange, onAsk }: ItemProps): JSX.Element {
         <VisuallyHidden>{C.GIVES} </VisuallyHidden>
         {C.givenText(row.role, row.orgUnitId !== null, row.unitName)}
       </S.Value>
-      {mayChange ? <MappingButtons row={row} onAsk={onAsk} /> : <S.Term>{C.IT_ADMIN_ONLY}</S.Term>}
+      {mayChange ? <MappingButtons row={row} onAsk={onAsk} /> : <S.Term>{C.ADMIN_ONLY}</S.Term>}
     </S.Row>
   );
 }

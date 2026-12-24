@@ -10,6 +10,8 @@ export interface InvitedPerson extends Pick<InvitePolicy, 'methods'> {
    * has to be one the sign-in server asks for it.
    */
   secondStep: boolean;
+  /** Known when they typed it themselves. Without it the sign-in server asks at the first sign-in. */
+  name?: { first: string; last: string };
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */

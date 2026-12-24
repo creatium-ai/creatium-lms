@@ -22,7 +22,7 @@ const COMPANY = { alias: 'okta-main', label: 'Company SSO' };
 async function openSignIn(ways: SignInWays) {
   vi.mocked(keptSignInWays).mockResolvedValue(ways);
   await act(async () => {
-    renderInTheme(stateScreen({ kind: 'signed_out', requestId: null }));
+    renderInTheme(await stateScreen({ kind: 'signed_out', requestId: null }));
   });
 }
 
@@ -51,7 +51,7 @@ describe("an install's own words", () => {
     vi.stubEnv('LMS_SIGN_IN_TEXT', 'Training for our stores');
     vi.mocked(keptSignInWays).mockResolvedValue(known);
     await act(async () => {
-      renderInTheme(signInPage(learner));
+      renderInTheme(await signInPage(learner));
     });
     expect(page()).toContain('Welcome to <b>North</b>');
     expect(page()).toContain('Training for our stores');
@@ -136,9 +136,9 @@ describe('the admin sign-in page', () => {
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
-  it('shows the email field while Keycloak has not answered', () => {
+  it('shows the email field while Keycloak has not answered', async () => {
     vi.mocked(keptSignInWays).mockReturnValue(new Promise(() => undefined));
-    renderInTheme(stateScreen({ kind: 'signed_out', requestId: null }));
+    renderInTheme(await stateScreen({ kind: 'signed_out', requestId: null }));
     expect(screen.getByLabelText('Work email')).toBeTruthy();
     expect(pressed('Continue', 'post').pathname).toBe('/auth/sign-in');
   });

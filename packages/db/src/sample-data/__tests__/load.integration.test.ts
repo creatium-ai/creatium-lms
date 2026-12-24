@@ -33,6 +33,7 @@ const anyone: PeoplePolicy = {
   mayAssign: () => true,
   canManageRoles: () => true,
   protectedRole: 'it_admin',
+  keptRoles: ['it_admin'],
 };
 // Worked out here: a stored token is only ever the digest of a secret nobody keeps.
 const tokenFor = (label: string) => ({

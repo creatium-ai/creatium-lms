@@ -60,7 +60,7 @@ describe('loadPrincipal', () => {
         expect(strong.roles).toEqual([role]);
         expect(strong).not.toHaveProperty('adminNeedsCode');
         expect(strong.permissions).toContain('people.manage');
-        expect(strong.permissions.includes('platform.manage')).toBe(role === 'it_admin');
+        expect(strong.permissions).toContain('platform.manage');
       },
     );
 

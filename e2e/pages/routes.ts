@@ -55,7 +55,7 @@ const MANAGER_SECTIONS: readonly Section[] = [HOME, PEOPLE, ANALYTICS];
 
 // The other learner pages are opened, at every size, by the learner frame's journeys.
 const LEARNER_SECTIONS: readonly Section[] = [
-  { name: 'learner home', path: '/', heading: 'Home' },
+  { name: 'learner home', path: '/learner', heading: 'Home' },
   { name: 'learner courses', path: '/courses', heading: 'My courses' },
 ];
 
@@ -63,7 +63,7 @@ const as = (persona: Persona, who: string, routes: readonly Section[]) =>
   routes.map((route) => ({ ...route, name: `${route.name} as ${who}`, persona }));
 
 export const APP_ROUTES: readonly AppRoute[] = [
-  { name: 'learner home, signed out', path: '/', heading: 'Welcome back!' },
+  { name: 'learner home, signed out', path: '/learner', heading: 'Welcome back!' },
   ...as('learner', 'learner', LEARNER_SECTIONS),
   ...as('learner', 'learner', LEARNER_COURSES),
   { name: 'admin, signed out', path: '/admin', heading: ADMIN_SIGN_IN },

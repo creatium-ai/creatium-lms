@@ -48,6 +48,10 @@ describe('reading the list state from the address', () => {
     expect(parseListState({ role: 'owner' }).role).toBeNull();
   });
 
+  it.each(['it_admin', 'any_admin', 'admin'])('reads %s as the one admin role', (role) => {
+    expect(parseListState({ role }).role).toBe('admin');
+  });
+
   it('drops a page position longer than the API takes', () => {
     expect(parseListState({ after: 'a'.repeat(PEOPLE_LIMITS.cursor + 1) }).after).toBeNull();
   });
@@ -71,7 +75,7 @@ describe('writing the list state to the address', () => {
     const written = state({
       q: 'd’Arcy & co',
       status: 'deactivated',
-      role: 'it_admin',
+      role: 'admin',
       after: 'x_y-z',
     });
     const params = Object.fromEntries(new URL(listHref(written), 'http://web').searchParams);

@@ -15,6 +15,16 @@ export function personWith(...roles: Role[]): Me {
   };
 }
 
+/** Someone who manages people and roles but not the platform: each admin role allows more. */
+export const lesserAdmin = (): Me => {
+  const admin = personWith('admin');
+  return {
+    ...admin,
+    roles: [],
+    permissions: admin.permissions.filter((permission) => permission !== 'platform.manage'),
+  };
+};
+
 export const signedInAs = (...roles: Role[]): MeResult => ({
   kind: 'ok',
   me: personWith(...roles),

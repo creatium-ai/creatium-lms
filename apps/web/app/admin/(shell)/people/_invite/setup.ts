@@ -3,7 +3,7 @@ import type { Role } from '@open-lms/contracts';
 import { fetchMailStatus } from '../../../../_api/invites';
 import { fetchUnits } from '../../../../_api/org-units';
 import { giveBlocked } from '../../roles/_rules/holders';
-import { ROLES_IN_ORDER } from '../_copy/roles';
+import { isGiven, ROLES_IN_ORDER } from '../_copy/roles';
 import type { Viewer } from '../_person/rules';
 
 /** What the invite dialog needs to know before it opens. */
@@ -27,7 +27,7 @@ async function teamsOf(): Promise<InviteSetup['teams']> {
 export async function loadInviteSetup(viewer: Viewer): Promise<InviteSetup> {
   const [teams, mail] = await Promise.all([teamsOf(), fetchMailStatus()]);
   return {
-    roles: ROLES_IN_ORDER.filter((role) => giveBlocked(viewer, role) === null),
+    roles: ROLES_IN_ORDER.filter((role) => isGiven(role) && giveBlocked(viewer, role) === null),
     teams,
     // A status that could not be read is no reason to say mail is off.
     mailReady: mail.ok ? mail.data.configured : true,

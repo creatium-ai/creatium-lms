@@ -9,7 +9,7 @@ export const ROWS = 'group mappings';
 /** Read out between a group and its role, where a wide screen shows only two columns. */
 export const GIVES = 'gives';
 /** In place of the buttons, on a mapping whose role this person could not give themselves. */
-export const IT_ADMIN_ONLY = 'Only an IT admin can change this';
+export const ADMIN_ONLY = 'Only an admin can change this';
 
 export const EMPTY = {
   title: 'No groups are mapped yet',

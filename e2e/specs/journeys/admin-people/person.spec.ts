@@ -13,7 +13,6 @@ const NARROWEST = { width: 320, height: 640 };
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 const READ_ONLY = 'You can see people, but not change them.';
-const ABOVE_YOU = 'This person has permissions you do not have, so you cannot change them.';
 const STALE =
   'Someone else changed this person while you had the page open. You now see them as they are.';
 const BY_HAND = 'manual';
@@ -178,7 +177,7 @@ test.describe('one person', () => {
     await test.step('the question names the person, the role and what it allows', async () => {
       await people.role('Manager').click();
       await expect(people.dialog.getByText('Give Grace Mbeki the Manager role?')).toBeVisible();
-      await expect(people.dialog.getByText('Can see people and see progress.')).toBeVisible();
+      await expect(people.dialog.getByText('Can see people and their progress.')).toBeVisible();
       await expectSound(people, page);
     });
 
@@ -281,54 +280,19 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await expectSound(people, page);
   });
 
-  test('the last active IT admin keeps the role', async ({ page, signInAs }) => {
+  test('an admin cannot take away their own Admin role', async ({ page, signInAs }) => {
     const people = new PeoplePage(page);
     await signInAs('it-admin');
     await people.openPerson(PEOPLE['it-admin'].id);
-    // With the Admin role too, giving up IT admin would still leave them able to manage roles.
-    await people.role('Admin').click();
-    await people.dialogButton('Give role').click();
     await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
-    await people.role('IT admin').click();
-    await expect(people.section('Roles').getByRole('alert')).toHaveText(
-      'This is the last active IT admin. First give the IT admin role to someone else who has signed in.',
-    );
-    await expect(people.role('IT admin')).toHaveAttribute('aria-checked', 'true');
+    await expect(people.role('Admin')).toBeDisabled();
+    await expect(
+      people.section('Roles').getByText(/This is your last role that lets you manage roles/),
+    ).toBeVisible();
     await expectSound(people, page);
   });
 
-  test('an admin is not offered changes to someone above them, or a role above their own', async ({
-    page,
-    signInAs,
-  }) => {
-    const people = new PeoplePage(page);
-    await signInAs('admin');
-
-    await test.step('an IT admin is shown, with the reason and no controls', async () => {
-      await people.openPerson(PEOPLE['it-admin'].id);
-      await expect(people.main.getByText(ABOVE_YOU)).toBeVisible();
-      await expect(people.main.getByRole('button', { name: /Edit|Deactivate/ })).toHaveCount(0);
-      await expect(people.main.getByRole('switch')).toHaveCount(0);
-      await expect(people.section('Roles').getByText('IT admin')).toBeVisible();
-      await expectSound(people, page);
-    });
-
-    await test.step('the IT admin role is not theirs to give, and the page says why', async () => {
-      await people.openPerson(FIXTURES.plain);
-      await expect(people.role('IT admin')).toBeDisabled();
-      await expect(
-        people
-          .section('Roles')
-          .getByText(
-            'This role allows more than your own roles do, so you cannot give or remove it.',
-          ),
-      ).toBeVisible();
-      await expect(people.role('Admin')).toBeEnabled();
-      await expectSound(people, page);
-    });
-  });
-
-  test('a person changed behind the page: the refusal says so and shows them as they are', async ({
+  test('a person changed behind the page: the answer says so and shows them as they are', async ({
     page,
     signInAs,
     request,
@@ -338,7 +302,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await people.openPerson(FIXTURES.plain);
     await expect(people.button('Deactivate')).toBeVisible();
 
-    // Another admin makes this person an IT admin while the page is open.
+    // Another admin makes this person an admin while the page is open.
     await controlPeople(request, token, {
       op: 'edit',
       id: FIXTURES.plain,
@@ -348,9 +312,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await people.dialogButton('Deactivate').click();
 
     await expect(people.main.getByText(STALE)).toBeVisible();
-    await expect(people.section('Account').getByRole('alert')).toHaveText(ABOVE_YOU);
-    await expect(people.main.getByRole('button', { name: /Edit|Deactivate/ })).toHaveCount(0);
-    await expect(people.section('Roles').getByText('IT admin')).toBeVisible();
+    await expect(people.role('Admin')).toHaveAttribute('aria-checked', 'true');
     await expectSound(people, page);
   });
 

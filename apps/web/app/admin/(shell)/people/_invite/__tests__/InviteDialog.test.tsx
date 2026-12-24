@@ -135,12 +135,11 @@ describe('the invite form', () => {
   });
 
   it('says which roles may need a one-time code, as the other ways to give a role do', async () => {
-    const dialog = await open({ roles: ['manager', 'admin', 'it_admin'] });
+    const dialog = await open({ roles: ['manager', 'admin'] });
     await userEvent.click(dialog.getByRole('combobox', { name: C.ROLE_LABEL }));
     const said = (name: RegExp) => screen.getByRole('option', { name }).textContent;
     expect(said(/^Admin/)).toContain(giveRoleMessage('admin'));
     expect(said(/^Admin/)).toMatch(CODE_NOTE);
-    expect(said(/^IT admin/)).toMatch(CODE_NOTE);
     expect(said(/^Manager/)).not.toMatch(CODE_NOTE);
     expect(said(/^Learner/)).not.toMatch(CODE_NOTE);
   });

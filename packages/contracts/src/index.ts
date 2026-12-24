@@ -16,6 +16,7 @@ export * from './lti.js';
 export * from './people.js';
 export * from './people-import.js';
 export * from './invites.js';
+export * from './first-admin.js';
 export * from './library.js';
 export * from './org-unit-order.js';
 export * from './org-units.js';

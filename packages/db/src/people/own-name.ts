@@ -47,6 +47,7 @@ const OVER_ONESELF: PeoplePolicy = {
   mayAssign: () => false,
   canManageRoles: () => false,
   protectedRole: '',
+  keptRoles: [],
 };
 
 const ownNameStep =

@@ -31,18 +31,28 @@ async function setup() {
 }
 
 describe('roles from a sign-in group', () => {
-  it('allows recovery when the last direct IT admin steps down after a mapped admin left', async () => {
+  it('allows recovery when a mapped admin leaves after removing the last direct admin', async () => {
     const { organisationId, id: b, map, visit } = await setup();
     const a = await seedActor(t.db, organisationId, 'it_admin');
     await giveRoleRow(t.db, organisationId, a.id, 'admin');
     const mapping = await map('/IT', 'it_admin');
     expect((await visit('/IT'))?.roles).toEqual(['it_admin']);
-    // B leaves the directory without another sign-in or a change to their LMS account.
-    const first = { email: 'recover@example.test', role: 'it_admin', organisationName: 'Test' };
+    const mapped = { ...a, id: b };
+    const adminRoles = ['it_admin', 'admin'];
+    const first = {
+      email: 'recover@example.test',
+      role: 'it_admin',
+      adminRoles,
+      organisationName: 'Test',
+    };
     expect(await bootstrapFirstAdmin(t.db, first)).toBe('ignored');
-    expect(await removeRole(t.db, a, policy('roles'), a.id, 'it_admin')).toMatchObject({
-      ok: true,
-    });
+    for (const role of adminRoles) {
+      expect(await bootstrapFirstAdmin(t.db, first)).toBe('ignored');
+      expect(await removeRole(t.db, mapped, policy('roles'), a.id, role)).toMatchObject({
+        ok: true,
+      });
+    }
+    // B leaves the directory without another sign-in or a change to their LMS account.
     expect(await bootstrapFirstAdmin(t.db, first)).toBe('granted');
     expect(await roleRows(t.db, b)).toEqual([{ role: 'it_admin', source: `idp-group:${mapping}` }]);
     const recovered = await t.db.query.users.findFirst({

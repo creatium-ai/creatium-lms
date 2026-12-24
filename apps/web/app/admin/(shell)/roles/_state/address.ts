@@ -1,7 +1,8 @@
 import { PeopleQuery, ROLES, type Role } from '@open-lms/contracts';
 import { z } from 'zod';
 import { readParam, type AddressParams } from '../../../_list/search-state';
-import { toApiQuery } from '../../people/_list/list-state';
+import { asShown, SHOWN_ADMIN } from '../../../../_api/one-admin';
+import { askedFilter, toApiQuery } from '../../people/_list/list-state';
 
 export const ROLES_PATH = '/admin/roles';
 export const COUNT_LIMIT = 100;
@@ -18,10 +19,11 @@ export interface RolesState {
 
 const UnitId = z.guid().toLowerCase();
 const RoleName = z.enum(ROLES);
+const FIRST_ROLE: Role = SHOWN_ADMIN;
 
 /** A mistyped address still shows the page: anything the API would refuse is dropped. */
 export function parseRolesState(params: AddressParams): RolesState {
-  const role = readParam(RoleName, params.role) ?? ROLES[0];
+  const role = asShown(readParam(RoleName, params.role) ?? FIRST_ROLE);
   const after = readParam(PeopleQuery.shape.cursor.unwrap(), params.after);
   return { role, after, unit: readParam(UnitId, params.unit) };
 }
@@ -29,7 +31,7 @@ export function parseRolesState(params: AddressParams): RolesState {
 /** The address of the page in this state. The first role and the first page are left out. */
 export function rolesHref(state: RolesState): string {
   const entries: [string, string | null][] = [
-    ['role', state.role === ROLES[0] ? null : state.role],
+    ['role', state.role === FIRST_ROLE ? null : state.role],
     ['after', state.after],
     ['unit', state.unit],
   ];
@@ -43,7 +45,7 @@ export const UNIT_MANAGERS_ID = 'managers-over-a-unit';
 
 /** The address of the managers of one unit, for a link from somewhere else. */
 export const unitManagersHref = (unit: string): string =>
-  `${rolesHref({ role: ROLES[0], after: null, unit })}#${UNIT_MANAGERS_ID}`;
+  `${rolesHref({ role: FIRST_ROLE, after: null, unit })}#${UNIT_MANAGERS_ID}`;
 
 /** The people list query for one page of a role's holders. */
 export const holdersQuery = (state: RolesState): string =>
@@ -51,4 +53,4 @@ export const holdersQuery = (state: RolesState): string =>
 
 /** The query that counts a role's holders, up to one full page. */
 export const countQuery = (role: Role): string =>
-  new URLSearchParams({ role, limit: String(COUNT_LIMIT) }).toString();
+  new URLSearchParams({ role: askedFilter(role), limit: String(COUNT_LIMIT) }).toString();

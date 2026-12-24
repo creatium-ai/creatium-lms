@@ -1,16 +1,18 @@
-import { and, asc, eq, exists, isNotNull, isNull, ne, notLike, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNotNull, isNull, ne, notLike, sql } from 'drizzle-orm';
 import { insertRole } from './people/roles.js';
 import { SAMPLE_ORGANISATION_ID } from './sample-data/ids.js';
 import * as schema from './schema.js';
 import { mappingSource } from './sign-in-groups.js';
 import { type Database } from './sign-in.js';
 
-const { organisations, roleAssignments, users } = schema;
+const { organisations, organisationSetups, roleAssignments, users } = schema;
 
 export interface FirstAdmin {
   email: string;
   organisationName: string;
   role: string;
+  /** The roles that make someone an admin, `role` among them: a holder of any stops recovery. */
+  adminRoles: readonly string[];
 }
 
 /**
@@ -32,7 +34,7 @@ interface Holder {
   organisationId: string;
 }
 
-async function hasSignedInHolder(tx: Transaction, role: string): Promise<boolean> {
+async function hasSignedInHolder(tx: Transaction, roles: readonly string[]): Promise<boolean> {
   const holder = tx
     .select({ id: users.id })
     .from(users)
@@ -48,7 +50,7 @@ async function hasSignedInHolder(tx: Transaction, role: string): Promise<boolean
     .from(roleAssignments)
     .where(
       and(
-        eq(roleAssignments.role, role),
+        inArray(roleAssignments.role, [...roles]),
         isNull(roleAssignments.orgUnitId),
         // A person who left the directory may never sign in again to lose a mapped grant.
         notLike(roleAssignments.source, mappingSource('%')),
@@ -126,7 +128,7 @@ async function moveRoleTo(tx: Transaction, holder: Holder, role: string): Promis
 }
 
 /**
- * Makes sure someone can get in as the first admin. While nobody with a direct grant has signed in
+ * Makes sure someone can get in as the first admin. While no admin with a direct grant has signed in
  * and is still active, each call gives the role to `email` and undoes what an earlier call did
  * for another address. So a mistyped address is fixed by starting again, and an install whose
  * admins are all gone can be recovered. Otherwise it does nothing.
@@ -137,7 +139,7 @@ export async function bootstrapFirstAdmin(
 ): Promise<FirstAdminResult> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${BOOTSTRAP_LOCK})`);
-    if (await hasSignedInHolder(tx, first.role)) {
+    if (await hasSignedInHolder(tx, first.adminRoles)) {
       return 'ignored';
     }
     const found = await findHolder(tx, first.email);
@@ -148,4 +150,37 @@ export async function bootstrapFirstAdmin(
     await moveRoleTo(tx, holder, first.role);
     return 'granted';
   });
+}
+
+/**
+ * How far an install is with its first admin. `none`: nobody was ever added. `waiting`: only the
+ * person a first admin was made for is there, and they have not signed in. `taken`: anyone else
+ * exists, someone signed in, or setup was finished, so the install is in use.
+ */
+export type FirstAdminStanding =
+  | { kind: 'none' | 'taken' }
+  | { kind: 'waiting'; personId: string; organisationId: string; email: string };
+
+/** Says `taken` in every case of doubt: `none` and `waiting` let a stranger become the admin. */
+export async function firstAdminStanding(db: Database): Promise<FirstAdminStanding> {
+  const [done] = await db
+    .select({ id: organisationSetups.organisationId })
+    .from(organisationSetups)
+    .where(ne(organisationSetups.organisationId, SAMPLE_ORGANISATION_ID))
+    .limit(1);
+  const people = await db
+    .select()
+    .from(users)
+    .where(ne(users.organisationId, SAMPLE_ORGANISATION_ID))
+    .limit(2);
+  if (done || people.length > 1) {
+    return { kind: 'taken' };
+  }
+  if (people.length === 0) {
+    return { kind: 'none' };
+  }
+  const [{ id, organisationId, email, source, externalId, status }] = people;
+  return source === BOOTSTRAP_SOURCE && externalId === null && status === 'invited'
+    ? { kind: 'waiting', personId: id, organisationId, email }
+    : { kind: 'taken' };
 }

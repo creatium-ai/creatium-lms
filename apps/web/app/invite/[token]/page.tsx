@@ -10,7 +10,7 @@ import { InviteScreen } from '../_ui/InviteScreen';
 // The address holds a one-time link, so it is kept out of search results.
 export const metadata = {
   title: INVITE_TITLE,
-  referrer: 'no-referrer',
+  referrer: 'strict-origin',
   robots: { index: false, follow: false },
 };
 export const dynamic = 'force-dynamic';

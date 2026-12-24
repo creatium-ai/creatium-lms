@@ -1,8 +1,9 @@
 import 'server-only';
-import { ROLES, type Person, type Role } from '@open-lms/contracts';
+import { type Person, type Role } from '@open-lms/contracts';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import { fetchPeople } from '../../../../_api/people';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../_list/problem';
+import { ROLES_IN_ORDER } from '../../people/_copy/roles';
 import { countQuery, holdersQuery, type RolesState } from './address';
 import { countLearners } from './learners';
 import { hasNoUnits, loadUnit, type UnitView } from './load-unit';
@@ -61,7 +62,7 @@ function retryFirstPage(
 /** Everything the roles page shows, read in parallel. */
 export async function loadRoles(state: RolesState): Promise<RolesView> {
   const [counts, learners, holders, unit, noUnits] = await Promise.all([
-    Promise.all(ROLES.map(countOf)),
+    Promise.all(ROLES_IN_ORDER.map(countOf)),
     countLearners(),
     holdersOf(state),
     state.unit === null ? Promise.resolve(null) : loadUnit(state.unit),
