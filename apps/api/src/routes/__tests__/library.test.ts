@@ -1,7 +1,13 @@
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditEventsPage, ErrorBody, LibraryItem, LibraryList } from '@open-lms/contracts';
-import { seedCourse, seedItem, seedLibraryItem, seedModule } from '@open-lms/db/testing';
+import {
+  seedCourse,
+  seedCourseFile,
+  seedItem,
+  seedLibraryItem,
+  seedModule,
+} from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
@@ -118,6 +124,31 @@ describe('GET /library-items', () => {
       expect(res.status).toBe(400);
     },
   );
+
+  it('has the uploaded videos too, each with the course it is', async () => {
+    const id = await seedCourse(w.db, w.org, { title: 'Filmed here', published: false });
+    const file = await seedCourseFile(w.db, w.org, id);
+    await seedCourseFile(w.db, w.otherOrg, await seedCourse(w.db, w.otherOrg, { title: 'Filmed' }));
+    await add({ title: 'Filmed elsewhere', content: VIDEO });
+
+    const { items, total } = await list('?search=filmed&kind=video');
+    expect(items.map((item) => [item.title, item.courseId])).toEqual([
+      ['Filmed elsewhere', undefined],
+      ['Filmed here', id],
+    ]);
+    expect(total).toBe(2);
+    expect(items[1]).toMatchObject({
+      id,
+      usedInCourses: 0,
+      archivedAt: null,
+      content: { kind: 'video', url: null, file: { videoId: file.id } },
+    });
+    expect((await list('?search=filmed')).total).toBe(2);
+    for (const without of ['kind=link', 'forCourse=true', 'archived=true']) {
+      const page = await list(`?search=filmed&${without}`);
+      expect(page.items.map((item) => item.courseId ?? null)).not.toContain(id);
+    }
+  });
 
   it('says in how many courses an item is', async () => {
     const libraryItemId = await seedLibraryItem(w.db, w.org, { title: 'Taken up' });

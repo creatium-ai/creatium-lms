@@ -14,6 +14,8 @@ export interface LibraryCard {
   thumbnailUrl: string | null;
   /** How many courses have it now. */
   usedInCourses: number;
+  /** The course an uploaded video is the whole of: the card opens it. */
+  courseId?: string;
 }
 
 export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
@@ -28,6 +30,7 @@ export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   kind: item.content.kind,
   thumbnailUrl: item.thumbnailUrl,
   usedInCourses: item.usedInCourses,
+  ...(item.courseId ? { courseId: item.courseId } : {}),
 });
 
 /** The items for the state in the address, or the reason there are none. */
