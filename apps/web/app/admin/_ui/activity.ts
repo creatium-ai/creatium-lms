@@ -61,6 +61,7 @@ const DID: Readonly<Record<string, string>> = {
   'organisation.move_connected': 'connected a new server to',
   'organisation.move_paused': 'paused',
   'organisation.move_canceled': 'canceled the move of',
+  'organisation.account_released': 'released a sign-in account of',
   'course.created': 'created',
   'course.updated': 'changed',
   'course.published': 'published',

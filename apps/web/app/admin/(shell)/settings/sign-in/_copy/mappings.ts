@@ -46,6 +46,7 @@ export const CANCEL = 'Cancel';
 export const FIELDS = {
   groupPath: {
     label: 'Group path',
+    placeholder: '/LMS-Admins',
     hint: 'The full path, for example /LMS-Admins. For a school or company sign-in (SAML): saml:, its alias in Keycloak, a colon and the group, for example saml:work-sso:Admins.',
     invalid:
       'Give the full group path, such as /LMS-Admins, or a SAML group, such as saml:work-sso:Admins.',

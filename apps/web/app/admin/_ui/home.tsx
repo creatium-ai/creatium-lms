@@ -182,8 +182,8 @@ export function HomeInShell(props: {
   const entries = useShellMenu();
   const pathOf = (key: string): string | null =>
     entries.find((entry) => entry.key === key)?.path ?? null;
-  const tabs = entries.find((entry) => entry.key === SETTINGS_KEY)?.tabs;
-  const auditPath = tabs?.find((tab) => tab.key === AUDIT_KEY)?.path;
+  const pages = entries.find((entry) => entry.key === SETTINGS_KEY)?.pages;
+  const auditPath = pages?.find((page) => page.key === AUDIT_KEY)?.path;
   return (
     <Home
       name={name}

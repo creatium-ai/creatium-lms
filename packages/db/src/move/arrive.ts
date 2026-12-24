@@ -7,6 +7,7 @@ import { type Database } from '../sign-in.js';
 import { countMovedRows, countRows, type MovedCounts } from './count.js';
 import { LEFT_TABLES } from './left-tables.js';
 import { type MovedRow } from './read.js';
+import { onlyReadyMade, READY_MADE_TABLES } from './ready-made.js';
 import { MOVED_TABLES } from './tables.js';
 import { type MovedTable } from './types.js';
 import { writeArrivingCompany } from './write.js';
@@ -26,9 +27,11 @@ const OF_A_NEW_LMS: readonly PgTable[] = [
 const ofCompany = (table: PgTable): boolean =>
   getTableConfig(table).columns.some(({ name }) => name === 'organisation_id');
 
-/** The tables that are empty in an LMS nobody has put anything in. */
+/** The tables that are empty in an LMS nobody has put anything in, apart from ready-made courses. */
 const TO_BE_EMPTY: readonly MovedTable[] = [
-  ...MOVED_TABLES.filter(({ table }) => !OF_A_NEW_LMS.includes(table)),
+  ...MOVED_TABLES.filter(
+    ({ table }) => !OF_A_NEW_LMS.includes(table) && !READY_MADE_TABLES.includes(table),
+  ),
   ...LEFT_TABLES.filter(({ is, table }) => is === 'stays' && ofCompany(table)).map(({ table }) => ({
     table,
     moves: [],
@@ -60,7 +63,8 @@ async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefi
   const { organisationId } = admin;
   const people = await tx.$count(users, eq(users.organisationId, organisationId));
   const rows = Object.values(await countRows(tx, TO_BE_EMPTY, organisationId));
-  return people === 1 && rows.every((count) => count === 0) ? admin : undefined;
+  const empty = people === 1 && rows.every((count) => count === 0);
+  return empty && (await onlyReadyMade(tx, organisationId)) ? admin : undefined;
 }
 
 /** The admin of a new LMS, and which companies there are beside their own empty one. */

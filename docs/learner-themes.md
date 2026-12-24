@@ -96,7 +96,7 @@ home says that the coach is not connected yet, and the other pages leave it out.
 its name and `LMS_COACH_IMAGE` the https address of its picture; without a picture the first letter of
 the name shows. The coach is the same for everyone.
 
-An admin of an organisation can set its own coach on **Admin > Settings > AI coach**: on or off, name,
+An admin of an organisation can set its own coach on **Admin > Settings > AI > AI coach**: on or off, name,
 link and picture. What they leave empty comes from the settings above. The coach is
 hidden when **Show the coach to learners** is off, and while the API can't say whether it is on. The link
 must start with `https://` and can't be a page of this LMS.

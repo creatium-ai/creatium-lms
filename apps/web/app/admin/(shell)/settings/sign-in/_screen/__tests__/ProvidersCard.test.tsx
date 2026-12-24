@@ -12,13 +12,25 @@ const GOOGLE = { alias: 'google', label: 'Sign in with Google' };
 describe('the ways to sign in', () => {
   const card = () => within(screen.getByRole('region', { name: 'Ways to sign in' }));
   const rows = () => card().queryAllByRole('listitem');
-  const show = (ways: SignInWays) => renderInTheme(<ProvidersCard ways={ways} />);
+  const toggle = () => screen.getByRole('button', { name: /^Ways to sign in/ });
+  const show = (ways: SignInWays) => {
+    renderInTheme(<ProvidersCard ways={ways} />);
+    if (toggle().getAttribute('aria-expanded') === 'false') {
+      fireEvent.click(toggle());
+    }
+  };
 
   it('lists the password first, then each provider as its button reads, and that each is on', () => {
     show({ kind: 'known', password: true, providers: [GOOGLE] });
     expect(rows()).toHaveLength(2);
     expect(rows()[0]?.textContent).toContain('Email and password');
     expect(rows()[1]?.textContent).toBe('Sign in with GoogleOn');
+  });
+
+  it('says on the closed row how many there are', () => {
+    renderInTheme(<ProvidersCard ways={{ kind: 'known', password: true, providers: [GOOGLE] }} />);
+    expect(toggle().getAttribute('aria-expanded')).toBe('false');
+    expect(toggle().textContent).toBe('Ways to sign in2 on');
   });
 
   it('leaves the password out when the page does not ask for one', () => {
@@ -28,16 +40,18 @@ describe('the ways to sign in', () => {
   });
 
   it('shows no list when it could not be read, and does not call sign-in broken', () => {
-    show({ kind: 'unknown' });
+    renderInTheme(<ProvidersCard ways={{ kind: 'unknown' }} />);
+    expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect(rows()).toHaveLength(0);
     expect(card().getByText(/could not be read .* does not mean sign-in is down/)).toBeTruthy();
   });
 
   it('has nothing to switch or press: the ways are changed in Keycloak', () => {
     show({ kind: 'known', password: true, providers: [GOOGLE] });
-    for (const role of ['switch', 'checkbox', 'button', 'combobox']) {
+    for (const role of ['switch', 'checkbox', 'combobox']) {
       expect(card().queryByRole(role)).toBeNull();
     }
+    expect(card().getAllByRole('button')).toEqual([toggle()]);
   });
 });
 

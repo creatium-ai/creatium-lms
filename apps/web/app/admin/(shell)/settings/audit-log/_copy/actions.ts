@@ -98,6 +98,7 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'organisation.move_connected': 'Connected the new server with the code',
   'organisation.move_paused': 'Paused the company for the move',
   'organisation.move_canceled': 'Canceled the move to another server',
+  'organisation.account_released': 'Released a sign-in account of the company',
 };
 
 /** The API may record an action this build has never heard of; its own name is spelt out then. */

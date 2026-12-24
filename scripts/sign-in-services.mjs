@@ -1,5 +1,6 @@
 // Gets a running realm ready for accounts with several LMSs. See "Several LMSs with one account"
-// in docs/deploy.md. With --list it only prints the alias of every outside sign-in service, and each directory.
+// in docs/deploy.md. With --list it only prints the alias of every outside sign-in service, and each
+// directory. With --accounts it prints the accounts of each, for db:companies accounts-keep.
 import { log } from 'node:console';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
@@ -11,16 +12,52 @@ const PAGE = 100;
 const MAY_UNLINK = ['manage-account', 'manage-account-links'];
 const DIRECTORIES = '/components?type=org.keycloak.storage.UserStorageProvider';
 
-export async function listAliases(api) {
-  const aliases = [];
+// To the first empty page: with a directory, one before the last may be short.
+async function everyPage(api, path, take) {
   for (let first = 0; ; first += PAGE) {
-    const page = await api(`/identity-provider/instances?first=${first}&max=${PAGE}`);
-    aliases.push(...page.map(({ alias }) => alias));
-    if (page.length < PAGE) {
-      const directories = await api(DIRECTORIES);
-      return [...aliases, ...directories.map(({ id }) => 'directory:' + id)];
+    const page = await api(`${path}first=${first}&max=${PAGE}`);
+    if (page.length === 0) {
+      return;
     }
+    take(page);
   }
+}
+
+async function listServices(api) {
+  const aliases = [];
+  await everyPage(api, '/identity-provider/instances?', (page) =>
+    aliases.push(...page.map(({ alias }) => alias)),
+  );
+  return aliases;
+}
+
+const directory = (id) => 'directory:' + id;
+const listDirectories = async (api) => (await api(DIRECTORIES)).map(({ id }) => directory(id));
+
+export const listAliases = async (api) => [
+  ...(await listServices(api)),
+  ...(await listDirectories(api)),
+];
+
+/**
+ * A line for each service and directory, one for each account tied to it, and a last one that says
+ * the list is whole. An account that never signed in to the LMS is in it too.
+ */
+export async function listAccounts(api) {
+  const services = await listServices(api);
+  const lines = new Set([...services, ...(await listDirectories(api))]);
+  for (const alias of services) {
+    const path = `/users?idpAlias=${encodeURIComponent(alias)}&`;
+    await everyPage(api, path, (page) => page.forEach(({ id }) => lines.add(alias + '\t' + id)));
+  }
+  await everyPage(api, '/users?briefRepresentation=false&', (page) => {
+    for (const { id, federationLink } of page) {
+      if (federationLink) {
+        lines.add(directory(federationLink) + '\t' + id);
+      }
+    }
+  });
+  return [...lines, 'end'];
 }
 
 async function addTo(api, owner, path) {
@@ -83,10 +120,12 @@ export async function addMappers(api) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const api = adminApi(process.env, globalThis.fetch);
-  const list = process.argv[2] === '--list';
+  const lists = { '--list': listAliases, '--accounts': listAccounts };
+  const list = lists[process.argv[2]];
+  if (!list && process.argv.length > 2) {
+    throw new Error('Usage: sign-in-services.mjs [--list | --accounts]');
+  }
   // In this order: the last claim tells the API that all of it is done.
-  const lines = list
-    ? await listAliases(api)
-    : [...(await keepLinks(api)), ...(await addMappers(api))];
+  const lines = list ? await list(api) : [...(await keepLinks(api)), ...(await addMappers(api))];
   log(lines.join('\n') || (list ? '' : 'Nothing to add.'));
 }

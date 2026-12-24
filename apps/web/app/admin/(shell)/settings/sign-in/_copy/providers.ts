@@ -1,6 +1,8 @@
 export const TITLE = 'Ways to sign in';
 
 export const LIST_LABEL = 'Ways to sign in';
+/** Beside the closed row. */
+export const countText = (count: number): string => `${count} on`;
 /** Beside each way: the list holds only the ones that are switched on. */
 export const ON = 'On';
 export const PASSWORD = 'Email and password';
