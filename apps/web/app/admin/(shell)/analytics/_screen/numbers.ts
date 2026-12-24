@@ -45,12 +45,13 @@ export function changeText(now: number, before: number, days: PeriodDays): strin
 
 type Counts = Pick<LearningSummary, 'figures' | 'previous'>;
 
-// The API counts active people over 7 and over 30 days only, so 90 days shows the 30 and says so.
+// The API counts active people over 7 and over 30 days only, so 90 days shows the 30 and its label
+// says so.
 function activeLearners({ figures }: Counts, days: PeriodDays): Figure {
   const week = days === '7';
   const { last7Days, last30Days } = figures.activeLearners;
   return {
-    label: 'Active learners',
+    label: days === '90' ? 'Active learners, last 30 days' : 'Active learners',
     value: countText(week ? last7Days : last30Days),
     note: `last ${week ? 7 : 30} days, with people deactivated since`,
   };

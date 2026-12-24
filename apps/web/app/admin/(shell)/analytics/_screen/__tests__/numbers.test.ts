@@ -39,13 +39,17 @@ describe('the figures', () => {
   });
 
   it.each([
-    ['7', '46', 'last 7 days'],
-    ['90', '118', 'last 30 days'],
-  ] as const)('over %s days, active learners says which days it counts', (days, value, note) => {
-    const active = figuresOf(aSummary(), days)[1];
-    expect(active?.value).toBe(value);
-    expect(active?.note).toContain(note);
-  });
+    ['7', 'Active learners', '46', 'last 7 days'],
+    ['90', 'Active learners, last 30 days', '118', 'last 30 days'],
+  ] as const)(
+    'over %s days, active learners says which days it counts',
+    (days, label, value, note) => {
+      const active = figuresOf(aSummary(), days)[1];
+      expect(active?.label).toBe(label);
+      expect(active?.value).toBe(value);
+      expect(active?.note).toContain(note);
+    },
+  );
 
   it('show no rate when there is nothing to complete', () => {
     const completion = { completed: 0, enrolments: 0, rate: null };

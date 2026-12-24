@@ -127,7 +127,7 @@ function CourseSection(
   props: Pick<HomeProps, 'coursesPath' | 'analyticsPath' | 'courses'>,
 ): JSX.Element | null {
   const { coursesPath, analyticsPath, courses } = props;
-  const path = coursesPath ?? analyticsPath;
+  const path = coursesPath ?? (analyticsPath && `${analyticsPath}?show=courses`);
   if (path === null || courses === undefined) {
     return null;
   }

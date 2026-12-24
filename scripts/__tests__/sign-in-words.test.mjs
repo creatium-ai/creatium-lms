@@ -18,12 +18,13 @@ const says = (what, words) =>
 // Keycloak cleans this message, so it has plain tags only: no attribute, nothing to strip.
 test("the head of every page is the web app's own sign-in heading, after the name or logo", () => {
   const copy = readFileSync('apps/web/app/admin/_entry/copy.ts', 'utf8');
-  const [top, end, lead, product] = ['titleTop', 'titleEnd', 'lead', 'product'].map(
+  const [title, lead] = ['title', 'lead'].map(
     (key) => copy.match(new RegExp(`^  ${key}: '(.*)',`, 'm'))?.[1],
   );
+  assert.ok(title && lead, 'the web app has both');
   assert.equal(
     formatMessage(messages.get('loginTitleHtml'), ['Northwind']),
-    `<b>Northwind <small>${product}</small></b><p>${top}<br>${end}</p><p>${lead}</p>`,
+    `<b>Northwind</b><p>${title}</p><p>${lead}</p>`,
   );
 });
 

@@ -140,11 +140,11 @@ jobs:
           import html, sys
           page = html.unescape(sys.stdin.read())
           assert "<p>Learn {it} at Bo\u0027s & Co</p><p>Courses, people and results in one place</p>" in page
-          assert "learning that sticks" not in page'
+          assert "Welcome back" not in page'
           # Empty again: the usual heading is back.
           docker exec -e KC_CLI_PASSWORD -e LMS_SIGN_IN_TITLE= "$container" \
             bash /opt/keycloak/bin/apply-sign-in-words.sh | grep -Fx 'turned off'
-          sign_in_page | grep -F 'learning that sticks'
+          sign_in_page | grep -F 'Welcome back'
           get admin-events -r lms | jq -e '
             any(.[]; .operationType == "UPDATE" and .resourceType == "REALM" and
               (.representation | fromjson | .offlineSessionMaxLifespan == 21600))'

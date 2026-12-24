@@ -113,7 +113,7 @@ describe('what Home offers', () => {
     });
     expect(link.getAttribute('href')).toBe('/admin/analytics/c1?course=Price+talk');
     expect(results.getByRole('link', { name: 'See all' }).getAttribute('href')).toBe(
-      '/admin/analytics',
+      '/admin/analytics?show=courses',
     );
   });
 

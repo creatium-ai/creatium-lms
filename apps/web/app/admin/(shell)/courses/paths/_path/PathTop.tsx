@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type JSX, type ReactNode } from 'react';
 import { AssignPath } from '../_assigned/AssignPath';
 import { assignedText } from '../_assigned/copy';
-import { ChangeMessage, type SectionMessage } from '../../_course/section-parts';
+import { usePathNews } from '../_assigned/path-news';
+import { ChangeMessage } from '../../_course/section-parts';
 import { PathDialog } from '../_form/PathDialog';
 import { DeletePath } from './DeletePath';
 import { PathDetails } from './PathDetails';
@@ -57,11 +58,11 @@ export function PathTop(props: PathTopProps): JSX.Element {
   const { children, path, isGiven, canAssign, canGive = false } = props;
   const router = useRouter();
   const [open, setOpen] = useState<Open | null>(null);
-  const [message, setMessage] = useState<SectionMessage | null>(null);
+  const { message, say } = usePathNews('top');
   const close = () => setOpen(null);
   const given = (text: string) => {
     close();
-    setMessage({ ok: true, text });
+    say({ ok: true, text });
   };
   const saved = () => {
     close();
@@ -88,7 +89,7 @@ export function PathTop(props: PathTopProps): JSX.Element {
         canAssign={canAssign}
         open={open === 'delete'}
         onClose={close}
-        onProblem={(text) => setMessage(text === null ? null : { ok: false, text })}
+        onProblem={(text) => say(text === null ? null : { ok: false, text })}
       />
     </>
   );

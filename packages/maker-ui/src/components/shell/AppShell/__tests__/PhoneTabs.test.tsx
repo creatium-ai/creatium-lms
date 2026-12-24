@@ -9,20 +9,22 @@ import { EXAMPLE_NAV } from '../appShellExampleData';
 
 const TABS = { keys: ['home', 'people'], more: 'More' };
 
+const shell = (activeKey: string, chrome?: 'none') => (
+  <AppShell
+    nav={EXAMPLE_NAV}
+    activeKey={activeKey}
+    brand={<a href="#home">Brand</a>}
+    title="Page"
+    phoneTabs={TABS}
+    chrome={chrome}
+  >
+    <p>Page body</p>
+  </AppShell>
+);
+
 function renderAt(width: number, activeKey: string, chrome?: 'none') {
   stubViewport(width);
-  return renderMaker(
-    <AppShell
-      nav={EXAMPLE_NAV}
-      activeKey={activeKey}
-      brand={<a href="#home">Brand</a>}
-      title="Page"
-      phoneTabs={TABS}
-      chrome={chrome}
-    >
-      <p>Page body</p>
-    </AppShell>,
-  );
+  return renderMaker(shell(activeKey, chrome));
 }
 
 const bar = () => screen.queryByRole('navigation', { name: /, main places$/ });
@@ -54,6 +56,16 @@ describe('the bar along the bottom of a phone', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(more()).toHaveFocus();
+  });
+
+  it('closes the menu when a page without one takes over, and lets that page scroll', async () => {
+    const { rerender } = renderAt(375, 'people');
+    await userEvent.click(more());
+    expect(document.body.style.overflow).toBe('hidden');
+    rerender(shell('people', 'none'));
+    expect(document.body.style.overflow).toBe('');
+    rerender(shell('people'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('is only for phones, and leaves a task that fills the screen alone', () => {

@@ -58,7 +58,7 @@ if [[ -z "$title$line" ]]; then
 fi
 
 # The same as in the theme's own messages, for the one of the two that is not set.
-html="<b>{0} <small>LMS</small></b><p>${title:-Run interactive<br>learning that sticks}</p>"
+html="<b>{0}</b><p>${title:-Welcome back}</p>"
 html+="<p>${line:-Courses, people and results in one place}</p>"
 if [[ "$now" == *"\"$html\""* ]]; then
   echo unchanged

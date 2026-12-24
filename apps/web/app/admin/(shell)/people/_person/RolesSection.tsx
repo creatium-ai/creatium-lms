@@ -12,8 +12,8 @@ import type { TeamRolesView } from './team-roles';
 import type { PersonChanges } from './usePersonChanges';
 
 /**
- * The answer to the last role change, for a page that no longer shows role switches: the refusal
- * that took them away is still the thing to read.
+ * The answer to the last role change, for a page that shows no role switches: the refusal that took
+ * them away, or an answer that came after their dialog was closed, is still the thing to read.
  */
 function LastRoleAnswer({ changes }: { changes: PersonChanges }): JSX.Element | null {
   const action = changes.outcome?.action;
@@ -48,6 +48,8 @@ export interface RolesSectionProps {
   /** The viewer has the button that opens the roles, which says what each of them allows. */
   canManage: boolean;
   changes: PersonChanges;
+  /** The last answer has not been shown with the switches, so it is shown here. */
+  unseen: boolean;
   /** The roles held over teams; left out for a viewer who may not see them. */
   teamRoles?: TeamRolesView | null;
 }
@@ -57,13 +59,16 @@ const namesOf = ({ roles }: Person): string =>
 
 /** The roles a person holds: their names for who may change them, else with what each allows. */
 export function RolesSection(props: RolesSectionProps): JSX.Element {
-  const { person, canManage, changes, teamRoles } = props;
+  const { person, canManage, changes, unseen, teamRoles } = props;
   const title = useId();
   return (
     <L.SideBlock aria-labelledby={title}>
       <L.SideTitle id={title}>Roles</L.SideTitle>
       {canManage ? (
-        <S.Small>{namesOf(person)}</S.Small>
+        <S.Stack>
+          <S.Small>{namesOf(person)}</S.Small>
+          {unseen ? <LastRoleAnswer changes={changes} /> : null}
+        </S.Stack>
       ) : (
         <S.Stack>
           <ReadOnlyRoles person={person} />

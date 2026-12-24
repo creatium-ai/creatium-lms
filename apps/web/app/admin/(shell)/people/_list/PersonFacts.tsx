@@ -50,10 +50,15 @@ function LastActive({ at, day, follows }: LastActiveProps): JSX.Element {
   );
 }
 
+/** "3 of 4 courses done"; null for a person who was given none. */
+const coursesDone = ({ given, done }: Learning): string | null =>
+  given > 0 ? `${done} of ${given} ${COURSES_DONE}` : null;
+
 /** How many of their courses are done and when they last learned, as one short line. */
 function LearningLine({ learning }: { learning: Learning }): JSX.Element {
-  const { given, done, lastActive } = learning;
-  const count = given > 0 ? `${done} of ${given} ${COURSES_DONE}, ` : '';
+  const { lastActive } = learning;
+  const done = coursesDone(learning);
+  const count = done === null ? '' : `${done}, `;
   if (lastActive !== null) {
     return (
       <>
@@ -69,10 +74,12 @@ function LearningLine({ learning }: { learning: Learning }): JSX.Element {
 function StateLine({ person }: PersonProps): JSX.Element {
   const { status, learning, invite } = person;
   const { label } = STATUS_COPY[status];
+  const done = learning && coursesDone(learning);
   if (status === 'invited') {
     return (
       <S.FactLine>
         {label} · <InvitedWhen invite={invite} />
+        {done === null ? null : ` · ${done}`}
       </S.FactLine>
     );
   }
@@ -89,6 +96,7 @@ function StateLine({ person }: PersonProps): JSX.Element {
   return (
     <S.FactLine>
       {label}
+      {done === null ? null : `, ${done}`}
       {learning.lastActive ? (
         <>
           , last <LastActive {...learning.lastActive} follows />

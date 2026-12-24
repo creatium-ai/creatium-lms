@@ -146,7 +146,7 @@ test('a manager of one team sees the figures of that team, and no course list', 
   const courses = new CoursesPage(page);
   await signInAs('unit-manager');
   await courses.open(REPORT_PATH);
-  await expect(courses.main.getByText(/in the teams you manage/)).toBeAttached();
+  await expect(courses.main.getByText(/in the teams you manage/)).toBeVisible();
   await expect(figure(page, 'Completion rate')).toContainText('enrollments');
   await expect(courses.main.getByRole('list', { name: 'Teams' })).toContainText('Engineering');
   await expect(courses.main.getByText('By course')).toHaveCount(0);

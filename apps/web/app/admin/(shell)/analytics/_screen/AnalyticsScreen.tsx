@@ -1,10 +1,10 @@
 'use client';
 
 import { Notice, PageHeader } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useListNavigation } from '../../../_list/navigation';
 import { useCleanAddress } from '../../../_list/paging';
-import { PageStack } from '../../../_ui/parts';
+import { Fact, PageStack } from '../../../_ui/parts';
 import { AnalyticsNav } from '../_sections/AnalyticsNav';
 import { analyticsHref } from './address';
 import { Controls } from './Controls';
@@ -23,7 +23,7 @@ function teamOf({ state, figures }: AnalyticsView): TeamPick | null {
   return state.team === null ? null : { id: state.team, name: C.CHOSEN_TEAM };
 }
 
-function introOf(view: FiguresView): string | undefined {
+function introOf(view: FiguresView): ReactNode {
   if (view.kind === 'problem') {
     return undefined;
   }
@@ -31,7 +31,8 @@ function introOf(view: FiguresView): string | undefined {
   if (unit !== null) {
     return C.forTeam(unit.name);
   }
-  return covers.units === 'all' ? C.FOR_EVERYONE : C.FOR_TEAMS;
+  // Whose numbers these are is a fact, so a phone says it too: its filter reads "All teams".
+  return covers.units === 'all' ? C.FOR_EVERYONE : <Fact>{C.FOR_TEAMS}</Fact>;
 }
 
 // One reason is enough when nothing could be read.
@@ -78,21 +79,18 @@ export function AnalyticsScreen({
   const nav = useListNavigation(state, analyticsHref);
   const nothing = nothingRead(view);
   const chosen = { team: teamOf(view), hasTeams: hasTeams(view) };
+  const intro = introOf(figures);
+  const notices = <Notices view={view} exportFailed={exportFailed} />;
   if (state.show !== null) {
-    const intro = introOf(figures);
-    return <WholeListScreen {...{ view, intro, refusedSearch, nav }} {...chosen} />;
+    return <WholeListScreen {...{ view, intro, notices, refusedSearch, nav }} {...chosen} />;
   }
   return (
     <PageStack>
-      <PageHeader
-        tabs={<AnalyticsNav current="overview" />}
-        title={C.TITLE}
-        description={introOf(figures)}
-      />
+      <PageHeader tabs={<AnalyticsNav current="overview" />} title={C.TITLE} description={intro} />
       {nothing ? null : (
         <Controls state={state} team={chosen.team} teams={chosen.hasTeams} go={nav.go} />
       )}
-      <Notices view={view} exportFailed={exportFailed} />
+      {notices}
       <S.Page>
         <FiguresRow view={figures} days={state.days} busy={nav.pending} />
         {nothing ? null : <Previews view={view} busy={nav.pending} />}

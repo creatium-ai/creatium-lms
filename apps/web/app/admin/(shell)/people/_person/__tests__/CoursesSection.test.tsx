@@ -28,3 +28,15 @@ describe('the courses on a person\u2019s page', () => {
     expect(card().getByRole('status').textContent).toMatch(/could not be loaded/);
   });
 });
+
+it('says 100% only of a finished course', () => {
+  const almost: PersonCourseRow = { ...HALF, share: 0.996 };
+  renderInTheme(<CoursesSection view={{ kind: 'given', courses: [almost], more: false }} />);
+  expect(card().getByRole('listitem').textContent).toBe('SafetyIn progress99%');
+});
+
+it('does not say there are none when older ones were not looked at', () => {
+  renderInTheme(<CoursesSection view={{ kind: 'given', courses: [], more: true }} />);
+  expect(card().queryByText('No courses yet.')).toBeNull();
+  expect(card().getByText(/Older ones are not shown here/)).toBeTruthy();
+});

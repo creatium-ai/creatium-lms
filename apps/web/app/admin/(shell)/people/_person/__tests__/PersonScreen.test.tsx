@@ -665,3 +665,30 @@ describe('a person who was just added', () => {
     expect(screen.queryByText(/No invite has been sent yet/)).toBeNull();
   });
 });
+
+describe('a role change still on its way when the roles are closed', () => {
+  it('says on the page that it may not have been saved', async () => {
+    let finish: (result: ChangeResult) => void = () => undefined;
+    action.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    show(aPerson({ roles: [held('author')] }));
+    await click(roleSwitch('Creator'));
+    await click(button('Done'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(async () => finish({ kind: 'unreachable' }));
+    expect(await alertText()).toContain('may or may not have been saved');
+  });
+
+  it('does not say again on the page what was already said with the switches', async () => {
+    answer({ kind: 'unreachable' });
+    show(aPerson({ roles: [held('author')] }));
+    await click(roleSwitch('Creator'));
+    expect(await alertText()).toContain('may or may not have been saved');
+    await click(button('Done'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});

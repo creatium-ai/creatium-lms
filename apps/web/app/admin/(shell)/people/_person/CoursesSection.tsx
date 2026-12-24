@@ -4,6 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Meter } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { PHONE_CONTENT } from '../../../_list/styles';
+import { percentSoFar } from '../../../_ui/percent';
 import { CoursePicture } from '../../courses/_cover/CoursePicture';
 import { ListCard, PictureLine } from '../_list/row-styles';
 import { NO_COURSES } from '../_copy/people';
@@ -14,12 +15,13 @@ import { Small } from './styles';
 const TITLE = 'Courses';
 const PROBLEM = 'The courses could not be loaded. Reload to try again.';
 const MORE = 'Only the newest courses are shown.';
+/** Older ones were not looked at, so it is not said that there are none. */
+const NONE_FOUND = 'None of their newest enrollments are current. Older ones are not shown here.';
 const STATE: Readonly<Record<PersonCourseRow['state'], string>> = {
   not_started: 'Not started',
   in_progress: 'In progress',
   completed: 'Completed',
 };
-const HUNDRED = 100;
 const PICTURE = 72;
 
 const CourseLine = styled(PictureLine)({
@@ -74,21 +76,23 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
         <Small>{STATE[state]}</Small>
       </Name>
       <Bar value={share} />
-      <Share>{Math.round(share * HUNDRED)}%</Share>
+      <Share>{state === 'completed' ? 100 : percentSoFar(share)}%</Share>
     </CourseLine>
   );
 }
 
+const Said = ({ children, role }: { children: string; role?: 'status' }): JSX.Element => (
+  <Note>
+    <Small role={role}>{children}</Small>
+  </Note>
+);
+
 function Shown({ view }: { view: PersonCoursesView }): JSX.Element {
-  if (view.kind === 'problem' || view.courses.length === 0) {
-    const isProblem = view.kind === 'problem';
-    return (
-      <Note>
-        <Small role={isProblem ? 'status' : undefined}>
-          {isProblem ? PROBLEM : `${NO_COURSES} yet.`}
-        </Small>
-      </Note>
-    );
+  if (view.kind === 'problem') {
+    return <Said role="status">{PROBLEM}</Said>;
+  }
+  if (view.courses.length === 0) {
+    return <Said>{view.more ? NONE_FOUND : `${NO_COURSES} yet.`}</Said>;
   }
   return (
     <List aria-label={TITLE}>
@@ -108,7 +112,7 @@ export function CoursesSection({ view }: { view: PersonCoursesView }): JSX.Eleme
       <ListCard>
         <Shown view={view} />
       </ListCard>
-      {view.kind === 'given' && view.more ? <Small>{MORE}</Small> : null}
+      {view.kind === 'given' && view.more && view.courses.length > 0 ? <Small>{MORE}</Small> : null}
     </L.Block>
   );
 }

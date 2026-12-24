@@ -102,6 +102,9 @@ describe('connecting an app', () => {
     vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
     await open();
     click('Connect Google Drive');
+    // A phone's card has no room to say it.
+    const form = within(screen.getByRole('dialog'));
+    expect(form.getByText(/names of files they opened lately\.$/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Return address').value).toBe(RETURN_URL);
     expect(screen.getByLabelText<HTMLInputElement>('Client secret').type).toBe('password');
     type('Client ID', 'client');

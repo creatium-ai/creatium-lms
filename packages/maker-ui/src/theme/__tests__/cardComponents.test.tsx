@@ -2,7 +2,7 @@ import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardContent from '@mui/material/CardContent';
 import CardMedia from '@mui/material/CardMedia';
-import type { Theme, ThemeOptions } from '@mui/material/styles';
+import type { ThemeOptions } from '@mui/material/styles';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
@@ -19,8 +19,7 @@ type Rules = Record<string, unknown>;
 type Component = 'MuiCard' | 'MuiCardActionArea';
 /** The rules a component gets from the theme it is drawn in. */
 function rulesOf(component: Component, theme = createMakerTheme()): Rules {
-  const root = theme.components?.[component]?.styleOverrides?.root;
-  return (root as (props: { theme: Theme }) => Rules)({ theme });
+  return theme.components?.[component]?.styleOverrides?.root as Rules;
 }
 const cardRoot = (): Rules => rulesOf('MuiCard');
 
@@ -48,6 +47,15 @@ describe('Maker card theme', () => {
     const root = rulesOf('MuiCard', createMakerTheme(look));
     expect(root.backgroundImage).toBe(own.surface);
     expect(root.border).toContain(own.edge);
+  });
+
+  it('keeps the other rules under a theme that sets a few of its own', () => {
+    const GLASS = 'rgb(255 255 255 / 12%)';
+    const own = { background: GLASS, borderColor: 'transparent' };
+    const options = { components: { MuiCard: { styleOverrides: { root: own } } } };
+    const root = rulesOf('MuiCard', createMakerTheme(options));
+    expect(root).toEqual({ ...cardRoot(), ...own });
+    expect(root.borderRadius).toBe(card.corner);
   });
 
   it('is solid and needs no backdrop blur, which is slow to scroll', () => {

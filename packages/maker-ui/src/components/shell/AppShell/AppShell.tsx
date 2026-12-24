@@ -122,7 +122,7 @@ export function AppShell(props: AppShellProps): JSX.Element {
   const { slots, nav, options, root, drawerAccount } = splitShellProps(props);
   const labels = { ...defaultAppShellLabels, ...options.labels };
   const layout = useViewportLayout(options.navMode);
-  const drawer = useDrawer(layout);
+  const drawer = useDrawer(layout === 'phone' && options.chrome !== 'none');
   const placed = placeAccount(slots, options.accountPlacement, layout);
   return (
     <ShellLayoutContext.Provider value={layout}>

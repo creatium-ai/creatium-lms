@@ -17,8 +17,8 @@ import { formatMessage, readMessages } from './theme-messages.mjs';
 const usual = readMessages(
   'deploy/keycloak/themes/open-lms/login/messages/messages_en.properties',
 ).get('loginTitleHtml');
-const heading = (title, line) => `<b>{0} <small>LMS</small></b><p>${title}</p><p>${line}</p>`;
-const USUAL_TITLE = 'Run interactive<br>learning that sticks';
+const heading = (title, line) => `<b>{0}</b><p>${title}</p><p>${line}</p>`;
+const USUAL_TITLE = 'Welcome back';
 const USUAL_LINE = 'Courses, people and results in one place';
 
 // Runs the real script against a stand-in for the admin CLI that knows the texts in `saved`.
@@ -98,4 +98,12 @@ test('empty settings take only our own words off again', (t) => {
     assert.match(said, /^left alone: /);
     assert.equal(calls.length, 1);
   }
+});
+
+test('a heading that an older version saved gets the words of this one', (t) => {
+  const older = '<b>{0} <small>LMS</small></b><p>Welcome</p>';
+  const saved = { loginTitleHtml: older, lmsSignInWords: 'on' };
+  const { said, sent } = run(t, { LMS_SIGN_IN_TITLE: 'Welcome' }, saved);
+  assert.equal(said, 'applied');
+  assert.equal(sent.loginTitleHtml, heading('Welcome', USUAL_LINE));
 });

@@ -43,13 +43,15 @@ function actionAreaRoot(card: MakerAdditiveTokens['card']) {
  * The final flow's flat card. Every variant (`outlined` by default, `inset`, `raised`, `elevated`)
  * draws the same. A card that holds a CardActionArea shows its hover and focus itself.
  */
-export function makerCardComponents(t: MakerTokens, additive: MakerAdditiveTokens): CardComponents {
-  const { card } = additive;
+export function makerCardComponents(
+  t: MakerTokens,
+  card: MakerAdditiveTokens['card'],
+): CardComponents {
   return {
     MuiCard: {
       defaultProps: { variant: 'outlined' },
-      // Read from the theme in use, so an area's own colors and a brand's reach every card.
-      styleOverrides: { root: ({ theme }) => cardRoot(t, theme.maker.additive.card) },
+      // Plain rules, not a function: a theme that overrides a few of them keeps the rest.
+      styleOverrides: { root: cardRoot(t, card) },
     },
     MuiCardMedia: {
       styleOverrides: {
@@ -72,8 +74,6 @@ export function makerCardComponents(t: MakerTokens, additive: MakerAdditiveToken
         },
       },
     },
-    MuiCardActionArea: {
-      styleOverrides: { root: ({ theme }) => actionAreaRoot(theme.maker.additive.card) },
-    },
+    MuiCardActionArea: { styleOverrides: { root: actionAreaRoot(card) } },
   };
 }

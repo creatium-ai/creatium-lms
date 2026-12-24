@@ -13,9 +13,15 @@ import { withBundledFont } from './fonts';
 import { makerThemeTokens } from './makerField';
 import { mergeOptions } from './mergeOptions';
 import { makerPalette } from './palette';
-import { makerAdditiveTokens, makerTokens } from './tokens';
+import { makerAdditiveTokens, makerTokens, type MakerAdditiveTokens } from './tokens';
 import { makerTypography } from './typography';
 import { makerAdditiveTypography } from './additiveTypography';
+
+/** The card's tokens with a theme's own over them, so an area's or a brand's colors reach its cards. */
+function cardTokens(overrides: readonly object[]): MakerAdditiveTokens['card'] {
+  const base = { maker: { additive: { card: makerAdditiveTokens.card } } };
+  return mergeOptions(base, ...overrides).maker.additive.card;
+}
 
 /** Base MUI options built from the Maker tokens, with `overrides` deep-merged into them. */
 export function makerThemeOptions(...overrides: readonly object[]): ThemeOptions {
@@ -29,7 +35,7 @@ export function makerThemeOptions(...overrides: readonly object[]): ThemeOptions
     breakpoints: makerBreakpoints(makerAdditiveTokens),
     transitions: makerTransitions(t),
     maker: makerThemeTokens(t, makerAdditiveTokens),
-    components: makerCardComponents(t, makerAdditiveTokens),
+    components: makerCardComponents(t, cardTokens(overrides)),
   };
   return mergeOptions(options, ...overrides);
 }

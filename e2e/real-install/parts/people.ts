@@ -166,6 +166,6 @@ export async function signOutAndIn(page: Page, who: Someone): Promise<void> {
   await expect(page.locator('input[name=username]')).toHaveValue(who.email);
   expect(decodeURIComponent(page.url())).not.toContain(who.email);
   // The same heading as on the page before. Keycloak cleans the message it comes from.
-  await expect(page.locator('#kc-header p').first()).toContainText('learning that sticks');
+  await expect(page.locator('#kc-header p').first()).toContainText('Welcome back');
   await fillSignIn(page, who);
 }
