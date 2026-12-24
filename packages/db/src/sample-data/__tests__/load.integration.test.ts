@@ -147,7 +147,7 @@ async function anotherOrganisation(): Promise<string> {
   });
   await t.db
     .insert(schema.enrolmentRules)
-    .values({ organisationId: org, courseId: course.id, kind: 'organisation' });
+    .values({ organisationId: org, courseId: course.id, kind: 'organisation', dueDays: 30 });
   const [path] = await t.db
     .insert(schema.learningPaths)
     .values({ organisationId: org, title: 'Real path' })
@@ -369,6 +369,7 @@ describe('loading', () => {
       library_items: 0,
       enrolments: counts.enrolments,
       enrolment_rules: 0,
+      enrolment_rule_coverage: 0,
       // A view: who the rules cover.
       enrolment_rule_matches: 0,
       // Kept by triggers: one row for an organisation whose people or groups ever changed.

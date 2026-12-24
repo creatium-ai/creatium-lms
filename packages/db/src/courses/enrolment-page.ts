@@ -1,6 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { enrolments } from '../schema.js';
 import { type AttemptState } from './attempt-state.js';
+import { toDue, type CourseDue, type DueJson } from './due.js';
 import { type EnrolmentRow } from './enrolments.js';
 import { attemptStateOf } from './my-course.js';
 import { timeText } from './raw.js';
@@ -19,7 +20,7 @@ export const beyond = (after: EnrolmentKey | undefined, direction: '<' | '>'): S
     : undefined;
 
 /** How far one enrolment is. A removed one keeps what it had recorded. */
-export interface EnrolmentProgress {
+export interface EnrolmentProgress extends CourseDue {
   enrolmentId: string;
   enrolledAt: Date;
   removedAt: Date | null;
@@ -30,12 +31,18 @@ export interface EnrolmentProgress {
 interface EnrolmentWithAttempt {
   enrolment: EnrolmentRow;
   attempt: Parameters<typeof attemptStateOf>[0];
+  due: DueJson;
 }
 
-export const progressOf = ({ enrolment, attempt }: EnrolmentWithAttempt): EnrolmentProgress => ({
+export const progressOf = ({
+  enrolment,
+  attempt,
+  due,
+}: EnrolmentWithAttempt): EnrolmentProgress => ({
   enrolmentId: enrolment.id,
   enrolledAt: enrolment.createdAt,
   removedAt: enrolment.removedAt,
   completedAt: enrolment.completedAt,
   attempt: attemptStateOf(attempt),
+  ...toDue(due),
 });

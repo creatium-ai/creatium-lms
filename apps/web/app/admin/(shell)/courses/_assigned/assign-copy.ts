@@ -1,8 +1,9 @@
 import type { EnrolmentRuleDryRun } from '@open-lms/contracts';
 import type { ListProblem } from '../../../_list/problem';
-import type { Audience } from '../_actions/assign';
+import type { AssignResult, Audience } from '../_actions/assign';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
+import { DUE_COPY } from '../_due/due-copy';
 import { people } from '../_enrol/enrol-copy';
 
 export const ASSIGN_COPY = {
@@ -33,6 +34,9 @@ export const ASSIGN_COPY = {
 } as const;
 
 const MANY_CHANGES = 'Another change was being made at that moment. Try again.';
+// The API gives one code for both.
+const NOT_ASSIGNED =
+  'Another change was being made, or they have this course already with another due date. Check the list, then try again.';
 
 /** The line under a choice: what it is and how big, or where it sits. */
 export function describe(audience: Audience): string {
@@ -59,6 +63,7 @@ export function countText({ people: all, alreadyEnrolled, wouldEnrol }: Enrolmen
     : `${now} ${alreadyEnrolled} more ${alreadyEnrolled === 1 ? 'has' : 'have'} it already.`;
 }
 
+export const actionsFor = (name: string): string => `Actions for ${name}`;
 export const showAllText = (count: number): string => `Show all ${count}`;
 
 export const assignedText = (name: string, created: boolean): string =>
@@ -80,14 +85,17 @@ export function countFailed(failure: Failure): string {
     : failureText(failure, MANY_CHANGES);
 }
 
-export function assignFailed(failure: Failure): string {
+export function assignFailed(failure: Exclude<AssignResult, { kind: 'assigned' }>): string {
+  if (failure.kind === 'past') {
+    return DUE_COPY.dateWrong;
+  }
   if (failure.kind === 'gone') {
     return GONE;
   }
   // A large group can take longer than the wait for an answer. Asking twice makes no second rule.
   return failure.kind === 'unreachable'
     ? 'No answer came, so this may or may not be saved. It is safe to try again.'
-    : failureText(failure, MANY_CHANGES);
+    : failureText(failure, NOT_ASSIGNED);
 }
 
 export const removeFailed = (failure: Failure): string =>

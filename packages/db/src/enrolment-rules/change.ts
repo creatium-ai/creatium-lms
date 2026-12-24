@@ -1,16 +1,25 @@
 import { and, eq } from 'drizzle-orm';
-import { recordAudit, type AuditActor } from '../audit.js';
+import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { createOnce, same } from '../create-once.js';
+import { dueColumns } from '../learning-paths/assignment-read.js';
+import { duePassed } from '../learning-paths/assignments.js';
+import { type DueValues } from '../learning-paths/types.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { lockRules } from './due.js';
 import { findEnrolmentRule } from './read.js';
 import { missingOf, type Missing } from './target.js';
 import { type RuleOfCourse, type RuleRecord, type RuleTarget } from './types.js';
 
 const { enrolmentRules } = schema;
 
+/** A rule asked for. Without `due`, one that is there already answers whatever its due date is. */
+export type NewRule = RuleOfCourse & { due?: DueValues };
+
+/** `differs`: the target has the course already, with another due date. */
 export type RuleCreateResult =
-  { status: 'created' | 'exists'; rule: RuleRecord } | { status: Missing };
+  | { status: 'created' | 'exists'; rule: RuleRecord }
+  | { status: Missing | 'differs' | 'due_passed' };
 
 const columnsOf = (target: RuleTarget) => ({
   kind: target.kind,
@@ -45,34 +54,62 @@ const GONE: Record<string, Missing> = {
   enrolment_rules_unit_organisation_fk: 'target_not_found',
 };
 
+const sameDue = (left: DueValues, right: DueValues): boolean => {
+  const [one, other] = [dueColumns(left), dueColumns(right)];
+  return one.dueAt?.getTime() === other.dueAt?.getTime() && one.dueDays === other.dueDays;
+};
+
+async function answerExisting(
+  tx: Transaction,
+  { due, ...rule }: NewRule,
+): Promise<RuleCreateResult | undefined> {
+  const id = await existingId(rule, tx);
+  const found = id === undefined ? undefined : await findEnrolmentRule(tx, id);
+  if (!found) {
+    return undefined;
+  }
+  return due === undefined || sameDue(found.due, due)
+    ? { status: 'exists', rule: found }
+    : { status: 'differs' };
+}
+
+async function insertRule(tx: Transaction, actor: AuditActor, rule: NewRule) {
+  const { organisationId, courseId, target, due = { kind: 'none' } } = rule;
+  const [made] = await tx
+    .insert(enrolmentRules)
+    .values({ organisationId, courseId, ...columnsOf(target), ...dueColumns(due) })
+    .onConflictDoNothing()
+    .returning({ id: enrolmentRules.id });
+  if (!made) {
+    return undefined;
+  }
+  const dated = due.kind === 'none' ? {} : { due: due.kind };
+  const details = { ruleId: made.id, kind: target.kind, ...dated };
+  await recordAudit(tx, actor, { action: 'enrolment_rule.created', targetId: courseId, details });
+  return findEnrolmentRule(tx, made.id);
+}
+
 // Undefined when the same rule was there at the insert and deleted before it could be read.
 function saveOnce(
   db: Database,
   actor: AuditActor,
-  rule: RuleOfCourse,
+  rule: NewRule,
 ): Promise<RuleCreateResult | undefined> {
   return db.transaction(async (tx) => {
     const missing = await missingOf(tx, rule);
     if (missing) {
       return { status: missing };
     }
-    const { organisationId, courseId, target } = rule;
-    const [made] = await tx
-      .insert(enrolmentRules)
-      .values({ organisationId, courseId, ...columnsOf(target) })
-      .onConflictDoNothing()
-      .returning({ id: enrolmentRules.id });
-    if (made) {
-      const details = { ruleId: made.id, kind: target.kind };
-      await recordAudit(tx, actor, {
-        action: 'enrolment_rule.created',
-        targetId: courseId,
-        details,
-      });
+    // Asking again answers the same, also once its due date has passed.
+    const already = await answerExisting(tx, rule);
+    if (already) {
+      return already;
     }
-    const id = made?.id ?? (await existingId(rule, tx));
-    const saved = id === undefined ? undefined : await findEnrolmentRule(tx, id);
-    return saved && { status: made ? 'created' : 'exists', rule: saved };
+    if (rule.due && (await duePassed(tx, rule.due))) {
+      return { status: 'due_passed' };
+    }
+    const made = await insertRule(tx, actor, rule);
+    return made ? { status: 'created', rule: made } : answerExisting(tx, rule);
   });
 }
 
@@ -83,7 +120,7 @@ function saveOnce(
 export function createEnrolmentRule(
   db: Database,
   actor: AuditActor,
-  wanted: Omit<RuleOfCourse, 'organisationId'>,
+  wanted: Omit<NewRule, 'organisationId'>,
 ): Promise<RuleCreateResult> {
   const rule = { ...wanted, organisationId: actor.organisationId };
   return createOnce(() => saveOnce(db, actor, rule), GONE);
@@ -101,6 +138,7 @@ export function deleteEnrolmentRule(
   { courseId, ruleId }: RuleToDelete,
 ): Promise<'deleted' | 'not_found'> {
   return db.transaction(async (tx) => {
+    await lockRules(tx, actor.organisationId);
     const [gone] = await tx
       .delete(enrolmentRules)
       .where(

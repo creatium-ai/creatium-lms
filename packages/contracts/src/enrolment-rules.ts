@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageOf, PageQuery } from './courses/paging.js';
+import { DueDate } from './due-date.js';
 
 export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation'] as const;
 
@@ -23,8 +24,16 @@ export const EnrolmentRuleTarget = z.discriminatedUnion('kind', [
 ]);
 export type EnrolmentRuleTarget = z.infer<typeof EnrolmentRuleTarget>;
 
-export const NewEnrolmentRuleBody = z.strictObject({ target: EnrolmentRuleTarget });
+export const EnrolmentRuleDryRunBody = z.strictObject({ target: EnrolmentRuleTarget });
+export type EnrolmentRuleDryRunBody = z.infer<typeof EnrolmentRuleDryRunBody>;
+
+/** Without `due`: no due date, or for a rule that is there already, the one it has. */
+export const NewEnrolmentRuleBody = EnrolmentRuleDryRunBody.extend({ due: DueDate.optional() });
 export type NewEnrolmentRuleBody = z.infer<typeof NewEnrolmentRuleBody>;
+
+/** Another due date, or none, for everyone the rule covers. */
+export const ChangeEnrolmentRuleBody = z.strictObject({ due: DueDate });
+export type ChangeEnrolmentRuleBody = z.infer<typeof ChangeEnrolmentRuleBody>;
 
 export const CourseRulesParams = z.object({ courseId: Id });
 export type CourseRulesParams = z.infer<typeof CourseRulesParams>;
@@ -45,6 +54,7 @@ export const EnrolmentRule = z.object({
     UnitTarget.extend(Named),
     OrganisationTarget,
   ]),
+  due: DueDate,
   createdAt: z.iso.datetime(),
 });
 export type EnrolmentRule = z.infer<typeof EnrolmentRule>;

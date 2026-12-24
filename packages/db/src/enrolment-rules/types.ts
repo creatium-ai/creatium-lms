@@ -1,3 +1,5 @@
+import { type DueValues } from '../learning-paths/types.js';
+
 export type RuleTarget =
   | { kind: 'group'; groupId: string }
   | { kind: 'unit'; orgUnitId: string; includeDescendants: boolean }
@@ -12,6 +14,7 @@ export interface RuleRecord {
   id: string;
   courseId: string;
   target: NamedRuleTarget;
+  due: DueValues;
   createdAt: Date;
 }
 

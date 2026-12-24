@@ -4,6 +4,7 @@ import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { Button, Checkbox, Notice, SearchField } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX, type Ref } from 'react';
 import type { Candidate } from '../_actions/enrol';
+import { DueField } from '../_due/DueField';
 import { chosenText, ENROL_COPY as C, searchFailed } from './enrol-copy';
 import * as S from './styles';
 import { useCandidates, type Candidates } from './useCandidates';
@@ -112,6 +113,7 @@ export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): J
   const list = useFocusOnLastPage(found.next);
   return (
     <S.Stack>
+      <DueField due={enrolment.due} />
       <SearchField
         aria-label={C.search}
         placeholder={C.search}
@@ -127,7 +129,7 @@ export function ChoosePeople({ enrolment }: Pick<ChoosingProps, 'enrolment'>): J
           {C.more}
         </Button>
       )}
-      <S.Text>{C.same}</S.Text>
+      <S.Text>{enrolment.due.draft.on ? C.sameDue : C.same}</S.Text>
     </S.Stack>
   );
 }

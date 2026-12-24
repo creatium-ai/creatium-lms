@@ -88,6 +88,7 @@ export function anEnrolment(changes: Partial<Enrolment> = {}): Enrolment {
     completedAt: null,
     removedAt: null,
     byHand: true,
+    ownDueAt: null,
     ...changes,
   };
 }
@@ -102,6 +103,10 @@ export function aLearner(changes: Partial<LearnerProgress> = {}): LearnerProgres
     enrolledAt: CREATED,
     removedAt: null,
     completedAt: null,
+    dueAt: null,
+    overdue: false,
+    byHand: true,
+    ownDueAt: null,
     attempt: {
       attemptId: '44444444-4444-4444-8444-444444444401',
       progress: 0.34,

@@ -6,6 +6,7 @@ export const ENROL_COPY = {
   search: 'Search people by name or email',
   intro: 'Choose as many people as you like. Your choices stay while you search.',
   same: 'People who are already enrolled keep their place and their progress.',
+  sameDue: 'People who are already enrolled keep their progress and get this due date too.',
   people: 'People to choose from',
   deactivated: 'Deactivated, so cannot be enrolled',
   none: 'Nobody matches. Try another name or email.',

@@ -5,7 +5,9 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -13,8 +15,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import { courses } from './courses.js';
 import { groups } from './groups.js';
+import { MAX_DUE_DAYS } from './learning-path-assignments.js';
 import { orgUnits } from './org-units.js';
 import { organisations } from './organisations.js';
+import { users } from './people.js';
 
 export const ENROLMENT_RULE_KINDS = ['group', 'unit', 'organisation'] as const;
 
@@ -32,6 +36,10 @@ export const enrolmentRules = pgTable(
     orgUnitId: uuid('org_unit_id'),
     /** For a unit rule: also the people of every unit below it. */
     includeDescendants: boolean('include_descendants').notNull().default(false),
+    /** A fixed due date, the same for everyone. */
+    dueAt: timestamp('due_at', { withTimezone: true }),
+    /** Or this many days of 24 hours after the due date began to count for each person. */
+    dueDays: integer('due_days'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -69,6 +77,41 @@ export const enrolmentRules = pgTable(
       'enrolment_rules_descendants_only_of_unit',
       sql`${t.kind} = 'unit' or not ${t.includeDescendants}`,
     ),
+    check('enrolment_rules_one_due_kind', sql`${t.dueAt} is null or ${t.dueDays} is null`),
+    check(
+      'enrolment_rules_due_days_range',
+      sql`${t.dueDays} between 1 and ${sql.raw(String(MAX_DUE_DAYS))}`,
+    ),
+  ],
+);
+
+/**
+ * Since when the due date of a rule counts for each person the rule covers: days count from
+ * `since`, and a fixed date counts if it is after `since`. Kept by triggers, and only for rules
+ * that have a due date.
+ */
+export const enrolmentRuleCoverage = pgTable(
+  'enrolment_rule_coverage',
+  {
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => enrolmentRules.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').notNull(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    since: timestamp('since', { withTimezone: true }).notNull(),
+    /** Set once the person has left what the rule is for, or the rule has no due date any more. */
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ name: 'enrolment_rule_coverage_pk', columns: [t.ruleId, t.userId] }),
+    foreignKey({
+      name: 'enrolment_rule_coverage_user_organisation_fk',
+      columns: [t.userId, t.organisationId],
+      foreignColumns: [users.id, users.organisationId],
+    }).onDelete('cascade'),
+    index('enrolment_rule_coverage_user').on(t.userId),
   ],
 );
 

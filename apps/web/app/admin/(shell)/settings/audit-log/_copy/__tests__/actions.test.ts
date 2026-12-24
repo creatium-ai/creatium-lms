@@ -36,9 +36,11 @@ describe('what the log calls each change', () => {
   it('puts people enrolled by hand and enrollment rules in one filter', () => {
     expect([...ACTION_GROUPS.enrolment].sort()).toEqual([
       'enrolment.added',
+      'enrolment.due_changed',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
+      'enrolment_rule.due_changed',
     ]);
     expect(GROUP_LABELS.enrolment).toBe('Enrollment');
   });

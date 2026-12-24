@@ -26,6 +26,7 @@ export function registerMyOutline(api: Api, db: () => Database): void {
         title: course.course.title,
         state: course.state,
         completedAt: isoOrNull(course.completedAt),
+        dueAt: isoOrNull(course.dueAt),
         available: course.available,
         itemCounts,
         attempt: toAttemptProgressOrNull(course.attempt),

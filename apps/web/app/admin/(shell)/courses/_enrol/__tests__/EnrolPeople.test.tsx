@@ -52,8 +52,23 @@ describe('enrolling people', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
     await waitFor(() => expect(dialog.getByText('2 people enrolled.')).toBeTruthy());
-    expect(enrolRoundAction).toHaveBeenCalledWith('c1', ['p1', 'p2']);
+    expect(enrolRoundAction).toHaveBeenCalledWith('c1', ['p1', 'p2'], undefined);
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('gives everyone chosen the due date that is set', async () => {
+    vi.mocked(enrolRoundAction).mockResolvedValue([]);
+    const dialog = await open();
+    fireEvent.click(dialog.getByRole('button', { name: 'Choose everyone shown' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: 'Set a due date' }));
+    expect(dialog.queryByRole('button', { name: 'After some days' })).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
+    expect(dialog.getByText(/Choose a date from today on/)).toBeTruthy();
+    expect(enrolRoundAction).not.toHaveBeenCalled();
+    fireEvent.change(dialog.getByLabelText('Due date'), { target: { value: '2999-01-12' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Enroll 2 people' }));
+    const due = { kind: 'fixed', at: '2999-01-12T23:59:59.000Z' };
+    await waitFor(() => expect(enrolRoundAction).toHaveBeenCalledWith('c1', ['p1', 'p2'], due));
   });
 
   it('keeps the two buttons together, apart from the count', async () => {
@@ -76,7 +91,7 @@ describe('enrolling people', () => {
     vi.mocked(enrolRoundAction).mockResolvedValueOnce([{ userId: 'p1', outcome: 'enrolled' }]);
     fireEvent.click(dialog.getByRole('button', { name: 'Try again' }));
     await dialog.findByText('1 of 2 people enrolled. 1 not enrolled.');
-    expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p1']);
+    expect(enrolRoundAction).toHaveBeenLastCalledWith('c1', ['p1'], undefined);
   });
 
   it('never chooses people of an earlier search after a search failed', async () => {

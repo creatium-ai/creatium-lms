@@ -131,7 +131,7 @@ describe('the courses API: changes', () => {
 
   it('enrols and removes one person', async () => {
     const put = answering(200, anEnrolment());
-    await enrolPerson(COURSE_ID, LEARNER_ID, session(put));
+    await enrolPerson(COURSE_ID, LEARNER_ID, undefined, session(put));
     expect(request(put)).toEqual(['PUT', `${ONE}/enrolments/${LEARNER_ID}`]);
     const del = answering(200, anEnrolment({ removedAt: '2026-11-04T00:00:00.000Z' }));
     await removeEnrolment(COURSE_ID, LEARNER_ID, session(del));

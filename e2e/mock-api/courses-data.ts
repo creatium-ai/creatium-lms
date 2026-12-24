@@ -187,6 +187,10 @@ export const enrolled = (courseId: string, person: Named, enrolmentId: string): 
   enrolledAt: ADDED,
   removedAt: null,
   completedAt: null,
+  dueAt: null,
+  overdue: false,
+  byHand: true,
+  ownDueAt: null,
   attempt: null,
   scores: [],
 });

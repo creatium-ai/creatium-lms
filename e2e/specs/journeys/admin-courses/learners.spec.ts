@@ -68,7 +68,8 @@ test('an admin removes a learner and enrols them again, with their progress kept
   await signInAs('admin');
   await courses.openCourse(COURSES.watched);
   await expect(courses.learners.getByText('Grace Mbeki')).toBeVisible();
-  await courses.learners.getByRole('button', { name: 'Remove: Grace Mbeki' }).click();
+  await courses.learners.getByRole('button', { name: 'Actions for Grace Mbeki' }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
   await expectSound(page);
   await courses.confirm('Remove').click();
   await expect(courses.main.getByText(/Grace Mbeki was removed/)).toBeVisible();

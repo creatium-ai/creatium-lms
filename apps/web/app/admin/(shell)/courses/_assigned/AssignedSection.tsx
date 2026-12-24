@@ -2,7 +2,10 @@
 
 import { Button, ConfirmDialog } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
+import { changeRuleDueAction } from '../_actions/actions';
 import { ChangeMessage, SectionProblem, useLast } from '../_course/section-parts';
+import { ChangeDue } from '../_due/ChangeDue';
+import { dueChanged } from '../_due/due-copy';
 import {
   ASSIGN_COPY as C,
   assignedProblem,
@@ -35,6 +38,46 @@ function RemoveQuestion({ unassign }: { unassign: Unassign }): JSX.Element {
   );
 }
 
+interface RowDueProps {
+  courseId: string;
+  row: AssignedRow;
+  say: (text: string) => void;
+  onClose: () => void;
+}
+
+const RowDue = ({ courseId, row, say, onClose }: RowDueProps): JSX.Element => (
+  <ChangeDue
+    withDays
+    name={row.name}
+    due={row.due}
+    send={(due) => changeRuleDueAction(courseId, row.id, due)}
+    onSaved={() => {
+      say(dueChanged(row.name));
+      onClose();
+    }}
+    onClose={onClose}
+  />
+);
+
+interface HeadProps {
+  titleId: string;
+  onAssign?: () => void;
+}
+
+const Head = ({ titleId, onAssign }: HeadProps): JSX.Element => (
+  <S.Head>
+    <div>
+      <S.Title id={titleId}>{C.title}</S.Title>
+      <S.Text>{C.intro}</S.Text>
+    </div>
+    {onAssign ? (
+      <Button variant="secondary" onClick={onAssign}>
+        {C.open}
+      </Button>
+    ) : null}
+  </S.Head>
+);
+
 interface AssignedProps {
   courseId: string;
   view: Exclude<AssignedView, { kind: 'missing' }>;
@@ -44,25 +87,16 @@ interface AssignedProps {
 
 function Assigned({ courseId, view, canAssign }: AssignedProps): JSX.Element {
   const unassign = useUnassign(courseId, view.kind === 'assigned' ? view.rows : NO_ROWS);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<'assign' | AssignedRow | null>(null);
+  const close = (): void => setOpen(null);
   const titleId = useId();
   const assigned = (name: string, created: boolean): void => {
-    setOpen(false);
+    close();
     unassign.say(assignedText(name, created));
   };
   return (
     <S.Section aria-labelledby={titleId}>
-      <S.Head>
-        <div>
-          <S.Title id={titleId}>{C.title}</S.Title>
-          <S.Text>{C.intro}</S.Text>
-        </div>
-        {canAssign ? (
-          <Button variant="secondary" onClick={() => setOpen(true)}>
-            {C.open}
-          </Button>
-        ) : null}
-      </S.Head>
+      <Head titleId={titleId} onAssign={canAssign ? () => setOpen('assign') : undefined} />
       <S.Messages>
         <ChangeMessage message={unassign.message} />
       </S.Messages>
@@ -70,11 +104,19 @@ function Assigned({ courseId, view, canAssign }: AssignedProps): JSX.Element {
         <SectionProblem text={assignedProblem(view.problem)} />
       ) : (
         <S.Frame>
-          <AssignedList rows={view.rows} more={view.more} unassign={unassign} />
+          <AssignedList
+            rows={view.rows}
+            more={view.more}
+            unassign={unassign}
+            onChangeDue={setOpen}
+          />
         </S.Frame>
       )}
-      {open ? (
-        <AssignDialog courseId={courseId} onAssigned={assigned} onClose={() => setOpen(false)} />
+      {open === 'assign' ? (
+        <AssignDialog courseId={courseId} onAssigned={assigned} onClose={close} />
+      ) : null}
+      {open !== null && open !== 'assign' ? (
+        <RowDue courseId={courseId} row={open} say={unassign.say} onClose={close} />
       ) : null}
       <RemoveQuestion unassign={unassign} />
     </S.Section>
