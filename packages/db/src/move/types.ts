@@ -8,6 +8,8 @@ export interface MovedTable {
   moves: readonly string[];
   /** Columns that are never read. The new LMS starts with an empty one. */
   leaves?: readonly string[];
+  /** Columns that point at a table further on. They are written once everything else is in. */
+  later?: readonly string[];
   /** Which rows are the company's. Left out: those with its id in `organisation_id`. */
   whose?: (organisationId: string) => SQL;
   /** What pages go by. Left out: the primary key. */
