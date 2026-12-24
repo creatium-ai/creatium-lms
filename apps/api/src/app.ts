@@ -19,7 +19,6 @@ import { type LaunchKey } from './modules/context/launch-keys.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
 import { registerVideoRoutes } from './videos/register.js';
-import { type OnLmsMade } from './my-lms/service.js';
 import { invitesOf } from './my-lms/shared-accounts.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
@@ -90,12 +89,10 @@ export interface AppOptions {
   scorm?: ScormContent;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
-  /** The operator's own courses behind "Try a sample course". Unset: the built-in sample. */
+  /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
-  /** Runs right after "New LMS" has made one. The place to give it what every company gets. */
-  onLmsMade?: OnLmsMade;
 }
 
 // Declared with or without a database, so the route list is the same however the app starts.
@@ -129,7 +126,7 @@ function registerDataRoutes(
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
-    registerFirstAdminRoutes(api, db, options.firstAdminPage);
+    registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);

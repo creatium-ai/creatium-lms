@@ -10,6 +10,7 @@ import { loadAssistantPrincipal, loadPrincipal } from '../../auth/principal.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
 import { hashOf } from '../../invites/link.js';
 import { fakeMailer } from '../../mail/mailer.js';
+import { readyCourse } from '../../sample-courses/__tests__/ready-course.js';
 import { startSignIn, type SignIn } from '../sign-in.js';
 
 // One sign-in account that is a person in more than one company. Whatever a request says about
@@ -495,17 +496,13 @@ describe('making another LMS', () => {
   });
 
   it('gives the new LMS, and no other, what every company starts with', async () => {
-    const given: string[] = [];
-    app = open({
-      onLmsMade: async (_db, organisationId) => {
-        given.push(organisationId);
-      },
-    });
+    app = open({ sampleCourses: [readyCourse('Fire')] });
     const { claims, first } = await twoCompanies();
     const page = { opened: first, page: first };
     const made = await call(claims, 'POST /me/lms', page, lms());
     await call(claims, 'POST /me/lms', page, { ...lms(), slug: 'no' });
-    expect(given).toEqual([made.body.id]);
+    const given = await t.db.select().from(schema.courses).where(eq(schema.courses.title, 'Fire'));
+    expect(given.map(({ organisationId }) => organisationId)).toEqual([made.body.id]);
   });
 
   it('is for an admin of an LMS they have, in whichever they are now', async () => {

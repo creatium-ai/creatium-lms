@@ -13,6 +13,8 @@ export const organisations = pgTable(
     closedAt: timestamp('closed_at', { withTimezone: true }),
     /** The Keycloak subject that made it with "New LMS". Counted for the limit per account. */
     createdBySubject: text('created_by_subject'),
+    /** A key for each ready course it was given. It gets each once, whatever becomes of it. */
+    readyCourses: text('ready_courses').array().notNull().default([]),
     /** The look of its learner app; null for the default. No check: an id that is gone means the default. */
     learnerTheme: text('learner_theme', { enum: LEARNER_THEME_IDS }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

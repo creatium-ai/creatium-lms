@@ -1,6 +1,6 @@
 {
-  "id": "8a9a8802-afef-413b-9c9a-b122377b4f30",
-  "prevId": "3de29e33-38f2-4ea1-9d2f-b03992ecb7c5",
+  "id": "656434c6-1712-4690-89e1-5fa794dbc523",
+  "prevId": "c6e6935c-2f9a-4eec-972c-afdd324d3d54",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -38,6 +38,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "ready_courses": {
+          "name": "ready_courses",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "learner_theme": {
           "name": "learner_theme",
@@ -2878,6 +2885,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_in": {
+          "name": "open_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "thumbnail_url": {
           "name": "thumbnail_url",
           "type": "text",
@@ -3028,6 +3055,18 @@
           "name": "library_items_launch_target_fits_kind",
           "value": "(\"library_items\".\"launch_target_id\" is not null) = (\"library_items\".\"kind\" in ('coach', 'roleplay'))"
         },
+        "library_items_activity_fits_kind": {
+          "name": "library_items_activity_fits_kind",
+          "value": "\"library_items\".\"activity\" is null or (\"library_items\".\"kind\" = 'link'\n      and \"library_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+        },
+        "library_items_open_in_fits_kind": {
+          "name": "library_items_open_in_fits_kind",
+          "value": "\"library_items\".\"open_in\" = 'tab' or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"kind\" = 'link')"
+        },
+        "library_items_may_record_fits_activity": {
+          "name": "library_items_may_record_fits_activity",
+          "value": "not \"library_items\".\"may_record\" or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"activity\" is not null\n      and \"library_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
+        },
         "library_items_launch_target_plain": {
           "name": "library_items_launch_target_plain",
           "value": "\"library_items\".\"launch_target_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
@@ -3117,6 +3156,26 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_in": {
+          "name": "open_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "library_item_id": {
           "name": "library_item_id",
@@ -3304,6 +3363,18 @@
         "course_items_launch_target_fits_kind": {
           "name": "course_items_launch_target_fits_kind",
           "value": "(\"course_items\".\"launch_target_id\" is not null) = (\"course_items\".\"kind\" in ('coach', 'roleplay'))"
+        },
+        "course_items_activity_fits_kind": {
+          "name": "course_items_activity_fits_kind",
+          "value": "\"course_items\".\"activity\" is null or (\"course_items\".\"kind\" = 'link'\n      and \"course_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+        },
+        "course_items_open_in_fits_kind": {
+          "name": "course_items_open_in_fits_kind",
+          "value": "\"course_items\".\"open_in\" = 'tab' or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"kind\" = 'link')"
+        },
+        "course_items_may_record_fits_activity": {
+          "name": "course_items_may_record_fits_activity",
+          "value": "not \"course_items\".\"may_record\" or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"activity\" is not null\n      and \"course_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
         },
         "course_items_launch_target_plain": {
           "name": "course_items_launch_target_plain",

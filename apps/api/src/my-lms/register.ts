@@ -6,23 +6,25 @@ import { inviteSetup, type InviteSetup } from '../invites/setup.js';
 import { registerCompanySignUpRoutes } from '../routes/company-sign-up.js';
 import { registerMeRoutes } from '../routes/me.js';
 import { registerMyLmsRoutes } from '../routes/my-lms.js';
-import { showsMyLms, type OnLmsMade } from './service.js';
+import { type SampleCourses } from '../sample-courses/settings.js';
+import { showsMyLms } from './service.js';
 import { makingSetup } from './setup.js';
 
 interface ManyLmsOptions {
   invites?: Partial<InviteSetup>;
-  onLmsMade?: OnLmsMade;
+  /** What each new company starts with. */
+  sampleCourses?: SampleCourses;
 }
 
 /** Companies that sign themselves up, and accounts that have or make several of them. */
 export function registerManyLms(
   api: Api,
   db: () => Database,
-  { invites, onLmsMade }: ManyLmsOptions,
+  { invites, sampleCourses }: ManyLmsOptions,
   log: Log,
 ): void {
-  const signUp = signUpSetup(inviteSetup(invites), log);
-  const making = makingSetup(signUp, onLmsMade, log);
+  const signUp = signUpSetup(inviteSetup(invites), log, sampleCourses);
+  const making = makingSetup(signUp, log);
   registerMeRoutes(api, (principal) => showsMyLms(principal, making));
   registerCompanySignUpRoutes(api, db, signUp);
   registerMyLmsRoutes(api, db, making);

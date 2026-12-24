@@ -18,6 +18,7 @@ import { type Principal } from '../auth/principal.js';
 import { adminMfaRequired } from '../auth/settings.js';
 import { signInOf, type SignInMoment } from '../auth/signed-in-at.js';
 import { nameFrom } from '../company-sign-up/name.js';
+import { giveToNewCompany } from '../sample-courses/give.js';
 import { companiesFull, taken, type SignUp } from '../company-sign-up/service.js';
 import { ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
@@ -25,17 +26,10 @@ import { type Log } from '../http/request-context.js';
 import { pictureOf } from '../routes/picture.js';
 import { accountsShareLms, type MoreLms } from './settings.js';
 
-/**
- * What every new LMS is given right after it is made, such as the install's ready courses. It must
- * not throw: the LMS is there and theirs already.
- */
-export type OnLmsMade = (db: Database, organisationId: string, log: Log) => Promise<void>;
-
 /** What making one needs. Undefined on an install where companies cannot sign themselves up. */
 export interface Making {
   signUp: SignUp;
   more: MoreLms;
-  onMade?: OnLmsMade;
 }
 
 /** A sign-in that proves whose mailbox it is, and was not made by one company's own service. */
@@ -177,6 +171,6 @@ export async function makeLms(
   }
   const { organisationId } = result.actor;
   log({ level: 'info', msg: 'LMS made by an account', organisationId });
-  await making.onMade?.(db, organisationId, log);
+  await giveToNewCompany(db, organisationId, making.signUp.sampleCourses, log);
   return { id: organisationId };
 }

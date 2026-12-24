@@ -41,9 +41,9 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
     errors: [...post.errors, 'auth_unavailable'],
     body: ConfirmCompanySignUpBody,
     response: ConfirmCompanySignUpResponse,
-    handler: ({ clientAddress, body }) => {
+    handler: ({ clientAddress, body, log }) => {
       setup.limits.confirm(clientAddress);
-      return confirm(db(), setup, body);
+      return confirm(db(), setup, body, log);
     },
   });
 }
