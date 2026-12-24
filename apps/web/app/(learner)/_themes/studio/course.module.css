@@ -7,10 +7,19 @@
 }
 
 .filter,
-.summary,
 .percent,
 .facts {
   display: none;
+}
+
+.summary {
+  font-size: 14px;
+  line-height: 20px;
+  text-wrap: balance;
+}
+
+.summary + .finished {
+  margin-top: 8px;
 }
 
 .finished {
@@ -25,9 +34,6 @@
 .steps {
   display: flex;
   gap: min(6px, 1%);
-}
-
-.finished ~ .steps {
   margin-top: 14px;
 }
 
@@ -56,10 +62,6 @@
   min-height: 44px;
   font-size: 15px;
   border-radius: var(--corner-small);
-}
-
-.outcomes {
-  margin-top: 20px;
 }
 
 .modules {
@@ -183,9 +185,9 @@
   }
 
   .summary {
-    display: block;
     font-size: 15px;
     line-height: 22px;
+    text-wrap: wrap;
   }
 
   .percent {
@@ -199,6 +201,10 @@
   .percent small {
     margin-left: 8px;
     font-size: 22px;
+  }
+
+  .summary + .finished {
+    margin: 0;
   }
 
   .finished {
@@ -243,10 +249,6 @@
 
   .facts dd {
     margin: 0;
-  }
-
-  .outcomes {
-    margin-top: 0;
   }
 
   .go {

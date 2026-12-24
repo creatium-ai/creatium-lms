@@ -20,8 +20,6 @@ export const Description = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
   whiteSpace: 'pre-line',
   overflowWrap: 'anywhere',
-  // A phone shows the lesson and what to press.
-  [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
 /** What stands in the place of the player, in the same frame. */

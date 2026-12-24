@@ -1,6 +1,5 @@
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
-import { Outcomes } from '../../_course/Outcomes';
 import { LocalDate } from '../../_courses/LocalDate';
 import { longDay, nextItemOf, progressOf, type Course } from '../../_learning/model';
 import styles from './course.module.css';
@@ -100,7 +99,6 @@ export function CourseAbout({ course }: { course: Course }): JSX.Element {
           {done === 0 && !next.started ? 'Start' : 'Continue'}
         </ShellLink>
       )}
-      <Outcomes className={styles.outcomes} objectives={course.objectives} />
     </aside>
   );
 }

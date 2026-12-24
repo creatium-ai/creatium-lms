@@ -3,6 +3,7 @@
 import { styled } from '@mui/material/styles';
 import { CheckIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
+import { TEAL } from './tones';
 
 const COPY = {
   title: 'After this course you can',
@@ -12,20 +13,20 @@ const COPY = {
 /** How many a phone shows before "Show all". A wider screen has room for every one. */
 const FIRST = 3;
 const FROM_TABLET = '@media (width >= 700px)';
-const WORDS_TONE = 'var(--teal, var(--ink))';
 
-/** Light teal glass. A theme that puts everything on one card of its own takes the box away. */
+/** Light teal glass, in a theme that asks for it. The Room theme does not, and shows none of this. */
 const Root = styled('section')({
+  display: 'var(--outcomes, none)',
   minWidth: 0,
-  padding: 'var(--outcomes-space, 18px)',
+  padding: 18,
   background:
-    'var(--outcomes-fill, linear-gradient(140deg, color-mix(in srgb, var(--teal) 9%, rgb(255 255 255 / 70%)), color-mix(in srgb, var(--teal) 5%, rgb(255 255 255 / 45%))))',
-  border: 'var(--outcomes-edge, 1px solid rgb(255 255 255 / 80%))',
+    'linear-gradient(140deg, color-mix(in srgb, var(--teal) 9%, rgb(255 255 255 / 70%)), color-mix(in srgb, var(--teal) 5%, rgb(255 255 255 / 45%)))',
+  border: '1px solid rgb(255 255 255 / 80%)',
   borderRadius: 'var(--corner)',
-  [FROM_TABLET]: { padding: 'var(--outcomes-space, 26px 28px)' },
+  [FROM_TABLET]: { padding: '26px 28px' },
   '& h2': {
     margin: 0,
-    color: WORDS_TONE,
+    color: TEAL,
     fontSize: 18,
     fontWeight: 500,
     lineHeight: '24px',
@@ -56,8 +57,8 @@ const List = styled('ul')({
     width: 20,
     height: 20,
     marginTop: 1,
-    color: WORDS_TONE,
-    background: 'var(--gold-tint, rgb(255 255 255 / 18%))',
+    color: TEAL,
+    background: 'var(--gold-tint)',
     borderRadius: '50%',
   },
   '& > li > span': { minWidth: 0, overflowWrap: 'anywhere' },
@@ -67,7 +68,7 @@ const List = styled('ul')({
 const ShowAll = styled('button')({
   minHeight: 44,
   margin: '0 0 -12px 30px',
-  color: WORDS_TONE,
+  color: TEAL,
   fontSize: 14,
   fontWeight: 500,
   [FROM_TABLET]: { display: 'none' },
@@ -76,18 +77,17 @@ const ShowAll = styled('button')({
 export interface OutcomesProps {
   /** One line each. Without any there is nothing to say, and nothing is drawn. */
   objectives: readonly string[] | undefined;
-  className?: string;
 }
 
 /** What the learner can do after the course, in the words its author gave. */
-export function Outcomes({ objectives = [], className }: OutcomesProps): JSX.Element | null {
+export function Outcomes({ objectives = [] }: OutcomesProps): JSX.Element | null {
   const id = useId();
   const [all, setAll] = useState(false);
   if (objectives.length === 0) {
     return null;
   }
   return (
-    <Root className={className} aria-labelledby={id}>
+    <Root aria-labelledby={id}>
       <h2 id={id}>{COPY.title}</h2>
       <List id={`${id}-list`}>
         {objectives.map((objective, index) => (
