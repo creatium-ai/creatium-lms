@@ -4,6 +4,7 @@ import { Button, Checkbox, Dialog, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { CountResult } from '../_actions/assign';
 import type { Failure } from '../_actions/outcome';
+import { DueField } from '../_due/DueField';
 import { ASSIGN_COPY as C, assignFailed, countFailed, countText } from './assign-copy';
 import { AudiencePicker } from './AudiencePicker';
 import * as S from './styles';
@@ -43,7 +44,7 @@ function Count({ count, onRetry }: CountProps): JSX.Element {
 }
 
 function Body({ assign }: { assign: Assign }): JSX.Element {
-  const { choice, count, failure, saving, choose } = assign;
+  const { choice, count, due, failure, saving, choose } = assign;
   return (
     <S.Stack>
       <AudiencePicker
@@ -64,6 +65,7 @@ function Body({ assign }: { assign: Assign }): JSX.Element {
           <Count count={count} onRetry={() => choose(choice)} />
         </div>
       )}
+      <DueField withDays due={due} disabled={saving} />
       {failure === null ? null : (
         <Notice tone="warning" role="alert">
           {assignFailed(failure)}

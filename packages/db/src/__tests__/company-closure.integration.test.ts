@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { CompanyClosedError } from '../company-access.js';
 import { findPersonBySubject, findPersonForSignIn, markSignedIn } from '../sign-in.js';
 import { findOrganisationBySlug } from '../brand.js';
-import { companyEmailKnown, nextCompanySlug, saveCompanySignUp } from '../company-sign-up.js';
+import { companyEmailKnown, saveCompanySignUp } from '../company-sign-up.js';
+import { nextCompanySlug } from '../company-slug.js';
 import { auditEvents, companySignUps, organisations, users } from '../schema.js';
 import { openTestDb, seedPerson, type OpenTestDb } from './test-db.js';
 

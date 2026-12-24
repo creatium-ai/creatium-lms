@@ -119,6 +119,7 @@ function toMyCourse(enrolment: MockEnrolment): MyCourse {
     enrolmentId: enrolment.enrolmentId,
     enrolledAt: enrolment.enrolledAt,
     completedAt: enrolment.completedAt,
+    dueAt: enrolment.dueAt,
     state,
     available: course.published,
     course: {

@@ -38,7 +38,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', send);
   send.mockImplementation(async (url, options) => {
     if (url === API) {
-      return Response.json(options?.method === 'POST' ? { id: ID } : { enabled: true });
+      return Response.json(
+        options?.method === 'POST' ? { id: ID } : { enabled: true, passwordRequired: true },
+      );
     }
     if (url === API + '/confirm') {
       return Response.json({ ok: true });

@@ -24,7 +24,7 @@ LTI_KEY_ENCRYPTION_KEY=$(openssl rand -base64 32)
 export BOOTSTRAP_ADMIN_EMAIL=https-admin@example.test
 # Everything goes through .env, as it does on a real server.
 # The first sign-in only sets up the authenticator, so with REQUIRE_ADMIN_MFA on the LMS asks for a
-# second one. The smoke test turns it off for the same script; real installs keep it on.
+# second one. It is off here, as in the smoke test and in a new install.
 settings() {
   cat >"$work/.env" <<ENV
 POSTGRES_PASSWORD=$POSTGRES_PASSWORD

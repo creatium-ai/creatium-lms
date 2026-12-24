@@ -2,8 +2,8 @@
 # Creates an account in the lms realm: the first LMS admin's, or with an email address, that
 # person's. Run it inside the Keycloak container, or use scripts/first-admin.sh with Compose.
 # See docs/deploy.md. Usage: create-first-admin.sh [EMAIL [--admin]]
-# An admin's account also gets the role that asks for a one-time code, unless REQUIRE_ADMIN_MFA is
-# false. Use the value the API has. It never changes an account that already exists.
+# With REQUIRE_ADMIN_MFA=true an admin's account also gets the role that asks for a one-time code.
+# Use the value the API has. It never changes an account that already exists.
 set +x
 set -euo pipefail
 # Letter ranges below mean plain English letters, whatever the container's language is.
@@ -23,9 +23,9 @@ fi
 # The address goes into JSON below, so quotes, backslashes and control characters stay out.
 [[ "$email" =~ ^[A-Za-z0-9.\!#\$%\&\'*+/=?^_\`{|}~-]+@[A-Za-z0-9.-]+$ ]] ||
   fail "$wanted"
-# As the API reads it: only false means no.
+# As the API reads it: missing, empty or false means no, anything else yes.
 code=yes
-[[ ${REQUIRE_ADMIN_MFA:-} != false ]] || code=no
+[[ ${REQUIRE_ADMIN_MFA:-false} != false ]] || code=no
 [[ $who != person ]] || code=no
 [[ -n "${KC_BOOTSTRAP_ADMIN_PASSWORD:-}" ]] || fail "KC_BOOTSTRAP_ADMIN_PASSWORD is not set"
 

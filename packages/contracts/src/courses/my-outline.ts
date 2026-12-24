@@ -40,6 +40,8 @@ export const MyOutline = z.object({
   state: LearnerState,
   /** Kept from the first time every item was done, also when an item is added later. */
   completedAt: z.iso.datetime().nullable(),
+  /** As in `MyCourse`. */
+  dueAt: z.iso.datetime().nullable(),
   /** Whether its items can be opened now. False once unpublished. */
   available: z.boolean(),
   itemCounts: ItemCounts,

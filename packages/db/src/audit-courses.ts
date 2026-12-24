@@ -7,7 +7,17 @@ import { ENROLMENT_RULE_KINDS } from './schema/enrolment-rules.js';
 /** `itemId` is there when the package went to an item of a course made of modules. */
 export type Cmi5Package = { version: string; itemId?: string };
 export type ScormPackage = Cmi5Package & { scormVersion: string };
-export type RuleOnCourse = { ruleId: string; kind: (typeof ENROLMENT_RULE_KINDS)[number] };
+const DUE_KINDS = ['none', 'fixed', 'relative'] as const;
+type DueKind = (typeof DUE_KINDS)[number];
+/** `due` is there when the rule came with a due date, or got another one. */
+export type RuleOnCourse = {
+  ruleId: string;
+  kind: (typeof ENROLMENT_RULE_KINDS)[number];
+  due?: DueKind;
+};
+
+const dueKind = (due: DueKind | undefined): { due?: DueKind } =>
+  due === undefined ? {} : { due: oneOf(DUE_KINDS, due, 'a due date kind') };
 
 function versionNumber(value: unknown): string {
   if (typeof value !== 'string' || !/^[1-9]\d{0,8}$/.test(value)) {
@@ -29,6 +39,7 @@ export const scormPackage = (given: ScormPackage): ScormPackage => ({
 export const ruleOnCourse = (given: RuleOnCourse): RuleOnCourse => ({
   ruleId: id(given.ruleId),
   kind: oneOf(ENROLMENT_RULE_KINDS, given.kind, 'a rule kind'),
+  ...dueKind(given.due),
 });
 
 const MODULE_COUNTS = [
@@ -67,12 +78,13 @@ export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
 
 const KEEPERS = ['rule', 'path'] as const;
-export type EnrolmentGiven = { courseId: string };
+export type EnrolmentGiven = { courseId: string; due?: DueKind };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
 export type EnrolmentTaken = { courseId: string; keptBy?: (typeof KEEPERS)[number] };
 
-const enrolmentGiven = ({ courseId }: EnrolmentGiven): EnrolmentGiven => ({
+const enrolmentGiven = ({ courseId, due }: EnrolmentGiven): EnrolmentGiven => ({
   courseId: id(courseId),
+  ...dueKind(due),
 });
 
 const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken => ({
@@ -96,8 +108,10 @@ export interface CourseAudit {
   'course.modules_changed': ModulesChanged;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
+  'enrolment.due_changed': EnrolmentGiven;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
+  'enrolment_rule.due_changed': RuleOnCourse;
 }
 
 export const COURSE_DETAILS = {
@@ -111,8 +125,10 @@ export const COURSE_DETAILS = {
   'course.modules_changed': modulesChanged,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
+  'enrolment.due_changed': enrolmentGiven,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
+  'enrolment_rule.due_changed': ruleOnCourse,
 };
 
 export const COURSE_TARGETS = {
@@ -126,6 +142,8 @@ export const COURSE_TARGETS = {
   'course.modules_changed': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
+  'enrolment.due_changed': 'person',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
+  'enrolment_rule.due_changed': 'course',
 } as const satisfies Record<keyof CourseAudit, string>;

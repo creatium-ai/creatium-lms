@@ -49,6 +49,7 @@ export function outline(over: Partial<MyOutline> = {}): MyOutline {
     title: 'Sales onboarding',
     state: 'in_progress',
     completedAt: null,
+    dueAt: null,
     available: true,
     itemCounts: { total: 4, completed: 1 },
     attempt: attemptProgress({ progress: 0.25 }),

@@ -4,6 +4,7 @@ import {
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
+  type OwnDueDate,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
@@ -64,13 +65,37 @@ export const setCoursePublished = (
     session,
   );
 
-/** Enrols one person. Asking again for someone already enrolled changes nothing. */
+/**
+ * Enrols one person. Asking again for someone already enrolled changes nothing but the due date,
+ * and that only when one is given.
+ */
 export const enrolPerson = (
   courseId: string,
   userId: string,
+  due?: OwnDueDate,
   session?: ApiSession,
 ): Promise<ApiResult<Enrolment>> =>
-  callAdminApi({ method: 'PUT', path: enrolmentOf(courseId, userId), shape: Enrolment }, session);
+  callAdminApi(
+    {
+      method: 'PUT',
+      path: enrolmentOf(courseId, userId),
+      shape: Enrolment,
+      ...(due ? { body: { due } } : {}),
+    },
+    session,
+  );
+
+/** Another due date, or none, for one person who was enrolled by hand. */
+export const changeOwnDue = (
+  courseId: string,
+  userId: string,
+  due: OwnDueDate,
+  session?: ApiSession,
+): Promise<ApiResult<Enrolment>> =>
+  callAdminApi(
+    { method: 'PATCH', path: enrolmentOf(courseId, userId), body: { due }, shape: Enrolment },
+    session,
+  );
 
 /** Takes the course away from one person. What they did stays recorded. */
 export const removeEnrolment = (

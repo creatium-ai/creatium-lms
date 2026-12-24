@@ -13,6 +13,8 @@ const unit = (id: string, includeDescendants: boolean) =>
 
 beforeEach(() => api.mockReset());
 
+const NONE = { kind: 'none' };
+
 describe('the groups and teams a course is assigned to', () => {
   it('says what each one is, newest first', async () => {
     const items = [aRule(), unit('u1', true), unit('u2', false)];
@@ -22,10 +24,10 @@ describe('the groups and teams a course is assigned to', () => {
       kind: 'assigned',
       more: false,
       rows: [
-        { id: 'all', name: 'Everyone', caption: 'All people in your organization' },
-        { id: 'u2', name: 'Sales', caption: 'Team, without the teams below it' },
-        { id: 'u1', name: 'Sales', caption: 'Team, with the teams below it' },
-        { id: RULE_ID, name: 'Field sales', caption: 'Group' },
+        { id: 'all', name: 'Everyone', caption: 'All people in your organization', due: NONE },
+        { id: 'u2', name: 'Sales', caption: 'Team, without the teams below it', due: NONE },
+        { id: 'u1', name: 'Sales', caption: 'Team, with the teams below it', due: NONE },
+        { id: RULE_ID, name: 'Field sales', caption: 'Group', due: NONE },
       ],
     });
   });

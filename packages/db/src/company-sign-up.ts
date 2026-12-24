@@ -1,4 +1,4 @@
-import { and, count, eq, gt, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from './audit.js';
 import { openOrganisation } from './company-access.js';
 import { insertRole } from './people/roles.js';
@@ -10,9 +10,12 @@ type NewCode = Pick<Pending, 'id' | 'email' | 'name' | 'slug' | 'codeHash'> & {
   lifetimeMs: number;
 };
 
-interface Confirmation {
+interface Attempt {
   id: string;
   maxTries: number;
+}
+
+interface Confirmation extends Attempt {
   maxCompanies?: number;
   role: string;
   /** What to call the person until they choose a name themselves. */
@@ -47,51 +50,6 @@ export async function companyEmailKnown(
   return found !== undefined;
 }
 
-/** The same maximum as organisations_slug_format. Keep a complete suffix even after truncation. */
-const SLUG_LENGTH = 40;
-const LOOKUP_BATCH = 32;
-
-function numbered(base: string, number: number): string {
-  if (number === 1) {
-    return base;
-  }
-  const suffix = `-${number}`;
-  return base.slice(0, SLUG_LENGTH - suffix.length).replace(/-$/, '') + suffix;
-}
-
-// If the first suggestion has since been taken, continue its sequence. Keep a number that
-// belongs to the company's own name when there is no such sequence.
-async function sequence(db: Database, slug: string) {
-  const match = /^(.+)-([1-9][0-9]*)$/.exec(slug);
-  if (match && Number.isSafeInteger(Number(match[2]) + LOOKUP_BATCH)) {
-    const [stem] = await db
-      .select({ id: organisations.id })
-      .from(organisations)
-      .where(eq(organisations.slug, match[1]));
-    if (stem && Number(match[2]) > 1) {
-      return { base: match[1], first: Number(match[2]) };
-    }
-  }
-  return { base: slug, first: 1 };
-}
-
-/** The caller checks the base against the reserved names. None ends in a numeric suffix. */
-export async function nextCompanySlug(db: Database, slug: string): Promise<string> {
-  const { base, first } = await sequence(db, slug);
-  for (let start = first; ; start += LOOKUP_BATCH) {
-    const choices = Array.from({ length: LOOKUP_BATCH }, (_, i) => numbered(base, start + i));
-    const taken = await db
-      .select({ slug: organisations.slug })
-      .from(organisations)
-      .where(inArray(organisations.slug, choices));
-    const used = new Set(taken.map(({ slug }) => slug));
-    const free = choices.find((slug) => !used.has(slug));
-    if (free) {
-      return free;
-    }
-  }
-}
-
 /** A resend replaces the id as well as the hash. The unique email serialises it with confirmation. */
 export async function saveCompanySignUp(
   db: Database,
@@ -121,7 +79,7 @@ export async function saveCompanySignUp(
 
 // Postgres rechecks the conditions after a competing update commits. This also holds the row
 // for the rest of confirmation, so a second correct guess cannot provision a second account.
-async function takeTry(tx: Transaction, { id, maxTries }: Confirmation) {
+async function takeTry(tx: Transaction, { id, maxTries }: Attempt) {
   const [held] = await tx
     .update(signUps)
     .set({ tries: sql`${signUps.tries} + 1` })
@@ -135,6 +93,29 @@ async function takeTry(tx: Transaction, { id, maxTries }: Confirmation) {
     )
     .returning();
   return held;
+}
+
+/**
+ * Trades a right code for another secret, for whoever goes on to confirm. The old code is gone in
+ * the same step. A wrong one costs a try, as at confirmation. False when it was not right.
+ */
+export function checkCompanySignUp(
+  db: Database,
+  { lifetimeMs, codeHash, ...attempt }: Attempt & { lifetimeMs: number; codeHash: string },
+  verify: (codeHash: string) => boolean,
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const pending = await takeTry(tx, attempt);
+    if (!pending || !verify(pending.codeHash) || (await companyEmailKnown(tx, pending.email))) {
+      return false;
+    }
+    const expiresAt = sql`clock_timestamp() + ${lifetimeMs} * interval '1 millisecond'`;
+    await tx
+      .update(signUps)
+      .set({ codeHash, tries: 0, expiresAt })
+      .where(eq(signUps.id, pending.id));
+    return true;
+  });
 }
 
 async function atCapacity(tx: Transaction, max: number | undefined): Promise<boolean> {

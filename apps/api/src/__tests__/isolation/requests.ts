@@ -37,6 +37,12 @@ const requests: Record<string, With | With[]> = {
     () => '/me/name',
     () => ({ displayName: 'New name' }),
   ),
+  'GET /me/sign-in': at(() => '/me/sign-in'),
+  'PUT /me/password': at(
+    () => '/me/password',
+    () => ({ password: 'a made-up password' }),
+  ),
+  'DELETE /me/two-step': at(() => '/me/two-step'),
   'GET /me/consents': at(() => '/me/consents'),
   'PUT /me/consents/:source': at(
     () => '/me/consents/crm',
@@ -259,6 +265,10 @@ const requests: Record<string, With | With[]> = {
   'PUT /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
+  'PATCH /courses/:courseId/enrolments/:userId': at(
+    (a) => `/courses/${a.course}/enrolments/${a.person}`,
+    () => ({ due: { kind: 'none' } }),
+  ),
   'DELETE /courses/:courseId/enrolments/:userId': at(
     (a) => `/courses/${a.course}/enrolments/${a.person}`,
   ),
@@ -291,6 +301,10 @@ const requests: Record<string, With | With[]> = {
       () => ({ target: { kind: 'organisation' } }),
     ),
   ],
+  'PATCH /courses/:courseId/enrolment-rules/:ruleId': at(
+    (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
+    () => ({ due: { kind: 'none' } }),
+  ),
   'DELETE /courses/:courseId/enrolment-rules/:ruleId': at(
     (a) => `/courses/${a.course}/enrolment-rules/${a.rule}`,
   ),

@@ -74,6 +74,8 @@ export const MyCourse = z.object({
   enrolmentId: z.guid(),
   enrolledAt: Timestamp,
   completedAt: Timestamp.nullable(),
+  /** The earliest due date of what gives them the course. Kept once completed; then never late. */
+  dueAt: Timestamp.nullable(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
   /** Whether it can be launched now. False once unpublished: it is shown because it was completed. */
   available: z.boolean(),
@@ -154,6 +156,14 @@ export const LearnerProgress = z.object({
   enrolledAt: Timestamp,
   removedAt: Timestamp.nullable(),
   completedAt: Timestamp.nullable(),
+  /** The earliest due date of what gives them the course. Null for a removed enrolment. */
+  dueAt: Timestamp.nullable(),
+  /** Past `dueAt` and not completed, in a published course. */
+  overdue: z.boolean(),
+  /** False while only a rule or a learning path keeps them enrolled. */
+  byHand: z.boolean(),
+  /** The due date given to this person alone, which can be changed while `byHand` is true. */
+  ownDueAt: Timestamp.nullable(),
   attempt: AttemptProgress.nullable(),
   /** One for the course, or one for each item that reported any, in the order of the course. */
   scores: z.array(ReportedScore),
@@ -168,6 +178,8 @@ export const PersonCourse = LearnerProgress.omit({
   userId: true,
   displayName: true,
   email: true,
+  byHand: true,
+  ownDueAt: true,
 }).extend({
   course: ReportCourse.pick({ id: true, title: true, published: true }),
 });

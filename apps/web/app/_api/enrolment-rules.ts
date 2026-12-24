@@ -1,8 +1,10 @@
 import 'server-only';
 import {
+  EnrolmentRule,
   EnrolmentRuleDryRun,
   EnrolmentRuleSaved,
   EnrolmentRulesPage,
+  type DueDate,
   type EnrolmentRuleTarget,
 } from '@open-lms/contracts';
 import { z } from 'zod';
@@ -38,11 +40,28 @@ export const dryRunRule = (
 /** Saves a rule. Asking again for one that is there already changes nothing. */
 export const createRule = (
   courseId: string,
-  target: EnrolmentRuleTarget,
+  body: { target: EnrolmentRuleTarget; due?: DueDate },
   session?: ApiSession,
 ): Promise<ApiResult<EnrolmentRuleSaved>> =>
   callAdminApi(
-    { method: 'POST', path: rulesOf(courseId), body: { target }, shape: EnrolmentRuleSaved },
+    { method: 'POST', path: rulesOf(courseId), body, shape: EnrolmentRuleSaved },
+    session,
+  );
+
+/** Another due date, or none, for everyone a rule covers. */
+export const changeRuleDue = (
+  courseId: string,
+  ruleId: string,
+  due: DueDate,
+  session?: ApiSession,
+): Promise<ApiResult<EnrolmentRule>> =>
+  callAdminApi(
+    {
+      method: 'PATCH',
+      path: `${rulesOf(courseId)}/${encodeURIComponent(ruleId)}`,
+      body: { due },
+      shape: EnrolmentRule,
+    },
     session,
   );
 

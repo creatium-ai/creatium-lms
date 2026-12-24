@@ -3,6 +3,7 @@ import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { personInScope, type UnitScope } from '../unit-scope.js';
 import { courseInScope } from './course-scope.js';
+import { dueOfEnrolment } from './due.js';
 import {
   beyond,
   enrolledAtText,
@@ -53,6 +54,7 @@ export async function listMyCourses(
       course: courses,
       attempt: attempts,
       itemCounts,
+      due: dueOfEnrolment,
       at: enrolledAtText,
     })
     .from(enrolments)
@@ -71,6 +73,10 @@ export interface LearnerProgress extends EnrolmentProgress {
   displayName: string | null;
   /** Only for someone without a name. */
   email: string | null;
+  /** False while only a rule or a learning path keeps them enrolled. */
+  byHand: boolean;
+  /** The due date given to this person alone. A rule can make `dueAt` earlier. */
+  ownDueAt: Date | null;
 }
 
 export interface CourseLearnersRequest {
@@ -108,6 +114,7 @@ export async function listCourseLearners(
       displayName: users.displayName,
       email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
       attempt: attempts,
+      due: dueOfEnrolment,
       at: enrolledAtText,
     })
     .from(enrolments)
@@ -129,6 +136,8 @@ export async function listCourseLearners(
     userId: row.enrolment.userId,
     displayName: row.displayName,
     email: row.email,
+    byHand: row.enrolment.byHand,
+    ownDueAt: row.enrolment.dueAt,
   }));
   return { items, next: page.next };
 }

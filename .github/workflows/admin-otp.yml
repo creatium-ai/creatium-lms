@@ -52,12 +52,12 @@ jobs:
             "${compose[@]}" down -v --remove-orphans
           }
           trap cleanup EXIT
-          export REQUIRE_ADMIN_MFA=false
-          "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
-          # Turned off: nobody is asked for a code.
-          first_admin
-          # As installed, with no setting. Only the API restarts.
           unset REQUIRE_ADMIN_MFA
+          "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
+          # As installed, with no setting: nobody is asked for a code.
+          first_admin
+          # Required by the operator. Only the API restarts.
+          export REQUIRE_ADMIN_MFA=true
           "${compose[@]}" up -d --wait --wait-timeout 300 api
           first_admin
           python3 scripts/__tests__/admin-otp-test.py

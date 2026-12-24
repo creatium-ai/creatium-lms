@@ -92,6 +92,7 @@ describe('a rule as it is answered', () => {
     id: ID,
     courseId: OTHER,
     target: ruleTarget,
+    due: { kind: 'none' },
     createdAt: NOW,
   });
 

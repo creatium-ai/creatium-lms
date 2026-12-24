@@ -3,7 +3,7 @@ import { type AccountSettings } from './settings.js';
 import { type Tokens } from './token.js';
 
 export interface AdminRequest {
-  method: 'GET' | 'POST' | 'PUT';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   /** Under the realm's admin address, starting with a slash. */
   path: string;
   /** Sent as JSON. */
