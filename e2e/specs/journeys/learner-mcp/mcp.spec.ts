@@ -71,10 +71,10 @@ test('admin changes determine which guides learners can open', async ({ page, si
   await change('ChatGPT');
   await expect(page.getByRole('main')).toContainText('Claude');
   await expect(page.getByRole('main')).not.toContainText('ChatGPT');
-  await change('Organisation access');
+  await change('Assistants');
   await expect(page.getByText('MCP connections', { exact: true })).toHaveCount(0);
   await expect(page.getByText(address, { exact: true })).toHaveCount(0);
-  await change('Organisation access');
+  await change('Assistants');
   await expect(page.getByText(address, { exact: true })).toBeVisible();
   await change('Claude');
   await expect(page.getByText('MCP connections', { exact: true })).toHaveCount(0);
