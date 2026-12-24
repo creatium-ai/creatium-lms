@@ -2,7 +2,12 @@
 // Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AddLibraryItemBody, Course, LibraryItem } from '@open-lms/contracts';
+import type {
+  AddLibraryItemBody,
+  Course,
+  LibraryItem,
+  UpdateLibraryItemBody,
+} from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
@@ -24,6 +29,8 @@ interface State {
 }
 
 const PATH = '/library-items';
+/** One item, and what to do with it when it is not changed itself. */
+const ONE = /^\/library-items\/([^/]+)(?:\/(archive|restore))?$/;
 const CONTROL_PATH = '/__library/control';
 const CREATED = 201;
 const DEFAULT_LIMIT = 25;
@@ -73,7 +80,9 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
   const search = query.get('search')?.toLowerCase() ?? '';
   const kind = query.get('kind');
   const forCourse = query.get('forCourse') === 'true';
-  const listed = [...items, ...(forCourse || empty ? [] : uploads(token))];
+  const archived = query.get('archived') === 'true';
+  const kept = items.filter((item) => (item.archivedAt !== null) === archived);
+  const listed = [...kept, ...(forCourse || archived || empty ? [] : uploads(token))];
   const newest = listed.sort((one, other) => other.createdAt.localeCompare(one.createdAt));
   const found = newest.filter(
     ({ title, content }) =>
@@ -92,14 +101,17 @@ function list({ items, empty }: State, token: string, query: URLSearchParams): A
 
 /** What an item of a course copies from the library, or undefined when it is not there. */
 export const libraryContent = (token: string, id: string): LibraryItem['content'] | undefined =>
-  stateFor(token).items.find((item) => item.id === id)?.content;
+  stateFor(token).items.find((item) => item.id === id && item.archivedAt === null)?.content;
+
+type NewContent = AddLibraryItemBody['content'];
+const stored = (content: NewContent): LibraryItem['content'] =>
+  content.kind === 'video' ? { ...content, file: null } : content;
 
 function add({ items }: State, body: AddLibraryItemBody): Answer {
   const now = new Date().toISOString();
-  const { content } = body;
   const item: LibraryItem = {
     ...body,
-    content: content.kind === 'video' ? { ...content, file: null } : content,
+    content: stored(body.content),
     id: randomUUID(),
     usedInCourses: 0,
     archivedAt: null,
@@ -108,6 +120,27 @@ function add({ items }: State, body: AddLibraryItemBody): Answer {
   };
   items.unshift(item);
   return { status: CREATED, body: item };
+}
+
+/** Changes one item in place: its fields, or whether it is offered. */
+async function change(state: State, req: IncomingMessage, pathname: string): Promise<Answer> {
+  const [, id, action] = ONE.exec(pathname) ?? [];
+  const at = state.items.findIndex((item) => item.id === id);
+  const item = state.items[at];
+  if (!item || req.method !== (action ? 'POST' : 'PATCH')) {
+    return failure('not_found');
+  }
+  const now = new Date().toISOString();
+  const { content, ...fields } = action ? {} : ((await readJson(req)) as UpdateLibraryItemBody);
+  const next: LibraryItem = {
+    ...item,
+    ...fields,
+    ...(content ? { content: stored(content) } : {}),
+    ...(action ? { archivedAt: action === 'archive' ? now : null } : {}),
+    updatedAt: now,
+  };
+  state.items[at] = next;
+  return { status: 200, body: next };
 }
 
 async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
@@ -123,7 +156,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     return failure('forbidden');
   }
   if (url.pathname !== PATH) {
-    return failure('not_found');
+    return change(state, req, url.pathname);
   }
   return req.method === 'POST'
     ? add(state, (await readJson(req)) as AddLibraryItemBody)

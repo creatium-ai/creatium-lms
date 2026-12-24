@@ -6,7 +6,7 @@ import { loadLibrary } from '../load';
 
 vi.mock('../../../../../_api/library', () => ({ fetchLibrary: vi.fn() }));
 
-const FIRST = { q: null, type: null, after: null, all: false };
+const FIRST = { q: null, type: null, after: null, all: false, archived: false };
 const page = {
   ok: true as const,
   data: { items: [aLibraryItem()], nextCursor: 'next-1', total: 16 },
@@ -26,6 +26,7 @@ describe('loading the library', () => {
           title: 'Our pricing page',
           description: null,
           kind: 'link',
+          content: aLibraryItem().content,
           thumbnailUrl: null,
           usedInCourses: 0,
         },
@@ -34,6 +35,23 @@ describe('loading the library', () => {
       recovered: false,
       total: 16,
     });
+  });
+
+  it('leaves out what an item of a newer type opens, which cannot be changed here', async () => {
+    const newer = aLibraryItem({ content: { kind: 'other' } });
+    vi.mocked(fetchLibrary).mockResolvedValue({ ok: true, data: { ...page.data, items: [newer] } });
+    const view = await loadLibrary(FIRST);
+    expect(view.kind === 'rows' && view.rows[0]).not.toHaveProperty('content');
+  });
+
+  it('looks for archived items only when the whole library is empty', async () => {
+    const empty = { ok: true as const, data: { items: [], nextCursor: null, total: 0 } };
+    vi.mocked(fetchLibrary).mockResolvedValueOnce(empty).mockResolvedValueOnce(page);
+    expect(await loadLibrary(FIRST)).toMatchObject({ rows: [], hasArchived: true });
+    expect(vi.mocked(fetchLibrary).mock.calls).toEqual([['limit=6'], ['archived=true&limit=1']]);
+    vi.mocked(fetchLibrary).mockClear().mockResolvedValueOnce(empty);
+    expect(await loadLibrary({ ...FIRST, q: 'price' })).not.toHaveProperty('hasArchived');
+    expect(fetchLibrary).toHaveBeenCalledTimes(1);
   });
 
   it('keeps which course an uploaded video is, and its picture', async () => {
