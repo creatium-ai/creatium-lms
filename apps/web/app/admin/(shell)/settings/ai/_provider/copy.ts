@@ -38,9 +38,9 @@ export function stateText({ provider, key }: AiProviderState, inUse: AiProviderI
   return provider === inUse ? `In use. ${savedText(key)}` : savedText(key);
 }
 
-const DATE = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
-export const changedText = ({ changedAt, changedBy }: SavedAiKey): string =>
-  `Changed ${DATE.format(new Date(changedAt))} by ${changedBy ?? 'someone no longer listed'}`;
+/** After "Changed" and the day. */
+export const changedByText = ({ changedBy }: SavedAiKey): string =>
+  `by ${changedBy ?? 'someone no longer listed'}`;
 
 export const LOST_KEY = 'This key can no longer be read. Replace it to use this provider.';
 

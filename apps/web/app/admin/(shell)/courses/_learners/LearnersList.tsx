@@ -1,11 +1,12 @@
 'use client';
 
 import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { Fragment, type JSX } from 'react';
+import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { actionsFor } from '../_assigned/assign-copy';
 import { DUE_COPY } from '../_due/due-copy';
 import { LEARNERS_COPY as C, STATUS_TONE } from './learners-copy';
-import type { LearnerRow } from './model';
+import { NOTHING_YET, type LearnerRow } from './model';
 import * as S from './styles';
 import type { LearnerActions } from './useLearnerActions';
 
@@ -48,22 +49,49 @@ const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   </S.Name>
 );
 
-const captionOf = ({ progress, due, watched, enrolled }: LearnerRow): string =>
-  [progress, due, `Time spent: ${watched}`, `Enrolled ${enrolled}`]
-    .filter((part) => part !== null)
-    .join(' • ');
+const Progress = ({ row: { progress, completedAt } }: { row: LearnerRow }): JSX.Element => (
+  <span>
+    {progress}
+    {completedAt === null ? null : (
+      <>
+        {' '}
+        <LocalDate iso={completedAt} />
+      </>
+    )}
+  </span>
+);
+
+const Caption = ({ row }: { row: LearnerRow }): JSX.Element => (
+  <>
+    <Progress row={row} />
+    {[row.due, `Time spent: ${row.watched}`]
+      .filter((part) => part !== null)
+      .map((part) => (
+        <Fragment key={part}> • {part}</Fragment>
+      ))}{' '}
+    • Enrolled <LocalDate iso={row.enrolled} />
+  </>
+);
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
   {
     key: 'progress',
     header: 'Progress',
-    cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{row.progress}</Lozenge>,
+    cell: (row) => (
+      <Lozenge tone={STATUS_TONE[row.status]}>
+        <Progress row={row} />
+      </Lozenge>
+    ),
   },
   { key: 'due', header: 'Due date', cell: (row) => row.due },
   { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
-  { key: 'active', header: 'Last active', cell: (row) => row.lastActive },
-  { key: 'enrolled', header: 'Enrolled', cell: (row) => row.enrolled },
+  {
+    key: 'active',
+    header: 'Last active',
+    cell: ({ lastActive }) => (lastActive === null ? NOTHING_YET : <LocalDate iso={lastActive} />),
+  },
+  { key: 'enrolled', header: 'Enrolled', cell: (row) => <LocalDate iso={row.enrolled} /> },
 ];
 
 // No column for due dates while nobody shown has one.
@@ -106,7 +134,7 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
           items={rows.map((row) => ({
             key: row.key,
             title: <Name row={row} />,
-            caption: captionOf(row),
+            caption: <Caption row={row} />,
             meter: row.share,
             badge: actions ? <RowAction row={row} actions={actions} /> : undefined,
           }))}
