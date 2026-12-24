@@ -4,6 +4,7 @@ import { ATTEMPT_COOKIE, findAttempt, writeAttempts } from '../../_auth/attempt'
 import { exchangeCode, randomToken } from '../../_auth/oidc';
 import { signInSettings } from '../../_auth/settings';
 import { fitsInCookies, writeTokens } from '../../_auth/token-cookies';
+import { afterSignIn } from '../../_lms/after-sign-in';
 
 /** Keycloak sends the browser back here with a one-time code and the state from this tab. */
 export async function GET(request: NextRequest): Promise<Response> {
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!fitsInCookies(result.tokens)) {
     return fail('failed');
   }
-  const response = sendTo(attempt.returnTo);
+  const response = sendTo(afterSignIn(attempt.returnTo));
   writeTokens(response.cookies, result.tokens);
   const others = entries.filter((entry) => entry !== attempt);
   writeAttempts(response.cookies, others, response.cookies);

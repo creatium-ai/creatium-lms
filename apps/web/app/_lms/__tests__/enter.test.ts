@@ -57,6 +57,19 @@ it('opens none that is not in the account, and forgets nothing', async () => {
   expect(api.fetchMe).not.toHaveBeenCalled();
 });
 
+it('lets no link on another site choose by id, and still opens a company address', async () => {
+  api.fetchMe.mockResolvedValue(personIn(PINE));
+  const from = (query: string) =>
+    open(
+      new NextRequest(`https://learn.example.org/account/lms/open?${query}`, {
+        headers: { 'sec-fetch-site': 'cross-site' },
+      }),
+    );
+  expect((await from(`id=${PINE}`)).headers.get('location')).toBe('/account/lms');
+  expect(api.fetchMe).not.toHaveBeenCalled();
+  expect((await from('address=pine')).headers.get('location')).toBe('/learner');
+});
+
 const joining = (token: string, cookie = `lms_invite=${token}; lms_company=${PINE}`) =>
   join(new NextRequest('https://learn.example.org/', { headers: { cookie } }), {
     params: Promise.resolve({ token }),

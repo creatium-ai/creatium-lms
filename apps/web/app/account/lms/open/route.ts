@@ -4,11 +4,18 @@ import { sendTo } from '../../../_auth/answers';
 import { enter, whoIn } from '../../../_lms/enter';
 import { MY_LMS_PATH } from '../../../_lms/paths';
 
+/** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
+const chosenElsewhere = (request: NextRequest): boolean =>
+  request.nextUrl.searchParams.has('id') && request.headers.get('sec-fetch-site') === 'cross-site';
+
 /**
- * Opens one of the account's own LMSs. A plain address, so another site can send a person here:
- * all it can do is open an LMS they belong to, and pages of the one before refuse to go on.
+ * Opens one of the account's own LMSs, by its id or by its company address. An address can come
+ * from anywhere, as the company's own page can: it opens only an LMS the person belongs to.
  */
 export async function GET(request: NextRequest): Promise<Response> {
+  if (chosenElsewhere(request)) {
+    return sendTo(MY_LMS_PATH);
+  }
   const asked = request.nextUrl.searchParams;
   const [id, address] = [asked.get('id'), asked.get('address')];
   const mine = await readMyLms();

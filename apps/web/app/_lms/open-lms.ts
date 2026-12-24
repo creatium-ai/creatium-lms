@@ -3,7 +3,10 @@ import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { cookies, headers } from 'next/headers';
 import { cookieOptions, type CookieReader, type CookieWriter } from '../_auth/token-cookies';
 
-/** The LMS this browser last opened. Only a hint: the API checks who belongs to it every time. */
+/**
+ * The LMS this browser last opened, kept after signing out so that it comes first the next time.
+ * Only a hint: the API checks who belongs to it every time.
+ */
 const OPEN_LMS_COOKIE = 'lms_company';
 const YEAR_SECONDS = 31_536_000;
 const ID = /^[\da-f-]{36}$/i;
@@ -15,10 +18,6 @@ export function openLmsIn(jar: CookieReader): string | undefined {
 
 export function rememberLms(jar: CookieWriter, id: string): void {
   jar.set(OPEN_LMS_COOKIE, id, cookieOptions('/', YEAR_SECONDS));
-}
-
-export function forgetLms(jar: CookieWriter): void {
-  jar.set(OPEN_LMS_COOKIE, '', cookieOptions('/', 0));
 }
 
 /** A page that names no real LMS is still a page that named one: refused, not ignored. */
