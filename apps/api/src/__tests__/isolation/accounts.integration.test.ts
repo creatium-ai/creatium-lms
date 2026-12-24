@@ -6,7 +6,7 @@ import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import { createApp, type AppOptions } from '../../app.js';
-import { loadAssistantPrincipal } from '../../auth/principal.js';
+import { loadAssistantPrincipal, loadPrincipal } from '../../auth/principal.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
 import { hashOf } from '../../invites/link.js';
 import { fakeMailer } from '../../mail/mailer.js';
@@ -18,6 +18,8 @@ import { startSignIn, type SignIn } from '../sign-in.js';
 let t: OpenTestDb;
 let signIn: SignIn;
 let app: ReturnType<typeof createApp>;
+/** The services and directories an account is tied to at the sign-in server, by its subject. */
+const tied = new Map<string, string[] | undefined>();
 let serial = 0;
 
 const accounts: SignInAccounts = {
@@ -31,7 +33,7 @@ const accounts: SignInAccounts = {
 
 beforeAll(async () => {
   t = await openTestDb();
-  signIn = await startSignIn(t.db);
+  signIn = await startSignIn(t.db, ({ subject }) => Promise.resolve(tied.get(subject) ?? []));
 });
 afterAll(async () => {
   await signIn.idp.close();
@@ -58,6 +60,8 @@ interface Says {
   page?: string;
   invite?: string;
 }
+
+const TIED_TO_NOBODY = () => Promise.resolve([]);
 
 // What the realm says in every token of the web app: an outside service would be named.
 const REPORTED = { sign_in_service_reported: true };
@@ -272,12 +276,12 @@ describe('a sign-in that is not for every company', () => {
       serviceReported: true as const,
       assistantClient: 'claude' as const,
     };
-    expect((await loadAssistantPrincipal(t.db, token)).organisationId).toBe(first);
+    expect((await loadAssistantPrincipal(t.db, token, TIED_TO_NOBODY)).organisationId).toBe(first);
     await t.db
       .update(schema.users)
       .set({ status: 'deactivated', deactivatedAt: new Date() })
       .where(eq(schema.users.id, inFirst));
-    await expect(loadAssistantPrincipal(t.db, token)).rejects.toMatchObject({
+    await expect(loadAssistantPrincipal(t.db, token, TIED_TO_NOBODY)).rejects.toMatchObject({
       code: 'deactivated',
     });
   });
@@ -289,10 +293,54 @@ it('by an assistant connected through a company is for that company alone', asyn
   await allowAssistants(first);
   await allowAssistants(second);
   const token = { subject: claims.sub, emailVerified: false, assistantClient: 'claude' as const };
-  const by = (more: object) => loadAssistantPrincipal(t.db, { ...token, ...more });
+  const by = (more: object) => loadAssistantPrincipal(t.db, { ...token, ...more }, TIED_TO_NOBODY);
   expect((await by({ provider })).organisationId).toBe(second);
   await expect(by({})).rejects.toMatchObject({ code: 'not_registered' });
   await expect(by({ provider: 'unknown' })).rejects.toMatchObject({ code: 'not_registered' });
+});
+
+describe('an account that a company can sign in', () => {
+  const NONE = { roles: [], permissions: [] };
+
+  it('opens that company alone, also with a password chosen since', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const { saml_idp: alias } = await serviceOf(second);
+    tied.set(claims.sub, [alias]);
+    for (const by of [claims, { ...claims, saml_idp: 'google' }]) {
+      const { body } = await call(by, 'GET /me', { opened: first });
+      expect(body).toMatchObject({ organisationId: second, ...NONE });
+    }
+    const made = await call(claims, 'POST /me/lms', { page: second }, lms());
+    expect(made.code).toBe('forbidden');
+  });
+
+  it('opens that company alone when it comes from its directory, which no token names', async () => {
+    const { claims, first, second } = await twoCompanies();
+    tied.set(claims.sub, ['directory:d-1']);
+    expect((await call(claims, 'GET /me', { opened: first })).code).toBe('not_registered');
+    await t.db
+      .insert(schema.signInServices)
+      .values({ alias: 'directory:d-1', organisationId: second });
+    const { body } = await call(claims, 'GET /me', { opened: first });
+    expect(body).toMatchObject({ organisationId: second, ...NONE });
+  });
+
+  it('opens none when several companies can, or when nobody can tell', async () => {
+    const { claims, first, second } = await twoCompanies();
+    const both = [await serviceOf(first), await serviceOf(second)];
+    tied.set(
+      claims.sub,
+      both.map(({ saml_idp }) => saml_idp),
+    );
+    expect((await call(claims, 'GET /me', { opened: first })).code).toBe('not_registered');
+    // Through one of them it is clear which.
+    const through = await call({ ...claims, ...both[1] }, 'GET /me');
+    expect(through.body.organisationId).toBe(second);
+
+    const token = { subject: claims.sub, emailVerified: true, serviceReported: true as const };
+    const unknown = loadPrincipal(t.db, token, undefined, { writes: false });
+    await expect(unknown).rejects.toMatchObject({ code: 'not_registered' });
+  });
 });
 
 describe('one email that two companies added before its first sign-in', () => {
@@ -371,8 +419,12 @@ describe('an invite', () => {
         set: { organisationId: first },
       });
     const { secret, userId } = await invite(claims.email);
-    const { body } = await call({ ...claims, ...wrong }, 'GET /me', { invite: secret });
-    expect(body.organisationId).toBe(first);
+    const refused = await call({ ...claims, ...wrong }, 'GET /me', {
+      opened: first,
+      invite: secret,
+    });
+    // Said in words, so nobody is taken to another LMS instead.
+    expect([refused.status, refused.code]).toEqual([409, 'invite_not_accepted']);
     const [row] = await t.db.select().from(schema.users).where(eq(schema.users.id, userId));
     expect(row.externalId).toBeNull();
   });

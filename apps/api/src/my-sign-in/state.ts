@@ -23,14 +23,15 @@ function mayChange(
   return (!required || moment?.otp === true) && provenAll && isFresh(moment, Date.now());
 }
 
+const NO_ACCOUNT: OwnAccount = { managedHere: false, password: false };
+
 export function stateOf(
   need: CodeNeed,
   moment: SignInMoment | undefined,
-  account: OwnAccount | undefined,
+  account: OwnAccount = NO_ACCOUNT,
 ): MySignIn {
-  const managedHere = account?.managedHere ?? false;
-  const on = account?.twoStepSince !== undefined;
-  const password = account?.password ?? false;
+  const { managedHere, password } = account;
+  const on = account.twoStepSince !== undefined;
   // What this sign-in server does not have, the one that looks after the account may.
   const known = (has: boolean) => (has || managedHere ? has : null);
   return {

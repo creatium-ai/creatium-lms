@@ -58,8 +58,8 @@ async function ask(who: string, line: string, open: string, amr = ['pwd'], body?
     auth_time: Math.floor(Date.now() / 1000) - 10,
     sign_in_service_reported: true,
   });
-  return request(app)
-    [method](path)
+  const agent = request(app);
+  return agent[method](path)
     .set('authorization', `Bearer ${token}`)
     .set({ [COMPANY_HEADERS.open]: open, [COMPANY_HEADERS.page]: open })
     .send(body);

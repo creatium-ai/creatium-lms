@@ -87,16 +87,24 @@ export type WhichOrganisation =
 const usable = ({ closedAt, status }: Rows[number]): boolean =>
   closedAt === null && status !== 'deactivated';
 
+/** The row that says who the account is on this request. */
+function chosenRow(rows: Rows, which: WhichOrganisation): Rows[number] | undefined {
+  if (which === 'first') {
+    return rows[0];
+  }
+  if (which === 'only') {
+    return rows.every((row) => row.id === rows[0].id) ? rows[0] : undefined;
+  }
+  const mine = 'in' in which ? rows.filter((row) => row.organisationId === which.in) : rows;
+  const open = mine.filter(usable);
+  const opened =
+    'opened' in which ? open.find((row) => row.organisationId === which.opened) : undefined;
+  return opened ?? open[0] ?? mine[0];
+}
+
 /** The rows of one organisation: every later step sees this person and no other. */
 function rowsOfOne(rows: Rows, which: WhichOrganisation): Rows {
-  if (which === 'only' && rows.some((row) => row.id !== rows[0].id)) {
-    return [];
-  }
-  const named = typeof which === 'object' ? which : {};
-  const mine = 'in' in named ? rows.filter((row) => row.organisationId === named.in) : rows;
-  const open = typeof which === 'object' ? mine.filter(usable) : [];
-  const opened = 'opened' in named ? named.opened : undefined;
-  const chosen = open.find((row) => row.organisationId === opened) ?? open[0] ?? mine[0];
+  const chosen = chosenRow(rows, which);
   // No synchronising roles or accepting an invitation for a closed company.
   if (chosen?.closedAt) {
     throw new CompanyClosedError();

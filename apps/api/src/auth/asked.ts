@@ -75,17 +75,17 @@ export async function whichOrganisation(
 }
 
 /**
- * While accounts stay in one LMS each, an invite to another one is refused in words, and not
- * passed over. The same words for every reason, so they say nothing about the account.
+ * An invite that is not taken is refused in words, and not passed over for another LMS of the
+ * account. The same words for every reason, so they say nothing about the account.
  */
 export async function checkInvite(db: Database, { id }: Principal, { invite }: Asked) {
-  if (!invite || !companiesSignUp(process.env) || accountsShareLms(process.env)) {
+  if (!invite || !companiesSignUp(process.env)) {
     return;
   }
   if (!(await isInviteOf(db, hashOf(invite), id))) {
     throw new ApiError(
       'invite_not_accepted',
-      'This invite cannot be used with the account you signed in with. Here, one account opens one LMS. Ask for an invite to another email address.',
+      'This invite cannot be used with the account you signed in with. Ask the person who invited you for a new one.',
     );
   }
 }

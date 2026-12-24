@@ -22,6 +22,7 @@ import { checkInvite, checkPage, whichOrganisation, type Asked } from './asked.j
 import { forAssistant, reachOf, tiesOf, type Reach } from './reach.js';
 import { adminMfaRequired } from './settings.js';
 import { keepSignIn } from './signed-in-at.js';
+import { cannotTell, type TiedTo } from './tied-to.js';
 import { type TokenClaims } from './token.js';
 
 /** The person behind a request, with what they may do across their organisation. */
@@ -161,8 +162,9 @@ export async function loadPrincipal(
   claims: TokenClaims,
   log: Log = silentLog,
   asked: Asked = { writes: false },
+  tiedTo: TiedTo = cannotTell,
 ): Promise<Principal> {
-  const reach = await reachOf(db, claims);
+  const reach = await reachOf(db, claims, tiedTo);
   const which = await whichOrganisation(db, claims, reach, { asked, log });
   const find: FindPerson = (store, { subject, groups }) =>
     findPersonForSignIn(store, subject, groups, which);
@@ -176,6 +178,7 @@ export async function loadPrincipal(
 export async function loadAssistantPrincipal(
   db: Database,
   claims: TokenClaims,
+  tiedTo: TiedTo = cannotTell,
 ): Promise<Principal> {
   const client = claims.assistantClient;
   const denied = () => new ApiError('forbidden', 'This connection is not allowed');
@@ -191,7 +194,7 @@ export async function loadAssistantPrincipal(
     return principal;
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
-  const way = asStored(await reachOf(db, claims));
+  const way = asStored(await reachOf(db, claims, tiedTo));
   const known = await way.find(db, claims);
   if (known?.status === 'active') {
     return allowed(db, principalOf(known, claims));

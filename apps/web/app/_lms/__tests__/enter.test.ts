@@ -2,6 +2,7 @@ import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { NextRequest } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { MeRequest, MeResult } from '../../_api/me';
+import { GET as startByLink, POST as signIn } from '../../auth/sign-in/route';
 import { GET as open } from '../../account/lms/open/route';
 import { GET as join } from '../../invite/[token]/join/route';
 
@@ -56,13 +57,49 @@ it('opens none that is not in the account, and forgets nothing', async () => {
   expect(api.fetchMe).not.toHaveBeenCalled();
 });
 
-const joining = (token: string) =>
-  join(new Request('https://learn.example.org/'), { params: Promise.resolve({ token }) });
+const joining = (token: string, cookie = `lms_invite=${token}; lms_company=${PINE}`) =>
+  join(new NextRequest('https://learn.example.org/', { headers: { cookie } }), {
+    params: Promise.resolve({ token }),
+  });
+
+it.each(['', 'lms_invite=another-link'])(
+  'joins nothing by a link alone, and shows the invite: %j',
+  async (cookie) => {
+    const response = await joining('the-link', cookie);
+    expect(response.headers.get('location')).toBe('/invite/the-link');
+    expect(api.fetchMe).not.toHaveBeenCalled();
+    expect(cookieOf(response)).toBe('');
+  },
+);
+
+it('hears a yes only from the button on the page of the invite', async () => {
+  const returnTo = '/invite/the-link/join';
+  const press = (site: string) =>
+    signIn(
+      new NextRequest('https://learn.example.org/auth/sign-in', {
+        method: 'POST',
+        headers: { 'sec-fetch-site': site },
+        body: new URLSearchParams({ returnTo }),
+      }),
+    );
+  expect(cookieOf(await press('same-origin'))).toMatch(
+    /lms_invite=the-link; Path=\/invite;.*HttpOnly; SameSite=lax/i,
+  );
+  const other = await press('cross-site');
+  expect([other.status, cookieOf(other)]).toEqual([403, '']);
+  const linked = startByLink(
+    new NextRequest(`https://learn.example.org/auth/sign-in?returnTo=${returnTo}`),
+  );
+  expect(cookieOf(linked)).not.toContain('lms_invite');
+});
 
 it('goes from an invite into the LMS the API answered for', async () => {
   api.fetchMe.mockResolvedValue(personIn(PINE));
   const response = await joining('the-link');
-  expect(askedWith()).toEqual({ [COMPANY_HEADERS.invite]: 'the-link' });
+  expect(askedWith()).toEqual({
+    [COMPANY_HEADERS.invite]: 'the-link',
+    [COMPANY_HEADERS.open]: PINE,
+  });
   expect(response.headers.get('location')).toBe('/learner');
   expect(cookieOf(response)).toContain(PINE);
 });
@@ -76,7 +113,7 @@ it('says at the invite that it is not for the account, and opens nothing', async
   api.fetchMe.mockResolvedValue({ kind: 'invite_not_accepted' });
   const response = await joining('the-link');
   expect(response.headers.get('location')).toBe('/invite/the-link?refused=1');
-  expect(cookieOf(response)).toBe('');
+  expect(cookieOf(response)).not.toContain('lms_company');
 });
 
 it('goes back to the invite when nobody is signed in', async () => {

@@ -1,5 +1,6 @@
 import 'server-only';
 import { COMPANY_HEADERS } from '@open-lms/contracts';
+import type { NextResponse } from 'next/server';
 import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import { fetchMe, type MeResult } from '../_api/me';
 import { sendTo } from '../_auth/answers';
@@ -8,10 +9,18 @@ import { offersAdminArea } from '../admin/_guard/two-step';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { rememberLms } from './open-lms';
 
-/** Asks who the person is in one LMS, whichever this browser has open. */
-export async function whoIn(by: { open: string } | { invite: string }): Promise<MeResult> {
-  const company: Record<string, string> =
-    'open' in by ? { [COMPANY_HEADERS.open]: by.open } : { [COMPANY_HEADERS.invite]: by.invite };
+/** Asks who the person is in one LMS: the one of an invite they take, else the one named open. */
+export async function whoIn({
+  open,
+  invite,
+}: {
+  open?: string;
+  invite?: string;
+}): Promise<MeResult> {
+  const company: Record<string, string> = {
+    ...(open ? { [COMPANY_HEADERS.open]: open } : {}),
+    ...(invite ? { [COMPANY_HEADERS.invite]: invite } : {}),
+  };
   return fetchMe({
     token: await getAccessToken(),
     renewalPending: await isRenewalPending(),
@@ -21,7 +30,7 @@ export async function whoIn(by: { open: string } | { invite: string }): Promise<
 }
 
 /** Opens the LMS the API answered for, at the admin area when the person has one there. */
-export function enter(who: MeResult): Response {
+export function enter(who: MeResult): NextResponse {
   if (who.kind !== 'ok') {
     // The learner home says what is wrong, or asks to sign in.
     return sendTo(LEARNER_HOME);

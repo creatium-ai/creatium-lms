@@ -14,7 +14,7 @@ export const TRY_LATER =
 export const REFUSED = 'refused';
 export const REFUSED_TITLE = 'This invite cannot be used with your account';
 export const REFUSED_NOTE =
-  'Here, one account opens one LMS. Ask the person who invited you to send the invite to another email address.';
+  'It may have ended, be for another email address, or be for an LMS your account cannot open. Ask the person who invited you for a new one.';
 export const GO_ON = 'Go to my learning';
 
 export const SIGN_IN = 'Sign in';

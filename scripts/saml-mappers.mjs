@@ -1,6 +1,5 @@
 import realm from '../deploy/keycloak/lms-realm.json' with { type: 'json' };
 import { groupAttribute, planProfile } from './saml-profile.mjs';
-import { serviceMappers } from './sign-in-service-mappers.mjs';
 
 const web = realm.clients.find((c) => c.clientId === 'lms-web');
 
@@ -163,7 +162,8 @@ async function clientMappers(admin, allowed) {
 
 export async function planSamlMappers(admin, providers, selected, { upgrade = false } = {}) {
   const expected = web.protocolMappers.filter(
-    (m) => (upgrade && m.protocolMapper === 'oidc-amr-mapper') || serviceMappers.includes(m),
+    (m) =>
+      (upgrade && m.protocolMapper === 'oidc-amr-mapper') || m.config['claim.name'] === 'saml_idp',
   );
   const schools = [...providers].filter(([, imports]) => imports).map(([alias]) => alias);
   const allowed = new Set(['saml_idp', ...schools.map((alias) => 'saml_groups.' + alias)]);

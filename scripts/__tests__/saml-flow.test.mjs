@@ -307,7 +307,7 @@ test('all SAML pages use full representations, bind only SAML providers and repa
   assert.equal(s.providers[0].config.custom, 'private-setting');
   assert.equal(s.setup.enabled, true);
   assert.deepEqual(s.mappers[0].config, { 'access.token.claim': 'true', keep: 'true' });
-  assert.equal(s.mappers.length, 3);
+  assert.equal(s.mappers.length, 2);
 });
 
 function checkGroupMappers(mappers, aliases) {
@@ -872,7 +872,7 @@ test('changing the import changes the plan and execution settings without editin
   mkdirSync(join(dir, 'scripts'));
   const file = join(dir, 'scripts/apply-saml-flow.mjs');
   copyFileSync('scripts/apply-saml-flow.mjs', file);
-  for (const helper of ['saml-profile.mjs', 'saml-mappers.mjs', 'sign-in-service-mappers.mjs']) {
+  for (const helper of ['saml-profile.mjs', 'saml-mappers.mjs']) {
     copyFileSync(join('scripts', helper), join(dir, 'scripts', helper));
   }
   const changed = structuredClone(template);

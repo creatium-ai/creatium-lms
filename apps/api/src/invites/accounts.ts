@@ -67,6 +67,11 @@ export interface OwnAccounts {
     password: string,
   ): Promise<{ ok: true } | { ok: false; rule?: string }>;
   turnOffTwoStep(signInId: string): Promise<void>;
+  /**
+   * Who else can sign this account in: the alias of each service linked to it, and
+   * `directory:<id>` for a directory it comes from. Undefined when there is no such account.
+   */
+  tiedTo(signInId: string): Promise<string[] | undefined>;
   /** Has sign-in ask for the code in the way that counts for an admin role. */
   askForCode(signInId: string): Promise<void>;
 }

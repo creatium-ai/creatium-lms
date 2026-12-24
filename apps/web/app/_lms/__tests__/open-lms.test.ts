@@ -53,5 +53,6 @@ it('lets a plain form say it in the address, for our own calls only', () => {
   expect(forLms('/learner-api/open', null)).toBe('/learner-api/open');
   expect(marked(forLms('/learner-api/open', ONE))).toBe(ONE);
   expect(marked('/learner-api/open')).toBeNull();
+  expect(marked(`/admin/analytics/export?days=30&lms=${ONE}`)).toBe(ONE);
   expect(marked(`/admin?lms=${ONE}`)).toBeNull();
 });

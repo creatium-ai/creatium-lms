@@ -75,7 +75,6 @@ function scopeDefinition(resource) {
           'id.token.claim': 'false',
         },
       },
-      ...serviceMappers,
     ],
   };
 }
@@ -99,9 +98,9 @@ export function adminApi({ OIDC_ISSUER: issuer, KEYCLOAK_ADMIN_TOKEN: token }, s
     throw new Error('Use the exact HTTPS realm issuer');
   }
   const base = issuer.replace(/\/realms\/([\w.-]+)$/, '/admin/realms/$1');
-  return async (path, body) => {
+  return async (path, body, method = body ? 'POST' : 'GET') => {
     const response = await send(base + path, {
-      method: body ? 'POST' : 'GET',
+      method,
       redirect: 'error',
       headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
@@ -112,6 +111,11 @@ export function adminApi({ OIDC_ISSUER: issuer, KEYCLOAK_ADMIN_TOKEN: token }, s
     return body ? undefined : response.json();
   };
 }
+
+// `sign-in-services.mjs` adds these to the scope later, on installs that share accounts.
+const addedLater = (mapper) => serviceMappers.some((one) => matches(mapper, one));
+const asRegistered = ({ protocolMappers: mappers, ...row }) =>
+  Array.isArray(mappers) ? { ...row, protocolMappers: mappers.filter((m) => !addedLater(m)) } : row;
 
 // Keycloak adds IDs and defaults. Compare the required fields and every configured list.
 function matches(actual, expected) {
@@ -134,7 +138,7 @@ async function ensure(api, path, expected, key, query = '') {
   if (!existing) {
     await api(path, expected);
   }
-  if (!matches(existing ?? (await read()), expected)) {
+  if (!matches(asRegistered(existing ?? (await read())), expected)) {
     throw new Error('Keycloak ' + key + ' configuration differs. Review it before enabling MCP.');
   }
 }

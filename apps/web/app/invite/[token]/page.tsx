@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { joinPathOf } from '../../_lms/invite-consent';
 import { sharesAccounts } from '../../_lms/shares-accounts';
 import { openInvite } from '../../_api/open-invite';
 import { SIGN_IN_PATH } from '../../_auth/session';
@@ -29,7 +30,7 @@ export default async function InvitePage({
     <InviteScreen
       opened={await openInvite(token)}
       signInPath={SIGN_IN_PATH}
-      joinPath={sharesAccounts() ? `/invite/${encodeURIComponent(token)}/join` : undefined}
+      joinPath={sharesAccounts() ? joinPathOf(token) : undefined}
       refused={refused}
       createPassword={createPasswordAction.bind(null, token)}
     />

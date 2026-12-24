@@ -1041,7 +1041,7 @@ no code is sent, because their sign-in has proven the email.
 warning in the log.
 
 **Being invited to a second LMS** works through the invite link. The person opens it and signs in
-with the invited email. Adding their email alone, by import or SCIM, does not let their account in,
+with the invited email. Only the button on the page of the invite adds the LMS, never the link alone. Adding their email alone, by import or SCIM, does not let their account in,
 except through that company's own sign-in service, which opens that company only. With the setting
 off, a second invite says that it cannot be used with this account.
 
@@ -1053,8 +1053,11 @@ off, a second invite says that it cannot be used with this account.
 - An admin cannot change a sign-in account that is used in another LMS. When such a person gets an
   admin role and the install [requires a code of every admin](#require-it-of-every-admin), the role
   waits until they [turn the code on themselves](#an-admin-with-several-lmss).
-- A company's own sign-in service opens that company and no other, because whoever runs it can sign
-  in as any of its people. You say [which company it belongs to](#give-each-sign-in-service-its-company).
+- A company's own sign-in service or directory opens that company and no other, because whoever runs
+  it can sign in as any of its people. You say [which company it belongs to](#give-each-sign-in-service-its-company).
+  This holds for the account however the person signs in: once it is linked to a company's service,
+  or comes from its directory, a password or Google opens that company only. Someone who also needs
+  LMSs of their own uses another email address for them.
 - An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
   sign-in service was used to connect it.
 
@@ -1070,25 +1073,36 @@ Follow this order. Until the last step nobody can get a second LMS.
 1. **Deploy** this version, and wait until no older API is running. An older one mixes the roles of an
    account that has two LMSs, so an admin of one would be an admin of the other.
 2. **Give each sign-in service its company,** as described below.
-3. **Add two claims to the running realm.** One names the outside service in the token, the other says
-   that the realm always does so. New realms have both. For an existing one, set `OIDC_ISSUER` and
-   `KEYCLOAK_ADMIN_TOKEN` (for an account that may manage clients and view identity providers), then run
-   `node scripts/sign-in-services.mjs`. It covers the web app and connected assistants. People then sign
-   in again, or wait until their access token is renewed. Without these claims an account that has
-   several LMSs is refused, because nobody can tell who vouched for the sign-in.
+3. **Get the realm ready,** also a new one. Set `OIDC_ISSUER` and `KEYCLOAK_ADMIN_TOKEN` (for an
+   administrator of the realm), then run `node scripts/sign-in-services.mjs`. It does two things:
+   - It takes `manage-account` and `manage-account-links` out of the realm's default role. Otherwise
+     whoever runs a company's service could remove the link from an account and use it as a person's
+     own. People can then no longer change their profile, linked services or devices at
+     `<Keycloak URL>/realms/lms/account/`. Take these two roles from anyone you gave them to by hand.
+   - It adds two claims for the web app and connected assistants. One names the outside service in the
+     token, the other says that the realm is ready. Run it again after you connect the first assistant.
+
+   People then sign in again, or wait until their access token is renewed. Without the second claim an
+   account that has several LMSs is refused, because nobody can tell who vouched for the sign-in.
+
+   The API also asks Keycloak which services and directory an account is tied to. It needs the
+   [account client](#accounts-for-other-people) for that, and refuses such accounts without it.
+
 4. **Check** that no service is left over:
 
    ```bash
    pnpm --filter @open-lms/db db:companies services $(node scripts/sign-in-services.mjs --list)
    ```
 
-   Each `WARNING` names a service whose people would be refused.
+   Each `WARNING` names a service or directory whose people would be refused.
 
 5. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
 
 #### Give each sign-in service its company
 
-A service is known by its alias in Keycloak, under **Identity providers**.
+A service is known by its alias in Keycloak, under **Identity providers**. An LDAP or Active Directory
+connection is `directory:` and its id, as `--list` above prints it. The id is also in the address of its
+page under **User federation**.
 
 ```bash
 pnpm --filter @open-lms/db db:companies sign-in north-school north-sso

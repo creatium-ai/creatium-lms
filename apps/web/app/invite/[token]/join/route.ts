@@ -1,15 +1,19 @@
 import { InviteOpenParams } from '@open-lms/contracts';
+import type { NextRequest } from 'next/server';
 import { sendTo } from '../../../_auth/answers';
 import { enter, whoIn } from '../../../_lms/enter';
+import { agreedTo, forgetInvite } from '../../../_lms/invite-consent';
+import { openLmsIn } from '../../../_lms/open-lms';
 import { REFUSED } from '../../_ui/copy';
 
 /**
- * Where sign-in comes back to from an invite. The API ties the invite to the account when both the
- * link and the account's proven email are right, and answers for that LMS. Otherwise the person
- * goes on into the one they have, or reads that the invite is not for their account.
+ * Where sign-in comes back to from an invite. Joining needs the button on the page of the invite:
+ * a plain link to here only leads to that page. The API ties the invite to the account when both
+ * the link and the account's proven email are right, and answers for that LMS. Otherwise the
+ * person reads that it is not for their account, and the LMS they had open stays open.
  */
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ): Promise<Response> {
   const given = InviteOpenParams.safeParse(await params);
@@ -17,9 +21,15 @@ export async function GET(
     return sendTo('/');
   }
   const { token } = given.data;
-  const who = await whoIn({ invite: token });
-  if (who.kind === 'invite_not_accepted') {
-    return sendTo(`/invite/${token}?${REFUSED}=1`);
+  const page = `/invite/${token}`;
+  if (!agreedTo(request.cookies, token)) {
+    return sendTo(page);
   }
-  return who.kind === 'signed_out' ? sendTo(`/invite/${token}`) : enter(who);
+  const who = await whoIn({ invite: token, open: openLmsIn(request.cookies) });
+  if (who.kind === 'signed_out') {
+    return sendTo(page);
+  }
+  const response = who.kind === 'invite_not_accepted' ? sendTo(`${page}?${REFUSED}=1`) : enter(who);
+  forgetInvite(response.cookies);
+  return response;
 }

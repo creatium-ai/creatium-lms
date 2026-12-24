@@ -30,6 +30,8 @@ export interface TokenClaims {
   provider?: string;
   /** The realm says that it names such a service whenever there was one, so none means none. */
   serviceReported?: true;
+  /** The id of the session on the sign-in server. */
+  session?: string;
   /** When the person last proved who they are, in seconds. A renewed token keeps it. */
   authTime?: number;
 }
@@ -104,8 +106,13 @@ const serviceReported = (payload: JWTPayload): Pick<TokenClaims, 'serviceReporte
   payload.sign_in_service_reported === true ? { serviceReported: true } : {};
 
 /** When the person last typed a password or code. Left out when the token does not say. */
-const signedInAt = ({ auth_time: authTime }: JWTPayload): Pick<TokenClaims, 'authTime'> =>
-  typeof authTime === 'number' ? { authTime } : {};
+const signedInAt = ({
+  auth_time: authTime,
+  sid: session,
+}: JWTPayload): Pick<TokenClaims, 'authTime' | 'session'> => ({
+  ...(typeof authTime === 'number' ? { authTime } : {}),
+  ...(typeof session === 'string' && session !== '' ? { session } : {}),
+});
 
 function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettings): TokenClaims {
   if (!acceptsGrant(payload, audience, assistant)) {

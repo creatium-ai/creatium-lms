@@ -19,6 +19,14 @@ type Command = { addressFrom?: string } & ({ name: 'list' } | CloseCommand | Ser
 const validAddress = (slug: string) =>
   slug.length >= 3 && slug.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
 
+function parseClose(args: readonly string[], yes: boolean): CloseCommand | undefined {
+  const [name, slug] = args;
+  if (args.length !== 2 || !validAddress(slug)) {
+    return undefined;
+  }
+  return name === 'close' || (name === 'open' && !yes) ? { name, slug, yes } : undefined;
+}
+
 function parseCommand(args: readonly string[]): Command | undefined {
   try {
     const { values, positionals } = parseArgs({
@@ -26,20 +34,12 @@ function parseCommand(args: readonly string[]): Command | undefined {
       allowPositionals: true,
       options: { 'address-from': { type: 'string' }, yes: { type: 'boolean', default: false } },
     });
-    const [name, slug] = positionals;
     const { 'address-from': addressFrom, yes } = values;
-    if (name === 'list' && positionals.length === 1 && !yes) {
-      return { name, addressFrom };
+    if (positionals.join() === 'list' && !yes) {
+      return { name: 'list', addressFrom };
     }
-    if (
-      (name === 'close' || (name === 'open' && !yes)) &&
-      positionals.length === 2 &&
-      validAddress(slug)
-    ) {
-      return { name, slug, yes, addressFrom };
-    }
-    const services = yes ? undefined : parseServices(positionals);
-    return services && { ...services, addressFrom };
+    const command = parseClose(positionals, yes) ?? (yes ? undefined : parseServices(positionals));
+    return command && { ...command, addressFrom };
   } catch {
     return undefined;
   }

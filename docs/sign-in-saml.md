@@ -137,7 +137,7 @@ Use these **manual steps** only if you cannot run the script.
    admin proof.
 3. Under **Identity providers → alias → Advanced settings**, set **Post login flow** to
    **LMS after SSO**. Leave the first-login flow intact and **Trust email** off.
-4. Copy the `saml_idp` and `sign_in_service_reported` mappers from the realm file to the dedicated `lms-web` scope.
+4. Copy the `saml_idp` mapper from the realm file to the dedicated `lms-web` scope.
    For each school that imports groups, add its admin-only profile field as described
    above. Add a multivalued **User Attribute** mapper from `samlGroups.<alias>` to
    `saml_groups.<alias>`. [Keycloak 26.8.4 splits the claim at the dot](https://github.com/keycloak/keycloak/blob/26.8.4/server-spi-private/src/main/java/org/keycloak/utils/JsonUtils.java#L33-L62).

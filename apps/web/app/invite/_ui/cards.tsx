@@ -96,7 +96,14 @@ export function JoinedCard({ signInPath, joinPath, titleRef }: JoinedCardProps):
       from={PRODUCT_NAME}
       title={C.JOINED}
       titleRef={titleRef}
-      actions={<ToSignIn signInPath={signInPath} returnTo={joinPath ?? '/'} label={C.SIGN_IN} />}
+      actions={
+        <ToSignIn
+          signInPath={signInPath}
+          returnTo={joinPath ?? '/'}
+          agrees={joinPath !== undefined}
+          label={C.SIGN_IN}
+        />
+      }
     >
       {C.JOINED_NOTE}
     </InviteCard>
