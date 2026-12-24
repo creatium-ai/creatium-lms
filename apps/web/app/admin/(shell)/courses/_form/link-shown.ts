@@ -53,6 +53,12 @@ export const linkValuesOf = ({ activity, openIn, mayRecord }: LinkShown): LinkVa
   mayRecord: mayRecord ?? false,
 });
 
+/** Nothing tells whether a frame shows anything, so only the learner can say it is done. */
+export const ruleOf = <Rule extends string>(values: {
+  openIn: LinkOpening;
+  completionRule: Rule;
+}): Rule | 'on_confirm' => (values.openIn === 'frame' ? 'on_confirm' : values.completionRule);
+
 /** Whether it was asked to show inside a page that a browser would not show it in. */
 export const isFramedHttp = ({ openIn, url }: LinkValues & { url: string }): boolean =>
   openIn === 'frame' && /^\s*http:/i.test(url);
