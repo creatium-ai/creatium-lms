@@ -113,7 +113,7 @@ const port = Number(process.env.PORT ?? 4000);
 const server = createServer(withContent(app));
 // A 512 MB course package over a slow line takes longer than Node's five minutes.
 server.requestTimeout = 60 * 60 * 1000;
-server.listen(port, () => {
+server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
 // The connections kept open to the mail server are ended with the API.

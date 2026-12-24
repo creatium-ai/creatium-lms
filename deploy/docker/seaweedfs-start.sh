@@ -21,4 +21,12 @@ if [ "${1:-}" = "--print-config" ]; then
   cat "$config"
   exit 0
 fi
-exec /usr/bin/weed server -ip.bind=0.0.0.0 -dir=/data -s3 -s3.port=8333 -s3.config="$config"
+if [ "${1:-}" = "--loopback" ]; then
+  # The one-container launcher picks ports that leave the platform's port free.
+  set -- -ip=127.0.0.1 -ip.bind=127.0.0.1 -volume.port="$VOLUME_PORT" \
+    -master.port="$MASTER_PORT" -filer.port="$FILER_PORT" -s3.port="$S3_PORT" \
+    -s3.port.iceberg=0 -s3.port.lance=0
+else
+  set -- -ip.bind=0.0.0.0 -s3.port=8333
+fi
+exec /usr/bin/weed server "$@" -dir=/data -s3 -s3.config="$config"
