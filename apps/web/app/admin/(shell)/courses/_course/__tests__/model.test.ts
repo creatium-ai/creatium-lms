@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { aReportCourse } from '../../../../../../test/progress';
 import { aCourse, aVideo } from '../../../../../../test/courses';
 import { cardText } from '../../_copy/courses';
 import { canPublish, coursePath, readableDate, stateOf, toCard, toReportCard } from '../model';
@@ -63,6 +64,8 @@ describe('a course card', () => {
       state: 'published',
       changed: '2 Nov 2026',
       thumbnailUrl: null,
+      coverPhoto: null,
+      coverVersion: null,
     });
   });
 
@@ -71,9 +74,12 @@ describe('a course card', () => {
     expect(toCard(aCourse({ thumbnailUrl })).thumbnailUrl).toBe(thumbnailUrl);
   });
 
-  it('has no picture of its own for a progress reader, who is not told of one', () => {
-    const reported = { id: aCourse().id, title: 'T', published: true, learners: 0, completed: 0 };
-    expect(toReportCard(reported).thumbnailUrl).toBeNull();
+  it('has the chosen photo for a progress reader, who is told of no address', () => {
+    const reported = aReportCourse({ coverPhoto: 'team-table' });
+    expect(toReportCard(reported)).toMatchObject({
+      thumbnailUrl: null,
+      coverPhoto: 'team-table',
+    });
   });
 
   it('has no type for a course with no content', () => {

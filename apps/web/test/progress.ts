@@ -44,6 +44,8 @@ export const aReportCourse = (changes: Partial<ReportCourse> = {}): ReportCourse
   id: COURSE_ID,
   title: 'Handling price objections',
   published: true,
+  coverPhoto: null,
+  coverVersion: null,
   learners: 50,
   completed: 42,
   ...changes,

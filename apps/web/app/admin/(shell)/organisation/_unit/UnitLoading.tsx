@@ -11,7 +11,7 @@ export function UnitLoading(): JSX.Element {
     <Card>
       <LoadingBox role="status">
         <Spinner />
-        <VisuallyHidden>Loading the unit</VisuallyHidden>
+        <VisuallyHidden>Loading the team</VisuallyHidden>
       </LoadingBox>
     </Card>
   );

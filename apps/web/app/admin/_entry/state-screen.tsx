@@ -1,19 +1,20 @@
 import 'server-only';
 import type { ReactNode } from 'react';
-import { brandOf, logoOnLight } from '../../(learner)/_home/brand';
+import { logoOnLight } from '../../(learner)/_home/brand';
 import { firstAdminState } from '../../_api/first-admin';
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { createFirstAdminAction } from '../_first-admin/create-action';
 import { FirstAdmin } from '../_first-admin/FirstAdmin';
 import type { AdminState } from '../_guard/decide';
+import { PRODUCT_NAME } from '../_ui/brand';
 import { StateScreen } from '../_ui/StateCard';
 import type { EntryBrand } from './BrandName';
 import { SignIn } from './SignIn';
 import { signInWords } from './sign-in-words';
 
 export function entryBrand(): EntryBrand {
-  return { name: brandOf().logo, picture: logoOnLight() };
+  return { name: process.env.LMS_NAME?.trim() || PRODUCT_NAME, picture: logoOnLight() };
 }
 
 /** On a new install nobody can sign in yet, so its first visitor creates the admin's account. */

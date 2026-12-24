@@ -1,9 +1,9 @@
 'use client';
 
 import type { OrgUnit, OrgUnitMember } from '@open-lms/contracts';
-import { Button, ConfirmDialog } from '@open-lms/maker-ui';
+import { ConfirmDialog, Menu } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
-import { MEMBER_COPY, removeLabel, removeText, removeTitle } from '../_copy/members';
+import { MEMBER_COPY, personMenu, removeText, removeTitle } from '../_copy/members';
 import { personName } from '../_copy/people';
 import { alsoPlacedBy, placedByHand } from './member-rules';
 import type { MemberChanges } from './useMemberChange';
@@ -68,23 +68,26 @@ export function useRemoveMember(changes: MemberChanges, shown: unknown): Removal
   };
 }
 
-interface RemoveButtonProps {
+interface RemoveMenuProps {
   unit: OrgUnit;
   member: OrgUnitMember;
   removal: Removal;
 }
 
 /** Offered only for a place the API would remove: one given by hand, in this unit. */
-export function RemoveButton({ unit, member, removal }: RemoveButtonProps): JSX.Element | null {
+export function RemoveMenu({ unit, member, removal }: RemoveMenuProps): JSX.Element | null {
   return placedByHand(member, unit.id) ? (
-    <Button
-      variant="secondary"
-      size="sm"
-      aria-label={removeLabel(personName(member))}
-      onClick={() => removal.ask(member)}
-    >
-      {MEMBER_COPY.remove}
-    </Button>
+    <Menu
+      label={personMenu(personName(member))}
+      items={[
+        {
+          id: 'remove',
+          label: MEMBER_COPY.remove,
+          danger: true,
+          onSelect: () => removal.ask(member),
+        },
+      ]}
+    />
   ) : null;
 }
 

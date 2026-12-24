@@ -25,6 +25,8 @@ type CourseState = 'not_started' | 'in_progress' | 'completed';
 export interface CourseCard {
   id: string;
   title: string;
+  /** The address of its picture, the one the admin area shows. */
+  cover: string;
   state: CourseState;
   /** How far, 0 to 100, or null before the start. */
   percent: number | null;
@@ -47,6 +49,8 @@ export interface HomeModule {
 export interface HomeCourse {
   id: string;
   title: string;
+  /** The address of its picture, the one the admin area shows. */
+  cover: string;
   state: CourseState;
   percent: number | null;
   action: 'Start' | 'Continue' | 'Open';

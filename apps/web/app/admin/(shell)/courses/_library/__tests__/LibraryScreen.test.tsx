@@ -13,7 +13,12 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../_cover/defaults', () => ({ DEFAULT_PICTURES: ['/one.webp', '/two.webp'] }));
+vi.mock('../../_cover/defaults', () => ({
+  DEFAULT_PICTURES: [
+    { name: 'desk-forest', src: '/one.webp', shows: 'One' },
+    { name: 'team-table', src: '/two.webp', shows: 'Two' },
+  ],
+}));
 
 const HOME = '/admin/courses/library';
 const FIRST = { q: null, type: null, after: null, all: false };

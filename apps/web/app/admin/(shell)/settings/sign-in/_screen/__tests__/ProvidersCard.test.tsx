@@ -1,7 +1,8 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { SignInWays } from '../../../../../../_auth/sign-in-ways';
+import { AddWay } from '../AddWay';
 import { ProvidersCard } from '../ProvidersCard';
 
 afterEach(cleanup);
@@ -13,12 +14,11 @@ describe('the ways to sign in', () => {
   const rows = () => card().queryAllByRole('listitem');
   const show = (ways: SignInWays) => renderInTheme(<ProvidersCard ways={ways} />);
 
-  it('lists the password first, then each provider as its button reads, with its short name', () => {
+  it('lists the password first, then each provider as its button reads, and that each is on', () => {
     show({ kind: 'known', password: true, providers: [GOOGLE] });
     expect(rows()).toHaveLength(2);
     expect(rows()[0]?.textContent).toContain('Email and password');
-    expect(rows()[1]?.textContent).toContain('Sign in with Google');
-    expect(rows()[1]?.textContent).toContain('Short name: google');
+    expect(rows()[1]?.textContent).toBe('Sign in with GoogleOn');
   });
 
   it('leaves the password out when the page does not ask for one', () => {
@@ -27,24 +27,44 @@ describe('the ways to sign in', () => {
     expect(card().queryByText('Email and password')).toBeNull();
   });
 
-  it('says so when everyone goes straight to one provider', () => {
-    show({ kind: 'known', password: false, providers: [{ alias: 'work-sso', label: null }] });
-    expect(rows()[0]?.textContent).toContain('work-sso');
-    expect(card().getByText(/goes straight here/)).toBeTruthy();
-  });
-
   it('shows no list when it could not be read, and does not call sign-in broken', () => {
     show({ kind: 'unknown' });
     expect(rows()).toHaveLength(0);
     expect(card().getByText(/could not be read .* does not mean sign-in is down/)).toBeTruthy();
   });
 
-  it('says where they are changed and links the guide, with nothing to switch or press', () => {
+  it('has nothing to switch or press: the ways are changed in Keycloak', () => {
     show({ kind: 'known', password: true, providers: [GOOGLE] });
-    expect(card().getByText(/identity provider \(Keycloak\), not in the LMS/)).toBeTruthy();
-    expect(card().getByRole('link', { name: /Google, Microsoft Entra or Okta/ })).toBeTruthy();
     for (const role of ['switch', 'checkbox', 'button', 'combobox']) {
       expect(card().queryByRole(role)).toBeNull();
     }
+  });
+});
+
+describe('the row that says how to add a way to sign in', () => {
+  const show = (ways: SignInWays) => {
+    renderInTheme(<AddWay ways={ways} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add Google, Microsoft or Okta' }));
+  };
+  const notes = () => screen.getAllByRole('listitem').map((row) => row.textContent);
+
+  it('says where they are changed and links the guide, also when the list is unknown', () => {
+    show({ kind: 'unknown' });
+    expect(screen.getByText(/identity provider \(Keycloak\), not in the LMS/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Google, Microsoft Entra or Okta/ })).toBeTruthy();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
+  it('gives the short name of each provider, which a group mapping needs', () => {
+    show({ kind: 'known', password: true, providers: [GOOGLE] });
+    expect(notes()).toEqual([
+      expect.stringMatching(/^Email and password/),
+      'Sign in with GoogleShort name: google',
+    ]);
+  });
+
+  it('says so when everyone goes straight to one provider', () => {
+    show({ kind: 'known', password: false, providers: [{ alias: 'work-sso', label: null }] });
+    expect(notes()).toEqual([expect.stringMatching(/^work-sso.*goes straight here/)]);
   });
 });

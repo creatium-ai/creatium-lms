@@ -11,6 +11,8 @@ export type FirstAdminAnswer =
   | { kind: 'refused'; fields: RefusedFields }
   /** Someone has the account by now, or the page closed meanwhile. */
   | { kind: 'too_late' }
+  /** This install wants the code of the link it printed. */
+  | { kind: 'no_code' }
   | { kind: 'wait' }
   /** No clear answer came. The account may or may not be there. */
   | { kind: 'unavailable' };
@@ -101,6 +103,8 @@ function answerOf(json: unknown): FirstAdminAnswer {
     }
     case 'conflict':
       return { kind: 'too_late' };
+    case 'forbidden':
+      return { kind: 'no_code' };
     case 'too_many_requests':
       return { kind: 'wait' };
     default:

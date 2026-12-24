@@ -10,7 +10,7 @@ import { useLive, type Midway, type Refusal } from './use-live';
 /** What a player plays: a whole course, or one item of a course made of several. */
 export type Playable = Pick<MyCourse, 'state' | 'available' | 'completedAt' | 'attempt'> & {
   /** Only a link that is an item says what it is and where it opens. */
-  course: MyCourse['course'] & LinkShown;
+  course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'> & LinkShown;
 };
 
 /** How far, 0 to 1. Something completed at a part of it, such as half a video, is all done. */

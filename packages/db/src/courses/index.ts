@@ -5,6 +5,13 @@ export * from './categories.js';
 export * from './cmi5/index.js';
 export { type ContentResult } from './content-result.js';
 export * from './course-list.js';
+export {
+  findCoursePicture,
+  removeCoursePicture,
+  saveCoursePicture,
+  type CoursePictureRow,
+  type NewCoursePicture,
+} from './cover.js';
 export { type EnrolmentKey, type EnrolmentProgress } from './enrolment-page.js';
 export * from './enrolments.js';
 export * from './enrol-by-hand.js';
@@ -29,4 +36,6 @@ export * from './person-courses.js';
 export * from './progress-counts.js';
 export * from './progress.js';
 export { type KeptResult, listKeptResults } from './scores.js';
+export { addReadyCourses, type ReadyCourse } from './ready-courses.js';
+export { addSampleCourse, sampleCourseId } from './sample.js';
 export * from './scorm/index.js';

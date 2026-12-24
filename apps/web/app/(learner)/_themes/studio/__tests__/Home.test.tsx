@@ -17,10 +17,11 @@ const skills = (count: number): LearnerHome['skills'] =>
     score: 50,
     href: `/skills/s${index + 1}`,
   }));
+const cover = '/a-picture.webp';
 const courses: CourseCard[] = [
-  { id: 'a', title: 'Fire safety', state: 'in_progress', percent: 40, href: '/courses/a' },
-  { id: 'b', title: 'First aid', state: 'not_started', percent: null, href: '/courses/b' },
-  { id: 'c', title: 'Ladders', state: 'completed', percent: 100, href: '/courses/c' },
+  { id: 'a', title: 'Fire safety', cover, state: 'in_progress', percent: 40, href: '/courses/a' },
+  { id: 'b', title: 'First aid', cover, state: 'not_started', percent: null, href: '/courses/b' },
+  { id: 'c', title: 'Ladders', cover, state: 'completed', percent: 100, href: '/courses/c' },
 ];
 const NOTHING: LearnerHome = {
   coach: null,

@@ -162,6 +162,10 @@ To skip the second password prompt, install the sign-in add-on on your external 
 and give it the same `SIGN_IN_ACCOUNTS_CLIENT_SECRET` from a Secret in its namespace.
 The chart does not configure Keycloak or give this secret to the web app.
 
+If anyone can reach the sign-up page, set `config.COMPANY_SIGN_UP_MAX_COMPANIES` and
+`config.COMPANY_SIGN_UP_MAILS_TOTAL`. Neither has a cap by default. Every `COMPANY_SIGN_UP_` limit in
+[docs/deploy.md](../../docs/deploy.md#let-a-company-sign-itself-up) works under `config`, as a quoted number.
+
 SCORM courses are off by default. To turn them on, set `config.SCORM_CONTENT_ORIGIN` and
 `config.LMS_WEB_URL` (Helm fills in the web address for the web app only), and add the content
 host name to `ingress.api.hosts`. See [SCORM courses](../../docs/deploy.md#scorm-and-cmi5-courses).

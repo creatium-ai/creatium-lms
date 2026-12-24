@@ -15,7 +15,9 @@ import type { PackageHost } from '../usePackageItem';
 
 const library = vi.hoisted(() => ({ findItemsAction: vi.fn() }));
 vi.mock('../../_library/pick/actions', () => library);
-vi.mock('../../_cover/defaults', () => ({ DEFAULT_PICTURES: ['/one.webp'] }));
+vi.mock('../../_cover/defaults', () => ({
+  DEFAULT_PICTURES: [{ name: 'desk-forest', src: '/one.webp', shows: 'One' }],
+}));
 
 const packages: PackageHost = {
   note: null,

@@ -4,7 +4,14 @@ import { renderInTheme } from '../../../../../../test/render';
 import { CoursesSection } from '../CoursesSection';
 import type { PersonCourseRow } from '../person-courses';
 
-const HALF: PersonCourseRow = { id: 'c1', title: 'Safety', state: 'in_progress', share: 0.5 };
+const HALF: PersonCourseRow = {
+  coverPhoto: null,
+  coverVersion: null,
+  id: 'c1',
+  title: 'Safety',
+  state: 'in_progress',
+  share: 0.5,
+};
 const card = () => within(screen.getByRole('region', { name: 'Courses' }));
 
 afterEach(cleanup);

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Description, MAX_SEARCH_LENGTH, NO_CONTROL, oneLine, Title } from '../courses/course.js';
+import { CourseCover } from '../courses/cover.js';
 import { pageOf, PageQuery } from '../courses/paging.js';
 
 /** The most courses one path can hold. */
@@ -29,7 +30,12 @@ export const SetPathCoursesBody = z.strictObject({
 });
 export type SetPathCoursesBody = z.infer<typeof SetPathCoursesBody>;
 
-export const PathCourse = z.object({ id: Id, title: z.string(), published: z.boolean() });
+export const PathCourse = z.object({
+  id: Id,
+  title: z.string(),
+  published: z.boolean(),
+  ...CourseCover.shape,
+});
 export type PathCourse = z.infer<typeof PathCourse>;
 
 export const PathSummary = z.object({

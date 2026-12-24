@@ -6,12 +6,13 @@ import {
   MAX_TITLE_LENGTH,
   MAX_URL_LENGTH,
 } from '@open-lms/contracts';
-import { Notice, RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
+import { Notice, RadioGroup, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
 import { FORM_COPY as C } from './form-copy';
 import { pasteEmbed } from './link-shown';
+import { ObjectivesField } from './ObjectivesField';
 import * as S from './styles';
 import { fieldId } from './useCourseForm';
 
@@ -149,7 +150,7 @@ export function ContentFields(props: FieldsProps): JSX.Element {
   );
 }
 
-/** The course's name, what it is about and what it is filed under. */
+/** The course's name, what it is about, what people learn in it and what it is filed under. */
 export function DetailFields(props: FieldsProps): JSX.Element {
   const { values, errors, set, disabled, categories = [] } = props;
   return (
@@ -157,6 +158,7 @@ export function DetailFields(props: FieldsProps): JSX.Element {
       <TextField
         id={fieldId('title')}
         label={C.title}
+        placeholder={C.titleExample}
         required
         maxLength={MAX_TITLE_LENGTH}
         showCounter
@@ -165,17 +167,19 @@ export function DetailFields(props: FieldsProps): JSX.Element {
         disabled={disabled}
         onChange={(event) => set({ title: event.target.value })}
       />
-      <TextArea
+      <S.Lines
         id={fieldId('description')}
         label={C.description}
         hint={C.descriptionHint}
+        placeholder={C.descriptionExample}
         maxLength={MAX_DESCRIPTION_LENGTH}
-        rows={3}
+        rows={2}
         value={values.description}
         error={errors.description}
         disabled={disabled}
         onChange={(event) => set({ description: event.target.value })}
       />
+      <ObjectivesField {...props} />
       <CategoryField
         value={values.category}
         error={errors.category}

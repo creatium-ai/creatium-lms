@@ -55,11 +55,11 @@ const sizeOf = (title: string): 'long' | 'longest' | undefined => {
 
 /** The course's name and what to do next, on its picture, which fades out behind the words. */
 export function CourseHero(props: CourseHeroProps): JSX.Element {
-  const { title, description, thumbnailUrl } = props.course;
+  const { title, description } = props.course;
   const about = description?.trim();
   return (
     <S.Hero>
-      <S.Picture src={useCoursePicture({ title, thumbnailUrl })} alt="" />
+      <S.Picture src={useCoursePicture(props.course)} alt="" />
       <S.Words>
         <S.Name data-size={sizeOf(title)}>{title}</S.Name>
         {about ? <S.About>{about}</S.About> : null}

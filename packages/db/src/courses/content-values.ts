@@ -1,6 +1,7 @@
+import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { holdLiveLtiTool } from '../lti/tools.js';
-import { type courseItems, type courses } from '../schema.js';
+import { courses, type courseItems } from '../schema.js';
 
 export type CourseRow = typeof courses.$inferSelect;
 export type CourseKindName = NonNullable<CourseRow['kind']>;
@@ -71,6 +72,12 @@ export const contentColumns = (content: CourseContentValues) =>
   content.contentUrl === undefined
     ? ruleColumns(content)
     : placedColumns({ ...content, contentUrl: content.contentUrl });
+
+// It reads as the course's one item, so a save of its modules from before this change is refused.
+export const newContent = (content: CourseContentValues) => ({
+  ...contentColumns(content),
+  modulesRevision: sql`${courses.modulesRevision} + 1`,
+});
 
 /**
  * An LTI course names a tool that is registered and not removed, held so that a removal waits;

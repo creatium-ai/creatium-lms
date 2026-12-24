@@ -1,5 +1,6 @@
 import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
+import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
 
 export type CourseState = MyCourse['state'];
@@ -8,6 +9,8 @@ export interface CourseRow {
   key: string;
   courseId: string;
   title: string;
+  /** The address of its picture, the one the admin area shows. */
+  cover: string;
   /** Null once the course is taken offline: it is listed because it was completed. */
   href: string | null;
   /** What it is, or how many lessons it has. Null for a course completed before it had content. */
@@ -94,6 +97,7 @@ export function toCourseRow(item: MyCourse): CourseRow {
     key: item.enrolmentId,
     courseId: item.course.id,
     title: item.course.title,
+    cover: coverOf(item.course),
     href: item.available ? coursePath(item.course.id) : null,
     kind: kindOf(item),
     duration: durationText(item.course.durationSeconds),

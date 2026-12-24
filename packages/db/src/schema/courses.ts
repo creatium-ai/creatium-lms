@@ -45,6 +45,8 @@ export const courses = pgTable(
       .references(() => organisations.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     description: text('description'),
+    /** What people learn in it: up to eight short lines, in the author's order. */
+    objectives: text('objectives').array().notNull().default([]),
     /** What it is filed under, as the author typed it. Letter case does not tell two apart. */
     category: text('category'),
     published: boolean('published').notNull().default(false),
@@ -62,6 +64,10 @@ export const courses = pgTable(
     videoId: uuid('video_id'),
     /** A picture on another site, shown next to the name. The LMS never requests it itself. */
     thumbnailUrl: text('thumbnail_url'),
+    /** The photo of ours that was chosen, by its name. */
+    coverPhoto: text('cover_photo'),
+    /** The version of its row in `course_pictures`, so a list needs no second look. */
+    coverVersion: uuid('cover_version'),
     /**
      * True while the course is made of modules: its content is then in `course_modules` and
      * `course_items`, and `kind` and what follows it above stay empty.
@@ -80,6 +86,12 @@ export const courses = pgTable(
     index('courses_org_title').on(t.organisationId, sql`lower(${t.title})`, t.id),
     check('courses_title_length', sql`char_length(${t.title}) between 1 and 200`),
     index('courses_org_category').on(t.organisationId, sql`lower(${t.category})`),
+    check('courses_objectives_count', sql`cardinality(${t.objectives}) <= 8`),
+    check('courses_cover_photo_name', sql`${t.coverPhoto} ~ '^[a-z]+(-[a-z]+)*$'`),
+    check(
+      'courses_one_picture',
+      sql`num_nonnulls(${t.thumbnailUrl}, ${t.coverPhoto}, ${t.coverVersion}) <= 1`,
+    ),
     check('courses_category_length', sql`char_length(${t.category}) between 1 and 60`),
     // No cascade: a file a course plays cannot be deleted from under it.
     foreignKey({

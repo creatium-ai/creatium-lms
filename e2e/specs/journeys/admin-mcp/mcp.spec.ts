@@ -26,20 +26,29 @@ test('an IT admin controls MCP access without losing provider choices', async ({
     for (const width of [320, 768, 1366, 1920, 2560]) {
       await page.setViewportSize({ width, height: viewport.height });
       await expectNoHorizontalOverflow(page);
-      await expect(control('Organisation access')).toBeVisible();
+      await expect(control('Assistants')).toBeVisible();
     }
     await page.setViewportSize(viewport);
   }
   await expectNoHorizontalOverflow(page);
   await expectNoA11yViolations(page);
+  const link = page.getByRole('button', { name: 'Connection link' });
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeHidden();
+  await link.press('Enter');
+  await expect(link).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectNoA11yViolations(page);
   await change('Claude');
   await expect(control('Claude')).toBeChecked();
-  await change('Organisation access');
+  await change('Assistants');
   await expect(control('Claude')).toBeDisabled();
-  await expect(control('Claude')).toHaveAccessibleDescription('Turn on Organisation access first.');
+  await expect(control('Claude')).toHaveAccessibleDescription(
+    'Turn this on to use ChatGPT or Claude.',
+  );
   await page.reload();
   await expect(control('ChatGPT')).toBeDisabled();
-  await change('Organisation access');
+  await change('Assistants');
   await expect(control('Claude')).toBeChecked();
   await expect(control('ChatGPT')).toBeChecked();
 });

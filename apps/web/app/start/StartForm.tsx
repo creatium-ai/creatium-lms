@@ -1,187 +1,124 @@
 'use client';
 
-import { CompanySignUpBody, CompanySlug, INVITE_LIMITS } from '@open-lms/contracts';
-import { Button, TextField } from '@open-lms/maker-ui';
-import { useEffect, useRef } from 'react';
+import { InvitePasswordBody } from '@open-lms/contracts';
+import { Notice } from '@open-lms/maker-ui';
+import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
 import type { EntryBrand } from '../admin/_entry/BrandName';
 import { EntryPage } from '../admin/_entry/EntryPage';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
-import { PASSWORD_HINT } from '../invite/_ui/copy';
-import { Problem as Notice, Wrap } from '../invite/_ui/styles';
-import { ERROR, type Problem } from './problems';
+import { CODE, PASSWORD, START } from './copy';
+import { ERROR } from './problems';
+import { Email } from './start-styles';
+import { Code, Details, Password } from './steps';
+import { useBack } from './useBack';
 import { useSignUp, type SignUpForm } from './useSignUp';
 
-interface Props {
+export interface StartFormProps {
   brand: EntryBrand;
   origin: string;
   signInPath: string;
+  /** Nobody could sign in with an emailed code here, so the password cannot be skipped. */
+  passwordRequired: boolean;
 }
 
-const error = (issue: Problem | undefined, field: Problem) =>
-  issue === field ? <span role="alert">{ERROR[field]}</span> : undefined;
+/** Each new screen is read from its heading; a problem takes the person to its field. */
+function useFocus(form: SignUpForm, screen: string) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const card = useRef<HTMLFormElement>(null);
+  const shown = useRef(screen);
+  const { problem, busy } = form;
+  useEffect(() => {
+    if (shown.current !== screen) {
+      heading.current?.focus();
+    }
+    shown.current = screen;
+    if (problem && !busy) {
+      card.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [screen, problem, busy]);
+  return { heading, card };
+}
 
-function Address({ form, origin }: { form: SignUpForm; origin: string }) {
-  const input = useRef<HTMLInputElement>(null);
-  const { slug, edit, alternative } = form.address;
-  const taken = error(form.problem, 'taken');
-  function choose(value: string) {
-    edit(value);
-    input.current?.focus();
+function wordsOf(form: SignUpForm, required: boolean): { title: string; lead: ReactNode } {
+  if (form.created) {
+    return { title: PASSWORD.done, lead: '' };
   }
-  return (
-    <>
-      <TextField
-        ref={input}
-        label="Company address"
-        required
-        size="lg"
-        readOnly={!!form.busy}
-        value={slug}
-        maxLength={CompanySlug.maxLength ?? undefined}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        onChange={(event) => edit(event.target.value)}
-        hint={
-          <>
-            <Wrap>{`${origin}/${slug}`}</Wrap>
-            <Wrap role="status">
-              {alternative && !taken ? ` This address is taken. Try ${alternative}.` : ''}
-            </Wrap>
-          </>
-        }
-        error={error(form.problem, 'slug') ?? taken}
-      />
-      {alternative && (
-        <Button variant="secondary" disabled={!!form.busy} onClick={() => choose(alternative)}>
-          Use {alternative}
-        </Button>
-      )}
-    </>
-  );
+  if (form.step === 'code') {
+    const email = form.email.trim();
+    const lead = (
+      <>
+        {CODE.sent}{' '}
+        <Email
+          type="button"
+          aria-label={CODE.otherEmail(email)}
+          disabled={form.busy !== undefined}
+          onClick={form.changeEmail}
+        >
+          {email}
+        </Email>
+      </>
+    );
+    return { title: CODE.title, lead };
+  }
+  return form.step === 'password'
+    ? { title: PASSWORD.title, lead: required ? '' : PASSWORD.optional }
+    : START;
 }
 
-function Password({ form }: { form: SignUpForm }) {
-  return (
-    <TextField
-      label="Password"
-      type="password"
-      size="lg"
-      autoComplete="new-password"
-      required
-      minLength={INVITE_LIMITS.passwordMin}
-      maxLength={INVITE_LIMITS.passwordMax}
-      hint={PASSWORD_HINT}
-      autoFocus={form.retryPassword}
-      value={form.password}
-      readOnly={!!form.busy}
-      error={error(form.problem, 'password')}
-      onChange={(event) => form.update({ password: event.target.value })}
-    />
-  );
+function submit(form: SignUpForm): void {
+  if (form.step === 'details') {
+    void form.run('send');
+  } else if (form.step === 'code') {
+    void form.run('check');
+  } else if (InvitePasswordBody.shape.password.safeParse(form.password).success) {
+    void form.run('confirm');
+  } else {
+    form.update({ problem: 'short' });
+  }
 }
 
-function Details({ form, origin }: { form: SignUpForm; origin: string }) {
-  return (
-    <>
-      <TextField
-        label="Company name"
-        size="lg"
-        required
-        autoComplete="organization"
-        readOnly={!!form.busy}
-        maxLength={CompanySignUpBody.shape.name.maxLength ?? undefined}
-        value={form.name}
-        onChange={(event) => form.update({ name: event.target.value })}
-        error={error(form.problem, 'name')}
-      />
-      <Address form={form} origin={origin} />
-      <TextField
-        label="Work email"
-        size="lg"
-        type="email"
-        autoComplete="email"
-        required
-        readOnly={!!form.busy}
-        autoFocus={form.editingEmail}
-        value={form.email}
-        onChange={(event) => form.update({ email: event.target.value })}
-        error={error(form.problem, 'email')}
-      />
-      <Password form={form} />
-    </>
-  );
+interface FormProps extends Pick<StartFormProps, 'origin' | 'passwordRequired'> {
+  form: SignUpForm;
+  card: RefObject<HTMLFormElement | null>;
 }
 
-function Verification({ form }: { form: SignUpForm }) {
-  const code = useRef<HTMLInputElement>(null);
-  useEffect(() => code.current?.focus(), [form.id]);
+function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.Element {
+  const { step, problem } = form;
+  const general = problem === 'wait' || problem === 'full' || problem === 'unavailable';
   return (
-    <>
-      <p>
-        Check <Wrap>{form.email}</Wrap> for a code or instructions to sign in.
-      </p>
-      <TextField
-        ref={code}
-        label="6-digit code"
-        size="lg"
-        required
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9]{6}"
-        maxLength={6}
-        value={form.code}
-        readOnly={!!form.busy}
-        onChange={(event) => form.update({ code: event.target.value })}
-        error={error(form.problem, 'code')}
-      />
-      {form.retryPassword && <Password form={form} />}
-    </>
-  );
-}
-
-function Actions({ form }: { form: SignUpForm }) {
-  const { problem, id, busy } = form;
-  const submitting = busy === (id ? 'confirm' : 'send');
-  return (
-    <>
-      {problem && ['wait', 'full', 'unavailable'].includes(problem) && (
-        <Notice tone="warning">
-          <span role="alert">{ERROR[problem]}</span>
-        </Notice>
-      )}
-      <Button type="submit" size="lg" disabled={!!busy} loading={submitting}>
-        {id ? 'Create company' : 'Send code'}
-      </Button>
-      {id && (
-        <>
-          <Button
-            variant="secondary"
-            disabled={!!busy}
-            loading={busy === 'send'}
-            onClick={() => void form.run('send')}
-          >
-            Send a new code
-          </Button>
-          <Button variant="tertiary" disabled={!!busy} onClick={form.changeEmail}>
-            Change email
-          </Button>
-        </>
-      )}
-    </>
-  );
-}
-
-export function StartForm({ brand, origin, signInPath }: Props) {
-  const form = useSignUp();
-  return (
-    <EntryPage
-      brand={brand}
-      label="Start free"
-      title="Start free"
-      lead="Create your company’s learning space."
+    // No named fields. Even before hydration a native form submission cannot send the password.
+    <form
+      ref={card}
+      method="post"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit(form);
+      }}
     >
+      {step === 'details' ? <Details form={form} origin={origin} /> : null}
+      {step === 'code' ? <Code form={form} /> : null}
+      {step === 'password' ? <Password form={form} required={passwordRequired} /> : null}
+      {general ? (
+        <Notice tone="warning" role="alert">
+          {ERROR[problem]}
+        </Notice>
+      ) : null}
+    </form>
+  );
+}
+
+/** Three short screens: the company, the code from the email, and a password if wanted. */
+export function StartForm(props: StartFormProps): JSX.Element {
+  const { brand, signInPath, passwordRequired } = props;
+  const form = useSignUp();
+  const { heading, card } = useFocus(form, form.created ? 'created' : form.step);
+  const later = form.step === 'details' ? 'first' : 'later';
+  useBack(form.created ? 'done' : later, form.busy !== undefined, form.changeEmail);
+  const { title, lead } = wordsOf(form, passwordRequired);
+  return (
+    <EntryPage brand={brand} label={title} title={title} lead={lead} heading={heading}>
       {form.created ? (
         <ToSignIn
           auto
@@ -189,20 +126,10 @@ export function StartForm({ brand, origin, signInPath }: Props) {
           email={form.email.trim()}
           signInPass={form.created.signInPass}
           returnTo={ADMIN_HOME}
-          label="Continue to sign in"
+          label={PASSWORD.open}
         />
       ) : (
-        // No named fields. Even before hydration a native form submission cannot send the password.
-        <form
-          method="post"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.run(form.id ? 'confirm' : 'send');
-          }}
-        >
-          {form.id ? <Verification form={form} /> : <Details form={form} origin={origin} />}
-          <Actions form={form} />
-        </form>
+        <CurrentForm {...{ form, card, passwordRequired }} origin={props.origin} />
       )}
     </EntryPage>
   );

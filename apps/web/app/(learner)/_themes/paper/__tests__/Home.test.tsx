@@ -13,6 +13,7 @@ vi.mock(
 const card = (id: string, title: string, over: Partial<CourseCard> = {}): CourseCard => ({
   id,
   title,
+  cover: `/${id}.webp`,
   state: 'not_started',
   percent: null,
   href: `/learner?course=${id}`,
@@ -194,4 +195,10 @@ describe('the skills', () => {
     show();
     expect(screen.queryByText('Your skills')).toBeNull();
   });
+});
+
+it('shows the picture of the course it is open on', () => {
+  show();
+  const region = screen.getByRole('region', { name: 'Active course' });
+  expect(region.querySelector('[data-cover]')?.getAttribute('src')).toBe('/a.webp');
 });

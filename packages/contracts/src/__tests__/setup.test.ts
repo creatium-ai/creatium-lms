@@ -44,7 +44,8 @@ describe('completing setup', () => {
 
   it.each([
     { choices, version: 0 },
-    { name: body.name, version: 0 },
+    { name: body.name, version: 0, finish: true },
+    { ...body, finish: false },
     { name: body.name, choices },
     { ...body, choices: null },
     { ...body, version: -1 },
@@ -56,11 +57,31 @@ describe('completing setup', () => {
   });
 });
 
+describe('a request without the old answers', () => {
+  it.each([
+    { name: 'Learning', version: 0 },
+    { name: 'Learning', version: 0, finish: false },
+  ])('accepts %j', (input) => {
+    expect(CompleteSetup.parse(input)).toEqual(input);
+  });
+});
+
 describe('reading setup', () => {
-  const completed = { ...body, version: 1, completedAt: '2026-12-22T10:00:00.000Z' };
+  const completed = {
+    ...body,
+    version: 1,
+    completedAt: '2026-12-22T10:00:00.000Z',
+    slug: 'school',
+  };
 
   it('keeps an existing organisation name before anyone answers', () => {
-    const initial = { name: 'a'.repeat(100), choices: null, version: 0, completedAt: null };
+    const initial = {
+      name: 'a'.repeat(100),
+      choices: null,
+      version: 0,
+      completedAt: null,
+      slug: null,
+    };
     expect(Setup.parse(initial)).toEqual(initial);
   });
 
@@ -68,7 +89,7 @@ describe('reading setup', () => {
     expect(Setup.parse({ ...completed, organisationId: 'internal' })).toEqual(completed);
   });
 
-  it.each(['name', 'choices', 'completedAt', 'version'])('requires %s in the answer', (field) => {
+  it.each(['name', 'choices', 'completedAt', 'version', 'slug'])('requires %s', (field) => {
     expect(Setup.safeParse({ ...completed, [field]: undefined }).success).toBe(false);
   });
 

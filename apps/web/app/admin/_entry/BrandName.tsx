@@ -1,5 +1,6 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { JSX } from 'react';
+import { BookMark } from '../../_brand/BookMark';
 
 /** The install's own name, and its logo for a light page when it has one. */
 export interface EntryBrand {
@@ -13,5 +14,18 @@ export interface EntryBrand {
   photo?: string | null;
 }
 
-export const BrandName = ({ name, picture }: EntryBrand): JSX.Element =>
-  picture === null ? <>{name}</> : <img src={picture} alt={name} />;
+export interface BrandNameProps extends EntryBrand {
+  /** How large the book is that stands in for a logo. */
+  markSize: number;
+}
+
+/** The logo, or the book and the name. The place it goes in puts the space between the two. */
+export const BrandName = ({ name, picture, markSize }: BrandNameProps): JSX.Element =>
+  picture === null ? (
+    <>
+      <BookMark size={markSize} />
+      <span>{name}</span>
+    </>
+  ) : (
+    <img src={picture} alt={name} />
+  );

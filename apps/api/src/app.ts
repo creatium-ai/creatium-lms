@@ -8,14 +8,12 @@ import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
 import { assignRequestId, logTo, requestFields, silentLog } from './http/request-context.js';
 import { createApi, type Api, type Authenticate } from './http/route.js';
-import { ltiContext, type LtiContext, type LtiOptions } from './lti/context.js';
+import { ltiContext, ltiFromEnv, type LtiContext, type LtiOptions } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
-import { ltiSettings } from './lti/settings.js';
 import type { AssistantAccess } from './mcp/access.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
-import { contextInstallMode } from './modules/context/install-mode.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
 import { inviteSetup, type InviteSetup } from './invites/setup.js';
@@ -52,6 +50,7 @@ import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerPlaybackRoutes } from './routes/playback.js';
 import { registerStatusRoutes } from './routes/status.js';
 import { registerVideoUploadRoutes } from './routes/video-uploads.js';
+import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
 import { type MediaStore } from './storage/media-store.js';
@@ -93,6 +92,8 @@ export interface AppOptions {
   scorm?: ScormContent;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
+  /** The operator's own courses behind "Try a sample course". Unset: the built-in sample. */
+  sampleCourses?: SampleCourses;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
 }
@@ -123,7 +124,7 @@ function registerDataRoutes(
   lti: () => LtiContext,
   options: AppOptions,
 ): void {
-  const { scorm } = options;
+  const { scorm, sampleCourses } = options;
   const invites = inviteSetup(options.invites);
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
@@ -144,16 +145,11 @@ function registerDataRoutes(
   registerOrgTreeRoutes(api, db);
   registerOverviewRoutes(api, db);
   registerAuditEventRoutes(api, db);
-  registerContentRoutes(api, db, lti, scorm);
+  registerContentRoutes(api, db, lti, { scorm, sampleCourses, webOrigin: invites.webOrigin });
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
 }
-
-const ltiFromEnv = (): LtiOptions => ({
-  settings: ltiSettings(process.env),
-  installMode: contextInstallMode(process.env),
-});
 
 /** The launch routes exist only on an install that holds a launch key. */
 function registerLaunchRoutes(api: Api, options: AppOptions): void {

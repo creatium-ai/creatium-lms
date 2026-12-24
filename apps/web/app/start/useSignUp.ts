@@ -1,10 +1,12 @@
-import type { ConfirmCompanySignUpResponse } from '@open-lms/contracts';
+import { CheckCompanySignUpBody, type ConfirmCompanySignUpResponse } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
-import { confirmCompany, sendCode } from './actions';
+import { checkCode, confirmCompany, sendCode } from './actions';
 import { problemOf, type Problem } from './problems';
 import { useAddress } from './useAddress';
 
-type Job = 'send' | 'confirm';
+/** `send` mails a code, `check` trades it for a proof, `confirm` makes the company. */
+type Job = 'send' | 'check' | 'confirm';
+export type SignUpStep = 'details' | 'code' | 'password';
 
 interface Fields {
   name: string;
@@ -12,77 +14,105 @@ interface Fields {
   password: string;
   code: string;
   id?: string;
-  retryPassword?: boolean;
-  editingEmail?: boolean;
+  /** Takes the place of a right code. Kept here only: never in an address, a log or storage. */
+  proof?: string;
+  /** Another code was sent. */
+  again?: boolean;
   created?: ConfirmCompanySignUpResponse;
   problem?: Problem;
   busy?: Job;
 }
+type Changes = Partial<Fields>;
 
-const DETAILS = { id: undefined, code: '', retryPassword: false, editingEmail: false };
+const EMPTY: Fields = { name: '', email: '', password: '', code: '' };
+const DETAILS = { id: undefined, proof: undefined, code: '', again: false } as const;
+const CODE_LENGTH = 6;
 
-function refused(problem: Problem): Partial<Fields> {
-  if (problem === 'taken') {
+/** Back to the screen where the problem can be put right. */
+function refused(problem: Problem, job: Job): Changes {
+  if (problem === 'taken' || problem === 'name' || problem === 'slug' || problem === 'email') {
     return { ...DETAILS, problem };
   }
-  if (problem === 'password') {
-    return { problem, retryPassword: true, password: '' };
-  }
-  return { problem };
+  // A proof that is too old cannot be used again, and neither can the code it came from.
+  return problem === 'code' && job === 'confirm'
+    ? { proof: undefined, code: '', problem: 'old' }
+    : { problem };
 }
 
-async function submit(job: Job, fields: Fields, slug: string): Promise<Partial<Fields>> {
+async function submit(job: Job, fields: Fields, slug: string): Promise<Changes> {
+  const { name, email, id, code, proof, password } = fields;
   if (job === 'send') {
-    const { name, email } = fields;
     const result = await sendCode({ name, email, slug });
-    return result.ok ? { id: result.data.id, code: '' } : refused(problemOf(result.failure));
+    return result.ok
+      ? { id: result.data.id, code: '', again: id !== undefined }
+      : refused(problemOf(result.failure), job);
   }
-  const { id, code, password } = fields;
-  const result = await confirmCompany({ id, code, password });
+  if (job === 'check') {
+    const result = await checkCode({ id, code });
+    return result.ok
+      ? { proof: result.data.proof, code: '' }
+      : refused(problemOf(result.failure), job);
+  }
+  // Left out when it is skipped: an empty one would be refused.
+  const result = await confirmCompany({ id, proof, ...(password ? { password } : {}) });
   return result.ok
-    ? { created: result.data, password: '', code: '' }
-    : refused(problemOf(result.failure));
+    ? { created: result.data, password: '', proof: undefined }
+    : refused(problemOf(result.failure), job);
 }
 
-/** Only this component keeps the password between the two steps. */
+const stepOf = ({ id, proof }: Fields): SignUpStep => {
+  if (id === undefined) {
+    return 'details';
+  }
+  return proof === undefined ? 'code' : 'password';
+};
+
+const digitsOf = (text: string): string => text.replace(/\D/g, '').slice(0, CODE_LENGTH);
+const isWhole = (code: string): boolean =>
+  CheckCompanySignUpBody.shape.code.safeParse(code).success;
+
+/** Only this component keeps what is typed between the steps. */
 export function useSignUp() {
   const sending = useRef(false);
-  const [fields, setFields] = useState<Fields>({ name: '', email: '', password: '', code: '' });
+  const [fields, setFields] = useState<Fields>(EMPTY);
   const address = useAddress(fields.name, !fields.id && !fields.busy);
-  function update(changes: Partial<Fields>) {
+  const update = (changes: Changes) =>
     setFields((before) => ({ ...before, problem: undefined, ...changes }));
-  }
-  function edit(slug: string) {
-    address.edit(slug);
-    update({});
-  }
 
-  async function run(job: Job) {
+  /** `typed` is what only just changed, which the fields hold one render later. */
+  const run = async (job: Job, typed: Changes = {}): Promise<void> => {
     if (sending.current) {
       return;
     }
     sending.current = true;
-    update({ busy: job });
-    try {
-      const changes = await submit(job, fields, address.slug);
-      if (changes.id || changes.problem === 'taken') {
-        // A resend must ask for exactly the same address, even if a lookup was still in flight.
-        address.edit(address.slug);
-      }
-      update({ ...changes, busy: undefined });
-    } catch {
-      update({ problem: 'unavailable', busy: undefined });
-    } finally {
-      sending.current = false;
+    update({ ...typed, busy: job });
+    const changes = await submit(job, { ...fields, ...typed }, address.slug).catch((): Changes => ({
+      problem: 'unavailable',
+    }));
+    if (changes.id || changes.problem === 'taken') {
+      // A resend must ask for exactly the same address, even if a lookup was still in flight.
+      address.edit(address.slug);
     }
-  }
-
+    sending.current = false;
+    update({ ...changes, busy: undefined });
+  };
+  /** Six digits send themselves, typed, pasted or filled in by the phone. */
+  const typeCode = (text: string): void => {
+    const code = digitsOf(text);
+    void (code !== fields.code && isWhole(code) ? run('check', { code }) : update({ code }));
+  };
+  const edit = (slug: string) => {
+    address.edit(slug);
+    update({});
+  };
   return {
     ...fields,
+    step: stepOf(fields),
     address: { ...address, edit },
     update,
     run,
-    changeEmail: () => update({ ...DETAILS, editingEmail: true }),
+    typeCode,
+    changeEmail: () => update(DETAILS),
   };
 }
 

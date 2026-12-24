@@ -5,6 +5,7 @@ import {
   companyEmailKnown,
   confirmCompanySignUp,
   findPersonBySubject,
+  firstAdminStanding,
   linkPersonToSubject,
   nextCompanySlug,
   saveCompanySignUp,
@@ -71,15 +72,9 @@ it('creates one admin and a finished setup, leaving the first bootstrap admin al
   expect(await t.db.select().from(companySignUps)).toMatchObject([
     { id: signUp.id, organisationId: company.id, personId: person.id },
   ]);
-  expect(await t.db.select().from(organisationSetups)).toMatchObject([
-    {
-      organisationId: company.id,
-      signIn: null,
-      people: null,
-      content: null,
-      completedAt: expect.any(Date),
-    },
-  ]);
+  // Setup is still to do, so the first visit opens it. The install is in use all the same.
+  expect(await t.db.select().from(organisationSetups)).toHaveLength(0);
+  expect(await firstAdminStanding(t.db)).toEqual({ kind: 'taken' });
   expect(await t.db.select().from(roleAssignments)).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ organisationId, userId, role: 'it_admin', source: 'bootstrap' }),
@@ -220,7 +215,7 @@ it('rolls back the whole company if another person claims the email while it is 
       select id, 'first@example.test' from organisations where id <> new.organisation_id;
       return new;
     end $$;`);
-  await t.db.execute(sql`create trigger joined_directory after insert on organisation_setups
+  await t.db.execute(sql`create trigger joined_directory after insert on role_assignments
     for each row execute function new_directory_member();
   `);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');

@@ -207,8 +207,8 @@ describe('a person’s own password', () => {
     world = appWith(false);
     const me = await someone();
     expect(await read(me.token)).toMatchObject({
-      password: { set: false, canChange: false },
-      twoStep: { on: false, canTurnOn: false, canTurnOff: false },
+      password: { set: null, canChange: false },
+      twoStep: { on: null, canTurnOn: false, canTurnOff: false },
     });
     expect((await save(me.token)).status).toBe(409);
   });

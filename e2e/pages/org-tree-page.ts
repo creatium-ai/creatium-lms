@@ -21,7 +21,7 @@ export class OrgTreePage {
   // The tree
 
   get tree(): Locator {
-    return this.main.getByRole('tree', { name: 'Organization tree' });
+    return this.main.getByRole('tree', { name: 'All teams' });
   }
 
   get rows(): Locator {
@@ -44,11 +44,11 @@ export class OrgTreePage {
   }
 
   get search(): Locator {
-    return this.main.getByRole('searchbox', { name: 'Search divisions and teams' });
+    return this.main.getByRole('searchbox', { name: 'Search teams' });
   }
 
   get results(): Locator {
-    return this.main.getByRole('list', { name: 'Divisions and teams found' });
+    return this.main.getByRole('list', { name: 'Teams found' });
   }
 
   result(name: string): Locator {
@@ -62,33 +62,47 @@ export class OrgTreePage {
   }
 
   get people(): Locator {
-    return this.main.getByRole('list', { name: 'People in this unit' }).getByRole('listitem');
+    return this.main.getByRole('list', { name: 'People in this team' }).getByRole('listitem');
   }
 
   get peopleList(): Locator {
-    return this.main.getByRole('list', { name: 'People in this unit' });
+    return this.main.getByRole('list', { name: 'People in this team' });
   }
 
   get peopleSearch(): Locator {
-    return this.main.getByRole('searchbox', { name: 'Search people in this unit' });
+    return this.main.getByRole('searchbox', { name: 'Search people in this team' });
   }
 
   get addPeople(): Locator {
-    return this.main.getByRole('button', { name: /^Add people/ });
+    return this.button('Add people');
   }
 
-  /** Finds a person by part of their name and chooses them: the question to add them follows. */
+  /** Opens the dialog that adds people, finds one by part of their name and chooses them. */
   async pickPerson(text: string, name: string): Promise<void> {
     await this.addPeople.click();
+    await this.dialog()
+      .getByRole('button', { name: /^Person/ })
+      .click();
     await this.page.getByRole('combobox', { name: 'Find a person' }).fill(text);
     await this.page.getByRole('option', { name: new RegExp(name) }).click();
   }
 
-  /** Every way to remove someone from the unit, or the one for the person named. */
-  removeFromUnit(name?: string): Locator {
+  /** The menu at the end of every row that has one, or of the row of the person named. */
+  personMenu(name?: string): Locator {
     return this.main.getByRole('button', {
-      name: name === undefined ? /^Remove from unit/ : `Remove from unit: ${name}`,
+      name: name === undefined ? /^Options for / : `Options for ${name}`,
     });
+  }
+
+  /** Opens a person's menu and asks to remove them; the question follows. */
+  async askRemove(name: string): Promise<void> {
+    await this.personMenu(name).click();
+    await this.entry('Remove from team').click();
+  }
+
+  /** The line that says who manages the team. Its arrow opens each of them. */
+  get managersLine(): Locator {
+    return this.main.getByRole('button', { name: /^Managers/ });
   }
 
   get toRoles(): Locator {
@@ -96,11 +110,27 @@ export class OrgTreePage {
   }
 
   get managers(): Locator {
-    return this.main.getByRole('list', { name: 'Managers of this unit' }).getByRole('listitem');
+    return this.main.getByRole('list', { name: 'Managers of this team' }).getByRole('listitem');
   }
 
   button(name: string): Locator {
     return this.main.getByRole('button', { name, exact: true });
+  }
+
+  /** The menu of what is seldom done with the team: Add a team inside, Rename, Move and Delete. */
+  get more(): Locator {
+    return this.main.getByRole('button', { name: /^More for / });
+  }
+
+  /** One change of that menu, while it is open. */
+  entry(name: string): Locator {
+    return this.page.getByRole('menuitem', { name, exact: true });
+  }
+
+  /** Opens the menu and chooses a change from it. */
+  async choose(name: string): Promise<void> {
+    await this.more.click();
+    await this.entry(name).click();
   }
 
   get back(): Locator {

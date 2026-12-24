@@ -35,27 +35,15 @@ describe('the Settings address, typed directly', () => {
   it.each<[string, Role[]]>([
     ['an IT admin', ['it_admin']],
     ['an admin', ['admin']],
+    ['a manager', ['manager']],
+    ['a creator', ['author']],
   ])('takes %s where the Settings item of the rail goes', async (_who, roles) => {
     answer(signedInAs(...roles));
 
     await expect(SettingsPage()).rejects.toThrow(/^NEXT_REDIRECT/);
 
     expect(navigation.redirect).toHaveBeenCalledWith(railSettingsPath(...roles));
-    expect(navigation.redirect).toHaveBeenCalledWith('/admin/settings/connectors');
-  });
-
-  it.each<[string, Role[]]>([
-    ['a manager', ['manager']],
-    ['a creator', ['author']],
-  ])('tells %s that Settings is not part of their account', async (_who, roles) => {
-    answer(signedInAs(...roles));
-
-    renderInTheme(await SettingsPage());
-
-    expect(headings()).toEqual(['You do not have access to this page']);
-    expect(screen.getByText('Settings is not part of your account')).toBeTruthy();
-    expect(navigation.redirect).not.toHaveBeenCalled();
-    expect(await generateMetadata()).toEqual({ title: `No access · ${ADMIN_TITLE}` });
+    expect(navigation.redirect).toHaveBeenCalledWith('/admin/settings/account');
   });
 
   it('shows a learner the no-access state, and leads nowhere', async () => {
@@ -65,6 +53,9 @@ describe('the Settings address, typed directly', () => {
 
     expect(headings()).toEqual(['You do not have admin access']);
     expect(navigation.redirect).not.toHaveBeenCalled();
+    expect(await generateMetadata()).toEqual({
+      title: `You do not have admin access · ${ADMIN_TITLE}`,
+    });
   });
 
   it('draws nothing of Settings for a signed-out person', async () => {
