@@ -45,7 +45,7 @@ describe('the row for roles from groups', () => {
     const two = [row(), row({ id: '6a1f0c52-8f0e-4d5e-9a57-2f1f8f0c0a02', role: 'author' })];
     show(listOf(...two, row({ id: '6a1f0c52-8f0e-4d5e-9a57-2f1f8f0c0a03', groupPath: '/IT' })));
     unfold();
-    const toggle = screen.getByRole('button', { name: 'Roles from groups , 2 groups' });
+    const toggle = screen.getByRole('button', { name: 'Roles from groups 2 groups' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('list')).toBeNull();
   });
@@ -101,7 +101,7 @@ describe('the row for roles from groups', () => {
     show({ kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } });
     expect(
       screen
-        .getByRole('button', { name: 'Roles from groups , Not loaded' })
+        .getByRole('button', { name: 'Roles from groups Not loaded' })
         .getAttribute('aria-expanded'),
     ).toBe('true');
     expect(screen.getByText('We could not reach the server')).toBeTruthy();

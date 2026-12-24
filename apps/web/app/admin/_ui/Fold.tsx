@@ -3,7 +3,6 @@
 import { ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import * as S from './fold-styles';
-import { VisuallyHidden } from './parts';
 
 export { Folds, Lead } from './fold-styles';
 
@@ -41,10 +40,7 @@ export function Fold({ title, state, alert = false, children }: FoldProps): JSX.
           onClick={() => setOpen(!open)}
         >
           <S.Title id={`${id}-title`}>{title}</S.Title>
-          <S.State>
-            {state ? <VisuallyHidden>, </VisuallyHidden> : null}
-            {state}
-          </S.State>
+          <S.State>{state}</S.State>
           <S.Turn aria-hidden="true">
             <ChevronDownIcon size={20} />
           </S.Turn>
