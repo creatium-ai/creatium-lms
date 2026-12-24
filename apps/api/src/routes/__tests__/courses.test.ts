@@ -124,6 +124,17 @@ describe('POST /courses/sample', () => {
     await own.close();
   });
 
+  it('gives a company that no ready course is for the built-in sample, and no hint', async () => {
+    const others = { ...readyCourse('Fire'), onlyFor: ['oak-school'] };
+    const own = await openWorld({ sampleCourses: [others] });
+    const person = await own.actor(['author']);
+    const sample = await add(person);
+    expect(Course.parse(sample.body).title).toBe('Welcome to your LMS');
+    expect(JSON.stringify(sample.body)).not.toContain('Fire');
+    expect((await person.call('get', '/courses')).body.items).toHaveLength(1);
+    await own.close();
+  });
+
   it('can be deleted, and added again', async () => {
     const { id } = Course.parse((await add(author)).body);
     expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);

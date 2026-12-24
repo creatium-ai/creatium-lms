@@ -1,4 +1,4 @@
-import { companiesWithoutReadyCourses, giveReadyCourses, type Database } from '@open-lms/db';
+import { companiesMissingReadyCourses, giveReadyCourses, type Database } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type SampleCourses } from './settings.js';
@@ -33,14 +33,14 @@ export async function giveToNewCompany(
   }
 }
 
-/** Gives the courses to each company that never had them, in a transaction of its own. */
+/** Gives each company the courses it never had, in a transaction of its own. */
 export async function giveToEveryCompany(
   db: Database,
   courses: SampleCourses,
   log: Log,
 ): Promise<void> {
   let given = 0;
-  for (const organisationId of await companiesWithoutReadyCourses(db)) {
+  for (const organisationId of await companiesMissingReadyCourses(db, courses)) {
     try {
       const now = await giveReadyCourses(db, install(organisationId), courses, { skipBusy: true });
       given += now ? 1 : 0;

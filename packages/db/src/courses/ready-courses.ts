@@ -22,6 +22,8 @@ export interface ReadyCourse {
   category: string | null;
   objectives: string[];
   modules: { title: string; items: ReadyItem[] }[];
+  /** The addresses of the only companies it is for. Left out, it is for every company. */
+  onlyFor?: string[];
 }
 
 /**

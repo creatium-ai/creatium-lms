@@ -5,6 +5,7 @@ import {
   type Database,
   firstReadyCourse,
   giveReadyCourses,
+  hasReadyCourses,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -22,11 +23,14 @@ export interface SampleOptions {
   sampleCourses?: SampleCourses;
 }
 
-/** Every company is given these once. Here they are only opened, unless that did not happen yet. */
+/**
+ * A company is given its courses once. Here one is only opened, unless that did not happen yet.
+ * Undefined when none of the courses is for this company: it must not learn that there are others.
+ */
 async function openReadyCourse(db: Database, actor: AuditActor, courses: SampleCourses) {
   await giveReadyCourses(db, actor, courses);
   const course = await firstReadyCourse(db, actor.organisationId, courses);
-  if (!course) {
+  if (!course && (await hasReadyCourses(db, actor.organisationId, courses))) {
     throw new ApiError(
       'conflict',
       'There is no ready-made course left to open. Create a course instead.',
@@ -49,8 +53,9 @@ export function registerSampleCourseRoute(
     errors: ['conflict'],
     handler: async ({ principal, requestId }) => {
       const actor = actorOf(principal, requestId);
-      if (sampleCourses) {
-        return describeCourse(db(), await openReadyCourse(db(), actor, sampleCourses));
+      const ready = sampleCourses && (await openReadyCourse(db(), actor, sampleCourses));
+      if (ready) {
+        return describeCourse(db(), ready);
       }
       if (webOrigin === undefined) {
         throw new ApiError(

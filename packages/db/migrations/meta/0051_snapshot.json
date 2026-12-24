@@ -1,5 +1,5 @@
 {
-  "id": "7b801d04-8eae-4bc0-b9ab-6b252eba881b",
+  "id": "fcca5015-4bef-4b18-b800-80202fcf5a0b",
   "prevId": "3c39b182-ef6d-4dc4-a8c6-0bf06aa5cb58",
   "version": "7",
   "dialect": "postgresql",
@@ -33,11 +33,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "ready_courses_at": {
-          "name": "ready_courses_at",
-          "type": "timestamp with time zone",
+        "ready_courses": {
+          "name": "ready_courses",
+          "type": "text[]",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'{}'"
         },
         "learner_theme": {
           "name": "learner_theme",

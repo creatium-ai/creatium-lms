@@ -32,16 +32,21 @@ it('is off without a file, and says nothing', async () => {
   expect(log).not.toHaveBeenCalled();
 });
 
-it('reads the courses in order, and keeps the type and the objectives', async () => {
+it('reads the courses in order, and keeps the type, the objectives and the companies', async () => {
   const courses = [
     { ...COURSE, objectives: ['Find the nearest exit'] },
-    { ...COURSE, title: 'B' },
+    { ...COURSE, title: 'B', onlyFor: ['oak-school'] },
   ];
   const read = await load(JSON.stringify({ courses }));
   expect(read.said).toEqual([]);
   expect(read.courses).toMatchObject([
     { title: 'Fire safety', description: null, category: null, objectives: courses[0].objectives },
-    { title: 'B', objectives: [], modules: [{ items: [{ type: 'video', description: null }] }] },
+    {
+      title: 'B',
+      onlyFor: ['oak-school'],
+      objectives: [],
+      modules: [{ items: [{ type: 'video', description: null }] }],
+    },
   ]);
 });
 
@@ -52,6 +57,8 @@ it.each([
   ['no title', withItem({ title: '' }), /items\.0\.title/],
   ['another type', withItem({ type: 'quiz' }), /items\.0\.type/],
   ['another field', withItem({ secret: 'x' }), /not known/],
+  ['no company named', JSON.stringify({ courses: [{ ...COURSE, onlyFor: [] }] }), /0\.onlyFor/],
+  ['no address', JSON.stringify({ courses: [{ ...COURSE, onlyFor: ['Oak!'] }] }), /onlyFor\.0/],
   ['the same title twice', JSON.stringify({ courses: [COURSE, COURSE] }), /same title/],
 ])('refuses a file with %s, and says where', async (_what, text, words) => {
   const { courses, said } = await load(text);

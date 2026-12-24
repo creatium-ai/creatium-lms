@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import {
+  CompanySlug,
   ContentUrl,
   CreateCourseBody,
   ItemDescription,
@@ -15,6 +16,7 @@ import { type Log } from '../http/request-context.js';
 const FILE_VAR = 'LMS_SAMPLE_COURSE_FILE';
 const MAX_COURSES = 20;
 const MAX_OBJECTIVES = 20;
+const MAX_COMPANIES = 100;
 
 const Item = z.strictObject({
   /** All are kept as links today. The word stays in the file for when each has a type of its own. */
@@ -31,6 +33,8 @@ const SampleCourse = z
     title: Title,
     description: description.transform((text) => text || null),
     category: category.transform((text) => text || null),
+    /** An empty list is refused: it would be easy to take for "every company". */
+    onlyFor: z.array(CompanySlug).min(1).max(MAX_COMPANIES).optional(),
     objectives: z.array(Title).max(MAX_OBJECTIVES).default([]),
     modules: z
       .array(z.strictObject({ title: Title, items: z.array(Item).min(1).max(MAX_MODULE_ITEMS) }))
@@ -60,7 +64,7 @@ function problemIn({ issues: [issue] }: z.ZodError): string {
 }
 
 /**
- * The courses behind "Try a sample course", from a file the operator keeps. A file that cannot be
+ * The ready-made courses, from a file the operator keeps. A file that cannot be
  * used leaves the built-in sample in place, and the log says what to fix.
  */
 export async function loadSampleCourses(

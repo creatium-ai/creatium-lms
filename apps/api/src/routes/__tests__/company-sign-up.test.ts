@@ -445,10 +445,21 @@ it('gives a new company the ready courses before the first sign-in', async () =>
   const app = server(mailer, [readyCourse('Fire'), readyCourse('Water')]);
   expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
   const [made] = await companies();
-  expect(made.readyCoursesAt).not.toBeNull();
+  expect(made.readyCourses).toHaveLength(2);
   expect((await coursesOf(made.id)).map(({ title }) => title).sort()).toEqual(['Fire', 'Water']);
   const others = await t.db.select().from(schema.courses);
   expect(others.every(({ organisationId }) => organisationId === made.id)).toBe(true);
+});
+
+it.each([
+  ['its own address', () => company.slug, 2],
+  ['another address', () => 'another-school', 1],
+])('gives a new company a course that names %s or not', async (_what, address, count) => {
+  const named = { ...readyCourse('Water'), onlyFor: [address()] };
+  const app = server(mailer, [readyCourse('Fire'), named]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(await coursesOf(made.id)).toHaveLength(count);
 });
 
 it('completes the sign-up when the courses cannot be added, and they are added later', async () => {
@@ -471,6 +482,6 @@ it('adds nothing at sign-up when the file cannot be used', async () => {
   const app = server(mailer, await loadSampleCourses(env, () => undefined));
   expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
   const [made] = await companies();
-  expect(made.readyCoursesAt).toBeNull();
+  expect(made.readyCourses).toEqual([]);
   expect(await coursesOf(made.id)).toEqual([]);
 });

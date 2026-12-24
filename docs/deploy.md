@@ -786,18 +786,24 @@ has no setting for it yet.
   tab, and is done when the learner says so. Only `https` addresses are taken.
 - `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
 - Give each course a title of its own, and at most 20 courses.
-- One course is enough. All that the file holds are added at once, published, and each link is also
+- `onlyFor` is a list of company addresses, such as `["north-school"]`: the course is only for those
+  companies. Left out, it is for every company. Other companies are never told that the course exists.
+- One course is enough. All courses for a company are added at once, published, and each link is also
   put in the Library. Admins see them in **Courses**. Nobody is enrolled.
 - "Try a sample course" in setup opens the course, or the first one when there are several.
 
-**Each company gets what the file holds once.** A new company has it when its first admin signs in.
-Companies that already exist get it in the background after the API starts, so there is no command
+**Each company gets each course once.** A new company has its courses when its first admin signs in.
+Companies that already exist get theirs in the background after the API starts, so there is no command
 to run. Every 15 minutes the API looks for a company that was missed, for example after an error,
-which the log shows. Several API servers can do this at once. A closed company gets it
-after it opens again, and the organisation of the sample data does not get it.
+which the log shows. Several API servers can do this at once. A closed company gets them
+after it opens again, and the organisation of the sample data gets none.
 
 After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
-A change to the file reaches only companies that have not been given anything yet.
+
+After a change to the file, start the API again. A course added to the file goes to every company it is
+for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
+is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
+with another title it counts as a new course, and every company gets it again.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.

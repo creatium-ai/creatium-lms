@@ -1,11 +1,12 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { schema } from '@open-lms/db';
+import { companiesMissingReadyCourses, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
 import { giveToEveryCompany, startReadyCourses } from '../give.js';
+import { type SampleCourses } from '../settings.js';
 import { readyCourse } from './ready-course.js';
 
-const { courses, organisations } = schema;
+const { courses } = schema;
 let t: OpenTestDb;
 const log = vi.fn();
 
@@ -37,6 +38,22 @@ it('gives every company the courses, and a second pass changes nothing', async (
   expect(log).toHaveBeenCalledTimes(1);
 });
 
+it('gives a named company more than the others, and says nothing of it in the log', async () => {
+  const [oak] = await t.db
+    .insert(schema.organisations)
+    .values({ name: 'Oak', slug: 'oak-school' })
+    .returning();
+  const other = await seedOrganisation(t.db);
+  const set: SampleCourses = [
+    readyCourse('Water'),
+    { ...readyCourse('Fire'), onlyFor: ['oak-school'] },
+  ];
+  await giveToEveryCompany(t.db, set, log);
+  expect(await titlesOf(oak.id)).toEqual(['Fire', 'Water']);
+  expect(await titlesOf(other)).toEqual(['Water']);
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/Fire|oak/);
+});
+
 it('goes on after a company that fails, and repairs that one on a later pass', async () => {
   const [broken, fine] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
   await t.db.execute(
@@ -66,7 +83,6 @@ it('starts at once, looks again for companies made since, and stops', async () =
   }
   // Let a pass that is still running end before the database closes.
   await vi.waitFor(async () => {
-    const all = await t.db.select().from(organisations);
-    expect(all.every(({ readyCoursesAt }) => readyCoursesAt !== null)).toBe(true);
+    expect(await companiesMissingReadyCourses(t.db, [readyCourse('Fire')])).toEqual([]);
   });
 });
