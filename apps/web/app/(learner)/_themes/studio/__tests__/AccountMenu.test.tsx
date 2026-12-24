@@ -34,7 +34,7 @@ function openMenu(person: Partial<LearnerPerson> = {}, account: LearnerAccount |
   return { button, menu: within(menu) };
 }
 
-beforeEach(() => resetNavigation('/'));
+beforeEach(() => resetNavigation('/learner'));
 afterEach(cleanup);
 
 describe('who the account menu is for', () => {
@@ -81,5 +81,10 @@ describe('the rows of the account menu', () => {
     expect(drawn?.getAttribute('data-icon')).toBe(icon);
     expect(drawn?.getAttribute('aria-hidden')).toBe('true');
     expect(row.textContent).toBe(text);
+  });
+
+  it('signs a learner out to their own sign-in page, not the admin one', () => {
+    const form = openMenu().menu.getByText('Sign out').closest('form')!;
+    expect(new FormData(form).get('returnTo')).toBe('/learner');
   });
 });

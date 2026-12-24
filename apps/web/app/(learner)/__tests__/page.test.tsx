@@ -17,7 +17,7 @@ import CoachPage from '../coach/page';
 import CoursePage, { generateMetadata } from '../courses/[courseId]/(course)/page';
 import CoursesPage from '../courses/(list)/page';
 import LearnerLayout from '../layout';
-import HomePage from '../(home)/page';
+import HomePage from '../learner/page';
 import PlayPage from '../play/page';
 import SettingsPage from '../settings/page';
 import UpskillPage, { generateMetadata as upskillTitle } from '../skills/[skillId]/page';
@@ -64,7 +64,7 @@ const upskill = (skillId: string) => UpskillPage({ params: Promise.resolve({ ski
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
-  resetNavigation('/');
+  resetNavigation('/learner');
   resetRequest();
   vi.mocked(readMcpConnection)
     .mockReset()
@@ -98,7 +98,7 @@ describe('with sample data', () => {
     await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
     expect(readMcpConnection).not.toHaveBeenCalled();
     cleanup();
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     await open('/courses', await CoursesPage({}));
     await open('/courses/sales-onboarding', await course('sales-onboarding'));
     expect(loadMe).not.toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe('with sample data', () => {
   });
 
   it('shows the coach and every skill with its score', async () => {
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const coach = screen.getByRole('region', { name: 'Your coach' });
     expect(within(coach).getByRole('link', { name: 'Talk to your coach' })).toBeTruthy();
     const cards = within(screen.getByRole('list', { name: 'Your skills' })).getAllByRole(
@@ -129,7 +129,7 @@ describe('with sample data', () => {
   });
 
   it('opens a skill from every Upskill button, with Home still marked', async () => {
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const links = screen.getAllByRole('link', { name: /^Upskill in/ });
     const paths = links.map((link) => link.getAttribute('href') ?? '');
     expect(paths).toHaveLength(4);
@@ -175,7 +175,7 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it.each([
-    ['/', () => HomePage({}), 'Home', /^No courses yet/],
+    ['/learner', () => HomePage({}), 'Home', /^No courses yet/],
     [
       '/settings',
       () => SettingsPage({ searchParams: NO_QUERY }),
@@ -212,7 +212,7 @@ describe('in production, even with the sample setting on', () => {
       ok: true,
       data: { items: [myCourse()], nextCursor: null },
     });
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const coach = within(screen.getByRole('region', { name: 'Your coach' }));
     const talk = coach.getByRole('button', { name: 'Talk to your coach' });
     expect(talk).toBeTruthy();
@@ -227,13 +227,13 @@ describe('in production, even with the sample setting on', () => {
       ok: true,
       data: { items: [offline], nextCursor: null },
     });
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     expect(screen.getByText('You have finished all your courses.')).toBeTruthy();
     cleanup();
     vi.mocked(listMyCourses)
       .mockResolvedValueOnce({ ok: true, data: { items: [offline], nextCursor: 'next' } })
       .mockResolvedValueOnce({ ok: true, data: { items: [myCourse()], nextCursor: null } });
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     expect(screen.queryByText(/finished all/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Upskill in Fire safety at work' })).toBeTruthy();
   });
@@ -242,13 +242,13 @@ describe('in production, even with the sample setting on', () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: { ...PROFILE, skills: [] } });
     const items = [{ ...myCourse(), available: false }];
     vi.mocked(listMyCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: 'more' } });
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     expect(screen.getByText('Your courses could not load.')).toBeTruthy();
     expect(listMyCourses).toHaveBeenCalledTimes(50);
   });
 
   it('shows the coach on Home before it is connected, and offers nothing that would not open', async () => {
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const coach = within(screen.getByRole('region', { name: 'Your coach' }));
     expect(coach.getByText('Not connected yet')).toBeTruthy();
     expect(coach.queryByRole('link')).toBeNull();
@@ -261,14 +261,14 @@ describe('in production, even with the sample setting on', () => {
   it('leads from the address of the coach to Home, where the coach is', async () => {
     vi.stubEnv('LMS_COACH_URL', 'https://coach.example.org/i/1');
     await expect(CoachPage({})).rejects.toThrow('NEXT_REDIRECT /');
-    expect(navigation.redirect).toHaveBeenCalledWith('/');
+    expect(navigation.redirect).toHaveBeenCalledWith('/learner');
   });
 
   it('still shows the coach when the courses could not load', async () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: { ...PROFILE, skills: [] } });
     vi.stubEnv('LMS_COACH_URL', 'https://coach.example.org/i/1');
     vi.mocked(listMyCourses).mockResolvedValue({ ok: false, reason: 'unavailable' } as never);
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     expect(screen.getByRole('region', { name: 'Your coach' })).toBeTruthy();
     expect(screen.getByText('Your courses could not load.')).toBeTruthy();
   });
@@ -283,7 +283,7 @@ describe("the person's own skills and progress", () => {
       { skillId: crypto.randomUUID(), name: 'Objections', target: 3 },
     ];
     vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: { ...PROFILE, skills } });
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const cards = within(screen.getByRole('list', { name: 'Your skills' })).getAllByRole(
       'listitem',
     );
@@ -304,7 +304,7 @@ describe("the person's own skills and progress", () => {
 
   it('says so on Home when the profile cannot be read, never that there are no skills', async () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: false, failure: DOWN });
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     expect(screen.getByText('We could not reach the server')).toBeTruthy();
     expect(screen.queryByText(/^No courses yet/)).toBeNull();
   });
@@ -352,10 +352,10 @@ describe("the person's own skills and progress", () => {
 
 it('shows the name of the install, in the page and in the browser tab', async () => {
   vi.stubEnv('LMS_NAME', 'Example Academy');
-  await open('/', await HomePage({}));
+  await open('/learner', await HomePage({}));
   expect(screen.getByRole('link', { name: 'Example Academy' })).toBeTruthy();
   expect(screen.getByRole('contentinfo').textContent).toContain('Example Academy');
-  const home = await import('../(home)/page');
+  const home = await import('../learner/page');
   expect(await home.generateMetadata({})).toEqual({ title: 'Home · Example Academy' });
 });
 
@@ -364,7 +364,7 @@ it.each(['https://cdn.example.org/logo.svg', '/logo.svg'])(
   async (address) => {
     vi.stubEnv('LMS_NAME', 'Example Academy');
     vi.stubEnv('LMS_LOGO', address);
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const logo = within(screen.getByRole('link', { name: 'Example Academy' })).getByRole('img');
     expect(logo.getAttribute('src')).toBe(address);
   },
@@ -375,7 +375,7 @@ it.each(['javascript:alert(1)', '//elsewhere.example/logo.svg', 'http://example.
   async (address) => {
     vi.stubEnv('LMS_NAME', 'Example Academy');
     vi.stubEnv('LMS_LOGO', address);
-    await open('/', await HomePage({}));
+    await open('/learner', await HomePage({}));
     const link = screen.getByRole('link', { name: 'Example Academy' });
     expect(within(link).queryByRole('img')).toBeNull();
   },

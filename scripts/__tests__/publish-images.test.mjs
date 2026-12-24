@@ -6,7 +6,7 @@ import { test } from 'node:test';
 const workflow = readFileSync('.github/workflows/publish-images.yml', 'utf8');
 const sha = '0123456789abcdef0123456789abcdef01234567';
 const images = ['api', 'web', 'keycloak', 'files'].map(
-  (name) => 'ghcr.io/profjim-inc/open-lms-' + name,
+  (name) => 'ghcr.io/creatium-ai/open-lms-' + name,
 );
 const shaPushes = images.map((image) => `push ${image}:${sha}`);
 const mainPushes = images.map((image) => `push ${image}:main`);
@@ -51,7 +51,7 @@ function publish(ref, { tip = sha, existing = '', pullError = 'manifest unknown'
       GITHUB_REF: ref,
       GITHUB_SHA: sha,
       GITHUB_SERVER_URL: 'https://github.com',
-      GITHUB_REPOSITORY: 'ProfJim-Inc/open-lms',
+      GITHUB_REPOSITORY: 'creatium-ai/creatium-lms',
       GITHUB_ACTOR: 'ci',
       GITHUB_TOKEN: 'fixture',
       TIP: tip,
@@ -81,7 +81,7 @@ test('a branch dispatch builds the four amd64 images and pushes only the full SH
       file === 'next' ? ['--build-arg APP=web'] : [],
     );
     assert.match(build, /--platform linux\/amd64 /);
-    const source = 'https://github.com/ProfJim-Inc/open-lms';
+    const source = 'https://github.com/creatium-ai/creatium-lms';
     assert.ok(build.includes(`--label org.opencontainers.image.source=${source} `));
     assert.ok(build.includes(`--label org.opencontainers.image.revision=${sha} `));
     assert.ok(build.endsWith(' .'));

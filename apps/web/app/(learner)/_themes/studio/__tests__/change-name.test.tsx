@@ -60,7 +60,7 @@ const fails = (code: string, status: number) =>
     .mockResolvedValue({ ok: false, failure: { code, status, requestId: null } });
 
 beforeEach(() => {
-  resetNavigation('/');
+  resetNavigation('/learner');
   vi.mocked(saveMyName).mockReset();
 });
 afterEach(cleanup);

@@ -48,7 +48,7 @@ describe('the page behind an invite link that works', () => {
 
   it('lands a learner on their own page', () => {
     show({ kind: 'open', invite: { ...OPEN.invite, landing: '/' } });
-    expect(hidden('returnTo')).toBe('/');
+    expect(hidden('returnTo')).toBe('/learner');
   });
 });
 

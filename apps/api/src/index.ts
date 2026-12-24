@@ -7,6 +7,7 @@ import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
 import { adminMfaLine } from './auth/settings.js';
 import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
 import { ensureFirstAdmin } from './first-admin.js';
+import { startFirstAdminPage } from './first-admin-page.js';
 import { logTo } from './http/request-context.js';
 import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
@@ -107,13 +108,14 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
+  firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 
 const port = Number(process.env.PORT ?? 4000);
 const server = createServer(withContent(app));
 // A 512 MB course package over a slow line takes longer than Node's five minutes.
 server.requestTimeout = 60 * 60 * 1000;
-server.listen(port, () => {
+server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
 // The connections kept open to the mail server are ended with the API.

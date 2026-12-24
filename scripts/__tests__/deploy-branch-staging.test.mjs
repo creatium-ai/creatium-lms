@@ -10,7 +10,7 @@ const workflow = readFileSync('.github/workflows/deploy-branch-staging.yml', 'ut
 );
 const sha = 'a'.repeat(40);
 const tag = 'staging-000000000042-000001-' + sha;
-const image = (name) => 'ghcr.io/profjim-inc/open-lms-' + name + ':' + tag;
+const image = (name) => 'ghcr.io/creatium-ai/open-lms-' + name + ':' + tag;
 
 test('manual branch deploys only, with limited job permissions and no checkout credentials', () => {
   assert.match(workflow, /^on:\n {2}workflow_dispatch:\n(?=\S)/m);
@@ -46,7 +46,7 @@ function simulate(fail = '', run = '42', attempt = '1', diff = 0) {
         GITHUB_ACTOR: 'ci',
         GITHUB_SHA: sha,
         GITHUB_SERVER_URL: 'https://github.com',
-        GITHUB_REPOSITORY: 'ProfJim-Inc/open-lms',
+        GITHUB_REPOSITORY: 'creatium-ai/creatium-lms',
         GITHUB_RUN_NUMBER: run,
         GITHUB_RUN_ATTEMPT: attempt,
         FAIL: fail,
