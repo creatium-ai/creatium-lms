@@ -25,6 +25,9 @@ test('fifty modules and the longest names fit every size', async ({ page, signIn
   });
 
   await courses.openCourse(COURSES.manyModules);
+  const curriculum = courses.main.getByRole('region', { name: 'Curriculum' });
+  await atEverySize(page, () => expect(curriculum).toBeVisible());
+  await courses.openTab('Details');
   await atEverySize(page, () => expect(courses.details).toBeVisible());
 });
 
