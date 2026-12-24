@@ -30,7 +30,7 @@ const ANALYTICS: Section = {
 // The other not-built pages draw the same component; the unit tests open every one of them.
 const ADMIN_SECTIONS: readonly Section[] = [
   HOME,
-  { name: 'setup wizard', path: '/admin/setup', heading: 'How should people sign in?' },
+  { name: 'setup wizard', path: '/admin/setup', heading: 'Make it yours' },
   PEOPLE,
   { name: 'admin teams', path: '/admin/organisation', heading: 'Teams' },
   { name: 'admin courses', path: '/admin/courses', heading: 'Your courses' },

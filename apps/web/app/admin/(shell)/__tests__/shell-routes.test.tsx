@@ -16,10 +16,12 @@ import * as organisation from '../organisation/page';
 import * as overview from '../page';
 import * as people from '../people/page';
 import * as roles from '../roles/page';
+import * as account from '../settings/account/page';
 import * as ai from '../settings/ai/page';
 import * as aiCoach from '../settings/ai-coach/page';
 import * as audit from '../settings/audit-log/page';
 import * as connectors from '../settings/connectors/page';
+import * as general from '../settings/general/page';
 import * as signIn from '../settings/sign-in/page';
 
 vi.mock(
@@ -49,6 +51,8 @@ const PAGES: Record<string, PageUnderTest> = {
   analytics: { module: analytics, title: 'Analytics' },
   roles: { module: roles, title: 'Roles' },
   brand: { module: brand, title: 'Brand' },
+  account: { module: account, title: 'Your account' },
+  general: { module: general, title: 'Company' },
   connectors: { module: connectors, title: 'Connectors' },
   'sign-in': { module: signIn, title: 'Sign-in' },
   ai: { module: ai, title: 'AI provider' },
@@ -124,8 +128,8 @@ describe('which pages each role can open by typing the address', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], KEYS],
     ['an admin', ['admin'], KEYS],
-    ['an author', ['author'], ['overview', 'courses']],
-    ['a manager', ['manager'], ['overview', 'people', 'organisation', 'analytics']],
+    ['an author', ['author'], ['overview', 'courses', 'account']],
+    ['a manager', ['manager'], ['overview', 'people', 'organisation', 'analytics', 'account']],
     ['a person with no role', [], []],
   ])('%s', async (_name, roles, expected) => {
     expect(await openedBy(...roles)).toEqual(expected);
@@ -145,11 +149,11 @@ describe('which pages each role can open by typing the address', () => {
   it.each(KEYS)('names %s in the browser tab only for a person who may open it', async (key) => {
     answer(signedInAs('it_admin'));
     expect((await PAGES[key]?.module.generateMetadata())?.title).toBe(
-      `${PAGES[key]?.title} · Open LMS admin`,
+      `${PAGES[key]?.title} · Your LMS admin`,
     );
     answer({ kind: 'signed_out' });
     expect((await PAGES[key]?.module.generateMetadata())?.title).toBe(
-      'You are signed out · Open LMS admin',
+      'You are signed out · Your LMS admin',
     );
   });
 });
@@ -164,8 +168,8 @@ describe('the shell around the pages', () => {
   it.each<[string, Role[], string[]]>([
     ['an IT admin', ['it_admin'], FULL_RAIL],
     ['an admin', ['admin'], FULL_RAIL],
-    ['an author', ['author'], ['Home', 'Courses', 'Library']],
-    ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics']],
+    ['an author', ['author'], ['Home', 'Courses', 'Library', 'Settings']],
+    ['a manager', ['manager'], ['Home', 'People', 'Teams', 'Analytics', 'Settings']],
   ])('lists only what %s can open', async (_name, roles, expected) => {
     answer(signedInAs(...roles));
     await renderLayout();

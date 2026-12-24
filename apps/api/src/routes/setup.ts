@@ -9,11 +9,11 @@ const PATH = '/admin/setup';
 const ACCESS = 'platform.manage';
 const policy = peoplePolicy(ACCESS);
 
-function answer(row: SetupRecord): Setup {
-  return { ...row, completedAt: row.completedAt?.toISOString() ?? null };
-}
-
 export function registerSetupRoutes(api: Api, db: () => Database): void {
+  const answer = (row: SetupRecord): Setup => ({
+    ...row,
+    completedAt: row.completedAt?.toISOString() ?? null,
+  });
   api.route({
     method: 'get',
     path: PATH,

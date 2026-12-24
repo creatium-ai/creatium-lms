@@ -37,7 +37,7 @@ export async function publishUploaded(page: Page, title: string, kind: string): 
   await courses.dialogButton('Done').click();
   await courses.toPreview(title);
   await expect(courses.main.getByText(kind).first()).toBeVisible();
-  await courses.button('Publish course').click();
+  await courses.button('Publish').click();
   await expect(courses.heading('Your course is live')).toBeVisible();
 }
 

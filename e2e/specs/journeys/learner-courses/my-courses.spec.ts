@@ -18,7 +18,7 @@ test.describe('My courses', () => {
     await signInAs('learner');
     await learner.open();
     await expect(learner.heading('My courses')).toBeVisible();
-    await expect(page).toHaveTitle('My courses · Open LMS');
+    await expect(page).toHaveTitle('My courses · Your LMS');
 
     await test.step('the one already started is at the top, then what is still to do', async () => {
       await expect(learner.activeCourse).toContainText('Fire safety basics');

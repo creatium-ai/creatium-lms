@@ -27,5 +27,12 @@ export default async function StartPage() {
   if (!settings) {
     notFound();
   }
-  return <StartForm brand={entryBrand()} origin={settings.webUrl} signInPath={SIGN_IN_PATH} />;
+  return (
+    <StartForm
+      brand={entryBrand()}
+      origin={settings.webUrl}
+      signInPath={SIGN_IN_PATH}
+      passwordRequired={status.data.passwordRequired}
+    />
+  );
 }

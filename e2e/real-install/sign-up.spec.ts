@@ -28,30 +28,30 @@ async function signUpCode() {
   return code;
 }
 
-// The sign-up code, the pass and the authenticator setup must stay out of CI artifacts.
+// The sign-up code, the proof, the pass and the authenticator setup must stay out of CI artifacts.
 test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off' });
 
-test('one email opens the new company’s admin area after the required authenticator step', async ({
+test('one email opens the new company’s setup, after the authenticator this install requires', async ({
   page,
 }) => {
   await page.goto('/start');
   await page.getByLabel('Company name').fill(COMPANY);
-  await expect(page.getByLabel('Company address')).toHaveValue('willow-works');
+  await expect(page.getByText('localhost:3000/willow-works', { exact: true })).toBeVisible();
   await page.getByLabel('Work email').fill(EMAIL);
-  await page.getByLabel('Password').fill(process.env.PERSON_PASSWORD ?? '');
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await page.getByLabel('6-digit code').fill(await signUpCode());
-  await page.getByRole('button', { name: 'Create company' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // The sixth digit sends the code by itself.
+  await page.getByLabel('Code', { exact: true }).fill(await signUpCode());
+  await page.getByLabel('New password').fill(process.env.PERSON_PASSWORD ?? '');
+  await page.getByRole('button', { name: 'Save password' }).click();
 
-  // A password or email challenge here would be a second sign-in. Only OTP setup is expected.
+  // This install sets REQUIRE_ADMIN_MFA, so an authenticator is set up first. A password or an
+  // email code asked for here would be a second sign-in.
   const signIn = page.locator('#kc-form-login, #lms-email-code, #lms-code-form');
   await expect(page.locator('input[name=totp]').or(signIn)).toBeVisible();
   await expect(signIn).toHaveCount(0);
-  const secret = await setUpCode(page);
-  await enterCode(page, secret);
-  await expect(page).toHaveURL('/admin');
-  await expect(page.getByRole('heading', { level: 1, name: /^Good \w+, Iris$/ })).toBeVisible();
-  await page.goto('/admin/setup?step=name');
-  await expect(page.getByLabel('Organisation name')).toHaveValue(COMPANY);
+  await enterCode(page, await setUpCode(page));
+  await expect(page).toHaveURL('/admin/setup');
+  await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
+  await expect(page.getByText(COMPANY, { exact: true }).first()).toBeVisible();
   expect(await inbox()).toHaveLength(1);
 });

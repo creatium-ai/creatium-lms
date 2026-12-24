@@ -62,6 +62,69 @@ describe('the category of a course', () => {
   });
 });
 
+describe('POST /courses/sample', () => {
+  const add = (person: Actor) => person.call('post', '/courses/sample');
+
+  it('adds one published course to the caller’s own company, however often it is asked', async () => {
+    const res = await add(author);
+    const course = Course.parse(res.body);
+    expect(course).toMatchObject({
+      title: 'Welcome to your LMS',
+      published: true,
+      content: { kind: 'link', url: 'http://localhost:3000/entry/sample.html' },
+    });
+    expect((await stored(course.id)).organisationId).toBe(w.org);
+    expect((await add(author)).body).toEqual(course);
+
+    const neighbour = await w.actor(['author'], w.otherOrg);
+    const theirs = Course.parse((await add(neighbour)).body);
+    expect(theirs.id).not.toBe(course.id);
+    expect((await stored(theirs.id)).organisationId).toBe(w.otherOrg);
+  });
+
+  it('adds the operator’s own courses instead, and answers the first', async () => {
+    const item = { type: 'video', title: 'The alarm', description: null };
+    const course = (title: string) => ({
+      title,
+      description: null,
+      category: null,
+      objectives: [],
+      modules: [{ title: 'Lessons', items: [{ ...item, url: `https://example.org/${title}` }] }],
+    });
+    // The built-in page is not needed, so neither is the web address.
+    const own = await openWorld({
+      invites: { webOrigin: undefined },
+      sampleCourses: [course('Fire'), course('Water')],
+    });
+    const person = await own.actor(['author']);
+    const first = await add(person);
+    expect(Course.parse(first.body)).toMatchObject({
+      title: 'Fire',
+      published: true,
+      content: null,
+      moduleCounts: { modules: 1, items: 1 },
+    });
+    expect((await add(person)).body).toEqual(first.body);
+    expect((await person.call('get', '/courses')).body.items).toHaveLength(2);
+    await own.close();
+  });
+
+  it('can be deleted, and added again', async () => {
+    const { id } = Course.parse((await add(author)).body);
+    expect((await author.call('delete', `/courses/${id}`)).status).toBe(200);
+    expect(Course.parse((await add(author)).body)).toMatchObject({ id, published: true });
+  });
+
+  it('is refused without the permission, and where the web address is not known', async () => {
+    expect((await add(await w.actor(['learner']))).status).toBe(403);
+    const lost = await openWorld({ invites: { webOrigin: undefined } });
+    const refused = await add(await lost.actor(['author']));
+    await lost.close();
+    expect(refused.status).toBe(409);
+    expect(codeOf(refused)).toBe('conflict');
+  });
+});
+
 describe('POST /courses', () => {
   it('creates an unpublished course in the caller’s organisation', async () => {
     const res = await author.call('post', '/courses', { title: 'Safety', content: LINK });

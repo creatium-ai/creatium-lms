@@ -1,6 +1,12 @@
+import { installTheme } from '../../(learner)/_themes';
+import { currentTheme } from '../../(learner)/_themes/current';
 import type { ApiFailure } from '../../_api/admin-call';
+import { loadBrand } from '../../_api/brand';
+import { companyAddresses } from '../../_api/company';
+import { fetchMailStatus } from '../../_api/invites';
 import { loadMe } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
+import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { decideShell } from '../_guard/decide';
 import { ADMIN_TITLE } from '../_ui/brand';
@@ -39,6 +45,12 @@ function readProblem(problem: ApiFailure) {
   }
 }
 
+/** Where the company's people go: its own address, or the install's. */
+function addressOf(slug: string | null): string | null {
+  const web = signInSettings()?.webUrl ?? null;
+  return web !== null && slug !== null && companyAddresses() ? `${web}/${slug}` : web;
+}
+
 // Setup stands outside the shell and has no menu entry.
 export async function generateMetadata() {
   const decision = decideShell(await loadMe());
@@ -54,11 +66,16 @@ export default async function Setup() {
   if (decision.kind === 'state') {
     return stateScreen(decision.state);
   }
-  const { organisationId, permissions } = decision.me;
+  const { organisationId, permissions, displayName, email } = decision.me;
   if (!permissions.includes('platform.manage')) {
     return noAccess();
   }
-  const result = await fetchSetup();
+  const [result, brand, theme, mail] = await Promise.all([
+    fetchSetup(),
+    loadBrand(),
+    currentTheme(),
+    fetchMailStatus(),
+  ]);
   if (!result.ok) {
     return readProblem(result);
   }
@@ -66,9 +83,16 @@ export default async function Setup() {
     <SetupWizard
       key={organisationId}
       organisationId={organisationId}
-      permissions={permissions}
       initial={result.data}
-      brand={entryBrand()}
+      product={entryBrand()}
+      brand={brand}
+      fallback={installTheme().id}
+      standard={theme.picture}
+      person={displayName?.trim() || email}
+      firstName={displayName?.trim().split(/\s+/)[0] || null}
+      address={addressOf(result.data.slug)}
+      // A status that could not be read is no reason to say mail is off.
+      mailReady={mail.ok ? mail.data.configured : true}
     />
   );
 }

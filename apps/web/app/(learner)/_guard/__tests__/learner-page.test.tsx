@@ -124,25 +124,25 @@ describe('an address nothing lives at', () => {
 describe('the browser-tab title', () => {
   it('names the page for a signed-in person', async () => {
     answer(signedInAs());
-    expect(await learnerTitle('My courses')({})).toEqual({ title: 'My courses · Open LMS' });
+    expect(await learnerTitle('My courses')({})).toEqual({ title: 'My courses · Your LMS' });
   });
 
   it('can be worked out from the page props', async () => {
     answer(signedInAs());
     const title = learnerTitle(async (props: { name: string }) => props.name);
-    expect(await title({ name: 'Fire safety' })).toEqual({ title: 'Fire safety · Open LMS' });
+    expect(await title({ name: 'Fire safety' })).toEqual({ title: 'Fire safety · Your LMS' });
   });
 
   it('names nothing of the page for a signed-out person', async () => {
     answer({ kind: 'signed_out' });
     const name = vi.fn(async () => 'Fire safety');
-    expect(await learnerTitle(name)({})).toEqual({ title: 'You are signed out · Open LMS' });
+    expect(await learnerTitle(name)({})).toEqual({ title: 'You are signed out · Your LMS' });
     expect(name).not.toHaveBeenCalled();
   });
 
   it('says "not found" for an address nothing lives at', async () => {
     answer(signedInAs());
-    expect(await learnerTitle(null)({})).toEqual({ title: 'Page not found · Open LMS' });
+    expect(await learnerTitle(null)({})).toEqual({ title: 'Page not found · Your LMS' });
   });
 });
 

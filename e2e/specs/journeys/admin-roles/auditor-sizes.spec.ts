@@ -17,9 +17,9 @@ const PAGES = [
 ] as const;
 const CHANGES =
   /^(Add|Assign|Deactivate|Delete|Edit|Enroll?|Give|Invite|Make|Move|New|Publish|Remove|Rename|Save)\b/;
-/** Pages an auditor is refused on: a link to one would lead nowhere. */
+/** Pages an auditor is refused on: a link to one would lead nowhere. Their own account is theirs. */
 const CLOSED =
-  /^\/admin\/(courses|roles|brand|setup|people\/new|settings\/(?!audit-log))(\/|$|\?)?/;
+  /^\/admin\/(courses|roles|brand|setup|people\/new|settings\/(?!audit-log|account))(\/|$|\?)?/;
 
 async function expectReadOnly(page: Page): Promise<void> {
   const main = page.getByRole('main');

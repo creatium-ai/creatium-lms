@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
-import { recordAudit, SETUP_FIELDS } from './audit.js';
+import { SETUP_FIELDS } from './audit-organisation.js';
+import { recordAudit, type Transaction } from './audit.js';
 import { openScene, roleNames } from './people/change.js';
 import { readRolesAlone } from './people/holders.js';
 import { type PeopleActor, type PeoplePolicy } from './people/types.js';
@@ -11,12 +12,16 @@ type Choices = { [K in 'signIn' | 'people' | 'content']: NonNullable<Row[K]> };
 
 interface Answers {
   name: string;
-  choices: Choices;
+  /** Left out, saved choices stay as they are. */
+  choices?: Choices;
+  /** False only renames, and leaves unfinished setup open. */
+  finish?: false;
   version: number;
 }
 
 export interface SetupRecord {
   name: string;
+  slug: string | null;
   choices: Choices | null;
   completedAt: Date | null;
   version: number;
@@ -24,25 +29,82 @@ export interface SetupRecord {
 
 export async function getSetup(db: Database, organisationId: string): Promise<SetupRecord> {
   const [row] = await db
-    .select({ name: organisations.name, setup: setups })
+    .select({ name: organisations.name, slug: organisations.slug, setup: setups })
     .from(organisations)
     .leftJoin(setups, eq(setups.organisationId, organisations.id))
     .where(eq(organisations.id, organisationId));
-  const { name, setup } = row;
+  const { name, slug, setup } = row;
   const { signIn, people, content } = setup ?? {};
   return {
     name,
+    slug,
     choices: signIn && people && content ? { signIn, people, content } : null,
     completedAt: setup?.completedAt ?? null,
     version: setup?.version ?? 0,
   };
 }
 
+/** The name and the choices that were sent and are not what is saved. */
+const changedFields = (current: SetupRecord, { name, choices }: Answers) =>
+  SETUP_FIELDS.filter((field) =>
+    field === 'name'
+      ? name !== current.name
+      : choices !== undefined && choices[field] !== current.choices?.[field],
+  );
+
+async function finish(
+  tx: Transaction,
+  organisationId: string,
+  current: SetupRecord,
+  choices: Choices | undefined,
+): Promise<SetupRecord> {
+  const next = { ...choices, version: current.version + 1 };
+  const [saved] = await tx
+    .insert(setups)
+    .values({ organisationId, ...next })
+    .onConflictDoUpdate({ target: setups.organisationId, set: next })
+    .returning();
+  return {
+    ...current,
+    choices: choices ?? current.choices,
+    completedAt: saved.completedAt,
+    version: saved.version,
+  };
+}
+
+async function save(tx: Transaction, actor: PeopleActor, current: SetupRecord, answers: Answers) {
+  const { name, choices } = answers;
+  const targetId = actor.organisationId;
+  const changed = changedFields(current, answers);
+  const finished = current.completedAt !== null;
+  const finishes = !finished && answers.finish !== false;
+  if (changed.length === 0 && !finishes) {
+    return current;
+  }
+  if (name !== current.name) {
+    await tx.update(organisations).set({ name }).where(eq(organisations.id, targetId));
+  }
+  const renamed = { ...current, name };
+  const result = finished || finishes ? await finish(tx, targetId, renamed, choices) : renamed;
+  await recordAudit(
+    tx,
+    actor,
+    finishes || choices
+      ? { action: 'organisation.setup_completed', targetId, details: { changed } }
+      : { action: 'organisation.renamed', targetId, details: {} },
+  );
+  return result;
+}
+
+/**
+ * Renames the organisation, keeps the choices that were sent, and finishes setup unless told not
+ * to. Until setup is finished there is no version to count, so a rename leaves it at 0.
+ */
 export function completeSetup(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { name, choices, version }: Answers,
+  answers: Answers,
 ): Promise<SetupRecord | 'not_allowed' | 'conflict'> {
   return db.transaction(async (tx) => {
     const scene = await openScene(tx, actor, policy);
@@ -50,31 +112,7 @@ export function completeSetup(
     if (!scene || !policy.mayAct(roleNames(await readRolesAlone(tx, scene.me)))) {
       return 'not_allowed';
     }
-    const organisationId = actor.organisationId;
-    const current = await getSetup(tx, organisationId);
-    if (version !== current.version) {
-      return 'conflict';
-    }
-    const changed = SETUP_FIELDS.filter((field) =>
-      field === 'name' ? name !== current.name : choices[field] !== current.choices?.[field],
-    );
-    if (changed.length === 0) {
-      return current;
-    }
-    if (name !== current.name) {
-      await tx.update(organisations).set({ name }).where(eq(organisations.id, organisationId));
-    }
-    const next = { ...choices, version: current.version + 1 };
-    const [saved] = await tx
-      .insert(setups)
-      .values({ organisationId, ...next })
-      .onConflictDoUpdate({ target: setups.organisationId, set: next })
-      .returning();
-    await recordAudit(tx, actor, {
-      action: 'organisation.setup_completed',
-      targetId: organisationId,
-      details: { changed },
-    });
-    return { name, choices, completedAt: saved.completedAt, version: saved.version };
+    const current = await getSetup(tx, actor.organisationId);
+    return answers.version === current.version ? save(tx, actor, current, answers) : 'conflict';
   });
 }
