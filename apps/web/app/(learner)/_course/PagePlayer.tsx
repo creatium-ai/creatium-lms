@@ -15,26 +15,30 @@ import { Stage } from './Video.styles';
 
 const FINISHED = 'I have finished';
 
+function NotOpen({ failed, again }: { failed: boolean; again: () => void }): JSX.Element {
+  return (
+    <Panel>
+      {failed ? (
+        <>
+          <Notice tone="warning">The page could not be opened.</Notice>
+          <Actions>
+            <Button onClick={again}>Try again</Button>
+          </Actions>
+        </>
+      ) : (
+        <Spinner label="Opening the page" />
+      )}
+    </Panel>
+  );
+}
+
 /** A lesson that is read here: its words, then the way to say it was read. */
 export function PagePlayer({ live }: PlayerProps): JSX.Element {
   const { doc, failed, again } = usePage(live);
   const finish = useFinish(live);
   const isFramed = useLessonFrame() !== null;
   if (doc === null) {
-    return (
-      <Panel>
-        {failed ? (
-          <>
-            <Notice tone="warning">The page could not be opened.</Notice>
-            <Actions>
-              <Button onClick={again}>Try again</Button>
-            </Actions>
-          </>
-        ) : (
-          <Spinner label="Opening the page" />
-        )}
-      </Panel>
-    );
+    return <NotOpen failed={failed} again={again} />;
   }
   // A picture sends no header of ours, so its address names the LMS.
   const pictureAt = (id: string): string =>
@@ -47,13 +51,13 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
         <PageBody doc={doc} pictureAt={pictureAt} />
       </Sheet>
       {live.course.state === 'in_progress' ? (
-        <Finish>
-          <Under>
+        <Under>
+          <Finish>
             <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
               {FINISHED}
             </Button>
-          </Under>
-        </Finish>
+          </Finish>
+        </Under>
       ) : null}
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>
