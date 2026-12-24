@@ -2,6 +2,7 @@ import type { Permission, Role } from '@open-lms/contracts';
 import {
   ADMIN_MENU,
   entriesOf,
+  sectionPathOf,
   type AdminMenuEntry,
   type AdminMenuGroup,
   type AdminSectionKey,
@@ -75,15 +76,23 @@ export function menuFor(
     .filter((group) => group.entries.length > 0);
 }
 
+/** The pages of a section this person may open, in the menu's order. */
+export const sectionPagesFor = (
+  access: Access,
+  section: AdminSectionKey,
+  menu: readonly AdminMenuGroup[] = ADMIN_MENU,
+  mailAvailable = false,
+): AdminMenuEntry[] =>
+  entriesOf(menuFor(access, menu, mailAvailable)).filter((entry) => entry.section === section);
+
 /**
- * Where a section starts for this person: the first of its pages in their menu, which is where
- * the rail's item for the section links. Null when they may open none of them.
+ * Where a section starts for this person, which is where the rail's item for it links: its own
+ * address, or the page itself when there is only one. Null when they may open none.
  */
 export function sectionPathFor(
   access: Access,
   section: AdminSectionKey,
   menu: readonly AdminMenuGroup[] = ADMIN_MENU,
 ): string | null {
-  const first = entriesOf(menuFor(access, menu)).find((entry) => entry.section === section);
-  return first?.path ?? null;
+  return sectionPathOf(section, sectionPagesFor(access, section, menu));
 }

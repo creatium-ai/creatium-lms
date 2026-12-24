@@ -123,54 +123,12 @@ test.describe('the admin shell on a desktop', () => {
     });
   });
 
-  test('Settings holds its pages as tabs, only those the person may open', async ({
-    page,
-    signInAs,
-  }) => {
-    const shell = new AdminShellPage(page);
-    const tabs = shell.settingsTabs.getByRole('tab');
-
-    for (const persona of ['it-admin', 'admin'] as const) {
-      await test.step(`${persona} can move between all settings tabs`, async () => {
-        await signInAs(persona);
-        await shell.openShell();
-        await shell.menuLink('Settings').click();
-        await expect(shell.heading('Your account')).toBeVisible();
-        expect(await tabs.allInnerTexts()).toEqual([
-          'Your account',
-          'Company',
-          'Connectors',
-          'MCP',
-          'Outside tools',
-          'Sign-in',
-          'Email',
-          'AI provider',
-          'AI coach',
-          'Audit log',
-        ]);
-        await tabs.filter({ hasText: 'Audit log' }).click();
-        await expect(shell.heading('Audit log')).toBeVisible();
-        await expect(shell.settingsTabs.getByRole('tab', { selected: true })).toHaveText(
-          'Audit log',
-        );
-        await expect(shell.menuLink('Settings')).toHaveAttribute('aria-current', 'page');
-        await expectNoA11yViolations(page);
-      });
-    }
-
-    await test.step('a creator has none of them', async () => {
-      await signInAs('author');
-      await shell.open('/admin/settings/mcp');
-      await expect(shell.heading('You do not have access to this page')).toBeVisible();
-    });
-  });
-
   test('a manager sees only the sections a manager can open', async ({ page, signInAs }) => {
     const shell = new AdminShellPage(page);
     await signInAs('manager');
     await shell.open();
     await expect(shell.heading(HOME_HEADING)).toBeVisible();
-    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics', 'Settings']);
+    expect(await shell.menuLabels()).toEqual(['Home', 'People', 'Teams', 'Analytics']);
     await expect(shell.section('Recent activity')).toHaveCount(0);
     await expect(shell.section('Your courses')).toHaveCount(0);
     const results = shell.section('How learning is going');
@@ -185,12 +143,22 @@ test.describe('the admin shell on a desktop', () => {
     await shell.openShell();
     await shell.accountButton('Asha Rao').click();
     const menu = page.getByRole('menu');
-    await expect(page.getByText('asha.rao@example.org')).toBeVisible();
-    await expect(menu).toContainText('Roles: Admin, Creator');
+    await expect(page.locator('small').getByText('Admin, Creator', { exact: true })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
     await expectNoA11yViolations(page);
     await menu.getByRole('menuitem', { name: 'My learning' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
+  });
+
+  test('a person opens their own account from their picture', async ({ page, signInAs }) => {
+    const shell = new AdminShellPage(page);
+    await signInAs('author');
+    await shell.openShell();
+    await shell.accountButton('Mara Voss').click();
+    await page.getByRole('menuitem', { name: 'Your account' }).click();
+    await expect(shell.heading('Your account')).toBeVisible();
+    await expect(shell.menu.locator('[aria-current="page"]')).toHaveCount(0);
+    await expectNoA11yViolations(page);
   });
 
   test('each page load asks the API who is signed in exactly once', async ({

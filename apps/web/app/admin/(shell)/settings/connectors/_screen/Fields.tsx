@@ -27,6 +27,7 @@ export function AppFields(props: FieldsProps): JSX.Element {
       </div>
       <TextField
         label="Client ID"
+        placeholder="Paste the client ID"
         value={value.clientId}
         disabled={disabled}
         autoComplete="off"
@@ -35,6 +36,7 @@ export function AppFields(props: FieldsProps): JSX.Element {
       />
       <TextField
         label="Client secret"
+        placeholder="Paste the client secret"
         type="password"
         hint="It is stored encrypted and never shown again."
         value={value.clientSecret}

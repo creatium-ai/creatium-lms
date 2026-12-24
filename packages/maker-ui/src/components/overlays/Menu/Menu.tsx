@@ -8,7 +8,8 @@ import { useMenu } from './useMenu';
 import type { MenuState } from './useMenu';
 import { MoreIcon } from '../../../icons';
 
-const OFFSET = [{ name: 'offset', options: { offset: [0, 4] } }];
+const NEAR = 4;
+const away = (distance: number) => [{ name: 'offset', options: { offset: [0, distance] } }];
 
 function triggerProps(menu: MenuState, disabled?: boolean): MenuTriggerProps {
   return {
@@ -45,6 +46,7 @@ export function Menu({
   renderTrigger,
   header,
   placement,
+  distance = NEAR,
   onOpenChange,
   disabled,
 }: MenuProps): JSX.Element {
@@ -58,7 +60,7 @@ export function Menu({
         open={menu.open}
         anchorEl={() => menu.trigger.current as HTMLElement}
         placement={placement ?? 'bottom-end'}
-        modifiers={OFFSET}
+        modifiers={away(distance)}
       >
         <MenuPaper ref={menu.paper}>
           {header ? (

@@ -2,8 +2,6 @@ import type { MailTestResult } from '@open-lms/contracts';
 import type { MailAnswer, MailFailure, MailField } from './change';
 
 export const PICK = 'Who sends your email?';
-export const OPTIONAL =
-  'You can skip this. Until you set up email, each invite shows a link to pass on.';
 export const SERVER = 'Email is set up on the server. Ask whoever runs it to make changes.';
 export const UNREADABLE = 'The email settings could not be read. Reload to try again.';
 

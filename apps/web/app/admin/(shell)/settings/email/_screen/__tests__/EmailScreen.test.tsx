@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('setting up email', () => {
-  it('starts with the choice, and explains how invites work without email', () => {
+  it('starts with the choice of provider, and has nothing to remove', () => {
     show();
     expect(screen.getByRole('radiogroup', { name: 'Who sends your email?' })).toBeTruthy();
     expect(screen.getAllByRole('radio').map((item) => item.textContent)).toEqual([
@@ -47,7 +47,6 @@ describe('setting up email', () => {
       microsoft,
       other,
     ]);
-    expect(screen.getByText(/link to pass on/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 
@@ -191,16 +190,17 @@ describe('a saved account', () => {
     expect(field('Password').getAttribute('aria-invalid')).toBe('true');
   });
 
-  it('only removes saved settings after confirmation and restores the invite explanation', async () => {
+  it('only removes saved settings after confirmation, and says what that does to invites', async () => {
     action.mockResolvedValue({ kind: 'saved', settings: { source: 'none' } });
     show(saved());
     await press('Remove');
     expect(action).not.toHaveBeenCalled();
+    expect(screen.getByText(/invite will show a link to pass on/)).toBeTruthy();
     await userEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
     );
     expect(action).toHaveBeenCalledWith({ do: 'remove' });
-    expect(await screen.findByText(/link to pass on/i)).toBeTruthy();
+    expect(await screen.findByText('Removed.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 });

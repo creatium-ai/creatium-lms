@@ -72,9 +72,19 @@ export class AdminShellPage {
     return this.page.getByRole('link', { name: 'Skip to content' });
   }
 
-  /** The settings pages, as tabs on each of them. */
+  /** The four tabs of Settings. */
   get settingsTabs(): Locator {
     return this.page.getByRole('tablist', { name: 'Settings' });
+  }
+
+  /** A row of a Settings tab, which opens a page. Its name may be followed by how it stands. */
+  settingsRow(name: string): Locator {
+    return this.main.getByRole('listitem').getByRole('link', { name: new RegExp(`^${name}`) });
+  }
+
+  /** From an opened page of Settings to the tab that lists it. */
+  settingsBack(tab: string): Locator {
+    return this.main.getByRole('link', { name: tab, exact: true });
   }
 
   accountButton(name: string): Locator {

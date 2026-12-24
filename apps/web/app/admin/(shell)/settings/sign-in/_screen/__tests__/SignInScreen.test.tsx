@@ -13,16 +13,17 @@ vi.mock(
 );
 vi.mock('../../_actions/actions', () => ({}));
 
-const tab = (key: string, label: string, path: string): ShellEntry => ({
+const page = (key: string, label: string, path: string, tab?: ShellEntry['tab']): ShellEntry => ({
   key,
+  tab,
   label,
   path,
   icon: 'gear',
   summary: `${label} summary`,
 });
-const TABS = [
-  tab('sign-in', 'Sign-in', '/admin/settings/sign-in'),
-  tab('audit', 'Audit log', '/admin/settings/audit-log'),
+const PAGES = [
+  page('sign-in', 'Sign-in', '/admin/settings/sign-in', 'sign-in'),
+  page('audit', 'Audit log', '/admin/settings/audit-log', 'company'),
 ];
 const MAPPINGS: SignInView['mappings'] = {
   roles: ['admin'],
@@ -36,10 +37,10 @@ const SYNC: SignInView['sync'] = {
 
 function open(parts: Omit<SignInView, 'ways'>) {
   const view = { ways: WAYS, ...parts };
-  const settings = { ...tab('settings', 'Settings', '/admin/settings/sign-in'), tabs: TABS };
+  const settings = { ...page('settings', 'Settings', '/admin/settings'), pages: PAGES };
   return renderInTheme(
     <ShellMenuProvider groups={[{ key: 'administration', label: 'Admin', entries: [settings] }]}>
-      <SignInScreen title="Sign-in" view={view} />
+      <SignInScreen view={view} />
     </ShellMenuProvider>,
   );
 }
@@ -53,20 +54,20 @@ const cardNames = () =>
 afterEach(cleanup);
 
 describe('the sign-in settings screen', () => {
-  it('is headed by its name, with the settings tabs above and this one marked', () => {
+  it('is a tab of Settings, and marks itself', () => {
     open({ mappings: MAPPINGS, sync: SYNC });
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Sign-in');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Settings');
     const selected = screen.getAllByRole('tab', { selected: true });
     expect(selected.map((item) => item.textContent)).toEqual(['Sign-in']);
   });
 
-  it('draws the ways to sign in, then a closed row for each thing to set up', () => {
+  it('draws a closed row for the ways to sign in and each thing to set up', () => {
     open({ mappings: MAPPINGS, sync: SYNC });
     expect(cardNames()).toEqual(['Ways to sign in', 'Roles from groups', 'Account sync', ADD]);
     for (const row of screen.getAllByRole('button', { expanded: false })) {
       expect(document.getElementById(row.getAttribute('aria-controls') ?? '')?.hidden).toBe(true);
     }
-    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(3);
+    expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(4);
   });
 
   it('leaves out the groups for a person who may not manage roles', () => {

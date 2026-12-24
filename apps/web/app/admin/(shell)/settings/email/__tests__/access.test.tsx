@@ -7,7 +7,7 @@ import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import * as adminApi from '../../../../../_api/admin-call';
 import { ACCESS_TOKEN_COOKIE } from '../../../../../_auth/session';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsRows } from '../../../../_ui/settings';
 import AdminShellLayout from '../../../layout';
 import { InviteButton } from '../../../people/_invite/InviteDialog';
 import { loadInviteSetup } from '../../../people/_invite/setup';
@@ -22,7 +22,7 @@ vi.mock(
 );
 
 const PATH = '/admin/settings/email';
-const tab = () => screen.queryByRole('tab', { name: 'Email' });
+const row = () => screen.queryByRole('link', { name: 'Email' });
 const link = () => screen.queryByRole('link', { name: 'Set up email' });
 
 function answer(me = personWith('admin'), status = 200) {
@@ -45,7 +45,7 @@ async function open(me = personWith('admin'), mailReady = false) {
   const setup = await loadInviteSetup(me);
   const children = (
     <>
-      <SettingsTabs current="ai" />
+      <SettingsRows tab="company" states={{}} />
       <InviteButton setup={{ ...setup, mailReady }} />
     </>
   );
@@ -54,7 +54,7 @@ async function open(me = personWith('admin'), mailReady = false) {
 
 beforeEach(() => {
   resetRequest();
-  resetNavigation('/admin/settings/ai');
+  resetNavigation('/admin/settings');
   request.cookies[ACCESS_TOKEN_COOKIE] = 'test-session';
   vi.stubEnv('API_BASE_URL', 'https://api.example.org');
 });
@@ -68,7 +68,7 @@ afterEach(() => {
 it('offers Email in Settings and in the no-mail notice when this install permits it', async () => {
   answer();
   await open();
-  expect(tab()?.getAttribute('href')).toBe(PATH);
+  expect(row()?.getAttribute('href')).toBe(PATH);
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()?.getAttribute('href')).toBe(PATH);
 });
@@ -76,7 +76,7 @@ it('offers Email in Settings and in the no-mail notice when this install permits
 it('hides both entries when the API refuses this install', async () => {
   answer(personWith('admin'), 403);
   await open();
-  expect(tab()).toBeNull();
+  expect(row()).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()).toBeNull();
 });
@@ -84,7 +84,7 @@ it('hides both entries when the API refuses this install', async () => {
 it('does not ask about email settings for a person without platform.manage', async () => {
   const send = answer(lesserAdmin());
   await open(lesserAdmin());
-  expect(tab()).toBeNull();
+  expect(row()).toBeNull();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(link()).toBeNull();
   expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
@@ -138,8 +138,8 @@ it('keeps other settings and invites usable when reading mail settings throws', 
     request.path === '/admin/mail' ? Promise.reject(new Error('no answer')) : call(request),
   );
   await open();
-  expect(tab()).toBeNull();
-  expect(screen.getByRole('tab', { name: 'AI provider' })).toBeTruthy();
+  expect(row()).toBeNull();
+  expect(screen.getByRole('link', { name: 'Audit log' })).toBeTruthy();
   await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
   expect(screen.getByRole('textbox', { name: 'Emails' })).toBeTruthy();
   expect(link()).toBeNull();

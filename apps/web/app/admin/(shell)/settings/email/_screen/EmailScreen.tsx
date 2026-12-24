@@ -5,13 +5,11 @@ import {
   Button,
   ConfirmDialog,
   Notice,
-  PageHeader,
   RadioGroup,
   SectionCard,
 } from '@open-lms/maker-ui';
 import { useState, type FormEvent, type JSX } from 'react';
-import { PageStack } from '../../../../_ui/parts';
-import { SettingsTabs } from '../../../../_ui/settings';
+import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import { Actions, Form, ProviderCards, Said } from '../../_shared/provider-styles';
 import { PROVIDERS } from './account';
 import * as C from './copy';
@@ -69,15 +67,7 @@ function Remove({ form }: { form: MailForm }): JSX.Element {
   );
 }
 
-function Header({ optional }: { optional?: boolean }): JSX.Element {
-  return (
-    <PageHeader
-      title="Email"
-      tabs={<SettingsTabs current="email" />}
-      description={optional ? C.OPTIONAL : undefined}
-    />
-  );
-}
+const TOP = <SettingsPageTop entry={{ key: 'email', label: 'Email' }} />;
 
 /** What stops email until somebody acts, before anyone fills in the form. */
 function Problem({ settings }: { settings: MailSettings }): JSX.Element | null {
@@ -97,8 +87,8 @@ function Edit({ initial }: { initial: MailSettings }): JSX.Element {
     void form.run('save');
   };
   return (
-    <PageStack>
-      <Header optional={source === 'none'} />
+    <SettingsStack>
+      {TOP}
       <Problem settings={form.settings} />
       <ProviderCards columns={3}>
         <RadioGroup
@@ -120,7 +110,7 @@ function Edit({ initial }: { initial: MailSettings }): JSX.Element {
           <FormActions form={form} />
         </Form>
       </SectionCard>
-    </PageStack>
+    </SettingsStack>
   );
 }
 
@@ -129,10 +119,10 @@ function Unavailable({ settings }: { settings: MailSettings | null }): JSX.Eleme
   const byServer = settings?.source === 'server';
   const problem = settings?.needsKey ? C.NEEDS_KEY : C.UNREADABLE;
   return (
-    <PageStack>
-      <Header />
+    <SettingsStack>
+      {TOP}
       <Notice tone={byServer ? 'info' : 'warning'}>{byServer ? C.SERVER : problem}</Notice>
-    </PageStack>
+    </SettingsStack>
   );
 }
 

@@ -9,13 +9,14 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 const SETTINGS = '/admin/settings';
 
-// Who types the address, and the first Settings page they may open.
+// Who types the address, and where it leads: the tabs, or the one page that is theirs.
 const LED: readonly [Persona, string, string | RegExp][] = [
-  ['it-admin', '/admin/settings/account', 'Your account'],
+  ['it-admin', '/admin/settings', 'Settings'],
+  ['admin', '/admin/settings', 'Settings'],
   ['manager', '/admin/settings/account', 'Your account'],
   ['author', '/admin/settings/account', 'Your account'],
   ['unit-manager', '/admin/settings/account', 'Your account'],
-  ['auditor', '/admin/settings/account', 'Your account'],
+  ['auditor', '/admin/settings/audit-log', 'Audit log'],
 ];
 
 for (const [persona, path, heading] of LED) {
@@ -46,3 +47,26 @@ for (const [persona, heading] of NOT_LED) {
     await expectNoHorizontalOverflow(page);
   });
 }
+
+// Links kept from before Settings had four tabs.
+const KEPT: readonly [string, string][] = [
+  ['general', 'Company name'],
+  ['audit-log', 'Audit log'],
+  ['sign-in', 'Settings'],
+  ['ai', 'AI provider'],
+  ['ai-coach', 'AI coach'],
+  ['connectors', 'Connectors'],
+  ['mcp', 'MCP'],
+  ['outside-tools', 'Outside tools'],
+  ['account', 'Your account'],
+];
+
+test('every address of a settings page from before still opens it', async ({ page, signInAs }) => {
+  const shell = new AdminShellPage(page);
+  await signInAs('admin');
+  for (const [name, heading] of KEPT) {
+    await shell.open(`${SETTINGS}/${name}`);
+    await expect(page).toHaveURL(new RegExp(`${SETTINGS}/${name}$`));
+    await expect(shell.heading(heading)).toBeVisible();
+  }
+});
