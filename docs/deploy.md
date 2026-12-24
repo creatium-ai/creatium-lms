@@ -1202,6 +1202,10 @@ the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, n
 open every LMS of an account. Never list one there that a single company runs. When a service is in
 both places, its company wins.
 
+Never use an alias again for another service. The LMS remembers accounts by the alias of their service.
+An account that was linked to a service without a company, and is not linked to it any more, opens
+nothing until you [release it](#let-an-account-open-other-lmss-again).
+
 #### Disconnect a company's service or directory
 
 An account that a company's service or directory could sign in once opens that company only, also after
@@ -1241,7 +1245,8 @@ Each of those companies gets a record in its audit log.
 
 #### Go back to an older version
 
-First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. Accounts
+First set `COMPANY_SHARED_ACCOUNTS=false` and restart, so that no account gets another LMS. An account
+that was [kept for a company](#disconnect-a-companys-service-or-directory) still opens that company only. Accounts
 that already have several keep them, and the older version would mix their roles. List them:
 
 ```sql
