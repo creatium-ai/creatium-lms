@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type Express } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { CompanySignInPass, CompanySignUpResponse, ErrorBody } from '@open-lms/contracts';
@@ -115,9 +115,9 @@ async function call(app: Express, path: string, data?: object, ip = IP, peer = '
 const routes = (app: Express) =>
   (app.locals.routes as RouteInfo[]).filter((r) => r.path.startsWith(START));
 
-async function sent(app: Express) {
+async function sent(app: Express, details = company) {
   const before = mailer.sent.length;
-  const answer = await call(app, START, company);
+  const answer = await call(app, START, details);
   expect(answer.status).toBe(200);
   await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
   const { id } = CompanySignUpResponse.parse(answer.body);
@@ -262,11 +262,34 @@ it('shows the next free address both before sending and if taken while the code 
   expect(chosen).toHaveLength(0);
 });
 
-it('ends the old code on resend, locks out five wrong guesses across instances and checks expiry', async () => {
+it('keeps the first code valid when another browser starts with the same email', async () => {
   const app = server();
-  const old = await sent(app);
+  const { id, code } = await sent(app);
+  const other = { name: 'Elm School', slug: 'elm-school', email: company.email };
+  const second = await call(app, START, other, '192.0.2.9');
+  expect(second.status).toBe(200);
+  expect(CompanySignUpResponse.parse(second.body).id).not.toBe(id);
+
+  const checked = await call(app, START + '/check', { id, code });
+  expect(checked).toMatchObject({ status: 200, body: { proof: expect.any(String) } });
+});
+
+it('lets each code work with its own request after a resend', async () => {
+  const app = server();
+  const first = await sent(app);
+  const resend = await sent(app);
+  expect(resend.id).not.toBe(first.id);
+  for (const { id, code } of [first, resend]) {
+    expect(await call(app, START + '/check', { id, code })).toMatchObject({
+      status: 200,
+      body: { proof: expect.any(String) },
+    });
+  }
+});
+
+it('locks out five wrong guesses across instances and checks expiry', async () => {
+  const app = server();
   const body = await sent(app);
-  expect((await call(app, CONFIRM, old)).status).toBe(400);
   const wrong = body.code === '100000' ? '200000' : '100000';
   for (let i = 0; i < 5; i++) {
     expect((await call(app, CONFIRM, { ...body, code: wrong })).status).toBe(400);
@@ -280,6 +303,33 @@ it('ends the old code on resend, locks out five wrong guesses across instances a
     .where(eq(schema.companySignUps.id, next.id));
   expect((await call(app, CONFIRM, next)).status).toBe(400);
   expect(chosen).toHaveLength(0);
+});
+
+it('creates one company and account when different requests for the same email confirm at once', async () => {
+  const app = server();
+  const first = await sent(app);
+  const otherSlug = company.slug + '-other';
+  const other = await sent(app, { ...company, slug: otherSlug });
+  expect(await pending(first.id)).toHaveLength(1);
+  expect(await pending(other.id)).toHaveLength(1);
+  const requests = [first, other];
+  const results = await Promise.all(requests.map((body) => call(app, CONFIRM, body)));
+  expect(results.map(({ status }) => status).sort()).toEqual([200, 400]);
+  expect(chosen).toHaveLength(1);
+  const made = await t.db
+    .select()
+    .from(schema.organisations)
+    .where(inArray(schema.organisations.slug, [company.slug, otherSlug]));
+  expect(made).toMatchObject([{ id: chosen[0].organisationId }]);
+  const people = await t.db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.email, company.email));
+  expect(people).toMatchObject([
+    { id: chosen[0].personId, organisationId: chosen[0].organisationId },
+  ]);
+  const loser = requests[results.findIndex(({ status }) => status === 400)];
+  expect(await pending(loser.id)).toEqual([]);
 });
 
 it('creates one company on simultaneous confirmations and signs the new IT admin straight in', async () => {
