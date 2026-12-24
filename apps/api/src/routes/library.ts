@@ -15,8 +15,10 @@ import {
   type LibraryContentValues,
   type LibraryItemRecord,
   listLibraryItems,
+  listLibraryWithUploads,
   setLibraryItemArchived,
   updateLibraryItem,
+  type UploadedVideo,
 } from '@open-lms/db';
 import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
@@ -49,6 +51,26 @@ const toLibraryItem = (item: LibraryItemRecord): LibraryItem => ({
   updatedAt: iso(item.updatedAt),
 });
 
+/** The library keeps no row for it: its id is that of its course. */
+const toUploadedItem = ({ course, video }: UploadedVideo): LibraryItem => ({
+  id: course.id,
+  courseId: course.id,
+  title: course.title,
+  description: course.description,
+  content: LibraryContent.parse(toContent(course, video)),
+  thumbnailUrl: course.thumbnailUrl,
+  coverPhoto: course.coverPhoto,
+  coverVersion: course.coverVersion,
+  usedInCourses: 0,
+  archivedAt: null,
+  createdAt: iso(course.createdAt),
+  updatedAt: iso(course.updatedAt),
+});
+
+/** An uploaded video cannot be put away, nor go into another course. */
+const holdsUploads = ({ kind, forCourse, archived }: LibraryListQuery): boolean =>
+  !forCourse && !archived && (kind === undefined || kind === 'video');
+
 function found(item: LibraryItemRecord | undefined): LibraryItem {
   if (!item) {
     throw new ApiError('not_found', 'There is no such library item');
@@ -65,7 +87,8 @@ function registerList(api: Api, db: () => Database): void {
     response: LibraryList,
     handler: async ({ principal, query }) => {
       const { cursor, kind, forCourse, ...filter } = query;
-      const page = await listLibraryItems(db(), {
+      const list = holdsUploads(query) ? listLibraryWithUploads : listLibraryItems;
+      const page = await list(db(), {
         ...filter,
         shownAs: kind,
         kinds: forCourse ? LIBRARY_KINDS_FOR_COURSES : undefined,
@@ -73,7 +96,9 @@ function registerList(api: Api, db: () => Database): void {
         after: decodeCursor(EnrolmentListKey, cursor),
       });
       return {
-        items: page.items.map(toLibraryItem),
+        items: page.items.map((entry) =>
+          'video' in entry ? toUploadedItem(entry) : toLibraryItem(entry),
+        ),
         nextCursor: encodeCursor(page.next),
         total: page.total,
       };
