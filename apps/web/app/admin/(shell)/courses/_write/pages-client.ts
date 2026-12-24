@@ -1,6 +1,12 @@
 'use client';
 
-import { LessonPage, LessonPicture, SavedPage, type PageDoc, type PictureBody } from '@open-lms/contracts';
+import {
+  LessonPage,
+  LessonPicture,
+  SavedPage,
+  type PageDoc,
+  type PictureBody,
+} from '@open-lms/contracts';
 import type { ZodType } from 'zod';
 
 const PAGES = '/admin-api/lesson-pages';
@@ -58,7 +64,6 @@ export const PAGE_CALLS = {
 };
 export type PageCalls = typeof PAGE_CALLS;
 
-export const sendPicture = (picture: PictureBody) =>
-  call('POST', PICTURES, LessonPicture, picture);
+export const sendPicture = (picture: PictureBody) => call('POST', PICTURES, LessonPicture, picture);
 
 export const pictureAt = (pictureId: string): string => `${PICTURES}/${pictureId}`;

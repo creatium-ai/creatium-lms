@@ -26,9 +26,7 @@ export interface PageWriterProps {
 type Opened = { page: LessonPage | null } | 'opening' | 'failed';
 
 function useOpened(pageId: string | null, round: number): Opened {
-  const [opened, setOpened] = useState<Opened>(
-    pageId === null ? { page: null } : 'opening',
-  );
+  const [opened, setOpened] = useState<Opened>(pageId === null ? { page: null } : 'opening');
   useEffect(() => {
     let isLeft = false;
     if (pageId !== null) {

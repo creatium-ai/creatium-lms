@@ -3,7 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LINK_CONTENT } from '../../__tests__/course-seeds.js';
 import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
 import { PAGE_ITEM, pageDoc, seedPage, seedPicture } from '../../__tests__/page-seeds.js';
-import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '../../__tests__/test-db.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import {
   addLessonPicture,
@@ -35,7 +40,7 @@ const words = (text: string, pictureIds: string[] = []) => ({
 async function course(pageId: string, published: boolean) {
   const [row] = await test.db
     .insert(schema.courses)
-    .values({ organisationId: org, title: 'Course', published })
+    .values({ organisationId: org, title: 'Course', published, hasModules: true })
     .returning();
   const module = await seedModule(test.db, { organisationId: org, courseId: row.id });
   const itemId = await seedItem(test.db, module, 0, { ...PAGE_ITEM, pageId });
@@ -58,7 +63,10 @@ describe('saving a page', () => {
     const { courseId } = await course(pageId, true);
     const write = () => savePage(test.db, org, { id: pageId, revision: 1 }, words('New'));
     expect(await write()).toEqual({ status: 'live' });
-    await test.db.update(schema.courses).set({ published: false }).where(eq(schema.courses.id, courseId));
+    await test.db
+      .update(schema.courses)
+      .set({ published: false })
+      .where(eq(schema.courses.id, courseId));
     expect((await write()).status).toBe('saved');
   });
 

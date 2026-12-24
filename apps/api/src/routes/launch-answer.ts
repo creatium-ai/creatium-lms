@@ -1,5 +1,11 @@
 import { type ItemLaunchResponse, PageDoc } from '@open-lms/contracts';
-import { findPage, REPORT_EVERY_SECONDS, videoFiles, type Database, type LaunchResult } from '@open-lms/db';
+import {
+  findPage,
+  REPORT_EVERY_SECONDS,
+  videoFiles,
+  type Database,
+  type LaunchResult,
+} from '@open-lms/db';
 import { playbackFor } from '../videos/playback.js';
 import { toAttemptProgress, toContent } from './course-shapes.js';
 

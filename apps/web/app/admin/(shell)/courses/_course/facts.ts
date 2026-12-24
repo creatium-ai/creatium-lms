@@ -42,7 +42,5 @@ export function completionOf(content: Addressed | CourseContentInput): string {
   if (content.kind !== 'link') {
     return ON_RESULT[content.kind];
   }
-  return content.completionRule === 'on_open'
-    ? 'Done as soon as the learner opens it'
-    : ON_CONFIRM;
+  return content.completionRule === 'on_open' ? 'Done as soon as the learner opens it' : ON_CONFIRM;
 }

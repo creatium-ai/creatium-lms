@@ -14,7 +14,8 @@ const hostOf = ({ hostname }: URL): string => hostname.replace(/^www\./, '');
 
 /** "1m30s", "90s" or "90", as the share button writes where to start. */
 function startOf(time: string | null): string {
-  const [, minutes = '0', seconds = '0'] = /^(?:(\d{1,3})m)?(?:(\d{1,5})s?)?$/.exec(time ?? '') ?? [];
+  const [, minutes = '0', seconds = '0'] =
+    /^(?:(\d{1,3})m)?(?:(\d{1,5})s?)?$/.exec(time ?? '') ?? [];
   const start = Number(minutes) * 60 + Number(seconds);
   return start > 0 ? `?start=${start}` : '';
 }
@@ -35,8 +36,12 @@ function youtube(url: URL): string | null {
 
 function vimeo(url: URL): string | null {
   const isVimeo = ['vimeo.com', 'player.vimeo.com'].includes(hostOf(url));
-  const [, id, secret = url.searchParams.get('h')] = isVimeo ? (VIMEO.exec(url.pathname) ?? []) : [];
-  return id ? `https://player.vimeo.com/video/${id}${secret ? `?h=${encodeURIComponent(secret)}` : ''}` : null;
+  const [, id, secret = url.searchParams.get('h')] = isVimeo
+    ? (VIMEO.exec(url.pathname) ?? [])
+    : [];
+  return id
+    ? `https://player.vimeo.com/video/${id}${secret ? `?h=${encodeURIComponent(secret)}` : ''}`
+    : null;
 }
 
 /** Where a video is played from. Only https, and never this very site. */

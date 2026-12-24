@@ -53,7 +53,10 @@ function isShownAs(kind: LibraryKindName) {
     return isKind;
   }
   return kind === 'link'
-    ? and(isKind, or(isNull(libraryItems.activity), notInArray(libraryItems.activity, [...LABELLED])))
+    ? and(
+        isKind,
+        or(isNull(libraryItems.activity), notInArray(libraryItems.activity, [...LABELLED])),
+      )
     : or(isKind, eq(libraryItems.activity, kind));
 }
 

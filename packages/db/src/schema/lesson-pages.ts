@@ -35,7 +35,10 @@ export const lessonPages = pgTable(
       .references(() => organisations.id, { onDelete: 'cascade' }),
     doc: jsonb('doc').$type<StoredPageDoc>().notNull(),
     /** The pictures in `doc`, so who may see one is told without reading the page. */
-    pictureIds: uuid('picture_ids').array().notNull().default(sql`'{}'::uuid[]`),
+    pictureIds: uuid('picture_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     revision: integer('revision').notNull().default(1),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

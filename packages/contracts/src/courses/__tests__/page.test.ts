@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_LIST_DEPTH, MAX_PAGE_LENGTH, PageDocInput, pagePictures, type PageList } from '../page.js';
+import {
+  MAX_LIST_DEPTH,
+  MAX_PAGE_LENGTH,
+  PageDocInput,
+  pagePictures,
+  type PageList,
+} from '../page.js';
 
 const doc = (...content: unknown[]) => ({ type: 'doc', content });
 const says = (text: string, marks?: unknown[]) => ({
@@ -41,13 +47,20 @@ describe('a page as its author sends it', () => {
     ['plain HTML in place of a page', '<p>words</p>'],
     ['an attribute of its own', doc({ ...says('x'), attrs: { onclick: 'alert(1)' } })],
     ['a mark it does not know', doc(says('x', [{ type: 'style' }]))],
-    ['an attribute on a link', doc(says('x', [
-      { type: 'link', attrs: { href: 'https://example.org/', onclick: 'x' } },
-    ]))],
+    [
+      'an attribute on a link',
+      doc(says('x', [{ type: 'link', attrs: { href: 'https://example.org/', onclick: 'x' } }])),
+    ],
     ['a heading of the level of the title', doc({ type: 'heading', attrs: { level: 1 } })],
-    ['a picture by its address', doc({ type: 'image', attrs: { src: 'https://example.org/a.png' } })],
+    [
+      'a picture by its address',
+      doc({ type: 'image', attrs: { src: 'https://example.org/a.png' } }),
+    ],
     ['a list that goes too deep', doc(nested(MAX_LIST_DEPTH + 1))],
-    ['a video in a line of text', doc({ type: 'paragraph', content: [video('https://e.org/').content[0]] })],
+    [
+      'a video in a line of text',
+      doc({ type: 'paragraph', content: [video('https://e.org/').content[0]] }),
+    ],
     ['a NUL', doc(says('a\u0000b'))],
     ['half a character', doc(says('a\ud800b'))],
     ['more than fits', doc(says('a'.repeat(MAX_PAGE_LENGTH)))],

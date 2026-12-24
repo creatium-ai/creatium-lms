@@ -64,7 +64,11 @@ export function AddressPanel({ editor, panel, onClose }: AddressPanelProps): JSX
     onClose();
   };
   return (
-    <S.Panel noValidate onSubmit={submit} onKeyDown={(e) => (e.key === 'Escape' ? onClose() : null)}>
+    <S.Panel
+      noValidate
+      onSubmit={submit}
+      onKeyDown={(e) => (e.key === 'Escape' ? onClose() : null)}
+    >
       <S.Field
         // It was asked for by a press on its tool.
         autoFocus

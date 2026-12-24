@@ -20,9 +20,7 @@ export function SaveNote(props: SaveNoteProps): JSX.Element {
   const text = isStuck && state === 'saved' ? C.notKept : STATE_TEXT[state];
   return (
     <S.State>
-      <span role="status">
-        {pictures.isAdding ? C.adding : (pictures.problem ?? text)}
-      </span>
+      <span role="status">{pictures.isAdding ? C.adding : (pictures.problem ?? text)}</span>
       {state === 'changed' ? (
         <>
           <S.Quiet type="button" onClick={onReread}>

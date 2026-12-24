@@ -142,7 +142,7 @@ export const Field = styled('input')(({ theme }) => ({
   background: theme.maker.surface.card,
   color: theme.maker.text.primary,
   '&::placeholder': { color: theme.maker.text.secondary, opacity: 1 },
-  '&[aria-invalid]': { borderColor: theme.maker.border.error },
+  '&[aria-invalid]': { borderColor: theme.maker.border.danger },
   ...ring(theme),
   [COARSE]: { height: TOUCH, fontSize: 16 },
 }));
@@ -167,7 +167,7 @@ export const Bad = styled('p')(({ theme }) => ({
   flex: '1 0 100%',
   margin: 0,
   paddingInline: 4,
-  color: theme.maker.text.error,
+  color: theme.maker.status.error.fg,
 }));
 
 export const Sheet = styled('div')(({ theme }) => ({

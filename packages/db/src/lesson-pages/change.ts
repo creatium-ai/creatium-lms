@@ -45,7 +45,11 @@ async function isLive(tx: Transaction, pageId: string): Promise<boolean> {
     .from(courseItems)
     .innerJoin(courses, eq(courses.id, courseItems.courseId))
     .where(
-      and(eq(courseItems.pageId, pageId), isNull(courseItems.removedAt), eq(courses.published, true)),
+      and(
+        eq(courseItems.pageId, pageId),
+        isNull(courseItems.removedAt),
+        eq(courses.published, true),
+      ),
     )
     .limit(1);
   return item !== undefined;

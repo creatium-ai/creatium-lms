@@ -54,7 +54,10 @@ export const libraryItems = pgTable(
     index('library_items_added_by').on(t.addedBy),
     check('library_items_title_length', sql`char_length(${t.title}) between 1 and 200`),
     check('library_items_description_length', sql`char_length(${t.description}) <= 500`),
-    check('library_items_kind_known', sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page')`),
+    check(
+      'library_items_kind_known',
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'page')`,
+    ),
     check('library_items_content_url_http', httpAddress(t.contentUrl)),
     check('library_items_thumbnail_url_http', httpAddress(t.thumbnailUrl)),
     check('library_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),

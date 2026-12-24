@@ -85,6 +85,6 @@ export function useLibraryPage(onAdded: (title: string) => void, onChanged: () =
     close,
     leave: () => setOpen(null),
     write: () => start(NEW_PAGE),
-    goOn: ({ id, title, pageId = null }: LibraryCard) => start({ id, title, pageId }),
+    goOn: ({ id, title, pageId }: LibraryCard) => start({ id, title, pageId: pageId ?? null }),
   };
 }

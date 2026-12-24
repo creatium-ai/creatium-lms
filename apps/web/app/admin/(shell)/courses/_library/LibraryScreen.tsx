@@ -89,7 +89,13 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
           onLeave={page.leave}
         />
       ) : null}
-      <Adding {...{ adding, onAdded }} onWrite={write} onKind={setAdding} onClose={close} returnFocus={addButton} />
+      <Adding
+        {...{ adding, onAdded }}
+        onWrite={write}
+        onKind={setAdding}
+        onClose={close}
+        returnFocus={addButton}
+      />
     </PageStack>
   );
 }
