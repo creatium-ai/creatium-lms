@@ -2,6 +2,7 @@
 
 import Card from '@mui/material/Card';
 import { styled } from '@mui/material/styles';
+import { Turn as FoldTurn } from '../../../_ui/fold-styles';
 
 const TWO_COLUMNS = '@container page (min-width: 560px)';
 
@@ -65,14 +66,7 @@ export const Count = styled('span')(({ theme }) => ({
   [TWO_COLUMNS]: { gridColumn: '1 / -1', gridRow: 3, marginTop: 18 },
 }));
 
-export const Turn = styled('span')({
-  display: 'grid',
-  opacity: 0.7,
-  transition: 'transform 150ms',
-  '[aria-expanded="true"] > &': { transform: 'rotate(180deg)' },
-  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
-  [TWO_COLUMNS]: { gridColumn: 2, gridRow: 1 },
-});
+export const Turn = styled(FoldTurn)({ [TWO_COLUMNS]: { gridColumn: 2, gridRow: 1 } });
 
 export const Allowed = styled('ul')(({ theme }) => ({
   listStyle: 'none',

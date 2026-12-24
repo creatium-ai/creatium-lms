@@ -1,6 +1,6 @@
-export const TITLE = 'Account sync (SCIM)';
+export const TITLE = 'Account sync';
 export const LEAD =
-  'Your directory adds and removes people for you. Give it the address below and a token.';
+  'Your directory adds and removes people for you (SCIM). Give it the address below and a token.';
 
 export const ADDRESS = {
   label: 'SCIM address',
@@ -18,6 +18,15 @@ export const REVOKED = 'Revoked';
 export const CREATED = 'Created';
 export const LAST_USED = 'Last used';
 export const NEVER_USED = 'Never used';
+
+/** Off until a token works: without one no directory can sync. */
+export function stateText(tokens: readonly { revokedAt: string | null }[]): string {
+  const working = tokens.filter(({ revokedAt }) => revokedAt === null).length;
+  if (working === 0) {
+    return 'Off';
+  }
+  return working === 1 ? '1 token' : `${working} tokens`;
+}
 
 export const EMPTY = {
   title: 'No tokens yet',
