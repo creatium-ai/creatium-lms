@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import type { FailureCode } from '../../../_api/call';
 import { signUpStatus } from '../../../_api/company-sign-up';
 import { loadMe } from '../../../_api/me';
 import { keptSignInWays } from '../../../_auth/kept-sign-in-ways';
@@ -19,7 +20,7 @@ vi.mock('../../../_api/company-sign-up', () => ({ signUpStatus: vi.fn() }));
 vi.mock('../../../_auth/kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 
 const OPEN = { enabled: true, passwordRequired: false } as const;
-const closed = (code: string, status: number) =>
+const closed = (code: FailureCode, status: number) =>
   ({ ok: false, failure: { code, status, requestId: null } }) as const;
 const GOOGLE = { alias: 'google', label: 'Google' };
 const COMPANY = { alias: 'okta-main', label: 'Company SSO' };
@@ -180,7 +181,7 @@ describe('the sign-up page', () => {
     await expect(SignUpPage()).rejects.toThrow('NEXT_REDIRECT /start');
   });
 
-  it.each([
+  it.each<[string, FailureCode, number]>([
     ['is off', 'not_found', 404],
     ['cannot be checked', 'unreachable', 0],
   ])('stays as it is when company sign-up %s', async (_name, code, status) => {
