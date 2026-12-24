@@ -55,5 +55,6 @@ export default async function CompanyPage({ params }: PageProps) {
   }
   const { name, logo, look } = result.data;
   const picture = logo && `/learner-api/companies/${company}/logo?v=${logo.version}`;
-  return <BrandTheme look={look}>{signInPage(true, { name, picture, showName: true })}</BrandTheme>;
+  const signIn = await signInPage(true, { name, picture, showName: true });
+  return <BrandTheme look={look}>{signIn}</BrandTheme>;
 }

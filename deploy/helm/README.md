@@ -26,11 +26,11 @@ You need Kubernetes 1.27+, Helm 3.16+, `kubectl` configured for the cluster and 
 
 ## 2. Build the images
 
-On `linux/amd64`, you can skip the builds below and use `ghcr.io/profjim-inc/open-lms-api`
-and `ghcr.io/profjim-inc/open-lms-web` in step 6 with the same release number
+On `linux/amd64`, you can skip the builds below and use `ghcr.io/creatium-ai/open-lms-api`
+and `ghcr.io/creatium-ai/open-lms-web` in step 6 with the same release number
 (`v0.2.0`) or full commit SHA as the tag.
 The [publishing workflow](../../.github/workflows/publish-images.yml) also publishes
-`ghcr.io/profjim-inc/open-lms-keycloak` for external Keycloak deployments and updates the
+`ghcr.io/creatium-ai/open-lms-keycloak` for external Keycloak deployments and updates the
 `main` tag only on the `main` branch.
 These packages are private to the organisation, so configure the pull Secret from step 1
 with GHCR read access.
@@ -286,7 +286,7 @@ none of the three, the API makes no invite and says the web address is not set.
 use it. The chart does not run Keycloak, so its `config` cannot turn this on. Set it on your own
 Keycloak in one of two ways.
 
-**With our image,** `ghcr.io/profjim-inc/open-lms-keycloak`, add the mail settings to the container.
+**With our image,** `ghcr.io/creatium-ai/open-lms-keycloak`, add the mail settings to the container.
 Take the password from a Secret in Keycloak's own namespace. This example calls it `keycloak-mail`.
 
 ```yaml

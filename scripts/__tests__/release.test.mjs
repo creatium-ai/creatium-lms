@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 const workflow = readFileSync('.github/workflows/release.yml', 'utf8');
 const sha = '0123456789abcdef0123456789abcdef01234567';
-const IMAGES = ['api', 'web', 'keycloak'].map((name) => 'ghcr.io/profjim-inc/open-lms-' + name);
+const IMAGES = ['api', 'web', 'keycloak'].map((name) => 'ghcr.io/creatium-ai/open-lms-' + name);
 const digestOf = (image) => 'sha256:' + String(IMAGES.indexOf(image) + 1).repeat(64);
 const built = Object.fromEntries(IMAGES.map((image) => [`${image}:${sha}`, digestOf(image)]));
 
@@ -62,7 +62,7 @@ function release(
       GITHUB_REF_NAME: tag,
       GITHUB_SHA: sha,
       GITHUB_SERVER_URL: 'https://github.com',
-      GITHUB_REPOSITORY: 'ProfJim-Inc/open-lms',
+      GITHUB_REPOSITORY: 'creatium-ai/creatium-lms',
       GITHUB_ACTOR: 'ci',
       GH_TOKEN: 'fixture',
       PLACE: place,

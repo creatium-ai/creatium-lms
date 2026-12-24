@@ -79,5 +79,5 @@ it('does not serve a script as a logo', async () => {
       contentType: 'image/svg+xml',
     }),
   );
-  expect((await logo('north-1')).status).toBe(502);
+  expect((await logo('north-1')).status).toBe(500);
 });

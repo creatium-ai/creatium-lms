@@ -32,7 +32,7 @@ else
     usage
   fi
   # Our releases by default. A prefix that ends in - continues the image name: open-lms-api.
-  LMS_IMAGE_PREFIX=${LMS_IMAGE_PREFIX-ghcr.io/profjim-inc/open-lms-}
+  LMS_IMAGE_PREFIX=${LMS_IMAGE_PREFIX-ghcr.io/creatium-ai/open-lms-}
   [[ $LMS_IMAGE_PREFIX =~ ^[a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9][a-z0-9._-]*)*$ ]] ||
     fail "Set LMS_IMAGE_PREFIX to the registry and namespace containing api and web"
   [[ $LMS_IMAGE_PREFIX == *- ]] || LMS_IMAGE_PREFIX+=/
