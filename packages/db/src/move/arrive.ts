@@ -14,7 +14,10 @@ import { writeArrivingCompany } from './write.js';
 
 const { organisations, roleAssignments, users } = schema;
 
-/** What a new LMS has once its first admin has signed in and answered the questions of the setup. */
+/**
+ * What a new LMS has once its first admin has signed in, answered the questions of the setup and
+ * asked for the company of another LMS.
+ */
 const OF_A_NEW_LMS: readonly PgTable[] = [
   organisations,
   schema.organisationSetups,
@@ -22,6 +25,7 @@ const OF_A_NEW_LMS: readonly PgTable[] = [
   roleAssignments,
   schema.learnerActivity,
   schema.auditEvents,
+  schema.companyArrivals,
 ];
 
 const ofCompany = (table: PgTable): boolean =>
@@ -32,10 +36,9 @@ const TO_BE_EMPTY: readonly MovedTable[] = [
   ...MOVED_TABLES.filter(
     ({ table }) => !OF_A_NEW_LMS.includes(table) && !READY_MADE_TABLES.includes(table),
   ),
-  ...LEFT_TABLES.filter(({ is, table }) => is === 'stays' && ofCompany(table)).map(({ table }) => ({
-    table,
-    moves: [],
-  })),
+  ...LEFT_TABLES.filter(
+    ({ is, table }) => is === 'stays' && ofCompany(table) && !OF_A_NEW_LMS.includes(table),
+  ).map(({ table }) => ({ table, moves: [] })),
 ];
 
 interface Admin {
@@ -68,7 +71,7 @@ async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefi
 }
 
 /** The admin of a new LMS, and which companies there are beside their own empty one. */
-async function newLms(tx: Transaction, adminId: string) {
+export async function newLms(tx: Transaction, adminId: string) {
   const admin = await aloneIn(tx, adminId);
   if (!admin) {
     return undefined;
@@ -162,32 +165,50 @@ async function open(tx: Transaction, admin: Admin, organisationId: string, perso
     .where(eq(organisations.id, organisationId));
 }
 
+type Ready = { admin: Admin; personId: string };
+
+async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | MoveInFinished> {
+  const { adminId, organisationId, role, counts } = end;
+  // First the admin, whom a cancel at the same moment holds as well: one of the two then waits.
+  const lms = await newLms(tx, adminId);
+  if (!(await isArriving(tx, organisationId))) {
+    return { status: 'not_arriving' };
+  }
+  if (lms?.others.join() !== organisationId) {
+    return { status: 'not_empty' };
+  }
+  const written = await countMovedRows(tx, organisationId);
+  const tables = Object.keys(written).filter((table) => written[table] !== counts[table]);
+  if (tables.length > 0) {
+    return { status: 'incomplete', tables };
+  }
+  const personId = await sameAdmin(tx, organisationId, lms.admin.email, role);
+  return personId ? { admin: lms.admin, personId } : { status: 'not_the_admin' };
+}
+
 /**
  * Opens the company once every row is there. In one step the admin becomes the person they were
  * on the old LMS, and the empty company they began in goes.
  */
 export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
-  const { adminId, organisationId, role, counts } = end;
   return db.transaction(async (tx) => {
-    // First the admin, whom a cancel at the same moment holds as well: one of the two then waits.
-    const lms = await newLms(tx, adminId);
-    if (!(await isArriving(tx, organisationId))) {
-      return { status: 'not_arriving' };
+    const ready = await readyToOpen(tx, end);
+    if ('status' in ready) {
+      return ready;
     }
-    if (lms?.others.join() !== organisationId) {
-      return { status: 'not_empty' };
-    }
-    const written = await countMovedRows(tx, organisationId);
-    const tables = Object.keys(written).filter((table) => written[table] !== counts[table]);
-    if (tables.length > 0) {
-      return { status: 'incomplete', tables };
-    }
-    const personId = await sameAdmin(tx, organisationId, lms.admin.email, role);
-    if (!personId) {
-      return { status: 'not_the_admin' };
-    }
-    await open(tx, lms.admin, organisationId, personId);
+    await open(tx, ready.admin, end.organisationId, ready.personId);
     return { status: 'finished' };
+  });
+}
+
+/**
+ * What `finishMoveIn` would answer, without opening anything. It is asked before the old LMS
+ * closes for good, because after that the company has to be able to open here.
+ */
+export function checkMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
+  return db.transaction(async (tx) => {
+    const ready = await readyToOpen(tx, end);
+    return 'status' in ready ? ready : { status: 'finished' };
   });
 }
 

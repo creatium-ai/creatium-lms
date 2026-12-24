@@ -20,6 +20,7 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.videoPlaybackGrants, is: 'stays', why: OPENS },
   { table: schema.personInvites, is: 'stays', why: OPENS },
   { table: schema.companyMoves, is: 'stays', why: OPENS },
+  { table: schema.companyArrivals, is: 'stays', why: SEALED },
   { table: schema.companySignUps, is: 'stays', why: OPENS },
   { table: schema.companySignUpWrongCodes, is: 'stays', why: 'limits guessing on one server' },
   {

@@ -71,6 +71,17 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     codeHash: tokenFor(`moving ${org}`).tokenHash,
     codeExpiresAt: new Date(),
   });
+  await db.insert(schema.companyArrivals).values({
+    organisationId: org,
+    adminId: lead,
+    origin: 'https://old-lms.example.test',
+    company: 'A company on its way',
+    sealedKey: 'sealed',
+    sealedWith: 'a key',
+    counts: {},
+    files: 0,
+    bytes: 0,
+  });
   const unit = await seedUnit(db, org);
   await db
     .insert(schema.orgUnitMembers)

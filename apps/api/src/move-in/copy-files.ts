@@ -16,8 +16,8 @@ export interface FilesCopy {
   organisationId: string;
   store: MediaStore;
   patience: Patience;
-  /** Called after each page of files. A restart goes on from there. */
-  reached: (after: MovedFileName | null) => Promise<void>;
+  /** Called after each file. A restart goes on after it. */
+  reached: (after: MovedFileName) => Promise<void>;
   partBytes?: number;
 }
 
@@ -124,8 +124,8 @@ export async function copyFiles(copy: FilesCopy, from: MovedFileName | null): Pr
     const page = await readMovedFiles(copy.db, copy.organisationId, after);
     for (const file of page.files) {
       await copyFile(copy, file);
+      await copy.reached({ of: file.of, id: file.id, path: file.path });
     }
     after = page.next;
-    await copy.reached(after);
   } while (after);
 }

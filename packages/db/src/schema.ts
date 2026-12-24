@@ -5,6 +5,7 @@ export * from './schema/mcp-settings.js';
 export * from './schema/people.js';
 export * from './schema/invites.js';
 export * from './schema/company-sign-ups.js';
+export * from './schema/company-arrivals.js';
 export * from './schema/company-moves.js';
 export * from './schema/sign-in-services.js';
 export * from './schema/vouched-accounts.js';

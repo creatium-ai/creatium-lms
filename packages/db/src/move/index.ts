@@ -1,11 +1,26 @@
 export {
   cancelMoveIn,
+  checkMoveIn,
   finishMoveIn,
   startMoveIn,
   type MoveInEnd,
   type MoveInFinished,
   type MoveInStarted,
 } from './arrive.js';
+export {
+  cancelArrival,
+  claimArrival,
+  keepArrival,
+  letGoOfArrival,
+  LostArrival,
+  readArrival,
+  saveArrival,
+  startArrival,
+  type Arrival,
+  type ArrivalChanges,
+  type ArrivalEnded,
+  type NewArrival,
+} from './arrival.js';
 export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';
 export { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from './new-server.js';
 export { type MoveKey } from './key.js';

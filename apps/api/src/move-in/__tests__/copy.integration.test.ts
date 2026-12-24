@@ -1,99 +1,48 @@
-import { createServer, type Server } from 'node:http';
-import { type AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  bootstrapFirstAdmin,
   countMovedRows,
   finishMoveIn,
-  readMovedFiles,
   readMovedPage,
   schema,
   startMoveIn,
   type MovedFile,
 } from '@open-lms/db';
-import { openTestDb, seedEveryTable, type OpenTestDb } from '@open-lms/db/testing';
-import { loggedApp } from '../../__tests__/logged-app.js';
-import { newLinkSecret } from '../../invites/link.js';
+import { type OpenTestDb } from '@open-lms/db/testing';
 import { memoryMediaStore, type MemoryMediaStore } from '../../storage/memory-multipart.js';
 import { copyFiles } from '../copy-files.js';
 import { copyRows, firstRows, type RowsPlace } from '../copy-rows.js';
 import { oldLms, OldLmsTrouble, type OldLms } from '../old-lms.js';
+import { bytesOf, PART, ROLE, twoLmses, type TwoLmses } from './two-lmses.js';
 
-// Two whole LMSs, each with a database and a file store, and a real connection between them.
+const { videos } = schema;
+const { signal } = new AbortController();
 
-const { companyMoves, organisations, scormPackages, cmi5Packages, users, videos } = schema;
-const EMAIL = 'first-admin@example.test';
-const ROLE = 'it_admin';
-const PART = 64;
-
+let lmses: TwoLmses;
 let from: OpenTestDb;
 let to: OpenTestDb;
-let server: Server;
-let old: OldLms;
 let id: string;
+let key: string;
+let files: MovedFile[];
 let adminId: string;
+let old: OldLms;
 let store: MemoryMediaStore;
-const oldStore = memoryMediaStore();
-const { value: key, hash: keyHash } = newLinkSecret();
-const { signal } = new AbortController();
 let waits: unknown[] = [];
 const patience = { signal, onWait: (reason: unknown) => void waits.push(reason), firstWaitMs: 1 };
 
-const bytesOf = ({ key: place, size }: MovedFile) =>
-  Buffer.from(place.repeat(Math.ceil(size / place.length) + 1)).subarray(0, size);
-
-/** Puts every file of the company where the LMS keeps them. Some are longer than one part. */
-async function fillStore() {
-  const { db } = from;
-  for (const video of await db.select().from(videos).where(eq(videos.organisationId, id))) {
-    const place = { storageKey: `videos/${id}/${video.id}`, byteSize: PART * 3 + 5 };
-    await db.update(videos).set(place).where(eq(videos.id, video.id));
-  }
-  await db.update(scormPackages).set({ storagePrefix: `scorm/${id}/course/package/` });
-  await db.update(cmi5Packages).set({ storagePrefix: `cmi5/${id}/course/package/` });
-  const { files } = await readMovedFiles(db, id);
-  for (const file of files) {
-    const { size: length, contentType } = file;
-    await oldStore.put(file.key, Readable.from([bytesOf(file)]), { length, contentType });
-  }
-  return files;
-}
-
-let files: MovedFile[];
 beforeAll(async () => {
   vi.stubEnv('MOVE_OUT', 'true');
-  [from, to] = [await openTestDb(), await openTestDb()];
-  id = await seedEveryTable(from.db);
-  files = await fillStore();
-  const at = new Date();
-  await from.db.update(organisations).set({ closedAt: at }).where(eq(organisations.id, id));
-  await from.db
-    .update(companyMoves)
-    .set({ keyHash, connectedAt: at, pausedAt: at })
-    .where(eq(companyMoves.organisationId, id));
-  server = createServer(loggedApp({ db: from.db, media: oldStore }).app);
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const { port } = server.address() as AddressInfo;
-  old = oldLms(`http://127.0.0.1:${port}`, { allowThisMachine: true }, signal);
-
-  const first = { email: EMAIL, organisationName: 'New', role: ROLE, adminRoles: [ROLE] };
-  await bootstrapFirstAdmin(to.db, first);
-  const admin = { externalId: 'new-account', status: 'active' as const };
-  [{ id: adminId }] = await to.db
-    .update(users)
-    .set(admin)
-    .where(eq(users.email, EMAIL))
-    .returning();
+  lmses = await twoLmses();
+  ({ from, to, id, key, files, adminId } = lmses);
+  old = oldLms(lmses.origin, { allowThisMachine: true }, signal);
+  await old.pause(key);
   const { rows } = await old.rows(key, 'organisations', null);
   expect(await startMoveIn(to.db, { adminId, company: rows[0] })).toBe('started');
 });
 afterAll(async () => {
   vi.unstubAllEnvs();
-  server.closeAllConnections();
-  await new Promise((done) => server.close(done));
-  await Promise.all([from.close(), to.close()]);
+  await lmses.close();
 });
 beforeEach(() => {
   waits = [];
@@ -194,14 +143,12 @@ describe('copying a company from one LMS to another', () => {
   });
 
   it('opens with the admin as the person they were', async () => {
-    const [person] = await to.db.select().from(users).where(eq(users.organisationId, id)).limit(1);
-    await to.db.update(users).set({ email: EMAIL }).where(eq(users.id, person.id));
-    await to.db
-      .insert(schema.roleAssignments)
-      .values({ organisationId: id, userId: person.id, role: ROLE })
-      .onConflictDoNothing();
-    const counts = await countMovedRows(to.db, id);
-    const end = { adminId, organisationId: id, role: ROLE, counts };
+    const end = {
+      adminId,
+      organisationId: id,
+      role: ROLE,
+      counts: await countMovedRows(from.db, id),
+    };
     expect(await finishMoveIn(to.db, end)).toEqual({ status: 'finished' });
   });
 });
