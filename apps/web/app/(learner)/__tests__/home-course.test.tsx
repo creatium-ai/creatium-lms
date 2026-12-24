@@ -7,7 +7,6 @@ import { renderInTheme } from '../../../test/render';
 import type { MyCourse } from '../../_api/my-course';
 import { listMyCourses, readMyCourse, readMyOutline, readMyProfile } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
-import { listMyPaths } from '../../_api/my-paths';
 import HomePage from '../learner/page';
 
 vi.mock(
@@ -22,7 +21,6 @@ vi.mock('../../_api/learning', () => ({
   readMyOutline: vi.fn(),
   readMyProfile: vi.fn(),
 }));
-vi.mock('../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
 const DOWN = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
 const PROFILE = {
@@ -56,7 +54,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: PROFILE });
-  vi.mocked(listMyPaths).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
   vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: outline() });
   vi.mocked(readMyCourse).mockResolvedValue(DOWN);
   hasCourses([NEW, BEGUN]);
@@ -86,18 +83,6 @@ it('opens on the course in the address, also one further down the list', async (
 it('goes back to its own choice when the address asks for a course that cannot open', async () => {
   await open('nope');
   expect(active().getByRole('heading', { name: 'Begun' })).toBeTruthy();
-});
-
-it('puts the next course of the most urgent learning path first', async () => {
-  const path = { id: 'p', title: 'Path', description: null, dueAt: null, overdue: false };
-  const facts = { assignedAt: '2026-11-16T09:00:00.000Z', completedAt: null };
-  const next = { completedCourses: 0, totalCourses: 1, nextCourse: { id: 'new', title: 'New' } };
-  vi.mocked(listMyPaths).mockResolvedValue({
-    ok: true,
-    data: { items: [{ ...path, ...facts, ...next }], nextCursor: null },
-  });
-  await open();
-  expect(active().getByRole('heading', { name: 'New' })).toBeTruthy();
 });
 
 it('keeps the course when only its modules could not load', async () => {

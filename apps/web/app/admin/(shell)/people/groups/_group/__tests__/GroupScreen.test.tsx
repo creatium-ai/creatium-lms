@@ -305,7 +305,7 @@ describe('deleting', () => {
 
   it.each([
     ['synced', /A sync keeps this group now/],
-    ['in_use', /Courses or learning paths are assigned to this group.*under "Assigned to"/],
+    ['in_use', /Courses are assigned to this group.*under "Assigned to"/],
   ])('says why it was refused: %s', async (reason, text) => {
     actions.deleteGroupAction.mockResolvedValue(refused(reason));
     show();

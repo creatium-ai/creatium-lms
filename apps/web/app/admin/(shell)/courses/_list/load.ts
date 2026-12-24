@@ -54,20 +54,30 @@ const library: Cards = async (query) =>
 const reported: Cards = async (query) =>
   cardsOf(await fetchReportCourses(query), (page) => page.items.map(toReportCard));
 
-async function load(cards: Cards, state: ListState, recovered: boolean): Promise<ListView> {
-  const answer = await cards(toApiQuery(state));
+interface Asked {
+  state: ListState;
+  /** The courses that open one thing of their own, or the others. Left out: all of them. */
+  single?: boolean;
+}
+
+async function load(cards: Cards, asked: Asked, recovered = false): Promise<ListView> {
+  const { state, single } = asked;
+  const answer = await cards(toApiQuery(state, single));
   if (answer.ok) {
     const { cards: courses, next } = answer.data;
     return { kind: 'courses', state, courses, next, recovered, categories: [], sections: null };
   }
   // A page link can go stale (a course was renamed). The first page never does.
   return onlyTheCursor(answer, state)
-    ? load(cards, { ...state, after: null }, true)
+    ? load(cards, { single, state: { ...state, after: null } }, true)
     : { kind: 'problem', state, problem: problemOf(answer) };
 }
 
-async function loadLibrary(state: ListState): Promise<ListView> {
-  const [view, found] = await Promise.all([load(library, state, false), loadCourseCategories()]);
+async function loadLibrary({ state, single }: Required<Asked>): Promise<ListView> {
+  const [view, found] = await Promise.all([
+    load(library, { state, single }),
+    loadCourseCategories(single),
+  ]);
   if (view.kind === 'problem' || found === null) {
     return view;
   }
@@ -78,14 +88,14 @@ async function loadLibrary(state: ListState): Promise<ListView> {
 }
 
 /** Adds to each draft on the page how many learners it has. */
-async function withCounts(view: ListView): Promise<ListView> {
+async function withCounts(view: ListView, single: boolean): Promise<ListView> {
   if (view.kind === 'problem') {
     return view;
   }
   const { state, courses, sections } = view;
   const shown = sections ? sections.flatMap((section) => section.courses) : courses;
   const drafts = shown.filter((course) => course.state !== 'published').map(({ id }) => id);
-  const counts = await loadDraftCounts(drafts, toApiQuery(state));
+  const counts = await loadDraftCounts(drafts, toApiQuery(state, single));
   const counted = (cards: CourseCard[]) =>
     cards.map((card) => ({ ...card, counts: counts.get(card.id) ?? null }));
   return {
@@ -95,10 +105,23 @@ async function withCounts(view: ListView): Promise<ListView> {
   };
 }
 
-/** One page of courses for the state in the address, or the reason there is none. */
-export async function loadList(state: ListState, readsProgress: boolean): Promise<ListView> {
-  const view = await loadLibrary(state);
-  return readsProgress ? withCounts(view) : view;
+/**
+ * One page of courses for the state in the address, or the reason there is none. `single` asks for
+ * those that open one thing of their own instead.
+ */
+export async function loadList(
+  state: ListState,
+  readsProgress: boolean,
+  single = false,
+): Promise<ListView> {
+  const view = await loadLibrary({ state, single });
+  return readsProgress ? withCounts(view, single) : view;
+}
+
+/** Whether to show the way to those. Not knowing is no reason to hide it. */
+export async function hasOwn(): Promise<boolean> {
+  const answer = await fetchCourses('single=true&limit=1');
+  return !answer.ok || answer.data.items.length > 0;
 }
 
 const HOME_COURSES = 3;
@@ -113,7 +136,7 @@ export interface HomeCourse extends CourseCard {
  * same order, so the same page of each holds the same courses.
  */
 export async function loadHomeCourses(readsProgress: boolean): Promise<HomeCourse[] | null> {
-  const query = `limit=${HOME_COURSES}`;
+  const query = `single=false&limit=${HOME_COURSES}`;
   const [answer, report] = await Promise.all([
     library(query),
     readsProgress ? fetchReportCourses(query) : null,
@@ -143,4 +166,4 @@ export async function loadHomeResults(): Promise<HomeCourse[] | null> {
 }
 
 /** The same page for someone who reads progress but does not manage courses. */
-export const loadReportList = (state: ListState): Promise<ListView> => load(reported, state, false);
+export const loadReportList = (state: ListState): Promise<ListView> => load(reported, { state });

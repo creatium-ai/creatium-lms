@@ -44,7 +44,7 @@ describe('a course of a type the form cannot make', () => {
   });
 
   it('is told apart from an empty one and one with an address', () => {
-    expect(rulesOf(aCourse({ content: null })).contentFixed).toBe(false);
+    expect(rulesOf(aCourse({ content: null })).contentFixed).toBe(true);
     expect(rulesOf(aVideo()).contentFixed).toBe(false);
   });
 });

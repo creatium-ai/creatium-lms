@@ -99,7 +99,9 @@ test('the content of a course is changed with the keyboard alone', async ({ page
   await press(modules.itemMenu(D.tour), 'Move to another module');
   await courses.dialogButton('Move').press('Enter');
   await expect(modules.itemMenu(D.tour)).toBeFocused();
-  await expect(courses.main.getByText(`${D.tour} is now item 2 of 2 in Practice.`)).toBeAttached();
+  await expect(
+    courses.main.getByText(`${D.tour} is now lesson 2 of 2 in Practice.`),
+  ).toBeAttached();
   await modules.expectOutline([
     [D.basics, D.welcome],
     [D.practice, D.lab, D.tour],

@@ -48,7 +48,7 @@ export function factsOf({
   const items = modules.reduce((sum, module) => sum + module.items.length, 0);
   const all = [
     ['Modules', divided ? String(counts?.modules ?? modules.length) : ''],
-    ['Items', String(counts?.items ?? items)],
+    ['Lessons', String(counts?.items ?? items)],
     ['Includes', includes(kindsIn(modules))],
     ['Status', status],
   ] as const;

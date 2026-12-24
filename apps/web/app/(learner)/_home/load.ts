@@ -4,7 +4,7 @@ import { listMyCourses } from '../../_api/learning';
 import type { MyCourse } from '../../_api/my-course';
 import { loadCourses, loadProfile } from '../_learning/load';
 import { skillsOf } from '../_learning/totals';
-import { findCourse, homeCourseOf, urgentCourse } from './active-course';
+import { findCourse, homeCourseOf } from './active-course';
 import { coachFromSettings, loadCoach } from './coach';
 import { courseCards, firstOf, isAllFinished } from './course-cards';
 import type { HomeCourses, LearnerHome, Skill } from './model';
@@ -41,14 +41,14 @@ async function readCourses(): Promise<Read | null> {
   return null;
 }
 
-/** The course that was asked for, else the most urgent one, else one that was started. */
+/** The course that was asked for, else one that was started. */
 async function homeCourses(asked: string | undefined): Promise<HomeCourses> {
-  const [read, wanted] = await Promise.all([readCourses(), asked ?? urgentCourse()]);
+  const read = await readCourses();
   if (read === null) {
     return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
   }
   const { items, hasMore } = read;
-  const found = wanted === undefined ? null : await findCourse(wanted, items);
+  const found = asked === undefined ? null : await findCourse(asked, items);
   const active = found ?? firstOf(items);
   return {
     courses: courseCards(items),

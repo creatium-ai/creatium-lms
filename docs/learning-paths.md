@@ -1,5 +1,8 @@
 # Learning paths: due dates
 
+The pages have no learning paths at the moment. What is below describes the API, which keeps the paths
+made before and the courses they give people.
+
 A learning path is several courses in an order. It is assigned to a person, a group, a unit or the
 whole organisation, with no due date, a fixed one, or a number of days.
 

@@ -1,6 +1,5 @@
 import 'server-only';
 import type { MyCourse } from '../../_api/my-course';
-import { listMyPaths } from '../../_api/my-paths';
 import { readCourseOnce, readOutlineOnce } from '../_course/read';
 import { toCourseRow } from '../_courses/course-row';
 import { toCourse } from '../_learning/from-outline';
@@ -17,17 +16,6 @@ const ACTION: Readonly<Record<MyCourse['state'], HomeCourse['action']>> = {
   in_progress: 'Continue',
   completed: 'Open',
 };
-
-/** The next course of the most urgent learning path, as on the page with all courses. */
-export async function urgentCourse(): Promise<string | undefined> {
-  if (usesSample()) {
-    return undefined;
-  }
-  const paths = await listMyPaths();
-  return paths.ok
-    ? paths.data.items.find(({ completedAt }) => completedAt === null)?.nextCourse?.id
-    : undefined;
-}
 
 /** This course, also when it is not among those read. Null when the person cannot open it. */
 export async function findCourse(

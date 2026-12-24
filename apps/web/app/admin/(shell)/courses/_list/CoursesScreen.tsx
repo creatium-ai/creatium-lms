@@ -1,11 +1,11 @@
 'use client';
 
-import { BookIcon, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
+import { BookIcon, Breadcrumbs, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
-import { ActionLink, Card, PageStack } from '../../../_ui/parts';
-import { countText, LIST_COPY, NEW_COURSE } from '../_copy/courses';
-import { SectionNav } from '../_sections/SectionNav';
+import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
+import { countText, LIST_COPY, NEW_COURSE, OWN_COPY } from '../_copy/courses';
+import { LIBRARY_PATH } from '../_library/library-state';
 import { AREAS, type Area, type AreaName } from './areas';
 import { CourseGrid } from './CourseGrid';
 import { CourseSections } from './CourseSections';
@@ -22,13 +22,12 @@ type CoursesView = Extract<ListView, { kind: 'courses' }>;
 
 function Empty({ view, area }: { view: CoursesView; area: Area }): JSX.Element {
   const filtered = hasFilters(view.state);
-  const none = area.canAdd ? LIST_COPY.emptyBody : LIST_COPY.emptyReportBody;
   return (
     <Card>
       <EmptyState
         icon={<BookIcon />}
-        title={filtered ? LIST_COPY.noMatchTitle : LIST_COPY.emptyTitle}
-        body={filtered ? LIST_COPY.noMatchBody : none}
+        title={filtered ? LIST_COPY.noMatchTitle : area.empty.title}
+        body={filtered ? LIST_COPY.noMatchBody : area.empty.body}
         action={
           filtered ? (
             <ActionLink href={clearedHref(view.state, area.base)}>{LIST_COPY.clear}</ActionLink>
@@ -95,23 +94,32 @@ interface CourseListProps {
   refusedSearch: boolean;
 }
 
+/** The address dropped a refused value or a stale page: shows the address that was used. */
+function useUsedAddress({ recovered, state }: CoursesView, refused: boolean, base: string): void {
+  useEffect(() => {
+    if (recovered || refused) {
+      window.history.replaceState(null, '', listHref(state, base));
+    }
+  }, [recovered, refused, state, base]);
+}
+
 function CourseList({ view, area, refusedSearch }: CourseListProps): JSX.Element {
   const { base, hrefOf } = area;
   const { pending, go } = useListNavigation(view.state, base);
   const { courses, paged } = useFocusAfterPaging(view.state.after);
-  useEffect(() => {
-    // The address dropped a refused value or a stale page: show the address that was used.
-    if (view.recovered || refusedSearch) {
-      window.history.replaceState(null, '', listHref(view.state, base));
-    }
-  }, [view.recovered, refusedSearch, view.state, base]);
+  useUsedAddress(view, refusedSearch, base);
   const onPage = (after: string | null) => {
     paged.current = true;
     go((asked) => ({ ...asked, after }), 'push');
   };
   return (
     <S.ListStack>
-      <CourseToolbar state={view.state} go={go} categories={view.categories} />
+      <CourseToolbar
+        state={view.state}
+        go={go}
+        categories={view.categories}
+        hasTypes={area.hasTypes}
+      />
       {view.recovered ? <Notice tone="info">{LIST_COPY.recovered}</Notice> : null}
       {refusedSearch ? <Notice tone="warning">{LIST_COPY.refusedSearch}</Notice> : null}
       {view.sections ? (
@@ -141,6 +149,8 @@ function NewCourse(): JSX.Element {
   return <Button onClick={() => router.push(ADD_PATH)}>{NEW_COURSE}</Button>;
 }
 
+const OWN_TRAIL = [{ label: OWN_COPY.library, href: LIBRARY_PATH }, { label: OWN_COPY.title }];
+
 export interface CoursesScreenProps {
   view: ListView;
   area?: AreaName;
@@ -157,7 +167,9 @@ export function CoursesScreen({
   return (
     <PageStack>
       <PageHeader
-        tabs={name === 'library' ? <SectionNav current="courses" /> : undefined}
+        breadcrumbs={
+          name === 'own' ? <Breadcrumbs items={OWN_TRAIL} linkComponent={ShellLink} /> : undefined
+        }
         title={area.title}
         description={area.intro}
         actions={area.canAdd ? <NewCourse /> : undefined}

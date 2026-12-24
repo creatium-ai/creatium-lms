@@ -81,12 +81,17 @@ export const Course = z.object({
 });
 export type Course = z.infer<typeof Course>;
 
+const YesOrNo = z.enum(['true', 'false']).transform((value) => value === 'true');
+/**
+ * True for the courses that open one thing of their own, such as an uploaded package. False for
+ * those made of modules, and those that have nothing in them yet.
+ */
+const Single = YesOrNo.optional();
+
 export const CourseListQuery = PageQuery.extend({
   search: z.string().trim().min(1).max(MAX_SEARCH_LENGTH).refine(oneLine, NO_CONTROL).optional(),
-  published: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
+  published: YesOrNo.optional(),
+  single: Single,
   kind: CourseKind.optional(),
   /** In any letter case. Empty asks for the courses that have none. */
   category: Category.optional(),
@@ -98,6 +103,9 @@ export type CourseList = z.infer<typeof CourseList>;
 
 /** How many courses a section holds: one row on a wide screen, two on a phone. */
 export const SECTION_COURSES = 4;
+
+export const CourseCategoryQuery = z.object({ single: Single });
+export type CourseCategoryQuery = z.infer<typeof CourseCategoryQuery>;
 
 /** Every category in use, with its first courses. Last, under null, the courses without one. */
 export const CourseCategoryList = z.object({

@@ -1,6 +1,6 @@
 // The courses made of modules the mock organisation starts with, by the id of their course.
 import type { CourseContent, CourseItem, CourseModule } from '@open-lms/contracts';
-import { COURSES } from './courses-data.ts';
+import { COURSES, GENERATED_IDS } from './courses-data.ts';
 
 export const MANY_MODULES = 50;
 /** What the course the journeys change is made of. */
@@ -70,7 +70,21 @@ const many = (): CourseModule[] =>
           ],
   }));
 
+/** A small course: a video, then one or two pages. */
+const small = (at: number): CourseModule[] => [
+  {
+    id: idOf('99', at + 1),
+    title: 'Getting started',
+    items: [
+      item(2000 + at, 'Watch how it is done', { content: TOUR }),
+      item(3000 + at, 'What to remember'),
+      ...(at % 2 === 0 ? [item(4000 + at, 'Try it yourself')] : []),
+    ],
+  },
+];
+
 export const seedModules = (): Record<string, CourseModule[]> => ({
   [COURSES.divided]: divided(),
   [COURSES.manyModules]: many(),
+  ...Object.fromEntries(GENERATED_IDS.map((id, at) => [id, small(at)])),
 });

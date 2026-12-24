@@ -6,7 +6,7 @@ import { hiddenText } from './hidden';
 
 export const COURSES_TITLE = 'Your courses';
 export const PROGRESS_TITLE = 'How learning is going';
-export const COURSES_INTRO = 'Every course in your organization, published or not.';
+export const COURSES_INTRO = 'Every course is made of lessons, grouped in modules.';
 export const PROGRESS_INTRO = 'Choose a course to see who is enrolled and how far they are.';
 export const NEW_COURSE = 'New course';
 export const REPORT_TITLE = 'Progress report';
@@ -63,16 +63,15 @@ export const STATE_COPY: Readonly<Record<CourseState, StateCopy>> = {
   no_content: {
     label: 'Draft',
     tone: 'warning',
-    meaning:
-      'This course has nothing to open yet. Add a link, a video or a package before you publish it.',
+    meaning: 'This course has nothing to open yet. Add a lesson or a file before you publish it.',
   },
 };
 
 const counted = (count: number, one: string): string => `${count} ${count === 1 ? one : `${one}s`}`;
 
-/** What a live course holds: "3 modules, 6 items". */
+/** What a live course holds: "3 modules, 6 lessons". */
 export const holdsText = ({ modules, items }: { modules: number; items: number }): string =>
-  `${counted(modules, 'module')}, ${counted(items, 'item')}`;
+  `${counted(modules, 'module')}, ${counted(items, 'lesson')}`;
 
 /** The line under a course's name where its type and state share it. */
 export const metaText = (course: CourseCard): string => {
@@ -122,10 +121,11 @@ export const LIST_COPY = {
   noCategory: 'Other courses',
   seeAll: 'See all',
   filters: 'Filters',
+  view: 'View',
   done: 'Done',
   pages: 'Pages of courses',
   emptyTitle: 'No courses yet',
-  emptyBody: 'Add a course from a link, a video or a package, and it shows here.',
+  emptyBody: 'Name a course and add lessons to it, and it shows here.',
   emptyReportBody: 'Courses show here once someone adds them.',
   noMatchTitle: 'No courses match',
   noMatchBody: 'Try other words, or clear the search and filters.',
@@ -133,6 +133,15 @@ export const LIST_COPY = {
   recovered: 'That page of the list no longer exists, so this is the first page.',
   refusedSearch:
     'That search is too long, so every course is shown. Search with up to 100 characters.',
+} as const;
+
+/** Courses from before every course was made of modules, and tools and packages until they fit one. */
+export const OWN_COPY = {
+  title: 'Assigned on their own',
+  intro: 'Each of these opens one thing and is assigned to people by itself.',
+  library: 'Library',
+  emptyTitle: 'Nothing is assigned on its own',
+  emptyBody: 'Outside tools and uploaded files show here once you add them.',
 } as const;
 
 export const sectionCount = (count: number): string =>
