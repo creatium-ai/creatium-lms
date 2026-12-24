@@ -1,11 +1,12 @@
 'use client';
 
 import { Breadcrumbs, Button, Notice, PageHeader } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { FormEvent, JSX } from 'react';
 import { ActionLink, Fact, ShellLink } from '../../../_ui/parts';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import { coursePath } from '../_course/model';
 import { CoverPicker } from '../_cover/CoverPicker';
+import { useReading, type Reading } from '../_cover/useReading';
 import { LeaveUnsaved } from '../_leave/LeaveQuestion';
 import { COURSES_PATH } from '../_list/list-state';
 import type { FormRules, FormValues } from './course-form';
@@ -47,10 +48,11 @@ interface SavedCoverProps {
   /** The name it has now: the default picture stays with it while another is typed. */
   title: string;
   cover: ReturnType<typeof useSavedCover>;
+  reading: Reading;
   form: Pick<ReturnType<typeof useCourseForm>, 'values' | 'busy' | 'set'>;
 }
 
-function SavedCover({ title, cover, form }: SavedCoverProps): JSX.Element {
+function SavedCover({ title, cover, reading, form }: SavedCoverProps): JSX.Element {
   return (
     <CoverPicker
       wide
@@ -59,31 +61,40 @@ function SavedCover({ title, cover, form }: SavedCoverProps): JSX.Element {
       own={cover.own}
       disabled={form.busy}
       onPhoto={(coverPhoto) => form.set({ coverPhoto })}
-      onUpload={(picture) => {
-        cover.setUpload(picture);
-        form.set({ coverPhoto: '' });
-      }}
+      reading={reading}
     />
   );
 }
 
-/** The form that changes a course. */
-export function CourseForm({ course, rules, initial, categories }: CourseFormProps): JSX.Element {
+/** The form, its picture, and a file on its way to being that picture. */
+function useFormWithCover({ course, rules, initial }: CourseFormProps) {
   const cover = useSavedCover(course, rules, initial);
   const { save, hasUpload } = cover;
   const form = useCourseForm({ initial, rules, hasMore: hasUpload, save });
+  const reading = useReading((picture) => {
+    cover.setUpload(picture);
+    form.set({ coverPhoto: '' });
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    // Until then the course would be saved without the picture.
+    if (!reading.isReading) {
+      void form.submit();
+    }
+  };
+  return { cover, form, reading, submit };
+}
+
+/** The form that changes a course. */
+export function CourseForm(props: CourseFormProps): JSX.Element {
+  const { course, rules, categories } = props;
+  const { cover, form, reading, submit } = useFormWithCover(props);
+  const { isReading } = reading;
   return (
     <S.Page>
       <FormHeader course={course} />
       <S.FormCard>
-        <S.Form
-          noValidate
-          aria-label={`Change ${course.title}`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.submit();
-          }}
-        >
+        <S.Form noValidate aria-label={`Change ${course.title}`} onSubmit={submit}>
           <CourseFields
             values={form.values}
             errors={form.errors}
@@ -92,17 +103,19 @@ export function CourseForm({ course, rules, initial, categories }: CourseFormPro
             categories={categories}
             rules={rules}
           />
-          <SavedCover title={course.title} cover={cover} form={form} />
+          <SavedCover title={course.title} {...{ cover, reading, form }} />
           <Problem text={form.problem ? failureText(form.problem, CONFLICTS.change) : null} />
           <S.Buttons>
             <ActionLink href={coursePath(course.id)}>Cancel</ActionLink>
-            <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy}>
+            <Button id={SUBMIT_ID} type="submit" size="lg" loading={form.busy || isReading}>
               Save changes
             </Button>
           </S.Buttons>
         </S.Form>
       </S.FormCard>
-      {form.isUnsaved ? <LeaveUnsaved isSaving={form.busy} leave={form.leave} /> : null}
+      {form.isUnsaved || isReading ? (
+        <LeaveUnsaved isSaving={form.busy} leave={form.leave} />
+      ) : null}
     </S.Page>
   );
 }

@@ -180,6 +180,8 @@ export const Exit = styled('button')(({ theme }) => ({
   '&:hover': { background: theme.maker.surface.overlay },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
   [theme.breakpoints.down('md')]: { top: 12, right: 16 },
+  // Over a phone's one column it would lie on the fields, so it stays with the steps at the top.
+  [theme.breakpoints.down('sm')]: { position: 'absolute' },
   // Back and Cancel share the only row there is.
   [SHORT_SCREEN]: { display: 'none' },
 }));

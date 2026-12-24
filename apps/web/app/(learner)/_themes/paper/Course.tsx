@@ -1,6 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
+import { Outcomes } from '../../_course/Outcomes';
 import type { Course as CourseData } from '../../_learning/model';
 import { CourseAbout } from './CourseAbout';
 import { Curriculum } from './Curriculum';
@@ -12,6 +13,7 @@ export function Course({ course }: { course: CourseData }): JSX.Element {
   return (
     <div className={`${ui.pane} ${styles.course}`}>
       <CourseAbout course={course} />
+      <Outcomes objectives={course.objectives} />
       <Curriculum course={course} />
     </div>
   );
