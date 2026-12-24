@@ -25,7 +25,7 @@ export const VIDEO_ITEM = {
 
 export const COACH_ITEM = {
   kind: 'coach',
-  title: 'Practise with the coach',
+  title: 'Practice with the coach',
   contentUrl: 'https://coach.example.test',
   completionRule: 'on_result',
   launchTargetId: 'coach-profile-7',

@@ -27,6 +27,10 @@ export default {
       source: '/learner-api/media/videos/:token',
       destination: '/api/media/videos/:token',
     },
+    {
+      source: '/learner-api/media/courses/:courseId/preview',
+      destination: '/api/media/courses/:courseId/preview',
+    },
   ],
   // A course can link to or play from another site; that site is never told which page sent it.
   // Many courses save their last work only as they unload, which Chrome blocks unless this page, the

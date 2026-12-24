@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { sendTo } from '../../../_auth/answers';
 import { enter, whoIn } from '../../../_lms/enter';
 import { agreedTo, forgetInvite } from '../../../_lms/invite-consent';
-import { openLmsIn } from '../../../_lms/open-lms';
+import { openLmsIn } from '../../../_lms/open-cookie';
 import { REFUSED } from '../../_ui/copy';
 
 /**

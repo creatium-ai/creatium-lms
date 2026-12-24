@@ -6,7 +6,9 @@ import { pageLms } from '../../_lms/page-lms';
 import { forLms } from '../../_lms/page-param';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { confirmFinished, isTransient } from '../_client/learner-api';
-import { Actions, Lines, Panel, PanelTitle, Quiet } from './CourseView.styles';
+import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
+import { LessonMark } from './LessonMark';
+import { useIsPlain } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -122,6 +124,7 @@ function OpenForm(props: {
 /** A course that is a page on another site. It opens in a new tab. */
 export function LinkPlayer({ live }: PlayerProps): JSX.Element {
   const say = useWords();
+  const isPlain = useIsPlain();
   const { course } = live;
   const opening = useOpening(live);
   const finish = useFinish(live);
@@ -130,10 +133,10 @@ export function LinkPlayer({ live }: PlayerProps): JSX.Element {
     course.course.completion?.rule === 'on_confirm' && course.state === 'in_progress';
   return (
     <Panel>
-      <PanelTitle>{say('This course is a page on another site')}</PanelTitle>
+      <LessonMark course={course} plain={say('This course is a page on another site')} />
       <Lines>
         <p>It opens in a new tab{host === null ? '' : ` at ${host}`}.</p>
-        <p>{ruleLine(course)}</p>
+        <p data-more={!isPlain || undefined}>{ruleLine(course)}</p>
       </Lines>
       <Actions>
         <OpenForm live={live} primary={!canFinish} onSubmit={opening.onSubmit} />

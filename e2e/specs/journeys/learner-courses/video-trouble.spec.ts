@@ -27,7 +27,7 @@ test.describe('a video course when things go wrong', () => {
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
     const started = Date.now();
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
 
     await context.setOffline(true);
@@ -59,7 +59,7 @@ test.describe('a video course when things go wrong', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await change(request, token, { action: 'fail-reports', count: 2 });
     await expect(learner.main.getByText(NOT_SAVED)).toBeVisible({ timeout: 10_000 });
@@ -76,7 +76,7 @@ test.describe('a video course when things go wrong', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
 
     await change(request, token, { action: 'expire' });
@@ -103,7 +103,7 @@ test.describe('a video course when things go wrong', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await page.waitForTimeout(2000);
     await change(request, token, { action: 'unpublish', courseId: COURSE_IDS.fire });
@@ -127,7 +127,7 @@ test.describe('a video course when things go wrong', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await change(request, token, { action: 'remove', courseId: COURSE_IDS.fire });
     await expect(learner.message('You are no longer enrolled in this course')).toBeVisible({
@@ -149,7 +149,7 @@ test.describe('a video course when things go wrong', () => {
     await learner.openCourse(COURSE_IDS.fire);
     await change(request, token, { action: 'lose-answers', count: 1 });
     const started = Date.now();
-    await learner.button('Continue the video').click();
+    await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await expect(learner.main.getByText(NOT_SAVED)).toBeVisible({ timeout: 10_000 });
     await expect(learner.main.getByText(NOT_SAVED)).toHaveCount(0, { timeout: 10_000 });
@@ -202,7 +202,7 @@ test.describe('the same video course on two devices', () => {
     const first = new LearnerPage(page);
     const token = await signInAs('learner');
     await first.openCourse(COURSE_IDS.fire);
-    await first.button('Continue the video').click();
+    await first.button('Resume video').click();
     await expect.poll(() => first.isPaused()).toBe(false);
 
     const device = await secondDevice(browser, baseURL, token);
@@ -210,7 +210,7 @@ test.describe('the same video course on two devices', () => {
     try {
       await test.step('opening it on the other device stops this one at its next report', async () => {
         await second.openCourse(COURSE_IDS.fire);
-        await second.button('Continue the video').click();
+        await second.button('Resume video').click();
         await expect.poll(() => second.isPaused()).toBe(false);
         await expect(first.main.getByText(ELSEWHERE)).toBeVisible({ timeout: 10_000 });
         await expect(first.video).toHaveCount(0);

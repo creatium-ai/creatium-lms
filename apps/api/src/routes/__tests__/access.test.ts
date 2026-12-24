@@ -78,6 +78,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/video-uploads/:uploadId/complete', 'courses.manage'],
   ['delete', '/video-uploads/:uploadId', 'courses.manage'],
   ['post', '/me/attempts/:attemptId/playback', 'signed-in'],
+  ['get', '/me/courses/:courseId/video-preview', 'signed-in'],
 ];
 
 const OURS =
