@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { FIELD_ERRORS } from '../../_form/form-copy';
+import { FIELD_ERRORS, FORM_COPY as F } from '../../_form/form-copy';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { applyChange } from '../changes';
@@ -127,6 +127,70 @@ describe('the items of a module', () => {
     expect(outline()).toEqual(['Untitled: learn.example.org/one, The second']);
     await press(C.done);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('take an embed code, and keep only the address in it', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await userEvent.click(screen.getByRole('radio', { name: C.video }));
+    const code = '<iframe\nsrc="https://lessons.example.org/1?a=1&amp;b=2"\nonload="x()"></iframe>';
+    await userEvent.click(screen.getByRole('textbox', { name: /^Address/ }));
+    await userEvent.paste(code);
+    const address = screen.getByRole<HTMLInputElement>('textbox', { name: /^Address/ });
+    expect(address.value).toBe('https://lessons.example.org/1?a=1&b=2');
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toContain('Video');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toEqual({
+      kind: 'link',
+      url: 'https://lessons.example.org/1?a=1&b=2',
+      completionRule: 'on_confirm',
+      activity: 'video',
+      openIn: 'frame',
+    });
+    expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
+  });
+
+  it('are done when the learner says so while they show inside the course page', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    expect(screen.queryByRole('radio', { name: F.onOpen })).toBeNull();
+    const confirm = screen.getByRole('radio', { name: F.onConfirm });
+    expect(confirm.getAttribute('aria-checked')).toBe('true');
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({
+      openIn: 'frame',
+      completionRule: 'on_confirm',
+    });
+  });
+
+  it('are done once opened again when they go back to a new tab', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    type(/^Address/, 'https://lessons.example.org/1');
+    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
+    await userEvent.click(screen.getByRole('switch'));
+    await userEvent.click(screen.getByRole('switch'));
+    await press(C.add);
+    expect(latest[0]?.items[0]?.content).toMatchObject({ completionRule: 'on_open' });
+  });
+
+  it('take a second embed code as what the first was asked for', async () => {
+    show(FIRST_DRAFT);
+    await openNew('Untitled');
+    await userEvent.click(screen.getByRole('radio', { name: C.video }));
+    type(/^Address/, '<iframe src="https://lessons.example.org/1"></iframe>');
+    await press(C.add);
+    expect(screen.getByRole('radio', { name: C.video }).getAttribute('aria-checked')).toBe('true');
+    type(/^Address/, '<iframe src="https://lessons.example.org/2"></iframe>');
+    await press(C.added);
+    expect(latest[0]?.items.map(({ content }) => content)).toMatchObject([
+      { kind: 'link', url: 'https://lessons.example.org/1', activity: 'video', openIn: 'frame' },
+      { kind: 'link', url: 'https://lessons.example.org/2', activity: 'video', openIn: 'frame' },
+    ]);
   });
 
   it('are not added while something is wrong with them', async () => {

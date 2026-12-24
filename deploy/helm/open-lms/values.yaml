@@ -59,6 +59,7 @@ config:
   # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
+  # COMPANY_SHARED_ACCOUNTS: 'true' # One account, several LMSs. Turn on last. See docs/deploy.md.
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
   # COMPANY_SIGN_UP_MAILS_TOTAL: '100' # Most sign-up emails every 15 minutes, for each API process.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.

@@ -1,11 +1,17 @@
 'use client';
 
-import { MAX_DESCRIPTION_LENGTH, MAX_TITLE_LENGTH, MAX_URL_LENGTH } from '@open-lms/contracts';
+import {
+  MAX_DESCRIPTION_LENGTH,
+  MAX_EMBED_LENGTH,
+  MAX_TITLE_LENGTH,
+  MAX_URL_LENGTH,
+} from '@open-lms/contracts';
 import { Notice, RadioGroup, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
 import { FORM_COPY as C } from './form-copy';
+import { pasteEmbed } from './link-shown';
 import { ObjectivesField } from './ObjectivesField';
 import * as S from './styles';
 import { fieldId } from './useCourseForm';
@@ -29,6 +35,8 @@ const RULES = [
   { value: 'on_confirm', label: C.onConfirm },
   { value: 'on_open', label: C.onOpen },
 ] as const;
+/** All that is asked of a lesson inside the course page. */
+const CONFIRMED = RULES.slice(0, 1);
 
 function LengthFields({ values, errors, set, disabled }: FieldsProps): JSX.Element {
   return (
@@ -77,21 +85,30 @@ function VideoFields(props: FieldsProps): JSX.Element {
   );
 }
 
+interface UrlFieldProps extends FieldsProps {
+  /** What to put there for a page. */
+  linkHint?: string;
+  /** An embed code can be pasted there too. */
+  takesEmbed?: boolean;
+}
+
 /** The address, with what to put there. */
-export function UrlField({ values, errors, set, disabled, rules }: FieldsProps): JSX.Element {
+export function UrlField(props: UrlFieldProps): JSX.Element {
+  const { values, errors, set, disabled, rules, linkHint = C.linkHint, takesEmbed } = props;
   const videoHint = rules?.keepsFile ? C.fileHint : C.videoHint;
   return (
     <>
       <TextField
         id={fieldId('url')}
         label={C.url}
-        hint={values.kind === 'video' ? videoHint : C.linkHint}
+        hint={values.kind === 'video' ? videoHint : linkHint}
         type="url"
         inputMode="url"
-        maxLength={MAX_URL_LENGTH}
+        maxLength={takesEmbed ? MAX_EMBED_LENGTH : MAX_URL_LENGTH}
         value={values.url}
         error={errors.url}
         disabled={disabled}
+        onPaste={takesEmbed ? pasteEmbed((url) => set({ url })) : undefined}
         onChange={(event) => set({ url: event.target.value })}
       />
       {values.kind === 'video' && values.url.trim().toLowerCase().startsWith('http://') ? (
@@ -102,15 +119,15 @@ export function UrlField({ values, errors, set, disabled, rules }: FieldsProps):
 }
 
 /** When it is done: how much of a video, or what a page asks for. */
-export function DoneFields(props: FieldsProps): JSX.Element {
-  const { values, set, disabled } = props;
+export function DoneFields(props: FieldsProps & { isFramed?: boolean }): JSX.Element {
+  const { values, set, disabled, isFramed } = props;
   return values.kind === 'video' ? (
     <VideoFields {...props} />
   ) : (
     <RadioGroup
       label={C.rule}
-      options={RULES}
-      value={values.completionRule}
+      options={isFramed ? CONFIRMED : RULES}
+      value={isFramed ? 'on_confirm' : values.completionRule}
       disabled={disabled}
       onChange={(rule) => set({ completionRule: rule === 'on_open' ? 'on_open' : 'on_confirm' })}
     />

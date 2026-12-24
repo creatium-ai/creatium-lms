@@ -1,0 +1,70 @@
+import { sql } from 'drizzle-orm';
+import * as schema from '../schema.js';
+import { columns, type MovedTable } from './types.js';
+
+/** For rows that hold what a course itself saved, which can be large. */
+const LARGE = 20;
+
+/** What people did, and the record of who changed what. */
+export const PROGRESS_TABLES: readonly MovedTable[] = [
+  {
+    table: schema.attempts,
+    moves: columns(
+      `id organisation_id enrolment_id item_id number started_at last_activity_at progress
+       time_spent_seconds state completed_at`,
+    ),
+  },
+  {
+    table: schema.launchResults,
+    moves: columns('launch_id organisation_id attempt_id score recorded_at'),
+  },
+  {
+    table: schema.scormAttempts,
+    moves: columns(
+      `attempt_id organisation_id package_id launch_id opened_at base live page applied finished
+       seconds_before unreported_seconds success score_raw score_scaled`,
+    ),
+    atATime: LARGE,
+  },
+  {
+    table: schema.cmi5Registrations,
+    moves: columns('id attempt_id organisation_id package_id record created_at'),
+    atATime: LARGE,
+  },
+  {
+    table: schema.xapiStatements,
+    moves: columns('organisation_id id registration_id statement stored_at'),
+  },
+  {
+    table: schema.xapiDocuments,
+    moves: columns('id user_id registration_id document_id content content_type etag updated_at'),
+    // Without the launch data: it is about one launch, and the next launch writes it again.
+    whose: (organisationId) =>
+      sql`user_id in (select id from users where organisation_id = ${organisationId})
+        and (registration_id is null or (document_id <> 'LMS.LaunchData' and registration_id in (
+          select id from cmi5_registrations where organisation_id = ${organisationId})))`,
+    atATime: LARGE,
+  },
+  {
+    table: schema.ltiSubjects,
+    moves: columns('tool_id user_id organisation_id subject created_at'),
+  },
+  {
+    table: schema.ltiLineItems,
+    moves: columns('id organisation_id tool_id course_id score_maximum created_at'),
+  },
+  {
+    table: schema.ltiResults,
+    moves: columns(
+      `line_item_id user_id organisation_id attempt_id score_given score_maximum comment
+       activity_progress grading_progress scored_at updated_at`,
+    ),
+  },
+  {
+    table: schema.auditEvents,
+    moves: columns(
+      `id organisation_id actor_id actor_type action target_type target_id details request_id
+       created_at`,
+    ),
+  },
+];

@@ -31,7 +31,7 @@ describe('the figures', () => {
   it('are the ones the API gave, each beside the period before', () => {
     const since = 'last 30 days, with people deactivated since';
     expect(figuresOf(aSummary(), '30')).toEqual([
-      { label: 'Completion rate', value: '49%', note: '60 of 122 enrollments' },
+      { label: 'Completion rate', value: '49%', note: '60 of 122 current enrollments' },
       { label: 'Active learners', value: '118', note: since },
       { label: 'Completed', value: '97', note: 'down 3% on the 30 days before' },
       { label: 'Enrolled', value: '3,912', note: 'up 30% on the 30 days before' },

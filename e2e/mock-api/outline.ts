@@ -1,5 +1,11 @@
 // A course made of modules, answered the way the contract says: its outline, and opening one item.
-import type { ItemLaunchResponse, LaunchResponse, MyItem, MyOutline } from '@open-lms/contracts';
+import type {
+  CourseContent,
+  ItemLaunchResponse,
+  LaunchResponse,
+  MyItem,
+  MyOutline,
+} from '@open-lms/contracts';
 import { itemsOf, type MockEnrolment } from './courses.ts';
 import {
   attemptOf,
@@ -14,6 +20,9 @@ import {
 } from './learning.ts';
 import type { Session } from './sessions.ts';
 
+const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
+  content.kind === 'link' ? { activity: content.activity, openIn: content.openIn } : {};
+
 function toItem(enrolment: MockEnrolment): MyItem {
   const { id, title, description, content } = enrolment.course;
   const completion = completionOf(content);
@@ -27,6 +36,7 @@ function toItem(enrolment: MockEnrolment): MyItem {
     kind: content.kind,
     durationSeconds: content.kind === 'video' ? content.durationSeconds : null,
     linkHost: content.kind === 'link' ? new URL(content.url).hostname : null,
+    ...linkShown(content),
     completion,
     state: stateOf(enrolment),
     attempt: attemptOf(enrolment),

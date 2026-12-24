@@ -19,6 +19,8 @@ export const MySignIn = z.object({
     canTurnOn: z.boolean(),
     /** False when it is off already, or when this install requires it for the person's role. */
     canTurnOff: z.boolean(),
+    /** An admin whose role waits for a code can see to it themselves: this step is next. */
+    forAdmin: z.enum(['set_up', 'use']).optional(),
   }),
   /** False: ask the person to sign in again before they change anything here. */
   fresh: z.boolean(),

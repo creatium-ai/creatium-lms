@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import { signUpStatus } from '../../../_api/company-sign-up';
 import { firstAdminState, type FirstAdminAnswer } from '../../../_api/first-admin';
 import { loadMe } from '../../../_api/me';
 import { signInPage } from '../../_entry/state-screen';
@@ -14,6 +15,7 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/company-sign-up', () => ({ signUpStatus: vi.fn() }));
 vi.mock('../../../_auth/kept-sign-in-ways', () => ({
   keptSignInWays: vi.fn(async () => ({ kind: 'unknown' })),
 }));
@@ -144,11 +146,27 @@ describe('where it stands in for sign-in', () => {
     ['sign-up', () => SignUpPage()],
   ] as const;
 
-  beforeEach(() => vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' }));
+  beforeEach(() => {
+    vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+    vi.mocked(signUpStatus).mockResolvedValue({
+      ok: false,
+      failure: { code: 'not_found', status: 404, requestId: null },
+    });
+  });
 
   it.each(pages)('is shown on %s of a new install', async (_name, page) => {
     vi.mocked(firstAdminState).mockResolvedValue('open');
     await act(async () => void renderInTheme(await page()));
+    expect(screen.getByRole('button', { name: C.create })).toBeTruthy();
+  });
+
+  it('comes before company sign-up, which is for later', async () => {
+    vi.mocked(firstAdminState).mockResolvedValue('open');
+    vi.mocked(signUpStatus).mockResolvedValue({
+      ok: true,
+      data: { enabled: true, passwordRequired: false },
+    });
+    await act(async () => void renderInTheme(await SignUpPage()));
     expect(screen.getByRole('button', { name: C.create })).toBeTruthy();
   });
 

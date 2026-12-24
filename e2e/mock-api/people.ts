@@ -375,9 +375,17 @@ async function run(
   return route.run(call, parts);
 }
 
+/** The people of the units a caller manages, or of one of them. Null for one who manages none. */
+export function peopleOfUnits(token: string, only?: string): Person[] | null {
+  const key = token.replace(NONCE, '');
+  return Object.hasOwn(PEOPLE, key)
+    ? peopleOverUnits(PEOPLE[key as keyof typeof PEOPLE], treeNow(token), only)
+    : null;
+}
+
 /** For a caller who sees people only through a role over units: the call, with those people. */
 function overUnits(route: Route, call: Call): Call {
-  const mine = route.overUnits ? peopleOverUnits(callerOf(call.token), treeNow(call.token)) : null;
+  const mine = route.overUnits ? peopleOfUnits(call.token) : null;
   return mine ? { ...call, overUnits: true, state: { ...call.state, people: mine } } : call;
 }
 

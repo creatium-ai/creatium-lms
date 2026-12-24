@@ -1,6 +1,6 @@
 {
-  "id": "4d3dafbf-2c86-4e97-ab35-b86271a91da8",
-  "prevId": "3de29e33-38f2-4ea1-9d2f-b03992ecb7c5",
+  "id": "cad9de78-fa28-477d-88d1-2de1c04958fe",
+  "prevId": "656434c6-1712-4690-89e1-5fa794dbc523",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -33,6 +33,19 @@
           "primaryKey": false,
           "notNull": false
         },
+        "created_by_subject": {
+          "name": "created_by_subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ready_courses": {
+          "name": "ready_courses",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "learner_theme": {
           "name": "learner_theme",
           "type": "text",
@@ -47,7 +60,23 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "organisations_created_by_subject": {
+          "name": "organisations_created_by_subject",
+          "columns": [
+            {
+              "expression": "created_by_subject",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
@@ -409,6 +438,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "linked_at": {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "email": {
           "name": "email",
           "type": "text",
@@ -481,11 +516,17 @@
         }
       },
       "indexes": {
-        "users_external_id": {
-          "name": "users_external_id",
+        "users_external_id_org": {
+          "name": "users_external_id_org",
           "columns": [
             {
               "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisation_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -987,6 +1028,68 @@
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.sign_in_services": {
+      "name": "sign_in_services",
+      "schema": "",
+      "columns": {
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sign_in_services_organisation": {
+          "name": "sign_in_services_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sign_in_services_organisation_id_organisations_id_fk": {
+          "name": "sign_in_services_organisation_id_organisations_id_fk",
+          "tableFrom": "sign_in_services",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.org_unit_members": {
@@ -2961,6 +3064,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_in": {
+          "name": "open_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "thumbnail_url": {
           "name": "thumbnail_url",
           "type": "text",
@@ -3111,6 +3234,18 @@
           "name": "library_items_launch_target_fits_kind",
           "value": "(\"library_items\".\"launch_target_id\" is not null) = (\"library_items\".\"kind\" in ('coach', 'roleplay'))"
         },
+        "library_items_activity_fits_kind": {
+          "name": "library_items_activity_fits_kind",
+          "value": "\"library_items\".\"activity\" is null or (\"library_items\".\"kind\" = 'link'\n      and \"library_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+        },
+        "library_items_open_in_fits_kind": {
+          "name": "library_items_open_in_fits_kind",
+          "value": "\"library_items\".\"open_in\" = 'tab' or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"kind\" = 'link')"
+        },
+        "library_items_may_record_fits_activity": {
+          "name": "library_items_may_record_fits_activity",
+          "value": "not \"library_items\".\"may_record\" or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"activity\" is not null\n      and \"library_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
+        },
         "library_items_launch_target_plain": {
           "name": "library_items_launch_target_plain",
           "value": "\"library_items\".\"launch_target_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
@@ -3200,6 +3335,26 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "activity": {
+          "name": "activity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "open_in": {
+          "name": "open_in",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "library_item_id": {
           "name": "library_item_id",
@@ -3387,6 +3542,18 @@
         "course_items_launch_target_fits_kind": {
           "name": "course_items_launch_target_fits_kind",
           "value": "(\"course_items\".\"launch_target_id\" is not null) = (\"course_items\".\"kind\" in ('coach', 'roleplay'))"
+        },
+        "course_items_activity_fits_kind": {
+          "name": "course_items_activity_fits_kind",
+          "value": "\"course_items\".\"activity\" is null or (\"course_items\".\"kind\" = 'link'\n      and \"course_items\".\"activity\" in ('video', 'assessment', 'roleplay', 'coach', 'simulation'))"
+        },
+        "course_items_open_in_fits_kind": {
+          "name": "course_items_open_in_fits_kind",
+          "value": "\"course_items\".\"open_in\" = 'tab' or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"kind\" = 'link')"
+        },
+        "course_items_may_record_fits_activity": {
+          "name": "course_items_may_record_fits_activity",
+          "value": "not \"course_items\".\"may_record\" or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"activity\" is not null\n      and \"course_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
         },
         "course_items_launch_target_plain": {
           "name": "course_items_launch_target_plain",

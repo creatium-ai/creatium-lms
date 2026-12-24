@@ -8,7 +8,7 @@ import { PageStack, ShellLink } from '../../../_ui/parts';
 import { reportPath } from '../../courses/_list/areas';
 import { analyticsHref, OVERVIEW, type AnalyticsState } from './address';
 import { TeamFilter } from './Controls';
-import { COURSES, TEAMS, TITLE } from './copy';
+import { COURSES, COURSES_OF_TEAMS, TEAMS, TITLE } from './copy';
 import type { AnalyticsView, TeamPick } from './load';
 import { barOf, teamBarOf, type ProgressBar } from './numbers';
 import { teamHref } from './Previews';
@@ -22,6 +22,8 @@ function asBars<T>(view: PageLoad<AnalyticsState, T>, barFor: (row: T) => Progre
 
 export interface WholeListScreenProps {
   view: AnalyticsView;
+  /** False for a manager of some teams, whose list has only the courses of their people. */
+  everyone: boolean;
   /** The team chosen, and whether there is one to choose. */
   team: TeamPick | null;
   hasTeams: boolean;
@@ -34,7 +36,7 @@ export interface WholeListScreenProps {
 
 /** One of the overview's two lists with a page to itself. */
 export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
-  const { view, team, hasTeams, intro, notices, refusedSearch, nav } = props;
+  const { view, everyone, team, hasTeams, intro, notices, refusedSearch, nav } = props;
   const { state, teams, courses } = view;
   const isCourses = state.show === 'courses' && courses !== null;
   // The same rows stay the same view: another one tells the list that its next page is here.
@@ -42,7 +44,8 @@ export function WholeListScreen(props: WholeListScreenProps): JSX.Element {
     () => (isCourses ? asBars(courses, barOf) : asBars(teams, teamBarOf)),
     [isCourses, courses, teams],
   );
-  const words = isCourses ? COURSES : TEAMS;
+  const courseWords = everyone ? COURSES : COURSES_OF_TEAMS;
+  const words = isCourses ? courseWords : TEAMS;
   const back = { label: TITLE, href: analyticsHref({ ...state, ...OVERVIEW }) };
   return (
     <PageStack>

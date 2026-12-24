@@ -53,9 +53,9 @@ describe('the exported file', () => {
     );
     expect(await linesOf(response)).toEqual([
       '"Counted","Name","Enrolled","Completed","Completion rate (%)"',
-      '"Last 30 days","All teams",3912,97,',
-      '"The 30 days before","All teams",3000,100,',
-      '"Now","All teams",122,60,49',
+      '"Last 30 days, including enrollments removed since","All teams",3912,97,',
+      '"The 30 days before, including enrollments removed since","All teams",3000,100,',
+      '"Now, without removed enrollments, deactivated people and unpublished courses","All teams",122,60,49',
       `"Now, by team at the top","'=HYPERLINK(""x"")",40,30,75`,
       '"Now, by course","Handling price objections",50,42,84',
       '"By day","24 hours to 2026-12-21 10:00 UTC",3900,90,',
@@ -81,14 +81,14 @@ describe('the exported file', () => {
     expect(fetchLearningSummary).toHaveBeenCalledWith(`days=7&unit=${TEAM_ID}`);
   });
 
-  it('asks for no courses for a manager of some teams, and says whose numbers they are', async () => {
+  it('has the courses for a manager of some teams too, and says whose numbers they are', async () => {
     vi.mocked(loadMe).mockResolvedValue(teamManager());
     const data = aSummary({ covers: { units: [TEAM_ID] } });
     vi.mocked(fetchLearningSummary).mockResolvedValue({ ok: true, data });
     const text = await (await get()).text();
     expect(text).toContain('"Your teams"');
     expect(text).not.toContain('All teams');
-    expect(fetchReportCourses).not.toHaveBeenCalled();
+    expect(text).toContain('"Now, by course","Handling price objections"');
   });
 });
 

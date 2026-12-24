@@ -23,6 +23,8 @@ const { courseItems, courses } = schema;
 
 export interface ItemLaunchRequest extends LaunchRequest {
   itemId: string;
+  /** Where the caller is about to open it. If its author chose another place since, nothing starts. */
+  openIn?: CourseItemRow['openIn'];
 }
 
 // The course is held for sharing, so an item found here is not taken out before the launch ends.
@@ -124,7 +126,8 @@ export async function launchItem(
       refused = 'item_not_found';
       return undefined;
     }
-    if (!fitsKinds(item, request.kinds)) {
+    const isElsewhere = request.openIn !== undefined && request.openIn !== item.openIn;
+    if (isElsewhere || !fitsKinds(item, request.kinds)) {
       refused = 'wrong_kind';
       return undefined;
     }

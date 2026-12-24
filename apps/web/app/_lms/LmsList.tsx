@@ -1,0 +1,53 @@
+'use client';
+
+import { ArrowRightIcon, Lozenge } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { LmsLogo } from './LmsLogo';
+import * as S from './list-styles';
+import { MY_LMS_TITLE, OPEN_NOW, openLmsPath } from './paths';
+import { runsText, type LmsRow } from './row';
+
+function Lms({ lms }: { lms: LmsRow }): JSX.Element {
+  const { id, name, address, logo, role, open } = lms;
+  return (
+    // Not a Next.js link: it is never read ahead, and the whole page is left behind.
+    <S.Row href={openLmsPath({ id })} aria-current={open || undefined}>
+      <S.Tile aria-hidden="true">
+        <LmsLogo name={name} logo={logo} />
+      </S.Tile>
+      <S.Words>
+        <strong>{name}</strong>
+        {address === null ? null : <span data-address>{address}</span>}
+        <span>{role}</span>
+      </S.Words>
+      {open ? <Lozenge>{OPEN_NOW}</Lozenge> : <ArrowRightIcon size={20} />}
+    </S.Row>
+  );
+}
+
+/** A press opens the LMS. Roles are only shown: they are given by the admins of each LMS. */
+export function LmsList({ items }: { items: readonly LmsRow[] }): JSX.Element {
+  return (
+    <S.List>
+      {items.map((lms) => (
+        <li key={lms.id}>
+          <Lms lms={lms} />
+        </li>
+      ))}
+    </S.List>
+  );
+}
+
+/** For Settings > Your account. The address is left out, so each row is one short line more. */
+export function AccountLms({ items }: { items: readonly LmsRow[] }): JSX.Element {
+  const runs = runsText(items);
+  return (
+    <section aria-label={MY_LMS_TITLE}>
+      <S.Head>
+        <h2>{MY_LMS_TITLE}</h2>
+        {runs === null ? null : <span>{runs}</span>}
+      </S.Head>
+      <LmsList items={items.map((lms) => ({ ...lms, address: null }))} />
+    </section>
+  );
+}

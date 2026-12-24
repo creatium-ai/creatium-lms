@@ -21,6 +21,8 @@ import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
+import { type SampleCourses } from '../sample-courses/settings.js';
+import { giveToNewCompany } from '../sample-courses/give.js';
 import { codeHash, matchesCode, newCode, newProof } from './code.js';
 import { nameFrom } from './name.js';
 import { MINUTE_MS, signUpLimits, type SignUpLimits } from './limits.js';
@@ -32,13 +34,18 @@ export interface SignUp {
   mailer: Mailer;
   limits: SignUpLimits;
   password: PasswordRule;
+  sampleCourses?: SampleCourses;
 }
 
 function adminAccounts(accounts: SignInAccounts): accounts is AdminAccounts {
   return !!accounts.firstPassword && !!accounts.canSignIn;
 }
 
-export function signUpSetup(setup: InviteSetup, log: Log): SignUp | undefined {
+export function signUpSetup(
+  setup: InviteSetup,
+  log: Log,
+  sampleCourses?: SampleCourses,
+): SignUp | undefined {
   if (process.env.COMPANY_SIGN_UP !== 'true') {
     return undefined;
   }
@@ -53,14 +60,15 @@ export function signUpSetup(setup: InviteSetup, log: Log): SignUp | undefined {
   }
   try {
     const limits = signUpLimits(process.env);
-    return { webOrigin, accounts, mailer, limits, password: passwordRule(accounts, webOrigin) };
+    const password = passwordRule(accounts, webOrigin);
+    return { webOrigin, accounts, mailer, limits, password, sampleCourses };
   } catch (error) {
     log({ level: 'warn', msg: `COMPANY_SIGN_UP is off. ${(error as Error).message}` });
     return undefined;
   }
 }
 
-const taken = (slug: string) =>
+export const taken = (slug: string) =>
   new ApiError('conflict', 'That company address is taken.', [
     { path: 'body.slug', message: slug },
   ]);
@@ -129,6 +137,11 @@ export async function check(db: Database, setup: SignUp, { id, code }: CheckComp
   return { proof };
 }
 
+export const companiesFull = () =>
+  new ApiError('conflict', 'This site cannot accept more companies.', [
+    { path: 'companies', message: 'full' },
+  ]);
+
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
 const secretOf = ({ code, proof }: ConfirmCompanySignUpBody): string => proof ?? code ?? '';
 
@@ -142,7 +155,24 @@ function confirmed(issuePass: IssueSignInPass | undefined) {
   }
 }
 
-export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanySignUpBody) {
+type Refused = Exclude<Awaited<ReturnType<typeof confirmCompanySignUp>>, 'created'>;
+
+async function refusalOf(db: Database, result: Refused): Promise<ApiError> {
+  if (result === 'invalid') {
+    return invalidCode();
+  }
+  if (result === 'full') {
+    return companiesFull();
+  }
+  return taken(await nextCompanySlug(db, result.taken));
+}
+
+export async function confirm(
+  db: Database,
+  setup: SignUp,
+  body: ConfirmCompanySignUpBody,
+  log: Log,
+) {
   const { id, password } = body;
   if (password === undefined) {
     await setup.password.mayBeSkipped();
@@ -150,6 +180,7 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
   const { maxCompanies, maxTries } = setup.limits;
   const digest = await codeHash(id, secretOf(body));
   let issuePass: IssueSignInPass | undefined;
+  let company = '';
   const result = await confirmCompanySignUp(
     db,
     {
@@ -162,21 +193,15 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
     {
       verify: (hash) => matchesCode(hash, digest),
       provision: async (person) => {
+        company = person.organisationId;
         issuePass = await provisionAdmin(setup.accounts, person, password);
       },
     },
   );
-  if (result === 'invalid') {
-    throw invalidCode();
-  }
-  if (result === 'full') {
-    throw new ApiError('conflict', 'This site cannot accept more companies.', [
-      { path: 'companies', message: 'full' },
-    ]);
-  }
   if (result !== 'created') {
-    throw taken(await nextCompanySlug(db, result.taken));
+    throw await refusalOf(db, result);
   }
+  await giveToNewCompany(db, company, setup.sampleCourses, log);
   // Start the short lifetime only after the company and admin have committed.
   return confirmed(issuePass);
 }

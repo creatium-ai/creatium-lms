@@ -2,6 +2,7 @@ import 'server-only';
 import { ERROR_CODES, type ErrorCode } from '@open-lms/contracts';
 import { z } from 'zod';
 import { apiBaseUrl, getAccessToken, isRenewalPending } from '../_auth/session';
+import { companyHeaders } from '../_lms/open-lms';
 import { toSafeReference } from './reference';
 
 /**
@@ -45,6 +46,8 @@ export interface ApiCallContext {
   renewalPending?: boolean;
   token: string | null;
   baseUrl: string | null;
+  /** Which LMS is meant: see `companyHeaders`. */
+  company?: Readonly<Record<string, string>>;
   fetch?: typeof fetch;
 }
 
@@ -91,8 +94,9 @@ function addressOf(baseUrl: string, call: ApiAsk): string {
   return `${baseUrl}${call.path}${text ? `?${text}` : ''}`;
 }
 
-function requestOf(token: string, call: ApiAsk): RequestInit {
+function requestOf(token: string, call: ApiAsk, company: ApiCallContext['company']): RequestInit {
   const headers: Record<string, string> = {
+    ...company,
     authorization: `Bearer ${token}`,
     accept: 'application/json',
   };
@@ -160,6 +164,7 @@ async function contextOfRequest(): Promise<ApiCallContext> {
     token: await getAccessToken(),
     renewalPending: await isRenewalPending(),
     baseUrl: apiBaseUrl(),
+    company: await companyHeaders(),
   };
 }
 
@@ -169,6 +174,7 @@ export async function askApi(call: ApiAsk, context?: ApiCallContext): Promise<Ap
     token,
     renewalPending,
     baseUrl,
+    company,
     fetch: send = fetch,
   } = context ?? (await contextOfRequest());
   if (token === null) {
@@ -181,7 +187,10 @@ export async function askApi(call: ApiAsk, context?: ApiCallContext): Promise<Ap
     return failed('unexpected', NO_ANSWER, null);
   }
   try {
-    return { ok: true, data: await send(addressOf(baseUrl, call), requestOf(token, call)) };
+    return {
+      ok: true,
+      data: await send(addressOf(baseUrl, call), requestOf(token, call, company)),
+    };
   } catch {
     return failed('unreachable', NO_ANSWER, null);
   }

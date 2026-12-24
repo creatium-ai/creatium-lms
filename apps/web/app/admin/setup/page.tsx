@@ -8,6 +8,7 @@ import { fetchMailStatus } from '../../_api/invites';
 import { loadMailSettings } from '../../_api/mail';
 import { loadMe } from '../../_api/me';
 import { fetchSetup } from '../../_api/setup';
+import { LmsTab } from '../../_lms/LmsTab';
 import { signInSettings } from '../../_auth/settings';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { decideShell } from '../_guard/decide';
@@ -89,20 +90,23 @@ export default async function Setup() {
     return readProblem(result);
   }
   return (
-    <SetupWizard
-      key={organisationId}
-      organisationId={organisationId}
-      initial={result.data}
-      product={entryBrand()}
-      brand={brand}
-      fallback={installTheme().id}
-      standard={theme.picture}
-      person={displayName?.trim() || email}
-      firstName={displayName?.trim().split(/\s+/)[0] || null}
-      address={addressOf(result.data.slug)}
-      // A status that could not be read is no reason to say mail is off.
-      mailReady={mail.ok ? mail.data.configured : true}
-      mail={ownMail}
-    />
+    <>
+      <LmsTab id={organisationId} />
+      <SetupWizard
+        key={organisationId}
+        organisationId={organisationId}
+        initial={result.data}
+        product={entryBrand()}
+        brand={brand}
+        fallback={installTheme().id}
+        standard={theme.picture}
+        person={displayName?.trim() || email}
+        firstName={displayName?.trim().split(/\s+/)[0] || null}
+        address={addressOf(result.data.slug)}
+        // A status that could not be read is no reason to say mail is off.
+        mailReady={mail.ok ? mail.data.configured : true}
+        mail={ownMail}
+      />
+    </>
   );
 }

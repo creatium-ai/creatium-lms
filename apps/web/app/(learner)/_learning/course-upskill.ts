@@ -1,12 +1,13 @@
+import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
 import type { MyOutline } from '../../_api/my-outline';
-import { durationText, ITEM_KIND_LABEL, type CourseState } from '../_courses/course-row';
+import { durationText, itemLabel, type CourseState } from '../_courses/course-row';
 import { itemsOf } from '../_course/outline-model';
 import { coursePath, itemPath } from '../_ui/routes';
 import type { Upskill, UpskillItem } from './model';
 
-type Group = 'courses' | 'coaches' | 'roleplays';
-interface Held {
+type Group = 'courses' | 'coaches' | 'roleplays' | 'assessments';
+interface Held extends LinkShown {
   id: string;
   title: string;
   kind: MyCourseKind | null;
@@ -20,17 +21,17 @@ const ACTION: Readonly<Record<CourseState, UpskillItem['action']>> = {
   completed: 'Open',
 };
 
-function groupOf(kind: Held['kind']): Group {
-  if (kind === 'coach') {
-    return 'coaches';
-  }
-  return kind === 'roleplay' ? 'roleplays' : 'courses';
-}
+const GROUP: Readonly<Record<string, Group>> = {
+  coach: 'coaches',
+  roleplay: 'roleplays',
+  assessment: 'assessments',
+};
+const groupOf = ({ kind, activity }: Held): Group => GROUP[activity ?? kind ?? ''] ?? 'courses';
 
 function toItem(held: Held, href: string): UpskillItem {
-  const { id, title, kind, durationSeconds, state } = held;
+  const { id, title, kind, activity, durationSeconds, state } = held;
   const facts = [
-    kind === null ? null : ITEM_KIND_LABEL[kind],
+    kind === null ? null : itemLabel({ kind, activity }),
     durationText(durationSeconds),
     state === 'completed' ? 'Completed' : null,
   ];
@@ -51,16 +52,13 @@ export function upskillOf({ course, state }: MyCourse, outline: MyOutline | null
       ? [itself]
       : itemsOf(outline).map((held) => ({ held, href: itemPath(course.id, held.id) }));
   const inGroup = (group: Group): UpskillItem[] =>
-    all
-      .filter(({ held }) => groupOf(held.kind) === group)
-      .map(({ held, href }) => toItem(held, href));
+    all.filter(({ held }) => groupOf(held) === group).map(({ held, href }) => toItem(held, href));
   return {
     id: course.id,
     title: course.title,
     courses: inGroup('courses'),
     coaches: inGroup('coaches'),
     roleplays: inGroup('roleplays'),
-    // The LMS has no assessments of its own yet.
-    assessments: [],
+    assessments: inGroup('assessments'),
   };
 }

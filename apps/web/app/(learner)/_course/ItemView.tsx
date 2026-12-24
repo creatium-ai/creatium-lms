@@ -4,12 +4,13 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { durationText, ITEM_KIND_LABEL } from '../_courses/course-row';
+import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { isSingle, placeOf, type Place } from './outline-model';
+import { Outcomes } from './Outcomes';
 import { Outline } from './Outline';
 import { Column, Split } from './Outline.styles';
 import { PLAYERS } from './players';
@@ -33,7 +34,7 @@ const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(co
 
 /** Its place in the course is in the list, so here it is only what it is. */
 const factsOf = ({ item }: Place): string =>
-  [ITEM_KIND_LABEL[item.kind], durationText(item.durationSeconds)].filter(Boolean).join(' · ');
+  [itemLabel(item), durationText(item.durationSeconds)].filter(Boolean).join(' · ');
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
@@ -77,6 +78,7 @@ function OpenItem({ live, place, about, paths, openFailed }: OpenItemProps): JSX
       </TitleRow>
       <AfterItem outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
+      {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>
   );
 }

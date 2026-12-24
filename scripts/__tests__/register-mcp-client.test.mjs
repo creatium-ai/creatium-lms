@@ -2,6 +2,7 @@ import { URL } from 'node:url';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { registerClient } from '../register-mcp-client.mjs';
+import { serviceMappers } from '../sign-in-service-mappers.mjs';
 
 const env = {
   OIDC_ISSUER: 'https://id.example.test/realms/lms',
@@ -136,4 +137,24 @@ test('never includes response text or credentials in failures', async () => {
     ),
     { message: 'Keycloak registration failed (403)' },
   );
+});
+test('takes an install as it was before, and one that shares accounts since', async () => {
+  const { scopes, clients, send } = realm();
+  const register = () => registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+  await register();
+  const [scope] = scopes;
+  assert.deepEqual(
+    scope.protocolMappers.map((m) => m.name),
+    ['Assistant resource'],
+  );
+  await register();
+  scope.protocolMappers.push(...serviceMappers.map((m, i) => ({ ...m, id: 'm' + i })));
+  await register();
+  assert.deepEqual([scopes.length, clients.length], [1, 1]);
+  scope.protocolMappers.push({
+    name: 'Another',
+    protocolMapper: 'oidc-audience-mapper',
+    config: {},
+  });
+  await assert.rejects(register(), /differs/);
 });

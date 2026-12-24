@@ -16,7 +16,10 @@ import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
-import { inviteSetup, type InviteSetup } from './invites/setup.js';
+import { type InviteSetup } from './invites/setup.js';
+import { registerManyLms } from './my-lms/register.js';
+import { registerVideoRoutes } from './videos/register.js';
+import { invitesOf } from './my-lms/shared-accounts.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
@@ -27,7 +30,6 @@ import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
-import { registerCompanySignUpRoutes } from './routes/company-sign-up.js';
 import { registerCompanyRoutes } from './routes/companies.js';
 import { registerConsentRoutes } from './routes/consents.js';
 import { registerContextLaunchRoutes } from './routes/context-launch.js';
@@ -40,7 +42,6 @@ import { registerInviteRoutes } from './routes/invites.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
-import { registerMeRoutes } from './routes/me.js';
 import { registerMyAccountRoutes } from './routes/my-account.js';
 import { registerMyConnectorRoutes } from './routes/my-connectors.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
@@ -50,15 +51,11 @@ import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
-import { registerPlaybackRoutes } from './routes/playback.js';
 import { registerStatusRoutes } from './routes/status.js';
-import { registerVideoUploadRoutes } from './routes/video-uploads.js';
 import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
 import { type MediaStore } from './storage/media-store.js';
-import { videoLimits } from './videos/settings.js';
-import { storageUnavailable } from './videos/storage-errors.js';
 
 export interface AppOptions {
   db?: Database;
@@ -97,10 +94,19 @@ export interface AppOptions {
   invites?: Partial<InviteSetup>;
   /** The install's mailer and the key that opens its saved password. */
   mail?: MailAdmin;
-  /** The operator's own courses behind "Try a sample course". Unset: the built-in sample. */
+  /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
+}
+
+type WithMail = AppOptions & Required<Pick<AppOptions, 'mail'>>;
+
+/** Every email goes out through one mailer: the install's own, or the one given for invites. */
+function withMail(given: AppOptions): WithMail {
+  const mail = given.mail ?? { mailer: startMail({}) };
+  const mailer = given.mail?.mailer ?? given.invites?.mailer ?? mail.mailer;
+  return { ...given, mail, invites: { ...given.invites, mailer } };
 }
 
 // Declared with or without a database, so the route list is the same however the app starts.
@@ -127,18 +133,15 @@ function registerDataRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  options: AppOptions,
+  options: WithMail,
 ): void {
   const { scorm, sampleCourses } = options;
-  const mail = options.mail ?? { mailer: startMail({}) };
-  const mailer = options.mail?.mailer ?? options.invites?.mailer ?? mail.mailer;
-  const invites = inviteSetup({ ...options.invites, mailer });
+  const invites = invitesOf(db, options);
   registerPeopleRoutes(api, db, invites);
   registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
-    registerFirstAdminRoutes(api, db, options.firstAdminPage);
+    registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
-  registerCompanySignUpRoutes(api, db, invites, options.logger ? logTo(options.logger) : silentLog);
   registerProfileRoutes(api, db);
   registerMyAccountRoutes(api, db, invites);
   registerContextPolicyRoutes(api, db);
@@ -156,11 +159,7 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
-  registerMailRoutes(api, db, mail);
-  if (options.connectors) {
-    registerConnectorAppRoutes(api, db, options.connectors);
-    registerMyConnectorRoutes(api, db, options.connectors);
-  }
+  registerMailRoutes(api, db, options.mail);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */
@@ -176,23 +175,19 @@ function registerLaunchRoutes(api: Api, options: AppOptions): void {
   });
 }
 
-function mediaOf(options: AppOptions): () => MediaStore {
-  return () => {
-    if (!options.media) {
-      throw storageUnavailable();
-    }
-    return options.media;
-  };
+/** The connector routes exist only while connectors are on. */
+function registerConnectors(api: Api, options: AppOptions): void {
+  const { connectors } = options;
+  if (!connectors) {
+    return;
+  }
+  const db = databaseOf(options);
+  registerConnectorAppRoutes(api, db, connectors);
+  registerMyConnectorRoutes(api, db, connectors);
 }
 
-function registerVideoRoutes(api: Api, options: AppOptions): void {
-  const limits = options.videoLimits ?? videoLimits();
-  const video = { db: databaseOf(options), store: mediaOf(options), limits };
-  registerVideoUploadRoutes(api, video);
-  registerPlaybackRoutes(api, video);
-}
-
-export function createApp(options: AppOptions = {}): Express {
+export function createApp(given: AppOptions = {}): Express {
+  const options = withMail(given);
   const { logger } = options;
   const app = express();
   app.use(assignRequestId);
@@ -209,14 +204,15 @@ export function createApp(options: AppOptions = {}): Express {
   const api = createApi(app, authenticate, log);
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
-  registerMeRoutes(api);
+  registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
-  registerVideoRoutes(api, options);
+  registerConnectors(api, options);
+  registerVideoRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);
   mountLti(app, lti);
   app.locals.routes = api.routes;

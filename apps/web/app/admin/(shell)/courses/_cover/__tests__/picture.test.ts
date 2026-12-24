@@ -100,9 +100,9 @@ describe('the picture chosen for a course', () => {
 describe('the photos to choose from', () => {
   const NAME = 'Handling price objections';
 
-  it('are four different ones, with the default first', () => {
+  it('are five different ones, with the default first', () => {
     const names = choicesOf(NAME, '').map(({ name }) => name);
-    expect(new Set(names).size).toBe(4);
+    expect(new Set(names).size).toBe(5);
     expect(names[0]).toBe(defaultPhotoOf(NAME)?.name);
   });
 
@@ -110,7 +110,7 @@ describe('the photos to choose from', () => {
     for (const { name } of LIBRARY.slice(0, 20).flatMap((title) => choicesOf(title, ''))) {
       const names = choicesOf(NAME, name).map((photo) => photo.name);
       expect(names).toContain(name);
-      expect(new Set(names).size).toBe(4);
+      expect(new Set(names).size).toBe(5);
     }
   });
 

@@ -4,7 +4,13 @@ const FIRST_MS = 5_000;
 const EVERY_MS = 10_000;
 const UNTIL_MS = 3 * 60_000;
 // Asking again cannot change these.
-const FINAL = new Set(['unauthenticated', 'forbidden', 'company_closed', 'company_people_limit']);
+const FINAL = new Set([
+  'unauthenticated',
+  'forbidden',
+  'company_closed',
+  'company_changed',
+  'company_people_limit',
+]);
 
 export type Found = { kind: 'saved' } | { kind: 'not_saved' } | { kind: 'unknown'; why: Refused };
 

@@ -1,5 +1,6 @@
 import type { LozengeTone } from '@open-lms/maker-ui';
 import type { ShownKind } from '../../../../_api/course-shape';
+import { ACTIVITY_LABEL, type LinkShown } from '../../../../_api/link-activity';
 import type { CourseCard, CourseState } from '../_course/model';
 import type { ListProblem } from '../_list/load';
 import { hiddenText } from './hidden';
@@ -13,6 +14,8 @@ export const REPORT_TITLE = 'Progress report';
 /** Names a course in a question when the API did not give its title. */
 export const THIS_COURSE = 'this course';
 export const PROGRESS_INTRO_ONE = 'How far each person is in this course.';
+export const PROGRESS_INTRO_TEAMS =
+  'How far each person in the teams you manage is in this course.';
 
 const KIND_LABEL: Readonly<Partial<Record<ShownKind, string>>> = {
   link: 'Web page',
@@ -30,6 +33,10 @@ const OTHER_LABEL = 'Another type';
 
 export const kindLabel = (kind: ShownKind | null): string =>
   kind === null ? NO_CONTENT_LABEL : (KIND_LABEL[kind] ?? OTHER_LABEL);
+
+/** What a lesson is. A link that is more than a page says what it is. */
+export const itemLabel = ({ kind, activity }: { kind: ShownKind } & LinkShown): string =>
+  activity ? ACTIVITY_LABEL[activity] : kindLabel(kind);
 
 const modulesText = (count: number): string => (count === 1 ? '1 module' : `${count} modules`);
 

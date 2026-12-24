@@ -3,6 +3,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type CourseKindName, type CourseRow } from '../authoring.js';
+import { linkColumns } from '../content-values.js';
 import { isCourseStarted } from '../started.js';
 import { canBeFirstItem, type StoredItem } from './values.js';
 
@@ -49,6 +50,9 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         completionPercent: courseItems.completionPercent,
         durationSeconds: courseItems.durationSeconds,
         launchTargetId: courseItems.launchTargetId,
+        activity: courseItems.activity,
+        openIn: courseItems.openIn,
+        mayRecord: courseItems.mayRecord,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),
@@ -82,7 +86,8 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   // What only a whole course has yet.
   const own = { ...(ltiToolId && { ltiToolId }), ...(videoId && { videoId }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const item = { id, title, description: null, ...content, launchTargetId, started };
+  const shown = { ...content, launchTargetId, ...linkColumns({}) };
+  const item = { id, title, description: null, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }
 

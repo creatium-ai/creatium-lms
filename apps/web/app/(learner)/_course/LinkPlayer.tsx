@@ -2,6 +2,8 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { confirmFinished, isTransient } from '../_client/learner-api';
 import { Actions, Lines, Panel, PanelTitle, Quiet } from './CourseView.styles';
@@ -19,7 +21,7 @@ const NEW_TAB = { target: '_blank', rel: 'noopener' };
 
 const RULE_LINE: Readonly<Record<string, string>> = {
   on_open: 'It counts as completed once you open it.',
-  on_confirm: 'When you have read it, come back here and choose I have finished.',
+  on_confirm: 'When you are done, come back here and choose I have finished.',
 };
 
 function ruleLine(course: Playable): string {
@@ -70,7 +72,7 @@ function useOpening(live: LivePlayable): { opened: boolean; onSubmit: (event: Fo
 type Finish = { status: 'idle' | 'pending' | 'failed'; run: () => void };
 
 /** "I have finished": one confirmation at a time; the completion is the server's answer. */
-function useFinish(live: LivePlayable): Finish {
+export function useFinish(live: LivePlayable): Finish {
   const [status, setStatus] = useState<Finish['status']>('idle');
   const busy = useRef(false);
   const attemptId = live.course.attempt?.attemptId;
@@ -103,13 +105,12 @@ function OpenForm(props: {
 }) {
   const { live, primary, onSubmit } = props;
   const again = live.course.state !== 'not_started';
+  // A form sends no header of ours, so its address names the LMS. Known once the page has begun.
+  const [lms, setLms] = useState<string | null>(null);
+  useEffect(() => setLms(pageLms()), []);
+  const address = forLms(`/learner-api/me/courses/${live.at}/open`, lms);
   return (
-    <form
-      method="post"
-      action={`/learner-api/me/courses/${live.at}/open`}
-      onSubmit={onSubmit}
-      {...NEW_TAB}
-    >
+    <form method="post" action={address} onSubmit={onSubmit} {...NEW_TAB}>
       <Button type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
         {again ? 'Open the page again' : 'Open the page'}
         <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
@@ -118,7 +119,7 @@ function OpenForm(props: {
   );
 }
 
-/** A course that is a page on another site. It opens in a new tab and is never framed here. */
+/** A course that is a page on another site. It opens in a new tab. */
 export function LinkPlayer({ live }: PlayerProps): JSX.Element {
   const say = useWords();
   const { course } = live;

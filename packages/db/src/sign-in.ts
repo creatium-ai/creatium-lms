@@ -1,9 +1,7 @@
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { alias, type PgDatabase, type PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { type Transaction } from './audit.js';
-import { CompanyClosedError, holdOpenCompany, openOrganisation } from './company-access.js';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import { type PgDatabase, type PgQueryResultHKT } from 'drizzle-orm/pg-core';
+import { CompanyClosedError, openOrganisation } from './company-access.js';
 import * as schema from './schema.js';
-import { acceptLiveInvite } from './invites/end.js';
 import { grantsMatch, syncGroupRoles } from './sign-in-groups.js';
 
 const { organisations, roleAssignments, users } = schema;
@@ -21,6 +19,8 @@ export interface SignedInPerson {
   roles: string[];
   /** Roles held over one unit and what is below it. Left out when there are none. */
   unitRoles?: UnitRoleRow[];
+  /** Set when the same account may use another organisation too. */
+  elsewhere?: true;
 }
 
 export interface UnitRoleRow {
@@ -44,8 +44,9 @@ function unitRolesIn(rows: RoleRow[]): UnitRoleRow[] {
   return [...held.values()];
 }
 
+// Oldest link first. It never changes once made, so "the first" is the same one for good.
 async function signInRows(db: Database, subject: string) {
-  const rows = await db
+  return db
     .select({
       closedAt: organisations.closedAt,
       id: users.id,
@@ -61,15 +62,57 @@ async function signInRows(db: Database, subject: string) {
     .innerJoin(organisations, eq(organisations.id, users.organisationId))
     .leftJoin(roleAssignments, eq(roleAssignments.userId, users.id))
     .where(eq(users.externalId, subject))
-    .orderBy(asc(roleAssignments.role), asc(roleAssignments.orgUnitId));
-  // No synchronising roles or accepting an invitation for a closed company.
-  if (rows[0]?.closedAt) {
-    throw new CompanyClosedError();
-  }
-  return rows;
+    .orderBy(
+      sql`${users.linkedAt} asc nulls first`,
+      asc(users.createdAt),
+      asc(users.id),
+      asc(roleAssignments.role),
+      asc(roleAssignments.orgUnitId),
+    );
 }
 
-function personIn(rows: Awaited<ReturnType<typeof signInRows>>): SignedInPerson | undefined {
+type Rows = Awaited<ReturnType<typeof signInRows>>;
+
+/** Which of an account's organisations a request is for. */
+export type WhichOrganisation =
+  /** The first one the account was tied to, whatever became of it. For a token without a browser. */
+  | 'first'
+  /** The only one it has. An account that is in more than one gets none. */
+  | 'only'
+  /** The one the browser last opened. Taken only when the account may use it, else the first it may. */
+  | { opened: string | undefined }
+  /** This one and no other, for a sign-in service that speaks for one organisation. */
+  | { in: string };
+
+const usable = ({ closedAt, status }: Rows[number]): boolean =>
+  closedAt === null && status !== 'deactivated';
+
+/** The row that says who the account is on this request. */
+function chosenRow(rows: Rows, which: WhichOrganisation): Rows[number] | undefined {
+  if (which === 'first') {
+    return rows[0];
+  }
+  if (which === 'only') {
+    return rows.every((row) => row.id === rows[0].id) ? rows[0] : undefined;
+  }
+  const mine = 'in' in which ? rows.filter((row) => row.organisationId === which.in) : rows;
+  const open = mine.filter(usable);
+  const opened =
+    'opened' in which ? open.find((row) => row.organisationId === which.opened) : undefined;
+  return opened ?? open[0] ?? mine[0];
+}
+
+/** The rows of one organisation: every later step sees this person and no other. */
+function rowsOfOne(rows: Rows, which: WhichOrganisation): Rows {
+  const chosen = chosenRow(rows, which);
+  // No synchronising roles or accepting an invitation for a closed company.
+  if (chosen?.closedAt) {
+    throw new CompanyClosedError();
+  }
+  return rows.filter((row) => row.id === chosen?.id);
+}
+
+function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
   if (rows.length === 0) {
     return undefined;
   }
@@ -84,10 +127,12 @@ function personIn(rows: Awaited<ReturnType<typeof signInRows>>): SignedInPerson 
     row.role !== null && row.orgUnitId === null ? [row.role] : [],
   );
   const unitRoles = unitRolesIn(rows);
+  const another = all.some((row) => row.id !== person.id && usable(row));
   return {
     ...person,
     roles: [...new Set(wide)],
     ...(unitRoles.length > 0 ? { unitRoles } : {}),
+    ...(another ? { elsewhere: true as const } : {}),
   };
 }
 
@@ -95,8 +140,10 @@ function personIn(rows: Awaited<ReturnType<typeof signInRows>>): SignedInPerson 
 export async function findPersonBySubject(
   db: Database,
   subject: string,
+  which: WhichOrganisation = 'first',
 ): Promise<SignedInPerson | undefined> {
-  return personIn(await signInRows(db, subject));
+  const all = await signInRows(db, subject);
+  return personIn(all, rowsOfOne(all, which));
 }
 
 /** Use the token on this request. Missing groups also withdraw earlier mapped grants. */
@@ -104,131 +151,35 @@ export async function findPersonForSignIn(
   db: Database,
   subject: string,
   groups: string[] = [],
+  which: WhichOrganisation = 'first',
 ): Promise<SignedInPerson | undefined> {
-  const rows = await signInRows(db, subject);
+  const all = await signInRows(db, subject);
+  const rows = rowsOfOne(all, which);
   const person = rows[0];
   if (!person || person.status === 'deactivated' || (await grantsMatch(db, person, groups, rows))) {
-    return personIn(rows);
+    return personIn(all, rows);
   }
+  const { id, organisationId } = person;
   return db.transaction(async (tx) => {
     // Serialise changes for one person through the final read, even for different tokens.
-    const [person] = await tx
+    const [held] = await tx
       .select({ id: users.id, organisationId: users.organisationId, status: users.status })
       .from(users)
-      .where(eq(users.externalId, subject))
+      .where(and(eq(users.id, id), eq(users.externalId, subject)))
       .for('no key update');
-    if (!person) {
+    if (!held) {
       return undefined;
     }
-    if (person.status !== 'deactivated') {
-      await syncGroupRoles(tx, person, groups);
+    if (held.status !== 'deactivated') {
+      await syncGroupRoles(tx, held, groups);
     }
-    return findPersonBySubject(tx, subject);
+    // Asked for by name: another of the account's organisations must not take its place here.
+    const now = await signInRows(tx, subject);
+    return personIn(
+      now,
+      rowsOfOne(now, typeof which === 'string' ? which : { in: organisationId }),
+    );
   });
-}
-
-export interface FirstSignIn {
-  subject: string;
-  /** Pass it only when the identity provider says the email is verified. */
-  email: string;
-  /** Kept only for a person who has no name yet and is not managed over SCIM. */
-  name?: string;
-}
-
-// The directory decides the name of the people it manages, even when it sent none.
-const mayTakeName = and(
-  isNull(users.displayName),
-  ne(users.source, 'scim'),
-  isNull(users.scimUserName),
-  isNull(users.scimName),
-);
-
-/**
- * Ties a first sign-in to the person added earlier with that email. It links only when exactly
- * one person who never signed in and is not deactivated has the email, so an email added twice
- * links nobody.
- */
-async function linkWaitingPerson(db: Transaction, signIn: FirstSignIn) {
-  const candidate = alias(users, 'candidate');
-  const waiting = and(
-    eq(candidate.email, sql`lower(${signIn.email})`),
-    isNull(candidate.externalId),
-    ne(candidate.status, 'deactivated'),
-  );
-  const matches = db.select({ id: candidate.id }).from(candidate).where(waiting);
-  const matchCount = db
-    .select({ n: sql`count(*)` })
-    .from(candidate)
-    .where(waiting);
-  const linked = await db
-    .update(users)
-    .set({
-      externalId: signIn.subject,
-      status: 'active',
-      displayName:
-        signIn.name === undefined
-          ? undefined
-          : sql`case when ${mayTakeName} then ${signIn.name} else ${users.displayName} end`,
-    })
-    .where(
-      and(
-        inArray(users.id, matches),
-        // Asked again of the row itself: when two requests link at once, or an admin corrects
-        // the email meanwhile, this one waits, and Postgres re-checks only these before writing.
-        isNull(users.externalId),
-        ne(users.status, 'deactivated'),
-        eq(users.email, sql`lower(${signIn.email})`),
-        sql`(${matchCount}) = 1`,
-      ),
-    )
-    .returning({ id: users.id, organisationId: users.organisationId });
-  if (linked.length !== 1) {
-    return undefined;
-  }
-  // The link is still inside the transaction. Refusing it rolls back the update too.
-  await holdOpenCompany(db, linked[0].organisationId, 'share');
-  return linked[0].id;
-}
-
-export interface FirstSignInLinked {
-  linked: boolean;
-  /** The invite the person came in on, when they were still waiting on one that opened. */
-  accepted?: { inviteId: string; personId: string };
-}
-
-/** Links a first sign-in, and marks the person's invite as accepted in the same transaction. */
-export async function linkFirstSignIn(
-  db: Database,
-  signIn: FirstSignIn,
-): Promise<FirstSignInLinked> {
-  return db.transaction(async (tx) => {
-    const personId = await linkWaitingPerson(tx, signIn);
-    if (personId === undefined) {
-      return { linked: false };
-    }
-    const inviteId = await acceptLiveInvite(tx, personId);
-    return inviteId === undefined
-      ? { linked: true }
-      : { linked: true, accepted: { inviteId, personId } };
-  });
-}
-
-export type AcceptedInvite = NonNullable<FirstSignInLinked['accepted']>;
-
-/**
- * Whether the first sign-in was tied to a person. `onAccepted` hears of the invite they came in
- * on, once it is written. See `linkFirstSignIn`.
- */
-export async function linkPersonToSubject(
-  db: Database,
-  signIn: FirstSignIn,
-  onAccepted?: (accepted: AcceptedInvite) => void,
-): Promise<boolean> {
-  const { linked, accepted } = await linkFirstSignIn(db, signIn);
-  if (accepted) {
-    onAccepted?.(accepted);
-  }
-  return linked;
 }
 
 /** A sync can add a person with their sign-in id already set; this records their first visit. */

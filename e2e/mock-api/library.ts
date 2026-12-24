@@ -2,7 +2,7 @@
 // Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AddLibraryItemBody, LibraryItem } from '@open-lms/contracts';
+import type { AddLibraryItemBody, Course, LibraryItem } from '@open-lms/contracts';
 import { failure, type Answer } from './answers.ts';
 import { LIBRARY_ITEMS, manyLinks } from './library-data.ts';
 import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
@@ -18,6 +18,8 @@ export type LibraryControl =
 
 interface State {
   items: LibraryItem[];
+  /** Nothing was uploaded either. */
+  empty: boolean;
   broken: boolean;
 }
 
@@ -32,20 +34,51 @@ function stateFor(token: string): State {
   if (known) {
     return known;
   }
-  const fresh: State = { items: [...LIBRARY_ITEMS], broken: false };
+  const fresh: State = { items: [...LIBRARY_ITEMS], empty: false, broken: false };
   states.set(token, fresh);
   return fresh;
 }
 
+let uploadedNow: (token: string) => Course[] = () => [];
+/** The courses hand over how to read them: they already import from here. */
+export const readUploadsWith = (read: typeof uploadedNow): void => {
+  uploadedNow = read;
+};
+
+/** The uploaded videos as the real list has them: each is a course of its own. */
+const uploads = (token: string): LibraryItem[] =>
+  uploadedNow(token).map((course) => ({
+    id: course.id,
+    courseId: course.id,
+    title: course.title,
+    description: course.description,
+    content: course.content as LibraryItem['content'],
+    thumbnailUrl: course.thumbnailUrl,
+    coverPhoto: course.coverPhoto,
+    coverVersion: course.coverVersion,
+    usedInCourses: 0,
+    archivedAt: null,
+    createdAt: course.createdAt,
+    updatedAt: course.updatedAt,
+  }));
+
+/** A link that is a video counts as one, as in the real API. */
+function shownAs(content: LibraryItem['content']): string {
+  const activity = content.kind === 'link' ? content.activity : undefined;
+  return activity && ['video', 'coach', 'roleplay'].includes(activity) ? activity : content.kind;
+}
+
 /** One page, newest first. The cursor is the place to start from. */
-function list({ items }: State, query: URLSearchParams): Answer {
+function list({ items, empty }: State, token: string, query: URLSearchParams): Answer {
   const search = query.get('search')?.toLowerCase() ?? '';
   const kind = query.get('kind');
   const forCourse = query.get('forCourse') === 'true';
-  const found = items.filter(
+  const listed = [...items, ...(forCourse || empty ? [] : uploads(token))];
+  const newest = listed.sort((one, other) => other.createdAt.localeCompare(one.createdAt));
+  const found = newest.filter(
     ({ title, content }) =>
       title.toLowerCase().includes(search) &&
-      (kind === null || content.kind === kind) &&
+      (kind === null || shownAs(content) === kind) &&
       (!forCourse || content.kind === 'link' || content.kind === 'video'),
   );
   const start = Number(query.get('cursor') ?? 0);
@@ -94,7 +127,7 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   }
   return req.method === 'POST'
     ? add(state, (await readJson(req)) as AddLibraryItemBody)
-    : list(state, url.searchParams);
+    : list(state, caller.token, url.searchParams);
 }
 
 type Command<Op> = Extract<LibraryControl, { op: Op }>;
@@ -105,6 +138,7 @@ const CHANGES: { [Op in LibraryControl['op']]: (state: State, command: Command<O
   },
   empty: (state) => {
     state.items = [];
+    state.empty = true;
   },
   fill: (state, { count }) => {
     state.items = [...manyLinks(count), ...state.items];

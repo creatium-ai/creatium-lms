@@ -60,12 +60,18 @@ function Ask({ invite, createPassword, onEnd }: AskProps): JSX.Element {
   );
 }
 
+const openCard = ({ invite, signInPath, joinPath }: OpenCardProps): OpenCardProps => ({
+  invite,
+  signInPath,
+  joinPath,
+});
+
 /** The account made with the invite has no password yet: it is created here, then sign-in follows. */
 export function CreatePassword(props: CreatePasswordProps): JSX.Element {
   const [ending, setEnding] = useState<Ending | null>(null);
   return ending === null ? (
     <Ask {...props} onEnd={setEnding} />
   ) : (
-    <Ended ending={ending} invite={props.invite} signInPath={props.signInPath} />
+    <Ended ending={ending} {...openCard(props)} />
   );
 }

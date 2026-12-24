@@ -43,6 +43,9 @@ export function changeText(now: number, before: number, days: PeriodDays): strin
   return `${now > before ? 'up' : 'down'} ${countText(percent)}% on ${than}`;
 }
 
+/** What the completion rate leaves out, on the page and in the file. */
+export const NOT_CURRENT = 'removed enrollments, deactivated people and unpublished courses';
+
 type Counts = Pick<LearningSummary, 'figures' | 'previous'>;
 
 // The API counts active people over 7 and over 30 days only, so 90 days shows the 30 and its label
@@ -68,7 +71,7 @@ export function figuresOf(counts: Counts, days: PeriodDays): Figure[] {
       note:
         enrolments === 0
           ? 'no one is enrolled in a published course'
-          : `${countText(completed)} of ${countText(enrolments)} enrollments`,
+          : `${countText(completed)} of ${countText(enrolments)} current enrollments`,
     },
     activeLearners(counts, days),
     {

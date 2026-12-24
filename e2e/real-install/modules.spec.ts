@@ -2,6 +2,7 @@ import { devices, expect, test } from '@playwright/test';
 import { CoursesPage } from '../pages/courses-page';
 import { LearnerModulesPage as LearnerModules } from '../pages/learner-modules-page';
 import * as C from './parts/courses';
+import { haveAdmin } from './parts/first-admin';
 import { adminAgain } from './parts/kept';
 import * as L from './parts/lessons';
 import * as P from './parts/people';
@@ -17,12 +18,11 @@ const WAYS = [
   ...P.OTHER_BROWSERS,
 ] as const;
 
-// Runs after install.spec.ts, which makes the first admin and most of these people.
 test('the admin makes a course of two modules with every kind of item', async ({ browser }) => {
-  const admin = await adminAgain(browser);
-  await R.addPerson(admin, ON_PHONE);
+  const admin = await haveAdmin(browser);
   await makeSafetyCourse(admin);
   for (const { who } of WAYS) {
+    await R.havePerson(admin, who);
     await C.enrol(admin, SAFETY, who);
   }
   expect(P.problems).toEqual([]);

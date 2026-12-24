@@ -32,7 +32,8 @@ const ONE = 'first admin';
 
 export interface FirstAdminPage {
   state(db: Database): Promise<FirstAdminState>;
-  create(db: Database, log: Log, wanted: FirstAdminBody): Promise<void>;
+  /** Answers the id of the admin's organisation. */
+  create(db: Database, log: Log, wanted: FirstAdminBody): Promise<string>;
 }
 
 export interface FirstAdminPageDeps {
@@ -146,7 +147,7 @@ export function firstAdminPage({
     return now() < until ? 'open' : 'closed';
   };
 
-  const create = async (db: Database, log: Log, wanted: FirstAdminBody): Promise<void> => {
+  const create = async (db: Database, log: Log, wanted: FirstAdminBody): Promise<string> => {
     if ((await state(db)) !== 'open') {
       throw notOpen();
     }
@@ -157,9 +158,10 @@ export function firstAdminPage({
     if (!tries.take(ONE)) {
       throw tooMany();
     }
-    const { personId } = await createAdmin(db, accounts, wanted);
+    const { personId, organisationId } = await createAdmin(db, accounts, wanted);
     done = true;
     log({ level: 'info', msg: 'first admin account created', personId });
+    return organisationId;
   };
 
   return { state, create: (...given) => oneAtATime(ONE, () => create(...given)) };

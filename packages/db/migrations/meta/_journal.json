@@ -353,9 +353,30 @@
       "breakpoints": true
     },
     {
+      "idx": 50,
+      "version": "7",
+      "when": 1798120623887,
+      "tag": "0050_embedded_lessons",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798122330374,
+      "tag": "0051_ready_courses",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798137419298,
+      "tag": "0052_many_lms",
+      "breakpoints": true
+    },
+    {
       "idx": 53,
       "version": "7",
-      "when": 1798117048277,
+      "when": 1798140859421,
       "tag": "0053_mail_settings",
       "breakpoints": true
     }

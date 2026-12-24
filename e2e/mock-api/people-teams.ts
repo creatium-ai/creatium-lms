@@ -34,16 +34,18 @@ export const unitsOf = (caller: MockPerson): Scope =>
 
 /**
  * The people a caller sees through a role over units: everyone placed in those units and below,
- * once each. Null for a caller who sees everyone, or holds no such role.
+ * once each, or only those of the unit named. Null for a caller who sees everyone, or holds no
+ * such role.
  */
-export function peopleOverUnits(caller: MockPerson, tree: Tree): Person[] | null {
+export function peopleOverUnits(caller: MockPerson, tree: Tree, only?: string): Person[] | null {
   const units = unitsOf(caller);
   if (units === 'all' || units.length === 0) {
     return null;
   }
   const seen = new Map<string, Person>();
   for (const { unitId, person } of tree.members) {
-    if (covers(tree, units, unitId)) {
+    const asked = only === undefined || covers(tree, [only], unitId);
+    if (asked && covers(tree, units, unitId)) {
       seen.set(person.id, asPerson(person));
     }
   }

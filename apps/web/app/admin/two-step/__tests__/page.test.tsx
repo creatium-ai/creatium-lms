@@ -11,6 +11,11 @@ vi.mock(
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+// The sign-in server offers nothing here. What an admin can do themselves: _entry/OwnCode.test.
+vi.mock('../../../_api/my-sign-in', () => ({
+  readMySignIn: () => Promise.resolve({ ok: false }),
+  putMyTwoStep: vi.fn(),
+}));
 
 const HELD_BACK: MeResult = { kind: 'ok', me: { ...personWith(), adminNeedsCode: 'local' } };
 const NEEDS_CODE = 'Your role needs a one-time code';
