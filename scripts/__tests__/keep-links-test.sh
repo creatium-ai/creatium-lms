@@ -11,6 +11,8 @@ base=http://localhost:8080
 realm=$base/realms/lms
 admin=$base/admin/realms/lms
 password=$(openssl rand -hex 16)
+answer=$(mktemp)
+trap 'rm -f "$answer"' EXIT
 
 # Secrets go to curl on standard input, not on its command line.
 token_of() {
@@ -27,7 +29,7 @@ person_token() {
 }
 # Without the Accept header Keycloak answers with the page people see, whatever the method.
 unlink() {
-  curl -sS -o /dev/null -w '%{http_code}' -X DELETE -H 'Accept: application/json' \
+  curl -sS -o "$answer" -w '%{http_code}' -X DELETE -H 'Accept: application/json' \
     -K - "$realm/account/linked-accounts/north-sso" <<<"header = \"Authorization: Bearer $(person_token)\""
 }
 
@@ -41,7 +43,7 @@ links() { as_admin GET "/users/$user/federated-identity" | jq length; }
 echo '== As installed, a person can remove the link'
 link
 code=$(unlink)
-[[ $code == 204 && $(links) == 0 ]] || fail "the probe cannot remove a link ($code), so it proves nothing below"
+[[ $code == 204 && $(links) == 0 ]] || fail "the probe cannot remove a link, so it proves nothing below: $code $(head -c 300 "$answer")"
 
 echo '== Once the realm is ready for shared accounts, nobody can'
 link
@@ -51,7 +53,7 @@ OIDC_ISSUER=$realm node scripts/sign-in-services.mjs
 [[ $(OIDC_ISSUER=$realm node scripts/sign-in-services.mjs) == 'Nothing to add.' ]] || fail 'a second run changed something'
 [[ $(OIDC_ISSUER=$realm node scripts/sign-in-services.mjs --list) == north-sso ]] || fail 'the service is not listed'
 code=$(unlink)
-[[ $code == 403 && $(links) == 1 ]] || fail "removing the link answered $code"
+[[ $code == 403 && $(links) == 1 ]] || fail "removing the link answered $code $(head -c 300 "$answer")"
 
 probe=$(as_admin GET '/clients?clientId=links-probe' | jq -er '.[0].id')
 as_admin DELETE "/clients/$probe"
