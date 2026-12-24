@@ -1,4 +1,5 @@
 import type { PictureKind } from '../../../../_api/brand';
+import { COMPANY_STATES } from '../../../_ui/state-copy';
 import type { ChangeFailure, PictureFailure } from './change';
 
 export const COPY = {
@@ -36,6 +37,7 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   invalid: 'Something here could not be saved. Check the colors and pictures.',
   refused: 'Your account may not change this. Ask an administrator.',
   signed_out: 'You are signed out. Sign in again, then try once more.',
+  company_changed: `${COMPANY_STATES.company_changed.title}. Nothing was changed.`,
   failed: 'It could not be published. Try again in a moment.',
   unreachable: 'No answer came back, so it may not be published. Reload the page to check.',
 };
