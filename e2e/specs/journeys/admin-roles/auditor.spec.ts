@@ -32,10 +32,10 @@ test.describe('an auditor', () => {
       ]);
     }
 
-    await test.step('settings hold their own account and the audit log', async () => {
+    await test.step('settings are the audit log, all they may open there', async () => {
       await shell.openShell('/admin/settings');
-      await expect(page).toHaveURL(/\/admin\/settings\/account$/);
-      await shell.settingsTabs.getByRole('tab', { name: 'Audit log' }).click();
+      await expect(page).toHaveURL(/\/admin\/settings\/audit-log$/);
+      await expect(shell.settingsTabs).toHaveCount(0);
       await expect(shell.heading('Audit log')).toBeVisible();
       await expect(
         shell.main.getByText('Gave a role').filter({ visible: true }).first(),

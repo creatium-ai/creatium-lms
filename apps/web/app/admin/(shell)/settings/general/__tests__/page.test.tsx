@@ -82,7 +82,7 @@ it('does not send an empty name', async () => {
 it('asks nothing for a person who may not set up the platform', async () => {
   vi.mocked(loadMe).mockResolvedValue(signedInAs('manager'));
   renderInTheme(await GeneralPage());
-  expect(screen.getByText('Company is not part of your account')).toBeTruthy();
+  expect(screen.getByText('Company name is not part of your account')).toBeTruthy();
   expect(fetchSetup).not.toHaveBeenCalled();
 });
 
