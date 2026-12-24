@@ -30,12 +30,11 @@
 	@auth path /auth /auth/*
 	route {
 		respond /health 200
-		# For a host that waits until people can sign in: the web app starts last. A check that
-		# asked for / would hang up halfway through the page and log a warning each time.
+		# For a host that waits until people can sign in: the web app starts last. Its front page
+		# only sends people on, so ask its own health check.
 		handle /up {
 			reverse_proxy 127.0.0.1:{$WEB_PORT} {
-				rewrite /
-				method HEAD
+				rewrite /health
 				header_up Host {$PUBLIC_HOST}
 				header_up X-Forwarded-Host {$PUBLIC_HOST}
 				header_up X-Forwarded-Proto https
