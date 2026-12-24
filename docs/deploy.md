@@ -1011,7 +1011,9 @@ A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharin
 your admin.
 
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
-leads to the first. The old address `/start` still works. The first email contains a six-digit code. Requesting a new code ends the old one.
+leads to the first. The old address `/start` still works. Each six-digit code works only with the
+request that sent it. Asking for another code leaves earlier requests valid. Creating a company
+ends all other pending requests for that email.
 
 Someone who already has an account gets a code too. It signs them in to the LMS they have, and no
 second account or company is made. The page looks the same for everyone until the right code is

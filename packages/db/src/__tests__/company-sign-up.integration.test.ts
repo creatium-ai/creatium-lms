@@ -71,7 +71,7 @@ it('creates one admin and a finished setup, leaving the first bootstrap admin al
   expect(await t.db.select().from(companySignUps)).toMatchObject([
     { id: signUp.id, organisationId: company.id, personId: person.id },
   ]);
-  // A resend takes the row over. Its code can sign the person in, and never makes a second company.
+  // A later request can sign the person in, and never makes a second company.
   const resent = { ...signUp, id: crypto.randomUUID() };
   await saveCompanySignUp(t.db, resent);
   expect(await confirmCompanySignUp(t.db, { ...request, id: resent.id }, callbacks)).toBe(
@@ -121,7 +121,7 @@ it('checks the whole install again after issuing the code, even for deactivated 
   expect(await t.db.select().from(organisations)).toHaveLength(2);
 });
 
-it('counts wrong guesses in the database and invalidates the old id on resend', async () => {
+it('keeps the try count on each request and rejects a code from a different request', async () => {
   await saveCompanySignUp(t.db, signUp);
   const wrong = () => confirmCompanySignUp(t.db, request, { ...callbacks, verify: () => false });
   await Promise.all(Array.from({ length: 8 }, wrong));
@@ -134,10 +134,38 @@ it('counts wrong guesses in the database and invalidates the old id on resend', 
     email: 'first@example.test',
     codeHash: 'b'.repeat(64),
   });
-  expect(await t.db.select().from(companySignUps)).toMatchObject([{ id, tries: 0 }]);
+  const rows = await t.db
+    .select({ id: companySignUps.id, tries: companySignUps.tries })
+    .from(companySignUps);
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      { id: signUp.id, tries: 5 },
+      { id, tries: 0 },
+    ]),
+  );
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  expect(await checkCompanySignUp(t.db, { ...swap, id }, callbacks.verify)).toBeUndefined();
   expect(await confirmCompanySignUp(t.db, { ...request, id }, callbacks)).toBe('invalid');
   expect(provision).not.toHaveBeenCalled();
+});
+
+it('retires only the other requests for this email when a company is created', async () => {
+  const sibling = { ...signUp, id: crypto.randomUUID(), slug: 'elm', email: 'first@example.test' };
+  const unrelated = { ...signUp, id: crypto.randomUUID(), email: 'other@example.test' };
+  await saveCompanySignUp(t.db, signUp);
+  await saveCompanySignUp(t.db, sibling);
+  await saveCompanySignUp(t.db, unrelated);
+  expect(
+    await checkCompanySignUp(t.db, { ...swap, id: sibling.id }, callbacks.verify),
+  ).toMatchObject({ known: false });
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
+
+  const rows = await t.db.select({ id: companySignUps.id }).from(companySignUps);
+  expect(rows.map(({ id }) => id).sort()).toEqual([signUp.id, unrelated.id].sort());
+  const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
+  expect(await confirmCompanySignUp(t.db, { ...request, id: sibling.id }, byProof)).toBe('invalid');
+  expect(provision).toHaveBeenCalledTimes(1);
+  expect(await t.db.select().from(organisations)).toMatchObject([{ slug: signUp.slug }]);
 });
 
 it('refuses expired codes and clears old rows on the next request', async () => {
@@ -154,15 +182,21 @@ it('refuses expired codes and clears old rows on the next request', async () => 
   expect(await t.db.select().from(companySignUps)).toMatchObject([{ id }]);
 });
 
-it('rolls back on a sign-in refusal and accepts the same code again on the final try', async () => {
+it('restores both requests on a sign-in refusal and allows the final try again', async () => {
   await saveCompanySignUp(t.db, signUp);
   await t.db.update(companySignUps).set({ tries: 4 });
+  const sibling = { ...signUp, id: crypto.randomUUID(), slug: 'elm' };
+  await saveCompanySignUp(t.db, sibling);
   provision.mockRejectedValueOnce(new Error('refused'));
   await expect(confirmCompanySignUp(t.db, request, callbacks)).rejects.toThrow('refused');
   expect(await t.db.select().from(organisations)).toHaveLength(0);
   expect(await t.db.select().from(users)).toHaveLength(0);
   expect(await t.db.select().from(organisationSetups)).toHaveLength(0);
-  expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4, personId: null }]);
+  const rows = await t.db.select().from(companySignUps).orderBy(companySignUps.tries);
+  expect(rows).toMatchObject([
+    { id: sibling.id, tries: 0, personId: null },
+    { id: signUp.id, tries: 4, personId: null },
+  ]);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
   expect(await t.db.select().from(organisations)).toHaveLength(1);
 });
@@ -317,11 +351,21 @@ async function typeRight(email = signUp.email) {
   return checkCompanySignUp(t.db, { ...swap, id }, callbacks.verify);
 }
 
-it('counts wrong codes for an email over all its codes, and trusts none after ten', async () => {
-  await typeWrong(9);
+it('shares the daily count across live requests, checks, confirmations and resends', async () => {
+  const other = { ...signUp, id: crypto.randomUUID(), email: 'FIRST@example.test' };
+  await saveCompanySignUp(t.db, signUp);
+  await saveCompanySignUp(t.db, other);
+  const wrongCheck = () => checkCompanySignUp(t.db, swap, () => false);
+  const wrongConfirm = () =>
+    confirmCompanySignUp(t.db, { ...request, id: other.id }, { ...callbacks, verify: () => false });
+  await Promise.all([
+    ...Array.from({ length: 5 }, wrongCheck),
+    ...Array.from({ length: 4 }, wrongConfirm),
+  ]);
+  expect(await t.db.select().from(companySignUpWrongCodes)).toHaveLength(9);
   expect(await typeRight()).toMatchObject({ guessed: false });
-  // A right code does not start the count again, and capital letters are the same mailbox.
-  await typeWrong(1, 'FIRST@example.test');
+  // A right code neither resets the daily count nor ends the other request.
+  expect(await wrongConfirm()).toBe('invalid');
   expect(await typeRight()).toMatchObject({ guessed: true });
   expect(await typeRight('second@example.test')).toMatchObject({ guessed: false });
   const kept = JSON.stringify(await t.db.select().from(companySignUpWrongCodes));
