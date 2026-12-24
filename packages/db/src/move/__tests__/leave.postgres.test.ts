@@ -1,0 +1,68 @@
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { anyone, tokenFor } from '../../__tests__/every-table-seeds.js';
+import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgres.js';
+import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
+import * as schema from '../../schema.js';
+import { makeMoveCode, readMoveOut } from '../leave.js';
+import { cancelMoveByKey, connectMove, pauseForMove } from '../new-server.js';
+
+const url = process.env.TEST_POSTGRES_URL;
+const FROM = { requestId: 'new-lms', policy: anyone };
+
+it.runIf(process.env.CI)('has a real Postgres to run on in CI', () => {
+  expect(url).toBeTruthy();
+});
+
+describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgres', () => {
+  let real: RealPostgres;
+  let db: TestDb;
+  let admin: { id: string; organisationId: string; requestId: string };
+  let serial = 0;
+
+  beforeAll(async () => {
+    real = await openRealPostgres(url ?? '', 'move_out');
+    db = real.db as unknown as TestDb;
+    const organisationId = await seedOrganisation(db);
+    const id = await seedPerson(db, organisationId, { status: 'active' });
+    admin = { id, organisationId, requestId: 'admin' };
+  }, 60_000);
+  afterAll(() => real?.close());
+
+  const secret = () => tokenFor(`secret ${++serial}`).tokenHash;
+  const makeCode = async () => {
+    const codeHash = secret();
+    await makeMoveCode(db, admin, anyone, { codeHash, lifetimeMinutes: 60 });
+    return codeHash;
+  };
+  const connect = async (codeHash: string) => {
+    const keyHash = secret();
+    return (await connectMove(db, { codeHash, keyHash }, FROM)) && keyHash;
+  };
+  const closedAt = async () => {
+    const { organisations } = schema;
+    const mine = eq(organisations.id, admin.organisationId);
+    return (await db.select().from(organisations).where(mine))[0].closedAt;
+  };
+
+  it('gives one key for one code', async () => {
+    const code = await makeCode();
+    const keys = await Promise.all(Array.from({ length: 8 }, () => connect(code)));
+    expect(keys.filter((key) => key)).toHaveLength(1);
+  });
+
+  it('keeps one code when two are made', async () => {
+    const codes = await Promise.all([makeCode(), makeCode(), makeCode()]);
+    const keys = await Promise.all(codes.map(connect));
+    expect(keys.filter((key) => key)).toHaveLength(1);
+  });
+
+  it('never leaves the company closed when a pause and a cancel meet', async () => {
+    for (let i = 0; i < 10; i += 1) {
+      const key = (await connect(await makeCode())) as string;
+      await Promise.all([pauseForMove(db, key, FROM), cancelMoveByKey(db, key, 'new-lms')]);
+      expect(await closedAt()).toBeNull();
+      expect(await readMoveOut(db, admin.organisationId)).toBeUndefined();
+    }
+  });
+});

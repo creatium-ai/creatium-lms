@@ -37,6 +37,7 @@ import {
 } from './personas.ts';
 import { answerSetup } from './setup.ts';
 import { SIGN_IN_PAGE, SIGN_IN_PAGE_PATH } from './sign-in-page.ts';
+import { answerTwoLms } from './two-lms.ts';
 import { answerUploads, isUploadsPath } from './video-uploads.ts';
 
 const UNAUTHENTICATED: MockFailure = { status: 401, code: 'unauthenticated' };
@@ -47,6 +48,13 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 // Routes that live at one exact address.
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
+  [
+    '/me/lms',
+    (req, res) => {
+      const { status, body } = answerTwoLms(tokenOf(req.headers.authorization));
+      send(res, status, body);
+    },
+  ],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],
   ['/me/two-step', answerMySignIn],

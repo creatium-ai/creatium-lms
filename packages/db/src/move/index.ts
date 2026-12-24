@@ -6,6 +6,8 @@ export {
   type MoveInFinished,
   type MoveInStarted,
 } from './arrive.js';
+export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';
+export { cancelMoveByKey, connectMove, pauseForMove } from './new-server.js';
 export { countMovedRows, type MovedCounts } from './count.js';
 export {
   findMovedFile,
