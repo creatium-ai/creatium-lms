@@ -36,23 +36,23 @@ for (const size of [WIDE, PHONE]) {
     await expect(radios.first()).toBeChecked();
     await radios.nth(2).check();
     const chosen = await courses.pictureIn(courses.covers.locator('label').nth(2));
-    expect(await courses.pictureIn(courses.main)).toBe(chosen);
+    await expect.poll(() => courses.pictureIn(courses.main)).toBe(chosen);
     await expectNoHorizontalOverflow(page);
     await expectSound(page);
 
     await courses.button('Next: add content').click();
     await courses.addPage(PAGE);
     await courses.toPreview('Discovery calls');
-    expect(await courses.pictureIn(courses.details)).toBe(chosen);
+    await expect.poll(() => courses.pictureIn(courses.details)).toBe(chosen);
     await courses.button(/^Save/).click();
     await expect(courses.main.getByText(SAVED)).toBeVisible();
     for (const line of LEARN) {
       await expect(courses.main.getByText(line)).toBeVisible();
     }
-    expect(await courses.pictureIn(courses.main)).toBe(chosen);
+    await expect.poll(() => courses.pictureIn(courses.main)).toBe(chosen);
 
     await courses.open();
-    expect(await courses.pictureIn(courses.course('Discovery calls'))).toBe(chosen);
+    await expect.poll(() => courses.pictureIn(courses.course('Discovery calls'))).toBe(chosen);
   });
 }
 
