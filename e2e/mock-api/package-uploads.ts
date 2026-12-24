@@ -25,6 +25,7 @@ type Refused = keyof typeof STATUS;
 export type PackagesControl =
   /** `sending`: nothing of the file is read. `checking`: all of it is, and the answer waits. */
   | { op: 'hold'; at: 'sending' | 'checking' | null }
+  /** `content_unavailable` also turns `/packages/status` off. */
   | { op: 'refuse'; code: Refused | null; problems?: string[] }
   | { op: 'warn'; warnings: string[] };
 
@@ -51,6 +52,7 @@ interface State {
 
 const CONTROL_PATH = '/__packages/control';
 const LOG_PATH = '/__packages/log';
+const STATUS_PATH = '/packages/status';
 const UPLOAD = /^\/courses\/([^/]+)\/(?:(modules|items)\/([^/]+)\/)?(scorm|cmi5)-package$/;
 const TITLE = 'Working at height, the basics';
 const LOOK_AGAIN_MS = 50;
@@ -168,6 +170,15 @@ async function take(
   return { status: CREATED, body: added(state, courseId, kind) };
 }
 
+function statusFor(token: string): Answer {
+  return permissionsNow(token).includes('courses.manage')
+    ? {
+        status: 200,
+        body: { configured: stateFor(token).refuse?.code !== 'content_unavailable' },
+      }
+    : no('forbidden');
+}
+
 function control(state: State, command: PackagesControl): void {
   if (command.op === 'hold') {
     state.hold = command.at;
@@ -181,7 +192,7 @@ function control(state: State, command: PackagesControl): void {
 
 // Not all of `/__packages/`: the lessons themselves live there too (see package-content.ts).
 export const isPackagesPath = (pathname: string): boolean =>
-  pathname === CONTROL_PATH || pathname === LOG_PATH || UPLOAD.test(pathname);
+  [CONTROL_PATH, LOG_PATH, STATUS_PATH].includes(pathname) || UPLOAD.test(pathname);
 
 function uploadOf(pathname: string): Upload {
   const [, courseId = '', where, id = '', kind] = UPLOAD.exec(pathname) ?? [];
@@ -206,6 +217,10 @@ export async function answerPackages(
     return;
   }
   const caller = whoCalls(req);
+  if (url.pathname === STATUS_PATH) {
+    send(res, 'status' in caller ? personaFailure(caller) : statusFor(caller.token));
+    return;
+  }
   // A browser that goes away in the middle of a file is a case to serve, not a crash.
   const result =
     'status' in caller

@@ -23,15 +23,14 @@ const keysOf = (data: ReturnType<typeof shellData>): string[] =>
   data.groups.flatMap((group) => group.entries.map((entry) => entry.key));
 
 const ALL_SETTINGS = [
-  'account',
   'general',
-  'connectors',
-  'mcp',
-  'outside-tools',
+  'audit',
   'sign-in',
   'ai',
   'ai-coach',
-  'audit',
+  'connectors',
+  'mcp',
+  'outside-tools',
 ];
 
 const settingsOf = (person: Me) =>
@@ -78,8 +77,8 @@ describe('shellData', () => {
         'settings',
       ],
     ],
-    ['author', ['overview', 'courses', 'library', 'settings']],
-    ['manager', ['overview', 'people', 'organisation', 'analytics', 'settings']],
+    ['author', ['overview', 'courses', 'library']],
+    ['manager', ['overview', 'people', 'organisation', 'analytics']],
   ])('draws the rail of a person who is only %s', (role, expected) => {
     expect(keysOf(shellData(me([role]), OPTIONS))).toEqual(expected);
   });
@@ -87,16 +86,19 @@ describe('shellData', () => {
   it.each<[Role, string[]]>([
     ['it_admin', ALL_SETTINGS],
     ['admin', ALL_SETTINGS],
-    ['auditor', ['account', 'audit']],
-    ['manager', ['account']],
-  ])('puts the settings pages %s may open under one rail item, as tabs', (role, expected) => {
-    expect(settingsOf(me([role]))?.tabs?.map((tab) => tab.key)).toEqual(expected);
+    ['auditor', ['audit']],
+  ])('puts the settings pages %s may open under one rail item', (role, expected) => {
+    expect(settingsOf(me([role]))?.pages?.map((page) => page.key)).toEqual(expected);
   });
 
-  it('leads from the settings rail item to their own account', () => {
-    expect(settingsOf(me([], { permissions: ['audit.read'] }))?.path).toBe(
-      '/admin/settings/account',
-    );
+  it('leads from the settings rail item to its tabs, or to the only page there is', () => {
+    expect(settingsOf(me(['admin']))?.path).toBe('/admin/settings');
+    expect(settingsOf(me(['auditor']))?.path).toBe('/admin/settings/audit-log');
+  });
+
+  it('has no settings item for a person whose own account is all they have there', () => {
+    expect(settingsOf(me(['manager']))).toBeUndefined();
+    expect(settingsOf(me(['author']))).toBeUndefined();
   });
 
   it('passes the sign-out path through', () => {

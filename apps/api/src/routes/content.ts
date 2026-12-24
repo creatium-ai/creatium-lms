@@ -11,6 +11,7 @@ import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerMyPathRoutes } from './my-paths.js';
+import { registerPackagesStatusRoute } from './packages-status.js';
 import { registerPathAssignmentRoutes } from './path-assignments.js';
 import { registerPathReportRoutes } from './path-reports.js';
 import { registerProgressReportRoutes } from './progress-report.js';
@@ -30,6 +31,7 @@ export function registerContentRoutes(
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);
   registerEnrolmentRoutes(api, db);
+  registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);
   registerLearningRoutes(api, db, lti, scorm);

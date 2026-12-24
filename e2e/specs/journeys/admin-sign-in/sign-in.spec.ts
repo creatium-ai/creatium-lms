@@ -11,9 +11,10 @@ const SECRET = /scim_[\w-]{20,}/;
 async function open(page: Page): Promise<void> {
   await page.goto(SIGN_IN_PATH);
   await page.waitForFunction(() => document.cookie.includes('lms_shell_layout='));
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign-in' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
 }
 const main = (page: Page): Locator => page.getByRole('main');
+const WAYS = /^Ways to sign in/;
 const GROUPS = /^Roles from groups/;
 const SYNC = /^Account sync/;
 const ADD_WAY = 'Add Google, Microsoft or Okta';
@@ -35,6 +36,7 @@ test.describe('the sign-in settings', () => {
   test('shows what people can choose on the sign-in page', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page);
+    await unfold(page, WAYS);
     const ways = main(page).getByRole('list', { name: 'Ways to sign in' }).getByRole('listitem');
     await expect(ways).toHaveCount(3);
     await expect(ways.nth(0)).toContainText('Email and password');
@@ -143,7 +145,7 @@ test.describe('the sign-in settings', () => {
     test.slow();
     await signInAs('it-admin');
     await open(page);
-    await unfold(page, GROUPS, SYNC, ADD_WAY);
+    await unfold(page, WAYS, GROUPS, SYNC, ADD_WAY);
     const create = main(page).getByRole('button', { name: 'Create token' });
     await atEverySize(page, async () => {
       await expect(mappings(page)).toHaveCount(4);

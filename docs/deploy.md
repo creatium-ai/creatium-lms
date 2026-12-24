@@ -348,7 +348,7 @@ nothing to fill in before it starts and no setting to look up.
    next to it.
 2. Follow the guide: choose a project, then copy one line into the black window with a click and
    press **Enter**.
-3. After about 5 minutes a link appears. Open it and
+3. After 5 to 10 minutes a link appears. Open it and
    [create your admin account](#create-it-in-the-browser).
 
 **No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in
@@ -364,11 +364,22 @@ in a code of this install.
 **The addresses** come from sslip.io and nip.io, two free services that turn an IP address into names.
 They are for trials. The LMS stops opening if such a service stops.
 
+**A backup is made every day by itself:** a copy of the whole disk, with the database, files, settings
+and encryption keys. It stays in your project for 14 days, off the server, so it is still there if
+the server is lost. Google charges for the space the copies take. On an install from before this,
+run `bash deploy/google-cloud/install.sh` once more to turn the backups on.
+
+**To go back to a backup,** run `bash deploy/google-cloud/install.sh --restore` in the same window and
+pick a day. The LMS is closed for a few minutes and keeps its address. How it was just before is kept
+as one more backup, which stays until you delete it.
+
 **To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
-window. It deletes every course, person and file, and nothing that it did not make itself.
+window. It deletes every course, person and file, all the backups, and nothing that it did not make
+itself.
 
 **On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
-Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where.
+Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where. It makes no
+backups there: turn on your provider's daily backups or snapshots of the whole server.
 
 ## CapRover
 
@@ -765,7 +776,7 @@ device, use [authenticator recovery](#recover-a-lost-authenticator).
 ### Organisation setup
 
 Open `/admin/setup` in the web app to choose your logo and color, add a first course and
-invite people. Each step can be skipped. Change the company name later in Settings.
+invite people. Each step can be skipped. Change the company name later under **Settings → Company**.
 
 An admin (`platform.manage`) can read their organisation's setup with `GET /admin/setup`.
 A new organisation starts at version `0` with `completedAt` and `choices` both `null`.
@@ -1008,7 +1019,7 @@ typed. A closed company's people get no email.
 
 The page checks the code at once. A right code is used up by that check, and a long random
 proof takes its place until the person finishes. **A password is optional.** Without one they sign in with
-an emailed code, and can create a password later under **Settings → Your account**. With one they can
+an emailed code, and can create a password later under **Your account**, in the menu under their picture. With one they can
 use either. The page asks for a password after all when nobody could sign in by code: without our
 Keycloak image, `LMS_EMAIL_CODE` or mail settings on Keycloak. The API reads that from the header
 `X-LMS-Code-Sign-In` on Keycloak's sign-in page, so preserve it between the API and Keycloak.
@@ -1112,7 +1123,8 @@ off, a second invite says that it cannot be used with this account.
   it can sign in as any of its people. You say [which company it belongs to](#give-each-sign-in-service-its-company).
   This holds for the account however the person signs in: once it is linked to a company's service,
   or comes from its directory, a password or Google opens that company only. Someone who also needs
-  LMSs of their own uses another email address for them.
+  LMSs of their own uses another email address for them. It stays so after the service is gone, until you
+  [let the account open other LMSs again](#let-an-account-open-other-lmss-again).
 - An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
   sign-in service was used to connect it.
 
@@ -1151,7 +1163,18 @@ Follow this order. Until the last step nobody can get a second LMS.
 
    Each `WARNING` names a service or directory whose people would be refused.
 
-5. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
+5. **Keep the accounts** that companies can sign in already. Some may not have opened the LMS yet, and
+   nothing else records them:
+
+   ```bash
+   node scripts/sign-in-services.mjs --accounts | pnpm --filter @open-lms/db db:companies accounts-keep
+   ```
+
+   It has to end without a `WARNING`. Run it again whenever you give another service its company. While a
+   service was never kept, the API log names it at each start. What this is for is under
+   [disconnecting a service](#disconnect-a-companys-service-or-directory).
+
+6. **Turn it on:** set `COMPANY_SHARED_ACCOUNTS=true` on the API and restart it.
 
 #### Give each sign-in service its company
 
@@ -1170,20 +1193,42 @@ the API log names it. Services in `COMPANY_SIGN_UP_PROVIDERS`, such as Google, n
 open every LMS of an account. Never list one there that a single company runs. When a service is in
 both places, its company wins.
 
-When you disconnect a company's service, **disable it in Keycloak and keep it**. Deleting it also deletes
-its links, and the API can then no longer tell which accounts the company could have set up for itself:
-a password or another linked account would open every LMS of that person.
+#### Disconnect a company's service or directory
 
-**Unlink users** on the page of a directory in Keycloak does the same, and nothing in the account shows
-any more that it came from there. From then on the LMS takes the account for the person's own, and it opens every
-LMS they are in. Do this in Keycloak for each person who is also in another LMS:
+An account that a company's service or directory could sign in once opens that company only, also after
+the service is gone: whoever ran it may have given the account a password of theirs. The LMS keeps a
+record of these accounts. It adds an account when the person opens the LMS, and never removes one by itself.
+Someone who has not opened the LMS since they were linked is not in the record yet, and Keycloak forgets
+the link when you delete the service or press **Unlink users** on a directory. So before you do either,
+or take the service off its company, keep all accounts, with the settings of step 3 above:
+
+```bash
+node scripts/sign-in-services.mjs --accounts | pnpm --filter @open-lms/db db:companies accounts-keep
+```
+
+It prints how many accounts it kept for each service and changes nothing in Keycloak. You can run it again
+at any time. Nothing is changed when the list does not arrive whole. If Keycloak refuses halfway with 401,
+use an administrator token that lasts longer.
+
+#### Let an account open other LMSs again
+
+Do this only when the person is the only one who can sign the account in. In Keycloak:
 
 1. Check that the email is theirs. Codes and links for a new password go there.
-2. Remove each linked account, authenticator and passkey they do not know.
-3. Sign them out under **Sessions**.
+2. Remove each linked account, authenticator and passkey they do not know, and the link to the company.
+   An account that a directory still looks after cannot be released.
+3. Set a new temporary password under **Credentials**, so that no earlier one works.
+4. Sign them out under **Sessions**, and wait five minutes. The API keeps Keycloak's last answer that long.
 
-The directory password stops working, and **Forgot password?** refuses an account without one. Give each
-person a temporary password under **Credentials**.
+Then use the account's id, from its page in Keycloak:
+
+```bash
+pnpm --filter @open-lms/db db:companies account 5f0c7a52-0000-4000-8000-000000000000
+pnpm --filter @open-lms/db db:companies account-release 5f0c7a52-0000-4000-8000-000000000000
+```
+
+The first line shows which companies the account is kept for. The second asks you to type the id again.
+Each of those companies gets a record in its audit log.
 
 #### Go back to an older version
 
@@ -1254,6 +1299,8 @@ trying the LMS on one computer. There the API answers at `http://localhost:4000`
 `http://127.0.0.1:4000`. On a real domain, set both values above. While `LMS_WEB_URL` is a real
 address and the content address is still a local one, SCORM courses stay off, because learners would
 be sent to their own computer.
+
+While SCORM courses are off, the admin pages do not offer to upload a package.
 
 A name under `*.lms-content.example.net` that is not a package's gets a 404.
 
@@ -1400,7 +1447,7 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
-4. **Choose what your organisation allows.** An admin opens **Settings → MCP** in the LMS. Once the
+4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under
    **Connection link**.
@@ -1744,7 +1791,7 @@ an install that requires it, including HTTP 403 after enrolment and 200 with a f
 ## Two-step sign-in for admins
 
 Nobody has to set up an authenticator app. **Each admin can turn on two-step sign-in for their own
-account** in the LMS, under **Settings → Your account**. The LMS asks them to sign in again first.
+account** in the LMS, under **Your account** in the menu under their picture. The LMS asks them to sign in again first.
 From then on Keycloak asks for a code from the app after their password and after an emailed code
 alike, and a forgotten password does not go around it. They can turn it off in the same place, again
 after a fresh sign-in. Each change sends them an email and is kept in the audit log.
@@ -1824,7 +1871,7 @@ says who is left to do by hand. Without it, assign the role yourself.
 
 Set `REQUIRE_ADMIN_MFA` to `false` in the same places, or remove it, and restart. New admins then no
 longer get `lms-admin`. **Admins you have already** are still asked by Keycloak. They can turn it off
-under **Settings → Your account**, which also takes that role off them. By hand, remove the role under
+under **Your account**, in the menu under their picture, which also takes that role off them. By hand, remove the role under
 **Role mapping**, and the authenticator under **Credentials**.
 
 ### Enrol an authenticator

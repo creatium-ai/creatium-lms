@@ -3,10 +3,13 @@ import { databaseUrl, type Operator } from '../operator.js';
 import { reasonOf } from '../sample-data/reason.js';
 import { type Database } from '../sign-in.js';
 import { listCompanies, setCompanyClosed } from './changes.js';
+import { parseAccounts, runAccounts, type AccountCommand } from './accounts.js';
 import { parseServices, runServices, type ServiceCommand } from './services.js';
 
 export interface CompanyCli extends Operator {
-  confirm: (slug: string) => Promise<string | undefined>;
+  /** What the operator types after reading the warning. It has to be the word. */
+  confirm: (word: string, warning: string) => Promise<string | undefined>;
+  readInput: () => Promise<string>;
 }
 
 interface CloseCommand {
@@ -14,7 +17,9 @@ interface CloseCommand {
   slug: string;
   yes: boolean;
 }
-type Command = { addressFrom?: string } & ({ name: 'list' } | CloseCommand | ServiceCommand);
+type Command = { addressFrom?: string } & (
+  { name: 'list' } | CloseCommand | ServiceCommand | AccountCommand
+);
 
 const validAddress = (slug: string) =>
   slug.length >= 3 && slug.length <= 40 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug);
@@ -38,7 +43,8 @@ function parseCommand(args: readonly string[]): Command | undefined {
     if (positionals.join() === 'list' && !yes) {
       return { name: 'list', addressFrom };
     }
-    const command = parseClose(positionals, yes) ?? (yes ? undefined : parseServices(positionals));
+    const others = () => parseServices(positionals) ?? parseAccounts(positionals);
+    const command = parseClose(positionals, yes) ?? (yes ? undefined : others());
     return command && { ...command, addressFrom };
   } catch {
     return undefined;
@@ -76,13 +82,17 @@ async function setClosed(db: Database, command: CloseCommand, { out }: Operator)
   return 0;
 }
 
-function run(db: Database, command: Command, operator: Operator): Promise<number> {
+function run(db: Database, command: Command, operator: CompanyCli): Promise<number> {
   switch (command.name) {
     case 'list':
       return list(db, operator);
     case 'close':
     case 'open':
       return setClosed(db, command, operator);
+    case 'accounts-keep':
+    case 'account':
+    case 'account-release':
+      return runAccounts(db, command, operator);
     default:
       return runServices(db, command, operator);
   }
@@ -92,7 +102,7 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
   const command = parseCommand(args);
   if (!command) {
     deps.out(
-      'Usage: list | close ADDRESS [--yes] | open ADDRESS | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS',
+      'Usage: list | close ADDRESS [--yes] | open ADDRESS | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS | accounts-keep < LIST | account ID | account-release ID',
     );
     return 2;
   }
@@ -105,7 +115,8 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
     if (
       command.name === 'close' &&
       !command.yes &&
-      (await deps.confirm(command.slug)) !== command.slug
+      (await deps.confirm(command.slug, `Everyone at ${command.slug} will lose access.`)) !==
+        command.slug
     ) {
       deps.out('The address did not match. Nothing was changed.');
       return 1;

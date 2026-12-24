@@ -1,0 +1,75 @@
+'use client';
+
+import { CheckIcon } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import type { LinkShown } from '../../_api/link-activity';
+import type { MyItem } from '../../_api/my-outline';
+import { VisuallyHidden } from '../../admin/_ui/parts';
+import { durationText, itemLabel, percentOf } from '../_courses/course-row';
+import { Aside, Facts, KindBox, Name, Row, Tick, Words } from './Curriculum.styles';
+import { iconOf } from './LessonMark';
+import { shareOf } from './use-course';
+
+const ICON = 20;
+const CHECK = 18;
+
+export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
+  Pick<LinkShown, 'activity'>;
+
+const kindOf = (lesson: Lesson, between: string): string =>
+  [itemLabel(lesson), durationText(lesson.durationSeconds)].filter(Boolean).join(between);
+
+/** All of it for a screen reader, which sees no mark and no color. */
+function factsOf(lesson: Lesson): string {
+  const state = {
+    not_started: null,
+    in_progress: `In progress, ${percentOf(shareOf(lesson))}%`,
+    completed: 'Done',
+  }[lesson.state];
+  return [kindOf(lesson, ' · '), state].filter(Boolean).join(' · ');
+}
+
+/** The end of a line: done, how far it is, or that it is the open one. */
+function Standing({ lesson, isCurrent }: { lesson: Lesson; isCurrent: boolean }) {
+  if (lesson.state === 'completed') {
+    return (
+      <Tick aria-hidden="true">
+        <CheckIcon size={CHECK} />
+      </Tick>
+    );
+  }
+  const started = lesson.state === 'in_progress';
+  return started || isCurrent ? (
+    <Aside aria-hidden="true">{started ? `${percentOf(shareOf(lesson))}%` : 'Now'}</Aside>
+  ) : null;
+}
+
+interface CurriculumRowProps {
+  lesson: Lesson;
+  href: string;
+  isCurrent: boolean;
+  /** The heading above it already says how far it is. */
+  isOnly?: boolean;
+}
+
+/** One lesson of the list: done, open now, started or still to do. */
+export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
+  const { lesson, href, isCurrent, isOnly = false } = props;
+  const Icon = iconOf(lesson);
+  return (
+    <li>
+      <Row href={href} aria-current={isCurrent ? 'true' : undefined}>
+        <KindBox aria-hidden="true">
+          <Icon size={ICON} />
+        </KindBox>
+        <Words>
+          <Name>{lesson.title}</Name> <VisuallyHidden>{factsOf(lesson)}</VisuallyHidden>
+          <Facts aria-hidden="true">{kindOf(lesson, ', ')}</Facts>
+        </Words>
+        {isOnly && lesson.state !== 'completed' ? null : (
+          <Standing lesson={lesson} isCurrent={isCurrent} />
+        )}
+      </Row>
+    </li>
+  );
+}

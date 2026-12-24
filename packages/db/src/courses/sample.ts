@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { createOnce } from '../create-once.js';
-import { courses } from '../schema.js';
+import { courseItems, courseModules, courses } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { findCourse } from './authoring.js';
 import { type CourseRow } from './content-values.js';
 
 const TITLE = 'Welcome to your LMS';
 const DESCRIPTION = 'A sample course. It shows what your team will see.';
+const MODULE = 'Start here';
+const LESSON = 'A quick look around';
 
 /** The same id each time for the same words, so asking twice cannot make two. */
 export function sameId(...words: readonly string[]): string {
@@ -44,9 +46,24 @@ export async function addPublished(
   return course;
 }
 
+async function addLesson(
+  tx: Transaction,
+  { id: courseId, organisationId }: CourseRow,
+  contentUrl: string,
+): Promise<void> {
+  const mine = { organisationId, courseId, position: 0 };
+  const [{ id: moduleId }] = await tx
+    .insert(courseModules)
+    .values({ ...mine, title: MODULE })
+    .returning({ id: courseModules.id });
+  const lesson = { title: LESSON, kind: 'link', contentUrl, completionRule: 'on_confirm' } as const;
+  await tx.insert(courseItems).values({ ...mine, moduleId, ...lesson });
+}
+
 /**
- * Adds one published course that links to a page the web app ships, or answers the one that is
- * there. Nobody is enrolled: a course with enrolments cannot be deleted, and this one must be.
+ * Adds one published course whose only lesson is a page the web app ships, or answers the one that
+ * is there. It has a module, as the admin's list leaves out a course that is a single link. Nobody
+ * is enrolled: a course with enrolments cannot be deleted, and this one must be.
  */
 export async function addSampleCourse(
   db: Database,
@@ -55,16 +72,14 @@ export async function addSampleCourse(
 ): Promise<CourseRow> {
   const id = sampleCourseId(actor.organisationId);
   const once = async (): Promise<CourseRow | undefined> => {
-    const made = await db.transaction((tx) =>
-      addPublished(tx, actor, {
-        id,
-        title: TITLE,
-        description: DESCRIPTION,
-        kind: 'link',
-        contentUrl,
-        completionRule: 'on_confirm',
-      }),
-    );
+    const made = await db.transaction(async (tx) => {
+      const values = { id, title: TITLE, description: DESCRIPTION, hasModules: true };
+      const course = await addPublished(tx, actor, values);
+      if (course) {
+        await addLesson(tx, course, contentUrl);
+      }
+      return course;
+    });
     return made ?? findCourse(db, actor.organisationId, id);
   };
   // No foreign key here can be missing, so there is no other answer than the course.
