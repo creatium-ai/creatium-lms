@@ -5,7 +5,7 @@ import type { CSSProperties, JSX } from 'react';
 import { learnerStyle } from '../../../_brand/learner-colors';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
-import { MAIN_ID } from '../../_ui/routes';
+import { LEARNER_HOME, MAIN_ID } from '../../_ui/routes';
 import { NAVIGATION, openSection } from '../navigation';
 import type { ShellProps } from '../types';
 import { AccountMenu } from './AccountMenu';
@@ -49,7 +49,7 @@ export function Shell({
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
   // The home has the coach in the page itself.
-  const isHome = usePathname() === '/';
+  const isHome = usePathname() === LEARNER_HOME;
   return (
     <div
       className={styles.shell}
@@ -61,7 +61,7 @@ export function Shell({
         <SkipLink className={styles.skip} />
         <header className={styles.header}>
           <div className={styles.bar}>
-            <ShellLink className={styles.logo} href="/">
+            <ShellLink className={styles.logo} href={LEARNER_HOME}>
               {brand.picture === null ? brand.logo : <img src={brand.picture} alt={brand.logo} />}
             </ShellLink>
             {person === null ? null : <Navigation />}

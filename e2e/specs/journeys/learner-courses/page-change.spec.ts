@@ -86,7 +86,7 @@ test.describe('changing pages', () => {
     await turnMcpOff(request, token);
     await change(request, token, { action: 'no-connectors' });
     await change(request, token, SLOW);
-    await learner.open('/');
+    await learner.open('/learner');
     await expect(learner.main.getByRole('heading', { name: 'No courses yet' })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBe(SHAPES_OF_A_CARD);
     await test.step('nobody knows yet about the settings on the first visit', async () => {
@@ -104,7 +104,7 @@ test.describe('changing pages', () => {
     const token = await signInAs('learner');
     await change(request, token, { action: 'no-skills' });
     await change(request, token, SLOW);
-    await learner.open('/');
+    await learner.open('/learner');
     await expect(page.getByRole('list', { name: 'Your courses' })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBeGreaterThan(SHAPES_OF_A_CARD);
     expect(await shapesOnTheWayTo(page, 'Home')).toBeGreaterThan(SHAPES_OF_A_CARD);

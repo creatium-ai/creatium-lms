@@ -94,7 +94,7 @@ describe('a company sign-in address', () => {
 
   it('sends a signed-in person to their own home with no company in the address', async () => {
     vi.mocked(loadMe).mockResolvedValue(signedInAs());
-    await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/$/);
+    await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
     expect(send).toHaveBeenCalledTimes(1);
     expect(new Headers(send.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false);
   });

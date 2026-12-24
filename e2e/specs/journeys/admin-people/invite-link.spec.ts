@@ -10,7 +10,7 @@ import { PeoplePage } from '../../../pages/people-page';
 
 const HTTP_OK = 200;
 const ADMIN = { email: 'tomas.reyes@example.org', landing: '/admin' };
-const LEARNER = { email: 'noor.halim@example.org', landing: '/' };
+const LEARNER = { email: 'noor.halim@example.org', landing: '/learner' };
 const ORGANISATION = 'Harbour Training';
 // Holds an invite in the mock API whose email was never sent (see mock-api/people-data.ts).
 const INVITEE = { name: 'Ivo Silva' };
