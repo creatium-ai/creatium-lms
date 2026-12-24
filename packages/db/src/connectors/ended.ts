@@ -1,3 +1,4 @@
+import { openOrganisation } from '../company-access.js';
 import { and, eq, exists } from 'drizzle-orm';
 import { connectorConnections, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -18,11 +19,14 @@ export function removeEndedConnections(db: Database): Promise<EndedConnection[]>
     .select({ id: users.id })
     .from(users)
     .where(and(eq(users.id, connectorConnections.userId), eq(users.status, 'deactivated')));
-  return db.delete(connectorConnections).where(exists(ended)).returning({
-    organisationId: connectorConnections.organisationId,
-    userId: connectorConnections.userId,
-    provider: connectorConnections.provider,
-    sealedKey: connectorConnections.sealedKey,
-    sealedWith: connectorConnections.sealedWith,
-  });
+  return db
+    .delete(connectorConnections)
+    .where(and(exists(ended), openOrganisation(connectorConnections.organisationId)))
+    .returning({
+      organisationId: connectorConnections.organisationId,
+      userId: connectorConnections.userId,
+      provider: connectorConnections.provider,
+      sealedKey: connectorConnections.sealedKey,
+      sealedWith: connectorConnections.sealedWith,
+    });
 }

@@ -1,5 +1,5 @@
 import { INVITE_LIMITS, type MailOutcome } from '@open-lms/contracts';
-import { recordInviteMail, type Database } from '@open-lms/db';
+import { requireOpenCompany, recordInviteMail, type Database } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
@@ -75,6 +75,8 @@ async function mailWithin(
   item: ToSend,
   ms: number,
 ): Promise<MailResult> {
+  // A company closed while provisioning accounts must receive neither a mail nor a fallback link.
+  await requireOpenCompany(deps.db, from.organisationId);
   const { personId, inviteId } = item;
   let timer: NodeJS.Timeout | undefined;
   const late = new Promise<MailResult>((resolve) => {
@@ -106,6 +108,7 @@ const toSent = (deps: InviteDeps, item: ToSend, result: MailResult): Sent =>
 
 /** Makes the account, then mails one link: each within its own time. */
 export async function sendInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise<Sent> {
+  await requireOpenCompany(deps.db, from.organisationId);
   const { accounts, accountTimeoutMs: ms } = deps.setup;
   const wanted = { person: personFor(from, item), inviteId: item.inviteId, ms };
   await ensureAccountWithin({ accounts, log: deps.log }, wanted);

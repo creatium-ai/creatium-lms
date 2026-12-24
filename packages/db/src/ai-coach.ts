@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
+import { holdCompanyStorage } from './company-storage.js';
 import { type AiCoachField } from './audit-ai-coach.js';
 import { recordAudit, type AuditActor, type Transaction } from './audit.js';
 import { type BrandPictureRow, type NewBrandPicture } from './brand.js';
@@ -122,6 +123,9 @@ export async function saveAiCoachPicture(
   picture: NewBrandPicture | null,
 ): Promise<void> {
   await db.transaction(async (tx) => {
+    if (picture) {
+      await holdCompanyStorage(tx, actor.organisationId, picture.bytes.length, 'coach');
+    }
     const now = await holdCoach(tx, actor.organisationId);
     if (picture === null && now.pictureVersion === null) {
       return;

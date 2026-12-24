@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { eq, getTableName, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   openTestDb,
   seedOrganisation,
@@ -239,6 +239,16 @@ async function anotherOrganisation(): Promise<string> {
   await t.db
     .insert(schema.brandLooks)
     .values({ organisationId: org, mainColor: '#7A1F2B', accentColor: '#C2410C' });
+  await t.db.insert(schema.companySignUps).values({
+    id: randomUUID(),
+    organisationId: org,
+    personId: lead,
+    name: 'Another school',
+    slug: 'another-school',
+    email: `${lead}@example.test`,
+    codeHash: createHash('sha256').update(lead).digest('hex'),
+    expiresAt: TODAY,
+  });
   await t.db.insert(schema.personInvites).values({
     organisationId: org,
     userId: lead,
@@ -395,6 +405,8 @@ describe('loading', () => {
       org_unit_members: counts['unit members'],
       org_units: counts.units,
       organisation_setups: counts['completed setup'],
+      // The sample is loaded directly, without a public sign-up or an emailed code.
+      company_sign_ups: 0,
       // None: an invite ends in a link someone could open.
       person_invites: 0,
       role_assignments: counts.roles,
@@ -808,4 +820,20 @@ describe('many people', () => {
       `5,000 people: ${JSON.stringify(result.loaded && result.counts)}; loaded in ${Math.round(loaded - started)} ms, removed in ${Math.round(finished - loaded)} ms`,
     );
   }, 120_000);
+});
+
+it('rolls back the sample organisation if its active people would exceed the install limit', async () => {
+  const other = await seedOrganisation(t.db);
+  const id = await seedPerson(t.db, other);
+  vi.stubEnv('COMPANY_MAX_PEOPLE', '1');
+  try {
+    await expect(loadSampleData(t.db, FIFTY)).rejects.toMatchObject({ kind: 'people', limit: 1 });
+    expect(await rowsOfSample('users')).toBe(0);
+    expect(
+      await t.db.$count(schema.organisations, eq(schema.organisations.id, SAMPLE_ORGANISATION_ID)),
+    ).toBe(0);
+    expect(await t.db.$count(schema.users, eq(schema.users.id, id))).toBe(1);
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

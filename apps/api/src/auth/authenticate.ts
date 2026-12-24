@@ -1,3 +1,4 @@
+import { requireOpenCompany, type Database } from '@open-lms/db';
 import { discoverIssuer, discoveryFailureReason } from '../config.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -81,4 +82,15 @@ export function startSignIn(
     authenticate = withIssuer(issuer);
   });
   return (req) => authenticate(req);
+}
+
+// Run before permissions, even for callers authenticated by another implementation.
+export function checkCompany(db: Database | undefined, authenticate: Authenticate): Authenticate {
+  return async (req) => {
+    const principal = await authenticate(req);
+    if (db) {
+      await requireOpenCompany(db, principal.organisationId);
+    }
+    return principal;
+  };
 }

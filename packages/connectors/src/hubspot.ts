@@ -12,6 +12,7 @@ import { MAX_RECENT, parsed } from './recent.js';
 import { titleOf } from './title.js';
 import {
   ConnectorError,
+  type BeforeRequest,
   type PersonalProvider,
   type ProviderApp,
   type RecordKind,
@@ -143,17 +144,23 @@ export function hubspotProvider(): PersonalProvider {
     signInUrl: (ask) => signInUrl(SETTINGS, ask),
     finish: (app, answer, signal) => finishSignIn(SETTINGS, app, answer, signal),
     open: (app, token, renewed) => {
-      const records = async function* (signal: AbortSignal, attempts?: number) {
+      const records = async function* (
+        signal: AbortSignal,
+        beforeRequest?: BeforeRequest,
+        attempts?: number,
+      ) {
+        await beforeRequest?.();
         const { token: key } = await accessWith(SETTINGS, app, token, { signal, renewed });
         const ask: Ask = (path, search) =>
-          readJson(new URL(path, API), { key, signal, attempts, search });
+          readJson(new URL(path, API), { key, signal, attempts, search, beforeRequest });
+        await beforeRequest?.();
         yield* ownRecords(ask, await userIdOf(app, key, signal));
       };
       return {
         records,
         check: async (signal) => {
           // Someone is waiting for this one, so nothing is asked twice.
-          for await (const _ of records(signal, 1)) {
+          for await (const _ of records(signal, undefined, 1)) {
             // Reading to the end is the check.
           }
         },

@@ -25,6 +25,8 @@ export interface ImportRequest<L extends Launchable> {
   /** Where the files go, ending in `/`; see `packagePrefix`. */
   prefix: string;
   limits?: PackageLimits;
+  /** Check the unpacked size before writing any files to storage. */
+  beforeStore?: (bytes: number) => Promise<void>;
   /** Told when files stored before a failure could not be removed again. */
   onLeftover?: (err: unknown) => void;
 }
@@ -102,6 +104,8 @@ export async function importPackage<L extends Launchable>(
   if (launchFile !== null && !listing.files.some((file) => file.name === launchFile)) {
     refuse('launch_file_missing', 'The file the content starts from is not in the package');
   }
+  const totalBytes = listing.files.reduce((total, file) => total + file.size, 0);
+  await request.beforeStore?.(totalBytes);
   const files = await storeOrRemove(request, listing);
-  return { launch, files, totalBytes: files.reduce((total, file) => total + file.size, 0) };
+  return { launch, files, totalBytes };
 }

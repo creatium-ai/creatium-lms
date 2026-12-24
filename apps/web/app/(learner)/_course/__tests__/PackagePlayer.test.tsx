@@ -222,6 +222,15 @@ describe('a SCORM course in its frame', () => {
     expect(frame()).toBeNull();
   });
 
+  it('checks the whole session when the company closes during a launch', async () => {
+    show();
+    await start();
+    vi.mocked(readCourse).mockResolvedValue(refusal('company_closed', 403));
+    await says({ event: 'stopped', reason: 'not_allowed' });
+    await pass();
+    expect(navigation.refresh).toHaveBeenCalled();
+  });
+
   it('warns while nothing is saved, and stops once it is', async () => {
     show();
     await start();

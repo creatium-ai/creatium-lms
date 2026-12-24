@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { holdCompanyStorage } from '../company-storage.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { type CourseRow } from '../courses/authoring.js';
 import { isCourseStarted } from '../courses/started.js';
@@ -105,6 +106,8 @@ export function attachVideo(
       return { status: 'kind_in_use' };
     }
     const swapped = await swapIn(tx, course, videoId, probed);
+    // The reservation is now a ready file. Count the resulting course exactly once.
+    await holdCompanyStorage(tx, actor.organisationId, 0);
     const replacedVideoId = course.videoId;
     await recordAudit(tx, actor, {
       action: 'course.video_attached',

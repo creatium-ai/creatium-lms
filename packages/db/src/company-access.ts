@@ -1,0 +1,52 @@
+import { eq, sql, type SQLWrapper } from 'drizzle-orm';
+import { type Transaction } from './audit.js';
+import { organisations, users } from './schema.js';
+import { type Database } from './sign-in.js';
+
+/** For credentials and work queues that do not go through an LMS sign-in. */
+export const openOrganisation = (id: SQLWrapper) =>
+  sql`exists (select 1 from organisations o where o.id = ${id} and o.closed_at is null)`;
+
+export class CompanyClosedError extends Error {
+  constructor() {
+    super('This LMS is closed. Ask the person who runs it.');
+  }
+}
+
+/** Never cache this decision. A session or job may outlive the company's access. */
+export async function requireOpenCompany(db: Database, organisationId: string): Promise<void> {
+  const [row] = await db
+    .select({ closedAt: organisations.closedAt })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId));
+  if (row?.closedAt) {
+    throw new CompanyClosedError();
+  }
+}
+
+/** Order the final write against closure. Use a stronger lock when counting a limited resource. */
+export async function holdOpenCompany(
+  tx: Transaction,
+  organisationId: string,
+  lock: 'share' | 'no key update',
+): Promise<void> {
+  const [row] = await tx
+    .select({ closedAt: organisations.closedAt })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId))
+    .for(lock);
+  if (row?.closedAt) {
+    throw new CompanyClosedError();
+  }
+}
+
+/** A sign-up request must not send a reminder to a closed company's account. */
+export async function closedCompanyEmail(db: Database, email: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: users.id })
+    .from(users)
+    .innerJoin(organisations, eq(organisations.id, users.organisationId))
+    .where(sql`${users.email} = lower(${email}) and ${organisations.closedAt} is not null`)
+    .limit(1);
+  return !!row;
+}

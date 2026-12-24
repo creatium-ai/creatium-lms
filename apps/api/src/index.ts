@@ -1,6 +1,6 @@
 import './instrument.js';
 import { createServer } from 'node:http';
-import { createDb, ping } from '@open-lms/db';
+import { companyLimits, createDb, ping } from '@open-lms/db';
 import { createApp } from './app.js';
 import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
@@ -41,6 +41,12 @@ if (webUrl) {
 
 // Settings that cannot be used stop the start before anything is written. The reason is already
 // logged as one line, so the process ends without a stack trace on top of it.
+try {
+  companyLimits();
+} catch (error) {
+  logger.error((error as Error).message);
+  process.exit(1);
+}
 const invites = ((): StartedInvites => {
   try {
     return startInvites(process.env, logTo(logger));

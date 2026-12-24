@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { openOrganisation } from './company-access.js';
 import { recordAudit } from './audit.js';
 import { openScene } from './people/change.js';
 import { type PeopleActor, type PeoplePolicy } from './people/types.js';
@@ -94,7 +95,7 @@ export async function verifyScimToken(db: Database, id: string, digest: Buffer) 
   const [verified] = await db
     .update(scimTokens)
     .set({ lastUsedAt: sql`clock_timestamp()` })
-    .where(and(selector, isNull(scimTokens.revokedAt)))
+    .where(and(selector, isNull(scimTokens.revokedAt), openOrganisation(scimTokens.organisationId)))
     .returning({ id: scimTokens.id, organisationId: scimTokens.organisationId });
   return verified;
 }

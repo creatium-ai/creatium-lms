@@ -57,7 +57,8 @@ async function lineItemOf(tx: Transaction, launch: NewLaunch): Promise<string> {
 export function openLtiLaunch(db: Database, launch: NewLaunch): Promise<OpenedLaunch> {
   return db.transaction(async (tx) => {
     await tx.execute(
-      sql`delete from lti_launches where expires_at < now() - make_interval(secs => ${KEEP_SECONDS})`,
+      sql`delete from lti_launches where expires_at < now() - make_interval(secs => ${KEEP_SECONDS})
+          and exists (select 1 from organisations o where o.id = lti_launches.organisation_id and o.closed_at is null)`,
     );
     const subject = await subjectOf(tx, launch);
     const lineItemId = await lineItemOf(tx, launch);
@@ -95,7 +96,9 @@ export async function spendLtiStart(
     sql`update lti_launches l set started_at = now(), bind_hash = ${bindHash},
           target_link_uri = c.content_url
         from lti_subjects s, courses c
-        where l.id = ${launchId} and l.start_hash = ${startHash}
+        where l.id = ${launchId}
+          and exists (select 1 from organisations o where o.id = l.organisation_id and o.closed_at is null)
+          and l.start_hash = ${startHash}
           and l.started_at is null and l.expires_at > now()
           and s.tool_id = l.tool_id and s.user_id = l.user_id
           and c.id = l.course_id

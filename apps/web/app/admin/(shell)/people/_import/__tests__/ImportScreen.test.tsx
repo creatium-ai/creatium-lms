@@ -204,6 +204,27 @@ describe('importing', () => {
   const IMPORT = 'Import 1 person, leave out 1 line';
   const counts = { added: 1, existing: 1, skipped: 1 };
 
+  it('counts who did not fit separately from the other bad lines at check and import', async () => {
+    const over = row(5, { outcome: 'refused', reason: 'people_limit' });
+    await checked(aCheck({ rows: [row(2), HERE, BAD, over], peopleLimit: 27, overLimit: 1 }));
+    expect(
+      screen.getByText(/27 people.*1 person did not fit.*ask the person who runs/i),
+    ).toBeTruthy();
+    expect(screen.getByText(/this person would take/i)).toBeTruthy();
+    expect(screen.getByText(/try those lines again when there is room/i)).toBeTruthy();
+    vi.mocked(sendImport).mockResolvedValue({
+      ok: true,
+      answer: { added: 0, existing: 1, skipped: 3, peopleLimit: 27, overLimit: 2 },
+    });
+    fireEvent.click(button('Import 1 person, leave out 2 lines'));
+    expect(await heading('Nobody was added')).toBeTruthy();
+    expect(
+      screen.getByText(/27 people.*2 people did not fit.*ask the person who runs/i),
+    ).toBeTruthy();
+    expect(screen.getByText(C.CHANGED_MEANWHILE)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: C.getLeftOut(2) })).toBeNull();
+  });
+
   it('sends the very file that was checked, once, however often it is clicked', async () => {
     let end: (value: SendEnd<typeof counts>) => void = () => undefined;
     await checked();

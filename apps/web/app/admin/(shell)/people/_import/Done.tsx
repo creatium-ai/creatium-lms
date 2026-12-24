@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
 import * as C from '../_copy/import';
 import { PEOPLE_PATH } from '../_list/list-state';
-import { AboutMarks, GetLeftOut } from './Checked';
+import { AboutMarks, GetLeftOut, PeopleLimit } from './Checked';
 import { CodeSteps } from './CodeSteps';
 import * as S from './styles';
 
@@ -18,8 +18,10 @@ export interface DoneProps {
   onAnother: () => void;
 }
 
-const differs = ({ counts }: ImportCheckResponse, result: ImportResponse): boolean =>
-  counts.new !== result.added || counts.refused !== result.skipped;
+const differs = ({ counts, overLimit }: ImportCheckResponse, result: ImportResponse): boolean =>
+  counts.new !== result.added ||
+  counts.refused !== result.skipped ||
+  overLimit !== result.overLimit;
 
 /** What the import did, as the server counted it. */
 export function Done({ check, result, found, onAnother }: DoneProps): JSX.Element {
@@ -40,15 +42,16 @@ export function Done({ check, result, found, onAnother }: DoneProps): JSX.Elemen
         {found ? <S.Soft>{C.HERE_ABOUT}</S.Soft> : null}
         {rest ? <S.Soft>{rest}</S.Soft> : null}
       </S.Heading>
+      <PeopleLimit {...result} />
       {differs(check, result) ? <Notice tone="warning">{C.CHANGED_MEANWHILE}</Notice> : null}
       {result.added > 0 ? (
         <CodeSteps check={check} found={found} signInCode={result.signInCode} />
       ) : null}
       {result.added > 0 ? <Notice tone="info">{C.INVITE_NEXT}</Notice> : null}
-      <AboutMarks check={check} />
+      {check.overLimit === result.overLimit ? <AboutMarks check={check} /> : null}
       <S.Buttons>
         <Button onClick={() => router.push(PEOPLE_PATH)}>{C.SEE_PEOPLE}</Button>
-        {check.counts.refused > 0 ? (
+        {check.counts.refused > 0 && check.overLimit === result.overLimit ? (
           <GetLeftOut check={check} label={C.getLeftOut(check.counts.refused)} />
         ) : null}
         <Button variant="tertiary" onClick={onAnother}>

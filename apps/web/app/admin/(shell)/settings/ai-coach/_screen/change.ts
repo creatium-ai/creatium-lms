@@ -10,17 +10,17 @@ import {
   type AiCoachView,
 } from '../../../../../_api/ai-coach';
 import { isOwnSite } from '../../../../../(learner)/_home/coach';
-import { failureKindOf, type ChangeFailure } from '../../../brand/_screen/change';
+import { pictureFailure, type PictureFailure } from '../../../brand/_screen/change';
 
 export type AiCoachResult =
   /** `coach` is how it is now. */
-  { kind: 'done'; coach: AiCoachView } | { kind: ChangeFailure };
+  { kind: 'done'; coach: AiCoachView } | PictureFailure;
 
 const INVALID: AiCoachResult = { kind: 'invalid' };
 
 function outcomeOf(answer: ApiResult<AiCoach>): AiCoachResult {
   if (!answer.ok) {
-    return { kind: failureKindOf(answer) };
+    return pictureFailure(answer);
   }
   // Every learner page has the coach on it.
   revalidatePath('/', 'layout');

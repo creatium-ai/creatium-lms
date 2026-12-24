@@ -2,7 +2,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { policy } from '../../__tests__/people.js';
 import { MIGRATIONS_FOLDER } from '../../__tests__/test-db.js';
 import { deleteGroupRoleMapping } from '../../group-role-mappings.js';
@@ -10,6 +10,7 @@ import * as schema from '../../schema.js';
 import { mappingSource } from '../../sign-in-groups.js';
 import { findPersonForSignIn, linkPersonToSubject } from '../../sign-in.js';
 import { createPerson, updatePerson } from '../edit.js';
+import { importPeople } from '../import.js';
 import { giveRole, removeRole } from '../roles.js';
 import { deactivatePerson } from '../status.js';
 import { type Outcome, type PeopleActor, type PeoplePolicy } from '../types.js';
@@ -80,7 +81,7 @@ describe.skipIf(!url)('two requests at once, on real Postgres', { timeout: 120_0
           isNull(roleAssignments.orgUnitId),
         ),
       );
-  // The sign-in must have reached the locked row before the correction commits, or nothing raced.
+  // The other request must have reached the locked row before this one commits, or nothing raced.
   const someoneWaitsForALock = async (): Promise<boolean> => {
     for (let tries = 0; tries < 100; tries += 1) {
       const { rows } = await pool.query(
@@ -99,6 +100,37 @@ describe.skipIf(!url)('two requests at once, on real Postgres', { timeout: 120_0
       await round();
     }
   };
+
+  it('serialises a last-place import and manual addition without blocking another organisation', async () => {
+    vi.stubEnv('COMPANY_MAX_PEOPLE', '3');
+    try {
+      const org = await newOrganisation();
+      const [a, b] = [await signedIn(org, 'admin'), await signedIn(org, 'admin')];
+      const other = await signedIn(await newOrganisation(), 'admin');
+      const person = () => ({ email: `${unique()}@example.test`, displayName: null });
+      const { waiting, blocked } = await db.transaction(async (tx) => {
+        // Hold the import open after it takes the final place. The other admin cannot see
+        // those rows yet and has to wait for this transaction before counting.
+        const imported = await importPeople(
+          tx,
+          a,
+          { people, roles },
+          { people: [person()], existing: 0 },
+        );
+        expect(imported).toMatchObject({ ok: true, added: [expect.anything()] });
+        const waiting = createPerson(db, b, people, person());
+        const blocked = await someoneWaitsForALock();
+        expect((await createPerson(db, other, people, person())).ok).toBe(true);
+        return { waiting, blocked };
+      });
+      expect(blocked).toBe(true);
+      await expect(waiting).rejects.toMatchObject({ kind: 'people', limit: 3 });
+      expect(await db.$count(users, eq(users.organisationId, org))).toBe(3);
+      expect(await db.$count(users, eq(users.organisationId, other.organisationId))).toBe(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 
   it('never lets the last two IT admins both give up the role', async () => {
     await rounds(async () => {

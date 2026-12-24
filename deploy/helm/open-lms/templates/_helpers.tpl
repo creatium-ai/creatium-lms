@@ -122,6 +122,12 @@ LEARNER_THEME: {{ .root.Values.learner.theme | quote }}
 OIDC_ISSUER: {{ .root.Values.config.OIDC_ISSUER | quote }}
 OIDC_INTERNAL_ISSUER: {{ .root.Values.webInternalIssuer | quote }}
 LMS_WEB_URL: {{ include "open-lms.webUrl" .root | quote }}
+{{- with .root.Values.config.COMPANY_ADDRESSES }}
+COMPANY_ADDRESSES: {{ . | quote }}
+{{- end }}
+{{- with .root.Values.config.COMPANY_SIGN_UP }}
+COMPANY_SIGN_UP: {{ . | quote }}
+{{- end }}
 {{- with .root.Values.config.SCIM_BASE_URL }}
 SCIM_BASE_URL: {{ . | quote }}
 {{- end }}

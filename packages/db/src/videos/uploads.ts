@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
+import { holdCompanyStorage } from '../company-storage.js';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
 import { isCourseStarted } from '../courses/started.js';
@@ -106,6 +107,7 @@ export function startVideoUpload(
     if (refusal) {
       return { status: refusal };
     }
+    await holdCompanyStorage(tx, actor.organisationId, upload.byteSize);
     const id = randomUUID();
     const [video] = await tx
       .insert(videos)

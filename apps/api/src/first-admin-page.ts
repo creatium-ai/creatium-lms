@@ -100,7 +100,7 @@ async function createAdmin(
   { email, firstName, lastName, password }: FirstAdminBody,
 ): Promise<InvitedPerson> {
   const person = await grant(db, accounts, email);
-  await asked(accounts.ensureFor({ ...person, name: { first: firstName, last: lastName } }));
+  await asked(accounts.ensureFor({ ...person, name: { firstName, lastName } }));
   const chosen = await asked(accounts.firstPassword.choose(person, password));
   if (!chosen.ok) {
     throw chosen.refused === 'rules' ? passwordRefused(chosen.rule) : notOpen();

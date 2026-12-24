@@ -1,5 +1,6 @@
 import { type Request, type RequestHandler, type Response } from 'express';
 import {
+  checkCompanyStorage,
   type Database,
   deleteXapiDocument,
   findXapiDocument,
@@ -121,6 +122,13 @@ export function documents(
     const { id } = asked;
     if (id === undefined) {
       throw notValid(resource === 'state' ? 'stateId' : 'profileId', 'It is needed');
+    }
+    if (req.method !== 'DELETE') {
+      const { caller } = sentOf(res);
+      const file = { ...ownerOf(resource, caller), documentId: id };
+      // POST may merge two documents. Only the write knows the final size.
+      const bytes = req.method === 'PUT' ? Number(req.get('content-length') ?? 1) : 1;
+      await checkCompanyStorage(db, caller.session.organisationId, bytes, file);
     }
     await write(req, res, { ...asked, id }, settings);
   };

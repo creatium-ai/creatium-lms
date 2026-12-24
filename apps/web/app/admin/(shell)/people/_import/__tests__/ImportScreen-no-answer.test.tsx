@@ -109,6 +109,21 @@ describe('an import whose answer never comes', () => {
     expect(sendCheck).toHaveBeenCalledTimes(2);
   });
 
+  it('does not claim all were saved when the company filled up while the connection was lost', async () => {
+    await lost();
+    vi.mocked(sendCheck).mockResolvedValue(
+      answers({
+        ...aCheck(0, 46),
+        counts: { new: 0, existing: 46, refused: 3 },
+        peopleLimit: 50,
+        overLimit: 3,
+      }),
+    );
+    await pass(5 * SECOND);
+    expect(title()).toBe(C.UNSURE_TITLE);
+    expect(screen.getByText(/3 people did not fit/i)).toBeTruthy();
+  });
+
   it('goes on looking while there is no connection', async () => {
     await lost();
     vi.mocked(sendCheck)

@@ -41,6 +41,9 @@ function stateOf(result: NotSent): FormState {
   if (result.kind === 'not_sent') {
     return { ...CLEAN, problem: C.NOT_SENT };
   }
+  if (result.kind === 'company_limit') {
+    return { ...CLEAN, problem: result.message };
+  }
   if (result.kind === 'invalid') {
     const wrong = INVITE_FIELDS.filter((field) => result.fields.includes(field));
     return { ...CLEAN, errors: Object.fromEntries(wrong.map((f) => [f, C.FIELD_COPY[f]])) };

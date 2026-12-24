@@ -29,6 +29,7 @@ export type PlaybackResult =
 const MAY_WATCH = sql`e.id = a.enrolment_id and e.removed_at is null
   and c.id = e.course_id and c.published and c.kind = 'video'
   and u.id = e.user_id and u.organisation_id = a.organisation_id and u.status = 'active'
+  and exists (select 1 from organisations o where o.id = a.organisation_id and o.closed_at is null)
   and v.id = c.video_id and v.state = 'ready'`;
 
 interface Granted {

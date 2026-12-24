@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { eq, sql } from 'drizzle-orm';
 import { recordAudit, type AuditActor, type PersonField, type Transaction } from '../audit.js';
+import { CompanyLimitError } from '../company-limits.js';
+import { lockedPeopleCapacity } from './capacity.js';
 import { expireLiveInvite } from '../invites/end.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -48,6 +50,9 @@ export async function insertPerson(
           scimName: given.name,
         }
       : {};
+  // Inactive SCIM resources are deactivated within this same transaction.
+  const active = !('active' in given) || given.active;
+  const room = await lockedPeopleCapacity(tx, actor.organisationId, active);
   const [row] = await tx
     .insert(users)
     .values({
@@ -58,6 +63,10 @@ export async function insertPerson(
     })
     .onConflictDoNothing()
     .returning();
+  // A contact already here gets their normal result, including resending a waiting invite.
+  if (row && room?.remaining === 0) {
+    throw new CompanyLimitError('people', room.limit);
+  }
   if (row) {
     await recordAudit(tx, actor, {
       action: 'person.created',

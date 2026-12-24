@@ -11,6 +11,8 @@ export interface ToSignInProps {
   returnTo: string;
   /** Who is signing in, as a hint for the sign-in page. Left out when it is not known. */
   email?: string;
+  /** Only after company sign-up. May travel with the email in a POST body only. */
+  signInPass?: string;
   label: string;
   /** Goes on by itself once, when there is nothing left to read first. The button stays. */
   auto?: boolean;
@@ -20,7 +22,14 @@ export interface ToSignInProps {
  * A plain form, so the one button works before any script has loaded, or with none at all. An
  * email goes in the body: servers write addresses to their logs.
  */
-export function ToSignIn({ signInPath, returnTo, email, label, auto }: ToSignInProps): JSX.Element {
+export function ToSignIn({
+  signInPath,
+  returnTo,
+  email,
+  signInPass,
+  label,
+  auto,
+}: ToSignInProps): JSX.Element {
   const form = useRef<HTMLFormElement>(null);
   const gone = useRef(false);
   useEffect(() => {
@@ -33,6 +42,7 @@ export function ToSignIn({ signInPath, returnTo, email, label, auto }: ToSignInP
     <ActionForm ref={form} action={signInPath} method={email === undefined ? 'get' : 'post'}>
       <input type="hidden" name="returnTo" value={returnTo} />
       {email === undefined ? null : <input type="hidden" name="email" value={email} />}
+      {email && signInPass && <input type="hidden" name="signInPass" value={signInPass} />}
       <Button type="submit" endIcon={<ArrowRightIcon />}>
         {label}
       </Button>

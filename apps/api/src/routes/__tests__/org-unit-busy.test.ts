@@ -1,9 +1,9 @@
-import request from 'supertest';
 import { expect, it } from 'vitest';
 import { ErrorBody } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
-import { PERSON, signedInAs } from '../../__tests__/test-app.js';
-import { createApp } from '../../app.js';
+import { localRequest } from '../../__tests__/local-request.js';
+import { PERSON, signedInAs, testApp } from '../../__tests__/test-app.js';
+import { registerOrgTreeRoutes } from '../org-tree.js';
 
 const UNIT = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a0a';
 const SOMEONE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a0b';
@@ -26,9 +26,12 @@ it.each([
   '%s %s answers 409 when someone else is changing the same rows',
   async (method, path) => {
     const admin = { ...PERSON, permissions: ['people.manage' as const, 'roles.manage' as const] };
-    const app = createApp({ db: deadlocked, authenticate: signedInAs(admin) });
+    const { app } = testApp(
+      (api) => registerOrgTreeRoutes(api, () => deadlocked),
+      signedInAs(admin),
+    );
 
-    const res = await request(app)[method](path);
+    const res = await localRequest(app, method, path);
 
     expect(res.status).toBe(409);
     expect(ErrorBody.parse(res.body).error).toMatchObject({

@@ -112,6 +112,20 @@ describe('asking for the sign-in page', () => {
   });
 
   it.each([
+    ['1', true],
+    ['0', undefined],
+    [null, undefined],
+  ])('recognises sign-up passes only when Keycloak advertises them (%s)', async (value, wanted) => {
+    const headers = new Headers();
+    if (value !== null) {
+      headers.set('X-LMS-Sign-In-Pass', value);
+    }
+    ask.mockResolvedValue(new Response(page(PASSWORD), { headers }));
+    const ways = await fetchSignInWays();
+    expect(ways.kind === 'known' && ways.signInPass).toBe(wanted);
+  });
+
+  it.each([
     ['an error page', () => Promise.resolve(new Response(page(PASSWORD), { status: 400 }))],
     [
       'a redirect elsewhere',
