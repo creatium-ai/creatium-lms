@@ -27,6 +27,13 @@ vi.mock('../actions', () => ({
   inviteTeamAction: vi.fn(),
 }));
 vi.mock('../../(shell)/brand/_screen/actions', () => ({}));
+vi.mock('../../_ui/maker-ground.webp', () => ({ default: { src: '/paper.webp' } }));
+vi.mock('../../(shell)/courses/_cover/photos/desk-sunset.webp', () => ({
+  default: { src: '/photo.webp' },
+}));
+vi.mock('../../../(learner)/_themes/studio/room.webp', () => ({
+  default: { src: '/room.webp' },
+}));
 
 beforeEach(() => {
   resetNavigation('/admin/setup');
@@ -110,4 +117,15 @@ it.each([
   vi.mocked(loadMailSettings).mockResolvedValue({ ok: true, data });
   renderInTheme(await Setup());
   expect(screen.getByRole('list', { name: 'Setup steps' }).children).toHaveLength(count);
+});
+
+it.each([
+  ['paper', '/photo.webp'],
+  ['studio', '/room.webp'],
+] as const)('shows a photo in the preview of the %s theme, not its paper', async (theme, src) => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme });
+  const { container } = renderInTheme(await Setup());
+  expect(container.innerHTML).toContain(src);
+  expect(container.innerHTML).not.toContain('/paper.webp');
 });
