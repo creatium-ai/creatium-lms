@@ -1,5 +1,5 @@
 {
-  "id": "51696c94-7427-465b-abe6-a13faaae15cf",
+  "id": "011e2a8a-b4c4-46ed-a5bd-d59e31cd0a4f",
   "prevId": "3de29e33-38f2-4ea1-9d2f-b03992ecb7c5",
   "version": "7",
   "dialect": "postgresql",
@@ -2795,6 +2795,13 @@
           "notNull": true,
           "default": "'tab'"
         },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "thumbnail_url": {
           "name": "thumbnail_url",
           "type": "text",
@@ -2953,6 +2960,10 @@
           "name": "library_items_open_in_fits_kind",
           "value": "\"library_items\".\"open_in\" = 'tab' or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"kind\" = 'link')"
         },
+        "library_items_may_record_fits_activity": {
+          "name": "library_items_may_record_fits_activity",
+          "value": "not \"library_items\".\"may_record\" or (\"library_items\".\"open_in\" = 'frame' and \"library_items\".\"activity\" is not null\n      and \"library_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
+        },
         "library_items_launch_target_plain": {
           "name": "library_items_launch_target_plain",
           "value": "\"library_items\".\"launch_target_id\" ~ '^[A-Za-z0-9_-]{1,128}$'"
@@ -3055,6 +3066,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'tab'"
+        },
+        "may_record": {
+          "name": "may_record",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "library_item_id": {
           "name": "library_item_id",
@@ -3250,6 +3268,10 @@
         "course_items_open_in_fits_kind": {
           "name": "course_items_open_in_fits_kind",
           "value": "\"course_items\".\"open_in\" = 'tab' or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"kind\" = 'link')"
+        },
+        "course_items_may_record_fits_activity": {
+          "name": "course_items_may_record_fits_activity",
+          "value": "not \"course_items\".\"may_record\" or (\"course_items\".\"open_in\" = 'frame' and \"course_items\".\"activity\" is not null\n      and \"course_items\".\"activity\" in ('roleplay', 'coach', 'simulation'))"
         },
         "course_items_launch_target_plain": {
           "name": "course_items_launch_target_plain",

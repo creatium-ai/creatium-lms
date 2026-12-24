@@ -4,10 +4,10 @@ import type { LinkActivity } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { Stage } from '../_practice/Practice.styles';
-import { FRAME_LIMITS, FRAME_NEEDS } from '../_practice/PracticeStage';
+import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeStage';
 import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Under } from './EmbedPlayer.styles';
-import { useFinish } from './LinkPlayer';
+import { LinkPlayer, useFinish } from './LinkPlayer';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
@@ -63,10 +63,24 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
   );
 }
 
+/** The pressed button goes away with the answer. What is left beside it takes the focus it had. */
+function useNextFocus(canFinish: boolean) {
+  const next = useRef<HTMLAnchorElement>(null);
+  const could = useRef(canFinish);
+  useEffect(() => {
+    if (could.current && !canFinish && document.activeElement === document.body) {
+      next.current?.focus();
+    }
+    could.current = canFinish;
+  }, [canFinish]);
+  return next;
+}
+
 function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Element {
   const finish = useFinish(live);
   const { state, course } = live.course;
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
+  const next = useNextFocus(canFinish);
   return (
     <>
       <Under>
@@ -76,7 +90,7 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
           </Button>
         ) : null}
         {/* For a site that refuses to be framed: nothing tells this page that one did. */}
-        <NewTabLink href={url} target="_blank" rel="noopener noreferrer">
+        <NewTabLink ref={next} href={url} target="_blank" rel="noopener noreferrer">
           Open in a new tab
         </NewTabLink>
       </Under>
@@ -100,7 +114,7 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
           src={opened.url}
           title={title}
           data-wide={activity === 'video' ? '' : undefined}
-          allow={FRAME_NEEDS}
+          allow={opened.mayRecord ? FRAME_NEEDS : FRAME_PLAYS}
           sandbox={FRAME_LIMITS}
           referrerPolicy="origin"
           allowFullScreen
@@ -114,9 +128,13 @@ function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed 
 }
 
 /** A lesson on another site that plays inside this page: a cover until the learner starts it. */
-export function EmbedPlayer({ live }: Pick<PlayerProps, 'live'>): JSX.Element {
+export function EmbedPlayer(props: PlayerProps): JSX.Element {
+  const { live } = props;
   const embed = useEmbed(live);
   const { opened } = embed;
+  if (embed.status === 'ours') {
+    return <LinkPlayer {...props} />;
+  }
   return opened === null ? (
     <Cover course={live.course} embed={embed} />
   ) : (

@@ -59,6 +59,10 @@ export const MyOutline = z.object({
 export type MyOutline = z.infer<typeof MyOutline>;
 
 /** As for a course, but `attempt` is the item's own. `course` is the course the item is in. */
+/** Where the caller is about to open a link. If that changed since it was read, nothing starts. */
+export const ItemLaunchQuery = z.strictObject({ openIn: LinkOpening.optional() });
+export type ItemLaunchQuery = z.infer<typeof ItemLaunchQuery>;
+
 export const ItemLaunchResponse = LaunchResponse.extend({
   item: z.object({ id: z.guid(), title: z.string() }),
 });

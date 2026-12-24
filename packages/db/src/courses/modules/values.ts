@@ -82,6 +82,8 @@ export interface ItemValues {
   activity: LinkActivityName | null;
   /** Only a link can open in a frame. */
   openIn: LinkOpeningName;
+  /** Only a framed roleplay, coach or simulation can. */
+  mayRecord: boolean;
 }
 
 export interface StoredItem extends ItemValues {

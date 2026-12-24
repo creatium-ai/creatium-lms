@@ -31,11 +31,14 @@ export interface LinkShown {
   activity?: LinkActivityName | null;
   /** Left out, it opens in a new tab. */
   openIn?: LinkOpeningName;
+  /** Its frame may use the microphone, the camera and the screen. */
+  mayRecord?: boolean;
 }
 
-export const linkColumns = ({ activity = null, openIn = 'tab' }: LinkShown) => ({
+export const linkColumns = ({ activity = null, openIn = 'tab', mayRecord = false }: LinkShown) => ({
   activity,
   openIn,
+  mayRecord,
 });
 
 const ruleColumns = (content: CourseContentValues) => ({

@@ -1,4 +1,5 @@
 import {
+  canRecord,
   embedAddress,
   isEmbedCode,
   LinkActivity,
@@ -13,13 +14,16 @@ export interface LinkValues {
   /** `page` for a link without a label. */
   activity: LinkActivity | 'page';
   openIn: LinkOpening;
+  /** Asked only of a lesson that can. */
+  mayRecord: boolean;
 }
 
-export const EMPTY_LINK: LinkValues = { activity: 'page', openIn: 'tab' };
+export const EMPTY_LINK: LinkValues = { activity: 'page', openIn: 'tab', mayRecord: false };
 
 export const LINK_COPY = {
   activity: 'What is it?',
   frame: 'Show inside the course page',
+  mayRecord: 'Can use the microphone and camera',
   urlHint: 'An address or an embed code.',
   needsHttps: 'To show it inside the course page, give an address that starts with https://.',
 } as const;
@@ -32,15 +36,21 @@ export const ACTIVITY_OPTIONS = [
 export const activityOf = (value: string): LinkValues['activity'] =>
   LinkActivity.safeParse(value).data ?? 'page';
 
+/** Whether it is asked at all: only of a roleplay, coach or simulation inside the course page. */
+export const asksToRecord = ({ activity, openIn }: Omit<LinkValues, 'mayRecord'>): boolean =>
+  activity !== 'page' && canRecord({ activity, openIn });
+
 /** As it is sent: only what is not so already for a plain web page. */
-export const linkShownOf = ({ activity, openIn }: LinkValues): LinkShown => ({
+export const linkShownOf = ({ activity, openIn, mayRecord }: LinkValues): LinkShown => ({
   ...(activity === 'page' ? {} : { activity }),
   ...(openIn === 'tab' ? {} : { openIn }),
+  ...(mayRecord && asksToRecord({ activity, openIn }) ? { mayRecord } : {}),
 });
 
-export const linkValuesOf = ({ activity, openIn }: LinkShown): LinkValues => ({
+export const linkValuesOf = ({ activity, openIn, mayRecord }: LinkShown): LinkValues => ({
   activity: activity ?? 'page',
   openIn: openIn ?? 'tab',
+  mayRecord: mayRecord ?? false,
 });
 
 /** Whether it was asked to show inside a page that a browser would not show it in. */
@@ -48,18 +58,58 @@ export const isFramedHttp = ({ openIn, url }: LinkValues & { url: string }): boo
   openIn === 'frame' && /^\s*http:/i.test(url);
 
 type Typed = LinkValues & { kind: LibraryKind; url: string };
+type Choice = Pick<Typed, 'kind' | 'activity' | 'openIn'>;
+
+/** The page an embed code gave, and what was chosen before it. */
+interface Embed {
+  page: string;
+  before: Choice;
+}
+
+/** What was typed, and what an embed code changed of it. */
+export interface Filled<T> {
+  values: T;
+  embed?: Embed;
+}
+
+/** An address up to its query, which an author may still change. */
+const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
+
+const choiceOf = ({ kind, activity, openIn }: Typed): Choice => ({ kind, activity, openIn });
 
 /**
  * An embed code becomes the address it frames, shown inside the course page, and the rest of it is
  * dropped. Pasted where a video or a coach was asked for, that is what the link is.
  */
-export function withEmbed<T extends Typed>(values: T): T {
+function withEmbed<T extends Typed>({ values, embed }: Filled<T>): Filled<T> | null {
   const url = isEmbedCode(values.url) ? embedAddress(values.url) : undefined;
   if (url === undefined) {
-    return values;
+    return null;
   }
+  const before = embed?.before ?? choiceOf(values);
   const activity = values.kind === 'link' ? values.activity : values.kind;
-  return { ...values, url, activity, kind: 'link', openIn: 'frame' };
+  const next: T = { ...values, url, activity, kind: 'link', openIn: 'frame' };
+  return { values: next, embed: { page: pageOf(url), before } };
+}
+
+/** A label or a place chosen after the paste is the author's own, and stays. */
+const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): Embed => ({
+  page,
+  before: { ...before, ...(activity ? { activity } : {}), ...(openIn ? { openIn } : {}) },
+});
+
+/**
+ * The form after a change. Once the address of an embed code is cleared or replaced, what the code
+ * chose goes too, and the author's own choice is back. A type chosen after it stays.
+ */
+export function filledIn<T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> {
+  const values = { ...was.values, ...change };
+  const embed = was.embed && change.kind === undefined ? chosen(was.embed, change) : undefined;
+  if (embed === undefined || pageOf(values.url) === embed.page) {
+    return withEmbed({ values, embed }) ?? { values, embed };
+  }
+  const restored = { values: { ...values, ...embed.before } };
+  return withEmbed(restored) ?? restored;
 }
 
 /** A field of one line drops the line breaks of a paste, which some embed codes cannot be without. */

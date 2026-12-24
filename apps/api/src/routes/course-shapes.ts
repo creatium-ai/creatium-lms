@@ -5,8 +5,6 @@ import {
   type CourseContent,
   type CourseContentInput,
   type Enrolment,
-  type ItemContentInput,
-  type LibraryContentInput,
   type MyCourse,
   type VideoFile,
 } from '@open-lms/contracts';
@@ -21,6 +19,7 @@ import {
   type NamedItem,
   type VideoRow,
 } from '@open-lms/db';
+import { toLinkShown } from './link-shown.js';
 import { ApiError } from '../errors.js';
 
 export const noSuchCourse = (): ApiError => new ApiError('not_found', 'There is no such course');
@@ -71,10 +70,6 @@ type ContentColumns = Pick<
   // Only a link that is an item has these.
   LinkShown;
 
-/** What an item's link is, and where it opens, as an author sent it. */
-export const linkShown = (content: ItemContentInput | LibraryContentInput): LinkShown =>
-  content.kind === 'link' ? { activity: content.activity, openIn: content.openIn } : {};
-
 const toolContent = (toolId: string | null | undefined, url: string): CourseContent | null =>
   toolId ? { kind: 'lti', toolId, url } : null;
 
@@ -100,8 +95,7 @@ function contentAt(
     kind,
     url,
     completionRule,
-    ...(course.activity ? { activity: course.activity } : {}),
-    ...(course.openIn === 'frame' ? { openIn: course.openIn } : {}),
+    ...toLinkShown(course),
   };
 }
 

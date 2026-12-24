@@ -100,6 +100,21 @@ describe('GET /me/courses/:courseId/outline', () => {
     expect(content).toMatchObject({ ...shown, url: expect.stringContaining('https://') });
   });
 
+  it('starts nothing where its author has it open elsewhere by now', async () => {
+    const l = await learning([{ title: 'Read', completionRule: 'on_open' }]);
+    const [read] = MyOutline.parse((await outline(l)).body).modules[0].items;
+
+    const at = `/me/courses/${l.course.courseId}/items/${read.id}/launch`;
+    const open = (query: string) => l.learner.call('post', `${at}${query}`);
+    const refused = await open('?openIn=frame');
+    expect(codeOf(refused)).toEqual([409, 'conflict']);
+    const [still] = MyOutline.parse((await outline(l)).body).modules[0].items;
+    expect(still).toMatchObject({ state: 'not_started', attempt: null });
+
+    expect((await open('?openIn=window')).status).toBe(400);
+    expect((await open('?openIn=tab')).status).toBe(200);
+  });
+
   it("answers 404 for another organisation's course and 403 to someone not enrolled", async () => {
     const l = await learning([{}]);
     const outsider = await w.actor([], w.otherOrg);

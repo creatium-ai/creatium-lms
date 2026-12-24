@@ -22,14 +22,8 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
-import {
-  EnrolmentListKey,
-  iso,
-  isoOrNull,
-  linkShown,
-  toContent,
-  toContentValues,
-} from './course-shapes.js';
+import { EnrolmentListKey, iso, isoOrNull, toContent, toContentValues } from './course-shapes.js';
+import { linkShown } from './link-shown.js';
 
 const ACCESS = 'courses.manage';
 const LIBRARY = '/library-items';

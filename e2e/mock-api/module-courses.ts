@@ -32,7 +32,8 @@ const NUMBER = { onboarding: 1, single: 2, biggest: 3, grown: 4, onSite: 5, link
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
   id('b', NUMBER[key], place);
 
-const page = (slug: string, rule: 'on_open' | 'on_confirm' = 'on_confirm'): CourseContent => ({
+type LinkContent = Extract<CourseContent, { kind: 'link' }>;
+const page = (slug: string, rule: 'on_open' | 'on_confirm' = 'on_confirm'): LinkContent => ({
   kind: 'link',
   url: `${MOCK}/__pages/${slug}`,
   completionRule: rule,
@@ -209,16 +210,13 @@ const onSite = (): MockEnrolment =>
 
 /** Nothing answers there: a test or a picture answers for it. */
 export const LESSON_SITE = 'https://lessons.example.org';
-const lesson = (
-  activity: Extract<CourseContent, { kind: 'link' }>['activity'],
-  slug: string,
-  openIn: 'frame' | 'tab' = 'frame',
-): CourseContent => ({
+const lesson = (activity: LinkContent['activity'], slug: string): CourseContent => ({
   kind: 'link',
   url: `${LESSON_SITE}/${slug}?embed=true`,
   completionRule: 'on_confirm',
   activity,
-  openIn,
+  openIn: 'frame',
+  ...(activity === 'roleplay' || activity === 'coach' ? { mayRecord: true } : {}),
 });
 
 const linked = (): MockEnrolment =>
@@ -235,7 +233,7 @@ const linked = (): MockEnrolment =>
       items: [
         { title: 'First call with a buyer', content: lesson('roleplay', 'roleplay') },
         { title: 'Plan your next call', content: lesson('coach', 'coach') },
-        { title: 'Log a call', content: lesson('simulation', 'simulation', 'tab') },
+        { title: 'Log a call', content: { ...page('log-a-call'), activity: 'simulation' } },
         { title: 'The one-page guide', content: page('guide') },
       ],
     },

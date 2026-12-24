@@ -6,6 +6,7 @@ import { seedLibraryItem } from '../../../__tests__/library-seeds.js';
 import { VIDEO_ITEM } from '../../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
 import { addLibraryItem, listLibraryItems, updateLibraryItem } from '../../../library/index.js';
+import { findLibraryItem } from '../../../library/read.js';
 import * as schema from '../../../schema.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
 
@@ -77,7 +78,37 @@ describe('what a link is, and where it opens', () => {
     expect(await itemOf(courseId)).toMatchObject(SHOWN);
   });
 
+  it('lets a lesson record where its author said so, and a copy too', async () => {
+    const roleplay = { activity: 'roleplay', openIn: 'frame', mayRecord: true };
+    const item = { ...lesson(roleplay), thumbnailUrl: null };
+    const { id: libraryItemId } = await addLibraryItem(t.db, actor(), item);
+    const courseId = await seedCourse(t.db, org, EMPTY);
+    await save(courseId, [{ libraryItemId }]);
+    expect(await itemOf(courseId)).toMatchObject(roleplay);
+  });
+
   it.each([
+    ['its label', { activity: 'assessment' }],
+    ['where it opens', { openIn: 'tab' }],
+    ['when it is done', { completionRule: 'on_open' }],
+    ['its address', { contentUrl: 'https://elsewhere.example.org/' }],
+  ])('is no longer the one from the library with a change of %s', async (_name, change) => {
+    const item = { ...lesson(), thumbnailUrl: null };
+    const { id: libraryItemId } = await addLibraryItem(t.db, actor(), item);
+    const used = async () => (await findLibraryItem(t.db, org, libraryItemId))?.usedInCourses;
+    const courseId = await seedCourse(t.db, org, EMPTY);
+    await save(courseId, [{ libraryItemId }]);
+    const id = (await itemOf(courseId))?.id as string;
+    await save(courseId, [{ id, ...lesson() }], 1);
+    expect(await used()).toBe(1);
+    await save(courseId, [{ id, ...lesson({ ...SHOWN, ...change }) }], 2);
+    expect(await used()).toBe(0);
+  });
+
+  it.each([
+    ['a video that may record', { ...SHOWN, mayRecord: true }],
+    ['a page without a label that may', { openIn: 'frame', mayRecord: true }],
+    ['a new tab that may', { activity: 'coach', mayRecord: true }],
     ['a label for a video file', { ...VIDEO_ITEM, activity: 'video' }],
     ['a frame for a video file', { ...VIDEO_ITEM, openIn: 'frame' }],
     ['a label it does not know', { activity: 'game' }],

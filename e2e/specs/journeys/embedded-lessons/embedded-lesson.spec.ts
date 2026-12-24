@@ -105,10 +105,17 @@ test('a learner plays it inside the course page, and finishes it', async ({
   await expect(frame).toBeVisible();
 });
 
-test('a labelled link for a new tab still opens there', async ({ page, signInAs }) => {
+test('a labelled link for a new tab still opens there', async ({ page, context, signInAs }) => {
   const learner = new LearnerModulesPage(page);
   await signInAs('linked-learner');
   await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', 5)}`);
-  await expect(learner.button(/^Open the page/)).toBeVisible();
+  await expect(learner.main).toContainText('Simulation');
+  const [tab] = await Promise.all([
+    context.waitForEvent('page'),
+    learner.button(/^Open the page/).click(),
+  ]);
+  await tab.waitForLoadState();
+  expect(tab.url()).toContain('/__pages/log-a-call');
   await expect(learner.main.locator('iframe')).toHaveCount(0);
+  await expect(learner.button('I have finished')).toBeVisible();
 });

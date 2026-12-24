@@ -46,7 +46,18 @@ const linkShown = {
   activity: LinkActivity.optional(),
   /** Left out, it opens in a new tab. */
   openIn: LinkOpening.optional(),
+  /** Its frame may use the microphone, the camera and the screen. The author says so, no label does. */
+  mayRecord: z.boolean().optional(),
 };
+
+/** The lessons people talk or show something in: only these may be given `mayRecord`. */
+export const RECORDING_ACTIVITIES: readonly LinkActivity[] = ['roleplay', 'coach', 'simulation'];
+export const canRecord = ({ activity, openIn }: LinkPlace): boolean =>
+  openIn === 'frame' && activity !== undefined && RECORDING_ACTIVITIES.includes(activity);
+interface LinkPlace {
+  activity?: LinkActivity;
+  openIn?: LinkOpening;
+}
 
 const Seconds = z.int().min(1).max(MAX_VIDEO_SECONDS);
 const Percent = z.int().min(1).max(100);
@@ -73,10 +84,15 @@ const LinkInput = z.strictObject({
 });
 
 /** A browser shows no http page inside an https one, so a frame needs https. */
-export const ItemLinkInput = LinkInput.extend(linkShown).refine(
-  ({ url, openIn }) => openIn !== 'frame' || url.startsWith('https:'),
-  { path: ['url'], message: 'Give an https address to show it inside the course page' },
-);
+export const ItemLinkInput = LinkInput.extend(linkShown)
+  .refine(({ url, openIn }) => openIn !== 'frame' || url.startsWith('https:'), {
+    path: ['url'],
+    message: 'Give an https address to show it inside the course page',
+  })
+  .refine((link) => !link.mayRecord || canRecord(link), {
+    path: ['mayRecord'],
+    message: 'Only a roleplay, coach or simulation inside the course page can record',
+  });
 
 const VideoInput = z.strictObject({
   kind: z.literal('video'),

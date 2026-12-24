@@ -2,7 +2,7 @@ import type { CourseContent, LinkActivity } from '@open-lms/contracts';
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ATTEMPT_ID, attemptProgress } from '../../../../test/learning';
-import { navigation, resetNavigation } from '../../../../test/next-navigation';
+import { resetNavigation } from '../../../../test/next-navigation';
 import { changed, itemAnswer, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyItem } from '../../../_api/my-outline';
@@ -22,6 +22,8 @@ vi.mock('../../_client/learner-api', async () => ({
 
 const URL_OF_IT = 'https://lessons.example.org/1?embed=true';
 const FINISHED = 'I have finished';
+const PLAYS = 'autoplay; fullscreen';
+const RECORDS = 'microphone; camera; autoplay; fullscreen; display-capture';
 const PATHS = { signInPath: null, signOutPath: null };
 const DONE = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
 type Link = Extract<CourseContent, { kind: 'link' }>;
@@ -90,13 +92,36 @@ describe('a lesson shown inside the page, once started', () => {
     expect(frame()?.getAttribute('sandbox')).toBe(
       'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-presentation',
     );
-    expect(frame()?.getAttribute('allow')).toBe(
-      'microphone; camera; autoplay; fullscreen; display-capture',
-    );
+    expect(frame()?.getAttribute('allow')).toBe(PLAYS);
     expect(frame()?.hasAttribute('allowfullscreen')).toBe(true);
     expect(frame()?.hasAttribute('data-wide')).toBe(true);
     expect(document.activeElement).toBe(frame());
   });
+
+  it.each([
+    ['video', PLAYS],
+    ['assessment', PLAYS],
+    [undefined, PLAYS],
+    ['roleplay', RECORDS],
+    ['coach', RECORDS],
+    ['simulation', RECORDS],
+  ] as const)(
+    'as a %s, is given "%s" at most, and only when its author says so',
+    async (activity, most) => {
+      const begin = async (mayRecord?: boolean) => {
+        answers({ activity, mayRecord });
+        show(activity);
+        await act(
+          async () => void fireEvent.click(screen.getByRole('button', { name: /^(Start|Open)/ })),
+        );
+        const allow = frame()?.getAttribute('allow');
+        cleanup();
+        return allow;
+      };
+      expect(await begin()).toBe(PLAYS);
+      expect(await begin(true)).toBe(most);
+    },
+  );
 
   it('is tall when it is not a video', async () => {
     show('assessment');
@@ -118,11 +143,13 @@ describe('a lesson shown inside the page, once started', () => {
     show('video');
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
     await press('Start the video');
+    screen.getByRole('button', { name: FINISHED }).focus();
     await press(FINISHED);
     expect(confirmFinished).toHaveBeenCalledWith(ATTEMPT_ID);
     expect(screen.getByText('Item completed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: FINISHED })).toBeNull();
     expect(frame()).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open in a new tab' }));
   });
 
   it('is done at once when opening it is enough', async () => {
@@ -152,20 +179,23 @@ describe('a lesson that cannot be shown inside the page', () => {
     expect(screen.getByRole('link', { name: 'Open in a new tab' })).toBeTruthy();
   });
 
-  it('is not framed once its author chose a new tab', async () => {
-    answers({ openIn: undefined });
-    show('video');
+  it('starts nothing for a page of this site, and offers the new tab instead', async () => {
+    show('video', 'on_open', { linkHost: window.location.hostname });
     await press('Start the video');
-    expect(frame()).toBeNull();
+    expect(launchItem).not.toHaveBeenCalled();
+    expect(screen.queryByText('Item completed')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   });
 
-  it('is drawn anew once something else is in its place', async () => {
-    const content: CourseContent = { kind: 'scorm' };
-    const data = itemAnswer({ content });
-    vi.mocked(launchItem).mockResolvedValue({ ok: true, data });
-    show('video');
+  it('is started only as a frame, and drawn anew when its author chose a new tab', async () => {
+    refuses('conflict', 409);
+    vi.mocked(readOutline).mockResolvedValue({ ok: true, data: outline() });
+    show('video', 'on_open');
     await press('Start the video');
-    expect(navigation.refresh).toHaveBeenCalled();
+    expect(launchItem).toHaveBeenCalledWith(expect.any(String), ITEMS.pricing, 'frame');
+    expect(frame()).toBeNull();
+    expect(screen.queryByText('Item completed')).toBeNull();
+    expect(screen.getByRole('button', { name: /^Open the page/ })).toBeTruthy();
   });
 
   it('can be tried again when the server was busy, and says when it is gone', async () => {

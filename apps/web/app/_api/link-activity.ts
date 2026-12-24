@@ -4,6 +4,8 @@ import type { LinkActivity, LinkOpening } from '@open-lms/contracts';
 export interface LinkShown {
   activity?: LinkActivity;
   openIn?: LinkOpening;
+  /** Its frame may use the microphone, the camera and the screen. */
+  mayRecord?: boolean;
 }
 
 /** What people call a link that is more than a page to read. */

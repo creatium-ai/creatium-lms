@@ -63,6 +63,7 @@ describe('a course from before modules', () => {
               launchTargetId: null,
               activity: null,
               openIn: 'tab',
+              mayRecord: false,
               started: false,
             },
           ],

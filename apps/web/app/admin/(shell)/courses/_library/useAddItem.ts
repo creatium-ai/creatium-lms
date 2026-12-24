@@ -3,7 +3,7 @@
 import type { LibraryKind } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
-import { withEmbed } from '../_form/link-shown';
+import { filledIn, type Filled } from '../_form/link-shown';
 import { addItemAction } from './actions';
 import type { AddItemResult } from './add-item';
 import { ITEM_FIELDS, type ItemField } from './copy';
@@ -23,10 +23,10 @@ const send = (values: ItemValues): Promise<AddItemResult> =>
   addItemAction(values).catch((): AddItemResult => ({ kind: 'unreachable' }));
 
 function useValues(kind: LibraryKind) {
-  const [values, setValues] = useState<ItemValues>({ ...EMPTY_ITEM, kind });
+  const [filled, setFilled] = useState<Filled<ItemValues>>({ values: { ...EMPTY_ITEM, kind } });
   const [errors, setErrors] = useState<ItemErrors>({});
-  const set = (change: Partial<ItemValues>) => setValues((now) => withEmbed({ ...now, ...change }));
-  return { values, set, errors, setErrors };
+  const set = (change: Partial<ItemValues>) => setFilled((now) => filledIn(now, change));
+  return { values: filled.values, set, errors, setErrors };
 }
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */

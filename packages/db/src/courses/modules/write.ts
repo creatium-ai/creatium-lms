@@ -22,11 +22,23 @@ const NO_CONTENT = {
 
 const sent = (column: PgColumn) => sql.raw(`excluded."${column.name}"`);
 
-// Once an item plays something else, it is no longer the one that was copied from the library.
+const CONTENT = [
+  courseItems.kind,
+  courseItems.contentUrl,
+  courseItems.completionRule,
+  courseItems.completionPercent,
+  courseItems.durationSeconds,
+  courseItems.launchTargetId,
+  courseItems.activity,
+  courseItems.openIn,
+  courseItems.mayRecord,
+];
+
+// With other content it is no longer the one copied from the library. The editor says the same of
+// an item that was not saved yet, so the count does not depend on when it was changed.
 const stillCopied = sql`case
-  when (${courseItems.kind}, ${courseItems.contentUrl}, ${courseItems.launchTargetId})
-    is not distinct from
-    (${sent(courseItems.kind)}, ${sent(courseItems.contentUrl)}, ${sent(courseItems.launchTargetId)})
+  when (${sql.join(CONTENT, sql`, `)})
+    is not distinct from (${sql.join(CONTENT.map(sent), sql`, `)})
   then ${courseItems.libraryItemId}
 end`;
 
@@ -99,6 +111,7 @@ async function writeItems(tx: Transaction, course: Owner, plan: ModulePlan): Pro
         launchTargetId: sent(courseItems.launchTargetId),
         activity: sent(courseItems.activity),
         openIn: sent(courseItems.openIn),
+        mayRecord: sent(courseItems.mayRecord),
         libraryItemId: stillCopied,
         updatedAt: sql`now()`,
       },
