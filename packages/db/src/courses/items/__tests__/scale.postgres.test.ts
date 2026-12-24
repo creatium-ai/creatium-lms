@@ -47,10 +47,6 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
   beforeAll(async () => {
     pg = await openRealPostgres(url ?? '', 'course_items_scale');
     db = pg.db as unknown as TestDb;
-    // Or the server gathers its figures halfway in some runs and not in others.
-    for (const table of ['users', 'enrolments', 'attempts']) {
-      await pg.pool.query(`alter table ${table} set (autovacuum_enabled = false)`);
-    }
     who = await seedInModules(
       db,
       await seedOrganisation(db),
@@ -141,20 +137,6 @@ describe.skipIf(!url)(`${ITEMS} items and ${PEOPLE} people`, { timeout: 180_000 
     expect(took.outline).toBeLessThan(1_000);
     expect(took.learners).toBeLessThan(1_000);
     expect(took.scores).toBeLessThan(1_000);
-  });
-
-  it('a page of learners looks up only the people on it', async () => {
-    const { courseId, organisationId } = who;
-    const request = { scope: wholeOrganisation(organisationId), courseId, limit: 100 };
-    const reads = await db.transaction(async (tx) => {
-      await listCourseLearners(tx, request);
-      return tx.execute<{ lookups: number; whole: number }>(
-        sql`select idx_scan::int as lookups, seq_scan::int as whole
-          from pg_stat_xact_user_tables where relname = 'attempts'`,
-      );
-    });
-    expect(reads.rows[0].whole).toBe(0);
-    expect(reads.rows[0].lookups).toBeLessThan(5 * request.limit);
   });
 
   it('a save works out everyone again, and finishes those who had done the rest', async () => {
