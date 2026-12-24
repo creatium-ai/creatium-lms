@@ -78,9 +78,9 @@ describe('a whole move from one LMS to another', () => {
 
   it('goes on after this server was stopped in the middle', async () => {
     const stop = new AbortController();
-    const { putPart } = deps.store;
-    const once = vi.spyOn(deps.store, 'putPart').mockImplementation(async (...args) => {
-      await putPart(...args);
+    const { put } = deps.store;
+    const once = vi.spyOn(deps.store, 'put').mockImplementation(async (...args) => {
+      await put(...args);
       stop.abort();
     });
     await lookForArrival(deps, stop.signal);
@@ -98,7 +98,6 @@ describe('a whole move from one LMS to another', () => {
     server.prependListener('request', (req, res) => {
       if (req.url === '/move/finish' && lost === 0) {
         lost += 1;
-        res.on('finish', () => undefined);
         res.end = () => res.destroy() as never;
       }
     });
