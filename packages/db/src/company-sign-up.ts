@@ -35,7 +35,7 @@ interface Account {
   provision: (person: NewAdmin) => Promise<void>;
 }
 
-interface RightCode {
+interface RightCode extends Pick<Pending, 'name' | 'slug'> {
   email: string;
   /** The email is somebody's here. `confirmCompanySignUp` makes no company for them. */
   known: boolean;
@@ -124,7 +124,7 @@ export function checkCompanySignUp(
     if (!pending) {
       return undefined;
     }
-    const { id, email } = pending;
+    const { id, email, name, slug } = pending;
     if (!verify(pending.codeHash)) {
       await countWrongCode(tx, email);
       return undefined;
@@ -136,6 +136,8 @@ export function checkCompanySignUp(
     await tx.update(signUps).set({ codeHash, tries: 0, expiresAt }).where(eq(signUps.id, id));
     return {
       email,
+      name,
+      slug,
       known: await companyEmailKnown(tx, email),
       guessed: await guessedTooOften(tx, email),
     };

@@ -64,11 +64,14 @@ export function canOpen(
 export function menuFor(
   access: Access,
   menu: readonly AdminMenuGroup[] = ADMIN_MENU,
+  mailAvailable = false,
 ): AdminMenuGroup[] {
   return menu
     .map((group) => ({
       ...group,
-      entries: group.entries.filter((entry) => canOpen(access, entry, menu)),
+      entries: group.entries.filter(
+        (entry) => (entry.key !== 'email' || mailAvailable) && canOpen(access, entry, menu),
+      ),
     }))
     .filter((group) => group.entries.length > 0);
 }
@@ -78,8 +81,9 @@ export const sectionPagesFor = (
   access: Access,
   section: AdminSectionKey,
   menu: readonly AdminMenuGroup[] = ADMIN_MENU,
+  mailAvailable = false,
 ): AdminMenuEntry[] =>
-  entriesOf(menuFor(access, menu)).filter((entry) => entry.section === section);
+  entriesOf(menuFor(access, menu, mailAvailable)).filter((entry) => entry.section === section);
 
 /**
  * Where a section starts for this person, which is where the rail's item for it links: its own

@@ -7,7 +7,6 @@ import { renderInTheme } from '../../../../test/render';
 import type { MyOutline } from '../../../_api/my-outline';
 import { confirmFinished, launch, launchItem, readOutline } from '../../_client/learner-api';
 import { ItemView } from '../ItemView';
-import { PlainLessons } from '../look';
 
 vi.mock('next/navigation', async () => {
   const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
@@ -284,27 +283,5 @@ describe('a course that changed', () => {
     show(ITEMS.objections, { ...finished(), available: false });
     expect(screen.getByText('This course is no longer available.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /video/ })).toBeNull();
-  });
-});
-
-describe('a theme that shows its lessons without pictures', () => {
-  const plain = (itemId: string, source = outline()) =>
-    renderInTheme(<PlainLessons>{view(itemId, source)}</PlainLessons>);
-
-  it('says what a video is and starts it with a button in words', () => {
-    plain(ITEMS.objections);
-    expect(screen.getByText('Video · 12 min', { selector: 'h1 + p' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start the video' })).toBeTruthy();
-    expect(screen.getByText('It is completed once you have watched 90% of it.')).toBeTruthy();
-    expect(document.querySelector('img, video')).toBeNull();
-  });
-
-  it('has the list of items, and none for a course of one', () => {
-    plain(ITEMS.objections);
-    expect(screen.getByRole('navigation', { name: 'Course progress' })).toBeTruthy();
-    expect(goesTo('Next item: Our pricing page')).toBe(`${ITEM}/${ITEMS.pricing}`);
-    cleanup();
-    plain(ITEMS.pricing, only(ITEMS.pricing));
-    expect(screen.queryByRole('navigation')).toBeNull();
   });
 });

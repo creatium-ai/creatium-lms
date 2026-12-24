@@ -95,6 +95,8 @@ export const AUDIT_ACTIONS = [
   'ai_provider.saved',
   'ai_provider.removed',
   'ai_provider.chosen',
+  'mail_settings.saved',
+  'mail_settings.removed',
 ] as const;
 export const AuditAction = z.enum(AUDIT_ACTIONS);
 export type AuditAction = z.infer<typeof AuditAction>;
