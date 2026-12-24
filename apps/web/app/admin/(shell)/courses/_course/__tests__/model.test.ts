@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { aReportCourse } from '../../../../../../test/progress';
 import { aCourse, aVideo } from '../../../../../../test/courses';
 import { cardText } from '../../_copy/courses';
-import { canPublish, coursePath, readableDate, stateOf, toCard, toReportCard } from '../model';
+import { canPublish, coursePath, stateOf, toCard, toReportCard } from '../model';
 
 const video = aVideo().content;
 
@@ -62,7 +62,7 @@ describe('a course card', () => {
       title: 'Renewal call practice',
       kind: 'video',
       state: 'published',
-      changed: '2 Nov 2026',
+      changed: '2026-11-02T23:30:00.000Z',
       thumbnailUrl: null,
       coverPhoto: null,
       coverVersion: null,
@@ -87,10 +87,6 @@ describe('a course card', () => {
       kind: null,
       state: 'no_content',
     });
-  });
-
-  it('writes dates the same way everywhere', () => {
-    expect(readableDate('2026-01-09T00:00:00.000Z')).toBe('9 Jan 2026');
   });
 
   it('keeps an id inside its own path', () => {

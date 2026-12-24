@@ -1,7 +1,6 @@
 import type { DueDate, LearnerProgress } from '@open-lms/contracts';
 import { percentSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
-import { readableDate } from '../_course/model';
 import { dueOn, earlierDue } from '../_due/due-copy';
 import { dueAtOf } from '../_due/model';
 
@@ -16,11 +15,13 @@ export interface LearnerRow {
   status: LearnerStatus;
   /** 0 to 1, for a bar. */
   share: number;
-  /** "Completed 3 Nov 2026", "34% done", "Started" or "Not started". */
+  /** "Completed", "34% done", "Started" or "Not started". */
   progress: string;
-  watched: string;
-  lastActive: string;
+  /** This and the next two are moments: the page writes them as days of the reader's own. */
+  completedAt: string | null;
+  lastActive: string | null;
   enrolled: string;
+  watched: string;
   /** "Due 12 Jan 2027". Null without a due date. */
   due: string | null;
   overdue: boolean;
@@ -30,7 +31,7 @@ export interface LearnerRow {
 }
 
 const NO_NAME = 'Name not given';
-const NOTHING_YET = 'None';
+export const NOTHING_YET = 'None';
 
 /** An invited person has no name yet, so their email tells them apart. */
 export const shownName = ({
@@ -47,7 +48,7 @@ function statusOf({ completedAt, attempt }: LearnerProgress): LearnerStatus {
 
 function progressOf({ completedAt, attempt }: LearnerProgress): string {
   if (completedAt !== null) {
-    return `Completed ${readableDate(completedAt)}`;
+    return 'Completed';
   }
   if (attempt === null) {
     return 'Not started';
@@ -58,10 +59,8 @@ function progressOf({ completedAt, attempt }: LearnerProgress): string {
 }
 
 // Someone who completed it before attempts were recorded has no attempt to read a date from.
-function lastActiveOf({ completedAt, attempt }: LearnerProgress): string {
-  const at = attempt?.lastActivityAt ?? completedAt;
-  return at === null ? NOTHING_YET : readableDate(at);
-}
+const lastActiveOf = ({ completedAt, attempt }: LearnerProgress): string | null =>
+  attempt?.lastActivityAt ?? completedAt;
 
 function ownOf({ byHand, removedAt, dueAt, ownDueAt }: LearnerProgress): LearnerRow['own'] {
   if (!byHand || removedAt !== null) {
@@ -81,9 +80,10 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     status: statusOf(learner),
     share: learner.completedAt === null ? (attempt?.progress ?? 0) : 1,
     progress: progressOf(learner),
+    completedAt: learner.completedAt,
     watched: watched >= 1 ? readableTime(watched) : NOTHING_YET,
     lastActive: lastActiveOf(learner),
-    enrolled: readableDate(learner.enrolledAt),
+    enrolled: learner.enrolledAt,
     due: learner.dueAt === null ? null : dueOn(learner.dueAt),
     overdue: learner.overdue,
     own: ownOf(learner),

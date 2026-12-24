@@ -56,7 +56,7 @@ export interface CourseCard {
   /** How many modules it is made of. Left out for a course that is not divided. */
   modules?: number;
   state: CourseState;
-  /** When it last changed, as a date people read. Null where the API does not say. */
+  /** When it last changed. Null where the API does not say. */
   changed: string | null;
   /** The picture it has of its own. Null when it has none, or the API does not say. */
   thumbnailUrl: string | null;
@@ -67,23 +67,13 @@ export interface CourseCard {
   counts?: LearnerCounts | null;
 }
 
-const DATE = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-/** A date people read, the same on the server and in the browser. */
-export const readableDate = (iso: string): string => DATE.format(new Date(iso));
-
 export const toCard = (course: Course): CourseCard => ({
   id: course.id,
   title: course.title,
   kind: course.content?.kind ?? null,
   modules: course.moduleCounts?.modules,
   state: stateOf(course),
-  changed: readableDate(course.updatedAt),
+  changed: course.updatedAt,
   thumbnailUrl: course.thumbnailUrl,
   coverPhoto: course.coverPhoto,
   coverVersion: course.coverVersion,

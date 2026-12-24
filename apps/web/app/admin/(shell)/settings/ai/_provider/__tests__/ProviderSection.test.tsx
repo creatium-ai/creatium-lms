@@ -12,7 +12,7 @@ const action = vi.mocked(aiProviderAction);
 const KEY = 'test-key-0001';
 const saved = {
   lastFour: '0001',
-  changedAt: '2026-12-20T10:00:00.000Z',
+  changedAt: '2026-12-19T20:00:00.000Z',
   changedBy: 'Asha Rao',
   unreadable: false,
 };
@@ -87,9 +87,15 @@ describe('adding a key', () => {
 });
 
 describe('a saved key', () => {
+  it('says who changed it, and on which day of the reader’s own', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    show(withKey());
+    expect(screen.getByText(/^Changed/).textContent).toBe('Changed 20 Dec 2026 by Asha Rao');
+    vi.unstubAllEnvs();
+  });
+
   it('is replaced only when asked', async () => {
     show(withKey());
-    expect(screen.getByText('Changed Dec 20, 2026 by Asha Rao')).toBeTruthy();
     expect(screen.queryByLabelText(/API key/)).toBeNull();
     await press('Replace');
     expect(screen.getByLabelText('New API key')).toBeTruthy();
