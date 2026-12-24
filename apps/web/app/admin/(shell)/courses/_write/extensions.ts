@@ -35,5 +35,10 @@ export const EXTENSIONS = [
   ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
   PagePicture,
   PageVideoNode,
-  Placeholder.configure({ placeholder: WRITE_COPY.placeholder }),
+  // It is there before the first press, too: the styles show it on an empty page only.
+  Placeholder.configure({
+    placeholder: WRITE_COPY.placeholder,
+    showOnlyWhenEditable: false,
+    showOnlyCurrent: false,
+  }),
 ];

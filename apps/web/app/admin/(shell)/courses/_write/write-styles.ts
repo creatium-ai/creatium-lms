@@ -3,6 +3,7 @@
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { pageText } from '../../../../_page/page-styles';
 import { GROUND_SIZE } from '../../../_look/ground';
+import makerGround from '../../../_ui/maker-ground.webp';
 
 const SHEET = 820;
 const TARGET = 36;
@@ -14,7 +15,7 @@ const ring = (theme: Theme): CSSObject => ({
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 1 },
 });
 const ground = (theme: Theme): string =>
-  `${theme.maker.surface.page} var(--maker-ground-image) center top / ${GROUND_SIZE} fixed`;
+  `${theme.maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE} fixed`;
 
 /** Over everything, on the admin area's own ground. */
 export const Screen = styled('div')(({ theme }) => ({
@@ -40,6 +41,8 @@ export const Bar = styled('header')(({ theme }) => ({
   [WIDE]: {
     gridTemplateColumns: `minmax(0, 1fr) minmax(0, ${SHEET}px) minmax(0, 1fr)`,
     gridTemplateAreas: '"state tools done"',
+    // The state and the way out stay where they are when a tool asks for something.
+    alignItems: 'start',
     padding: '16px 24px 12px',
   },
 }));
@@ -53,9 +56,14 @@ export const State = styled('div')(({ theme }) => ({
   gap: '2px 12px',
   minWidth: 0,
   color: theme.maker.text.secondary,
+  [WIDE]: { minHeight: 48 },
 }));
 
-export const Out = styled('div')({ gridArea: 'done', justifySelf: 'end' });
+export const Out = styled('div')({
+  gridArea: 'done',
+  justifySelf: 'end',
+  [WIDE]: { paddingTop: 4 },
+});
 
 const glass = (theme: Theme): CSSObject => {
   const { edge } = theme.maker.additive.card;
@@ -74,15 +82,19 @@ export const Toolbar = styled('div')(({ theme }) => ({
   overflowX: 'auto',
   scrollbarWidth: 'none',
   '&::-webkit-scrollbar': { display: 'none' },
-  [WIDE]: { justifyContent: 'space-between' },
+  // As wide as its tools, over the middle of the page.
+  [WIDE]: { justifySelf: 'center' },
 }));
 
 export const Tools = styled('div')(({ theme }) => ({
   display: 'flex',
   flex: 'none',
   gap: 2,
-  paddingInlineStart: 6,
-  borderInlineStart: `1px solid ${theme.maker.border.default}`,
+  '& + &': {
+    paddingInlineStart: 8,
+    marginInlineStart: 2,
+    borderInlineStart: `1px solid ${theme.maker.border.default}`,
+  },
 }));
 
 export const Tool = styled('button')(({ theme }) => ({
@@ -96,7 +108,7 @@ export const Tool = styled('button')(({ theme }) => ({
   background: 'transparent',
   color: theme.maker.text.primary,
   cursor: 'pointer',
-  '&:hover:enabled': { background: theme.maker.surface.overlay },
+  '&:hover:enabled:not([aria-pressed="true"])': { background: theme.maker.surface.overlay },
   '&[aria-pressed="true"]': {
     background: theme.maker.scale.gold['100'],
     color: theme.maker.scale.teal['700'],
@@ -214,7 +226,7 @@ export const Words = styled('div')(({ theme }) => ({
       outline: `3px solid ${theme.maker.scale.gold['400']}`,
       outlineOffset: 2,
     },
-    '& .is-editor-empty:first-child::before': {
+    '& > .is-empty:only-child::before': {
       content: 'attr(data-placeholder)',
       float: 'left',
       height: 0,

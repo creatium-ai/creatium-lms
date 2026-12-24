@@ -45,7 +45,8 @@ describe('the writing screen', () => {
 
   it('makes nothing when nothing was written', async () => {
     show();
-    await body();
+    const line = (await body()).querySelector('p');
+    expect(line?.dataset.placeholder).toBe(C.placeholder);
     await press(C.done);
     await waitFor(() => expect(told.onClose).toHaveBeenCalled());
     expect(calls.add).not.toHaveBeenCalled();

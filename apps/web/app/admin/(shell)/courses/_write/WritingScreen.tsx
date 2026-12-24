@@ -32,7 +32,8 @@ function usePageEditor({ start, write }: Writing, pictures: Pictures): Editor | 
   };
   return useEditor({
     extensions: EXTENSIONS,
-    content: start,
+    // Null makes the first empty line. A page without any line has nowhere to write.
+    content: start.content.length === 0 ? null : start,
     editorProps: {
       attributes: { 'aria-label': C.body, role: 'textbox', 'aria-multiline': 'true' },
       transformPastedHTML: cleanPaste,
