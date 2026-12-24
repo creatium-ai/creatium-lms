@@ -35,15 +35,22 @@ export const CheckCompanySignUpBody = z.strictObject({
 export type CheckCompanySignUpBody = z.infer<typeof CheckCompanySignUpBody>;
 
 /** A right code is used up by the check. This long secret takes its place, and works once. */
-export const CheckCompanySignUpResponse = z.object({
-  proof: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
-});
+const SignUpProof = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/**
+ * Said only for a right code. `existing`: the email has an account, so nothing is made and they
+ * sign in. A missing or unusable pass can still fall back to ordinary sign-in.
+ */
+export const CheckCompanySignUpResponse = z.union([
+  z.object({ proof: SignUpProof }),
+  z.object({ existing: z.literal(true), signInPass: z.string().optional() }),
+]);
 export type CheckCompanySignUpResponse = z.infer<typeof CheckCompanySignUpResponse>;
 
 /** `proof` from the check, or the `code` itself when it was never checked. Exactly one of them. */
 export const ConfirmCompanySignUpBody = CheckCompanySignUpBody.partial({ code: true })
   .extend({
-    proof: CheckCompanySignUpResponse.shape.proof.optional(),
+    proof: SignUpProof.optional(),
     /** Left out, the person signs in with a code sent to their email. */
     password: InvitePasswordBody.shape.password.optional(),
   })

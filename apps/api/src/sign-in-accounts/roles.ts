@@ -19,6 +19,12 @@ export async function holdsRole(call: AdminCall, id: string, name: string): Prom
   return (await rolesFrom(call, mappings(id), 'roles')).some((role) => role.name === name);
 }
 
+/** Also through a group or another role, which is how the sign-in server itself looks. */
+export async function holdsRoleAnyWay(call: AdminCall, id: string, name: string): Promise<boolean> {
+  const held = await rolesFrom(call, `${mappings(id)}/composite`, 'roles');
+  return held.some((role) => role.name === name);
+}
+
 /**
  * Makes sure the account holds a realm role, by exactly that name. The role is taken from the
  * ones the server offers for this account, which is all a client that manages users may read.

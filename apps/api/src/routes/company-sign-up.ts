@@ -30,9 +30,9 @@ function registerWrites(api: Api, db: () => Database, setup: SignUp) {
     errors: ['too_many_requests'],
     body: CheckCompanySignUpBody,
     response: CheckCompanySignUpResponse,
-    handler: ({ clientAddress, body }) => {
+    handler: ({ clientAddress, body, log }) => {
       setup.limits.confirm(clientAddress);
-      return check(db(), setup, body);
+      return check(db(), setup, { body, log });
     },
   });
   api.route({

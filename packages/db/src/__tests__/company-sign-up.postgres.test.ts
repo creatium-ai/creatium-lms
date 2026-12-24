@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { confirmCompanySignUp, saveCompanySignUp } from '../company-sign-up.js';
-import { organisations, users } from '../schema.js';
+import { checkCompanySignUp, confirmCompanySignUp, saveCompanySignUp } from '../company-sign-up.js';
+import { companySignUpWrongCodes, organisations, users } from '../schema.js';
 import { openRealPostgres } from './real-postgres.js';
 
 const url = process.env.TEST_POSTGRES_URL;
@@ -32,6 +32,14 @@ it.skipIf(!url)(
       );
       expect(verify).toHaveBeenCalledTimes(5);
       expect(await confirmCompanySignUp(db, missed, callbacks)).toBe('invalid');
+
+      const guess = { id: (await start('guessed')).id, maxTries: 5, lifetimeMs: 60_000 };
+      await Promise.all(
+        Array.from({ length: 10 }, () =>
+          checkCompanySignUp(db, { ...guess, codeHash: 'b'.repeat(64) }, () => false),
+        ),
+      );
+      expect(await db.select().from(companySignUpWrongCodes)).toHaveLength(5);
 
       const same = await start('same');
       const confirm = () => confirmCompanySignUp(db, same, callbacks);

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { auditEvents, organisations, signInServices, vouchedAccounts } from '../../schema.js';
@@ -84,23 +84,29 @@ it('outlives the service, its company, and a move to another one', async () => {
 });
 
 it('releases an account once the operator types it again, on the record of each company', async () => {
+  const [elm, oak] = [await seedOrganisation(t.db), await seedOrganisation(t.db)];
+  const events = () =>
+    t.db
+      .select()
+      .from(auditEvents)
+      .where(inArray(auditEvents.organisationId, [elm, oak]));
   await rememberVouched(t.db, ADA, [
-    { alias: 'maple-sso', organisationId: maple },
-    { alias: 'directory:d-1', organisationId: maple },
-    { alias: 'willow-sso', organisationId: willow },
+    { alias: 'maple-sso', organisationId: elm },
+    { alias: 'directory:d-1', organisationId: elm },
+    { alias: 'willow-sso', organisationId: oak },
     { alias: 'lost-sso', organisationId: null },
   ]);
-  await rememberVouched(t.db, 'ben', [{ alias: 'maple-sso', organisationId: maple }]);
+  await rememberVouched(t.db, 'ben', [{ alias: 'maple-sso', organisationId: elm }]);
   expect((await run(['account', ADA])).said).toContain('willow-sso');
   expect((await run(['account-release', ADA], { reply: 'yes' })).code).toBe(1);
   expect(await kept(ADA)).toHaveLength(4);
-  expect(await t.db.select().from(auditEvents)).toEqual([]);
+  expect(await events()).toEqual([]);
 
   expect((await run(['account-release', ADA], { reply: ADA })).code).toBe(0);
   expect([await kept(ADA), await kept('ben')]).toEqual([[], ['maple-sso']]);
-  const events = await t.db.select().from(auditEvents);
-  expect(events.map(({ organisationId }) => organisationId).sort()).toEqual([maple, willow].sort());
-  expect(events[0]).toMatchObject({
+  const written = await events();
+  expect(written.map(({ organisationId }) => organisationId).sort()).toEqual([elm, oak].sort());
+  expect(written[0]).toMatchObject({
     action: 'organisation.account_released',
     details: { account: ADA },
   });
