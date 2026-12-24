@@ -787,11 +787,12 @@ when you leave it out. A change raises the version and keeps the first completio
 Repeating the current answers changes nothing. If the API returns
 `409`, read the latest answers before saving again.
 
-### Your own sample courses
+### Ready-made courses for every company
 
-"Try a sample course" in setup adds one small built-in course. To offer your own instead, write them
-in a JSON file and give the API its path in `LMS_SAMPLE_COURSE_FILE`. With Compose, also
-mount the file into the API container. The Helm chart has no setting for it yet.
+"Try a sample course" in setup adds one small built-in course. To give every company one or more
+courses of your own instead, write them in a JSON file and give the API its path in
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
+has no setting for it yet.
 
 ```json
 {
@@ -819,14 +820,51 @@ mount the file into the API container. The Helm chart has no setting for it yet.
 }
 ```
 
-- `type` is `link`, `video` or `assessment`. Each one is added as a link for now: it opens in a new
-  tab, and is done when the learner says so. Only `https` addresses are taken.
-- `description`, `category` and `objectives` can be left out. Objectives are read but not shown yet.
+- `type` is `link`, `video`, `assessment`, `coach`, `roleplay` or `simulation`, and is the
+  label people see. Each one is a link, and is done when the learner says so. Only `https` addresses
+  are taken.
+- An item opens in a new tab. With `"openIn": "frame"` it plays inside the course page. Not every site
+  allows that, so try it first.
+- A `coach`, `roleplay` or `simulation` with `"openIn": "frame"` also needs `"mayRecord": true` to use
+  the microphone, the camera and the screen. Give it only to a site you trust. No other type can have it.
+- `description`, `category` and `objectives` can be left out. A course has at most 8 objectives.
 - Give each course a title of its own, and at most 20 courses.
-- All courses are added at once, published, and each link is also put in the Library. Setup then
-  offers to open the first course. Choosing it again adds nothing twice.
-- A course that is there already is not changed when the file changes. A new title in the file makes
-  a new course.
+- `onlyFor` is a list of company ids, such as `["0b7c1d52-6f0e-4a35-9c1b-2d8e4f6a7b90"]`: the course is
+  only for those companies. Left out, it is for every company. Other companies are never told that the
+  course exists. See "Courses for some companies only" below.
+- One course is enough. All courses for a company are added at once, published, and each link is also
+  put in the Library. Admins see them in **Courses**. Nobody is enrolled.
+- "Try a sample course" in setup opens the course, or the first one when there are several.
+
+**Each company gets each course once.** A new company has its courses when its first admin signs in.
+Companies that already exist get theirs in the background after the API starts, so there is no command
+to run. Every 15 minutes the API looks for a company that was missed, for example after an error,
+which the log shows. Several API servers can do this at once. A closed company gets them
+after it opens again, and the organisation of the sample data gets none.
+
+After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
+
+After a change to the file, start the API again. A course added to the file goes to every company it is
+for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
+is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
+with another title it counts as a new course, and every company gets it again.
+
+**Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
+an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
+at all, and the log says where it is. To find the id of the company with the address `north-school`:
+
+```bash
+compose=(docker compose -f deploy/compose/docker-compose.yml --env-file "${COMPOSE_ENV_FILE:-.env}")
+"${compose[@]}" exec postgres psql -U lms -d lms -c \
+  "SELECT id, name, slug FROM organisations WHERE slug = 'north-school'"
+```
+
+Leave out the `WHERE` part to see every company. Check the name before you copy the id. A company has
+to exist before a course can name it. When the API starts, it logs a warning with each id that is no
+company's.
+
+A company that got one of these courses from setup in an earlier version counts as having had it. If an
+admin deleted it, it does not come back.
 
 The API reads the file when it starts. If the file cannot be used, the API still starts, the log
 says what to fix, and setup offers the built-in sample.
