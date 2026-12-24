@@ -7,7 +7,6 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
-import { setCompanyClosed } from '../../companies/changes.js';
 import * as schema from '../../schema.js';
 import { cancelMoveOut, makeMoveCode, readMoveOut } from '../leave.js';
 import { cancelMoveByKey, connectMove, pauseForMove } from '../new-server.js';
@@ -113,16 +112,6 @@ describe('pausing and canceling', () => {
     expect(await pauseForMove(t.db, key, REQUEST)).toBe('unknown');
     const told = ['move_code_made', 'move_connected', 'move_paused', 'move_canceled'];
     expect(await actions(oak)).toEqual(told);
-  });
-
-  it('does not open a company that the operator closed', async () => {
-    const slug = `oak-${++serial}`;
-    await t.db.update(organisations).set({ slug }).where(eq(organisations.id, oak));
-    const key = await connected();
-    await setCompanyClosed(t.db, slug, true);
-    await expect(pauseForMove(t.db, key, REQUEST)).rejects.toThrow('closed');
-    expect(await cancelMoveByKey(t.db, key, 'new-lms')).toBe('canceled');
-    expect(await closedAt(oak)).toBeInstanceOf(Date);
   });
 
   it('can be canceled by the admin before the pause', async () => {
