@@ -39,7 +39,6 @@ export function PreviewStep({ values, draft, failed, go }: PreviewStepProps): JS
       {reason ? <Notice tone="info">{reason}</Notice> : null}
       <CourseOutline
         title={values.title.trim()}
-        heading="h2"
         description={values.description}
         category={values.category.trim() || null}
         // A new course has no picture of its own yet: this is the one the list will draw.

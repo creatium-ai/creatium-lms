@@ -62,6 +62,25 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
   '& button[aria-pressed="true"]': { borderColor: theme.maker.surface.action },
 }));
 
+/** The first few categories, and the menu with the rest in the look of one of them. */
+export const Categories = styled('div')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+});
+
+export const MoreCategories = styled('div')({
+  minWidth: 96,
+  maxWidth: 220,
+  '& button': {
+    minHeight: 32,
+    borderRadius: 999,
+    '@media (pointer: coarse)': { minHeight: 44 },
+  },
+});
+
 export const ListStack = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: 40,

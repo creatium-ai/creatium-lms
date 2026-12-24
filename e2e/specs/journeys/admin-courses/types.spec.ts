@@ -30,11 +30,13 @@ test('a web page is called that in the list, the filter and the course, where it
   await expect(courses.course('Handling price objections')).toContainText('Web page');
 
   await courses.openCourse(COURSES.link);
-  await expect(courses.details.getByText('Web page')).toBeVisible();
   const name = courses.link('learn.example.org/price-objections (opens in a new tab)');
   await expect(name).toHaveAttribute('target', '_blank');
   await expect(name.locator('svg')).toBeVisible();
   await expect(courses.main.getByText(/Done when the learner says/)).toBeVisible();
+  await expectSound(page);
+  await courses.openTab('Details');
+  await expect(courses.details.getByText('Web page')).toBeVisible();
   await expectSound(page);
 });
 
@@ -55,19 +57,21 @@ test('a course of a type the page does not know is listed, opened and renamed', 
 
   await test.step('its page has a neutral line, and offers no upload', async () => {
     await courses.openCourse(COURSES.other);
-    await expect(courses.details.getByText('Another type')).toBeVisible();
     await expect(courses.main.getByText('Something this page has no details for')).toBeVisible();
     await expect(courses.main.getByRole('link', { name: /package/ })).toHaveCount(0);
     await expectSound(page);
   });
 
   await test.step('its name can change, and what it opens is not asked for', async () => {
+    await courses.openTab('Details');
+    await expect(courses.details.getByText('Another type')).toBeVisible();
     await courses.link('Edit details').click();
     await expect(courses.field('Course name')).toBeVisible();
     await expect(courses.field('Address')).toHaveCount(0);
     await courses.field('Course name').fill('Podcasts at work');
     await courses.button('Save changes').click();
     await expect(courses.heading('Podcasts at work')).toBeVisible();
+    await courses.openTab('Details');
     await expect(courses.details.getByText('Another type')).toBeVisible();
   });
 });
