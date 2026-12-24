@@ -28,7 +28,7 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
     }
   }, []);
   return (
-    <AdminTheme look={null}>
+    <AdminTheme look={brand.look ?? null}>
       <S.Page ref={main} tabIndex={-1}>
         <S.Card aria-label={label}>
           <S.Logo>
