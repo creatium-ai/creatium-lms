@@ -172,7 +172,7 @@ function roleMappings(fake: FakeKeycloak, asked: Asked, user: FakeUser, rest: st
     user.roles = user.roles.filter((name) => !gone.includes(name));
     return [204];
   }
-  if (asked.method === 'GET' && rest === '') {
+  if (asked.method === 'GET' && (rest === '' || rest === '/composite')) {
     return [200, fake.roles.filter(held)];
   }
   if (asked.method === 'GET' && rest === '/available') {

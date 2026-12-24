@@ -79,7 +79,11 @@ async function proven(app: App) {
   const { id, code } = await asked(app);
   const answer = await post(app, '/check', { id, code });
   expect(answer.status).toBe(200);
-  return { id, code, proof: CheckCompanySignUpResponse.parse(answer.body).proof };
+  const said = CheckCompanySignUpResponse.parse(answer.body);
+  if (!('proof' in said)) {
+    throw new Error('Expected a proof.');
+  }
+  return { id, code, proof: said.proof };
 }
 
 const companies = () =>
@@ -191,8 +195,7 @@ it('says nothing about an email that belongs to a person of another company', as
   const app = server();
   await seedPerson(t.db, await seedOrganisation(t.db), { email: company.email });
   const { id, code } = await asked(app);
-  expect(code).toBeUndefined();
-  const known = await post(app, '/check', { id, code: '123456' });
+  const known = await post(app, '/check', { id, code: wrongFor(code) });
   const never = await post(app, '/check', { id: crypto.randomUUID(), code: '123456' });
   const said = (body: unknown) => ({ ...ErrorBody.parse(body).error, requestId: undefined });
   expect(known.status).toBe(never.status);
@@ -229,14 +232,12 @@ it('needs no saved state for a closed tab: start again before, sign in by code a
   expect(account()).toBeUndefined();
   const { id, proof } = await proven(app);
   expect((await post(app, '/confirm', { id, proof })).status).toBe(200);
-  // Closed after the end, before the pass was used. A new start only points to the sign-in page,
-  // where the mark lets them have a code. No second company is made.
-  const before = mailer.sent.length;
+  // Closed after the end, before the pass was used. A new start signs them in to what they have.
+  // No second company is made.
   company = { ...company, slug: `${company.slug}-again` };
-  await post(app, '', company);
-  await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
-  expect(mailer.sent[before].text).toContain('/auth/sign-in');
-  expect(mailer.sent[before].text).not.toMatch(/\b\d{6}\b/);
+  const answer = await post(app, '/check', await asked(app));
+  expect(answer.body).toEqual({ existing: true, signInPass: expect.any(String) });
+  expect(await companies()).toEqual([]);
   expect(account()?.roles).toContain(MARK);
 });
 

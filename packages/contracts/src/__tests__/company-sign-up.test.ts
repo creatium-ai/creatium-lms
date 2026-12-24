@@ -45,7 +45,8 @@ it('keeps leading zeroes and spaces and binds the code to the original details',
 
 it('takes the proof in place of the code, never both, and lets the password be left out', () => {
   const { id, code } = confirmation;
-  const { proof } = CheckCompanySignUpResponse.parse({ proof: 'p'.repeat(43) });
+  const proof = 'p'.repeat(43);
+  expect(CheckCompanySignUpResponse.parse({ proof })).toEqual({ proof });
   const accepts = (body: object) => ConfirmCompanySignUpBody.safeParse(body).success;
   expect(accepts({ id, proof })).toBe(true);
   expect(accepts({ id, code })).toBe(true);
@@ -60,6 +61,15 @@ it('keeps the optional sign-in pass in the confirmation response', () => {
   const withPass = { ...success, signInPass: 'example.sign.in.pass' };
   expect(ConfirmCompanySignUpResponse.parse(success)).toEqual(success);
   expect(ConfirmCompanySignUpResponse.parse(withPass)).toEqual(withPass);
+});
+
+it('tells someone with an account from someone new, and never gives a proof with it', () => {
+  const existing = { existing: true, signInPass: 'example.sign.in.pass' };
+  expect(CheckCompanySignUpResponse.parse(existing)).toEqual(existing);
+  expect(CheckCompanySignUpResponse.parse({ existing: true })).toEqual({ existing: true });
+  for (const other of [{}, { existing: false }, { proof: 'short' }]) {
+    expect(CheckCompanySignUpResponse.safeParse(other).success).toBe(false);
+  }
 });
 
 it('allows only a bounded URL-safe pass to go on to sign-in', () => {

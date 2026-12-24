@@ -21,6 +21,7 @@ import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
+import { existingSignIn } from './existing.js';
 import { type SampleCourses } from '../sample-courses/settings.js';
 import { giveToNewCompany } from '../sample-courses/give.js';
 import { codeHash, matchesCode, newCode, newProof } from './code.js';
@@ -74,13 +75,14 @@ export const taken = (slug: string) =>
   ]);
 
 // Account lookups and SMTP can take very different lengths of time. Neither is on the path
-// to the public response. A known person receives only the sign-in link.
+// to the public response. Everyone gets a code. Only the mail itself says what it will do.
 async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, code: string) {
   const { accounts, mailer, webOrigin, limits } = setup;
   const known = (await companyEmailKnown(db, body.email)) || (await accounts.canSignIn(body.email));
   const message = companySignUpMessage({
     ...body,
-    code: known ? undefined : code,
+    code,
+    known,
     minutes: limits.minutes,
     webOrigin,
   });
@@ -121,20 +123,27 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
   return { id };
 }
 
-/** A right code is swapped for the proof at once, so it works only once and cannot be tried again. */
-export async function check(db: Database, setup: SignUp, { id, code }: CheckCompanySignUpBody) {
+/**
+ * A right code is swapped for the proof at once, so it works only once and cannot be tried again.
+ * Someone with an account is signed in instead. Only a right code tells the two apart.
+ */
+export async function check(
+  db: Database,
+  setup: SignUp,
+  { body: { id, code }, log }: { body: CheckCompanySignUpBody; log: Log },
+) {
   const { maxTries, minutes } = setup.limits;
   const proof = newProof();
   const digest = await codeHash(id, code);
-  const swapped = await checkCompanySignUp(
+  const person = await checkCompanySignUp(
     db,
     { id, maxTries, lifetimeMs: minutes * MINUTE_MS, codeHash: await codeHash(id, proof) },
     (hash) => matchesCode(hash, digest),
   );
-  if (!swapped) {
+  if (!person) {
     throw invalidCode();
   }
-  return { proof };
+  return (await existingSignIn(setup, person, log)) ?? { proof };
 }
 
 export const companiesFull = () =>

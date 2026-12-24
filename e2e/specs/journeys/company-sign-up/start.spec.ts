@@ -57,8 +57,8 @@ test('start free, paste the code, make a password and go on to sign-in', async (
   await code.fill('472601');
   await expect(page.getByRole('alert').getByText('This code is not right')).toBeVisible();
   await expect(code).toBeFocused();
-  await page.getByRole('button', { name: 'Send a new email' }).click();
-  await expect(page.getByText('A new email is on its way.')).toBeVisible();
+  await page.getByRole('button', { name: 'Send a new code' }).click();
+  await expect(page.getByText('A new code is on its way.')).toBeVisible();
   // The sixth digit sends it.
   await code.fill(CODE);
 
@@ -101,6 +101,26 @@ test('sign-up works with the keyboard alone, and without a password', async ({ p
   const signIn = signInRequest(page);
   await page.keyboard.press('Enter');
   expect((await signIn).method()).toBe('POST');
+});
+
+test('someone with an account gets the same screens, and their code signs them in', async ({
+  page,
+}) => {
+  const email = 'has-account@example.org';
+  await page.goto('/start');
+  await page.getByLabel('Company name').fill('Birch Bay');
+  await page.getByLabel('Work email').fill(email);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByText('We sent a code to')).toBeVisible();
+  const signIn = signInRequest(page);
+  await page.getByLabel('Code', { exact: true }).fill(CODE);
+  const sent = await signIn;
+  expect(sent.method()).toBe('POST');
+  expect(Object.fromEntries(new URLSearchParams(sent.postData() ?? ''))).toEqual({
+    email,
+    returnTo: '/',
+  });
+  await expect(page).toHaveURL(/\/protocol\/openid-connect\/auth(\?|$)/);
 });
 
 test('nothing is cut off with the page twice as large', async ({ page }) => {
