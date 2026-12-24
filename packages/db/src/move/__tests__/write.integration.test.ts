@@ -126,6 +126,22 @@ describe('writing a company into a new LMS', () => {
     expect(off.rows).toEqual([]);
   });
 
+  it('writes a page once, however often it is sent', async () => {
+    await arrive(t.db, adminId, copy);
+    await writeAll(t.db, oak, copy);
+    expect(await countMovedRows(t.db, oak)).toEqual(counts);
+    expect(await copyOf(t.db, oak)).toEqual(copy);
+  });
+
+  it('refuses a page with rows of which only some are in', async () => {
+    await startMoveIn(t.db, { adminId, company: copy.organisations[0] });
+    const write = (rows: Copy[string]) =>
+      t.db.transaction((tx) => writeMovedPage(tx, oak, 'users', rows));
+    await write(copy.users.slice(0, 2));
+    await expect(write(copy.users.slice(1, 3))).rejects.toThrow('Only some of these rows');
+    expect((await readMovedPage(t.db, oak, 'users')).rows).toHaveLength(2);
+  });
+
   it('refuses a row of another company, and a column that does not move', async () => {
     await startMoveIn(t.db, { adminId, company: copy.organisations[0] });
     const write = (row: Record<string, string | null>) =>
@@ -161,6 +177,17 @@ describe('starting a move', () => {
     await t.db.delete(organisations).where(eq(organisations.id, other));
     expect(await start()).toBe('started');
     expect(await start()).toBe('not_empty');
+  });
+
+  it('says so when a company here already uses the address', async () => {
+    const [{ slug }] = await old.db.select().from(organisations).where(eq(organisations.id, oak));
+    const address = slug ?? 'oak-school';
+    const company = { ...copy.organisations[0], slug: address };
+    await t.db.update(organisations).set({ slug: address });
+    expect(await startMoveIn(t.db, { adminId, company })).toBe('address_taken');
+    expect(await companies()).toHaveLength(1);
+    await t.db.update(organisations).set({ slug: null });
+    expect(await startMoveIn(t.db, { adminId, company })).toBe('started');
   });
 
   it('refuses an LMS with a key in it, as the key would be lost', async () => {
@@ -214,6 +241,17 @@ describe('finishing a move', () => {
 });
 
 describe('canceling a move', () => {
+  it('cannot be finished any more, and a finished one not again', async () => {
+    await arrive(t.db, adminId, copy);
+    await cancelMoveIn(t.db, adminId);
+    expect(await finish()).toEqual({ status: 'not_arriving' });
+    await arrive(t.db, adminId, copy);
+    expect(await finish()).toEqual({ status: 'finished' });
+    expect(await finish()).toEqual({ status: 'not_arriving' });
+    expect(await cancelMoveIn(t.db, adminId)).toBe('nothing');
+    expect(await companies()).toEqual([oak]);
+  });
+
   it('takes away every row that arrived, so it can start again', async () => {
     const rowsOf = async () => {
       const counted: Record<string, number> = {};

@@ -4,6 +4,7 @@ export {
   startMoveIn,
   type MoveInEnd,
   type MoveInFinished,
+  type MoveInStarted,
 } from './arrive.js';
 export { countMovedRows, type MovedCounts } from './count.js';
 export {
