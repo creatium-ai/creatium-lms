@@ -348,7 +348,7 @@ nothing to fill in before it starts and no setting to look up.
    next to it.
 2. Follow the guide: choose a project, then copy one line into the black window with a click and
    press **Enter**.
-3. After about 5 minutes a link appears. Open it and
+3. After 5 to 10 minutes a link appears. Open it and
    [create your admin account](#create-it-in-the-browser).
 
 **No key is needed.** Every part of the LMS that can wait is off until an admin turns it on in

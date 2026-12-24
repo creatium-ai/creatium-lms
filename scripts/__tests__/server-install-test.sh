@@ -64,16 +64,18 @@ bash deploy/one-click/server.sh >"$work/said"
 grep -q "ready: https://$web$" "$work/said" || fail "a second run did not finish"
 [ "$(sha256sum "$dir/.env")" = "$before" ] || fail "a second run changed the settings"
 
-echo "== After a restart it says ready only once the LMS answers again"
-(cd "$dir" && docker compose stop web >/dev/null 2>&1)
-bash deploy/one-click/server.sh >"$work/said" &
-restarted=$!
-sleep 12
-grep -q 'working: Starting the LMS' "$work/said" || fail "it does not say that the LMS is starting"
-! grep -q 'ready:' "$work/said" || fail "it said ready while the LMS was down"
-(cd "$dir" && docker compose start web >/dev/null 2>&1)
-wait "$restarted" || fail "it gave up on an LMS that came back"
-grep -q "ready: https://$web$" "$work/said" || fail "no address after a restart"
+echo "== After a restart it says ready only once the LMS and sign-in answer again"
+for part in web auth; do
+  (cd "$dir" && docker compose stop "$part" >/dev/null 2>&1)
+  bash deploy/one-click/server.sh >"$work/said" &
+  restarted=$!
+  sleep 12
+  grep -q 'working: Starting the LMS' "$work/said" || fail "it does not say that the LMS is starting"
+  ! grep -q 'ready:' "$work/said" || fail "it said ready while $part was down"
+  (cd "$dir" && docker compose start "$part" >/dev/null 2>&1)
+  wait "$restarted" || fail "it gave up on an LMS that came back"
+  grep -q "ready: https://$web$" "$work/said" || fail "no address after a restart"
+done
 
 get() { curl -q -sS --max-time 20 --cacert "$work/root.pem" "$@"; }
 echo "== The first visitor is asked to create the admin account, over HTTPS"

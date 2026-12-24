@@ -25,7 +25,7 @@ const TWO_BACKUPS = {
 };
 
 /** Runs the installer against a gcloud that writes down what it was asked. */
-function run({ args = [], input = '', says = {}, env = {} } = {}) {
+function run({ args = [], input = '', says = {}, env = {}, breaks = '' } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'gcloud-'));
   const log = path.join(dir, 'log');
   const kept = path.join(dir, 'startup');
@@ -54,6 +54,8 @@ done
 case "$*" in
 ${cases.join('\n')}
 esac
+case "$*" in *" create "* | *" enable "* | *" delete "*) echo 'Created [https://google]. WARNING' >&2 ;; esac
+[[ -z '${breaks}' || "$*" != *'${breaks}'* ]] || { echo 'Google said no' >&2; exit 1; }
 `,
   );
   chmodSync(fake, 0o755);
@@ -118,6 +120,26 @@ test('a project without billing is told where to add it, before anything is made
   assert.equal(r.status, 1);
   assert.match(r.stderr, /billing\/linkedaccount\?project=acme/);
   assert.equal(r.made('create'), undefined);
+});
+
+test("what Google prints along the way stays out of the person's window", () => {
+  const r = run({ input: '\n\n' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stdout + r.stderr, /Created \[|WARNING/);
+});
+
+test('a step that Google refuses shows what Google said', () => {
+  const r = run({ input: '\n\n', breaks: 'instances create' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Google said no/);
+  assert.doesNotMatch(r.stdout, /Your LMS is ready/);
+});
+
+test('an account that may not use the project is told to open it with another', () => {
+  const r = run({ breaks: 'services enable', says: { 'get-value account': 'pat@example.com' } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /did not let pat@example\.com install into the project acme/);
+  assert.equal(r.made(' create '), undefined);
 });
 
 test('what went wrong on the server is what the person reads', () => {

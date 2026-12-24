@@ -32,18 +32,20 @@ main() {
   fail() { report failed "$*"; exit 1; }
   # Asked on this server itself, as some clouds do not let one reach its own public address.
   is_up() {
-    curl -fs -m 10 -o /dev/null ${CURL_CA:+--cacert "$CURL_CA"} --resolve "${1#https://}:443:127.0.0.1" "$1/health"
+    curl -fs -m 10 -o /dev/null ${CURL_CA:+--cacert "$CURL_CA"} --resolve "${1#https://}:443:127.0.0.1" "$1$2"
   }
   trap 'report failed "An install step did not work. The log of the server has the reason."' ERR
 
   [[ $(id -u) == 0 ]] || fail "Run this as root."
   if [[ -e "$dir/ready" ]]; then
-    local web tries
+    local web auth tries
     web=$(<"$dir/ready")
-    # After a restart, or on a server made from a backup, the LMS takes a moment to come up.
+    auth=$(sed -n 's/^SERVICE_URL_AUTH=//p' "$dir/.env")
+    # After a restart, or on a server made from a backup, the LMS takes a moment to come up. Sign-in
+    # is the last part, and nobody gets in without it.
     report working "Starting the LMS"
     for (( tries = 60; tries > 0; tries-- )); do
-      if is_up "$web"; then
+      if is_up "$web" /health && is_up "$auth" /realms/lms; then
         report ready "$web"
         return
       fi
