@@ -42,12 +42,14 @@ export async function enrol(page: Page, title: string, who: Someone): Promise<vo
   await courses.dialogButton('Enroll 1 person').click();
   await expect(courses.dialog.getByText('1 person enrolled.')).toBeVisible();
   await courses.dialogButton('Done').click();
+  await courses.openTab('People');
   await expect(courses.learners.getByText(nameOf(who))).toBeVisible();
 }
 
 export async function expectCompleted(page: Page, title: string, who: Someone): Promise<void> {
   const courses = new CoursesPage(page);
   await openCourse(page, title);
+  await courses.openTab('People');
   const row = courses.learners.getByRole('row').filter({ hasText: nameOf(who) });
   await expect(row).toContainText('Completed');
 }

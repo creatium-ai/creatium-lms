@@ -1,28 +1,6 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Card } from '../../../_ui/parts';
-import { SIDE, Title as OutlineTitle } from './outline-styles';
-
-/** A card beside the curriculum; on a phone the list sits on the page itself. */
-export const Learned = styled(Card)(({ theme }) => ({
-  gridArea: 'learned',
-  alignSelf: 'start',
-  display: 'grid',
-  gap: 14,
-  minWidth: 0,
-  padding: SIDE,
-  borderRadius: 20,
-  [theme.breakpoints.down('sm')]: {
-    padding: 0,
-    background: 'none',
-    border: 0,
-    borderRadius: 0,
-    boxShadow: 'none',
-  },
-}));
-
-export const Title = OutlineTitle;
 
 /** Closer together, so the facts under it stay near. */
 export const Quiet = styled('div')({

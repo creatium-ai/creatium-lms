@@ -44,7 +44,6 @@ export function PreviewStep({ values, upload, draft, failed, go }: PreviewStepPr
       {reason ? <Notice tone="info">{reason}</Notice> : null}
       <CourseOutline
         title={values.title.trim()}
-        heading="h2"
         description={values.description}
         objectives={linesOf(values.objectives).filter(Boolean)}
         category={values.category.trim() || null}

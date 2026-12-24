@@ -13,6 +13,7 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
   const courses = new CoursesPage(page);
   await signInAs('admin');
   await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
   await courses.button('Unpublish').click();
   await expectSound(page);
   await courses.confirm('Unpublish').click();
@@ -65,6 +66,7 @@ test('a coach course is renamed without touching what it opens', async ({ page, 
   await expect(result).toBeVisible();
   await expectSound(page);
 
+  await courses.openTab('Details');
   await courses.link('Edit details').click();
   await expect(courses.field('Course name')).toBeVisible();
   await expect(courses.field('Address')).toHaveCount(0);

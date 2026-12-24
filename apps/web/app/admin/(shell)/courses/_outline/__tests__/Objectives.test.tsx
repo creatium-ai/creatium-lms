@@ -3,18 +3,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
 import { CourseOutline } from '../CourseOutline';
 
-const show = (objectives: string[], alone: boolean) =>
+const show = (objectives: string[]) =>
   renderInTheme(
     <CourseOutline
       title="Price talk"
-      heading="h2"
       description={null}
       objectives={objectives}
       category={null}
       cover={{ thumbnailUrl: null }}
       status="Draft"
       modules={[]}
-      alone={alone}
     />,
   );
 const NAME = { name: 'What they learn' };
@@ -26,21 +24,16 @@ const linesIn = (part: HTMLElement) =>
 afterEach(cleanup);
 
 describe('what people learn in a course', () => {
-  it('is a card of its own on the page of the course, with a check mark a line', () => {
-    show(['Ask first', 'Listen'], true);
-    const card = screen.getByRole('region', NAME);
-    expect(linesIn(card)).toEqual(['Ask first', 'Listen']);
-    expect(card.querySelectorAll('li svg')).toHaveLength(2);
-  });
-
-  it('is part of the details in the last step of a new course', () => {
-    show(['Ask first'], false);
+  it('is part of the details in the last step of a new course, with a check mark a line', () => {
+    show(['Ask first', 'Listen']);
     const details = within(screen.getByRole('group', { name: 'Course details' }));
-    expect(linesIn(details.getByRole('group', NAME))).toEqual(['Ask first']);
+    const part = details.getByRole('group', NAME);
+    expect(linesIn(part)).toEqual(['Ask first', 'Listen']);
+    expect(part.querySelectorAll('li svg')).toHaveLength(2);
   });
 
-  it.each([true, false])('is not there when the course says none (alone: %s)', (alone) => {
-    show([], alone);
+  it('is not there when the course says none', () => {
+    show([]);
     expect(screen.queryByText(NAME.name)).toBeNull();
   });
 });

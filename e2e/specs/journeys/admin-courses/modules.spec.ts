@@ -63,11 +63,14 @@ test('an author makes a course of two modules, puts them in order and saves it',
   await test.step('the preview and the course show the same', async () => {
     const curriculum = courses.main.getByRole('region', { name: 'Curriculum' });
     await courses.toPreview('Sales onboarding');
-    await expect(curriculum.getByRole('heading')).toHaveText([/The basics$/, /Practice$/]);
+    await expect(curriculum.getByRole('heading')).toHaveText([/The basics/, /Practice/]);
     await expectSound(page);
     await courses.button(/^Save/).click();
     await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();
-    await expect(curriculum.getByRole('heading')).toHaveText([/The basics$/, /Practice$/]);
+    await expect(curriculum.getByRole('heading')).toHaveText([/The basics/, /Practice/]);
+    await expect(curriculum.getByRole('link')).toHaveCount(0);
+    await curriculum.getByRole('button', { name: /The basics/ }).click();
+    await curriculum.getByRole('button', { name: /Practice/ }).click();
     await expect(curriculum.getByRole('link')).toHaveText(['The tour', 'Role plays', 'Welcome']);
     await expectSound(page);
   });

@@ -1,54 +1,72 @@
 'use client';
 
-import { Lozenge } from '@open-lms/maker-ui';
-import type { JSX, ReactNode } from 'react';
+import { CopyButton } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
-import { STATE_COPY } from '../_copy/courses';
+import { LIVE_COPY } from '../_copy/courses';
 import { useCoursePicture } from '../_cover/useCoursePicture';
-import type { ModulesView } from '../_modules/load';
-import { factsOf } from '../_outline/DetailsCard';
-import { EditLink } from '../_outline/details-styles';
+import { EnrolPeople } from '../_enrol/EnrolPeople';
 import * as S from './hero-styles';
-import { editPath, stateOf } from './model';
-import { partsOf } from './SavedOutline';
+import type { CourseState } from './model';
+import { PublishControl } from './PublishControl';
+import type { CopyLink } from './useCopyLink';
+import type { Publishing } from './usePublish';
+import { nextWay } from './ways';
 
-const DETAILS = 'Course details';
-
-interface CourseHeroProps {
+export interface CourseHeroProps {
   course: Course;
-  content: ModulesView;
-  /** What can be done with it. */
-  children: ReactNode;
+  state: CourseState;
+  /** Offers enrolling people, for someone who may, once there is something for them to open. */
+  enrol: boolean;
+  /** Opens the enroll dialog with the page. */
+  enrolNow: boolean;
+  publishing: Publishing;
+  copying: CopyLink;
 }
 
-/** The top of a course's page: what it is, what is in it and what to do with it, beside its picture. */
-export function CourseHero({ course, content, children }: CourseHeroProps): JSX.Element {
-  const { title, description, category } = course;
-  const state = STATE_COPY[stateOf(course)];
-  const facts = factsOf({ ...partsOf(course, content), status: '' });
+/** A published course goes to people; a draft leads to what it still needs, or to its last step. */
+function HeroActions(props: CourseHeroProps): JSX.Element {
+  const { course, state, enrol, enrolNow, publishing, copying } = props;
+  const next = nextWay(course, state);
+  if (state !== 'published') {
+    return next ? (
+      <S.WayLink href={next.href}>{next.label}</S.WayLink>
+    ) : (
+      <PublishControl id={course.id} state={state} publishing={publishing} />
+    );
+  }
   return (
-    <S.Hero role="group" aria-label={DETAILS}>
-      <S.Picture src={useCoursePicture(course)} alt="" />
-      <S.About>
-        <S.Tags>
-          <Lozenge tone={state.tone}>{state.label}</Lozenge>
-          {category === null ? null : <Lozenge tone="neutral">{category}</Lozenge>}
-        </S.Tags>
-        <S.Name>{title}</S.Name>
-        {description?.trim() ? <S.Text>{description}</S.Text> : null}
-        <S.Facts>
-          {facts.map(([term, value]) => (
-            <div key={term}>
-              <dt>{term}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </S.Facts>
+    <>
+      {enrol ? <EnrolPeople course={course} startOpen={enrolNow} /> : null}
+      <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
+    </>
+  );
+}
+
+const LONG = 32;
+const VERY_LONG = 70;
+
+const sizeOf = (title: string): 'long' | 'longest' | undefined => {
+  if (title.length <= LONG) {
+    return undefined;
+  }
+  return title.length > VERY_LONG ? 'longest' : 'long';
+};
+
+/** The course's name and what to do next, on its picture, which fades out behind the words. */
+export function CourseHero(props: CourseHeroProps): JSX.Element {
+  const { title, description } = props.course;
+  const about = description?.trim();
+  return (
+    <S.Hero>
+      <S.Picture src={useCoursePicture(props.course)} alt="" />
+      <S.Words>
+        <S.Name data-size={sizeOf(title)}>{title}</S.Name>
+        {about ? <S.About>{about}</S.About> : null}
         <S.Actions>
-          {children}
-          <EditLink href={editPath(course.id)}>Edit details</EditLink>
+          <HeroActions {...props} />
         </S.Actions>
-      </S.About>
+      </S.Words>
     </S.Hero>
   );
 }

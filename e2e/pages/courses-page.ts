@@ -25,6 +25,11 @@ export class CoursesPage {
     return this.open(`${COURSES_PATH}/${id}`);
   }
 
+  /** Opens a part of a course's own page, which starts at what the course is made of. */
+  async openTab(name: 'Course' | 'People' | 'Details'): Promise<void> {
+    await this.main.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+  }
+
   /** Drops the unfinished course this tab keeps, so the next one starts from an empty form. */
   private async forgetKeptCourse(): Promise<void> {
     await this.page.evaluate((key) => {
@@ -83,7 +88,7 @@ export class CoursesPage {
     return this.page.getByRole('main');
   }
 
-  /** The card with a course's picture, name and facts. */
+  /** The card with a course's facts: beside its last step, and on its own page under Details. */
   get details(): Locator {
     return this.main.getByRole('group', { name: 'Course details' });
   }
