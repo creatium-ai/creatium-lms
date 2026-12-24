@@ -52,6 +52,7 @@ export KEYCLOAK_ADMIN_TOKEN
 OIDC_ISSUER=$realm node scripts/sign-in-services.mjs
 [[ $(OIDC_ISSUER=$realm node scripts/sign-in-services.mjs) == 'Nothing to add.' ]] || fail 'a second run changed something'
 [[ $(OIDC_ISSUER=$realm node scripts/sign-in-services.mjs --list) == north-sso ]] || fail 'the service is not listed'
+[[ $(OIDC_ISSUER=$realm node scripts/sign-in-services.mjs --accounts) == $'north-sso\nnorth-sso\t'"$user"$'\nend' ]] || fail 'the account of the service is not listed'
 code=$(unlink)
 [[ $code == 403 && $(links) == 1 ]] || fail "removing the link answered $code $(head -c 300 "$answer")"
 

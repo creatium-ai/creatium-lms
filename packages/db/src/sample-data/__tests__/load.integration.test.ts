@@ -139,6 +139,7 @@ describe('loading', () => {
       scim_tokens: 0,
       // None: a service is a company's own, set up at the sign-in server.
       sign_in_services: 0,
+      vouched_accounts: 0,
       // None: a connection needs a company's own key.
       connector_connections: 0,
       connector_records: 0,

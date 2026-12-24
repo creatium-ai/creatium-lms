@@ -91,6 +91,7 @@ export const AUDIT_ACTIONS = [
   'organisation.move_connected',
   'organisation.move_paused',
   'organisation.move_canceled',
+  'organisation.account_released',
   'ai_provider.saved',
   'ai_provider.removed',
   'ai_provider.chosen',
