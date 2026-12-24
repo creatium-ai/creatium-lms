@@ -114,6 +114,20 @@ describe('renaming a unit', () => {
     expect(changeUnitAction).not.toHaveBeenCalled();
   });
 
+  it('keeps the name as it was sent until the answer is in, so a refusal is about what is shown', async () => {
+    const held = Promise.withResolvers<UnitChangeResult>();
+    vi.mocked(changeUnitAction).mockReturnValue(held.promise);
+    const user = await rename('North');
+    const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    await user.type(field, 'e');
+    expect(field.value).toBe('North');
+    held.resolve({ kind: 'refused', refusal: { reason: 'name_taken' } });
+    await screen.findByRole('alert');
+    await user.type(field, 'e');
+    expect(field.value).toBe('Northe');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('closes, and says so, when the unit is gone', async () => {
     answer({ kind: 'gone' });
     await rename('South coast');
