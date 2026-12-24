@@ -93,6 +93,10 @@ learner:
   name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows the company's.
   logo: '' # The https address of a logo picture, shown in place of the name.
   logoOnLight: '' # The same logo for light pages: the admin's sign-in and setup.
+  frontPage: # A page about this LMS at the bare address, for visitors. See docs/learner-themes.md.
+    enabled: false # Off: the bare address leads to sign-in.
+    mark: '' # The https address of a small logo, for the browser tab. Empty shows a book.
+    link: '' # The https address of your own website, for the footer.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
   coach: # The coach on the home, the same for every learner.
