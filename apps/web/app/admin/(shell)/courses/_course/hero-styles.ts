@@ -5,7 +5,7 @@ import { SHORT_SCREEN } from '@open-lms/maker-ui';
 import { ShellLink } from '../../../_ui/parts';
 
 const BUTTON = 50;
-const PHONE_BUTTON = 48;
+const PHONE_BUTTON = 40;
 
 export const Hero = styled('section')(({ theme }) => ({
   position: 'relative',
@@ -37,6 +37,7 @@ export const Picture = styled('img')(({ theme }) => ({
     borderRadius: 24,
     maskImage: 'none',
   },
+  [theme.breakpoints.down('sm')]: { height: 148, borderRadius: 20 },
 }));
 
 export const Words = styled('div')(({ theme }) => ({
@@ -46,6 +47,7 @@ export const Words = styled('div')(({ theme }) => ({
   paddingBlock: 20,
   overflowWrap: 'anywhere',
   [theme.breakpoints.down('md')]: { width: 'auto', padding: '20px 0 0' },
+  [theme.breakpoints.down('sm')]: { paddingTop: 14 },
 }));
 
 export const Name = styled('h1')(({ theme }) => ({
@@ -60,7 +62,9 @@ export const Name = styled('h1')(({ theme }) => ({
   '&[data-size="longest"]': { fontSize: 'clamp(24px, 2.2vw, 32px)', lineHeight: 1.15 },
   [SHORT_SCREEN]: { '&&': { fontSize: 28 } },
   [theme.breakpoints.down('md')]: { '&&': { fontSize: 32, lineHeight: 1.1 } },
-  [theme.breakpoints.down('sm')]: { '&&[data-size="longest"]': { fontSize: 24 } },
+  [theme.breakpoints.down('sm')]: {
+    '&&': { fontSize: 24, lineHeight: 1.2, letterSpacing: '-0.02em' },
+  },
 }));
 
 /** The start of what it is about. All of it is under Details, also on a phone, which has none here. */
@@ -90,7 +94,18 @@ export const Actions = styled('div')(({ theme }) => ({
   [SHORT_SCREEN]: { marginTop: 16 },
   [theme.breakpoints.down('md')]: { marginTop: 18 },
   [theme.breakpoints.down('sm')]: {
-    '& > button, & > a': { flex: '1 1 0', height: PHONE_BUTTON, paddingInline: 12 },
+    gap: 10,
+    marginTop: 12,
+    '& > button, & > a': {
+      position: 'relative',
+      flex: '1 1 0',
+      height: PHONE_BUTTON,
+      minHeight: PHONE_BUTTON,
+      paddingInline: 12,
+      fontSize: 14,
+      // Drawn 40px tall, 44px to press.
+      '&::after': { content: '""', position: 'absolute', inset: '-2px 0' },
+    },
   },
 }));
 

@@ -131,12 +131,12 @@ function OneCourse(props: OneCourseProps): JSX.Element {
   const enrolling = { enrol: abilities.enrol, enrolNow: mark === 'enrol' };
   return (
     <S.CoursePage>
-      <div>
+      <S.Top>
         <Trail current={course.title} />
         <CourseNotices {...shared} counts={counts} refused={refused}>
           <MarkNotice mark={mark} />
         </CourseNotices>
-      </div>
+      </S.Top>
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}

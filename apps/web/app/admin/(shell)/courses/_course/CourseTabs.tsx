@@ -16,7 +16,7 @@ const TABS: readonly (readonly [CourseTab, string])[] = [
 export interface CourseTabsProps extends Readonly<Record<CourseTab, ReactNode>> {
   /** The one that is open when the page opens. */
   first: CourseTab;
-  /** How many people have the course. Left out when that is not known. */
+  /** How many people have the course, said when it is known and there are any. */
   learners?: number;
 }
 
@@ -32,7 +32,7 @@ export function CourseTabs({ first, learners, ...parts }: CourseTabsProps): JSX.
     label,
     id: `${id}-${value}`,
     controls: `${id}-${value}-panel`,
-    count: value === 'people' ? learners : undefined,
+    count: value === 'people' && learners ? learners : undefined,
   }));
   return (
     <div>

@@ -33,7 +33,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
       <S.Stack>
         <S.PanelCard role="group" aria-label={DETAILS_COPY.label}>
           <S.Head>
-            <S.Title>{DETAILS_COPY.label}</S.Title>
+            <S.CardTitle>{DETAILS_COPY.label}</S.CardTitle>
           </S.Head>
           <S.About>{course.description?.trim() || DETAILS_COPY.none}</S.About>
           <Rows>

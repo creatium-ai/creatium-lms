@@ -32,7 +32,7 @@ export const Row = styled('div')(({ theme }) => {
       '& > span': { color: 'inherit' },
       '&:hover': { color: maker.scale.teal['700'] },
       '&:focus-visible': { outlineOffset: -4 },
-      [breakpoints.down('sm')]: { fontSize: 15 },
+      [breakpoints.down('sm')]: { height: 40, fontSize: 14 },
     },
     '&& [role="tab"][aria-selected="true"]': {
       paddingInline: 2,
@@ -49,4 +49,9 @@ export const Panel = styled('div')(({ theme }) => ({
   '&[hidden]': { display: 'none' },
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 4 },
   [theme.breakpoints.down('md')]: { paddingTop: 22 },
+  [theme.breakpoints.down('sm')]: {
+    paddingTop: 16,
+    '& .MuiCard-root': { padding: '16px 18px', borderRadius: 20 },
+    '& .MuiCard-root h2': { fontSize: 16, lineHeight: 1.3 },
+  },
 }));

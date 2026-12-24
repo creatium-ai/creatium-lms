@@ -126,11 +126,17 @@ describe('the parts of the page', () => {
     cleanup();
     show({ counts: null });
     expect(tab(/^People/).textContent).toBe('People');
+    cleanup();
+    show({ counts: { learners: 0, completed: 0 } });
+    expect(tab(/^People/).textContent).toBe('People');
   });
 
   it.each([
     ['to enroll people', { mark: 'enrol' }],
-    ['at a later page of the learners', { learners: { kind: 'learners', rows, after: 'c', next: null } }],
+    [
+      'at a later page of the learners',
+      { learners: { kind: 'learners', rows, after: 'c', next: null } },
+    ],
   ] as const)('open at the people when the page was opened %s', (_why, changes) => {
     show(changes);
     // The dialog hides the page behind it from a screen reader.
@@ -159,6 +165,18 @@ describe('the parts of the page', () => {
       'Answer a price objection',
       'Close with a next step',
     ]);
+    expect(outcomes.queryByRole('button')).toBeNull();
+  });
+
+  it('opens the outcomes a phone leaves out, and closes them again', () => {
+    show({ objectives: ['One', 'Two', 'Three', 'Four'] });
+    const left = () => document.querySelectorAll('li[data-more]').length;
+    const press = (name: string) => fireEvent.click(screen.getByText(name));
+    expect(left()).toBe(1);
+    press('Show all');
+    expect(left()).toBe(0);
+    press('Show fewer');
+    expect(left()).toBe(1);
   });
 });
 

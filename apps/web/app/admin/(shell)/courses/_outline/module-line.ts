@@ -31,8 +31,8 @@ export function moduleLine({ title, items }: CurriculumModule): string | null {
     return title !== null && sameText(title, first.name) ? null : first.name;
   }
   const words = items.map(({ kind }) => WORDS[kind]);
-  const kinds = [...new Set(words)].map((word) =>
-    word?.[words.filter((one) => one === word).length === 1 ? 0 : 1],
+  const kinds = [...new Set(words)].map(
+    (word) => word?.[words.filter((one) => one === word).length === 1 ? 0 : 1],
   );
   const known = kinds.filter((kind) => kind !== undefined);
   return known.length === kinds.length ? capital(LIST.format(known)) : null;

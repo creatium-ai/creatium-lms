@@ -1,10 +1,14 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type Theme } from '@mui/material/styles';
 import * as S from './outline-styles';
 
 const CIRCLE = 44;
-const PHONE_CIRCLE = 36;
+const PHONE_CIRCLE = 26;
+
+/** The pale gold of a number and of a check: the design's light gold, softened with paper. */
+export const paleGold = ({ maker }: Theme): string =>
+  `color-mix(in srgb, ${maker.additive.designColour.goldSheen.top} 75%, ${maker.scale.paper.white})`;
 
 export const Modules = styled(S.Modules)({ gap: 0 });
 
@@ -27,9 +31,11 @@ export const Toggle = styled(S.ModuleToggle)(({ theme }) => ({
   [theme.breakpoints.down('sm')]: {
     gridTemplateColumns: `${PHONE_CIRCLE}px minmax(0, 1fr) auto auto`,
     gap: 12,
-    minHeight: 60,
-    padding: '10px 0',
-    fontSize: 16,
+    minHeight: 52,
+    padding: '8px 0',
+    fontSize: 15,
+    '& > span:nth-of-type(3)': { fontSize: 12.5 },
+    '& > svg': { width: 18, height: 18 },
   },
 }));
 
@@ -41,11 +47,11 @@ export const Number = styled('span')(({ theme }) => ({
   width: CIRCLE,
   height: CIRCLE,
   borderRadius: '50%',
-  background: theme.maker.scale.gold['100'],
+  background: paleGold(theme),
   color: theme.maker.scale.gold['800'],
   fontSize: 15.5,
   fontWeight: 600,
-  [theme.breakpoints.down('sm')]: { width: PHONE_CIRCLE, height: PHONE_CIRCLE },
+  [theme.breakpoints.down('sm')]: { width: PHONE_CIRCLE, height: PHONE_CIRCLE, fontSize: 12 },
 }));
 
 /** What is in it. A phone has the name only. */
@@ -72,6 +78,7 @@ export const Items = styled(S.Items)(({ theme }) => ({
   '&& [data-type]': { display: 'inline' },
   [theme.breakpoints.down('sm')]: {
     '&& > li': { gridTemplateColumns: `${PHONE_CIRCLE}px minmax(0, 1fr)`, gap: 12 },
+    '&& > li > div > :first-child': { fontSize: 14 },
   },
 }));
 

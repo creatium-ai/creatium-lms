@@ -56,7 +56,10 @@ describe('the numbers of drafts', () => {
     expect(await loadCountsOf(course)).toEqual({ learners: 2, completed: 1 });
     expect(asked()).toEqual([{ search: 'a'.repeat(100), published: 'false', limit: '100' }]);
     expect(await loadCountsOf({ ...course, id: 'gone' })).toBeNull();
-    expect(await loadCountsOf({ ...course, published: true })).toEqual({ learners: 2, completed: 1 });
+    expect(await loadCountsOf({ ...course, published: true })).toEqual({
+      learners: 2,
+      completed: 1,
+    });
     expect(asked().at(-1)).toMatchObject({ published: 'true' });
   });
 });
