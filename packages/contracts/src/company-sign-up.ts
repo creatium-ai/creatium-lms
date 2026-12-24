@@ -29,5 +29,14 @@ export const ConfirmCompanySignUpBody = InvitePasswordBody.extend({
 });
 export type ConfirmCompanySignUpBody = z.infer<typeof ConfirmCompanySignUpBody>;
 
-export const ConfirmCompanySignUpResponse = z.object({ ok: z.literal(true) });
+/** Wire format only. Keycloak verifies and consumes the pass. Keep it within 255 characters. */
+export const CompanySignInPass = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{1,176}\.\d{10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/);
+
+/** A missing or unusable pass can still fall back to ordinary sign-in. */
+export const ConfirmCompanySignUpResponse = z.object({
+  ok: z.literal(true),
+  signInPass: z.string().optional(),
+});
 export type ConfirmCompanySignUpResponse = z.infer<typeof ConfirmCompanySignUpResponse>;

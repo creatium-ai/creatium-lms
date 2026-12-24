@@ -147,6 +147,8 @@
           "type": "string"
         },
         "REQUIRE_ADMIN_MFA": { "type": "string", "enum": ["", "true", "false"] },
+        "COMPANY_ADDRESSES": { "enum": ["true", "false"] },
+        "COMPANY_SIGN_UP": { "enum": ["true", "false"] },
         "SCORM_MAX_DATA_MB": { "type": "string", "pattern": "^([1-9][0-9]?|100)?$" },
         "SMTP_HOST": {
           "description": "Mail server for invite emails: a host name or IP address, without a scheme, port or path.",

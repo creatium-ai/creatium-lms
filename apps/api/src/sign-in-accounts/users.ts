@@ -1,6 +1,7 @@
 import { type InvitedPerson } from '../invites/accounts.js';
 import { type AdminCall } from './admin-api.js';
 import { AccountsFault, type Step } from './fault.js';
+import { type AccountSettings } from './settings.js';
 
 /** An account on the sign-in server, as far as this module needs to know it. */
 export interface Account {
@@ -79,17 +80,36 @@ export async function createAccount(
   call: AdminCall,
   email: string,
   name?: InvitedPerson['name'],
-): Promise<'created' | 'exists'> {
+): Promise<{ outcome: 'created' | 'exists'; location?: string }> {
   const profile = name ?? { requiredActions: ['UPDATE_PROFILE'] };
   const body = { username: email, email, emailVerified: true, enabled: true, ...profile };
-  const { status } = await call({ method: 'POST', path: '/users', body });
+  const { status, location } = await call({ method: 'POST', path: '/users', body });
   if (status === 201) {
-    return 'created';
+    return { outcome: 'created', location };
   }
   if (status === 409) {
-    return 'exists';
+    return { outcome: 'exists' };
   }
   throw new AccountsFault('status', { step: 'create', status });
+}
+
+/** Only Keycloak's creation receipt can tie a later lookup to the account we just made. */
+export function createdUserId(
+  location: string | undefined,
+  { baseUrl, realm }: AccountSettings,
+): string | undefined {
+  if (!location) {
+    return undefined;
+  }
+  try {
+    const path = new URL(location, baseUrl).pathname;
+    const match = /\/admin\/realms\/([^/]+)\/users\/([^/]+)$/.exec(path);
+    return match && decodeURIComponent(match[1]) === realm
+      ? decodeURIComponent(match[2])
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

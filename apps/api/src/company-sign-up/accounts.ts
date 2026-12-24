@@ -4,6 +4,7 @@ import {
   secondStepFor,
   type FirstPassword,
   type InvitedPerson,
+  type IssueSignInPass,
   type PasswordChosen,
   type SignInAccounts,
 } from '../invites/accounts.js';
@@ -30,11 +31,9 @@ async function firstPasswordFor(
   if (state === 'ready') {
     return { ok: false, refused: 'ready' };
   }
-  if (state === 'none') {
-    await accounts.ensureFor(person);
-  }
+  const created = state === 'none' ? await accounts.ensureFor(person) : undefined;
   try {
-    return await firstPassword.choose(person, password);
+    return await (created ?? firstPassword).choose(person, password);
   } catch {
     // The sign-in server may have set the password and lost the reply. Read back before
     // rolling back the local identity, without ever sending a second password.
@@ -50,7 +49,7 @@ export async function provisionAdmin(
   accounts: AdminAccounts,
   admin: Omit<InvitedPerson, 'secondStep' | 'name'>,
   password: string,
-): Promise<void> {
+): Promise<IssueSignInPass | undefined> {
   const person = {
     ...admin,
     secondStep: secondStepFor([FIRST_ADMIN_ROLE]),
@@ -66,4 +65,5 @@ export async function provisionAdmin(
     }
     throw chosen.refused === 'ready' ? invalidCode() : signInServerDown();
   }
+  return chosen.issueSignInPass;
 }

@@ -8,7 +8,7 @@ import { isSameOrigin } from '../../learner-api/learner-route';
 
 const FORBIDDEN = 403;
 
-/** The page the form names. The menus send none, and end on the home page. */
+/** The page the form names. The admin menu sends none, and ends on the bare address. */
 async function returnToOf(request: NextRequest): Promise<string> {
   const form = await request.formData().catch(() => null);
   const value = form?.get('returnTo');
@@ -22,7 +22,7 @@ async function whereNext(refreshToken: string | undefined, returnTo: string): Pr
   }
   // The session may still be open, also when this browser's own cookie has already run out.
   // Without this, the next person on a shared computer could sign in without a password.
-  return signOutUrl(settings);
+  return signOutUrl(settings, returnTo);
 }
 
 /** Signs out here and in Keycloak. A POST from our own pages only, so no link can trigger it. */

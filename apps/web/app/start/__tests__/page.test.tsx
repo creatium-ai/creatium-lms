@@ -167,7 +167,31 @@ describe('a company starting on its own', () => {
     expect(bodies()).toEqual([{ name: 'River Mill East', email: EMAIL, slug: 'north-shore' }]);
   });
 
-  it('resends without the password and posts only the email and destination to sign-in', async () => {
+  it('posts the pass from confirmation with the email and admin destination', async () => {
+    const signIn = watchSignIn();
+    try {
+      await verify();
+      const signInPass = ['YWRh', '1900000000', 'A'.repeat(22), 'B'.repeat(42) + 'A'].join('.');
+      send.mockResolvedValueOnce(Response.json({ ok: true, signInPass }));
+      await click('Create company');
+      await waitFor(() =>
+        expect(signIn.asked).toEqual([
+          {
+            action: '/auth/sign-in',
+            method: 'post',
+            fields: { returnTo: '/admin', email: EMAIL, signInPass },
+          },
+        ]),
+      );
+      expect(window.localStorage.length).toBe(0);
+      expect(window.sessionStorage.length).toBe(0);
+      expect(document.cookie).not.toContain(signInPass);
+    } finally {
+      signIn.stop();
+    }
+  });
+
+  it('resends without the password and posts only the email and destination without a pass', async () => {
     const signIn = watchSignIn();
     try {
       await verify();

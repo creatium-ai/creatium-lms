@@ -43,6 +43,12 @@ describe('fetchHttp', () => {
     expect(await http(ASKED)).toEqual({ status: 200, body: [{ id: 'u1' }] });
   });
 
+  it('keeps the Location identifying an account created by this request', async () => {
+    const location = ASKED.url + '/new-user';
+    const http = fetchHttp({ fetch: async () => answer(201, '', { location }) });
+    expect(await http({ ...ASKED, method: 'POST' })).toMatchObject({ status: 201, location });
+  });
+
   it.each([
     ['an empty body', answer(201)],
     ['no body at all', answer(204)],
