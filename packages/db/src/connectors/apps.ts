@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
+import { openOrganisation } from '../company-access.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { connectorApps, connectorConnections } from '../schema.js';
@@ -55,7 +56,7 @@ export async function findApp(
       sealedWith: connectorApps.sealedWith,
     })
     .from(connectorApps)
-    .where(appOf(organisationId, provider));
+    .where(and(appOf(organisationId, provider), openOrganisation(connectorApps.organisationId)));
   return app;
 }
 
@@ -164,5 +165,11 @@ export async function resealApp(
   await db
     .update(connectorApps)
     .set({ sealedKey: next.sealedKey, sealedWith: next.sealedWith })
-    .where(and(appOf(organisationId, old.provider), eq(connectorApps.sealedKey, old.sealedKey)));
+    .where(
+      and(
+        appOf(organisationId, old.provider),
+        eq(connectorApps.sealedKey, old.sealedKey),
+        openOrganisation(connectorApps.organisationId),
+      ),
+    );
 }

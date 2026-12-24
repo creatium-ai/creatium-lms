@@ -1,8 +1,11 @@
 import {
   claimVideoGarbage,
+  closedVideoOwner,
+  CompanyClosedError,
   forgetExpiredGrants,
   forgetVideos,
   knownStorageUploads,
+  requireOpenCompany,
   type Database,
   type VideoGarbage,
 } from '@open-lms/db';
@@ -15,11 +18,14 @@ const EVERY_MS = 15 * 60 * 1000;
 const STRAY_AFTER_MS = 24 * 60 * 60 * 1000;
 const PREFIX = 'videos/';
 
-async function removeFile(store: MediaStore, garbage: VideoGarbage): Promise<void> {
+async function removeFile(db: Database, store: MediaStore, garbage: VideoGarbage): Promise<void> {
+  // A company can close while storage is working on an earlier file in the same batch.
   if (garbage.storageUploadId) {
+    await requireOpenCompany(db, garbage.organisationId);
     await store.abort(garbage.storageKey, garbage.storageUploadId);
   }
   // The key ends in a whole id, so no other file's key starts with it.
+  await requireOpenCompany(db, garbage.organisationId);
   await store.deletePrefix(garbage.storageKey);
 }
 
@@ -28,9 +34,12 @@ async function removeGarbage(db: Database, store: MediaStore, log: Log): Promise
   const removed: string[] = [];
   for (const garbage of await claimVideoGarbage(db)) {
     try {
-      await removeFile(store, garbage);
+      await removeFile(db, store, garbage);
       removed.push(garbage.id);
     } catch (err) {
+      if (err instanceof CompanyClosedError) {
+        continue;
+      }
       const fields = { videoId: garbage.id, error: reasonOf(err) };
       log({ level: 'error', msg: 'video file not removed', ...fields });
     }
@@ -48,11 +57,15 @@ async function dropStrays(db: Database, store: MediaStore, now: number): Promise
     db,
     old.map((upload) => upload.uploadId),
   );
-  const strays = old.filter((upload) => !known.has(upload.uploadId));
-  for (const stray of strays) {
+  let removed = 0;
+  for (const stray of old) {
+    if (known.has(stray.uploadId) || (await closedVideoOwner(db, stray.key))) {
+      continue;
+    }
     await store.abort(stray.key, stray.uploadId);
+    removed += 1;
   }
-  return strays.length;
+  return removed;
 }
 
 /** Removes files and uploads nobody wants any more, from storage first and then our records. */

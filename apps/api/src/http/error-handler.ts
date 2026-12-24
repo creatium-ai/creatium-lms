@@ -1,17 +1,20 @@
 import { type ErrorRequestHandler, type RequestHandler } from 'express';
-import { type ErrorBody } from '@open-lms/contracts';
-import { faultOf } from '@open-lms/db';
+import { companyLimitMessage, type ErrorBody } from '@open-lms/contracts';
+import { CompanyClosedError, CompanyLimitError, faultOf } from '@open-lms/db';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
 import { requestIdOf, type Log } from './request-context.js';
 
-export const notFound: RequestHandler = (_req, _res, next) => {
-  next(new ApiError('not_found', 'There is nothing at this address'));
-};
+export const addressNotFound = () => new ApiError('not_found', 'There is nothing at this address');
+
+export const notFound: RequestHandler = (_req, _res, next) => next(addressNotFound());
 
 // The router marks a path it could not decode this way. Body errors are mapped where the body
 // is read, so nothing a handler throws is mistaken for a fault in the request.
+export const unreadablePath = (err: unknown): boolean =>
+  err instanceof URIError && (err as { status?: unknown }).status === 400;
+
 function fromRouter(err: unknown): ApiError | undefined {
-  if (err instanceof URIError && (err as { status?: unknown }).status === 400) {
+  if (unreadablePath(err)) {
     return new ApiError('validation_failed', 'The address could not be read');
   }
   return undefined;
@@ -24,6 +27,13 @@ const GAVE_WAY = new Set(['55P03', '40P01', '40001']);
 export const gaveWay = (err: unknown): boolean => GAVE_WAY.has(faultOf(err).code ?? '');
 
 function fromDatabase(err: unknown): ApiError | undefined {
+  if (err instanceof CompanyClosedError) {
+    return new ApiError('company_closed', err.message);
+  }
+  if (err instanceof CompanyLimitError) {
+    const { kind, limit, refused } = err;
+    return new ApiError(`company_${kind}_limit`, companyLimitMessage(kind, limit, refused));
+  }
   if (!gaveWay(err)) {
     return undefined;
   }
@@ -42,6 +52,9 @@ export function toApiError(err: unknown): ApiError {
     new ApiError('internal', 'Something went wrong', undefined, { cause: err })
   );
 }
+
+const limitDetails = (err: unknown) =>
+  err instanceof CompanyLimitError ? { limit: err.limit, refused: err.refused } : {};
 
 /** Answers every failure in one shape. Only what an `ApiError` says reaches the caller. */
 export function errorHandler(log: Log): ErrorRequestHandler {
@@ -69,7 +82,13 @@ export function errorHandler(log: Log): ErrorRequestHandler {
       res.set('WWW-Authenticate', res.locals.mcpChallenge ?? 'Bearer');
     }
     const body: ErrorBody = {
-      error: { code: known.code, message: known.message, details: known.details, requestId },
+      error: {
+        code: known.code,
+        message: known.message,
+        details: known.details,
+        requestId,
+        ...limitDetails(err),
+      },
     };
     res.status(known.status).json(body);
   };

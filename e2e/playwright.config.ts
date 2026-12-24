@@ -45,6 +45,8 @@ export default defineConfig({
           cwd: REPO_ROOT,
           env: {
             API_BASE_URL: MOCK_API_URL,
+            COMPANY_ADDRESSES: 'true',
+            COMPANY_SIGN_UP: 'true',
             OIDC_ISSUER: `${MOCK_API_URL}/realms/lms`,
             LMS_WEB_URL: LOCAL_WEB_URL,
           },

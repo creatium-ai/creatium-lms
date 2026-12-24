@@ -6,6 +6,8 @@ export type LearnerStateKind =
   | 'not_registered'
   | 'email_not_verified'
   | 'deactivated'
+  | 'company_closed'
+  | 'company_people_limit'
   | 'auth_unavailable'
   | 'unreachable'
   | 'error'
@@ -16,6 +18,7 @@ export interface LearnerState {
   kind: LearnerStateKind;
   /** For `error` and `not_configured`: the reference to search the server log for. */
   requestId: string | null;
+  limit?: number;
 }
 
 export type LearnerDecision = { kind: 'learner'; me: Me } | { kind: 'state'; state: LearnerState };
@@ -27,6 +30,8 @@ const state = (kind: LearnerStateKind, requestId: string | null = null): Learner
 
 function refusal(result: Exclude<MeResult, { kind: 'ok' }>): LearnerState {
   switch (result.kind) {
+    case 'company_people_limit':
+      return { ...result, requestId: null };
     case 'unavailable':
       return state(result.reason === 'auth' ? 'auth_unavailable' : 'unreachable');
     case 'error':
@@ -52,12 +57,16 @@ const ACCOUNT_STATES: Partial<Record<FailureCode, LearnerStateKind>> = {
   not_registered: 'not_registered',
   email_not_verified: 'email_not_verified',
   deactivated: 'deactivated',
+  company_closed: 'company_closed',
   auth_unavailable: 'auth_unavailable',
   unreachable: 'unreachable',
 };
 
 /** The state for an API call that failed for a reason about the person or the connection. */
 export function stateOfFailure(failure: ApiFailure): LearnerState {
+  if (failure.code === 'company_people_limit' && failure.limit) {
+    return { ...state('company_people_limit'), limit: failure.limit };
+  }
   const kind = Object.hasOwn(ACCOUNT_STATES, failure.code)
     ? ACCOUNT_STATES[failure.code]
     : undefined;

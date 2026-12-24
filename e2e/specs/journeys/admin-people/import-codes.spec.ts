@@ -10,7 +10,7 @@ import { PeopleImportPage } from '../../../pages/people-import-page';
 const FILE = [
   'name,email,role',
   'Noor Halim,noor.halim@example.org,Admin',
-  'Tomas Reyes,tomas.reyes@example.org,Auditor',
+  'Tomas Reyes,tomas.reyes@example.org,Admin',
   'Eva Lind,eva.lind@example.org,Admin',
   'Sam Osei,sam.osei@example.org,Learner',
 ].join('\r\n');

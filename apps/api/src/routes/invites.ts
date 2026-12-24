@@ -52,6 +52,7 @@ function registerSending(api: Api, db: () => Database, setup: InviteSetup): void
     access: MANAGE_PEOPLE,
     body: InvitesBody,
     response: InvitesResponse,
+    errors: ['company_people_limit'],
     handler: (called) => inviteMany(deps(called), asker(called), called.body),
   });
 

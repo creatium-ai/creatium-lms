@@ -92,3 +92,68 @@ it('keeps the record of a file storage would not remove, and tries again', async
   await sweepVideos(t.db, store, () => undefined);
   expect(await rowOf(replaced.id)).toBeUndefined();
 });
+
+it('leaves a closed company’s files and unfinished uploads in place', async () => {
+  const store = memoryMediaStore();
+  const closed = await seedOrganisation(t.db);
+  const open = await seedOrganisation(t.db);
+  const kept = await seedVideo(t.db, closed, null, READY);
+  const removed = await seedVideo(t.db, open, null, READY);
+  const upload = await store.start('videos/' + closed + '/unfinished');
+  await store.start('videos/' + open + '/unfinished');
+  await t.db
+    .update(schema.organisations)
+    .set({ closedAt: new Date() })
+    .where(eq(schema.organisations.id, closed));
+  await sweepVideos(t.db, store, () => undefined, Date.now() + DAY + 1000);
+  expect(await rowOf(kept.id)).toMatchObject({ state: 'ready' });
+  expect(await rowOf(removed.id)).toBeUndefined();
+  expect([...store.uploads.keys()]).toEqual([upload]);
+});
+
+it('rechecks each claimed file when a company closes during a sweep', async () => {
+  const store = memoryMediaStore();
+  const files = [
+    await seedVideo(t.db, await seedOrganisation(t.db), null, READY),
+    await seedVideo(t.db, await seedOrganisation(t.db), null, READY),
+  ];
+  for (const file of files) {
+    await store.put(file.storageKey, Readable.from([Buffer.from('v')]), bytes);
+  }
+  // UPDATE RETURNING can deliver either file first. Close the other company as it is removed.
+  const { deletePrefix } = store;
+  let kept = files[0];
+  store.deletePrefix = async (key) => {
+    store.deletePrefix = deletePrefix;
+    kept = files[0].storageKey === key ? files[1] : files[0];
+    await t.db
+      .update(schema.organisations)
+      .set({ closedAt: new Date() })
+      .where(eq(schema.organisations.id, kept.organisationId));
+    await deletePrefix(key);
+  };
+  await sweepVideos(t.db, store, () => undefined);
+  expect(store.keys()).toEqual([kept.storageKey]);
+  expect(await rowOf(kept.id)).toMatchObject({ state: 'deleting' });
+});
+
+it('rechecks the owner of each stray upload before aborting it', async () => {
+  const store = memoryMediaStore();
+  const open = await seedOrganisation(t.db);
+  const closing = await seedOrganisation(t.db);
+  const first = await store.start(`videos/${open}/first`);
+  const kept = await store.start(`videos/${closing}/second`);
+  await store.start(`videos/${open}/third`);
+  const { abort } = store;
+  store.abort = async (key, id) => {
+    if (id === first) {
+      await t.db
+        .update(schema.organisations)
+        .set({ closedAt: new Date() })
+        .where(eq(schema.organisations.id, closing));
+    }
+    await abort(key, id);
+  };
+  await sweepVideos(t.db, store, () => undefined, Date.now() + DAY + 1000);
+  expect([...store.uploads.keys()]).toEqual([kept]);
+});

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_ORGANISATION_ID, schema, type Database } from '@open-lms/db';
 import { openTestDb, type OpenTestDb } from '@open-lms/db/testing';
 import { ensureFirstAdmin } from '../first-admin.js';
@@ -18,7 +18,28 @@ describe('ensureFirstAdmin', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await t.close();
+  });
+
+  it('reports a full or closed company without stopping other companies from starting', async () => {
+    vi.stubEnv('COMPANY_MAX_PEOPLE', '1');
+    const [closed, full] = await t.db
+      .insert(schema.organisations)
+      .values([{ name: 'Pine', closedAt: new Date() }, { name: 'Birch' }])
+      .returning();
+    await t.db.insert(schema.users).values([
+      { organisationId: closed.id, email: 'closed@example.test' },
+      { organisationId: full.id, email: 'member@example.test' },
+    ]);
+    await ensureFirstAdmin(t.db, { BOOTSTRAP_ADMIN_EMAIL: 'closed@example.test' }, log);
+    await ensureFirstAdmin(t.db, { BOOTSTRAP_ADMIN_EMAIL: 'new@example.test' }, log);
+    expect(logged).toMatchObject([
+      { level: 'error', msg: expect.stringContaining('closed') },
+      { level: 'error', msg: expect.stringContaining('limit') },
+    ]);
+    expect(await people()).toHaveLength(2);
+    expect(await t.db.select().from(schema.roleAssignments)).toEqual([]);
   });
 
   it.each([{}, { BOOTSTRAP_ADMIN_EMAIL: '' }, { BOOTSTRAP_ADMIN_EMAIL: '   ' }])(

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ImportCheckResponse, ImportRow } from '@open-lms/contracts';
+import { companyLimitMessage, type ImportCheckResponse, type ImportRow } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import * as C from '../_copy/import';
@@ -28,11 +28,21 @@ export function GetLeftOut(props: { check: ImportCheckResponse; label: string })
 export const AboutMarks = ({ check }: { check: ImportCheckResponse }): JSX.Element | null =>
   hasMarks(refusedRows(check)) ? <S.Soft>{C.MARKED}</S.Soft> : null;
 
+export function PeopleLimit({
+  peopleLimit,
+  overLimit,
+}: Pick<ImportCheckResponse, 'peopleLimit' | 'overLimit'>) {
+  return peopleLimit && overLimit ? (
+    <Notice tone="warning">{companyLimitMessage('people', peopleLimit, overLimit)}</Notice>
+  ) : null;
+}
+
 /** What to look at before going on, when there is something. */
 function Warnings({ check }: { check: ImportCheckResponse }): JSX.Element {
   const { encoding, ignoredColumns } = check;
   return (
     <>
+      <PeopleLimit {...check} />
       {encoding === 'windows-1252' ? <Notice tone="warning">{C.GUESSED_LETTERS}</Notice> : null}
       {ignoredColumns.length > 0 ? (
         <Notice tone="neutral">{C.ignoredCopy(ignoredColumns)}</Notice>
@@ -49,7 +59,7 @@ function Lists({ check }: { check: ImportCheckResponse }): JSX.Element {
       {counts.refused > 0 ? (
         <LineList
           title={C.REFUSED_TITLE}
-          about={C.REFUSED_ABOUT}
+          about={check.overLimit ? C.REFUSED_FOR_LIMIT : C.REFUSED_ABOUT}
           action={<GetLeftOut check={check} label={C.GET_REFUSED} />}
           note={<AboutMarks check={check} />}
           rows={of('refused')}

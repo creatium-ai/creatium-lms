@@ -1,3 +1,4 @@
+import { openOrganisation } from '../company-access.js';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { rowsOf } from '../courses/raw.js';
 import * as schema from '../schema.js';
@@ -7,6 +8,7 @@ const { videoPlaybackGrants, videos } = schema;
 
 export interface VideoGarbage {
   id: string;
+  organisationId: string;
   storageKey: string;
   storageUploadId: string | null;
 }
@@ -23,15 +25,16 @@ export function claimVideoGarbage(db: Database, limit = 50): Promise<VideoGarbag
     sql`update videos set state = 'deleting'
         where id in (
           select id from videos
-          where (state in ('uploading', 'completing') and expires_at < now())
+          where exists (select 1 from organisations o where o.id = videos.organisation_id and o.closed_at is null)
+          and ((state in ('uploading', 'completing') and expires_at < now())
              or (state = 'ready' and ready_at < now() - interval '5 minutes'
                and not exists (select 1 from courses where video_id = videos.id))
-             or state = 'deleting'
+             or state = 'deleting')
           order by created_at
           limit ${limit}
           for update skip locked)
-        returning id::text as "id", storage_key as "storageKey",
-          storage_upload_id as "storageUploadId"`,
+        returning id::text as "id", organisation_id::text as "organisationId",
+          storage_key as "storageKey", storage_upload_id as "storageUploadId"`,
   );
 }
 
@@ -40,7 +43,15 @@ export async function forgetVideos(db: Database, ids: readonly string[]): Promis
   if (ids.length === 0) {
     return;
   }
-  await db.delete(videos).where(and(inArray(videos.id, [...ids]), eq(videos.state, 'deleting')));
+  await db
+    .delete(videos)
+    .where(
+      and(
+        inArray(videos.id, [...ids]),
+        eq(videos.state, 'deleting'),
+        openOrganisation(videos.organisationId),
+      ),
+    );
 }
 
 /** Which of these storage upload ids a row still knows. */
@@ -58,10 +69,26 @@ export async function knownStorageUploads(
   return new Set(rows.map((row) => row.id as string));
 }
 
+// Even an upload that never acquired a database row belongs to the company in its key.
+export async function closedVideoOwner(db: Database, key: string): Promise<boolean> {
+  const owner = key.split('/')[1];
+  const { organisations } = schema;
+  const [row] = await db
+    .select({ closedAt: organisations.closedAt })
+    .from(organisations)
+    .where(eq(sql`${organisations.id}::text`, owner));
+  return !!row?.closedAt;
+}
+
 export async function forgetExpiredGrants(db: Database): Promise<number> {
   const gone = await db
     .delete(videoPlaybackGrants)
-    .where(lt(videoPlaybackGrants.expiresAt, sql`now()`))
+    .where(
+      and(
+        lt(videoPlaybackGrants.expiresAt, sql`now()`),
+        openOrganisation(videoPlaybackGrants.organisationId),
+      ),
+    )
     .returning({ hash: videoPlaybackGrants.tokenHash });
   return gone.length;
 }

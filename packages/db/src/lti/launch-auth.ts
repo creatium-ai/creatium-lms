@@ -25,7 +25,9 @@ export async function findPendingLtiLaunch(
         from lti_launches l
         join lti_tools t on t.id = l.tool_id and t.removed_at is null
         join lti_subjects s on s.tool_id = l.tool_id and s.user_id = l.user_id
-        where l.id = ${launchId} and l.started_at is not null
+        where l.id = ${launchId}
+          and exists (select 1 from organisations o where o.id = l.organisation_id and o.closed_at is null)
+          and l.started_at is not null
           and l.authenticated_at is null and l.expires_at > now()`,
   );
   return row;
@@ -65,7 +67,9 @@ export async function spendLtiAuth(
     db,
     sql`update lti_launches l set authenticated_at = now()
         from lti_tools t, lti_subjects s, users u, courses c, enrolments e, lti_line_items li
-        where l.id = ${launchId} and l.bind_hash = ${bindHash}
+        where l.id = ${launchId}
+          and exists (select 1 from organisations o where o.id = l.organisation_id and o.closed_at is null)
+          and l.bind_hash = ${bindHash}
           and l.started_at is not null and l.authenticated_at is null and l.expires_at > now()
           and t.id = l.tool_id and t.removed_at is null and ${redirectUri} = any(t.redirect_uris)
           and s.tool_id = l.tool_id and s.user_id = l.user_id

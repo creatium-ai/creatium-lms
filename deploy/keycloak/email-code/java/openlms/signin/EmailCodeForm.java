@@ -2,17 +2,21 @@ package openlms.signin;
 
 import jakarta.ws.rs.core.MultivaluedMap;
 import jakarta.ws.rs.core.Response;
+import java.time.Instant;
+import org.jboss.logging.Logger;
 import org.keycloak.Config;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
 import org.keycloak.authentication.authenticators.browser.UsernamePasswordForm;
 import org.keycloak.authentication.authenticators.util.AuthenticatorUtils;
+import org.keycloak.cookie.CookieProvider;
 import org.keycloak.events.Details;
 import org.keycloak.events.Errors;
 import org.keycloak.forms.login.LoginFormsProvider;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.RoleModel;
+import org.keycloak.models.SingleUseObjectProvider;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.credential.OTPCredentialModel;
 import org.keycloak.models.credential.PasswordCredentialModel;
@@ -21,22 +25,28 @@ import org.keycloak.protocol.oidc.OIDCLoginProtocol;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
 /**
- * Signs a person in with a code from their email, or with their password when they ask for that.
+ * Accepts a one-time sign-up pass, then offers the usual emailed code or password.
  *
  * <p>The pages never say whether an address has an account: they look the same, and the mail goes
  * out in the background, so the time they take says nothing either.
  */
 final class EmailCodeForm extends UsernamePasswordForm {
+  private static final Logger LOG = Logger.getLogger(EmailCodeForm.class);
   private static final String BY_PASSWORD = "lms.email-code.by-password";
   private static final String ADMIN_ROLE = "lms-admin";
   private static final int LONGEST_ADDRESS = 254;
+  private final boolean byEmail;
 
-  EmailCodeForm(KeycloakSession session) {
+  EmailCodeForm(KeycloakSession session, boolean byEmail) {
     super(session);
+    this.byEmail = byEmail;
   }
 
   @Override
   public void authenticate(AuthenticationFlowContext context) {
+    if (signedInAfterSignUp(context)) {
+      return;
+    }
     if (!byCode(context)) {
       super.authenticate(context);
       return;
@@ -52,6 +62,67 @@ final class EmailCodeForm extends UsernamePasswordForm {
       send(context, hint.trim());
     } else {
       context.challenge(emailPage(context, null));
+    }
+  }
+
+  private static boolean adminRealm(RealmModel realm) {
+    return "master".equals(realm.getName()) || Config.getAdminRealm().equals(realm.getName());
+  }
+
+  /** Before even looking at the email hint: a good pass must never send a second email. */
+  private static boolean signedInAfterSignUp(AuthenticationFlowContext context) {
+    AuthenticationSessionModel attempt = context.getAuthenticationSession();
+    String text = attempt.getClientNote(SignInPass.NOTE);
+    if (text != null) {
+      attempt.removeClientNote(SignInPass.NOTE);
+    }
+    String secret = System.getenv("SIGN_IN_ACCOUNTS_CLIENT_SECRET");
+    boolean supported = !adminRealm(context.getRealm())
+        && "lms-web".equals(attempt.getClient().getClientId())
+        && secret != null && !secret.isBlank()
+        && context.getSession().getProvider(CookieProvider.class) instanceof SignInCookieFactory.SignInCookies;
+    if (text == null) {
+      // The web app checks the public sign-in page before sending a pass to this server.
+      if (supported) {
+        context.getSession().getContext().getHttpResponse().setHeader("X-LMS-Sign-In-Pass", "1");
+      }
+      return false;
+    }
+    UserModel person = null;
+    if (supported && context.getUser() == null) {
+      try {
+        person = takePass(context, text, secret);
+      } catch (RuntimeException unavailable) {
+        // A lookup or the single-use store failed. Never log the exception or its inputs.
+      }
+    }
+    if (person == null) {
+      LOG.warn("Company sign-up pass refused. Continuing with normal sign-in.");
+      return false;
+    }
+    context.setUser(person);
+    context.success();
+    return true;
+  }
+
+  private static UserModel takePass(AuthenticationFlowContext context, String text, String secret) {
+    SignInPass pass = SignInPass.verify(text, secret, Instant.now().getEpochSecond());
+    String hint = context.getAuthenticationSession().getClientNote(OIDCLoginProtocol.LOGIN_HINT_PARAM);
+    if (pass == null || !isAddress(hint)) {
+      return null;
+    }
+    KeycloakSession session = context.getSession();
+    SingleUseObjectProvider used = session.getProvider(SingleUseObjectProvider.class);
+    if (!used.putIfAbsent("lms-sign-in-pass:" + pass.nonce(), SignInPass.SECONDS)) {
+      return null;
+    }
+    UserModel person = session.users().getUserById(context.getRealm(), pass.userId());
+    if (!hasLocalPassword(context, person) || !hint.trim().equalsIgnoreCase(person.getEmail())) {
+      return null;
+    }
+    // A broker link is separate from a directory's federationLink, even with a local password.
+    try (var links = session.users().getFederatedIdentitiesStream(context.getRealm(), person)) {
+      return links.findAny().isEmpty() ? person : null;
     }
   }
 
@@ -90,8 +161,8 @@ final class EmailCodeForm extends UsernamePasswordForm {
    * A person who is known already, and only proves it again, uses the password page. So do
    * Keycloak's own administrators: their realm has no second step.
    */
-  private static boolean byCode(AuthenticationFlowContext context) {
-    return !Config.getAdminRealm().equals(context.getRealm().getName())
+  private boolean byCode(AuthenticationFlowContext context) {
+    return byEmail && !adminRealm(context.getRealm())
         && context.getUser() == null
         && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null
         && CodeMail.canSend(context.getRealm());
@@ -191,6 +262,10 @@ final class EmailCodeForm extends UsernamePasswordForm {
    * the mailbox set it up, which "Forgot password?" refuses too.
    */
   private static boolean mayUseCode(AuthenticationFlowContext context, UserModel person) {
+    return hasLocalPassword(context, person) && !isAdminWithoutSecondStep(context.getRealm(), person);
+  }
+
+  private static boolean hasLocalPassword(AuthenticationFlowContext context, UserModel person) {
     if (person == null || !person.isEnabled() || person.getFederationLink() != null) {
       return false;
     }
@@ -198,8 +273,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
         || AuthenticatorUtils.getDisabledByBruteForceEventError(context, person) != null) {
       return false;
     }
-    return person.credentialManager().isConfiguredFor(PasswordCredentialModel.TYPE)
-        && !isAdminWithoutSecondStep(context.getRealm(), person);
+    return person.credentialManager().isConfiguredFor(PasswordCredentialModel.TYPE);
   }
 
   private static boolean isAdminWithoutSecondStep(RealmModel realm, UserModel person) {

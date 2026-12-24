@@ -1,3 +1,4 @@
+import { requireOpenCompany } from '@open-lms/db';
 import { type Log } from '../http/request-context.js';
 import { type InvitedPerson, type SignInAccounts } from './accounts.js';
 import { withDeadline } from '../mail/deadline.js';
@@ -62,6 +63,7 @@ export async function ensureAccounts(
   const queue = [...items];
   const work = async (): Promise<void> => {
     for (let item = queue.shift(); item; item = queue.shift()) {
+      await requireOpenCompany(deps.db, from.organisationId);
       const ms = Math.min(deadline - Date.now(), accountTimeoutMs);
       await ensureAccountWithin(
         { accounts, log: deps.log },

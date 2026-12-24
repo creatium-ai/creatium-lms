@@ -13,6 +13,8 @@ export type AdminStateKind =
   | 'not_registered'
   | 'email_not_verified'
   | 'deactivated'
+  | 'company_closed'
+  | 'company_people_limit'
   | 'no_admin_access'
   | 'admin_needs_code'
   | 'school_admin_needs_code'
@@ -26,6 +28,7 @@ export interface AdminState {
   kind: AdminStateKind;
   /** For `error` and `not_configured`: the reference to search the server log for. */
   requestId: string | null;
+  limit?: number;
 }
 
 export type ShellDecision = { kind: 'shell'; me: Me } | { kind: 'state'; state: AdminState };
@@ -45,6 +48,8 @@ const state = (kind: AdminStateKind, requestId: string | null = null): ShellDeci
 
 function refusal(result: Exclude<MeResult, { kind: 'ok' }>): ShellDecision {
   switch (result.kind) {
+    case 'company_people_limit':
+      return { kind: 'state', state: { ...result, requestId: null } };
     case 'forbidden':
       return state('no_admin_access');
     case 'unavailable':

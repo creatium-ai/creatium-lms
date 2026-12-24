@@ -30,7 +30,7 @@ export async function firstAdminScreen(): Promise<ReactNode> {
 }
 
 /** The page a signed-out person gets in place of any other: the learner's, or the admin's. */
-export async function signInPage(learner: boolean): Promise<ReactNode> {
+export async function signInPage(learner: boolean, brand = entryBrand()): Promise<ReactNode> {
   const first = await firstAdminScreen();
   if (first !== null) {
     return first;
@@ -38,13 +38,7 @@ export async function signInPage(learner: boolean): Promise<ReactNode> {
   // Not awaited: a slow sign-in server must not hold up the page.
   const ways = keptSignInWays();
   return (
-    <SignIn
-      brand={entryBrand()}
-      path={SIGN_IN_PATH}
-      learner={learner}
-      own={signInWords()}
-      ways={ways}
-    />
+    <SignIn brand={brand} path={SIGN_IN_PATH} learner={learner} own={signInWords()} ways={ways} />
   );
 }
 

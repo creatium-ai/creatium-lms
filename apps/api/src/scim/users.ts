@@ -1,6 +1,7 @@
 import { PersonParams } from '@open-lms/contracts';
 import {
   changeScimPerson,
+  CompanyLimitError,
   createScimPerson,
   deleteScimPerson,
   findScimPerson,
@@ -9,6 +10,7 @@ import {
   type ScimPeopleFilter,
   type ScimPerson,
 } from '@open-lms/db';
+import { toApiError } from '../http/error-handler.js';
 import { NO_SUCH_PERSON, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import {
@@ -38,6 +40,10 @@ function userId(params: unknown) {
 }
 
 function refusal(error: unknown): never {
+  if (error instanceof CompanyLimitError) {
+    // A directory treats 409 as an existing identity. This identity cannot be provisioned.
+    throw new ScimError(403, undefined, toApiError(error).message);
+  }
   if (error instanceof ScimPersonRefused) {
     if (error.reason === 'conflict') {
       throw new ScimError(

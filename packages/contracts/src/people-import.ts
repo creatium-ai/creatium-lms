@@ -43,6 +43,7 @@ export const IMPORT_REASONS = [
   'unknown_team',
   /** Several teams have the name. Written with the one above, "Sales > North", it can be told. */
   'ambiguous_team',
+  'people_limit',
 ] as const;
 export const ImportReason = z.enum(IMPORT_REASONS);
 export type ImportReason = z.infer<typeof ImportReason>;
@@ -61,7 +62,14 @@ export const ImportRow = z.object({
 });
 export type ImportRow = z.infer<typeof ImportRow>;
 
+// Included only when otherwise valid new people run out of places in this organisation.
+const capacityRefusals = {
+  peopleLimit: z.int().positive().optional(),
+  overLimit: z.int().positive().optional(),
+};
+
 export const ImportCheckResponse = z.object({
+  ...capacityRefusals,
   counts: z.object({
     new: z.number().int().min(0),
     existing: z.number().int().min(0),
@@ -113,6 +121,7 @@ export type ImportSignInCode = z.infer<typeof ImportSignInCode>;
 
 /** What was true at the moment of the import, which can differ from an earlier check. */
 export const ImportResponse = z.object({
+  ...capacityRefusals,
   added: z.number().int().min(0),
   existing: z.number().int().min(0),
   /** Refused lines that were left out. */

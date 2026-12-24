@@ -155,6 +155,13 @@ Helm sets `API_BASE_URL` to the internal API Service. Omit `ingress.api` to keep
 The example exposes all API paths, including health checks. Ingress forwards path prefixes
 unchanged. To limit access, list specific prefixes such as `paths: [/me, /groups]`.
 
+For [company sign-up](../../docs/deploy.md#let-a-company-sign-itself-up), set both
+`config.COMPANY_ADDRESSES` and `config.COMPANY_SIGN_UP` to `'true'`. Set up mail and put the
+[sign-in account settings](../../docs/deploy.md#accounts-made-by-an-invite) in the API Secret.
+To skip the second password prompt, install the sign-in add-on on your external Keycloak
+and give it the same `SIGN_IN_ACCOUNTS_CLIENT_SECRET` from a Secret in its namespace.
+The chart does not configure Keycloak or give this secret to the web app.
+
 SCORM courses are off by default. To turn them on, set `config.SCORM_CONTENT_ORIGIN` and
 `config.LMS_WEB_URL` (Helm fills in the web address for the web app only), and add the content
 host name to `ingress.api.hosts`. See [SCORM courses](../../docs/deploy.md#scorm-and-cmi5-courses).

@@ -2,8 +2,8 @@ import { escapeHtml } from './escape.js';
 import { type Sentence } from './sentence.js';
 import { MAIL_FONT, MAIL_THEME } from './theme.js';
 
-/** The words of an invite, the same in the HTML and the plain-text part. */
-export interface InviteWords {
+/** The words of a mail, the same in the HTML and the plain-text part. */
+export interface MailWords {
   /** The page's title, and what a logo says where images are off. */
   title: string;
   preheader: string;
@@ -11,13 +11,16 @@ export interface InviteWords {
   message: Sentence;
   /** What to know before the button, a paragraph each. */
   details: Sentence[];
+  /** One sentence to a line. */
+  footer: string[];
+}
+
+export interface InviteWords extends MailWords {
   button: string;
   signIn: string;
   expires: string;
   /** For a button that does nothing: a question, and the words that are the link. */
   fallback: { question: string; link: string };
-  /** One sentence to a line. */
-  footer: string[];
 }
 
 export interface InviteColours {
@@ -63,7 +66,7 @@ table,td{mso-table-lspace:0pt;mso-table-rspace:0pt}
 }
 </style>`;
 
-const logo = (words: InviteWords, logoUrl: string): string =>
+const logo = (words: MailWords, logoUrl: string): string =>
   `<img src="${escapeHtml(logoUrl)}" alt="${escapeHtml(words.title)}" height="32" style="display:block;height:32px;width:auto;border:0;margin:0 0 32px">`;
 
 /** `mark` is what the bold words carry besides being bold. */
@@ -72,23 +75,23 @@ function sentence({ before, strong, after = '' }: Sentence, mark = ''): string {
   return `${escapeHtml(before)}${bold}${escapeHtml(after)}`;
 }
 
-function message(words: InviteWords, colours: InviteColours): string {
+function message(words: MailWords, colours: InviteColours): string {
   const accent = ` class="accent" style="color:${colours.accent}"`;
   return `<p class="ink" style="${BODY_TYPE}margin:0 0 16px">${escapeHtml(words.greeting)}</p>
 <p class="ink" style="${BODY_TYPE}margin:0 0 24px">${sentence(words.message, accent)}</p>`;
 }
 
-const details = ({ details: lines }: InviteWords): string[] =>
+const details = ({ details: lines }: MailWords): string[] =>
   lines.map((line, at) => {
     const below = at === lines.length - 1 ? 24 : 16;
     return `<p class="ink" style="${DETAIL_TYPE}margin:0 0 ${below}px">${sentence(line)}</p>`;
   });
 
 // An anchor in a one-cell table: the fill and the corners survive programs that drop padding.
-function button(words: InviteWords, colours: InviteColours, inviteUrl: string): string {
+function button(label: string, colours: InviteColours, url: string): string {
   const link = `${FONT}display:inline-block;padding:14px 22px;font-size:16px;font-weight:600;line-height:1;color:${colours.onButton};text-decoration:none;border-radius:6px`;
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 32px"><tr>
-<td bgcolor="${colours.button}" style="background:${colours.button};border-radius:6px"><a href="${escapeHtml(inviteUrl)}" class="button" style="${link}">${escapeHtml(words.button)}</a></td>
+<td bgcolor="${colours.button}" style="background:${colours.button};border-radius:6px"><a href="${escapeHtml(url)}" class="button" style="${link}">${escapeHtml(label)}</a></td>
 </tr></table>`;
 }
 
@@ -101,11 +104,11 @@ ${line(escapeHtml(words.expires))}
 ${line(`${escapeHtml(words.fallback.question)} ${link}`)}`;
 }
 
-const footer = (words: InviteWords): string =>
+const footer = (words: MailWords): string =>
   `<div class="hairline" style="border-top:1px solid ${T.hairline};margin:50px 0 30px;font-size:0;line-height:0">&nbsp;</div>
 <p class="muted" style="${FOOTER_TYPE}margin:0">${words.footer.map(escapeHtml).join('<br>')}</p>`;
 
-const head = (words: InviteWords, colours: InviteColours): string => `<head>
+const head = (words: MailWords, colours: InviteColours): string => `<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -115,17 +118,39 @@ ${styles(colours)}
 </head>`;
 
 // The first line a mail program shows next to the subject, and nowhere in the mail itself.
-const preheader = (words: InviteWords): string =>
+const preheader = (words: MailWords): string =>
   `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${escapeHtml(words.preheader)}</div>`;
 
-/** One column, 600px at most, laid out with tables and inline styles so it reads with images off. */
 export function inviteHtml(words: InviteWords, colours: InviteColours, links: InviteLinks): string {
+  return layout(
+    words,
+    colours,
+    [button(words.button, colours, links.inviteUrl), helper(words, colours, links.inviteUrl)],
+    links.logoUrl,
+  );
+}
+
+/** The same layout for a note, with or without a button. */
+export function noticeHtml(
+  words: MailWords,
+  colours: InviteColours,
+  action?: { label: string; url: string },
+): string {
+  return layout(words, colours, action ? [button(action.label, colours, action.url)] : []);
+}
+
+/** One column, 600px at most, laid out with tables and inline styles so it reads with images off. */
+function layout(
+  words: MailWords,
+  colours: InviteColours,
+  actions: string[],
+  logoUrl?: string,
+): string {
   const column = [
-    ...(links.logoUrl ? [logo(words, links.logoUrl)] : []),
+    ...(logoUrl ? [logo(words, logoUrl)] : []),
     message(words, colours),
     ...details(words),
-    button(words, colours, links.inviteUrl),
-    helper(words, colours, links.inviteUrl),
+    ...actions,
     footer(words),
   ].join('\n');
   return `<!doctype html>

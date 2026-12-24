@@ -25,6 +25,7 @@ import {
 } from '../videos/upload.js';
 
 const ACCESS = 'courses.manage';
+const FILE_ERRORS = ['not_found', 'company_storage_limit', 'storage_unavailable'] as const;
 const ONE = '/video-uploads/:uploadId';
 
 export interface VideoOptions {
@@ -54,7 +55,7 @@ function registerForCourse(api: Api, options: VideoOptions): void {
     body: CreateVideoUploadBody,
     response: VideoUpload,
     status: 201,
-    errors: ['not_found', 'conflict', 'payload_too_large', 'storage_unavailable'],
+    errors: [...FILE_ERRORS, 'conflict', 'payload_too_large'],
     handler: (input) =>
       startUpload(
         contextOf(options, input),
@@ -93,7 +94,7 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     params: VideoPartParams,
     response: VideoPartReceived,
     rawBody: 'application/octet-stream',
-    errors: ['not_found', 'unsupported_video', 'storage_unavailable'],
+    errors: [...FILE_ERRORS, 'unsupported_video'],
     handler: (input) => receivePart(contextOf(options, input), input.params, input.raw),
   });
 
@@ -103,7 +104,7 @@ function registerForUpload(api: Api, options: VideoOptions): void {
     access: ACCESS,
     params: VideoUploadParams,
     response: Course,
-    errors: ['not_found', 'conflict', 'video_unreadable', 'storage_unavailable'],
+    errors: [...FILE_ERRORS, 'conflict', 'video_unreadable'],
     handler: (input) => completeUpload(contextOf(options, input), input.params.uploadId),
   });
 

@@ -1,0 +1,151 @@
+import { act, cleanup, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signedInAs } from '../../../test/me';
+import { resetNavigation } from '../../../test/next-navigation';
+import { renderInTheme } from '../../../test/render';
+import { loadMe } from '../../_api/me';
+import CompanyPage, { generateMetadata } from '../page';
+import Missing from '../not-found';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../test/next-navigation')).navigationMock,
+);
+vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../_auth/kept-sign-in-ways', () => ({
+  keptSignInWays: async () => ({
+    kind: 'known',
+    password: true,
+    providers: [{ alias: 'school', label: 'School' }],
+  }),
+}));
+vi.mock('../../(learner)/_guard/account', () => ({ loadAccount: async () => null }));
+vi.mock('../../(learner)/_home/coach', () => ({ loadCoach: async () => null }));
+vi.mock('../../_api/brand', () => ({
+  loadBrand: async () => ({ look: null, logo: null, background: null }),
+}));
+
+const VERSION = '6f10d36a-beda-42c2-918a-bfb72e460104';
+const COMPANY = {
+  name: 'Example School',
+  look: { mainColor: '#7A1F2B', accentColor: '#C2410C' },
+  logo: { version: VERSION },
+};
+const send = vi.fn<typeof fetch>();
+const page = (company = 'north-1') => CompanyPage({ params: Promise.resolve({ company }) });
+
+beforeEach(() => {
+  resetNavigation('/north-1');
+  vi.stubEnv('COMPANY_ADDRESSES', 'true');
+  vi.stubEnv('API_BASE_URL', 'https://api.example.org');
+  vi.stubGlobal('fetch', send);
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
+  send.mockImplementation(async () => Response.json(COMPANY));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  send.mockReset();
+});
+
+describe('a company sign-in address', () => {
+  it('shows the name, versioned logo and colours on the usual learner sign-in form', async () => {
+    await act(async () => {
+      renderInTheme(await page());
+    });
+    expect(screen.getByText(COMPANY.name)).toBeTruthy();
+    const logo = screen.getByRole('img', { name: COMPANY.name });
+    expect(logo.getAttribute('src')).toBe(`/learner-api/companies/north-1/logo?v=${VERSION}`);
+    expect(getComputedStyle(screen.getByRole('heading')).color).toBe('rgb(122, 31, 43)');
+    expect(screen.queryByRole('link', { name: 'Sign up' })).toBeNull();
+    for (const name of ['Continue', 'SSO']) {
+      const { form } = screen.getByRole<HTMLButtonElement>('button', { name });
+      expect(form!.getAttribute('action')).toBe('/auth/sign-in');
+      expect(new FormData(form!).get('returnTo')).toBe('/north-1');
+    }
+    const [url, options] = send.mock.calls[0]!;
+    expect(url).toBe('https://api.example.org/companies/north-1');
+    expect(options!.cache).toBe('no-store');
+    expect(new Headers(options!.headers).has('authorization')).toBe(false);
+  });
+
+  it('names the company in the tab and keeps the usual title for a missing page', async () => {
+    const props = { params: Promise.resolve({ company: 'north-1' }) };
+    expect(await generateMetadata(props)).toMatchObject({ title: 'Sign in · Example School' });
+    vi.stubEnv('LMS_NAME', 'Example Learning');
+    send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
+    expect(
+      await generateMetadata({ params: Promise.resolve({ company: 'absent' }) }),
+    ).toMatchObject({
+      title: 'Page not found · Example Learning',
+    });
+  });
+
+  it('writes out the name without borrowing the install logo', async () => {
+    vi.stubEnv('LMS_LOGO_ON_LIGHT', '/install.png');
+    send.mockResolvedValue(Response.json({ ...COMPANY, look: null, logo: null }));
+    await act(async () => {
+      renderInTheme(await page());
+    });
+    expect(screen.getByText(COMPANY.name)).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('sends a signed-in person to their own home with no company in the address', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs());
+    await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/learner$/);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(new Headers(send.mock.calls[0]?.[1]?.headers).has('authorization')).toBe(false);
+  });
+
+  it('sends an admin to the admin area', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs('it_admin'));
+    await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/admin$/);
+  });
+
+  it.each([undefined, 'false', '1'])(
+    'is like any other unknown address when the setting is %s',
+    async (value) => {
+      vi.stubEnv('COMPANY_ADDRESSES', value);
+      await act(async () => {
+        renderInTheme(await page());
+      });
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+      expect(screen.queryByText(COMPANY.name)).toBeNull();
+      cleanup();
+      vi.mocked(loadMe).mockResolvedValue(signedInAs());
+      renderInTheme(await page());
+      expect(screen.getByRole('heading').textContent).toBe('This page does not exist');
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['admin', 'Bad', 'a--b', '../me'])('does not look up %s', async (slug) => {
+    await expect(page(slug)).rejects.toThrow('NEXT_NOT_FOUND');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('shows the existing missing-page message for an unknown company', async () => {
+    send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
+    await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');
+    renderInTheme(<Missing />);
+    expect(screen.getByRole('main')).toBeTruthy();
+    expect(screen.getByRole('heading').textContent).toBe('This page does not exist');
+  });
+
+  it('keeps the learner frame for a signed-in visitor at an unknown address', async () => {
+    vi.mocked(loadMe).mockResolvedValue(signedInAs());
+    send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
+    renderInTheme(await page());
+    expect(screen.getByRole('heading').textContent).toBe('This page does not exist');
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+  });
+
+  it('allows a retry when the API cannot answer', async () => {
+    send.mockRejectedValue(new Error('unreachable'));
+    renderInTheme(await page());
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});

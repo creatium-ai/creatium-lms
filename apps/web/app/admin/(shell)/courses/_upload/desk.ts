@@ -107,7 +107,7 @@ export class UploadDesk {
     }
     const started = await this.tools.start({ fileName: file.name.trim(), byteSize: file.size });
     if (!started.ok) {
-      this.#refuse(refusalText(started.code));
+      this.#refuse(refusalText(started.code, started.limit));
       return;
     }
     remember(started.data.uploadId, file);
@@ -126,7 +126,7 @@ export class UploadDesk {
       this.#settle(upload, await whatBecameOf(this.tools, upload.uploadId));
       return;
     }
-    this.#refuse(refusalText(now.code));
+    this.#refuse(refusalText(now.code, now.limit));
   }
 
   async #send(upload: VideoUpload, file: File): Promise<void> {
@@ -182,7 +182,7 @@ export class UploadDesk {
       if (hasEnded(end.code)) {
         this.#drop(upload.uploadId);
       }
-      this.#refuse(refusalText(end.code));
+      this.#refuse(refusalText(end.code, end.limit));
     }
   }
 

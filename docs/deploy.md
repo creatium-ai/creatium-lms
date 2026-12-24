@@ -480,6 +480,10 @@ page is there only while all of this is true:
 - Nobody has been added to the LMS, and setup was never finished.
 - The account it made has no password yet.
 - The API started less than four hours ago. To open the page again, restart the API.
+  Any other restart opens it again too, such as a crash or one by your host.
+
+Run one copy of the API until the admin exists, as the one-click installs do. With several, two people
+at the same moment can both be told that it worked, while only one of them is the admin.
 
 It needs [accounts made by an invite](#accounts-made-by-an-invite), which the one-click installs turn
 on. The address typed counts as verified, as with every way here to create the first admin. If someone
@@ -783,6 +787,149 @@ person changes their password, and on Keycloak's error pages. Without it there i
 If the log says `failed to apply LMS_WEB_URL`, check the [credentials](#apply-changes).
 To manage multiple origins by hand, unset `LMS_WEB_URL` on Keycloak only after import.
 Keep the web app's value. On Compose this requires a service override.
+
+### Company addresses
+
+Set `COMPANY_ADDRESSES=true` on both the API and the web app. With Compose, set it in
+`.env` and recreate both services. The default is off. Existing organisations have no
+address until you set their `organisations.slug` in the database.
+
+For example, a slug of `north-school` gives `https://lms.example.org/north-school`.
+Each slug must be unique and 3 to 40 characters long. Use lower-case letters (`a` to `z`),
+digits and single hyphens. Start and end with a letter or digit.
+[Names the site uses](../packages/contracts/src/company-sign-in.ts) such as `admin` and
+`courses` are reserved.
+
+Anyone with the address can see the organisation's name, logo and colours. After sign-in,
+people go to their usual home and keep access to their own organisation.
+
+### Limits per company
+
+Set either or both of these on **every API replica**. With Compose, edit `.env` and
+recreate the API. With Helm, set the quoted values under `config`. Restart the API
+after a change. An empty or unset value means unlimited. Any other value must be a
+positive whole number, or the API names the setting and stops before migrating.
+
+| Setting                  | What counts for each organisation                                                                                                                                                                                                 |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMPANY_MAX_PEOPLE`     | Active people and people waiting to sign in, including admins. Deactivating a person frees their place.                                                                                                                           |
+| `COMPANY_MAX_STORAGE_MB` | Current videos, unfinished video reservations, all retained versions of unpacked SCORM and cmi5 files, uploaded xAPI State and Agent Profile documents, logos, learner backgrounds and coach pictures. One MB is 1,048,576 bytes. |
+
+The same limits apply separately to every company, including companies without an address.
+Lowering a limit keeps existing people and files. It blocks additions until there is room.
+An invitation reserves a place, so opening its link and signing in use that same place.
+Reactivating someone needs a free place. A bulk invitation that would exceed the limit
+adds nobody. A CSV preview shows how many new people will not fit. If any rows are
+refused, the import adds nobody unless the admin chooses to skip those rows.
+Then the first eligible rows in file order
+take the available places. The API checks again when saving.
+
+Storage usage comes from database records. Cancelling a video upload or letting it expire
+releases the reservation. Removing a file frees its space even if the storage service has
+yet to clear it. Replacing a picture or document counts its new size in place of the old
+one. Earlier course package versions still needed by learners keep counting.
+
+### List, close or reopen a company
+
+Apply the migrations first. From a checkout, supply `DATABASE_URL` in the environment or
+the root `.env`. Only the database address is read from the file.
+
+```bash
+pnpm --filter @open-lms/db db:companies list
+pnpm --filter @open-lms/db db:companies close north-school
+pnpm --filter @open-lms/db db:companies open north-school
+```
+
+With Compose, run the same command in the API image. Replace `list` with
+`close north-school` or `open north-school` as needed.
+
+```bash
+docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api \
+  node node_modules/@open-lms/db/dist/companies/main.js list
+```
+
+The list shows name, address, people counted toward the limit, storage in bytes, creation
+time in UTC and whether each company is open or closed. A dash means the company has
+no address yet. [Set its address](#company-addresses) before using the command.
+Use the address alone, without a slash. To close, type it again at the prompt or add
+`--yes` for unattended use. Each change and its audit event are saved together.
+
+Closing takes effect on the next request, even for someone already signed in. The web app
+says “This LMS is closed. Ask the person who runs it.” The public company address returns
+the missing page. Invite links, directory sync, assistant access, course launches, grade
+services and public file links stop working. The LMS skips the company's background work
+and sends no invitations or sign-up reminders. Email sent independently by a sign-in
+provider follows that provider's settings.
+
+The company keeps its address, emails, accounts, files and history. Reopening restores
+access, subject to the usual permissions and expiry times. Permanent deletion of company
+data is a separate, future change.
+
+### Let a company sign itself up
+
+Set `COMPANY_ADDRESSES=true` and `COMPANY_SIGN_UP=true` on the web app and API.
+With Compose, set both in `.env` and recreate both services. Configure the same public
+`LMS_WEB_URL` on both, [mail](#email-invites) on the API and
+[account creation](#accounts-made-by-an-invite) on the sign-in server and API.
+Sign-up defaults to off. If requested without these prerequisites, the API logs one
+sign-up warning and leaves the routes out. The web app shows its missing page at
+`/start`. Existing startup checks for malformed or incomplete mail settings still apply.
+
+**Create the install's own admin first**, and turn sign-up on after that person has signed in.
+A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
+your admin.
+
+Anyone can use **Start free** at `/start`. The first email contains a six-digit code.
+Requesting a new code ends the old one. An address already in use gets a sign-in link
+instead. After confirmation the person signs in as the admin of their new organisation
+and goes straight to `/admin`. Their name comes from the email
+address until they change it. If the sign-in server is unavailable or refuses the
+password, they can retry with the same unexpired code. The browser keeps the password
+in memory until confirmation. Keep request and response bodies out of proxy logs.
+
+With the [Keycloak add-on](#sign-in-with-an-emailed-code), the new admin can go straight in
+without typing the password again or receiving a second email. On Compose, select the image
+with the add-on using `KEYCLOAK_IMAGE`. The default official image still asks for the password.
+The add-on works with `LMS_EMAIL_CODE` unset. Any required authenticator setup or one-time
+code still follows. This never applies to the master realm.
+
+The API issues a **one-time sign-in pass** only when it has just created the Keycloak account
+and set its first password. The pass holds the user ID, a 60-second expiry and a random ID,
+signed with HMAC-SHA256. The browser sends it with the email in form bodies. Keycloak checks
+the account and email, and records use across the cluster. A refused or expired pass leaves
+the usual sign-in page with the email filled in.
+
+The web server checks for `X-LMS-Sign-In-Pass: 1` on Keycloak's sign-in page before forwarding
+a pass. Preserve this response header on the route from the web server to Keycloak. It tells
+the web server that the add-on can keep the pass out of Keycloak's restart cookie.
+
+The API and the add-on derive a separate signing key from `SIGN_IN_ACCOUNTS_CLIENT_SECRET`.
+Compose already passes it to both. With [Helm](../deploy/helm/README.md#6-configure-the-chart),
+set it on the external Keycloak too. Without it there, sign-in proceeds as usual.
+Rotating the secret invalidates outstanding passes. Restart the API and all Keycloak nodes
+with the same new value.
+
+Use HTTPS. Keep the web app behind a trusted proxy that replaces `X-Forwarded-For`
+with the client IP, as the Compose HTTPS proxy does. Keep the API private to the web
+app for these routes. The web app forwards only the last IP and the API accepts a single
+forwarded IP only from a private or loopback peer. Otherwise it counts the connecting
+address, which can cause visitors behind one proxy to share a limit.
+
+All limits below are optional positive whole numbers on the API. An invalid value
+disables sign-up with a warning. The database enforces the code and company limits
+across API instances and clears expired sign-ups on the next code request.
+
+| Setting                           | Default | Effect                                                                                                                                                    |
+| --------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COMPANY_SIGN_UP_MAX_COMPANIES`   | No cap  | Stops new companies once the total reaches this number, including existing organisations without a slug.                                                  |
+| `COMPANY_SIGN_UP_CODE_MINUTES`    | 15      | Lifetime of one code in minutes, up to 15.                                                                                                                |
+| `COMPANY_SIGN_UP_CODE_TRIES`      | 5       | Guesses per code, up to 5.                                                                                                                                |
+| `COMPANY_SIGN_UP_WINDOW_MINUTES`  | 15      | Window for the following counters, per API process.                                                                                                       |
+| `COMPANY_SIGN_UP_MAILS_PER_EMAIL` | 5       | Mail requests for the same email, including resends.                                                                                                      |
+| `COMPANY_SIGN_UP_MAILS_PER_IP`    | 20      | Mail requests from one client address.                                                                                                                    |
+| `COMPANY_SIGN_UP_CONFIRMS_PER_IP` | 60      | Confirmations from one client address.                                                                                                                    |
+| `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
+| `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
 ## Uploaded videos
 
@@ -1160,7 +1307,8 @@ Whoever can read a person's email can sign in as them, as with **Forgot password
 sign-in on for admins.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
-Keycloak version. Our image does that. To turn it off, remove the setting and restart Keycloak.
+Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and
+restart Keycloak. [Company sign-up passes](#let-a-company-sign-itself-up) still work.
 
 ## Forgotten passwords
 

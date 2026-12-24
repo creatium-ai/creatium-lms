@@ -1,4 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
+import { CompanyLimitError } from '../company-limits.js';
+import { lockedPeopleCapacity } from './capacity.js';
 import { cancelLiveInvite } from '../invites/end.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -39,6 +41,10 @@ export function deactivatePerson(
 export const reactivate: Step<AccountScene> = async ({ tx }, target) => {
   if (target.row.status !== 'deactivated') {
     return undefined;
+  }
+  const room = await lockedPeopleCapacity(tx, target.row.organisationId);
+  if (room?.remaining === 0) {
+    throw new CompanyLimitError('people', room.limit);
   }
   // The sign-in id is the only trace of an earlier sign-in, so it decides what they return to.
   const status = target.row.externalId === null ? 'invited' : 'active';

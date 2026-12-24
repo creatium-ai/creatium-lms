@@ -1,10 +1,10 @@
 import type { Course } from '../../../../_api/course-shape';
-import type { UploadApi } from './api';
+import type { UploadApi, UploadProblem } from './api';
 
 export type RunEnd =
   | { kind: 'done'; course: Course }
   /** It cannot go on: `code` is the API's, or `file_unreadable`. */
-  | { kind: 'stopped'; code: string }
+  | ({ kind: 'stopped' } & UploadProblem)
   /** The caller asked it to stop: paused, cancelled or gone from the page. */
   | { kind: 'left' };
 
@@ -21,5 +21,9 @@ export async function whatBecameOf(api: UploadApi, uploadId: string): Promise<Ru
   if (answer.ok) {
     return { kind: 'done', course: answer.data };
   }
-  return { kind: 'stopped', code: answer.code === 'conflict' ? 'not_found' : answer.code };
+  return {
+    kind: 'stopped',
+    code: answer.code === 'conflict' ? 'not_found' : answer.code,
+    limit: answer.limit,
+  };
 }

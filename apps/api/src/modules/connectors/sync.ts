@@ -1,9 +1,11 @@
 import { ConnectorError, type RecordConnector, type SourceRecord } from '@open-lms/connectors';
 import {
   claimDueConnection,
+  CompanyClosedError,
   failSync,
   personPrincipal,
   removeEndedConnections,
+  requireOpenCompany,
   resealKey,
   saveSync,
   SYNC_LEASE_MINUTES,
@@ -46,10 +48,11 @@ const toRow = (
 async function readAll(
   connector: RecordConnector,
   userId: string | null,
+  beforeRequest: () => Promise<void>,
 ): Promise<NewConnectorRecord[]> {
   const signal = AbortSignal.timeout(SYNC_MS);
   const rows: NewConnectorRecord[] = [];
-  for await (const record of connector.records(signal)) {
+  for await (const record of connector.records(signal, beforeRequest)) {
     if (rows.length === MAX_RECORDS || signal.aborted) {
       throw new ConnectorError('unavailable');
     }
@@ -86,11 +89,16 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
     return fail(connector);
   }
   try {
-    const rows = await readAll(connector, due.userId);
+    const rows = await readAll(connector, due.userId, () =>
+      requireOpenCompany(db, due.organisationId),
+    );
     const saved = await saveSync(db, due, rows);
     const msg = saved ? 'connector synced' : 'connector sync dropped: the connection changed';
     log({ level: 'info', msg, ...about, records: rows.length });
   } catch (err) {
+    if (err instanceof CompanyClosedError) {
+      return;
+    }
     if (!(err instanceof ConnectorError)) {
       log({ level: 'error', msg: 'connector broke', ...about, reason: reasonOf(err) });
     }
@@ -102,7 +110,15 @@ async function syncOne(db: Database, connectors: Connectors, due: DueConnection,
 async function forgetEnded(db: Database, connectors: Connectors, log: Log): Promise<void> {
   for (const ended of await removeEndedConnections(db)) {
     const token = connectors.box.open(ended, ended);
-    const revoked = await forgetToken(db, connectors, ended, token);
+    // A previous revocation can take long enough for a later company in the batch to close.
+    const revoked = await forgetToken(db, connectors, ended, token, () =>
+      requireOpenCompany(db, ended.organisationId),
+    ).catch((error: unknown) => {
+      if (error instanceof CompanyClosedError) {
+        return false;
+      }
+      throw error;
+    });
     const { provider } = ended;
     log({ level: 'info', msg: 'connector of a deactivated person removed', provider, revoked });
   }

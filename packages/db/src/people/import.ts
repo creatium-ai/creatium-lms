@@ -1,6 +1,8 @@
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { recordAudit, type AuditEvent, type Transaction } from '../audit.js';
 import { changeByHand, isBusy } from '../change-by-hand.js';
+import { CompanyLimitError } from '../company-limits.js';
+import { lockedPeopleCapacity } from './capacity.js';
 import { faultOf, FOREIGN_KEY_VIOLATION } from '../db-fault.js';
 import { orgUnitMembers, orgUnits, roleAssignments, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -67,7 +69,8 @@ export interface AddedPerson extends ImportedPerson {
  */
 export type ImportRefusal = 'not_allowed' | 'role_above_actor' | 'gone' | 'busy';
 export type ImportOutcome =
-  { ok: true; added: AddedPerson[] } | { ok: false; refused: ImportRefusal };
+  | { ok: true; added: AddedPerson[]; peopleLimit?: number; overLimit?: number }
+  | { ok: false; refused: ImportRefusal };
 
 // Asked again inside the change: a role can be taken from the caller while the file is read.
 async function mayImport(
@@ -140,6 +143,53 @@ const recordsOf = ({ id, role, unitId }: AddedPerson): AuditEvent[] => [
   ...(unitId ? [{ action: 'unit.member_added', targetId: id, details: { unitId } } as const] : []),
 ];
 
+// Keep the file order when only some people fit. An address taken since the preview
+// or since the first check of this request must not use up a place or count as refused.
+async function fitPeople(
+  tx: Transaction,
+  organisationId: string,
+  people: readonly ImportedPerson[],
+  skipRefused: boolean,
+) {
+  const room = await lockedPeopleCapacity(tx, organisationId);
+  if (!room || people.length <= room.remaining) {
+    return { people };
+  }
+  const taken = await takenEmails(
+    tx,
+    organisationId,
+    people.map(({ email }) => email),
+  );
+  const fresh = people.filter(({ email }) => !taken.has(email));
+  const overLimit = fresh.length - room.remaining;
+  if (overLimit <= 0) {
+    return { people: fresh };
+  }
+  if (!skipRefused) {
+    throw new CompanyLimitError('people', room.limit, overLimit);
+  }
+  return { people: fresh.slice(0, room.remaining), peopleLimit: room.limit, overLimit };
+}
+
+interface ImportBatch {
+  people: readonly ImportedPerson[];
+  existing: number;
+  skipRefused?: boolean;
+}
+
+async function recordImport(
+  tx: Transaction,
+  actor: PeopleActor,
+  added: AddedPerson[],
+  existing: number,
+) {
+  const counts = { added: String(added.length), existing: String(existing) };
+  await recordAudit(tx, actor, [
+    { action: 'person.imported', targetId: actor.organisationId, details: counts },
+    ...added.flatMap(recordsOf),
+  ]);
+}
+
 /**
  * Adds these people, all in one transaction, with their role and their place. Someone who is here
  * already is left as they are, also one who was added a moment ago: a second import of the same
@@ -149,7 +199,7 @@ export async function importPeople(
   db: Database,
   actor: PeopleActor,
   rules: ImportRules,
-  { people, existing }: { people: readonly ImportedPerson[]; existing: number },
+  { people, existing, skipRefused = false }: ImportBatch,
 ): Promise<ImportOutcome> {
   const { organisationId } = actor;
   try {
@@ -158,20 +208,19 @@ export async function importPeople(
       if (refused) {
         return { ok: false, refused };
       }
-      const added = await addPeople(tx, organisationId, people);
-      if (added.length === 0) {
-        return { ok: true, added };
+      const { people: fitting, ...skipped } = await fitPeople(
+        tx,
+        organisationId,
+        people,
+        skipRefused,
+      );
+      const added = fitting.length ? await addPeople(tx, organisationId, fitting) : [];
+      if (added.length) {
+        await placePeople(tx, organisationId, added);
+        const here = existing + people.length - added.length - (skipped.overLimit ?? 0);
+        await recordImport(tx, actor, added, here);
       }
-      await placePeople(tx, organisationId, added);
-      const counts = {
-        added: String(added.length),
-        existing: String(existing + people.length - added.length),
-      };
-      await recordAudit(tx, actor, [
-        { action: 'person.imported', targetId: organisationId, details: counts },
-        ...added.flatMap(recordsOf),
-      ]);
-      return { ok: true, added };
+      return { ok: true, added, ...skipped };
     });
   } catch (err) {
     if (isBusy(err)) {

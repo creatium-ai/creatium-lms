@@ -1,0 +1,59 @@
+import { type ErrorRequestHandler, type Express } from 'express';
+import { z } from 'zod';
+import { BrandPicture, CompanySignIn, CompanySlug } from '@open-lms/contracts';
+import { findBrandPicture, findOrganisationBySlug, type Database } from '@open-lms/db';
+import { addressNotFound, unreadablePath } from '../http/error-handler.js';
+import { type Api } from '../http/route.js';
+
+const read = {
+  method: 'get',
+  access: 'public',
+  cacheControl: 'no-store',
+  // Validate inside the handler so malformed and unknown addresses get the same 404.
+  params: z.object({ slug: z.string() }),
+  errors: ['not_found'],
+} as const;
+
+// Express rejects invalid percent encoding before the route handler can see the slug.
+const badAddress: ErrorRequestHandler = (err, _req, _res, next) =>
+  next(unreadablePath(err) ? addressNotFound() : err);
+
+/** The name, colours and optional logo visible on the company's sign-in page. Off unless COMPANY_ADDRESSES is true. */
+export function registerCompanyRoutes(api: Api, db: () => Database, app: Express): void {
+  if (process.env.COMPANY_ADDRESSES !== 'true') {
+    return;
+  }
+  // No limit on tries: one shared by everyone would let a stranger close every company's sign-in.
+  const lookup = async (raw: string) => {
+    const slug = CompanySlug.safeParse(raw);
+    const row = slug.success ? await findOrganisationBySlug(db(), slug.data) : undefined;
+    if (!row) {
+      throw addressNotFound();
+    }
+    return row;
+  };
+  api.route({
+    ...read,
+    path: '/companies/:slug',
+    response: CompanySignIn,
+    handler: async ({ params }) => {
+      const { name, look, logo } = await lookup(params.slug);
+      return { name, look, logo };
+    },
+  });
+  api.route({
+    ...read,
+    path: '/companies/:slug/logo',
+    response: BrandPicture,
+    handler: async ({ params }) => {
+      const { id } = await lookup(params.slug);
+      const picture = await findBrandPicture(db(), id, 'logo');
+      if (!picture) {
+        throw addressNotFound();
+      }
+      const { version, contentType, bytes } = picture;
+      return { version, contentType, data: bytes.toString('base64') };
+    },
+  });
+  app.use('/companies', badAddress);
+}

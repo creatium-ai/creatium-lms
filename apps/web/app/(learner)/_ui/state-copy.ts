@@ -1,4 +1,5 @@
 import type { MakerIconName } from '@open-lms/maker-ui';
+import { COMPANY_STATES } from '../../admin/_ui/state-copy';
 import type { LearnerStateKind } from '../_guard/decide';
 
 export type LearnerAction = 'sign_in' | 'sign_out' | 'retry' | 'my_courses';
@@ -50,6 +51,7 @@ export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
     body: 'Your sign-in worked, but your email address is not confirmed yet. Confirm it with the email from the sign-in page, then try again.',
     actions: ['retry', 'sign_out'],
   },
+  ...COMPANY_STATES,
   deactivated: {
     icon: 'alert',
     title: 'Your account is turned off',

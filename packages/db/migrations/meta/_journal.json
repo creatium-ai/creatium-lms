@@ -288,6 +288,27 @@
       "when": 1798039967968,
       "tag": "0040_ai_coaches",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798067364633,
+      "tag": "0041_organisation_slug",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798068489584,
+      "tag": "0042_company_sign_ups",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798070328116,
+      "tag": "0043_company_closure",
+      "breakpoints": true
     }
   ]
 }

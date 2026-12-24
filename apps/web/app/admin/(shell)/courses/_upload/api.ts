@@ -1,10 +1,15 @@
 import { VideoUpload, type CreateVideoUploadBody } from '@open-lms/contracts';
 import { z } from 'zod';
+import { UploadRefusal } from '../../../../_api/upload-refusal';
 import { Course } from '../../../../_api/course-shape';
 import { putFile } from './put-file';
 
 /** One of the API's codes, or `unreachable`, `unexpected`, `blocked`, `over_limit` or `file_unreadable`. */
-export type Answer<T> = { ok: true; data: T } | { ok: false; code: string };
+export interface UploadProblem {
+  code: string;
+  limit?: number;
+}
+export type Answer<T> = { ok: true; data: T } | ({ ok: false } & UploadProblem);
 
 export interface UploadApi {
   read: (uploadId: string) => Promise<Answer<VideoUpload>>;
@@ -28,7 +33,6 @@ const uploadPath = (id: string): string => `${ROOT}/video-uploads/${encodeURICom
 const coursePath = (id: string): string =>
   `${ROOT}/courses/${encodeURIComponent(id)}/video-uploads`;
 
-const Refusal = z.object({ error: z.object({ code: z.string() }) });
 const UNREACHABLE = { ok: false, code: 'unreachable' } as const;
 
 const TOO_LARGE = 413;
@@ -37,12 +41,13 @@ const TOO_LARGE = 413;
 const FOR_NOW = new Set([408, 429]);
 
 /** "Blocked" is a refusal that the LMS did not write: a firewall or a proxy in front of it did. */
-function codeOf(status: number, json: unknown): string {
-  const refusal = Refusal.safeParse(json);
+function problemOf(status: number, json: unknown): UploadProblem {
+  const refusal = UploadRefusal.safeParse(json);
   if (refusal.success) {
-    return refusal.data.error.code;
+    const { code, limit } = refusal.data.error;
+    return { code, limit };
   }
-  return status >= 400 && status < 500 && !FOR_NOW.has(status) ? 'blocked' : 'unexpected';
+  return { code: status >= 400 && status < 500 && !FOR_NOW.has(status) ? 'blocked' : 'unexpected' };
 }
 
 async function call<T>(
@@ -65,7 +70,7 @@ async function call<T>(
   }
   const json: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    return { ok: false, code: codeOf(response.status, json) };
+    return { ok: false, ...problemOf(response.status, json) };
   }
   const data = shape.safeParse(json);
   return data.success ? { ok: true, data: data.data } : { ok: false, code: 'unexpected' };
@@ -88,11 +93,10 @@ const send: UploadApi['send'] = async ({ uploadId, partNumber, bytes }, onSent, 
   if (end.good) {
     return { ok: true, data: null };
   }
-  // The LMS takes a part of any video it let start, so this is a limit of a proxy in front of it.
-  return {
-    ok: false,
-    code: end.status === TOO_LARGE ? 'over_limit' : codeOf(end.status, end.json),
-  };
+  // A 413 on a part is a proxy size limit. Company storage refusals arrive as 409.
+  return end.status === TOO_LARGE
+    ? { ok: false, code: 'over_limit' }
+    : { ok: false, ...problemOf(end.status, end.json) };
 };
 
 export const browserApi: UploadApi = {

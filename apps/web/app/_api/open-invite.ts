@@ -53,8 +53,8 @@ async function resultOf(response: Response): Promise<OpenedInvite> {
 }
 
 /**
- * What the page behind an invite link shows. Nobody is signed in yet, so this is the one call
- * the web server makes without a token. The link itself is never logged.
+ * What the page behind an invite link shows. The web server calls the API
+ * without a token and never logs the link.
  */
 export async function openInvite(
   token: string,

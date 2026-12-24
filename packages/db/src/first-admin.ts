@@ -1,4 +1,5 @@
 import { and, asc, eq, exists, inArray, isNotNull, isNull, ne, notLike, sql } from 'drizzle-orm';
+import { checkPeopleAdded } from './people/capacity.js';
 import { insertRole } from './people/roles.js';
 import { SAMPLE_ORGANISATION_ID } from './sample-data/ids.js';
 import * as schema from './schema.js';
@@ -20,8 +21,10 @@ export interface FirstAdmin {
  * already signed in. `deactivated` and `ambiguous`: the address belongs to a deactivated person,
  * or to more than one person, so nothing was changed and nobody can get in with it. `sample`: the
  * address belongs to a person in the sample organisation, who is never the install's admin.
+ * `closed`: that organisation is closed or there are no open organisations to recover.
  */
-export type FirstAdminResult = 'granted' | 'ignored' | 'deactivated' | 'ambiguous' | 'sample';
+export type FirstAdminResult =
+  'granted' | 'ignored' | 'deactivated' | 'ambiguous' | 'sample' | 'closed';
 
 const BOOTSTRAP_SOURCE = 'bootstrap';
 // Any fixed number: it only has to be the same for every server that starts at once.
@@ -48,8 +51,10 @@ async function hasSignedInHolder(tx: Transaction, roles: readonly string[]): Pro
   const [row] = await tx
     .select({ id: roleAssignments.id })
     .from(roleAssignments)
+    .innerJoin(organisations, eq(roleAssignments.organisationId, organisations.id))
     .where(
       and(
+        isNull(organisations.closedAt),
         inArray(roleAssignments.role, [...roles]),
         isNull(roleAssignments.orgUnitId),
         // A person who left the directory may never sign in again to lose a mapped grant.
@@ -63,16 +68,22 @@ async function hasSignedInHolder(tx: Transaction, roles: readonly string[]): Pro
   return row !== undefined;
 }
 
-async function firstOrganisation(tx: Transaction, name: string): Promise<string> {
+async function firstOrganisation(tx: Transaction, name: string): Promise<string | undefined> {
   const [existing] = await tx
-    .select({ id: organisations.id })
+    .select({ id: organisations.id, closedAt: organisations.closedAt })
     .from(organisations)
     // Never the sample organisation, which is dated months back and so would always come first.
     .where(ne(organisations.id, SAMPLE_ORGANISATION_ID))
-    .orderBy(asc(organisations.createdAt), asc(organisations.id))
-    .limit(1);
+    // Preserve a closed install. Only a genuinely new install needs an organisation.
+    .orderBy(
+      asc(isNotNull(organisations.closedAt)),
+      asc(organisations.createdAt),
+      asc(organisations.id),
+    )
+    .limit(1)
+    .for('no key update');
   if (existing) {
-    return existing.id;
+    return existing.closedAt ? undefined : existing.id;
   }
   const [created] = await tx.insert(organisations).values({ name }).returning();
   return created.id;
@@ -81,8 +92,14 @@ async function firstOrganisation(tx: Transaction, name: string): Promise<string>
 // Looked up across the install, as sign-in does: a second row for the address would link nobody.
 async function findHolder(tx: Transaction, email: string): Promise<Holder | FirstAdminResult> {
   const people = await tx
-    .select({ id: users.id, organisationId: users.organisationId, status: users.status })
+    .select({
+      id: users.id,
+      organisationId: users.organisationId,
+      status: users.status,
+      closedAt: organisations.closedAt,
+    })
     .from(users)
+    .innerJoin(organisations, eq(organisations.id, users.organisationId))
     .where(eq(users.email, sql`lower(${email})`))
     .for('no key update');
   const usable = people.filter((person) => person.status !== 'deactivated');
@@ -92,14 +109,20 @@ async function findHolder(tx: Transaction, email: string): Promise<Holder | Firs
   if (usable.length === 0 && people.length > 0) {
     return 'deactivated';
   }
+  if (usable[0]?.closedAt) {
+    return 'closed';
+  }
   if (usable[0]?.organisationId === SAMPLE_ORGANISATION_ID) {
     return 'sample';
   }
   return usable[0] ?? 'granted';
 }
 
-async function createHolder(tx: Transaction, first: FirstAdmin): Promise<Holder> {
+async function createHolder(tx: Transaction, first: FirstAdmin): Promise<Holder | undefined> {
   const organisationId = await firstOrganisation(tx, first.organisationName);
+  if (!organisationId) {
+    return undefined;
+  }
   const [person] = await tx
     .insert(users)
     .values({ organisationId, email: sql`lower(${first.email})`, source: BOOTSTRAP_SOURCE })
@@ -108,16 +131,26 @@ async function createHolder(tx: Transaction, first: FirstAdmin): Promise<Holder>
 }
 
 async function moveRoleTo(tx: Transaction, holder: Holder, role: string): Promise<void> {
+  const open = tx
+    .select({ id: organisations.id })
+    .from(organisations)
+    .where(isNull(organisations.closedAt));
   // An earlier call with a mistyped address: remove the person it made, and any role it gave.
   await tx
     .delete(users)
     .where(
-      and(eq(users.source, BOOTSTRAP_SOURCE), isNull(users.externalId), ne(users.id, holder.id)),
+      and(
+        inArray(users.organisationId, open),
+        eq(users.source, BOOTSTRAP_SOURCE),
+        isNull(users.externalId),
+        ne(users.id, holder.id),
+      ),
     );
   await tx
     .delete(roleAssignments)
     .where(
       and(
+        inArray(roleAssignments.organisationId, open),
         eq(roleAssignments.source, BOOTSTRAP_SOURCE),
         eq(roleAssignments.role, role),
         ne(roleAssignments.userId, holder.id),
@@ -143,11 +176,17 @@ export async function bootstrapFirstAdmin(
       return 'ignored';
     }
     const found = await findHolder(tx, first.email);
-    if (found === 'ambiguous' || found === 'deactivated' || found === 'sample') {
+    if (typeof found === 'string' && found !== 'granted') {
       return found;
     }
-    const holder = typeof found === 'string' ? await createHolder(tx, first) : found;
+    const holder = found === 'granted' ? await createHolder(tx, first) : found;
+    if (!holder) {
+      return 'closed';
+    }
     await moveRoleTo(tx, holder, first.role);
+    if (found === 'granted') {
+      await checkPeopleAdded(tx, holder.organisationId);
+    }
     return 'granted';
   });
 }

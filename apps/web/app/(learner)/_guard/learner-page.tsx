@@ -20,14 +20,7 @@ export interface LearnerPageContext {
 type Render<P> = (context: LearnerPageContext, props: P) => ReactNode | Promise<ReactNode>;
 
 function refused(state: LearnerState): ReactNode {
-  return (
-    <StaleLearnerState
-      kind={state.kind}
-      requestId={state.requestId}
-      signInPath={SIGN_IN_PATH}
-      signOutPath={SIGN_OUT_PATH}
-    />
-  );
+  return <StaleLearnerState {...state} signInPath={SIGN_IN_PATH} signOutPath={SIGN_OUT_PATH} />;
 }
 
 /** A failed call for a page's data, as the page that says why. */

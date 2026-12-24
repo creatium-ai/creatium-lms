@@ -18,6 +18,9 @@ export interface ApiFailure {
   requestId: string | null;
   /** What the API refused, as `body.email` or `query.cursor`, when it said. */
   paths?: string[];
+  /** Only for a company limit. Never pass a server's own words to the page. */
+  limit?: number;
+  refused?: number;
 }
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; failure: ApiFailure };
@@ -55,6 +58,8 @@ const FailureBody = z.object({
   error: z.object({
     code: z.string(),
     requestId: z.string().optional(),
+    limit: z.int().positive().optional().catch(undefined),
+    refused: z.int().positive().optional().catch(undefined),
     details: z
       .array(z.object({ path: z.string() }))
       .optional()
@@ -127,11 +132,27 @@ export async function readAnswer<T>(
       ? { ok: true, data: body.data }
       : failed('unexpected', response.status, toSafeReference(headerId));
   }
+  return readFailure(response.status, json, headerId);
+}
+
+function readFailure<T>(status: number, json: unknown, headerId: string | null): ApiResult<T> {
   const parsed = FailureBody.safeParse(json);
-  const error = parsed.success ? parsed.data.error : undefined;
-  const requestId = toSafeReference(error?.requestId ?? headerId);
-  const paths = error?.details?.map((detail) => detail.path);
-  return failed(knownCode(error?.code), response.status, requestId, paths);
+  if (!parsed.success) {
+    return failed('unexpected', status, toSafeReference(headerId));
+  }
+  const { error } = parsed.data;
+  const requestId = toSafeReference(error.requestId ?? headerId);
+  const paths = error.details?.map((detail) => detail.path);
+  const code = knownCode(error.code);
+  if (
+    status === 409 &&
+    error.limit &&
+    (code === 'company_people_limit' || code === 'company_storage_limit')
+  ) {
+    const { limit, refused } = error;
+    return { ok: false, failure: { code, status, requestId, limit, refused } };
+  }
+  return failed(code, status, requestId, paths);
 }
 
 async function contextOfRequest(): Promise<ApiCallContext> {

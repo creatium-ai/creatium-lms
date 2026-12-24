@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { holdCompanyStorage } from './company-storage.js';
 import { recordAudit, type AuditActor } from './audit.js';
-import { brandLogos, brandLooks, learnerBackgrounds } from './schema.js';
+import { brandLogos, brandLooks, learnerBackgrounds, organisations } from './schema.js';
 import { type Database } from './sign-in.js';
 
 /** The organisation's pictures: its logo, and what is behind the learner screens. */
@@ -26,6 +27,30 @@ export interface BrandRow {
   look: BrandLookRow | null;
   logo: { version: string } | null;
   background: { version: string } | null;
+}
+
+export interface OrganisationBySlug extends Pick<BrandRow, 'look' | 'logo'> {
+  id: string;
+  name: string;
+}
+
+/** The sign-in details and the internal id needed to read the logo. */
+export async function findOrganisationBySlug(
+  db: Database,
+  slug: string,
+): Promise<OrganisationBySlug | undefined> {
+  const [row] = await db
+    .select({
+      id: organisations.id,
+      name: organisations.name,
+      look: { mainColor: brandLooks.mainColor, accentColor: brandLooks.accentColor },
+      logo: { version: brandLogos.version },
+    })
+    .from(organisations)
+    .leftJoin(brandLooks, eq(brandLooks.organisationId, organisations.id))
+    .leftJoin(brandLogos, eq(brandLogos.organisationId, organisations.id))
+    .where(and(eq(organisations.slug, slug), isNull(organisations.closedAt)));
+  return row;
 }
 
 /** How the organisation looks, without the bytes of its pictures. */
@@ -73,6 +98,7 @@ export async function saveBrandPicture(
   const { table, changed } = PICTURES[kind];
   const row = { ...picture, version: randomUUID() };
   await db.transaction(async (tx) => {
+    await holdCompanyStorage(tx, organisationId, picture.bytes.length, kind);
     await tx
       .insert(table)
       .values({ organisationId, ...row })
