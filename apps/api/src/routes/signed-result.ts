@@ -51,6 +51,7 @@ export function registerSignedResultRoute(api: Api, db: () => Database, scoring:
     response: SignedResultResponse,
     errors: [
       'unauthenticated',
+      'company_closed',
       'not_found',
       'not_enrolled',
       'deactivated',

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { holdOpenCompany } from '../company-access.js';
 import { signedLaunches } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { changeAttempt, RETURNING_ATTEMPT } from './attempt-state.js';
@@ -123,7 +124,8 @@ const complete = (tx: Transaction, attemptId: string) =>
 
 /**
  * Keeps the result a coach, roleplay or assessment server signed, and completes what was launched.
- * The caller has checked the signature. The same result may be sent again.
+ * The caller has checked the signature. The same result may be sent again. Throws
+ * `CompanyClosedError` while the company is closed.
  */
 export function recordSignedResult(
   db: Database,
@@ -135,6 +137,8 @@ export function recordSignedResult(
     if (!found || !report.isFrom(found)) {
       return { status: 'not_found' };
     }
+    // Nobody signs in here, so nothing before this kept a closed company, or one on the move, as it is.
+    await holdOpenCompany(tx, found.organisationId, 'share');
     const refused = refusalOf(found);
     if (refused) {
       return { status: refused };

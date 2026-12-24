@@ -11,6 +11,7 @@ import {
 } from '../../__tests__/course-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
+import { CompanyClosedError } from '../../company-access.js';
 import { setPublished } from '../authoring.js';
 import { removeEnrolment } from '../enrolments.js';
 import { launchItem } from '../items/launch.js';
@@ -184,6 +185,17 @@ describe('a signed result that is refused', () => {
     const contentUrl = 'https://example.test/now-another';
     await t.db.update(schema.courses).set({ contentUrl }).where(eq(schema.courses.id, e.courseId));
     expect(await sign(earlier, 1)).toEqual(NOT_FOUND);
+  });
+
+  it('comes while the company is closed, and counts once it is open again', async () => {
+    const { e, at: one } = await open();
+    const setClosed = (closedAt: Date | null) =>
+      t.db.update(schema.organisations).set({ closedAt }).where(eq(schema.organisations.id, org));
+    await setClosed(new Date());
+    await expect(sign(one, 1)).rejects.toThrow(CompanyClosedError);
+    await setClosed(null);
+    expect(await shownFor(e.id)).toEqual([]);
+    expect(await sign(one, 1)).toMatchObject({ status: 'recorded' });
   });
 
   it('comes after the enrolment was taken away', async () => {

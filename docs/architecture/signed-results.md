@@ -60,7 +60,8 @@ know.
 | ------------------------------------------------------------------- | -------------------------------------- |
 | 200 `{ "recorded": true }`                                          | Is done                                |
 | 401 `unauthenticated`: not signed by a trusted site for this launch | Stops, and looks at its key and claims |
-| 403, 404, 409: not enrolled, no such launch, unpublished            | Stops                                  |
+| Other 403, 404, 409: not enrolled, no such launch, unpublished      | Stops                                  |
+| 403 `company_closed`: the company is closed, or is being moved      | Tries again later, signed afresh       |
 | 429, 5xx, no answer                                                 | Tries again later, signed afresh       |
 
 Send it before telling the page that the report is ready, so the page can show the score at once.
