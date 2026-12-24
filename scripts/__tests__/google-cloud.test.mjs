@@ -28,7 +28,7 @@ function run({ args = [], input = '', says = {}, env = {} } = {}) {
     'get-guest-attributes': 'ready https://learn.203-0-113-7.sslip.io',
     ...says,
   };
-  const cases = Object.entries(answers).map(([call, said]) => `*'${call}'*) echo '${said}' ;;`);
+  const cases = Object.entries(answers).map(([call, said]) => `*"${call}"*) echo '${said}' ;;`);
   const fake = path.join(dir, 'gcloud');
   writeFileSync(
     fake,
@@ -72,7 +72,7 @@ test('pressing Enter twice installs it and ends with the link', () => {
 test('the server gets its address and a new code, and the same version of the files', () => {
   const r = run({ input: '2\n\n' });
   assert.match(r.made('instances create'), /--zone=europe-west1-b/);
-  assert.match(r.made('addresses create'), /--region=europe-west1$/);
+  assert.match(r.made('addresses create'), /--region=europe-west1 /);
   const [first, settings, ...rest] = r.startup().split('\n');
   assert.equal(first, '#!/bin/bash');
   assert.match(
@@ -130,6 +130,35 @@ test('it deletes only after the word delete, and then everything it made', () =>
   assert.equal(yes.status, 0, yes.stderr);
   const deleted = yes.calls.flatMap((call) => /compute (\S+) delete/.exec(call)?.[1] ?? []);
   assert.deepEqual(deleted, ['instances', 'addresses', 'firewall-rules', 'networks']);
+});
+
+test('it stops at a name that something else in the project has', () => {
+  const theirs = { "networks list --filter=name=default AND NOT description='Made by": 'default' };
+  const r = run({ input: '\n\n', says: theirs, env: { NAME: 'default' } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /already has something called default that this installer did not make/);
+  assert.equal(r.made(' create '), undefined);
+});
+
+test('it marks what it makes, and looks for that mark before it deletes', () => {
+  const made = run({ input: '\n\n' }).calls.filter((call) => call.includes(' create '));
+  assert.equal(made.length, 4);
+  assert.ok(made.every((call) => call.includes('--description=Made by the Open LMS installer')));
+
+  const r = run({ args: ['--remove'], input: 'delete\n', env: { NAME: 'default' } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /made nothing called default/);
+  assert.equal(r.made(' delete '), undefined);
+  const looks = r.calls.filter((call) => /(networks|addresses|firewall-rules) list/.test(call));
+  assert.equal(looks.length, 3);
+  assert.ok(looks.every((call) => / AND description='Made by the Open LMS installer'/.test(call)));
+});
+
+test('an answer that fails is not taken for "nothing there"', () => {
+  const r = run({ input: '\n\n', says: { 'instances list': "'; exit 1; echo '" } });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Google Cloud did not answer/);
+  assert.equal(r.made(' create '), undefined);
 });
 
 test('the button opens this repository with the guide beside it', () => {

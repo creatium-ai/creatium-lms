@@ -37,24 +37,45 @@ if [[ -z "$project" || "$project" == '(unset)' ]]; then
 fi
 gc() { gcloud --project="$project" --quiet "$@"; }
 
-find_server() { gc compute instances list --filter="name=$name AND labels.app=open-lms" --format='value(zone.basename())' 2>/dev/null || true; }
+# Networks, addresses and firewall rules take no labels, so their description says who made them.
+mark='Made by the Open LMS installer'
+
+# Lists what matches, and tries again for a moment: an answer that failed must not look like "nothing there".
+look() {
+  local kind=$1 filter=$2 format=$3 tries=3
+  while (( --tries )); do
+    gc compute "$kind" list --filter="$filter" --format="value($format)" 2>/dev/null && return
+    sleep 3
+  done
+  gc compute "$kind" list --filter="$filter" --format="value($format)" || fail 'Google Cloud did not answer. Run this again in a minute.'
+}
+find_server() { look instances "name=$name AND labels.app=open-lms" 'zone.basename()'; }
+ours() { look "$1" "name=$2 AND description='$mark'" "$3"; }
+
+# Stops when the name belongs to something this installer did not make.
+check_name() {
+  local kind=$1 title=$2 found
+  found=$(look "$kind" "name=$title AND NOT description='$mark'" 'name')
+  [[ -z "$found" ]] ||
+    fail "The project $project already has something called $title that this installer did not make. Choose another name, for example: NAME=my-lms bash deploy/google-cloud/install.sh"
+}
 
 remove() {
-  local zone region answer
+  local zone regions region rule network answer
   zone=$(find_server)
+  regions=$(ours addresses "$name" 'region.basename()')
+  rule=$(ours firewall-rules "$name-web" name)
+  network=$(ours networks "$name" name)
+  [[ -n "$zone$regions$rule$network" ]] ||
+    fail "This installer made nothing called $name in the project $project, so nothing was deleted."
   say "This deletes the server $name in the project $project, with every course, person and file in it."
   echo 'It cannot be undone.'
   answer=$(ask 'Type delete to go on: ')
   [[ "$answer" == delete ]] || fail 'Nothing was deleted.'
   if [[ -n "$zone" ]]; then gc compute instances delete "$name" --zone="$zone"; fi
-  region=$(gc compute addresses list --filter="name=$name" --format='value(region.basename())')
-  if [[ -n "$region" ]]; then gc compute addresses delete "$name" --region="$region"; fi
-  if [[ -n "$(gc compute firewall-rules list --filter="name=$name-web" --format='value(name)')" ]]; then
-    gc compute firewall-rules delete "$name-web"
-  fi
-  if [[ -n "$(gc compute networks list --filter="name=$name" --format='value(name)')" ]]; then
-    gc compute networks delete "$name"
-  fi
+  for region in $regions; do gc compute addresses delete "$name" --region="$region"; done
+  if [[ -n "$rule" ]]; then gc compute firewall-rules delete "$name-web"; fi
+  if [[ -n "$network" ]]; then gc compute networks delete "$name"; fi
   say 'Everything is deleted. Google charges nothing more for it.'
 }
 
@@ -71,19 +92,26 @@ choose_zone() {
 }
 
 create() {
-  local region=${ZONE%-*} ip code script
+  local region=${ZONE%-*} network rule address ip code script
+  check_name instances "$name"
+  check_name networks "$name"
+  check_name firewall-rules "$name-web"
+  check_name addresses "$name"
   say "Google charges your project for this server, about 30 US dollars a month, until you delete it."
   ask 'Press Enter to install the LMS, or Ctrl+C to stop. ' >/dev/null
 
   say 'Making the server. This takes a minute.'
-  [[ -n "$(gc compute networks list --filter="name=$name" --format='value(name)')" ]] ||
-    gc compute networks create "$name" --subnet-mode=auto >/dev/null
-  [[ -n "$(gc compute firewall-rules list --filter="name=$name-web" --format='value(name)')" ]] ||
+  network=$(ours networks "$name" name)
+  [[ -n "$network" ]] ||
+    gc compute networks create "$name" --subnet-mode=auto --description="$mark" >/dev/null
+  rule=$(ours firewall-rules "$name-web" name)
+  [[ -n "$rule" ]] ||
     gc compute firewall-rules create "$name-web" --network="$name" --allow=tcp:80,tcp:443,udp:443 \
-      --source-ranges=0.0.0.0/0 --target-tags="$name" >/dev/null
+      --source-ranges=0.0.0.0/0 --target-tags="$name" --description="$mark" >/dev/null
   # An address of its own, so the LMS keeps its name when the server restarts.
-  [[ -n "$(gc compute addresses list --filter="name=$name AND region:$region" --format='value(name)')" ]] ||
-    gc compute addresses create "$name" --region="$region" >/dev/null
+  address=$(look addresses "name=$name AND region:$region AND description='$mark'" name)
+  [[ -n "$address" ]] ||
+    gc compute addresses create "$name" --region="$region" --description="$mark" >/dev/null
   ip=$(gc compute addresses describe "$name" --region="$region" --format='value(address)')
 
   code=$(openssl rand -hex 16)
@@ -99,7 +127,7 @@ create() {
   gc compute instances create "$name" --zone="$ZONE" --machine-type="$machine" \
     --image-family=ubuntu-2404-lts-amd64 --image-project=ubuntu-os-cloud \
     --boot-disk-size="${disk}GB" --boot-disk-type=pd-balanced --boot-disk-device-name="$name" \
-    --network="$name" --address="$ip" --tags="$name" --labels=app=open-lms \
+    --network="$name" --address="$ip" --tags="$name" --labels=app=open-lms --description="$mark" \
     --no-service-account --no-scopes --shielded-secure-boot \
     --metadata="enable-guest-attributes=TRUE,setup-code=$code" \
     --metadata-from-file="startup-script=$script" >/dev/null

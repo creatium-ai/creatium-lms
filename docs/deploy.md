@@ -365,7 +365,7 @@ in a code of this install.
 They are for trials. The LMS stops opening if such a service stops.
 
 **To delete it** and stop paying, run `bash deploy/google-cloud/install.sh --remove` in the same
-window. It deletes every course, person and file.
+window. It deletes every course, person and file, and nothing that it did not make itself.
 
 **On another cloud,** the same [server script](../deploy/one-click/server.sh) installs the LMS on any new
 Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where.
