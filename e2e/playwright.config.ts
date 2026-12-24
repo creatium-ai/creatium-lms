@@ -1,15 +1,22 @@
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+import { FRONT_PAGE_PORT, FRONT_PAGE_URL, WEB_PORT } from './helpers/ports';
 import { MOCK_API_PORT } from './mock-api/personas';
 
-const WEB_PORT = Number(process.env.E2E_WEB_PORT ?? 3000);
 const LOCAL_WEB_URL = `http://localhost:${WEB_PORT}`;
 const MOCK_API_URL = `http://localhost:${MOCK_API_PORT}`;
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const E2E_DIR = fileURLToPath(new URL('.', import.meta.url));
 const deployedUrl = process.env.E2E_BASE_URL;
 const reuseExistingServer = !process.env.CI;
+const START = 'pnpm --filter @open-lms/web exec next start';
+const WEB_ENV = {
+  API_BASE_URL: MOCK_API_URL,
+  COMPANY_ADDRESSES: 'true',
+  COMPANY_SIGN_UP: 'true',
+  OIDC_ISSUER: `${MOCK_API_URL}/realms/lms`,
+};
 
 export default defineConfig({
   testDir: './specs',
@@ -41,18 +48,21 @@ export default defineConfig({
           timeout: 30_000,
         },
         {
-          command: `pnpm turbo run build --filter=@open-lms/web && pnpm --filter @open-lms/web exec next start -p ${WEB_PORT}`,
+          command: `pnpm turbo run build --filter=@open-lms/web && ${START} -p ${WEB_PORT}`,
           cwd: REPO_ROOT,
-          env: {
-            API_BASE_URL: MOCK_API_URL,
-            COMPANY_ADDRESSES: 'true',
-            COMPANY_SIGN_UP: 'true',
-            OIDC_ISSUER: `${MOCK_API_URL}/realms/lms`,
-            LMS_WEB_URL: LOCAL_WEB_URL,
-          },
+          env: { ...WEB_ENV, LMS_WEB_URL: LOCAL_WEB_URL },
           url: LOCAL_WEB_URL,
           reuseExistingServer,
           timeout: 300_000,
+        },
+        // The same build with the front page on. Playwright starts it once the first one answers.
+        {
+          command: `${START} -p ${FRONT_PAGE_PORT}`,
+          cwd: REPO_ROOT,
+          env: { ...WEB_ENV, LMS_WEB_URL: FRONT_PAGE_URL, LMS_FRONT_PAGE: 'true' },
+          url: `${FRONT_PAGE_URL}/health`,
+          reuseExistingServer,
+          timeout: 60_000,
         },
       ],
 });
