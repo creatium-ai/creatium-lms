@@ -161,7 +161,7 @@ in `docs/sample-data.md`.
   `PRIVATE_NAMES` secret), dependency licence check, format, lint, typecheck, script tests, build,
   browser smoke tests, and the unit and integration tests. The first failure stops the run.
 - `smoke.yml`: builds the four images (api, web, keycloak, seaweedfs) and runs the clean-install smoke
-  test, on every change to apps, packages or deploy.
+  test. It runs on main, and on a pull request once it gets the label `ready-to-merge`.
 - `browser-tests.yml` runs every browser test once a day and on manual dispatch. Pull requests run
   the smoke tests only, in `ci.yml`, and only when they change something those tests load.
 - `backup.yml` runs a disposable backup and restore test nightly and on manual dispatch.
