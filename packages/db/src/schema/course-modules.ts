@@ -10,14 +10,28 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { contentChecks, linkShownColumns, pageOfOrganisation } from './content-checks.js';
+import {
+  contentChecks,
+  linkShownColumns,
+  pageOfOrganisation,
+  toolOfOrganisation,
+} from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { organisations } from './organisations.js';
 
-/** What an item can be. An LTI tool is not one yet: what it reports goes to a whole course. */
-export const ITEM_KINDS = ['link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page'] as const;
+/** What an item can be. With `lti` it opens an outside tool, which reports to that item alone. */
+export const ITEM_KINDS = [
+  'link',
+  'video',
+  'coach',
+  'roleplay',
+  'scorm',
+  'cmi5',
+  'page',
+  'lti',
+] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
 export const MAX_COURSE_MODULES = 50;
@@ -93,6 +107,8 @@ export const courseItems = pgTable(
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
     completionPercent: integer('completion_percent'),
     launchTargetId: text('launch_target_id'),
+    /** Only a tool lesson has one: the tool its address belongs to. */
+    ltiToolId: uuid('lti_tool_id'),
     ...linkShownColumns(),
     /** Where its content was copied from. A later change there does not reach this item. */
     libraryItemId: uuid('library_item_id'),
@@ -127,7 +143,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page', 'lti')`,
     ),
     check(
       'course_items_removed_leaves',
@@ -140,6 +156,7 @@ export const courseItems = pgTable(
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
     ...pageOfOrganisation('course_items', t),
+    ...toolOfOrganisation('course_items', t),
     ...contentChecks('course_items', t),
   ],
 );
