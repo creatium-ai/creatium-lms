@@ -10,9 +10,10 @@ import {
 } from '../../__tests__/course-seeds.js';
 import { LINK_ITEM } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
-import { attempts } from '../../schema.js';
+import { attempts, enrolments } from '../../schema.js';
 import { findActiveCourse, pickActiveCourse } from '../active-course.js';
 import { launchItem } from '../items/launch.js';
+import { findMyOutline } from '../items/outline.js';
 import { recordLaunchResult } from '../launch-result.js';
 import { launchCourse } from '../launch.js';
 import { listMyCourses } from '../lists.js';
@@ -157,5 +158,40 @@ describe('after the end', () => {
     expect(await pickActiveCourse(t.db, who)).toBe(false);
     const asked = { ...who, asOf: new Date(), months: 1, recent: 5, dueSoonDays: 7 };
     expect(await readMySummary(t.db, asked)).toMatchObject({ courses: { total: 1 }, recent: [] });
+  });
+});
+
+/** Whether each answer about the person's own course says that it can be opened. */
+async function available(who: SeededEnrolment) {
+  const found = await findMyCourse(t.db, who);
+  const outline = await findMyOutline(t.db, who);
+  const { items } = await listMyCourses(t.db, { ...who, limit: 10 });
+  return [
+    items[0].available,
+    found.status === 'found' && found.course.available,
+    outline.status === 'found' && outline.outline.course.available,
+  ];
+}
+
+const completed = async (who: SeededEnrolment) => {
+  await t.db.update(enrolments).set({ completedAt: new Date() }).where(eq(enrolments.id, who.id));
+  return who;
+};
+
+describe.each([
+  ['a course of one piece', () => enrolled()],
+  ['a course made of modules', () => seedInModules(t.db, org, [LINK_ITEM])],
+  ['a completed course', async () => completed(await enrolled())],
+])('whether %s can be opened', (_course, seed: () => Promise<SeededEnrolment>) => {
+  it('is yes a minute before the end, in the list, the course and the outline', async () => {
+    const who = await seed();
+    await setEnd(t.db, who, OPEN);
+    expect(await available(who)).toEqual([true, true, true]);
+  });
+
+  it('is no a minute after it, and the course stays listed', async () => {
+    const who = await seed();
+    await setEnd(t.db, who, ENDED);
+    expect(await available(who)).toEqual([false, false, false]);
   });
 });

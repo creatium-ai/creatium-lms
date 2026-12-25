@@ -55,7 +55,7 @@ export const MyOutline = z.object({
   pathDueAt: z.iso.datetime().optional(),
   endsAt: z.iso.datetime().optional(),
   ended: z.boolean().optional(),
-  /** Whether its items can be opened now. False once unpublished. */
+  /** Whether its items can be opened now. False once unpublished, and once access ended. */
   available: z.boolean(),
   itemCounts: ItemCounts,
   /** The course as a whole: the average of its items. Nothing is reported to its id. */

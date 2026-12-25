@@ -1,6 +1,12 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ErrorBody, ItemLaunchResponse, MyCourse, MyOutline } from '@open-lms/contracts';
+import {
+  ErrorBody,
+  ItemLaunchResponse,
+  MyCourse,
+  MyCourseList,
+  MyOutline,
+} from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { seedInModules, VIDEO_ITEM } from '@open-lms/db/testing';
 import { openWorld, type World } from '../../__tests__/world.js';
@@ -43,6 +49,7 @@ describe('a course whose access ends', () => {
     const course = MyCourse.parse((await learner.call('get', base)).body);
     expect(course.endsAt).toBeDefined();
     expect(course.ended).toBeUndefined();
+    expect(course.available).toBe(true);
   });
 
   it('refuses to open a minute after, and says it has ended', async () => {
@@ -57,6 +64,9 @@ describe('a course whose access ends', () => {
     expect(course.ended).toBe(true);
     const outline = MyOutline.parse((await learner.call('get', `${base}/outline`)).body);
     expect([outline.ended, outline.endsAt]).toEqual([true, course.endsAt]);
+    expect([course.available, outline.available]).toEqual([false, false]);
+    const mine = MyCourseList.parse((await learner.call('get', '/me/courses')).body);
+    expect(mine.items).toMatchObject([{ available: false, ended: true }]);
   });
 
   it('says nothing of an end where there is none', async () => {

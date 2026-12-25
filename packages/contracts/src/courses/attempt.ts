@@ -99,7 +99,10 @@ export const MyCourse = z.object({
   /** True once `endsAt` has passed, by the server's clock. */
   ended: z.boolean().optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
-  /** Whether it can be launched now. False once unpublished: it is shown because it was completed. */
+  /**
+   * Whether it can be launched now. False once unpublished, when it is shown because it was
+   * completed, and once the person's access ended (`ended`).
+   */
   available: z.boolean(),
   course: z.object({
     id: z.guid(),
