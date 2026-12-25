@@ -50,6 +50,53 @@ const pageFor = async (query: string) => {
   return AuditEventsPage.parse(res.body);
 };
 
+/** What a connection of a real pool says when its time limit ends a statement. */
+const STOPPED = Object.assign(new Error('canceling statement'), { code: '57014' });
+
+/** The test database, counting the transactions at work: each holds one connection of a pool. */
+function watchedDb(stopped?: number) {
+  const seen = { started: 0, open: 0, most: 0 };
+  const transaction = async (...args: Parameters<Database['transaction']>): Promise<unknown> => {
+    seen.started += 1;
+    seen.open += 1;
+    seen.most = Math.max(seen.most, seen.open);
+    try {
+      if (seen.started === stopped) {
+        throw STOPPED;
+      }
+      return await t.db.transaction(...args);
+    } finally {
+      seen.open -= 1;
+    }
+  };
+  return { seen, db: Object.assign(Object.create(t.db), { transaction }) as Database };
+}
+
+describe('what a page with the number costs', () => {
+  it('is one connection at a time: the list first, then the count', async () => {
+    const { seen, db } = watchedDb();
+    const res = await get(admin, '?limit=3&total=true', db).sent;
+    expect(res.body).toMatchObject({ total: ALL });
+    expect(seen).toMatchObject({ started: 2, most: 1, open: 0 });
+  });
+
+  it('is never the page itself: it comes without the number when the count is stopped', async () => {
+    const { logged, sent } = get(admin, '?limit=3&total=true', watchedDb(2).db);
+    const res = await sent;
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(3);
+    expect(res.body).not.toHaveProperty('total');
+    expect(logged.find(({ msg }) => msg === 'audit log read')).toMatchObject({ counted: false });
+  });
+
+  it('is no count at all for a search that is refused', async () => {
+    const { seen, db } = watchedDb(1);
+    const res = await get(admin, '?limit=3&total=true', db).sent;
+    expect(res.body).toMatchObject({ error: { code: 'query_too_broad' } });
+    expect(seen.started).toBe(1);
+  });
+});
+
 describe('how many records the log has', () => {
   it('is all of this organisation\u2019s and none of another\u2019s, on every page', async () => {
     const first = await pageFor('?limit=3&total=true');
