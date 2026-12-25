@@ -2,7 +2,7 @@
 
 import { InvitePasswordBody } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { WANTED_LMS_PATH } from '../_lms/paths';
 import type { EntryBrand } from '../admin/_entry/BrandName';
 import { EntryPage } from '../admin/_entry/EntryPage';
@@ -19,10 +19,11 @@ export interface StartFormProps {
   brand: EntryBrand;
   origin: string;
   signInPath: string;
-  /** Nobody could sign in with an emailed code here, so the password cannot be skipped. */
-  passwordRequired: boolean;
-  /** The request whose code was already right, when the page is read again. */
-  checkedId?: string;
+  /**
+   * Nobody could sign in with an emailed code here, so the password cannot be skipped. Left out
+   * where a page drawn again could not find out: the first answer holds.
+   */
+  passwordRequired?: boolean;
 }
 
 /** Each new screen is read from its heading; a problem takes the person to its field. */
@@ -81,7 +82,8 @@ function submit(form: SignUpForm): void {
   }
 }
 
-interface FormProps extends Pick<StartFormProps, 'origin' | 'passwordRequired'> {
+interface FormProps extends Pick<StartFormProps, 'origin'> {
+  passwordRequired: boolean;
   form: SignUpForm;
   card: RefObject<HTMLFormElement | null>;
 }
@@ -114,8 +116,9 @@ function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.E
 
 /** Three short screens: the company, the code from the email, and a password if wanted. */
 export function StartForm(props: StartFormProps): JSX.Element {
-  const { brand, signInPath, passwordRequired } = props;
-  const form = useSignUp(props.checkedId);
+  const { brand, signInPath } = props;
+  const [passwordRequired] = useState(props.passwordRequired ?? false);
+  const form = useSignUp();
   const { heading, card } = useFocus(form, form.created ? 'created' : form.step);
   const later = form.step === 'details' ? 'first' : 'later';
   useBack(form.created ? 'done' : later, form.busy !== undefined, form.changeEmail);

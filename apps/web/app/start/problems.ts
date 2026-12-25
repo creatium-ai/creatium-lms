@@ -19,10 +19,13 @@ export const ERROR = {
 export type Problem = keyof typeof ERROR;
 
 /** The server says how long. Without that it is only a few minutes. */
-export const waitFor = (minutes?: number): string =>
-  minutes === undefined
-    ? ERROR.wait
-    : `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, then try again.`;
+export function waitFor(minutes?: number): string {
+  if (minutes === undefined) {
+    return ERROR.wait;
+  }
+  const [count, unit] = minutes < 120 ? [minutes, 'minute'] : [Math.ceil(minutes / 60), 'hour'];
+  return `Too many tries. Wait ${count} ${unit}${count === 1 ? '' : 's'}, then try again.`;
+}
 
 export function problemOf({ code, paths }: ApiFailure): Problem {
   if (code === 'too_many_requests') {

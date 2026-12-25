@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { watchSignIn } from '../../invite/_ui/__tests__/create-password-kit';
-import { checkCode, sendCode } from '../actions';
+import { checkCode, confirmCompany, sendCode } from '../actions';
 import Missing from '../../sign-up/not-found';
 import StartPage, { generateMetadata } from '../../sign-up/page';
 import OldPage from '../page';
@@ -26,9 +26,10 @@ const kept = vi.hoisted(() => {
 });
 vi.mock('next/headers', () => ({
   cookies: async () => kept,
-  headers: async () => new Headers({ 'x-forwarded-for': '192.0.2.1, 203.0.113.8' }),
+  headers: async () => requested,
 }));
 
+const requested = vi.hoisted(() => new Headers({ 'x-forwarded-for': '192.0.2.1, 203.0.113.8' }));
 const API = 'https://api.example.org/company-sign-up';
 const ID = '9d2e15bd-bb7b-45af-a10a-e53458983a3d';
 const PROOF = ['p', 'A'.repeat(42)].join('');
@@ -73,6 +74,7 @@ afterEach(() => {
   send.mockReset();
   kept.set.mockClear();
   kept.values.clear();
+  requested.delete('next-action');
   sessionStorage.clear();
   history.replaceState(null, '');
   vi.unstubAllGlobals();
@@ -349,6 +351,10 @@ describe('a company starting on its own', () => {
     back.mockRestore();
   });
 
+  /** What the browser still holds as a proof. */
+  const proofs = () =>
+    [...kept.values].filter(([name, value]) => name.startsWith('lms_sign_up_proof') && value);
+
   /** What a reload does: the page is made again, with only what the browser kept. */
   async function reload() {
     cleanup();
@@ -405,7 +411,14 @@ describe('a company starting on its own', () => {
     await toCode();
     const before = { ...sessionStorage };
     expect(Object.values(before).map((value) => JSON.parse(String(value)))).toEqual([
-      { id: ID, name: 'River Mill', email: EMAIL, slug: 'river-mill-2' },
+      {
+        id: ID,
+        name: 'River Mill',
+        email: EMAIL,
+        slug: 'river-mill-2',
+        checked: false,
+        until: expect.any(Number),
+      },
     ]);
     expect(kept.set).not.toHaveBeenCalled();
     const signIn = watchSignIn();
@@ -414,7 +427,7 @@ describe('a company starting on its own', () => {
       type('Code', '012345');
       await waitFor(() => expect(signIn.asked).toHaveLength(1));
       expect(sessionStorage).toHaveLength(0);
-      expect(kept.values.has('lms_sign_up_proof')).toBe(false);
+      expect(proofs()).toEqual([]);
     } finally {
       signIn.stop();
     }
@@ -424,11 +437,89 @@ describe('a company starting on its own', () => {
     await toPassword();
     await reload();
     await screen.findByLabelText('New password');
-    send.mockResolvedValueOnce(fail(400, 'validation_failed', 'body.proof'));
+    kept.values.clear();
     await click('Skip for now');
     await alert(/took too long/);
     await reload();
     await waitFor(() => expect(title().textContent).toBe('Check your email'));
+  });
+
+  it('keeps the ID of the request with the tab, and out of the page and the cookies', async () => {
+    await toPassword();
+    expect(proofs()).toHaveLength(1);
+    expect(JSON.stringify([...kept.values])).not.toContain(ID);
+    const page = await StartPage();
+    expect(JSON.stringify(page.props)).not.toContain(ID);
+    expect(document.body.innerHTML).not.toContain(ID);
+    // A new tab starts from the beginning.
+    sessionStorage.clear();
+    await reload();
+    expect(title().textContent).toBe('Sign up');
+    expect(document.body.innerHTML).not.toContain(ID);
+  });
+
+  it('takes no proof for a request it was not kept for', async () => {
+    await toPassword();
+    const before = posts().length;
+    expect(await confirmCompany({ id: SECOND })).toMatchObject({ ok: false });
+    expect(posts()).toHaveLength(before);
+    expect(proofs()).toHaveLength(1);
+  });
+
+  it('leaves the proof of another tab alone', async () => {
+    await toPassword();
+    const tab = { ...sessionStorage };
+    cleanup();
+    sessionStorage.clear();
+    history.replaceState(null, '');
+    await details();
+    send.mockResolvedValueOnce(Response.json({ id: SECOND }));
+    await click('Continue');
+    await screen.findByLabelText('Code');
+    type('Code', '012345');
+    await screen.findByLabelText('New password');
+    const signIn = watchSignIn();
+    try {
+      await click('Skip for now');
+      await waitFor(() => expect(signIn.asked).toHaveLength(1));
+      expect(bodies().at(-1)).toEqual({ id: SECOND, proof: PROOF });
+      Object.assign(sessionStorage, tab);
+      await reload();
+      await screen.findByLabelText('New password');
+      await click('Skip for now');
+      await waitFor(() => expect(signIn.asked).toHaveLength(2));
+      expect(bodies().at(-1)).toEqual({ id: ID, proof: PROOF });
+    } finally {
+      signIn.stop();
+    }
+  });
+
+  it('forgets the proof once another email is asked for', async () => {
+    await toPassword();
+    fireEvent.popState(window);
+    expect(title().textContent).toBe('Sign up');
+    await waitFor(() => expect(proofs()).toEqual([]));
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('starts again after the time a code works', async () => {
+    await toCode();
+    const later = Date.now() + 15 * 60_000 + 1;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    await reload();
+    expect(title().textContent).toBe('Sign up');
+    now.mockRestore();
+  });
+
+  it('keeps the form when the page drawn after an action cannot ask the API', async () => {
+    passwordRequired = true;
+    const { rerender } = renderInTheme(await StartPage());
+    type('Company name', 'River Mill');
+    requested.set('next-action', 'example');
+    send.mockResolvedValueOnce(fail(503, 'internal'));
+    rerender(await StartPage());
+    expect(field('Company name').value).toBe('River Mill');
+    expect(screen.queryByText(/could not reach/i)).toBeNull();
   });
 
   it('starts again after a reload once another email was asked for', async () => {
@@ -477,6 +568,7 @@ describe('a company starting on its own', () => {
     [840, 'Wait 14 minutes'],
     [61, 'Wait 2 minutes'],
     [20, 'Wait 1 minute,'],
+    [86_400, 'Wait 24 hours,'],
     [undefined, 'Wait a few minutes'],
   ])('says only how long to wait when no new code is sent (%s s)', async (seconds, words) => {
     await toCode();

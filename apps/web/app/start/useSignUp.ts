@@ -1,7 +1,7 @@
 import { CheckCompanySignUpBody, RESERVED_COMPANY_SLUGS } from '@open-lms/contracts';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { ApiFailure } from '../_api/call';
-import { checkCode, confirmCompany, sendCode } from './actions';
+import { checkCode, confirmCompany, forgetSignUpProof, sendCode } from './actions';
 import { forgetSignUp, keepSignUp, keptSignUp } from './kept';
 import { problemOf, type Problem } from './problems';
 import { useAddress } from './useAddress';
@@ -91,34 +91,36 @@ const digitsOf = (text: string): string => text.replace(/\D/g, '').slice(0, CODE
 const isWhole = (code: string): boolean =>
   CheckCompanySignUpBody.shape.code.safeParse(code).success;
 
-/** Keeps what is typed between the steps. The code and the password are kept nowhere else. */
-export function useSignUp(checkedId?: string) {
-  const sending = useRef(false);
-  const [fields, setFields] = useState<Fields>(EMPTY);
-  const address = useAddress(fields.name, !fields.id && !fields.busy);
-  const update = (changes: Changes) =>
-    setFields((before) => ({ ...before, problem: undefined, ...changes }));
+type Address = ReturnType<typeof useAddress>;
+type Update = (changes: Changes) => void;
 
-  const remember = (changes: Changes): void => {
-    const { name, email } = fields;
-    if (changes.id) {
-      keepSignUp({ id: changes.id, name, email, slug: address.slug });
-    } else if (changes.created || 'id' in changes) {
-      forgetSignUp();
-    }
-  };
+/** This tab keeps which step it is on, so a reload stays there. */
+function useKept(fields: Fields, address: Address, update: Update) {
   const restore = useEffectEvent(() => {
     const kept = keptSignUp();
     if (kept) {
-      const { id, name, email, slug } = kept;
-      address.edit(slug);
-      update({ id, name, email, checked: id === checkedId });
+      const { id, name, email, checked } = kept;
+      address.edit(kept.slug);
+      update({ id, name, email, checked });
     }
   });
   useEffect(() => restore(), []);
+  return (changes: Changes): void => {
+    const { name, email } = fields;
+    const id = 'id' in changes ? changes.id : fields.id;
+    if (changes.created || id === undefined) {
+      forgetSignUp();
+    } else if (changes.id || changes.proof || changes.problem === 'old') {
+      keepSignUp({ id, name, email, slug: address.slug, checked: changes.proof !== undefined });
+    }
+  };
+}
 
-  /** `typed` is what only just changed, which the fields hold one render later. */
-  const run = async (job: Job, typed: Changes = {}): Promise<void> => {
+/** One request at a time. `typed` is what only just changed, which the fields hold one render later. */
+function useRun(fields: Fields, address: Address, update: Update) {
+  const sending = useRef(false);
+  const remember = useKept(fields, address, update);
+  return async (job: Job, typed: Changes = {}): Promise<void> => {
     if (sending.current) {
       return;
     }
@@ -135,6 +137,16 @@ export function useSignUp(checkedId?: string) {
     sending.current = false;
     update({ ...changes, busy: undefined });
   };
+}
+
+/** Keeps what is typed between the steps. The code and the password are kept nowhere else. */
+export function useSignUp() {
+  const [fields, setFields] = useState<Fields>(EMPTY);
+  const address = useAddress(fields.name, !fields.id && !fields.busy);
+  const update: Update = (changes) =>
+    setFields((before) => ({ ...before, problem: undefined, ...changes }));
+  const run = useRun(fields, address, update);
+  const step = stepOf(fields);
   /** Six digits send themselves, typed, pasted or filled in by the phone. */
   const typeCode = (text: string): void => {
     const code = digitsOf(text);
@@ -144,18 +156,15 @@ export function useSignUp(checkedId?: string) {
     address.edit(slug);
     update({});
   };
-  return {
-    ...fields,
-    step: stepOf(fields),
-    address: { ...address, edit },
-    update,
-    run,
-    typeCode,
-    changeEmail: () => {
-      forgetSignUp();
-      update(DETAILS);
-    },
+  const changeEmail = () => {
+    if (step === 'password') {
+      // Without an answer it runs out by itself.
+      forgetSignUpProof(fields.id).catch(() => undefined);
+    }
+    forgetSignUp();
+    update(DETAILS);
   };
+  return { ...fields, step, address: { ...address, edit }, update, run, typeCode, changeEmail };
 }
 
 export type SignUpForm = ReturnType<typeof useSignUp>;

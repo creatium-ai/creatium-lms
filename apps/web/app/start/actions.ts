@@ -14,8 +14,8 @@ import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { askSignUp } from '../_api/company-sign-up';
 import { keepWanted } from '../_lms/wanted-lms';
-import { problemOf } from './problems';
-import { forgetProof, keepProof, proofIn } from './proof';
+import { problemOf, type Problem } from './problems';
+import { forgetProof, keepProof, proofOf } from './proof';
 
 const invalid = (path: PropertyKey | undefined) => ({
   ok: false as const,
@@ -59,7 +59,7 @@ export async function checkCode(value: unknown, company: unknown) {
     keepWanted(await cookies(), wanted.data);
   }
   if (answer.ok && 'proof' in answer.data) {
-    keepProof(await cookies(), { id: body.data.id, proof: answer.data.proof });
+    keepProof(await cookies(), body.data.id, answer.data.proof);
   }
   return answer;
 }
@@ -72,9 +72,12 @@ async function withKeptProof(value: unknown): Promise<unknown> {
   if (!asked || asked.proof !== undefined) {
     return value;
   }
-  const kept = proofIn(await cookies());
-  return kept?.id === asked.id ? { ...asked, proof: kept.proof } : value;
+  const proof = proofOf(await cookies(), asked.id);
+  return proof ? { ...asked, proof } : value;
 }
+
+/** After these the person starts again from an earlier step, with a new code. */
+const STARTS_AGAIN: readonly Problem[] = ['code', 'taken', 'name', 'slug', 'email'];
 
 export async function confirmCompany(value: unknown) {
   const body = ConfirmCompanySignUpBody.safeParse(await withKeptProof(value));
@@ -82,9 +85,15 @@ export async function confirmCompany(value: unknown) {
     return invalid(body.error.issues[0]?.path[0]);
   }
   const answer = await askSignUp('/confirm', ConfirmCompanySignUpResponse, body.data);
-  if (answer.ok || problemOf(answer.failure) === 'code') {
-    // Used up, or too old to be used again.
-    forgetProof(await cookies());
+  if (answer.ok || STARTS_AGAIN.includes(problemOf(answer.failure))) {
+    forgetProof(await cookies(), body.data.id);
   }
   return answer;
+}
+
+/** Another email was asked for, so the proof of the one before is not needed any more. */
+export async function forgetSignUpProof(id: unknown): Promise<void> {
+  if (typeof id === 'string') {
+    forgetProof(await cookies(), id);
+  }
 }

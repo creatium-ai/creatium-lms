@@ -32,13 +32,14 @@ it('keeps lookups, confirmations and mail independent for each client', () => {
 });
 
 it('says how long the mail limit lasts, from its own setting', () => {
-  const limit = signUpLimits({
-    COMPANY_SIGN_UP_MAILS_PER_EMAIL: '1',
-    COMPANY_SIGN_UP_WINDOW_MINUTES: '40',
-  });
-  const send = () => limit.mail('a', 'a@example.test', vi.fn());
+  // First: the limits take the clock when they are made.
   vi.useFakeTimers();
   try {
+    const limit = signUpLimits({
+      COMPANY_SIGN_UP_MAILS_PER_EMAIL: '1',
+      COMPANY_SIGN_UP_WINDOW_MINUTES: '40',
+    });
+    const send = () => limit.mail('a', 'a@example.test', vi.fn());
     send();
     vi.advanceTimersByTime(10 * 60_000);
     expect(send).toThrow(expect.objectContaining({ retryAfterMs: 30 * 60_000 }));
