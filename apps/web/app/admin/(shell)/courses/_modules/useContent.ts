@@ -55,6 +55,21 @@ function useKeeping({ courseId, owner }: ContentOptions, edit: Edit) {
   };
 }
 
+/** Keeps a change that comes after the page was left, such as the last words of a lesson. */
+function useLate({ courseId, owner }: ContentOptions, edit: Edit) {
+  const isLeft = useIsLeft();
+  const latest = useRef(edit);
+  useEffect(() => {
+    latest.current = edit;
+  }, [edit]);
+  return (change: Change): void => {
+    if (isLeft.current) {
+      latest.current = withChange(latest.current, change);
+      keepEdit(owner, courseId, latest.current);
+    }
+  };
+}
+
 /** The changes, put back after a reload took the page away. */
 function useKeptEdit(options: ContentOptions) {
   const { courseId, owner, modules } = options;
@@ -72,6 +87,7 @@ function useKeptEdit(options: ContentOptions) {
     }
   }, []);
   const forget = useKeeping(options, edit);
+  const keepLate = useLate(options, edit);
 
   /** At once: a reload can come before React runs an effect. */
   const mark = (next: Edit) => {
@@ -85,6 +101,7 @@ function useKeptEdit(options: ContentOptions) {
     setRestored(false);
   };
   const apply = (change: Change) => {
+    keepLate(change);
     setEdit((now) => withChange(now, change));
     setRestored(false);
     // What was refused is no longer what is here.
