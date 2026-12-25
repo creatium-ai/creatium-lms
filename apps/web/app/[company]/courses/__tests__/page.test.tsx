@@ -1,11 +1,11 @@
 import { act, cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { signedInAs } from '../../../../test/me';
+import { personWith, signedInAs } from '../../../../test/me';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { readCompany } from '../../../_api/company';
 import { loadMe } from '../../../_api/me';
-import { isAnotherOfMine } from '../../../_lms/address';
+import { readMyLms } from '../../../_api/my-lms';
 import CompanyCoursePage from '../[courseId]/page';
 
 vi.mock(
@@ -17,7 +17,7 @@ vi.mock('../../../_api/company', async () => ({
   ...(await vi.importActual<Record<string, unknown>>('../../../_api/company')),
   readCompany: vi.fn(),
 }));
-vi.mock('../../../_lms/address', () => ({ isAnotherOfMine: vi.fn() }));
+vi.mock('../../../_api/my-lms', () => ({ readMyLms: vi.fn() }));
 vi.mock('../../../_auth/kept-sign-in-ways', () => ({
   keptSignInWays: async () => ({ kind: 'known', password: true, providers: [] }),
 }));
@@ -34,7 +34,6 @@ beforeEach(() => {
   resetNavigation(LINK);
   vi.stubEnv('COMPANY_ADDRESSES', 'true');
   vi.mocked(loadMe).mockResolvedValue({ kind: 'signed_out' });
-  vi.mocked(isAnotherOfMine).mockResolvedValue(false);
   vi.mocked(readCompany).mockResolvedValue({
     ok: true,
     data: { name: 'Example School', look: null, logo: null, signIn: null },
@@ -59,9 +58,23 @@ it('leads someone signed in to the course', async () => {
   await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/courses\/course-1$/);
 });
 
-it('opens the right LMS first for someone who has several', async () => {
-  vi.mocked(loadMe).mockResolvedValue(signedInAs());
-  vi.mocked(isAnotherOfMine).mockResolvedValue(true);
+/** Someone with two LMSs, of which `birch` is open. */
+const withOther = (slug: string) => {
+  vi.mocked(loadMe).mockResolvedValue({ kind: 'ok', me: { ...personWith(), manyLms: true } });
+  const items = [
+    { slug: 'birch', open: true },
+    { slug, open: false },
+  ];
+  vi.mocked(readMyLms).mockResolvedValue({ ok: true, data: { items, canCreate: false } } as never);
+};
+
+it('answers someone who is not in that company as for a course that does not exist', async () => {
+  withOther('pine');
+  await expect(page()).rejects.toThrow(/^NEXT_REDIRECT \/courses\/course-1$/);
+});
+
+it('opens the LMS of the link first when another of theirs is open', async () => {
+  withOther('north-1');
   await expect(page()).rejects.toThrow(
     /^NEXT_REDIRECT \/account\/lms\/open\?address=north-1&course=course-1$/,
   );
