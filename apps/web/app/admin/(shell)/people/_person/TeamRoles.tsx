@@ -1,15 +1,11 @@
 'use client';
 
-import { ArrowRightIcon } from '@open-lms/maker-ui';
 import type { PersonUnitRole } from '@open-lms/contracts';
 import type { JSX } from 'react';
-import { ActionLink } from '../../../_ui/parts';
-import { unitManagersHref } from '../../roles/_state/address';
 import { roleOver } from '../_copy/roles';
 import * as S from './styles';
 import type { TeamRolesView } from './team-roles';
 
-const NONE = 'No roles over a team.';
 const MORE = 'There are more. The Roles page lists them all.';
 const PROBLEM = 'The roles over teams could not be loaded. Reload to try again.';
 
@@ -23,9 +19,6 @@ function byRole(items: readonly PersonUnitRole[]): [string, PersonUnitRole[]][] 
 }
 
 function Held({ items, more }: { items: readonly PersonUnitRole[]; more: boolean }): JSX.Element {
-  if (items.length === 0) {
-    return <S.Small>{NONE}</S.Small>;
-  }
   return (
     <>
       {byRole(items).map(([role, units]) => {
@@ -46,8 +39,11 @@ function Held({ items, more }: { items: readonly PersonUnitRole[]; more: boolean
   );
 }
 
-/** The roles a person holds over teams: read here, given and removed on the Roles page. */
-export function TeamRoles({ view }: { view: TeamRolesView }): JSX.Element {
+/** The roles a person holds over teams, if any. They are given and removed on the Roles page. */
+export function TeamRoles({ view }: { view: TeamRolesView }): JSX.Element | null {
+  if (view.kind === 'held' && view.items.length === 0) {
+    return null;
+  }
   return (
     <S.TeamRoles>
       <S.RoleName as="h3">Over teams</S.RoleName>
@@ -56,12 +52,6 @@ export function TeamRoles({ view }: { view: TeamRolesView }): JSX.Element {
       ) : (
         <S.Small role="status">{PROBLEM}</S.Small>
       )}
-      <div>
-        <ActionLink href={unitManagersHref(null)}>
-          Change on Roles
-          <ArrowRightIcon />
-        </ActionLink>
-      </div>
     </S.TeamRoles>
   );
 }

@@ -14,6 +14,7 @@ import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
+import { learningNow } from './person-learning.ts';
 import {
   letManage,
   listed,
@@ -215,7 +216,9 @@ const ROUTES: Route[] = [
     run: (call, parts) =>
       withId(parts, (id) => {
         const person = call.state.people.find((candidate) => candidate.id === id);
-        return person ? { status: 200, body: shown(person) } : failure('not_found');
+        return person
+          ? { status: 200, body: { ...shown(person), learning: learningNow(call.token, id) } }
+          : failure('not_found');
       }),
   },
   {

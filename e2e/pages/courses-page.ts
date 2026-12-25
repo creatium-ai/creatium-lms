@@ -184,6 +184,16 @@ export class CoursesPage {
     return this.main.getByRole('list', { name: 'Courses' }).getByRole('link');
   }
 
+  /** The foot of the list: which courses these are, how many go on a page, and the other pages. */
+  get pages(): Locator {
+    return this.main.getByRole('navigation', { name: 'Pages of courses' });
+  }
+
+  async chooseSize(size: string): Promise<void> {
+    await this.pages.getByRole('combobox', { name: 'Rows per page' }).click();
+    await this.option(size).click();
+  }
+
   course(name: string): Locator {
     return this.main.getByRole('link', { name });
   }

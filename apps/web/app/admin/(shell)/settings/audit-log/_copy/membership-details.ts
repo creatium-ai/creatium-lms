@@ -17,6 +17,7 @@ const FILE_OF: Readonly<Record<string, string>> = {
 export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => string>> = {
   keptBy: ([keeper = '']) => `Still enrolled by ${KEPT_BY[keeper] ?? keeper}`,
   added: ([count = '']) => `${counted(count, 'person', 'people')} added`,
+  updated: ([count = '']) => `${counted(count, 'person', 'people')} changed`,
   people: ([count = '']) => counted(count, 'person', 'people'),
   members: ([count = '']) => `Had ${counted(count, 'person', 'people')} in it`,
   filter: ([filter = '']) => FILE_OF[filter] ?? `Only: ${filter}`,
@@ -25,4 +26,10 @@ export const MEMBERSHIP_DETAILS: Readonly<Record<string, (value: string[]) => st
 };
 
 /** Details that only count people. */
-export const PEOPLE_COUNTS: readonly string[] = ['added', 'existing', 'people', 'members'];
+export const PEOPLE_COUNTS: readonly string[] = [
+  'added',
+  'updated',
+  'existing',
+  'people',
+  'members',
+];

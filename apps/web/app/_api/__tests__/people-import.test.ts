@@ -7,13 +7,14 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 
 const API = 'http://api.test';
 const FILE = 'email\nana@example.com\n';
-const RESULT = { added: 1, existing: 0, skipped: 0 };
+const RESULT = { added: 1, changed: 0, existing: 0, skipped: 0 };
+const KEY = 'a'.repeat(64);
 
 const answering = (status: number, body: unknown) =>
   vi.fn(async () => new Response(JSON.stringify(body), { status }));
 const session = (send: typeof fetch) => ({ token: 'token-abc', baseUrl: API, fetch: send });
-const upload = (text: string, length = text.length) =>
-  new Request('http://lms.test/x', {
+const upload = (text: string, length = text.length, query = '') =>
+  new Request(`http://lms.test/x${query}`, {
     method: 'PUT',
     body: text,
     headers: { 'content-length': String(length) },
@@ -36,9 +37,23 @@ describe('passing a file of people on to the API', () => {
     });
   });
 
+  it('hands on that people are updated too, with the key of what was seen, and nothing else', async () => {
+    const send = answering(200, RESULT);
+    await forwardImport(
+      upload(FILE, FILE.length, `?updateExisting=true&changes=${KEY}&skipRefused=false`),
+      session(send),
+    );
+    expect(sent(send).url).toBe(
+      `${API}/people/import?skipRefused=true&changes=${KEY}&updateExisting=true`,
+    );
+    const other = await forwardImport(upload(FILE, FILE.length, '?changes=all'), session(send));
+    expect(other).toMatchObject({ failure: { code: 'validation_failed', status: 400 } });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('checks it at an address of its own', async () => {
     const send = answering(200, {
-      counts: { new: 0, existing: 0, refused: 0 },
+      counts: { new: 0, changed: 0, existing: 0, refused: 0 },
       encoding: 'utf-8',
       ignoredColumns: [],
       rows: [],
@@ -46,6 +61,9 @@ describe('passing a file of people on to the API', () => {
     });
     expect(await forwardImportCheck(upload(FILE), session(send))).toMatchObject({ ok: true });
     expect(sent(send).url).toBe(`${API}/people/import/check`);
+    const again = answering(200, {});
+    await forwardImportCheck(upload(FILE, FILE.length, '?updateExisting=true'), session(again));
+    expect(sent(again).url).toBe(`${API}/people/import/check?updateExisting=true`);
   });
 
   it.each([

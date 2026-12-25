@@ -121,6 +121,8 @@ export interface LearnersSectionProps {
   abilities: Abilities;
   /** Opens the enrol dialog with the page. */
   enrolNow?: boolean;
+  /** False for a manager of some teams, who is given only their people. */
+  everyone?: boolean;
 }
 
 /** The filter and the file are there once anyone was ever enrolled. */
@@ -129,16 +131,17 @@ const hasBar = ({ status, rows, after }: Listed): boolean =>
 
 interface TopProps extends Pick<LearnersSectionProps, 'view'> {
   file: FileExport;
+  everyone?: boolean;
   onFilter: (status: LearnerStatus) => void;
   /** Enrolling, for who may and where the page has no picture to offer it on. */
   children: ReactNode;
 }
 
-function Top({ file, view, onFilter, children }: TopProps): JSX.Element | null {
+function Top({ file, view, everyone, onFilter, children }: TopProps): JSX.Element | null {
   if (view.kind === 'learners' && hasBar(view)) {
     const nobody = view.rows.length === 0;
     return (
-      <LearnersBar {...{ file, nobody, onFilter }} status={view.status}>
+      <LearnersBar {...{ file, nobody, everyone, onFilter }} status={view.status}>
         {children}
       </LearnersBar>
     );
@@ -148,13 +151,13 @@ function Top({ file, view, onFilter, children }: TopProps): JSX.Element | null {
 
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
-  const { course, view, base, abilities, enrolNow = false } = props;
+  const { course, view, base, abilities, enrolNow = false, everyone } = props;
   const actions = useLearnerActions(course.id);
   const name = useLast(actions.asking?.name);
   const list = useLearnerList(course, view, base);
   return (
     <S.Section aria-label={C.title}>
-      <Top view={view} file={list.file} onFilter={list.filter}>
+      <Top view={view} file={list.file} everyone={everyone} onFilter={list.filter}>
         {abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />
         ) : null}

@@ -14,6 +14,8 @@ export interface LearnersBarProps {
   status: LearnerStatus;
   /** The filter leaves nobody, so there is nothing to save. */
   nobody: boolean;
+  /** False for a manager of some teams, who is given only their people. */
+  everyone?: boolean;
   onFilter: (status: LearnerStatus) => void;
   /** Stands after the rest. */
   children: ReactNode;
@@ -21,7 +23,7 @@ export interface LearnersBarProps {
 
 /** Whom the list shows, and a file with all of them, not only those on this page. */
 export function LearnersBar(props: LearnersBarProps): JSX.Element {
-  const { file, status, nobody, onFilter, children } = props;
+  const { file, status, nobody, everyone = true, onFilter, children } = props;
   const items = LEARNER_STATUSES.map((one) => ({
     id: one,
     label: STATUS_WORDS[one],
@@ -34,7 +36,9 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
         <S.Filter>
           <FilterMenu words={STATUS_WORDS[status]} items={items} />
         </S.Filter>
-        {status === 'all' && !nobody ? <S.Lead>{LEARNERS_COPY.everyone}</S.Lead> : null}
+        {status === 'all' && !nobody ? (
+          <S.Lead>{everyone ? LEARNERS_COPY.everyone : LEARNERS_COPY.teams}</S.Lead>
+        ) : null}
         <S.Export>
           <Button
             variant="secondary"

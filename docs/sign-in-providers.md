@@ -1,5 +1,8 @@
 # Add Google, Microsoft Entra or Okta to the sign-in page
 
+For Google alone there is a simpler way: [Continue with Google](deploy.md#continue-with-google).
+Use one or the other. With Google set up in Keycloak as below, that button stays hidden.
+
 This adds a "Sign in with …" button next to the password. It takes about 15 minutes and
 happens in Keycloak, not in the LMS. **Settings → Sign-in** in the LMS then lists the new button.
 

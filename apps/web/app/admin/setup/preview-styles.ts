@@ -111,7 +111,7 @@ export const Words = styled('div')({
     display: 'inline-block',
     marginTop: 18,
     padding: '9px 18px',
-    borderRadius: 999,
+    borderRadius: 8,
     background: SETUP.button,
     color: 'var(--word)',
     fontStyle: 'normal',
