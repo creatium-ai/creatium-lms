@@ -64,16 +64,11 @@ test('an empty list stops the gate, and a file name never reaches the log', () =
   assert.match(stdout, /^(?:[a-z-]+=(?:true|false)\n)+$/);
 });
 
-// Goes away together with the triggers.
-test('the gate runs a suite for every path that starts it on a pull request today', () => {
-  for (const [suite, globs] of Object.entries(SUITES)) {
-    const list = readWorkflow(suite).match(/^ {4}paths:\n((?: {6}.*\n)+)/m)[1];
-    const paths = [...list.matchAll(/^ {6}- '(.*)'$/gm)].map(([, path]) => path);
-    assert.ok(paths.length > 0, suite);
-    assert.deepEqual(
-      paths.filter((path) => !globs.includes(path)),
-      [],
-      suite,
-    );
+// They take many minutes each and share GitHub's few machines, so a push must never start them.
+test('a pull request starts no slow suite until it has the label', () => {
+  for (const suite of Object.keys(SUITES)) {
+    const triggers = readWorkflow(suite).split(/^permissions:/m)[0];
+    assert.doesNotMatch(triggers, /^ {2}pull_request:/m, suite);
+    assert.match(triggers, /^ {2}workflow_call:/m, suite);
   }
 });

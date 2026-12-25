@@ -1,16 +1,5 @@
 name: LMS session expiry
 on:
-  pull_request:
-    paths:
-      - 'deploy/keycloak/**'
-      - 'deploy/docker/keycloak*'
-      - 'deploy/docker/api.Dockerfile'
-      - 'apps/api/src/auth/**'
-      - 'apps/api/src/routes/me.ts'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/__tests__/session-end-test.py'
-      - 'scripts/__tests__/test_session_end.py'
-      - '.github/workflows/session-end.yml'
   workflow_call:
   workflow_dispatch:
 permissions:

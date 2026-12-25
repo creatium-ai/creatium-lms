@@ -13,6 +13,7 @@ import { failure, type Answer } from './answers.ts';
 import { treeNow } from './org-tree.ts';
 import type { Tree } from './org-tree-data.ts';
 import { codesForImport } from './people-import-code.ts';
+import { changePerson, holdsRole, judgeHere, keyOf, placeIn } from './people-import-here.ts';
 import { bad, readEmail } from './people-input.ts';
 import { BY_HAND, createPerson, LIMITS } from './people-rules.ts';
 import type { Call, Route } from './people.ts';
@@ -96,18 +97,24 @@ interface Known {
   people: readonly Person[];
   tree: Tree;
   seen: Set<string>;
+  /** Whether people who are here already are updated too. */
+  update: boolean;
+}
+
+function unitsNamed(name: string, tree: Tree) {
+  const asked = name.toLowerCase();
+  return [...tree.units.values()].filter((unit) => unit.name.toLowerCase() === asked);
 }
 
 function teamProblem(name: string, tree: Tree): ImportReason | undefined {
-  const asked = name.toLowerCase();
-  const named = [...tree.units.values()].filter((unit) => unit.name.toLowerCase() === asked);
+  const named = unitsNamed(name, tree);
   if (name === '' || named.length === 1) {
     return undefined;
   }
   return named.length === 0 ? 'unknown_team' : 'ambiguous_team';
 }
 
-function roleProblem(name: string): ImportReason | undefined {
+function roleProblem(name: string, person?: Person): ImportReason | undefined {
   const asked = name.toLowerCase();
   if (NO_ROLE.includes(asked)) {
     return undefined;
@@ -115,6 +122,9 @@ function roleProblem(name: string): ImportReason | undefined {
   const role = ROLE_NAMES[asked];
   if (role === undefined) {
     return 'unknown_role';
+  }
+  if (person && holdsRole(person, role)) {
+    return undefined;
   }
   return role === 'it_admin' || role === 'auditor' ? 'role_not_allowed' : undefined;
 }
@@ -137,7 +147,7 @@ function emailProblem({ cells, extra }: FileLine, seen: Set<string>): ImportReas
   return undefined;
 }
 
-function rowOf(read: FileLine, { people, tree, seen }: Known): ImportRow {
+function rowOf(read: FileLine, { people, tree, seen, update }: Known): ImportRow {
   const { line, cells } = read;
   const row = {
     line,
@@ -151,22 +161,35 @@ function rowOf(read: FileLine, { people, tree, seen }: Known): ImportRow {
   if (who) {
     return refused(who);
   }
-  if (people.some(({ email }) => email === readEmail(cells.email))) {
+  const here = people.find(({ email }) => email === readEmail(cells.email));
+  if (here && !update) {
     return { ...row, outcome: 'existing' };
   }
   const name = cells.name.length > LIMITS.displayName ? 'invalid_name' : undefined;
-  const reason = name ?? roleProblem(cells.role) ?? teamProblem(cells.team, tree);
+  const reason = name ?? roleProblem(cells.role, here) ?? teamProblem(cells.team, tree);
+  if (here) {
+    const [unit] = unitsNamed(cells.team, tree);
+    const asked = { name: cells.name, role: ROLE_NAMES[cells.role.toLowerCase()], unit };
+    return { ...row, ...judgeHere(here, asked, reason, tree) };
+  }
   return reason ? refused(reason) : { ...row, outcome: 'new' };
 }
 
 type Judged = { rows: ImportRow[]; ignored: string[] } | { answer: Answer };
+
+const updates = ({ query }: Call): boolean => query.get('updateExisting') === 'true';
 
 function judge(call: Call): Judged {
   const file = readFile(String(call.body));
   if ('problem' in file) {
     return { answer: failure('validation_failed', [bad(file.problem)]) };
   }
-  const known = { people: call.state.people, tree: treeNow(call.token), seen: new Set<string>() };
+  const known = {
+    people: call.state.people,
+    tree: treeNow(call.token),
+    seen: new Set<string>(),
+    update: updates(call),
+  };
   return { rows: file.lines.map((line) => rowOf(line, known)), ignored: file.ignored };
 }
 
@@ -180,18 +203,21 @@ function check(call: Call): Answer {
   }
   const { rows, ignored } = judged;
   const refused = of(rows, 'refused');
-  const others = rows.filter(({ outcome }) => outcome !== 'refused');
-  const shown = others.slice(0, Math.max(0, ROWS_SHOWN - refused.length));
+  const always = [...refused, ...of(rows, 'changed')];
+  const others = rows.filter((row) => !always.includes(row));
+  const shown = others.slice(0, Math.max(0, ROWS_SHOWN - always.length));
   const body: ImportCheckResponse = {
     counts: {
       new: of(rows, 'new').length,
+      changed: of(rows, 'changed').length,
       existing: of(rows, 'existing').length,
       refused: refused.length,
     },
     encoding: 'utf-8',
     ignoredColumns: ignored,
-    rows: [...refused, ...shown],
+    rows: [...always, ...shown],
     rowsLeftOut: others.length - shown.length,
+    ...(updates(call) ? { changesKey: keyOf(rows) } : {}),
   };
   return { status: 200, body };
 }
@@ -199,17 +225,38 @@ function check(call: Call): Answer {
 const LOOK_AGAIN_MS = 50;
 
 /** Adds them with the role the file gives. */
-function addAll({ state, actorId }: Call, rows: readonly ImportRow[]): Person[] {
+function addAll({ state, actorId, token }: Call, rows: readonly ImportRow[]): Person[] {
   const { people } = state;
   const now = new Date().toISOString();
   const scene = { people, actorId, permission: 'people.manage' as const, now };
   const before = people.length;
-  for (const { email, displayName, role } of rows) {
+  const tree = treeNow(token);
+  for (const { email, displayName, role, team } of rows) {
     createPerson(scene, { email: email.toLowerCase(), displayName: displayName || null });
     const given = ROLE_NAMES[role.toLowerCase()];
-    people.at(-1)?.roles.push(...(given ? [{ role: given, sources: [BY_HAND] }] : []));
+    const person = people.at(-1);
+    person?.roles.push(...(given ? [{ role: given, sources: [BY_HAND] }] : []));
+    const [unit] = unitsNamed(team, tree);
+    if (person && unit) {
+      placeIn(person, unit.id, tree);
+    }
   }
   return people.slice(before);
+}
+
+/** Makes the changes of these rows, unless they are no longer those the check showed. */
+function changeAll({ state, token, query }: Call, rows: readonly ImportRow[]): Answer | undefined {
+  const seen = query.get('changes');
+  if (rows.length > 0 && seen !== null && seen !== keyOf(rows)) {
+    return failure('conflict', [bad('file.changed_since')]);
+  }
+  for (const row of rows) {
+    const person = state.people.find(({ email }) => email === readEmail(row.email));
+    if (person) {
+      changePerson(person, row, treeNow(token));
+    }
+  }
+  return undefined;
 }
 
 async function importAll(call: Call): Promise<Answer> {
@@ -224,10 +271,16 @@ async function importAll(call: Call): Promise<Answer> {
   if (skipped > 0 && call.query.get('skipRefused') !== 'true') {
     return failure('conflict');
   }
+  const changed = of(judged.rows, 'changed');
+  const refusal = changeAll(call, changed);
+  if (refusal) {
+    return refusal;
+  }
   const added = addAll(call, of(judged.rows, 'new'));
   const { importCodes } = call.state;
   const body: ImportResponse = {
     added: added.length,
+    changed: changed.length,
     existing: of(judged.rows, 'existing').length,
     skipped,
     ...(importCodes ? { signInCode: codesForImport(added, importCodes) } : {}),
