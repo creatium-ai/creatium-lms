@@ -53,5 +53,7 @@ export const UnitProgressList = z.object({
 export type UnitProgressList = z.infer<typeof UnitProgressList>;
 
 /** `unit`: count only the people of this unit and the units below it. */
-export const ReportCourseListQuery = CourseListQuery.extend({ unit: Unit.optional() });
+export const ReportCourseListQuery = CourseListQuery.omit({ mine: true }).extend({
+  unit: Unit.optional(),
+});
 export type ReportCourseListQuery = z.infer<typeof ReportCourseListQuery>;

@@ -1,0 +1,25 @@
+import { expect, test } from '../../../fixtures/test';
+import { noMockApi } from '../../../helpers/mock-api';
+import { COURSES } from '../../../mock-api/courses-data';
+import { DIVIDED as D } from '../../../mock-api/modules-data';
+import { ModulesPage } from '../../../pages/modules-page';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+// Only a real browser shows this: its parser takes a space in a host, and the server's does not.
+test('a lesson address is refused in the dialog, with the reason', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await courses.startItem(D.practice);
+  const address = courses.dialogField('Address');
+
+  await address.fill('http:// bad host');
+  await courses.dialogButton('Add').click();
+  await expect(courses.dialog.getByText(/Give a full address/)).toBeVisible();
+
+  await address.fill(`https://learn.example.org/${'a'.repeat(3000)}`);
+  await courses.dialogButton('Add').click();
+  await expect(courses.dialog.getByText(/This address is too long/)).toBeVisible();
+});

@@ -31,8 +31,8 @@ export async function isInUse(
   account: Account,
   { mailboxProven }: Pick<InvitedPerson, 'mailboxProven'>,
 ): Promise<boolean> {
-  // Company sign-up must leave a disabled account alone, even one without a password.
-  if (mailboxProven && account.disabled) {
+  // An account that was turned off stays as it is, even one without a password.
+  if (account.disabled) {
     return true;
   }
   return (

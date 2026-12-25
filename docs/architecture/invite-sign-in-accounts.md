@@ -190,10 +190,9 @@ address stops the start, naming the setting and not its value. Compose passes th
   trust as handing over a temporary password by hand.
 - **Never matched to someone else.** The lookup asks for an exact email and then compares the
   address itself. Two accounts with one address is treated as a fault, not a match.
-- **At the same moment.** Only one password is taken at a time per invite in one API process. Two
-  API instances could both read "no password" and both set one: the later stays, and both are
-  told it worked. Both need the same working link. The sign-in server has no "set only if there
-  is none", so this is left as it is.
+- **At the same moment.** One person is let in at a time for an address, also with several API
+  servers: a lock in the database holds it, and a second request is answered 429 meanwhile.
+- **Turned off.** An account that was disabled on the sign-in server stays as it is.
 - **Attempt cap.** Five tries per invite in fifteen minutes and one at a time, counted after
   the link is known to work and the body is valid. A wrong link never reaches the sign-in
   server. The count is kept in the API process, so several instances each count their own.
