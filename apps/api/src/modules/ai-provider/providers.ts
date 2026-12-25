@@ -11,7 +11,7 @@ export interface TextRequest {
   maxTokens: number;
 }
 
-interface ProviderCall {
+export interface ProviderCall {
   url: string;
   headers: Record<string, string>;
   body: Record<string, unknown>;

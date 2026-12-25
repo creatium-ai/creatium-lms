@@ -110,6 +110,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
       itemsRemoved: '3',
     },
   ],
+  'course.picture_ordered': ['course', { asked: 'new_course' }],
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
@@ -147,6 +148,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   ],
   'ai_provider.removed': ['ai_provider', { provider: 'openai' }],
   'ai_provider.chosen': ['ai_provider', { provider: 'openai' }],
+  'ai_provider.new_course_pictures_set': ['organisation', { pictures: 'on' }],
   'mail_settings.saved': ['organisation', { host: 'smtp.example.test', sender: 'a@example.test' }],
   'mail_settings.removed': [
     'organisation',

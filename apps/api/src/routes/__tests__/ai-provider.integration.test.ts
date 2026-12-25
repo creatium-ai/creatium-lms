@@ -77,6 +77,14 @@ describe('adding providers and using one', () => {
     await expect(generate()).rejects.toMatchObject({ reason: 'not_set_up' });
   });
 
+  it('writes no text on a server that lets no learner data out', async () => {
+    await save().expect(200);
+    await expect(generate({ ...ai, noLearnerData: true })).rejects.toMatchObject({
+      reason: 'not_set_up',
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('saves keys, puts one in use, and gives its text to a feature', async () => {
     const saved = await save().expect(200);
     expect(saved.body.inUse).toBe('openai');

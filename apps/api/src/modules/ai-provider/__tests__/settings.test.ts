@@ -33,6 +33,14 @@ describe('the AI provider settings of an install', () => {
     },
   );
 
+  it('let providers be called without letting learner data out', async () => {
+    const env = { CONNECTOR_SECRETS_KEY: KEY, AI_ENABLED: 'true' };
+    expect(await load(env)).toMatchObject({ status: 'ready', noLearnerData: true });
+    const connected = await load({ ...env, CONTEXT_INSTALL_MODE: 'connected' });
+    expect(connected.noLearnerData).toBeUndefined();
+    expect(await load({ ...env, AI_ENABLED: 'yes' })).toMatchObject({ status: 'internal_only' });
+  });
+
   it('name the setting to fix, never its value', async () => {
     const { status, lines } = await load({ CONNECTOR_SECRETS_KEY: 'too-short-value' });
     expect(status).toBe('bad_install_key');

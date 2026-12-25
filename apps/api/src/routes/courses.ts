@@ -26,6 +26,8 @@ import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.
 import { registerCourseLists } from './course-lists.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
 
+import { type OnNewCourse } from './made-pictures.js';
+
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
 
@@ -55,7 +57,17 @@ function changed(result: PublishResult): CourseRow {
   throw refusedChange(result.status);
 }
 
-function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): void {
+type Given = Pick<CreateCourseBody, 'thumbnailUrl' | 'coverPhoto' | 'coverIsDefault'>;
+
+const hasDefaultPicture = ({ thumbnailUrl, coverPhoto, coverIsDefault }: Given): boolean =>
+  !thumbnailUrl && (!coverPhoto || coverIsDefault === true);
+
+function registerCreate(
+  api: Api,
+  db: () => Database,
+  lti: () => LtiContext,
+  onNew: OnNewCourse | undefined,
+): void {
   api.route({
     method: 'post',
     path: '/courses',
@@ -82,6 +94,7 @@ function registerCreate(api: Api, db: () => Database, lti: () => LtiContext): vo
       if (course.thumbnailUrl !== null) {
         logThumbnail(log, course);
       }
+      onNew?.(course, { principal, requestId, log, isDefault: hasDefaultPicture(body) });
       return describeCourse(db(), course);
     },
   });
@@ -174,8 +187,9 @@ export function registerCourseRoutes(
   db: () => Database,
   lti: () => LtiContext,
   webOrigin: string | undefined,
+  onNew?: OnNewCourse,
 ): void {
-  registerCreate(api, db, lti);
+  registerCreate(api, db, lti, onNew);
   registerCourseLists(api, db, webOrigin);
   registerRead(api, db);
   registerChange(api, db, lti);

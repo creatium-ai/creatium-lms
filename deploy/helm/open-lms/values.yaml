@@ -85,8 +85,11 @@ config:
   # MCP_ALLOWED_ORIGINS: '' # Only for browser pages that call /mcp. Claude and ChatGPT need none.
   # CONTEXT_INSTALL_MODE: connected # Lets names, emails and roles reach tools, and lets an AI
   # provider be called. Left out, none of it happens.
-  AI_ENABLED: 'false' # Not used yet. AI is set up in the LMS (docs/ai-provider.md).
+  AI_ENABLED: 'false' # Quoted. true allows course pictures by AI, and lets no learner data out.
   AI_BASE_URL: '' # Not used yet.
+  # COURSE_PICTURE_MODEL: gpt-image-2.6-flare # OpenAI image model. See docs/ai-provider.md.
+  # COURSE_PICTURE_QUALITY: medium # low, medium or high.
+  # COURSE_PICTURES_PER_DAY: '50' # Most pictures one company makes in 24 hours.
   LOG_LEVEL: info # Pino log level.
   OTEL_EXPORTER_OTLP_ENDPOINT: '' # OTLP/HTTP base URL. Empty disables tracing.
 

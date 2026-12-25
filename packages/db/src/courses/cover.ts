@@ -65,7 +65,7 @@ export async function findCoursePicture(
 }
 
 /** Points the course at another picture and records it. Undefined when there is no such course. */
-function changeCover(
+export function changeCover(
   db: Database,
   actor: AuditActor,
   courseId: string,
@@ -91,26 +91,33 @@ function changeCover(
   });
 }
 
-/** Sets or replaces it, under a new version so no browser keeps showing the old one. */
+/** Stores the file, under a new version so no browser keeps showing the old one. */
+export async function putPicture(
+  tx: Transaction,
+  organisationId: string,
+  courseId: string,
+  picture: NewCoursePicture,
+): Promise<Partial<CourseRow>> {
+  await holdCompanyStorage(tx, organisationId, picture.bytes.length, { courseId });
+  const row = { ...picture, version: randomUUID() };
+  await tx
+    .insert(coursePictures)
+    .values({ courseId, organisationId, ...row })
+    .onConflictDoUpdate({
+      target: coursePictures.courseId,
+      set: { ...row, updatedAt: sql`now()` },
+    });
+  return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
+}
+
+/** Sets or replaces it. */
 export const saveCoursePicture = (
   db: Database,
   actor: AuditActor,
   courseId: string,
   picture: NewCoursePicture,
 ): Promise<CourseRow | undefined> =>
-  changeCover(db, actor, courseId, async (tx) => {
-    const { organisationId } = actor;
-    await holdCompanyStorage(tx, organisationId, picture.bytes.length, { courseId });
-    const row = { ...picture, version: randomUUID() };
-    await tx
-      .insert(coursePictures)
-      .values({ courseId, organisationId, ...row })
-      .onConflictDoUpdate({
-        target: coursePictures.courseId,
-        set: { ...row, updatedAt: sql`now()` },
-      });
-    return { coverVersion: row.version, coverPhoto: null, thumbnailUrl: null };
-  });
+  changeCover(db, actor, courseId, (tx) => putPicture(tx, actor.organisationId, courseId, picture));
 
 /** Goes back to the default picture. Nothing changes when none was uploaded. */
 export const removeCoursePicture = (

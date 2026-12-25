@@ -11,6 +11,11 @@ export interface AiProviders {
   /** Anything but `ready` means that no key is saved and no provider is called. */
   status: AiProviderSettings['status'];
   box?: SecretBox;
+  /**
+   * A provider may be called, but nothing about a learner may leave this server. Only a request that
+   * holds none may be sent: a course picture, or the check of a key.
+   */
+  noLearnerData?: true;
   /** Stands in for the network in tests. */
   fetch?: typeof fetch;
 }
@@ -34,14 +39,27 @@ export const ownerOf = ({ organisationId, provider, endpoint }: AiKeyPlace): Sec
   ...(endpoint !== null && { sentTo: endpoint }),
 });
 
-/** Needs no switch of its own: with a key to encrypt with, an admin can add a provider. */
+/**
+ * `CONTEXT_INSTALL_MODE=connected` lets learner data out, and with it AI providers. `AI_ENABLED=true`
+ * lets only the providers be called.
+ */
+function allowed(env: Env): Pick<AiProviders, 'status' | 'noLearnerData'> {
+  if (contextInstallMode(env) === 'connected') {
+    return { status: 'ready' };
+  }
+  return env.AI_ENABLED === 'true'
+    ? { status: 'ready', noLearnerData: true }
+    : { status: 'internal_only' };
+}
+
+/** With a key to encrypt with, and leave to call out, an admin can add a provider. */
 export async function loadAiProviders(env: Env, log: Log): Promise<AiProviders> {
   try {
     const box = await loadSecretBox(env);
     if (!box) {
       return NO_AI_PROVIDERS;
     }
-    return { box, status: contextInstallMode(env) === 'connected' ? 'ready' : 'internal_only' };
+    return { box, ...allowed(env) };
   } catch (err) {
     log({ level: 'error', msg: `${(err as Error).message}. AI providers are off until then.` });
     return { status: 'bad_install_key' };

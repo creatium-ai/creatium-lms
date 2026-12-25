@@ -66,6 +66,8 @@ export const CreateCourseBody = z
     thumbnailUrl: ThumbnailUrl.optional(),
     /** One of the photos that come with the LMS. */
     coverPhoto: CoverPhoto.nullable().optional(),
+    /** Nobody chose that photo, so a picture made for the course may take its place. */
+    coverIsDefault: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
