@@ -90,8 +90,8 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
       'Edit group': groups.button('Edit group'),
       'Add people': groups.button('Add people'),
       Remove: groups.memberResults.getByRole('button', { name: /^Remove / }).first(),
-      'Previous page': groups.button('Previous page'),
-      'Next page': groups.button('Next page'),
+      Previous: groups.button('Previous'),
+      Next: groups.button('Next'),
       'Delete group': groups.button('Delete group'),
     });
     await groups.button('Edit group').click();
