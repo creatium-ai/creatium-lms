@@ -90,7 +90,8 @@ for (const [who, name] of [
     await expect(connect.group('People and teams')).toHaveCount(0);
     await expect(connect.group('Progress and reports')).toHaveCount(0);
 
-    await chooseAssistants(request, token, { groupsOff: [] });
+    const groups = (['people', 'progress'] as const).map((id) => ({ id, on: true }));
+    await chooseAssistants(request, token, { groups });
     await page.reload();
     await expect(connect.steps.last()).toHaveText(/Who is late in my team\?/);
     await expect(connect.group('People and teams')).toBeVisible();
@@ -147,8 +148,8 @@ test('with nothing to connect there is no item, and the address says so', async 
 
 test('a person whose groups are all off is told so', async ({ page, request, signInAs }) => {
   const connect = new ConnectPage(page);
-  const groupsOff = ['learning' as const, 'courses' as const];
-  await chooseAssistants(request, await signInAs('author'), { ...BOTH, groupsOff });
+  const groups = (['learning', 'courses'] as const).map((id) => ({ id, on: false }));
+  await chooseAssistants(request, await signInAs('author'), { ...BOTH, groups });
   await connect.shell.openShell(CONNECT_PATH);
   await expect(connect.shell.main.getByText(ALL_OFF)).toBeVisible();
   await expect(connect.steps).toHaveCount(2);

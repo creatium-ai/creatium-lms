@@ -81,11 +81,12 @@ export async function answerMcpConnection(req: IncomingMessage, res: ServerRespo
   send(res, { status: 200, body });
 }
 
-/** Groups that a change doesn't name at all stay as they are. */
-function changed(current: McpSettings, { groupsOff, ...rest }: UpdateMcpSettings): McpSettings {
-  const groups = current.groups?.map((group) =>
-    groupsOff ? { ...group, on: !groupsOff.includes(group.id) } : group,
-  );
+/** A group that a change doesn't name stays as it is. */
+function changed(current: McpSettings, { groups: named, ...rest }: UpdateMcpSettings): McpSettings {
+  const groups = current.groups?.map((group) => ({
+    ...group,
+    on: named?.find(({ id }) => id === group.id)?.on ?? group.on,
+  }));
   return { ...current, ...rest, groups, version: current.version + 1 };
 }
 
