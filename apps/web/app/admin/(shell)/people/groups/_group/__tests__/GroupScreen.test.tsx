@@ -253,7 +253,7 @@ describe('a change overtaken by someone else', () => {
   const expectReasonHasFocus = async (text: string): Promise<void> => {
     const reason = screen.getByRole('alert');
     expect(reason.textContent).toContain(text);
-    await waitFor(() => expect(document.activeElement).toBe(reason.parentElement));
+    await waitFor(() => expect(document.activeElement).toBe(reason.closest('[tabindex]')));
   };
 
   it('sends only what this form changed after another admin renamed the group', async () => {

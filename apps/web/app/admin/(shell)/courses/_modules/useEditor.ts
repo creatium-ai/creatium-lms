@@ -118,8 +118,8 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
     /** Its package went in with the upload, so it is in the draft already. */
-    uploaded: (item: DraftItem, { title }: DraftModule) =>
-      tell(SAID.added(item.title, title), menuOf(item.key)),
+    uploaded: (item: DraftItem, { title }: DraftModule, count: number) =>
+      tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, title), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
     changeItem: (item: DraftItem, { key, title }: DraftModule) => {
       const change = { do: 'change_item', home: { key, title }, item } as const;
@@ -134,9 +134,11 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for a package: its file goes with it. */
+    /** Asks first for a package, as its file goes with it, and for what people have opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) ? ask({ kind: 'remove_item', key: item.key }) : removeItem(item),
+      isPackage(item.content) || item.started
+        ? ask({ kind: 'remove_item', key: item.key })
+        : removeItem(item),
   };
 }
 

@@ -30,7 +30,10 @@ export function playbackOf(session: Session, found: MockEnrolment): Playback | n
   }
   const { attempt } = found;
   if (attempt !== null) {
-    attempt.positionSeconds = attempt.videoId === file.videoId ? attempt.positionSeconds : 0;
+    if (attempt.videoId !== file.videoId) {
+      attempt.positionSeconds = 0;
+      delete attempt.seen;
+    }
     attempt.videoId = file.videoId;
   }
   const token = randomUUID();

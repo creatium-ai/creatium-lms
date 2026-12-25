@@ -1,7 +1,10 @@
+import { joinStretches, type Stretch } from '@open-lms/contracts';
+
 /**
  * Counts how long a video has really been played. The count goes up only while the position
  * moves forward no faster than the clock allows, so a seek, a pause or a sleeping laptop adds
  * nothing. The server checks the total against its own clock as well; this is what it is told.
+ * It keeps which parts were played too: a part played again takes time and shows nothing new.
  */
 
 export interface PlaySample {
@@ -16,10 +19,14 @@ export interface PlaySample {
 export interface WatchMeter {
   /** Play time of the whole attempt so far, in seconds. */
   total(): number;
+  /** The parts of the video this player has shown, in order and each once. */
+  seen(): Stretch[];
   /** The video is playing and is at this position now. */
   sample(sample: PlaySample): void;
   /** The video stopped moving: count up to `sample` if given, then wait for the next start. */
   rest(sample?: PlaySample): void;
+  /** The video is over. There is nothing to see from here to the length the author gave. */
+  ended(sample: PlaySample, lengthSeconds: number): void;
   /** Takes the server's total when it is ahead, such as after playing on another device. */
   adopt(serverTotal: number): void;
 }
@@ -39,20 +46,32 @@ function played(from: PlaySample, to: PlaySample): number {
 export function createWatchMeter(startTotal: number): WatchMeter {
   let total = Math.min(MAX_SECONDS, Math.max(0, startTotal));
   let last: PlaySample | null = null;
+  let seen: Stretch[] = [];
+  const show = (from: number, to: number): void => {
+    seen = joinStretches([...seen, [from, to]], MAX_SECONDS);
+  };
   const sample = (next: PlaySample): void => {
-    if (last !== null) {
-      total = Math.min(MAX_SECONDS, total + played(last, next));
+    const counted = last === null ? 0 : played(last, next);
+    if (last !== null && counted > 0) {
+      total = Math.min(MAX_SECONDS, total + counted);
+      show(last.position, next.position);
     }
     last = next;
   };
+  const rest = (next?: PlaySample): void => {
+    if (next !== undefined) {
+      sample(next);
+    }
+    last = null;
+  };
   return {
     total: () => total,
+    seen: () => seen,
     sample,
-    rest(next) {
-      if (next !== undefined) {
-        sample(next);
-      }
-      last = null;
+    rest,
+    ended(next, lengthSeconds) {
+      rest(next);
+      show(next.position, lengthSeconds);
     },
     adopt(serverTotal) {
       total = Math.min(MAX_SECONDS, Math.max(total, serverTotal));

@@ -13,6 +13,7 @@ vi.mock(
 /** The page that is not in the menu above, so it is reached from here. */
 const LINKS = {
   paper: { name: 'Settings', icon: 'sliders' },
+  atlas: { name: 'Settings', icon: 'sliders' },
   studio: { name: 'Analytics', icon: 'chart' },
 } as const;
 

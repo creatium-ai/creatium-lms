@@ -6,6 +6,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
 import { loadMe } from '../../../../../_api/me';
+import { UNREACHABLE } from '../../../people/_copy/reasons';
 import { turnOffAction, turnOnAction, turnOnReadyMadeAction } from '../_actions/actions';
 import ConnectorsPage from '../page';
 
@@ -135,6 +136,17 @@ describe('connecting an app', () => {
     click('Save');
     expect((await screen.findByRole('alert')).textContent).toMatch(/without spaces/);
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
+  });
+
+  it('says it may have been saved when no answer came back', async () => {
+    answer();
+    vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));
+    await open();
+    click('Connect Google Drive');
+    type('Client ID', 'client');
+    type('Client secret', 'word');
+    click('Connect');
+    expect((await screen.findByRole('alert')).textContent).toContain(UNREACHABLE);
   });
 });
 
@@ -277,12 +289,12 @@ describe('removing a source', () => {
     expect(screen.queryByText('Google Drive is removed.')).toBeNull();
   });
 
-  it('says so when the call never got there', async () => {
+  it('says it may have been removed when no answer came back', async () => {
     answer(added);
     vi.mocked(turnOffAction).mockRejectedValue(new Error('offline'));
     await open();
     choose('Google Drive', 'Remove');
     confirm();
-    expect(await screen.findByText(/could not be reached/)).toBeTruthy();
+    expect(await screen.findByText(UNREACHABLE)).toBeTruthy();
   });
 });
