@@ -1,4 +1,4 @@
-import type { AuditEvent } from '@open-lms/contracts';
+import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -73,6 +73,20 @@ describe('the records', () => {
     expect(rows[0]?.querySelector('time[datetime="2026-10-14T14:20:00.000Z"]')).toBeTruthy();
     expect(said[1]).toMatch(/^Directory connection made 3 Nov/);
     expect(said[2]).toContain('A directory connection with no name');
+  });
+
+  it('draws a directory connection with no name as a sync, not as someone who is gone', () => {
+    const by = (id: string, changes: Partial<AuditParty>): AuditEvent => {
+      const actor: AuditParty = { type: 'scim_token', id, name: null, status: 'active' };
+      return anAuditEvent({ id, actor: { ...actor, ...changes } });
+    };
+    const gone = by('t3', { type: 'person', status: 'deleted' });
+    show(recordsView([by('t1', {}), by('t2', { status: 'revoked' }), gone]));
+    const faces = list()
+      .getAllByRole('listitem')
+      .map((row) => row.firstElementChild);
+    expect(faces.map((face) => face?.querySelector('svg') !== null)).toEqual([true, true, false]);
+    expect(faces.map((face) => face?.textContent)).toEqual(['', '', '']);
   });
 
   it('names who, what and the details, with links to people', () => {
