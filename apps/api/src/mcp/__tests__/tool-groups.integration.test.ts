@@ -127,8 +127,9 @@ describe('the settings of the groups', () => {
     expect(groups?.map(({ id, on }) => [id, on])).toEqual([
       ['learning', true],
       ['courses', false],
+      ['people', true],
     ]);
-    expect(namesOf(groups)).toEqual(ALL);
+    expect(namesOf(groups?.slice(0, 2))).toEqual(ALL);
     expect(groups?.[1].tools[2]).toEqual({
       name: 'get_lesson_page',
       label: 'Read a written lesson',
@@ -141,7 +142,8 @@ describe('the settings of the groups', () => {
     const { version } = await turnOff('courses');
     const older = { enabled: true, chatgpt: true, claude: false, version };
     expect((await admin.call('patch', SETTINGS, older)).status).toBe(200);
-    expect((await settings()).groups?.map(({ on }) => on)).toEqual([true, false]);
+    const off = (await settings()).groups?.filter(({ on }) => !on);
+    expect(idsOf(off)).toEqual(['courses']);
   });
 
   it('are kept in the log by their ids alone', async () => {
