@@ -35,6 +35,8 @@ describe('what the log calls each change', () => {
     expect(enrolling.sort()).toEqual([
       'enrolment.added',
       'enrolment.due_changed',
+      'enrolment.mark_removed',
+      'enrolment.marked_complete',
       'enrolment.removed',
       'enrolment_rule.created',
       'enrolment_rule.deleted',
