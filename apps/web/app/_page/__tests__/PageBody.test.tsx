@@ -85,6 +85,25 @@ describe('a page as it is read', () => {
     expect(box.checked).toBe(true);
   });
 
+  it('separates paragraphs in checkbox names and names an empty item', () => {
+    show({
+      type: 'taskList',
+      content: [
+        {
+          type: 'taskItem',
+          attrs: { checked: true },
+          content: [
+            { type: 'paragraph', content: [text('Check'), text('list')] },
+            { type: 'paragraph', content: [text('second line')] },
+          ],
+        },
+        { type: 'taskItem', attrs: { checked: false }, content: [{ type: 'paragraph' }] },
+      ],
+    });
+    expect(screen.getByRole('checkbox', { name: 'Checklist second line' })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Checklist item 2' })).toBeTruthy();
+  });
+
   it('keeps a text color inside the link whichever mark was saved first', () => {
     const link = { type: 'link', attrs: { href: 'https://example.org/' } };
     const color = { type: 'color', attrs: { color: 'accent' } };

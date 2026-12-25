@@ -36,17 +36,22 @@ export const Paragraph = ({ attrs, content }: PageParagraph): JSX.Element => (
   <p {...placed(attrs)}>{content?.length ? <Words content={content} /> : <br />}</p>
 );
 
-const wordsIn = ({ content }: PageCheckItem): string =>
+const wordsIn = ({ content }: PageCheckItem, index: number): string =>
   content
-    .flatMap((part) => (part.type === 'paragraph' ? (part.content ?? []) : []))
-    .map((part) => (part.type === 'text' ? part.text : ' '))
-    .join('');
+    .filter((part) => part.type === 'paragraph')
+    .map((line) => line.content?.map((part) => (part.type === 'text' ? part.text : ' ')).join(''))
+    .join(' ')
+    .trim() || `Checklist item ${index + 1}`;
 
 /** A learner can tick these for themselves. What they tick is not kept. */
-const Check = ({ item }: { item: PageCheckItem }): JSX.Element => (
+const Check = ({ item, index }: { item: PageCheckItem; index: number }): JSX.Element => (
   <li>
     <label>
-      <input type="checkbox" aria-label={wordsIn(item)} defaultChecked={item.attrs.checked} />
+      <input
+        type="checkbox"
+        aria-label={wordsIn(item, index)}
+        defaultChecked={item.attrs.checked}
+      />
     </label>
     <div>
       <Parts content={item.content} />
@@ -59,7 +64,7 @@ export function List(list: PageList): JSX.Element {
     return (
       <ul data-type={list.type}>
         {list.content.map((item, at) => (
-          <Check key={at} item={item} />
+          <Check key={at} item={item} index={at} />
         ))}
       </ul>
     );
