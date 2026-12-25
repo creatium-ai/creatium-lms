@@ -84,8 +84,8 @@ describe('what Export offers', () => {
   });
 
   it.each([
-    ['everyone', view(), true, 'everyone'],
-    ['the teams a manager has', view(), false, 'your teams'],
+    ['everyone', view(), true, 'Everyone'],
+    ['the teams a manager has', view(), false, 'Your teams'],
     ['the team chosen', inSales(), true, 'Sales'],
   ])(
     'says whom the people are of, and that it is as of today (%s)',
@@ -93,7 +93,7 @@ describe('what Export offers', () => {
       show(given, all);
       await open();
       const people = screen.getByRole('group', {
-        name: `People in every course: ${whom}, as of today`,
+        name: `${whom}, in every course, as of today`,
       });
       expect(within(people).getAllByRole('menuitem')).toHaveLength(4);
     },
@@ -112,7 +112,7 @@ describe('the people of every course as a file', () => {
     show();
     await choose('Overdue');
     expect(send).toHaveBeenCalledWith('/admin/analytics/learners/export?status=late');
-    await waitFor(() => expect(saved).toEqual(['Overdue, everyone-DAY.csv']));
+    await waitFor(() => expect(saved).toEqual(['Overdue, Everyone-DAY.csv']));
     expect(sent).toEqual([]);
   });
 

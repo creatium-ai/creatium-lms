@@ -37,7 +37,7 @@ export function TeamFilter({ team, go }: Pick<ControlsProps, 'team' | 'go'>): JS
     );
   };
   return (
-    <S.TeamField>
+    <S.TeamField data-part="team">
       <RemoteSearchSelect
         aria-label={C.TEAM}
         placeholder={C.EVERY_TEAM}
@@ -69,7 +69,9 @@ export function Controls({ state, team, teams, everyone, go }: ControlsProps): J
           />
         </div>
         {teams ? <TeamFilter team={team} go={go} /> : null}
-        <ExportMenu counted={{ days: state.days, team: state.team }} people={people} />
+        <S.ExportField>
+          <ExportMenu counted={{ days: state.days, team: state.team }} people={people} />
+        </S.ExportField>
       </S.Controls>
       {people.problem ? (
         <Notice tone="warning" role="alert">
