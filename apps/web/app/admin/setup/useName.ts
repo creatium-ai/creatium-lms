@@ -26,7 +26,7 @@ const WORDS: Record<SaveProblem, string | null> = {
   name: null,
   company_changed: COPY.otherLms,
   refused: COPY.refused,
-  conflict: BRAND.failed,
+  conflict: BRAND.changed,
   failed: BRAND.failed,
 };
 
@@ -35,8 +35,8 @@ const MAY_WORK_LATER = new Set<string>(['refused', 'conflict', 'failed']);
 
 const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? '' : name);
 
-const rename = (company: string, { version }: Setup, name: string) =>
-  saveSetup(company, { name, version, finish: false }).catch(() => FAILED);
+const rename = (company: string, { name: previousName, version }: Setup, name: string) =>
+  saveSetup(company, { name, previousName, version, finish: false }).catch(() => FAILED);
 
 const isName = (name: string): boolean => CompleteSetup.shape.name.safeParse(name).success;
 

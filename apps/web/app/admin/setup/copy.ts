@@ -57,6 +57,7 @@ export const BRAND = {
   changePicture: 'Change',
   ofPicture: 'the learner home picture',
   failed: 'The name could not be saved. Try again.',
+  changed: 'Someone else changed the name. Reload this page and try again.',
   lost: (pictures: Choices) =>
     pictures.length === 1
       ? `Your ${naming(pictures)} was too large to keep in this tab. Choose it again.`

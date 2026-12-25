@@ -54,6 +54,33 @@ test('a name that could not be saved stays after Skip, and is saved on the last 
   await expectSavedName(page, 'North School');
 });
 
+test('a name saved in one tab is not lost to another tab without a word', async ({
+  page,
+  context,
+  signInAs,
+}) => {
+  test.slow();
+  await signInAs('new-admin');
+  await page.goto('/admin/setup');
+  const other = await context.newPage();
+  await other.goto('/admin/setup');
+
+  await name(page).fill('North School');
+  await goOn(page, 'Continue', 'Start with a course');
+  await name(other).fill('West School');
+  await press(other, 'Continue');
+  const told = other.getByText('Someone else changed the name. Reload this page and try again.');
+  await expect(told).toBeVisible();
+  await atEverySize(other, () => expect(told).toBeVisible());
+  await expectSavedName(page, 'North School');
+
+  // What was typed is still there, and now it is a choice to save it.
+  await other.reload();
+  await expect(name(other)).toHaveValue('West School');
+  await goOn(other, 'Continue', 'Start with a course');
+  await expectSavedName(page, 'West School');
+});
+
 test('the same tab can change its own name again', async ({ page, signInAs }) => {
   await signInAs('new-admin');
   await page.goto('/admin/setup');

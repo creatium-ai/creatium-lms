@@ -82,6 +82,7 @@ it('goes back to the name of the LMS that was made, and never makes another', as
   await shows(BRAND);
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     name: 'Oak Hill',
+    previousName: 'North School',
     version: 0,
     finish: false,
   });

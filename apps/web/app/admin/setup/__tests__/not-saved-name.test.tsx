@@ -100,6 +100,7 @@ it('saves the name on the last page, and the color with it', async () => {
   await waitFor(() => expect(status()).toBe('Saved.'));
   expect(saveSetup).toHaveBeenLastCalledWith(COMPANY, {
     name: 'Oak Hill',
+    previousName: 'My organisation',
     version: finished.version,
     finish: false,
   });
@@ -119,6 +120,26 @@ it('says why when it fails again there, and can be tried once more', async () =>
   expect(status()).toContain(NOT_YET);
   // There is no Skip on this page.
   expect(status()).not.toMatch(/skip/i);
+});
+
+it('says that someone else changed the name, and has what was typed after a reload', async () => {
+  openWizard('', { initial });
+  vi.mocked(saveSetup).mockResolvedValueOnce({ kind: 'conflict' });
+  fireEvent.change(field(), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  await waitFor(() =>
+    expect(said()).toContain('Someone else changed the name. Reload this page and try again.'),
+  );
+  expect(heading().textContent).toBe('Make it yours');
+
+  const now = { ...initial, name: 'West School' };
+  vi.mocked(saveSetup).mockResolvedValue({ kind: 'saved', setup: { ...now, name: 'Oak Hill' } });
+  reload({ initial: now });
+  expect(field().value).toBe('Oak Hill');
+  press('Continue');
+  await title('Start with a course');
+  const body = { name: 'Oak Hill', previousName: 'West School', version: 0, finish: false };
+  expect(saveSetup).toHaveBeenLastCalledWith(COMPANY, body);
 });
 
 it('still says it on the last page after a reload', async () => {
