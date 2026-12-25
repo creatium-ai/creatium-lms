@@ -23,8 +23,6 @@ export interface InviteDeps extends GoogleDeps {
   log: Log;
 }
 
-const BY_INVITE = { byInvite: true } as const;
-
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 /** The first way into the account the invite made. False when it has one that is not ours. */
@@ -45,7 +43,7 @@ async function joined({ join, log }: InviteDeps, token: string, name?: string): 
 async function joinByEmail(
   deps: InviteDeps,
   google: GooglePerson,
-  token: string,
+  { token, personId }: { token: string; personId: string },
 ): Promise<GoogleSignInResponse> {
   const account = await deps.proven.byEmail(google.email);
   if (account.state === 'unproven') {
@@ -55,7 +53,7 @@ async function joinByEmail(
     account.state !== 'ready' && (await joined(deps, token, google.name))
       ? await deps.proven.byEmail(google.email)
       : account;
-  return ready.state === 'ready' ? openAccount(deps, google, ready, BY_INVITE) : REFUSED;
+  return ready.state === 'ready' ? openAccount(deps, google, ready, personId) : REFUSED;
 }
 
 /**
@@ -76,7 +74,7 @@ export async function joinWithGoogle(
     return REFUSED;
   }
   if (linked && same(linked.email, invite.email)) {
-    return openAccount(deps, google, linked, BY_INVITE);
+    return openAccount(deps, google, linked, invite.personId);
   }
   if (!same(google.email, invite.email)) {
     return { kind: 'other_email' };
@@ -84,5 +82,5 @@ export async function joinWithGoogle(
   if (linked || !google.runsMailbox) {
     return { kind: 'use_email' };
   }
-  return joinByEmail(deps, google, token);
+  return joinByEmail(deps, google, { token, personId: invite.personId });
 }
