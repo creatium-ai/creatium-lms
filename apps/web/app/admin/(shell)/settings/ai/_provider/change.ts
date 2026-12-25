@@ -23,6 +23,8 @@ export type AiField = 'key' | 'model' | 'endpoint';
 export type AiProviderFailure =
   /** The fields to put right. */
   | { kind: 'invalid'; fields: AiField[] }
+  /** The provider refused the key that was to be saved, so nothing was. */
+  | { kind: 'key_refused' }
   /** Signed out, or may no longer do this. */
   | { kind: 'refused' }
   /** Something changed since the page was opened. */
@@ -73,6 +75,18 @@ function change(input: Change): Promise<ApiResult<AiProviderSettings>> {
   return input.do === 'use' ? chooseAiProvider(input.provider) : removeAiProvider(input.provider);
 }
 
+/**
+ * Whether the provider refuses the key that is about to be saved. Only a plain no counts: a provider
+ * that is out of reach, or an account at its limit, may be fine later.
+ */
+async function isRefused(input: Change): Promise<boolean> {
+  if (input.do !== 'save' || input.body.key === undefined) {
+    return false;
+  }
+  const checked = await checkAiProvider(input.provider, input.body);
+  return checked.ok && checked.data.result === 'key_refused';
+}
+
 /** Runs one action of the AI provider section. The input is read as untrusted. */
 export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const input = Input.safeParse(raw);
@@ -88,6 +102,9 @@ export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
     return checked.ok
       ? { kind: 'checked', result: checked.data.result }
       : failureOf(checked, data.do);
+  }
+  if (await isRefused(data)) {
+    return { kind: 'key_refused' };
   }
   const saved = await change(data);
   if (!saved.ok) {

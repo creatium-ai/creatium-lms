@@ -63,6 +63,8 @@ export const CHECKED: Readonly<Record<AiCheckResult['result'], string>> = {
 const FAILED = 'That did not work. Reload to see what is saved now.';
 export const FAILURES: Readonly<Record<AiProviderFailure['kind'], string>> = {
   invalid: 'Check the fields marked above.',
+  key_refused:
+    'The provider refused this key, so it was not saved. Check that it is whole and still active.',
   refused: 'You were signed out, or may no longer change this.',
   stale: 'Something changed since you opened this page. Reload to see it.',
   unreachable: UNSURE_MESSAGE,
