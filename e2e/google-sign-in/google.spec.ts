@@ -250,6 +250,20 @@ test.describe('which company', () => {
     expect(peopleWith(email)).toHaveLength(1);
   });
 
+  test('a sign-up by email beside the button stays on its code after a reload', async ({
+    page,
+  }) => {
+    const { email } = newcomer();
+    await page.goto('/sign-up');
+    await expect(googleButton(page)).toBeVisible();
+    await page.getByLabel('Company name').fill('Reload Works');
+    await page.getByLabel('Work email').fill(email);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  });
+
   test('a deactivated person stays out', async ({ page }) => {
     const { email, sub, hd } = newcomer();
     const id = await account(email, { byCode: true });

@@ -41,7 +41,8 @@ services:
       # The LMS itself, and a company's own sign-in service connected to Keycloak.
       FAKE_REDIRECTS: http://localhost:3000/auth/google/callback,http://localhost:8080/realms/lms/broker/north-sso/endpoint
     volumes:
-      - ./fake-google.mjs:/app/fake-google.mjs:ro
+      # From the folder of the first Compose file.
+      - ../../e2e/google-sign-in/fake-google.mjs:/app/fake-google.mjs:ro
       - ${GOOGLE_TEST_CERTS:?}:/certs:ro
     ports: ['127.0.0.1:8443:443', '127.0.0.1:9443:9443']
     networks:
