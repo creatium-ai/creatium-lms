@@ -88,7 +88,7 @@ export const Card = styled('section')(({ theme }) => {
     '& p': { ...typography.bodySm, margin: 0, color: SOFT },
     '& button[data-variant="primary"]': { color: maker.scale.paper.white },
     // What is said under a field.
-    '& p[id$="-hint"]': { marginTop: 2, fontSize: 13, lineHeight: 1.55, fontWeight: 400 },
+    '& p[id$="-hint"]': { marginTop: 2, fontSize: 14, lineHeight: 1.5, fontWeight: 400 },
     [WIDE]: { maxWidth: 410, margin: 0, padding: 36 },
     // A small phone: less air, so the button stays in view.
     '@media (max-width: 859.95px) and (max-height: 720px)': {
@@ -127,13 +127,13 @@ export const Head = styled('div')({
 export const Title = styled('h1')(({ theme }) => ({
   ...theme.typography.pageTitle,
   margin: 0,
-  fontSize: 34,
+  fontSize: 36,
   lineHeight: 1.12,
   letterSpacing: '-0.04em',
   color: theme.maker.surface.action,
   textWrap: 'balance',
   '&:focus': { outline: 'none' },
-  [PHONE]: { fontSize: 25 },
+  [PHONE]: { fontSize: 28 },
 }));
 
 export const Lead = styled('p')({ textWrap: 'balance' });

@@ -149,7 +149,7 @@ body:has(#kc-form-login) #kc-header-wrapper p {
 :is(#kc-header-wrapper p:first-of-type, #kc-page-title) {
   margin: 22px 0 0;
   color: var(--lms-teal);
-  font-size: 25px;
+  font-size: 28px;
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.04em;
@@ -302,8 +302,8 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
 }
 
 .pf-v5-c-button:is(.pf-m-primary, .pf-m-secondary, .pf-m-tertiary) {
-  min-height: 44px;
-  border-radius: 99px;
+  min-height: 48px;
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
 }
@@ -316,7 +316,7 @@ a.pf-v5-c-button.pf-m-secondary {
 }
 
 .pf-v5-c-button::after {
-  border-radius: 99px;
+  border-radius: 12px;
 }
 
 .pf-v5-c-button.pf-m-primary,
@@ -404,10 +404,10 @@ a.pf-v5-c-button.pf-m-secondary {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   margin-top: 20px;
   padding: 6px 16px;
-  border-radius: 99px;
+  border-radius: 12px;
   font-size: 15px;
   font-weight: 500;
   text-decoration: none;
@@ -534,7 +534,7 @@ a.pf-v5-c-button.pf-m-secondary {
 #lms-code-nothing {
   margin: 6px 0 0;
   color: var(--lms-ink-soft);
-  font-size: 13px;
+  font-size: 14px;
   text-align: center;
   line-height: 1.45;
 }
@@ -835,6 +835,6 @@ a.pf-v5-c-button.pf-m-secondary {
   }
 
   :is(#kc-header-wrapper p:first-of-type, #kc-page-title) {
-    font-size: 34px;
+    font-size: 36px;
   }
 }

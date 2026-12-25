@@ -35,7 +35,7 @@ export const Bar = styled('div')({
     height: 32,
     background: SETUP.gold,
     color: SETUP.goldInk,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: 500,
   },
   [PHONE]: {
@@ -63,7 +63,7 @@ export const Company = styled('span')({
 export const Menu = styled('span')({
   display: 'none',
   gap: 4,
-  fontSize: 12.5,
+  fontSize: 13,
   color: SOFT,
   '[data-large] &': { display: 'flex' },
   '& i': { padding: '6px 14px', borderRadius: 999, fontStyle: 'normal' },
@@ -115,7 +115,7 @@ export const Words = styled('div')({
     background: SETUP.button,
     color: 'var(--word)',
     fontStyle: 'normal',
-    fontSize: 12.5,
+    fontSize: 13,
     fontWeight: 500,
   },
   '[data-large] &': { flex: 1, minWidth: 0, alignSelf: 'center', padding: '0 34px' },

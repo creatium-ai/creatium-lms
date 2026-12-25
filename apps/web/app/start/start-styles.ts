@@ -55,7 +55,7 @@ export const Address = styled('div')({
   gap: 12,
   minWidth: 0,
   marginTop: 7,
-  fontSize: 13,
+  fontSize: 14,
   lineHeight: 1.55,
   fontWeight: 400,
   color: SOFT,

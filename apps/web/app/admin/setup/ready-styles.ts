@@ -26,7 +26,7 @@ export const Card = styled('div')(({ theme }) => ({
   borderRadius: 28,
   textAlign: 'center',
   '& h1': { marginTop: 38, fontSize: 38 },
-  [PHONE]: { padding: '10px 10px 28px', '& h1': { marginTop: 28, fontSize: 27 } },
+  [PHONE]: { padding: '10px 10px 28px', '& h1': { marginTop: 28, fontSize: 28 } },
 }));
 
 export const Frame = styled('div')({
@@ -52,7 +52,7 @@ export const Address = styled('div')(({ theme }) => ({
   alignItems: 'center',
   gap: '2px 14px',
   marginTop: 14,
-  fontSize: 15,
+  fontSize: 16,
   lineHeight: 1.55,
   color: SOFT,
   '& > span': { minWidth: 0, overflowWrap: 'anywhere' },
@@ -73,7 +73,7 @@ export const Address = styled('div')(({ theme }) => ({
     ...QUIET_LINE,
     '& svg': { display: 'none' },
   },
-  [PHONE]: { gap: '2px 10px', marginTop: 10, fontSize: 13, '&& > button': { fontSize: 13 } },
+  [PHONE]: { gap: '2px 10px', marginTop: 10, fontSize: 15, '&& > button': { fontSize: 14 } },
 }));
 
 export const Ways = styled('div')({
@@ -91,7 +91,7 @@ export const Open = styled(ShellLink)(({ theme: { maker, typography } }) => ({
   alignItems: 'center',
   justifyContent: 'center',
   boxSizing: BOX,
-  minHeight: 46,
+  minHeight: 48,
   letterSpacing: 0,
   padding: '0 31px',
   borderRadius: 12,
@@ -108,7 +108,7 @@ export const Other = styled(ShellLink)(({ theme: { maker, typography } }) => ({
   alignItems: 'center',
   ...reach(6),
   padding: '6px 2px',
-  fontSize: 13.5,
+  fontSize: 14,
   lineHeight: 1.55,
   fontWeight: 400,
   letterSpacing: 0,
