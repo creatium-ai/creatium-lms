@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
-import { hideItem, seedCourse, seedInModules } from '@open-lms/db/testing';
+import { seedCourse, seedInModules, seedItem } from '@open-lms/db/testing';
 import { ItemLaunchResponse, MyCourseList, MyCourse } from '@open-lms/contracts';
 import { openWorld, type World, type Actor } from '../../__tests__/world.js';
 import { connect } from './mcp-client.js';
@@ -111,12 +110,11 @@ describe('learner course reads over MCP', () => {
 
   it('says how many lessons a completed course has now, so new ones are noticed', async () => {
     const actor = await w.actor();
-    const { courseId: id, items } = await seedInModules(w.db, w.org, [{}, {}]);
+    const { courseId: id, items, module } = await seedInModules(w.db, w.org, [{}]);
     const { organisationId, id: userId } = actor;
     await w.db.insert(schema.enrolments).values({ organisationId, userId, courseId: id });
     const read = async () =>
       JSON.parse((await call('get_my_progress', { courseId: id }, actor)).text) as unknown;
-    await hideItem(w.db, items[1]);
     const launched = await actor.call('post', `/me/courses/${id}/items/${items[0]}/launch`);
     const { attemptId } = ItemLaunchResponse.parse(launched.body).attempt;
     expect(await read()).toMatchObject({ itemCounts: { total: 1, completed: 0 } });
@@ -126,10 +124,7 @@ describe('learner course reads over MCP', () => {
       state: 'completed',
       itemCounts: { total: 1, completed: 1 },
     });
-    await w.db
-      .update(schema.courseItems)
-      .set({ removedAt: null })
-      .where(eq(schema.courseItems.id, items[1]));
+    await seedItem(w.db, module, 1);
     expect(await read()).toMatchObject({
       state: 'completed',
       itemCounts: { total: 2, completed: 1 },
