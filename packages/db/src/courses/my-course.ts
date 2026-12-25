@@ -6,6 +6,7 @@ import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
+import { isOnlyMarked } from './mark-read.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -76,6 +77,8 @@ export interface MyCourse {
   enrolmentId: string;
   enrolledAt: Date;
   completedAt: Date | null;
+  /** Only because somebody marked it so by hand. Who did, and why, is not for the learner. */
+  completedByHand?: true;
   /** The earliest due date of what gives the person the course. */
   dueAt: Date | null;
   /** Left out where it was not looked up, and when no learning path asks for a day. */
@@ -152,6 +155,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     enrolmentId: enrolment.id,
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
+    ...(isOnlyMarked(enrolment, attempt) ? { completedByHand: true as const } : {}),
     dueAt: toDue(row.due).dueAt,
     ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     state: stateOf(row),

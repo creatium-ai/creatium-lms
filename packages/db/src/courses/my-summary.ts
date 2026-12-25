@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { dueOfEnrolment, toDue } from './due.js';
+import { onlyMarked } from './mark-read.js';
 import { currentAttempt, itemCounts, visibleTo, type Learner } from './my-course.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -45,6 +46,7 @@ const mine = (db: Database, learner: Learner) =>
       title: courses.title,
       published: courses.published,
       completedAt: enrolments.completedAt,
+      onlyMarked,
       itemCounts,
       progress: attempts.progress,
       timeSpentSeconds: attempts.timeSpentSeconds,
@@ -58,9 +60,12 @@ const mine = (db: Database, learner: Learner) =>
 
 type Row = Awaited<ReturnType<typeof mine>>[number];
 
-/** Lessons to do in a course they had completed. One taken offline has nothing to do. */
-const addedTo = ({ published, completedAt, itemCounts: counts }: Row): number =>
-  published && completedAt && counts ? counts.total - counts.completed : 0;
+/**
+ * Lessons to do in a course they had completed. One taken offline has nothing to do, and neither
+ * has one that somebody marked as completed: what they did not do in it is not new.
+ */
+const addedTo = ({ published, completedAt, onlyMarked, itemCounts: counts }: Row): number =>
+  published && completedAt && !onlyMarked && counts ? counts.total - counts.completed : 0;
 
 const DAY_MS = 86_400_000;
 

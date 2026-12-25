@@ -33,6 +33,7 @@ export {
 } from './launch.js';
 export * from './launch-result.js';
 export * from './lists.js';
+export { type CompletionMark } from './mark-read.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
 export { readMySummary, type MySummary } from './my-summary.js';

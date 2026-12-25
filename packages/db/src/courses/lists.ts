@@ -13,6 +13,7 @@ import {
   type EnrolmentProgress,
   type MyCoursesKey,
 } from './enrolment-page.js';
+import { markedByName } from './mark-read.js';
 import {
   currentAttempt,
   itemCounts,
@@ -159,6 +160,7 @@ export async function listCourseLearners(
       email: sql<string | null>`case when ${users.displayName} is null then ${users.email} end`,
       attempt: attempts,
       due: dueOfEnrolment,
+      markedByName,
       at: enrolledAtText,
     })
     .from(onPage)
