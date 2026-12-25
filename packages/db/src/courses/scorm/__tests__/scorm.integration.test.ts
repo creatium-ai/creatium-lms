@@ -183,10 +183,10 @@ describe('a session', () => {
     ['deactivated', (e: { userId: string }) => deactivate(t.db, e.userId)],
   ] as const)('ends when the learner may not go on: %s', async (status, change) => {
     const e = await enrolled();
-    const { tokenHash } = await launchScorm(t.db, e);
+    const { tokenHash, packageId } = await launchScorm(t.db, e);
     expect(await findScormFile(t.db, { tokenHash }, 'index.html')).toMatchObject({
       userId: e.userId,
-      storageKey: `scorm/${e.courseId}/Index.html`,
+      storageKey: `scorm/${e.courseId}/${packageId}/Index.html`,
       size: 10,
     });
     await change(e);

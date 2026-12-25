@@ -4,11 +4,19 @@ import { decodeCursor, encodeCursor } from '../cursor.js';
 import { describeCourses } from './course-answers.js';
 import { CourseListKey } from './course-shapes.js';
 
+type CoursePageQuery = Omit<CourseListQuery, 'mine'> & { madeBy?: string };
+
+/** Whose courses `mine` means is never in the request: it is whoever signed in to send it. */
+export const askedBy = (
+  personId: string,
+  { mine, ...query }: CourseListQuery,
+): CoursePageQuery => ({ ...query, madeBy: mine ? personId : undefined });
+
 /** One page of the organisation's courses, or of those people in a scope are enrolled in. */
 export async function coursePage(
   db: Database,
   organisationId: string,
-  query: CourseListQuery,
+  query: CoursePageQuery,
   learnersIn?: UnitScope,
 ) {
   const { cursor, ...filter } = query;

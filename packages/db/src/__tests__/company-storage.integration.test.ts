@@ -73,6 +73,27 @@ describe('all files of one company', () => {
     expect((await start(org, 40)).status).toBe('started');
   });
 
+  it('counts files that several packages play from once, until the last package is gone', async () => {
+    const usedBytes = async () => {
+      const [{ bytes }] = await t.db
+        .select({ bytes: companyStorageBytes })
+        .from(organisations)
+        .where(eq(organisations.id, org));
+      return bytes;
+    };
+    const one = await seedCourse(t.db, org);
+    const two = await seedCourse(t.db, org);
+    const shared = { totalBytes: 600, storagePrefix: 'scorm/shared/' };
+    await seedScormPackage(t.db, org, one, shared);
+    await seedScormPackage(t.db, org, two, shared);
+    await seedScormPackage(t.db, org, two, { totalBytes: 600 });
+    expect(await usedBytes()).toBe(1200);
+    await deleteCourse(t.db, unnamed(org), one);
+    expect(await usedBytes()).toBe(1200);
+    await deleteCourse(t.db, unnamed(org), two);
+    expect(await usedBytes()).toBe(0);
+  });
+
   it('counts the pictures of courses, with credit for the one that is replaced', async () => {
     const actor = unnamed(org);
     const course = await seedCourse(t.db, org);

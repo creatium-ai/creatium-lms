@@ -29,6 +29,8 @@ addIpv4(never, '224.0.0.0', 4);
 addIpv4(never, '240.0.0.0', 4);
 never.addAddress('::', IPV6);
 never.addSubnet('ff00::', 8, IPV6);
+// Only for translators inside a network. No tool has such an address.
+never.addSubnet('::ffff:0:0:0', 96, IPV6);
 // Link-local, where clouds hand a server its own passwords, and the clouds that put that elsewhere.
 addIpv4(never, '169.254.0.0', 16);
 never.addSubnet('fe80::', 10, IPV6);
@@ -39,18 +41,42 @@ addIpv4(never, '100.100.100.200');
 addIpv4(never, '168.63.129.16');
 addIpv4(never, '192.0.0.192');
 
+const inside = new BlockList();
+addIpv4(inside, '10.0.0.0', 8);
+addIpv4(inside, '172.16.0.0', 12);
+addIpv4(inside, '192.168.0.0', 16);
+// Between a provider and its customers, and the network that is only for measuring.
+addIpv4(inside, '100.64.0.0', 10);
+addIpv4(inside, '198.18.0.0', 15);
+inside.addSubnet('fc00::', 7, IPV6);
+// Older ways to write an address of such a network, or to put an IPv4 address in an IPv6 one.
+inside.addSubnet('fec0::', 10, IPV6);
+inside.addSubnet('::', 96, IPV6);
+inside.addSubnet('64:ff9b:1::', 48, IPV6);
+inside.addSubnet('2001::', 32, IPV6);
+inside.addSubnet('2002::', 16, IPV6);
+
 export interface AddressRules {
   /** A tool on the same machine, for development only. */
   allowThisMachine: boolean;
+  /** For a server that has to be on the internet: no private network either. */
+  publicOnly?: boolean;
 }
 
 /**
  * Whether the server may call this IP address. Private networks (10.x, 192.168.x) are allowed: on
  * an install inside a company the tools often are there too.
  */
-export function mayCall(address: string, { allowThisMachine }: AddressRules): boolean {
+export function mayCall(
+  address: string,
+  { allowThisMachine, publicOnly = false }: AddressRules,
+): boolean {
   const family = isIP(address) === 6 ? IPV6 : 'ipv4';
-  return !never.check(address, family) && (allowThisMachine || !thisMachine.check(address, family));
+  return (
+    !never.check(address, family) &&
+    (allowThisMachine || !thisMachine.check(address, family)) &&
+    !(publicOnly && inside.check(address, family))
+  );
 }
 
 /**

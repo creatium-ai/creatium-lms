@@ -1,8 +1,9 @@
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
+import { addedText } from '../../_courses/course-row';
 import type { CourseCard } from '../../_home/model';
-import { upskillPath } from '../../_ui/routes';
+import { coursePath, upskillPath } from '../../_ui/routes';
 import { CardPages } from './CardPages';
 import { EmptyCard, NoCourses } from './parts';
 import styles from './home.module.css';
@@ -14,7 +15,14 @@ const STATE: Readonly<Record<CourseCard['state'], string>> = {
   completed: 'Completed',
 };
 
+const ACTION: Readonly<Record<CourseCard['state'], string>> = {
+  not_started: 'Start',
+  in_progress: 'Continue',
+  completed: 'Open',
+};
+
 function Card({ course }: { course: CourseCard }): JSX.Element {
+  const action = ACTION[course.state];
   return (
     <li className={styles.card}>
       <h2>{course.title}</h2>
@@ -22,10 +30,17 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
         className={styles.dot}
         data-level={course.state}
         role="img"
-        aria-label={STATE[course.state]}
+        aria-label={course.added ? addedText(course.added) : STATE[course.state]}
       />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
+        <ShellLink
+          className={styles.upskill}
+          href={coursePath(course.id)}
+          aria-label={`${action} ${course.title}`}
+        >
+          {action}
+        </ShellLink>
         <ShellLink
           className={styles.upskill}
           href={upskillPath(course.id)}

@@ -2,7 +2,7 @@ import type { MyCourse } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { myCourse } from '../../../../test/learning';
 import { aLearnerPath } from '../../../../test/learner-paths';
-import { dueOfRow, groupCourses } from '../path-groups';
+import { dueOfRow, groupCourses, reopenedIn } from '../path-groups';
 
 const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const named = (n: number) => ({ id: id(n), title: `Course ${n}` });
@@ -67,4 +67,29 @@ describe('courses by learning path', () => {
     const row = groups[0]?.steps[0]?.row;
     expect(row && dueOfRow(groups, row)).toEqual({ at: SOONER, overdue: true });
   });
+});
+
+it('finds a course with a new lesson once, also when two finished paths hold it', () => {
+  const grown = item(1, { state: 'completed', itemCounts: { total: 3, completed: 2 } });
+  const { groups } = groupCourses(
+    [grown],
+    ['First month', 'Safety'].map((title) => aLearnerPath(title, [named(1)], { done: 1 })),
+  );
+  expect(reopenedIn(groups).map(({ key }) => key)).toEqual(['row 1']);
+});
+
+it('finds the course of a finished path that has a lesson added since, and never calls it late', () => {
+  const grown = item(1, {
+    state: 'completed',
+    dueAt: '2020-01-08T23:59:59.000Z',
+    itemCounts: { total: 3, completed: 2 },
+  });
+  const { groups } = groupCourses(
+    [grown, item(2, { state: 'completed' })],
+    [aLearnerPath('First month', [named(1), named(2)], { done: 2 })],
+  );
+  const [row, ...others] = reopenedIn(groups);
+  expect(row).toMatchObject({ key: 'row 1', added: 1 });
+  expect(others).toEqual([]);
+  expect(dueOfRow(groups, row!)).toBeUndefined();
 });

@@ -21,7 +21,7 @@ export interface DeleteSectionProps {
 const inIt = (count: number): string =>
   count === 0
     ? 'Nobody is in it.'
-    : `${memberCount(count)} ${count === 1 ? 'is' : 'are'} in it. They stay in your organisation.`;
+    : `${memberCount(count)} ${count === 1 ? 'is' : 'are'} in it. They stay in your organization.`;
 
 function useDelete({ group, changes, onLeaving }: DeleteSectionProps) {
   const router = useRouter();

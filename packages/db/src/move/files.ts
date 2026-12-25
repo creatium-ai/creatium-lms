@@ -26,12 +26,16 @@ export interface MovedFiles {
   next: MovedFileName | null;
 }
 
+/** Packages of one upload share its files, which are listed with only one of them. */
 const packageFiles = (of: 'scorm' | 'cmi5', organisationId: string): SQL => sql`
   select ${sql.raw(`'${of}'`)}::text as "of", p.id, f.path_key as path,
     p.storage_prefix || f.path as key, f.size, f.content_type
   from ${sql.identifier(`${of}_packages`)} p
     join ${sql.identifier(`${of}_package_files`)} f on f.package_id = p.id
-  where p.organisation_id = ${organisationId}`;
+  where p.organisation_id = ${organisationId}
+    and not exists (select 1 from ${sql.identifier(`${of}_packages`)} earlier
+      where earlier.organisation_id = p.organisation_id
+        and earlier.storage_prefix = p.storage_prefix and earlier.id < p.id)`;
 
 /** Every file of one company. A video that is still being uploaded has none yet. */
 const filesOf = (organisationId: string): SQL => sql`(

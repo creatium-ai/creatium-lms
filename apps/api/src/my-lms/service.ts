@@ -18,6 +18,7 @@ import { type Principal } from '../auth/principal.js';
 import { adminMfaRequired } from '../auth/settings.js';
 import { signInOf, type SignInMoment } from '../auth/signed-in-at.js';
 import { nameFrom } from '../company-sign-up/name.js';
+import { logCompanyMark } from '../company-sign-up/near-limit.js';
 import { giveToNewCompany } from '../sample-courses/give.js';
 import { companiesFull, taken } from '../company-sign-up/refusals.js';
 import { type SignUp } from '../company-sign-up/service.js';
@@ -185,6 +186,7 @@ export async function makeLms(
   }
   const { organisationId } = result.actor;
   log({ level: 'info', msg: 'LMS made by an account', organisationId });
+  logCompanyMark(log, result.companies, making.signUp.limits.maxCompanies);
   await giveToNewCompany(db, organisationId, making.signUp.sampleCourses, log);
   return { id: organisationId };
 }
