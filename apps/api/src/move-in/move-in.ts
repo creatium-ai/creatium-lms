@@ -2,6 +2,7 @@ import {
   checkMoveIn,
   finishMoveIn,
   keepArrival,
+  LostArrival,
   movedLayout,
   startMoveIn,
   type Arrival,
@@ -156,6 +157,9 @@ function goingOn({ deps, arrival, worker, signal }: MoveInRun): Going {
 export async function moveIn(run: MoveInRun): Promise<void> {
   for (let now: Arrival | undefined = run.arrival; now; now = await run.read()) {
     run.signal.throwIfAborted();
+    if (now.step === 'canceling') {
+      throw new LostArrival();
+    }
     // The old LMS is not needed for the last step, and neither is its key.
     await (now.step === 'opening'
       ? open(run.deps, now)

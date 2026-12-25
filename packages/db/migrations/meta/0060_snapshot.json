@@ -1,5 +1,5 @@
 {
-  "id": "268f9f93-1cf0-403c-8cec-fbcdcd2db1ed",
+  "id": "b4a42d9c-2172-4b35-b18e-3e2b1a2a4b2a",
   "prevId": "706689ac-31e5-452d-a0a3-dc3d76aa3a36",
   "version": "7",
   "dialect": "postgresql",
@@ -1273,7 +1273,7 @@
       "checkConstraints": {
         "company_arrivals_known_step": {
           "name": "company_arrivals_known_step",
-          "value": "\"company_arrivals\".\"step\" in ('connected', 'copying', 'finishing', 'opening')"
+          "value": "\"company_arrivals\".\"step\" in ('connected', 'copying', 'finishing', 'opening', 'canceling')"
         },
         "company_arrivals_worker_for_a_while": {
           "name": "company_arrivals_worker_for_a_while",

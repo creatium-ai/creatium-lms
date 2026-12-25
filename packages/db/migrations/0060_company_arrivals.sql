@@ -19,7 +19,7 @@ CREATE TABLE "company_arrivals" (
 	"worker" uuid,
 	"worker_until" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "company_arrivals_known_step" CHECK ("company_arrivals"."step" in ('connected', 'copying', 'finishing', 'opening')),
+	CONSTRAINT "company_arrivals_known_step" CHECK ("company_arrivals"."step" in ('connected', 'copying', 'finishing', 'opening', 'canceling')),
 	CONSTRAINT "company_arrivals_worker_for_a_while" CHECK (("company_arrivals"."worker" is null) = ("company_arrivals"."worker_until" is null))
 );
 --> statement-breakpoint

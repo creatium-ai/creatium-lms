@@ -12,6 +12,7 @@ import * as schema from '../../schema.js';
 import {
   cancelArrival,
   claimArrival,
+  forgetArrival,
   keepArrival,
   letGoOfArrival,
   LostArrival,
@@ -125,8 +126,9 @@ describe('a company on its way from another LMS', () => {
       .where(eq(organisations.id, arriving));
     await t.db.update(companyArrivals).set({ step: 'copying', arrivingId: arriving });
     expect(await cancelArrival(t.db, mine)).toMatchObject({ sealedKey: 'sealed' });
-    expect(await readArrival(t.db, mine)).toBeUndefined();
+    expect(await now()).toMatchObject({ step: 'canceling', arrivingId: arriving });
     expect(await t.db.$count(organisations, eq(organisations.id, arriving))).toBe(0);
+    await t.db.delete(companyArrivals);
     expect(await cancelArrival(t.db, mine)).toBe('nothing');
 
     expect(await save()).toBe('saved');
@@ -134,6 +136,40 @@ describe('a company on its way from another LMS', () => {
     await t.db.update(companyArrivals).set({ step: 'copying', arrivingId: open });
     await cancelArrival(t.db, mine);
     expect(await t.db.$count(organisations, eq(organisations.id, open))).toBe(1);
+    // Nor are its files.
+    expect(await now()).toMatchObject({ step: 'canceling', arrivingId: null });
+  });
+
+  it('makes room for another move only when its files are gone', async () => {
+    await startArrival(t.db, mine);
+    await claimArrival(t.db, ONE);
+    await cancelArrival(t.db, mine);
+    // The server that copies may still write a file. It finds out, and only then lets go.
+    expect(await claimArrival(t.db, TWO)).toBeUndefined();
+    await expect(keepArrival(t.db, one())).rejects.toThrow(LostArrival);
+    await letGoOfArrival(t.db, one());
+    expect(await startArrival(t.db, mine)).toBe(false);
+    expect((await claimArrival(t.db, TWO))?.step).toBe('canceling');
+    const two = { organisationId: mine, worker: TWO, clearing: true };
+    await keepArrival(t.db, two);
+    // Storage did not answer. It is tried again, but not at once.
+    await letGoOfArrival(t.db, two, 'broken');
+    expect(await claimArrival(t.db, ONE)).toBeUndefined();
+    expect(await save()).toBe('already');
+    await t.db.update(companyArrivals).set({ workerUntil: new Date(0) });
+    expect((await claimArrival(t.db, ONE))?.trouble).toBe('broken');
+    await forgetArrival(t.db, two);
+    expect(await save()).toBe('already');
+    await forgetArrival(t.db, one());
+    expect(await save()).toBe('saved');
+  });
+
+  it('is kept in an LMS where a trial package was deleted a moment ago', async () => {
+    await t.db.delete(companyArrivals);
+    const left = { organisationId: mine, storagePrefix: `scorm/${mine}/trial/` };
+    await t.db.insert(schema.packageLeftovers).values(left);
+    expect(await save()).toBe('saved');
+    await t.db.delete(schema.packageLeftovers);
   });
 
   it.each([
