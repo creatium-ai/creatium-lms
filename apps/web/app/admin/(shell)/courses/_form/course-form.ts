@@ -147,6 +147,15 @@ const CONTENT = ['url', 'kind', 'completionRule', 'minutes', 'seconds', 'percent
 export const rulesToSave = (rules: FormRules, was: FormValues, now: FormValues): FormRules =>
   CONTENT.every((field) => was[field] === now[field]) ? { ...rules, contentFixed: true } : rules;
 
+interface Issue {
+  code: string;
+  path: readonly PropertyKey[];
+}
+
+/** An address refused for its length alone says so, wherever it is. */
+export const isTooLongAddress = ({ code, path }: Issue): boolean =>
+  code === 'too_big' && path.at(-1) === 'url';
+
 const nameNeeded = (title: string): FieldErrors =>
   title.trim() === '' ? { title: FIELD_ERRORS.titleNeeded } : {};
 
@@ -163,6 +172,9 @@ function checkBody(values: FormValues, content: unknown): FormCheck {
     return { ok: true, body: parsed.data };
   }
   const errors = firstPerField(parsed.error.issues.map((issue) => issue.path));
+  if (parsed.error.issues.some(isTooLongAddress)) {
+    errors.url = FIELD_ERRORS.urlTooLong;
+  }
   return { ok: false, errors: { ...errors, ...nameNeeded(values.title) } };
 }
 

@@ -68,9 +68,9 @@ const Age = z.number().min(0);
 const PAGE = 100;
 
 /**
- * The course that a save made when its answer never came: a draft of that name with nothing in it,
- * never touched, and not older than that save, which was sent `age` milliseconds ago. Null when
- * there is none.
+ * The course that a save made when its answer never came: this person's own draft of that name with
+ * nothing in it, never touched, and not older than that save, which was sent `age` milliseconds
+ * ago. Null when there is none.
  */
 export async function findUnanswered(title: unknown, age: unknown): Promise<FoundResult> {
   const sentAgo = Age.safeParse(age);
@@ -81,6 +81,7 @@ export async function findUnanswered(title: unknown, age: unknown): Promise<Foun
   const query = new URLSearchParams({
     search: name.slice(0, MAX_SEARCH_LENGTH).trim(),
     published: 'false',
+    mine: 'true',
     limit: String(PAGE),
   });
   const answer = await fetchCourses(String(query));

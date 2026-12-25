@@ -3,6 +3,7 @@
 import { BookIcon, Breadcrumbs, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
+import { PastEnd } from '../../../_list/PastEnd';
 import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
 import { countText, LIST_COPY, NEW_COURSE, OWN_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
@@ -22,6 +23,14 @@ import * as S from './styles';
 type CoursesView = Extract<ListView, { kind: 'courses' }>;
 
 function Empty({ view, area }: { view: CoursesView; area: Area }): JSX.Element {
+  if (view.state.after !== null) {
+    const start = listHref({ ...view.state, after: null }, area.base);
+    return (
+      <Card>
+        <PastEnd icon={<BookIcon />} href={start} />
+      </Card>
+    );
+  }
   const filtered = hasFilters(view.state);
   return (
     <Card>

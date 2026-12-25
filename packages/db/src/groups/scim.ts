@@ -16,14 +16,21 @@ export interface ScimGroupChanges {
   name?: string;
   sourceId?: string | null;
   members: ScimMemberEdit[];
+  /** The request replaces the whole group, so what cannot be kept is left out, not refused. */
+  replaces?: boolean;
 }
 
-type Refusal = 'not_found' | 'not_owned' | 'conflict' | 'invalid_member' | 'in_use';
+type Refusal =
+  'not_found' | 'not_owned' | 'external_id_not_owned' | 'conflict' | 'invalid_member' | 'in_use';
 
 // A refusal can come after part of a bulk add was written. Throw across the transaction
 // boundary so the whole request, including its audit records, is rolled back.
 export class ScimGroupRefused extends Error {
-  constructor(readonly reason: Refusal) {
+  constructor(
+    readonly reason: Refusal,
+    /** For `invalid_member`: whom the organisation does not have, wherever else they may exist. */
+    readonly personIds: string[] = [],
+  ) {
     super(reason);
   }
 }
@@ -51,7 +58,8 @@ async function changeMembers(
   if (add.length) {
     const result = await addMembersFrom(tx, organisationId, id, add, 'scim');
     if (!result || result.notAdded.length) {
-      throw new ScimGroupRefused('invalid_member');
+      const refused = result?.notAdded.map(({ personId }) => personId);
+      throw new ScimGroupRefused('invalid_member', refused);
     }
   }
   if (remove.length) {
@@ -92,11 +100,22 @@ export function createScimGroup(
   );
 }
 
-function groupMetadata(row: typeof groups.$inferSelect, changes: ScimGroupChanges) {
-  const name = changes.name ?? row.name;
-  if (row.source !== 'scim' && (name !== row.name || typeof changes.sourceId === 'string')) {
+// Another writer owns the name and the id of its group. SCIM only holds members there.
+function refuseOwnedByOthers(row: typeof groups.$inferSelect, changes: ScimGroupChanges) {
+  if (row.source === 'scim') {
+    return;
+  }
+  if (changes.name !== undefined && changes.name !== row.name) {
     throw new ScimGroupRefused('not_owned');
   }
+  if (typeof changes.sourceId === 'string' && !changes.replaces) {
+    throw new ScimGroupRefused('external_id_not_owned');
+  }
+}
+
+function groupMetadata(row: typeof groups.$inferSelect, changes: ScimGroupChanges) {
+  refuseOwnedByOthers(row, changes);
+  const name = changes.name ?? row.name;
   // A replacement omitting externalId clears only our own mapping.
   const sourceId =
     row.source === 'scim' && changes.sourceId !== undefined ? changes.sourceId : row.sourceId;

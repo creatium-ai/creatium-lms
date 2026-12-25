@@ -35,6 +35,8 @@ export const ERROR_CODES = [
   'precondition_failed',
   'package_refused',
   'content_unavailable',
+  /** Storage does not have a file of the company, or not all of it. Asking again is no use. */
+  'file_missing',
   'too_many_requests',
   'launch_unavailable',
   'storage_unavailable',
