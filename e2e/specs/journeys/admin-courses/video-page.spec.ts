@@ -3,7 +3,6 @@ import { expect, test } from '../../../fixtures/test';
 import { noMockApi } from '../../../helpers/mock-api';
 import { EDGE_SIZES, SIZES } from '../../../helpers/sizes';
 import { expectSound } from '../../../helpers/sound';
-import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
 import { LibraryPage } from '../../../pages/library-page';
