@@ -5,11 +5,14 @@ import { serviceMappers } from './sign-in-service-mappers.mjs';
 
 const PROTOCOL = 'openid-connect';
 const SCOPE = 'mcp:read';
+const WRITE_SCOPE = 'mcp:write';
+const SCOPES_PATH = '/client-scopes';
 // The API links a first sign-in to the invited person by the verified email in the token.
 const DEFAULT_SCOPES = ['basic', 'email', SCOPE];
 // Keycloak refuses a whole sign-in when one requested scope is not assigned to the client.
-// Claude adds offline_access and ChatGPT asks for the realm's OIDC scopes.
-const OPTIONAL_SCOPES = ['offline_access', 'profile'];
+// Claude adds offline_access and ChatGPT asks for the realm's OIDC scopes. Both ask for mcp:write
+// once the LMS offers it (MCP_WRITE_ENABLED), and nobody is asked to agree to it before.
+const OPTIONAL_SCOPES = ['offline_access', 'profile', WRITE_SCOPE];
 // The name is what the learner reads on the consent screen.
 const assistants = new Map([
   ['lms-claude', { name: 'Claude', callback: /^https:\/\/claude\.ai\/api\/mcp\/auth_callback$/ }],
@@ -79,6 +82,17 @@ function scopeDefinition(resource) {
   };
 }
 
+// It names no audience: only mcp:read does, so a token with this scope alone opens nothing.
+const writeScopeDefinition = {
+  name: WRITE_SCOPE,
+  protocol: PROTOCOL,
+  attributes: {
+    'include.in.token.scope': 'true',
+    'display.on.consent.screen': 'true',
+    'consent.screen.text': 'Create draft courses for me, if I may manage courses',
+  },
+};
+
 // HTTP only reaches a Keycloak on this machine, as in the CI check; the API allows the same.
 function secure(url) {
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
@@ -108,7 +122,7 @@ export function adminApi({ OIDC_ISSUER: issuer, KEYCLOAK_ADMIN_TOKEN: token }, s
     if (!response.ok) {
       throw new Error('Keycloak registration failed (' + response.status + ')');
     }
-    return body ? undefined : response.json();
+    return method === 'GET' ? response.json() : undefined;
   };
 }
 
@@ -143,12 +157,26 @@ async function ensure(api, path, expected, key, query = '') {
   }
 }
 
+// A client registered before assistants could write lacks that one scope. Anything else that
+// differs is still refused below.
+async function offerWriting(api, client, query) {
+  const existing = (await api('/clients' + query)).find((row) => row.clientId === client.clientId);
+  if (!existing?.id || existing.optionalClientScopes?.includes(WRITE_SCOPE)) {
+    return;
+  }
+  const scope = (await api(SCOPES_PATH)).find((row) => row.name === WRITE_SCOPE);
+  await api(`/clients/${existing.id}/optional-client-scopes/${scope.id}`, undefined, 'PUT');
+}
+
 export async function registerClient(env, options, send = globalThis.fetch) {
   const client = clientDefinition(options);
   const scope = scopeDefinition(env.MCP_RESOURCE_URL);
   const api = adminApi(env, send);
-  await ensure(api, '/client-scopes', scope, 'name');
-  await ensure(api, '/clients', client, 'clientId', '?clientId=' + client.clientId);
+  await ensure(api, SCOPES_PATH, scope, 'name');
+  await ensure(api, SCOPES_PATH, writeScopeDefinition, 'name');
+  const query = '?clientId=' + client.clientId;
+  await offerWriting(api, client, query);
+  await ensure(api, '/clients', client, 'clientId', query);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

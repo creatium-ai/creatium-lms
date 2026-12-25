@@ -21,7 +21,10 @@ export const PEOPLE_TABLES: readonly MovedTable[] = [
     table: schema.organisationSetups,
     moves: columns('organisation_id sign_in people content completed_at version'),
   },
-  { table: schema.mcpSettings, moves: columns('organisation_id enabled chatgpt claude version') },
+  {
+    table: schema.mcpSettings,
+    moves: columns('organisation_id enabled chatgpt claude write version'),
+  },
   {
     table: schema.aiCoaches,
     moves: columns(

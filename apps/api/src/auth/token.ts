@@ -7,13 +7,15 @@ import {
 } from 'jose';
 import { NewPersonBody } from '@open-lms/contracts';
 import { groupClaims } from './group-claims.js';
-import { acceptsGrant, assistantClient } from './assistant-grant.js';
+import { acceptsGrant, agreedToWrites, assistantClient } from './assistant-grant.js';
 import { ApiError } from '../errors.js';
 import { type VerifierSettings } from './settings.js';
 
 export interface TokenClaims {
   /** Set only by the assistant verifier from a signed, registered azp. */
   assistantClient?: 'claude' | 'chatgpt';
+  /** The person also agreed that this assistant may make changes for them. */
+  assistantWrites?: true;
   subject: string;
   email?: string;
   /** The person's name, only when it is one the LMS could store. */
@@ -123,6 +125,14 @@ const signedInAt = ({
   ...(typeof session === 'string' && session !== '' ? { session } : {}),
 });
 
+/** Which assistant this is, and whether the person agreed to more than reading. */
+const assistantOf = (
+  payload: JWTPayload,
+): Pick<TokenClaims, 'assistantClient' | 'assistantWrites'> => ({
+  assistantClient: assistantClient(payload.azp),
+  ...(agreedToWrites(payload) && { assistantWrites: true }),
+});
+
 function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettings): TokenClaims {
   if (!acceptsGrant(payload, audience, assistant)) {
     throw refused(new Error(`the token is not for ${audience}`));
@@ -135,7 +145,7 @@ function readClaims(payload: JWTPayload, { audience, assistant }: VerifierSettin
   const name = nameIn(payload);
   return {
     subject: payload.sub,
-    ...(assistant && { assistantClient: assistantClient(payload.azp) }),
+    ...(assistant && assistantOf(payload)),
     ...(groups && { groups }),
     ...(name && { name }),
     email: typeof email === 'string' && email !== '' ? email : undefined,

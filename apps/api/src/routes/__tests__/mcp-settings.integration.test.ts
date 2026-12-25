@@ -5,8 +5,8 @@ import { openWorld, type World } from '../../__tests__/world.js';
 const path = '/admin/mcp';
 const connection = '/me/mcp-connection';
 const url = 'https://learn.example.test/mcp';
-const initial = { enabled: true, chatgpt: true, claude: true, version: 0 };
-const on = { serverEnabled: true, url };
+const initial = { enabled: true, chatgpt: true, claude: true, write: false, version: 0 };
+const on = { serverEnabled: true, serverWrites: false, url };
 describe('MCP controls', () => {
   let world: World;
   beforeAll(async () => {
@@ -72,6 +72,7 @@ describe('MCP controls', () => {
       const admin = await off.actor(['it_admin']);
       expect((await admin.call('get', path)).body).toMatchObject({
         serverEnabled: false,
+        serverWrites: false,
         url: null,
       });
       expect((await admin.call('patch', path, initial)).status).toBe(403);

@@ -189,6 +189,8 @@ services:
       MIGRATE_ON_START: 'true'
       # Serves AI assistants at /mcp when true; off by default (docs/architecture/mcp-server.md).
       MCP_ENABLED: ${MCP_ENABLED:-false}
+      # Also lets assistants create draft courses. Register them again first (docs/deploy.md).
+      MCP_WRITE_ENABLED: ${MCP_WRITE_ENABLED:-false}
       MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:-}
       # Names the connector in an assistant, with "LMS" after it. Learners see the name itself.
       LMS_NAME: ${LMS_NAME:-}

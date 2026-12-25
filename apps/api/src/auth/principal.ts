@@ -40,6 +40,14 @@ export interface Principal {
   adminNeedsCode?: AdminNeedsCode;
   /** Set when the same sign-in account is a person in another organisation they may open. Never answered. */
   elsewhere?: true;
+  /** Set when an AI assistant is calling for the person. Never answered. */
+  assistant?: ActingAssistant;
+}
+
+export interface ActingAssistant {
+  client: 'claude' | 'chatgpt';
+  /** The person agreed to changes, and their organisation and this installation allow them. */
+  mayWrite: boolean;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -212,7 +220,9 @@ export async function loadAssistantPrincipal(
     if (!settings.enabled || !settings[client]) {
       throw denied();
     }
-    return principal;
+    const mayWrite = settings.write && claims.assistantWrites === true;
+    // Added to the same object, which is what the sign-in is remembered by.
+    return Object.assign(principal, { assistant: { client, mayWrite } });
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

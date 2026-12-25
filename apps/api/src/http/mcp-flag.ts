@@ -1,11 +1,17 @@
 import { CourseParams } from '@open-lms/contracts';
 
-/** Offers a read route to AI assistants as an MCP tool, called as the signed-in person. */
+/** Offers a route to AI assistants as an MCP tool, called as the signed-in person. */
 export interface McpFlag {
   /** What the assistant calls it: lower case, digits and `_`, 3 to 64 characters. */
   name: string;
   /** What the assistant reads to decide when to call it, written for the learner's benefit. */
   description: string;
+  /**
+   * The tool adds something, so it is offered only where the installation, the organisation and
+   * the person have each allowed that. Never set it on a route that publishes, assigns, changes
+   * or deletes: what an assistant makes waits for a person.
+   */
+  writes?: true;
   /** Optional projection of the route's validated response. */
   select?: (body: unknown) => unknown;
 }
@@ -17,6 +23,7 @@ interface Flagged {
   mcp?: McpFlag | McpFlag[];
   params?: unknown;
   query?: unknown;
+  body?: unknown;
   send?: unknown;
 }
 
@@ -32,17 +39,32 @@ function isOwnCourseRead(route: Flagged): boolean {
   );
 }
 
+// Reading is the default. A write has to say so, and to name the permission it needs, so that
+// neither can be offered to an assistant by a slip.
+function checkMethod(route: Flagged, flags: readonly McpFlag[], where: string): void {
+  if (route.method === 'get') {
+    if (flags.some((flag) => flag.writes)) {
+      throw new Error(`${where}: a GET route cannot be a tool that writes`);
+    }
+    return;
+  }
+  if (route.method !== 'post' || !flags.every((flag) => flag.writes)) {
+    throw new Error(`${where}: only GET routes, and POST routes marked writes, can be MCP tools`);
+  }
+  if (route.access === 'signed-in') {
+    throw new Error(`${where}: a tool that writes must need a permission`);
+  }
+}
+
 // Thrown while routes are declared, so a wrong flag stops the app before it serves anything.
-// Tools only read: a write reached from an assistant's chat needs its own design first.
 export function checkMcpFlag(route: Flagged, declared: readonly Flagged[]): McpFlag[] {
   const { mcp } = route;
   if (!mcp) {
     return [];
   }
   const where = `${route.method.toUpperCase()} ${route.path}`;
-  if (route.method !== 'get') {
-    throw new Error(`${where}: only GET routes can be MCP tools`);
-  }
+  const flags = Array.isArray(mcp) ? mcp : [mcp];
+  checkMethod(route, flags, where);
   if (route.access === 'public') {
     throw new Error(`${where}: an MCP tool needs sign-in, so it cannot be public`);
   }
@@ -53,7 +75,6 @@ export function checkMcpFlag(route: Flagged, declared: readonly Flagged[]): McpF
     throw new Error(`${where}: an MCP tool answers with JSON only`);
   }
   const taken = new Set(declared.flatMap((r) => r.mcp ?? []).map((tool) => tool.name));
-  const flags = Array.isArray(mcp) ? mcp : [mcp];
   for (const flag of flags) {
     checkName(flag, where, taken);
     taken.add(flag.name);

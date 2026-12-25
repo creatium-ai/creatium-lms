@@ -10,24 +10,26 @@ const columns = {
   enabled: mcpSettings.enabled,
   chatgpt: mcpSettings.chatgpt,
   claude: mcpSettings.claude,
+  write: mcpSettings.write,
   version: mcpSettings.version,
 };
 
 // Version zero represents installations with no organisation override. The server gate is separate.
+// Reading starts on and writing starts off: an organisation has to ask for the second.
 export async function getMcpSettings(db: Database, organisationId: string): Promise<Settings> {
   const [row] = await db
     .select(columns)
     .from(mcpSettings)
     .where(eq(mcpSettings.organisationId, organisationId));
-  return row ?? { enabled: true, chatgpt: true, claude: true, version: 0 };
+  return row ?? { enabled: true, chatgpt: true, claude: true, write: false, version: 0 };
 }
 
 type Change = { status: 'updated'; settings: Settings } | { status: 'conflict' | 'not_allowed' };
 
 /** Claim the expected version, including concurrent first writes when there is no row to lock. */
 async function saveVersion(tx: Database, organisationId: string, input: Settings) {
-  const { enabled, chatgpt, claude, version } = input;
-  const next = { enabled, chatgpt, claude, version: version + 1 };
+  const { enabled, chatgpt, claude, write, version } = input;
+  const next = { enabled, chatgpt, claude, write, version: version + 1 };
   const sameVersion = and(
     eq(mcpSettings.organisationId, organisationId),
     eq(mcpSettings.version, version),

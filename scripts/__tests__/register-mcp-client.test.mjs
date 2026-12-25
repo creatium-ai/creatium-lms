@@ -18,9 +18,16 @@ function realm() {
   const send = async (url, options) => {
     assert.equal(options.redirect, 'error');
     assert.equal(options.headers.Authorization, 'Bearer test-only');
-    const items = new URL(url).pathname.endsWith('/clients') ? clients : scopes;
+    const { pathname } = new URL(url);
+    if (options.method === 'PUT') {
+      const [, client, scope] = pathname.match(/clients\/(.+)\/optional-client-scopes\/(.+)$/);
+      const { name } = scopes.find((row) => row.id === scope);
+      clients.find((row) => row.id === client).optionalClientScopes.push(name);
+      return new globalThis.Response(null, { status: 204 });
+    }
+    const items = pathname.endsWith('/clients') ? clients : scopes;
     if (options.method === 'POST') {
-      items.push(JSON.parse(options.body));
+      items.push({ id: `id-${items.length}`, ...JSON.parse(options.body) });
       return new globalThis.Response(null, { status: 201 });
     }
     return globalThis.Response.json(items);
@@ -48,7 +55,7 @@ for (const [client, redirect] of [
     );
     await registerClient(env, { client, redirect }, send);
     assert.equal(clients.length, 1);
-    assert.equal(scopes.length, 1);
+    assert.equal(scopes.length, 2);
     app.consentRequired = false;
     await assert.rejects(registerClient(env, { client, redirect }, send), /differs/);
   });
@@ -84,7 +91,26 @@ for (const [assistant, client, redirect, asked] of [
 test('assigns only the optional scopes the assistants ask for', async () => {
   const { clients, send } = realm();
   await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
-  assert.deepEqual(clients[0].optionalClientScopes, ['offline_access', 'profile']);
+  assert.deepEqual(clients[0].optionalClientScopes, ['offline_access', 'profile', 'mcp:write']);
+});
+test('asks for writing on the consent screen apart from reading, and lets it open nothing alone', async () => {
+  const { scopes, send } = realm();
+  await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+  const write = scopes.find((scope) => scope.name === 'mcp:write');
+  assert.equal(write.attributes['display.on.consent.screen'], 'true');
+  assert.match(write.attributes['consent.screen.text'], /draft courses/);
+  assert.equal(write.protocolMappers, undefined);
+});
+test('gives a client registered before assistants could write that one scope, and no more', async () => {
+  const { clients, scopes, send } = realm();
+  const register = () => registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+  await register();
+  scopes.splice(1);
+  clients[0].optionalClientScopes = ['offline_access', 'profile'];
+  await register();
+  assert.deepEqual(clients[0].optionalClientScopes, ['offline_access', 'profile', 'mcp:write']);
+  clients[0].optionalClientScopes = ['offline_access', 'address'];
+  await assert.rejects(register(), /differs/);
 });
 for (const redirect of [
   claude + '*',
@@ -150,7 +176,7 @@ test('takes an install as it was before, and one that shares accounts since', as
   await register();
   scope.protocolMappers.push(...serviceMappers.map((m, i) => ({ ...m, id: 'm' + i })));
   await register();
-  assert.deepEqual([scopes.length, clients.length], [1, 1]);
+  assert.deepEqual([scopes.length, clients.length], [2, 1]);
   scope.protocolMappers.push({
     name: 'Another',
     protocolMapper: 'oidc-audience-mapper',

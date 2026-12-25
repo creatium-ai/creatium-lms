@@ -89,6 +89,22 @@ describe('assistant sign-in boundary', () => {
       'resource_metadata="https://learn.example.test' + metadata + '"',
     );
   });
+  it('asks for writing only where the installation allows it', async () => {
+    const app = setup(true, { MCP_WRITE_ENABLED: 'true' });
+    const { body } = await request(app).get(metadata).expect(200);
+    expect(body).toMatchObject({ scopes_supported: ['mcp:read', 'mcp:write'] });
+    const asked = async (a: typeof app) =>
+      String((await rpc(a, undefined, 'tools/list')).headers['www-authenticate']);
+    expect(await asked(app)).toContain('scope="mcp:read mcp:write"');
+    expect(await asked(setup())).toContain('scope="mcp:read"');
+  });
+  it('refuses a token that carries the write scope without the read scope', async () => {
+    const app = setup(true, { MCP_WRITE_ENABLED: 'true' });
+    const token = await idp.token({ ...assistant, scope: 'openid mcp:write' });
+    expect((await rpc(app, token, 'tools/list')).status).toBe(401);
+    const web = await idp.token({ scope: 'openid mcp:write' });
+    await request(app).get('/me').set('Authorization', `Bearer ${web}`).expect(401);
+  });
   it("advertises the install's own name when it has one", async () => {
     const app = setup(true, { LMS_NAME: 'Acme' });
     const r = await request(app).get(metadata).expect(200);

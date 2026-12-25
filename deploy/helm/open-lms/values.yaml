@@ -80,6 +80,7 @@ config:
   # LMS_PUBLIC_URL: https://lms.example.com # Where tools reach /lti. Its key goes in the API Secret.
   # LTI_FRAME_ANCESTORS: https://lms.example.com # The web app's origin, if LMS_PUBLIC_URL has another.
   # MCP_ENABLED: 'true' # Quoted. Lets AI assistants read a learner's own data. See docs/deploy.md.
+  # MCP_WRITE_ENABLED: 'true' # Quoted. Also lets them create draft courses. See docs/deploy.md first.
   # MCP_RESOURCE_URL: https://lms.example.com/mcp # The address people enter in the assistant.
   # MCP_ALLOWED_ORIGINS: '' # Only for browser pages that call /mcp. Claude and ChatGPT need none.
   # CONTEXT_INSTALL_MODE: connected # Lets names, emails and roles reach tools, and lets an AI

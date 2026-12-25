@@ -6,6 +6,9 @@ type Env = Record<string, string | undefined>;
 // default, and a typo must not open it either.
 export const mcpEnabled = (env: Env): boolean => env.MCP_ENABLED === 'true';
 
+/** Off unless asked for, apart from reading: turning /mcp on must not let assistants write. */
+export const mcpWriteEnabled = (env: Env): boolean => env.MCP_WRITE_ENABLED === 'true';
+
 // Assistants name the connector after this. Without it they make a name out of the address.
 // "LMS" sets it apart from the organisation's other connectors.
 export function connectorName(env: Env): string {

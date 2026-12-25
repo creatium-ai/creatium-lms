@@ -69,6 +69,23 @@ export const CreateCourseBody = z
   .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
 
+/** A course to be filled in later. It holds no content, so there is nothing to publish yet. */
+export const DraftCourseBody = z.strictObject({
+  title: Title.describe('The name people will see'),
+  description: Description.optional().describe('What the course is about, in a few sentences'),
+  objectives: Objectives.optional().describe(
+    `What people will be able to do, one short line each, at most ${MAX_OBJECTIVES}`,
+  ),
+});
+export type DraftCourseBody = z.infer<typeof DraftCourseBody>;
+
+export const DraftCourse = z.object({
+  id: z.guid(),
+  title: z.string(),
+  status: z.literal('draft'),
+});
+export type DraftCourse = z.infer<typeof DraftCourse>;
+
 /** Only the fields sent change. `content` is replaced as a whole. */
 export const UpdateCourseBody = z
   .strictObject({

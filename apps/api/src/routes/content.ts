@@ -6,6 +6,7 @@ import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
+import { registerDraftCourses } from './draft-courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
@@ -29,6 +30,7 @@ export function registerContentRoutes(
 ): void {
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti);
+  registerDraftCourses(api, db);
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);
   registerLessonPageRoutes(api, db);
