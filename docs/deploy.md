@@ -409,8 +409,10 @@ user data. It has no use once the admin account is there. See
 main, wait until the images of that commit are published, run `bash deploy/aws/pin.sh >open-lms.yaml`
 there and upload the file. It names the commit whose files and images a new server downloads, and
 refuses one without images. Stacks that are there keep their own template, so a new server in one has
-the same version of the LMS. Before the first time,
-put the real address in place of `TEMPLATE-BUCKET` in the guide.
+the same version of the LMS. Before the first time, put the real address in place of `TEMPLATE-BUCKET`
+in the guide. Leave the link there without a region: a new AWS account only works in
+[the one it was given](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html), and
+refuses a link to another.
 
 **To move a stack to a newer LMS,** give it a newer template. **Not tested on a live account yet,** so it
 is not in the guide for customers.

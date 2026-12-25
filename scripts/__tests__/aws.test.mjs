@@ -778,11 +778,34 @@ test('every region has its own image', () => {
   assert.equal(new Set(images).size, images.length);
 });
 
+test('every region that AWS gives a new account has an image', () => {
+  // docs.aws.amazon.com/accounts/latest/reference/project-regions.html, 25 December 2026
+  const given = [
+    'us-east-2',
+    'eu-west-1',
+    'eu-west-2',
+    'eu-north-1',
+    'ap-south-1',
+    'ap-northeast-1',
+    'ap-southeast-2',
+  ];
+  assert.deepEqual(
+    given.filter((region) => !template.Mappings.Regions[region]),
+    [],
+  );
+});
+
 const guide = text('apps/web/app/_site/docs/guides/aws.md');
 
 test('the launch link is in the guide and nowhere else, and fills in what the template has', () => {
   const link = /https:\/\/[^)\s]*#\/stacks\/create\/review\?[^)\s]*/;
-  const { hash } = new URL(link.exec(guide)[0]);
+  const { host, pathname, search, hash } = new URL(link.exec(guide)[0]);
+  // Without a region: a new account has one of its own, and AWS refuses a link to another.
+  assert.deepEqual(
+    [host, pathname, search],
+    ['console.aws.amazon.com', '/cloudformation/home', ''],
+  );
+  assert.ok(!guide.includes('region='));
   const asked = new URL(hash.slice(1), 'https://aws').searchParams;
   assert.match(asked.get('templateURL'), /^https:\/\/[^/]+\.s3\.us-east-1\.amazonaws\.com\/\S+$/);
   assert.match(asked.get('stackName'), /^[a-zA-Z][a-zA-Z0-9-]*$/);

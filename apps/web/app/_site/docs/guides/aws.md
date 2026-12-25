@@ -8,19 +8,24 @@ One page of settings installs the LMS on one server in your own AWS account, wit
 - Know which plan you chose at AWS, the free plan or the paid plan
 - Money or credit for the server, until you delete it
 
-| At AWS you have | Server           | A month in US East (N. Virginia) |
-| --------------- | ---------------- | -------------------------------- |
-| **Free plan**   | `c7i-flex.large` | About 70 US dollars              |
-| **Paid plan**   | `t3.medium`      | About 38 US dollars              |
+| At AWS you have | Server           | A month in US East  | A month in Mumbai   |
+| --------------- | ---------------- | ------------------- | ------------------- |
+| **Free plan**   | `c7i-flex.large` | About 70 US dollars | About 70 US dollars |
+| **Paid plan**   | `t3.medium`      | About 38 US dollars | About 41 US dollars |
 
-These are the prices of 24 December 2026, before tax, with the disks and the address. The daily copies cost 5 cents a month for each GB they take. A `t3.medium` that is busy for hours on end costs a little more. So do most other regions.
+These are the prices of 24 December 2026, before tax, with the disks and the address. The daily copies cost 5 cents a month for each GB they take. A `t3.medium` that is busy for hours on end costs a little more. Other regions have other prices.
 
-**The free plan of AWS ends** when its credit is used up, and after six months at the latest. The 100 US dollars you get at the start last about six weeks for this server. AWS then closes the account, and the LMS with it, unless you [upgrade to the paid plan](https://console.aws.amazon.com/billing/home?#/freetier/upgrade) first. You can still upgrade in the 90 days after it closes. Then AWS deletes everything.
+**The free plan of AWS ends** when its credit is used up, and after six months at the latest. The 100 US dollars you get at the start last about six weeks for this server. Then the LMS stops unless you upgrade to the paid plan, so do that before:
+
+- **Most new accounts:** open [AWS Settings](https://settings.aws.com), then **Billing** and **Upgrade**
+- **If your account is not there:** use the [upgrade page](https://console.aws.amazon.com/billing/home?#/freetier/upgrade) of the AWS console
+
+On the paid plan, AWS Settings also lets you set a **spend limit**. When it is reached, AWS stops the server, and the LMS with it, until you raise the limit. After 90 days without that, AWS deletes the data.
 
 ## Install
 
-1. Sign in to AWS and open the [filled-in page](https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
-2. To have the LMS closer to your learners, choose another region at the top right. If the page is empty or closed after that, open the link again and, in the address bar, write your region in place of `us-east-1` after `region=`. The LMS cannot move later. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
+1. Sign in to AWS and open the [filled-in page](https://console.aws.amazon.com/cloudformation/home#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
+2. Look at the region at the top right. The LMS goes there and cannot move later. Most new accounts have one fixed region, so leave it. In other accounts you can choose one closer to your learners. If the page is empty after that, open the link again. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
 3. Choose **Free plan** or **Paid plan**, as in your AWS account. Leave the rest as it is.
 4. Tick the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
 5. Press **Create stack**, and wait about 10 minutes until the stack says `CREATE_COMPLETE`.
