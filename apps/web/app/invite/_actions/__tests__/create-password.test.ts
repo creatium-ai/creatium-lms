@@ -2,7 +2,7 @@
 import { INVITE_LIMITS } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sendInvitePassword } from '../../../_api/invite-password';
-import { createPassword } from '../create-password';
+import { joinInvite } from '../create-password';
 
 vi.mock('../../../_api/invite-password', () => ({ sendInvitePassword: vi.fn() }));
 
@@ -20,26 +20,39 @@ beforeEach(() => {
 });
 afterEach(() => logs.forEach((log) => log.mockClear()));
 
-describe('creating a first password from the page behind a link', () => {
+describe('joining from the page behind a link', () => {
   it('sends a good password on for the link, as typed', async () => {
     const typed = ` ${TYPED} `;
-    expect(await createPassword(LINK_PART, typed)).toEqual({ kind: 'set' });
-    expect(send).toHaveBeenCalledWith(LINK_PART, typed);
+    expect(await joinInvite(LINK_PART, { name: ' Ana Silva ', password: typed })).toEqual({
+      kind: 'set',
+    });
+    expect(send).toHaveBeenCalledWith(LINK_PART, { name: 'Ana Silva', password: typed });
   });
 
   it.each([
-    ['empty', ''],
+    ['left empty', { name: ' ', password: '' }],
+    ['not text', { name: 7, password: 12345678 }],
+    ['not there', undefined],
+  ])('leaves out what is %s, and lets the API say if that will do', async (_what, typed) => {
+    expect(await joinInvite(LINK_PART, typed)).toEqual({ kind: 'set' });
+    expect(send).toHaveBeenCalledWith(LINK_PART, {});
+  });
+
+  it.each([
     ['short', 'a'.repeat(INVITE_LIMITS.passwordMin - 1)],
     ['long', 'a'.repeat(INVITE_LIMITS.passwordMax + 1)],
-    ['empty', 12345678],
-    ['empty', undefined],
   ])('answers "%s" itself for a password the API would not take', async (problem, typed) => {
-    expect(await createPassword(LINK_PART, typed)).toEqual({ kind: 'invalid', problem });
+    expect(await joinInvite(LINK_PART, { password: typed })).toEqual({
+      kind: 'invalid',
+      problem,
+    });
     expect(send).not.toHaveBeenCalled();
   });
 
   it('says the link is gone when what it was handed is not a link', async () => {
-    expect(await createPassword({ token: LINK_PART }, TYPED)).toEqual({ kind: 'link_gone' });
+    expect(await joinInvite({ token: LINK_PART }, { password: TYPED })).toEqual({
+      kind: 'link_gone',
+    });
     expect(send).not.toHaveBeenCalled();
   });
 
@@ -53,21 +66,21 @@ describe('creating a first password from the page behind a link', () => {
     [{ kind: 'unavailable' }],
   ] as const)('passes on what the API said: %o', async (answer) => {
     send.mockResolvedValue(answer);
-    expect(await createPassword(LINK_PART, TYPED)).toEqual(answer);
+    expect(await joinInvite(LINK_PART, { password: TYPED })).toEqual(answer);
   });
 
-  it('logs that a password was created, and neither the password nor the link', async () => {
-    await createPassword(LINK_PART, TYPED);
-    await createPassword(LINK_PART, 'short');
+  it('logs that somebody joined, and neither the password nor the link', async () => {
+    await joinInvite(LINK_PART, { password: TYPED });
+    await joinInvite(LINK_PART, { password: 'short' });
     const said = JSON.stringify(logs.map((log) => log.mock.calls));
-    expect(said).toContain('first password');
+    expect(said).toContain('joined with a password');
     expect(said).not.toContain(TYPED);
     expect(said).not.toContain(LINK_PART);
   });
 
-  it('logs nothing when no password was created', async () => {
+  it('logs nothing when nobody joined', async () => {
     send.mockResolvedValue({ kind: 'has_password' });
-    await createPassword(LINK_PART, TYPED);
+    await joinInvite(LINK_PART, { password: TYPED });
     expect(logs.flatMap((log) => log.mock.calls)).toEqual([]);
   });
 });

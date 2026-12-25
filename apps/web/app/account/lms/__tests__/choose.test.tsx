@@ -7,6 +7,7 @@ import { loadMe } from '../../../_api/me';
 import { readMyLms } from '../../../_api/my-lms';
 import { afterSignIn } from '../../../_lms/after-sign-in';
 import ChoosePage from '../choose/page';
+import NewLmsPage from '../new/page';
 
 vi.mock(
   'next/navigation',
@@ -19,6 +20,7 @@ vi.mock('next/headers', () => ({
 }));
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../_api/my-lms', () => ({ readMyLms: vi.fn() }));
+vi.mock('../../../_api/brand', () => ({ loadBrand: async () => ({ look: null }) }));
 
 const lms = (id: string, name: string, changes: Partial<MyLms> = {}): MyLms => ({
   id,
@@ -85,6 +87,17 @@ it('offers a new one to those who may make it', async () => {
   expect(screen.getByRole('link', { name: 'New LMS' }).getAttribute('href')).toBe(
     '/account/lms/new',
   );
+});
+
+it.each([
+  ['account_limit', /You have made as many LMSs/],
+  ['full', /This site cannot take more LMSs/],
+] as const)('shows %s from sign-up even when the form is no longer offered', async (why, text) => {
+  answer([PINE], false);
+  const refused = { name: 'Birch Bay', slug: 'birch-bay', why };
+  browser.last = Buffer.from(JSON.stringify(refused)).toString('base64url');
+  render(await NewLmsPage({ searchParams: Promise.resolve({ refused: '1' }) }));
+  expect(screen.getByText(text)).toBeTruthy();
 });
 
 it.each([

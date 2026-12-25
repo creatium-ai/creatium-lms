@@ -3,7 +3,8 @@ import { requireOpenCompany, recordInviteMail, type Database } from '@open-lms/d
 import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
-import { accountsShareLms } from '../my-lms/settings.js';
+import { type CompanyLook } from './company-look.js';
+import { companiesSignUp } from '../my-lms/settings.js';
 import { ensureAccounts, ensureAccountWithin, personFor } from './account-step.js';
 import { inviteUrl, type LinkSecret } from './link.js';
 import { type ReadySetup } from './setup.js';
@@ -19,6 +20,8 @@ export interface Sender {
   organisationId: string;
   organisationName: string;
   inviterName?: string;
+  /** The company's own address and look, on an install where companies have an address. */
+  company?: CompanyLook;
 }
 
 export interface ToSend {
@@ -35,7 +38,8 @@ export interface ToSend {
 /**
  * `link` only when no mail went out, so whoever invited can pass it on by hand. Never on an
  * install where strangers run LMSs of their own: holding the link of an address that has no account
- * yet is enough to choose its password, and the same account then opens every LMS it is invited to.
+ * yet is enough to choose its password, and the same account then opens an LMS that waits for that
+ * address, whether or not accounts are shared.
  */
 export interface Sent {
   mail: MailOutcome;
@@ -52,7 +56,9 @@ async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise
       organisationName: from.organisationName,
       inviterName: from.inviterName,
       recipientEmail: email,
-      inviteUrl: inviteUrl(setup.webOrigin, secret),
+      inviteUrl: inviteUrl(setup.webOrigin, secret, from.company?.slug),
+      logoUrl: from.company?.logoUrl,
+      primaryColor: from.company?.color,
       expiresInDays: INVITE_LIMITS.expiryDays,
       joining: { roles, secondStep, choosesPassword: setup.accounts.firstPassword !== undefined },
     }),
@@ -106,9 +112,10 @@ async function mailWithin(
   }
 }
 
-function toSent({ setup }: InviteDeps, item: ToSend, { outcome }: MailResult): Sent {
-  const byHand = outcome !== 'sent' && !(setup.mailer.configured && accountsShareLms(process.env));
-  return { mail: outcome, ...(byHand ? { link: inviteUrl(setup.webOrigin, item.secret) } : {}) };
+function toSent({ setup }: InviteDeps, from: Sender, item: ToSend, { outcome }: MailResult): Sent {
+  const byHand = outcome !== 'sent' && !(setup.mailer.configured && companiesSignUp(process.env));
+  const link = () => inviteUrl(setup.webOrigin, item.secret, from.company?.slug);
+  return { mail: outcome, ...(byHand ? { link: link() } : {}) };
 }
 
 /** Makes the account, then mails one link: each within its own time. */
@@ -117,7 +124,7 @@ export async function sendInvite(deps: InviteDeps, from: Sender, item: ToSend): 
   const { accounts, accountTimeoutMs: ms } = deps.setup;
   const wanted = { person: personFor(from, item), inviteId: item.inviteId, ms };
   await ensureAccountWithin({ accounts, log: deps.log }, wanted);
-  return toSent(deps, item, await mailWithin(deps, from, item, deps.setup.sendTimeoutMs));
+  return toSent(deps, from, item, await mailWithin(deps, from, item, deps.setup.sendTimeoutMs));
 }
 
 const AT_ONCE = 5;
@@ -155,7 +162,7 @@ export async function sendInvites(
       const result =
         stopped || left <= 0 ? await skip(deps, item) : await mailWithin(deps, from, item, left);
       stopped ||= stopsTheRest(result);
-      sent.set(item.email, toSent(deps, item, result));
+      sent.set(item.email, toSent(deps, from, item, result));
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));

@@ -7,6 +7,9 @@ import { type AccountSettings } from './settings.js';
 /** An account on the sign-in server, as far as this module needs to know it. */
 export interface Account {
   id: string;
+  disabled?: boolean;
+  /** Whoever holds this account has shown that the address is theirs. */
+  confirmed?: boolean;
   /** Kept by a directory the server reads from: its password is not the server's to set. */
   directory: boolean;
 }
@@ -39,7 +42,12 @@ function toAccount(found: Json): Account {
   if (typeof id !== 'string' || id === '') {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  return { id, directory: typeof federationLink === 'string' && federationLink !== '' };
+  return {
+    id,
+    directory: typeof federationLink === 'string' && federationLink !== '',
+    ...(found.emailVerified === true ? { confirmed: true } : {}),
+    ...(found.enabled === false ? { disabled: true } : {}),
+  };
 }
 
 /**
@@ -100,7 +108,7 @@ export async function createAccount(
   email: string,
   name?: InvitedPerson['name'],
 ): Promise<{ outcome: 'created' | 'exists'; location?: string }> {
-  const profile = name ?? { requiredActions: ['UPDATE_PROFILE'] };
+  const profile = name ?? { requiredActions: [NAME_ASKED] };
   const username = usernameFor(email);
   const body = { username, email, emailVerified: true, enabled: true, ...profile };
   const { status, location } = await call({ method: 'POST', path: '/users', body });
@@ -111,6 +119,34 @@ export async function createAccount(
     return { outcome: 'exists' };
   }
   throw new AccountsFault('status', { step: 'create', status });
+}
+
+const NAME_ASKED = 'UPDATE_PROFILE';
+
+/**
+ * Gives an account its name, so the first sign-in does not stop to ask for one. All of the
+ * account is sent back as it was read: what is left out could be taken as emptied.
+ */
+export async function nameAccount(
+  call: AdminCall,
+  id: string,
+  name: NonNullable<InvitedPerson['name']>,
+): Promise<void> {
+  const path = userPath(id);
+  const read = await call({ method: 'GET', path });
+  if (read.status !== 200) {
+    throw new AccountsFault('status', { step: 'lookup', status: read.status });
+  }
+  if (!isObject(read.body) || read.body.id !== id) {
+    throw new AccountsFault('unreadable', { step: 'lookup' });
+  }
+  const asked = Array.isArray(read.body.requiredActions) ? read.body.requiredActions : [];
+  const requiredActions = asked.filter((action) => action !== NAME_ASKED);
+  const body = { ...read.body, ...name, requiredActions };
+  const { status } = await call({ method: 'PUT', path, body });
+  if (status !== 204 && status !== 200) {
+    throw new AccountsFault('status', { step: 'name', status });
+  }
 }
 
 /** Only Keycloak's creation receipt can tie a later lookup to the account we just made. */

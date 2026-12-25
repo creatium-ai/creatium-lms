@@ -980,7 +980,7 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api
 ```
 
 The list shows name, address, people counted toward the limit, storage in bytes, creation
-time in UTC and whether each company is open or closed. A dash means the company has
+time in UTC and whether each company is open or closed, also when it moved to another LMS. A dash means the company has
 no address yet. [Set its address](#company-addresses) before using the command.
 Use the address alone, without a slash. To close, type it again at the prompt or add
 `--yes` for unattended use. Each change and its audit event are saved together.
@@ -1010,6 +1010,9 @@ Existing startup checks for malformed or incomplete mail settings still apply.
 **Create the install's own admin first**, and turn sign-up on after that person has signed in.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
+
+When invite mail fails on such an install, the admin does not get the link to pass on by hand, only **Resend**.
+Links handed out before you turned sign-up on keep working until they end. Cancel the ones you do not trust.
 
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
 leads to the first. The old address `/start` still works. Each six-digit code works only with the
@@ -1144,9 +1147,6 @@ off, a second invite says that it cannot be used with this account.
   [let the account open other LMSs again](#let-an-account-open-other-lmss-again).
 - An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
   sign-in service was used to connect it.
-
-When invite mail fails, the admin no longer gets the link to pass on by hand, only **Resend**.
-Links handed out before you turned the setting on keep working until they end. Cancel the ones you do not trust.
 
 Only you can [close a company](#list-close-or-reopen-a-company). There is no button for it in the LMS.
 
@@ -1419,7 +1419,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
@@ -1646,7 +1647,8 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away, and the password page has **Email me a code instead**. This is off by default.
+one click away: **Use your password** opens the password page and sends no code. That page has **Email me a
+code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1674,6 +1676,8 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **To change their password or authenticator** people sign in again first. That code goes only to the
   address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
+- **Use your password** stands on the LMS's own sign-in page for everyone, whether they have one or not. It needs
+  our Keycloak image from the same version or later. With an older one it stands only on Keycloak's page.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
@@ -2030,8 +2034,8 @@ A failed update leaves Keycloak running. Check the values and administrator cred
 2. Confirm you can sign in with the new account before retiring the temporary one.
 3. For automatic updates, create a dedicated `master` user with a permanent password
    and no pending required actions.
-4. On the `lms-realm` client, grant `manage-realm` for session settings and
-   [forgotten passwords](#forgotten-passwords). Also grant
+4. On the `lms-realm` client, grant `manage-realm` for session settings, the
+   [fixed email](#upgrade-an-existing-realm) and [forgotten passwords](#forgotten-passwords). Also grant
    `manage-clients` for automatic `lms-web` redirects, or [maintain redirects manually](#web-sign-in).
    For [accounts made by an invite](#accounts-made-by-an-invite), grant `manage-clients` and
    `manage-users`.
@@ -2055,6 +2059,12 @@ docker compose --env-file .env -f deploy/compose/docker-compose.yml \
 ### Upgrade an existing realm
 
 Startup imports [lms-realm.json](../deploy/keycloak/lms-realm.json) only for a new realm.
+Every start also makes sure that only an administrator can change an account's email, because the
+LMS knows people by it. Look for `LMS fixed email applied.` in the logs. For a Keycloak of your own,
+run [the script](../deploy/keycloak/apply-fixed-email.sh) once with `kcadm.sh` on `PATH`. Set
+`KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and `KC_CLI_PASSWORD` first. It needs `manage-realm`.
+To correct someone's address, change it under **Users** in the Keycloak console.
+
 The session script does not install sign-in flows, and the
 [password reset](#forgotten-passwords) installs only its own. Before upgrading the API, open the
 `lms` realm in the [Keycloak console](#create-the-account-by-hand) and check the following.

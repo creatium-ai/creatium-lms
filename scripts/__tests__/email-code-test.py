@@ -86,6 +86,15 @@ def authorization(attempt, client=CLIENT):
     )
 
 
+def by_password(email=None):
+    browser = Browser()
+    attempt = SignIn(browser)
+    hint = {"login_hint": email} if email else {}
+    body = form_data(**authorization(attempt), **hint, lms_use_password="1")
+    browser.open(OIDC + "/auth", body)
+    return browser, attempt
+
+
 def post_pass(email, signed, *, endpoint=OIDC, client=CLIENT):
     # A new browser each time so a session cookie cannot make a replay look successful.
     browser = Browser()
@@ -140,6 +149,8 @@ def the_provider_advertises_passes():
         assert response.headers.get("X-LMS-Sign-In-Pass") == "1", "missing sign-in pass header"
         by_code = response.headers.get("X-LMS-Code-Sign-In")
         assert by_code == ("1" if EMAIL_CODE else None), "wrong word on accounts without a password"
+        first = response.headers.get("X-LMS-Use-Password")
+        assert first == ("1" if EMAIL_CODE else None), "wrong word on the password page first"
         page = Form(response)
     if EMAIL_CODE:
         assert 'id="lms-email-code"' in page.text, "expected the email page"
@@ -291,6 +302,33 @@ def a_code_can_replace_the_password():
     require_signed_in(attempt, browser.submit(code=code_for(email)))
 
 
+def the_password_page_can_come_first():
+    """the web app can open the password page with the email filled in, and no code is mailed"""
+    email, password, _ = person("first")
+    unknown = f"unknown-{secrets.token_hex(3)}@example.test"
+    browser, attempt = by_password(email)
+    stranger, _ = by_password(unknown)
+    require_login(browser.page)
+    assert f'value="{email}"' in browser.page.text, "the password page lost the email"
+    assert browser.page.outline() == stranger.page.outline(), "the pages differ"
+    browser.submit(username=email, password=password + "x")
+    assert "password" in browser.page.inputs, "a wrong password left the password page"
+    require_no_mail(email)
+    require_no_mail(unknown)
+    require_signed_in(attempt, browser.submit(username=email, password=password))
+    require_login(by_password()[0].page)
+
+
+def a_code_is_still_offered_on_the_first_password_page():
+    """a person who opened the password page first gets a code when they ask for one"""
+    email, _, _ = person("first-code")
+    browser, attempt = by_password(email)
+    assert "lms-use-code" in browser.page.text, "the password page does not offer a code"
+    browser.submit(useCode="1")
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+    assert len(mails_to(email)) == 1, "more than one mail was sent"
+
+
 def the_code_page_comes_back():
     """going to the password and back keeps the code that was sent, and sends no other"""
     email, _, _ = person("back")
@@ -348,6 +386,18 @@ def a_marked_account_needs_no_password():
     otp.check_token(require_signed_in(attempt, browser.page), user, otp=False)
     # A new browser with nothing kept, as after a closed tab.
     browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
+def the_password_page_leads_back_to_a_code():
+    """a person without a password who asked for its page is offered a code there, also after a try"""
+    email, _ = without_password("no-password")
+    browser, attempt = by_password(email)
+    assert "lms-use-code" in browser.page.text, "the password page does not offer a code"
+    browser.submit(username=email, password="a guess")
+    assert "password" in browser.page.inputs, "a wrong password left the password page"
+    assert "lms-use-code" in browser.page.text, "no way back to a code after a wrong password"
+    browser.submit(useCode="1")
     require_signed_in(attempt, browser.submit(code=code_for(email)))
 
 
@@ -410,6 +460,62 @@ def two_step_can_be_turned_on():
     require_signed_in(attempt, browser.submit(otp=otp.fresh_code(secret, at, used)))
 
 
+def with_password(email, password):
+    browser, attempt = ask()
+    browser.submit(usePassword="1")
+    return attempt, browser.submit(username=email, password=password)
+
+
+def a_first_proof_starts_afresh():
+    """the first code for an address nobody proved ends the sessions and the password from before"""
+    email, password, user = person("unproven", emailVerified=False)
+    require_signed_in(*with_password(email, password))
+    assert len(admin(f"/lms/users/{user}/sessions")) == 1
+    browser, attempt = ask(email)
+    claims = claims_of(require_signed_in(attempt, browser.submit(code=code_for(email))))
+    assert claims["sub"] == user and claims["email_verified"] is True
+    (left,) = admin(f"/lms/users/{user}/sessions")
+    assert left["id"] == claims["sid"], "a session from before is still there"
+    _, page = with_password(email, password)
+    require_login(page)
+    # Still an account with a password, so a code goes on working.
+    browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email, 2)))
+
+
+def a_proven_account_keeps_its_ways_in():
+    """a code for a proven address leaves the password and the other sessions alone"""
+    email, password, user = person("proven")
+    require_signed_in(*with_password(email, password))
+    browser, attempt = ask(email)
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+    assert len(admin(f"/lms/users/{user}/sessions")) == 2
+    require_signed_in(*with_password(email, password))
+
+
+def an_unproven_admin_gets_no_code():
+    """an admin whose address nobody proved gets no code, and a pass does not let them in"""
+    chief, _, user = person("unproven-admin", emailVerified=False)
+    make_admin(user)
+    require_fallback(chief, sign_in_pass(user))
+    require_no_mail(chief)
+
+
+def only_an_administrator_changes_an_email():
+    """the page for a new person's name shows the email, and a changed one is not taken"""
+    email, password, user = person("name", requiredActions=["UPDATE_PROFILE"])
+    other = f"other-{secrets.token_hex(3)}@example.test"
+    browser, attempt = ask()
+    browser.submit(usePassword="1")
+    browser.submit(username=email, password=password)
+    assert "firstName" in browser.page.inputs, "expected the page for the name"
+    browser.submit(firstName="New", lastName="Name", email=other)
+    assert admin(f"/lms/users/{user}")["email"] == email, "a person changed their own email"
+    require_signed_in(attempt, browser.submit(firstName="New", lastName="Name", email=email))
+    saved = admin(f"/lms/users/{user}")
+    assert (saved["firstName"], saved["email"], saved["emailVerified"]) == ("New", email, True)
+
+
 def closed_accounts_get_no_code():
     """a disabled account, one that only Google signs in, and one without a password get no code"""
     disabled, _, _ = person("disabled", enabled=False)
@@ -470,6 +576,8 @@ def an_admin_needs_the_second_step():
     require_signed_in(attempt, attempt.session.submit(totp=used, userLabel="CI"))
     challenge, _ = post_pass(email, sign_in_pass(user))
     otp.require_challenge(challenge.page)
+    challenge, _ = by_password(email)
+    otp.require_challenge(challenge.submit(username=email, password=password))
     browser, attempt = ask(email)
     browser.submit(code=code_for(email))
     assert "otp" in browser.page.inputs, "the second step was not asked"
@@ -537,9 +645,16 @@ run(
         nobody_learns_who_has_an_account,
         the_password_still_works,
         a_code_can_replace_the_password,
+        the_password_page_can_come_first,
+        a_code_is_still_offered_on_the_first_password_page,
         the_code_page_comes_back,
         closed_accounts_get_no_code,
+        a_first_proof_starts_afresh,
+        a_proven_account_keeps_its_ways_in,
+        an_unproven_admin_gets_no_code,
+        only_an_administrator_changes_an_email,
         a_marked_account_needs_no_password,
+        the_password_page_leads_back_to_a_code,
         the_mark_is_not_enough_on_its_own,
         someone_known_proves_it_again,
         an_admin_without_a_second_step_gets_no_code,

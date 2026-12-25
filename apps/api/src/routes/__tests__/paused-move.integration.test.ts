@@ -174,7 +174,21 @@ describe('an admin whose company is paused for a move', () => {
     expect((await send('/move/rows', { key, table: 'users', after: null })).status).toBe(404);
     await endOverdueMoves(t.db, 12, () => undefined);
     expect((await ask('get /me')).status).toBe(200);
-    expect((await send('/move/cancel', { key })).status).toBe(404);
+    // The new LMS may throw its copy away: the company is open here.
+    expect((await send('/move/cancel', { key })).status).toBe(204);
+    expect((await send('/move/finish', { key })).status).toBe(404);
+  });
+
+  it('cannot cancel once the new LMS is the one in use', async () => {
+    const key = await pause();
+    expect((await send('/move/finish', { key })).status).toBe(204);
+    expect((await send('/move/finish', { key })).status).toBe(204);
+    expect((await ask(`get ${PATH}`)).status).toBe(404);
+    expect((await ask(`delete ${PATH}`)).status).toBe(404);
+    const canceled = await send('/move/cancel', { key });
+    expect([canceled.status, canceled.body.error.code]).toEqual([409, 'conflict']);
+    expect((await send('/move/cancel', { key: 'x'.repeat(43) })).status).toBe(404);
+    expect((await ask('get /me')).body.error.code).toBe('company_closed');
   });
 
   it('has none of this unless MOVE_OUT is on', async () => {

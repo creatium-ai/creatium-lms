@@ -17,13 +17,19 @@ import {
   sizeOfMove,
   type Database,
   type MovedFile,
-  type NotSent,
 } from '@open-lms/db';
 import { type Request, type Response } from 'express';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { hashOf } from '../invites/link.js';
-import { fromNewLms, keyOf, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
+import {
+  fromNewLms,
+  keyOf,
+  limitTries,
+  noMove,
+  sentOr,
+  type SlowDown,
+} from '../move/from-new-lms.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { sendMedia } from '../videos/send-media.js';
 import { storageUnavailable } from '../videos/storage-errors.js';
@@ -34,17 +40,6 @@ const MOST_REQUESTS = 20_000;
 const BYTES = 'application/octet-stream';
 
 const errors = [...fromNewLms.errors, 'validation_failed', 'conflict'] as const;
-
-/** What was sent, or the words for why nothing was. */
-function sentOr<Sent>(sent: Sent | NotSent): Sent {
-  if (sent === 'unknown') {
-    throw noMove();
-  }
-  if (sent === 'not_paused') {
-    throw new ApiError('conflict', 'Pause the old LMS first, so nothing changes during the copy.');
-  }
-  return sent as Sent;
-}
 
 const MovedFileShape = MoveFiles.shape.files.element;
 

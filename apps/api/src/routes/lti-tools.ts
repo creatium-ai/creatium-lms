@@ -23,6 +23,7 @@ import {
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
+import { companiesSignUp } from '../my-lms/settings.js';
 import { actorOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { registerLtiToolCheck } from './lti-tool-check.js';
@@ -33,6 +34,17 @@ const ONE = `${PATH}/:toolId`;
 const ACCESS = 'platform.manage';
 const policy = peoplePolicy(ACCESS);
 const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
+const notNow = () =>
+  new ApiError(
+    'forbidden',
+    'All companies here use this key. It can be changed only while the operator changes the LTI key.',
+  );
+/**
+ * The key belongs to the whole install. Where companies sign themselves up, an admin of one may
+ * change it only in the operator's own time for that: while the old encryption key is still set.
+ */
+const mayRotate = ({ settings }: LtiContext): boolean =>
+  !companiesSignUp(process.env) || settings.keyEncryptionKeys.previous !== undefined;
 const noSuchTool = () => new ApiError('not_found', 'There is no such LTI tool');
 
 function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiContext): void {
@@ -178,6 +190,9 @@ function registerKeys(api: Api, db: () => Database, lti: () => LtiContext): void
     errors: ['lti_unavailable'],
     handler: async ({ principal, requestId }) => {
       const ctx = lti();
+      if (!mayRotate(ctx)) {
+        throw notNow();
+      }
       await ctx.keys.signingKey();
       const actor = actorOf(principal, requestId);
       const key = await rotatePlatformKey(db(), actor, policy, await ctx.keys.newKey());

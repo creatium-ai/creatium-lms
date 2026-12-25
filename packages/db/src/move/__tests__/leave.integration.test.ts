@@ -122,7 +122,8 @@ describe('pausing and canceling', () => {
 
     expect(await cancelMoveByKey(t.db, key, 'new-lms')).toBe('canceled');
     expect(await closedAt(oak)).toBeNull();
-    expect(await cancelMoveByKey(t.db, key, 'new-lms')).toBe('unknown');
+    // The first yes may have been lost.
+    expect(await cancelMoveByKey(t.db, key, 'new-lms')).toBe('canceled');
     expect(await pauseForMove(t.db, { keyHash: key, pauseHours: 12 }, REQUEST)).toBe('unknown');
     const told = ['move_code_made', 'move_connected', 'move_paused', 'move_canceled'];
     expect(await actions(oak)).toEqual(told);
