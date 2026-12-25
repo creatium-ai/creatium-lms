@@ -1,13 +1,24 @@
-import { hasSharedSignIn, type Database } from '@open-lms/db';
+import { aloneWithAddress, hasSharedSignIn, type Database } from '@open-lms/db';
 import {
   type ByCode,
   type CodeLater,
   type FirstPassword,
   type InvitedPerson,
   type JoinByInvite,
+  type PasswordChosen,
   type SignInAccounts,
 } from '../invites/accounts.js';
+import { tooManyTries } from '../invites/refusals.js';
 import { inviteSetup, type InviteSetup } from '../invites/setup.js';
+
+/** Two servers asked at the same moment must not both find the account without a way in. */
+async function joinAlone(db: Database, person: InvitedPerson, join: () => Promise<PasswordChosen>) {
+  const done = await aloneWithAddress(db, person.email, join);
+  if (!done) {
+    throw tooManyTries();
+  }
+  return done.result;
+}
 
 /**
  * The accounts as one company's admins may reach them. An account that is used in another
@@ -28,8 +39,10 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
   });
   const joinAs =
     (given: JoinByInvite): JoinByInvite =>
-    async (person, password) =>
-      given(await own(person), password);
+    async (person, password) => {
+      const theirs = await own(person);
+      return joinAlone(db(), theirs, () => given(theirs, password));
+    };
   const code = (given: ByCode): ByCode => ({
     offered: (webOrigin) => given.offered(webOrigin),
     open: async (person) => given.open(await own(person)),
