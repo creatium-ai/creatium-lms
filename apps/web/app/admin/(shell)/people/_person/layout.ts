@@ -70,7 +70,14 @@ export const Columns = styled('div')({
 
 export const Main = styled('div')({ display: 'grid', gap: 28, minWidth: 0 });
 
-/** The facts about a person, one under the other, then what can be changed. */
+/** Beside what the page is about: a card of facts, and what is seldom done in a box of its own. */
+export const SideColumn = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: theme.maker.space.md,
+  minWidth: 0,
+}));
+
+/** The facts about a person, one under the other, each with the way to change it. */
 export const Side = styled(Card)(({ theme: { maker } }) => ({
   display: 'grid',
   gap: 20,
@@ -92,15 +99,28 @@ export const BlockTitle = styled('h2')(({ theme }) => ({
   color: theme.maker.scale.teal['700'],
 }));
 
+/** A block's name with what changes it, which goes under a name that leaves it no room. */
+export const BlockHead = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.maker.space.xs,
+  minWidth: 0,
+}));
+
 export const SideBlock = styled(Block)({ gap: 4 });
 
 export const SideTitle = styled(BlockTitle)(({ theme }) => ({ ...theme.typography.cardTitle }));
 
-/** The two ways to change a person from their card, as wide as it is. */
+/** For what is seldom done: plainer than the card of facts. */
+export const PlainSide = styled(Side)({ background: 'none' });
+
+/** What can be done from a card, as wide as it is. */
 export const SideButtons = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,
-  marginTop: 14,
+  marginTop: 10,
   minWidth: 0,
   '&:empty': { display: 'none' },
 }));

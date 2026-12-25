@@ -1,5 +1,6 @@
 import type { OrgUnit, OrgUnitMember } from '@open-lms/contracts';
 import { vi } from 'vitest';
+import type { UnitPage } from '../app/admin/(shell)/organisation/_data/unit-page';
 
 const PAGE = 25;
 
@@ -7,15 +8,17 @@ const PAGE = 25;
 export interface FakeTreeApi {
   units: OrgUnit[];
   members: OrgUnitMember[];
+  /** How far each unit is, by id. Told with the units when asked for. */
+  progress: UnitPage['progress'];
   asked: URLSearchParams[];
   /** While true, every read fails as a lost connection does. */
   down: boolean;
 }
 
-function pageOf<T>(items: readonly T[], cursor: string | null): object {
+function pageOf<T>(items: readonly T[], cursor: string | null, more: object = {}): object {
   const from = Number(cursor ?? 0);
   const next = from + PAGE < items.length ? String(from + PAGE) : null;
-  return { ok: true, data: { items: items.slice(from, from + PAGE), nextCursor: next } };
+  return { ok: true, data: { items: items.slice(from, from + PAGE), nextCursor: next, ...more } };
 }
 
 function answerTo(api: FakeTreeApi, query: URLSearchParams): object {
@@ -37,11 +40,15 @@ function answerTo(api: FakeTreeApi, query: URLSearchParams): object {
   const found = units.filter((unit) =>
     q === undefined ? unit.parentId === parent : unit.name.toLowerCase().includes(q),
   );
-  return pageOf(found, cursor);
+  return pageOf(found, cursor, query.has('progress') ? { progress: api.progress } : {});
 }
 
-export function fakeTreeApi(units: OrgUnit[], members: OrgUnitMember[] = []): FakeTreeApi {
-  const api: FakeTreeApi = { units, members, asked: [], down: false };
+export function fakeTreeApi(
+  units: OrgUnit[],
+  members: OrgUnitMember[] = [],
+  progress?: UnitPage['progress'],
+): FakeTreeApi {
+  const api: FakeTreeApi = { units, members, progress, asked: [], down: false };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
