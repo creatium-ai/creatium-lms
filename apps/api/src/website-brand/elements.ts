@@ -59,3 +59,18 @@ export function* elementsOf(root: Node): Generator<Element> {
     }
   }
 }
+
+/** How far up an element is asked about: a logo sits a few steps inside the top of a page. */
+const HIGHEST = 12;
+
+/** Whether the element, or one it is in, is like this. */
+export function isWithin(element: Element, isLike: (one: Element) => boolean): boolean {
+  let node: Node | null = element;
+  for (let step = 0; node && 'tagName' in node && step < HIGHEST; step += 1) {
+    if (isLike(node)) {
+      return true;
+    }
+    node = node.parentNode;
+  }
+  return false;
+}

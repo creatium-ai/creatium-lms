@@ -24,7 +24,7 @@ test('an admin goes from a team to where its managers are changed', async ({
   await expectNoA11yViolations(page);
   await org.toRoles.click();
   await expect(page).toHaveURL(
-    new RegExp(`/admin/roles\\?unit=${UNITS.operations}#managers-over-a-unit$`),
+    new RegExp(`/admin/roles\\?role=manager&unit=${UNITS.operations}#managers-over-a-unit$`),
   );
   const managers = page.getByRole('list', { name: 'Managers of Operations' });
   await expect(managers.getByRole('listitem')).toHaveCount(2);

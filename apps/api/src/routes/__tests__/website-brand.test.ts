@@ -1,12 +1,12 @@
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
-import { ErrorBody, WebsiteBrandAnswer } from '@open-lms/contracts';
+import { ErrorBody, WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
 import { type AddressRules } from '../../lti/tool-address.js';
 import type * as toolFetchFile from '../../lti/tool-fetch.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { websiteWith } from '../../website-brand/__tests__/website.js';
-import { registerWebsiteBrandRoute } from '../website-brand.js';
+import { registerWebsiteBrandRoutes } from '../website-brand.js';
 
 // What the route asks for when no test hands it a website.
 const { rules } = vi.hoisted(() => ({ rules: [] as unknown[] }));
@@ -41,13 +41,13 @@ const ADMIN: Principal = {
 function server(website = fetch) {
   const callers = new Map<string, Principal>();
   const { app } = testApp(
-    (api) => registerWebsiteBrandRoute(api, website),
+    (api) => registerWebsiteBrandRoutes(api, website),
     (req) => signedInAs(callers.get(req.headers.authorization ?? '') ?? ADMIN)(req),
   );
-  return (address: string, principal = ADMIN) => {
+  return (address: string, principal = ADMIN, path = PATH) => {
     const header = `Bearer ${callers.size}`;
     callers.set(header, principal);
-    return request(app).post(PATH).set('authorization', header).send({ address });
+    return request(app).post(path).set('authorization', header).send({ address });
   };
 }
 
@@ -87,6 +87,12 @@ describe('reading a brand from a website', () => {
     },
   );
 
+  it('hands out its pictures from an address of its own', async () => {
+    const { status, body } = await server()('plumfield.example', ADMIN, `${PATH}/pictures`);
+    expect(status).toBe(200);
+    expect(WebsitePictures.parse(body)).toEqual({ logos: [], photos: [] });
+  });
+
   it('asks only for addresses on the internet', () => {
     expect(rules).toEqual([{ allowThisMachine: false, publicOnly: true }]);
   });
@@ -105,12 +111,13 @@ describe('reading a brand from a website', () => {
       ...ADMIN,
       organisationId: `0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6c0${at}`,
     });
-    const statusOf = async (at: number) => (await ask('slow.example', company(at))).status;
-    expect((await Promise.all([statusOf(1), statusOf(1), statusOf(1)])).sort()).toEqual([
-      200, 200, 429,
-    ]);
+    const statusOf = async (at: number, path = PATH) =>
+      (await ask('slow.example', company(at), path)).status;
+    // Its colors and its pictures take turns too.
+    const both = [statusOf(1), statusOf(1, `${PATH}/pictures`), statusOf(1)];
+    expect((await Promise.all(both)).sort()).toEqual([200, 200, 429]);
     expect(most).toBe(1);
-    expect(await Promise.all([1, 2, 3].map(statusOf))).toEqual([200, 200, 200]);
+    expect(await Promise.all([1, 2, 3].map((at) => statusOf(at)))).toEqual([200, 200, 200]);
     expect(most).toBe(2);
   });
 

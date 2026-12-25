@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { JOBS, type RunJob } from '../jobs.js';
 import { readBrand } from '../read-brand.js';
+import { here } from './here.js';
 import { movedTo, websiteWith, type Answers } from './website.js';
 
 const HOME = 'https://plumfield.example/';
-/** Without a process of its own for each: `in-child.test.ts` is about those. */
-const here: RunJob = (job, given) => Promise.resolve(JOBS[job](given as never) as never);
 const read = (answers: Answers) => readBrand(websiteWith(answers).fetch, new URL(HOME), here);
 const withStyle = (css: string, head = '') =>
   read({ [HOME]: `<html><head>${head}<style>${css}</style></head><body></body></html>` });
