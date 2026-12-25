@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { useState, type JSX, type ReactNode } from 'react';
 import { ToolIcon, type ToolName } from './ToolIcon';
+import type { AddMenuState } from './useAddMenu';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './tool-styles';
 
@@ -31,7 +32,6 @@ const read = ({ editor }: { editor: Editor }) => ({
   underline: editor.isActive('underline'),
   bullets: editor.isActive('bulletList'),
   numbers: editor.isActive('orderedList'),
-  quote: editor.isActive('blockquote'),
   link: editor.isActive('link'),
   canUndo: editor.can().undo(),
   canRedo: editor.can().redo(),
@@ -51,15 +51,19 @@ interface ToolProps {
   onClick: () => void;
   /** Whether it is on for the words that are chosen. Left out for one that only does something. */
   isOn?: boolean;
+  /** For one that opens a menu: whether it is open. */
+  isOpen?: boolean;
   disabled?: boolean;
 }
 
-const Tool = ({ name, onClick, isOn, disabled }: ToolProps): JSX.Element => (
+const Tool = ({ name, onClick, isOn, isOpen, disabled }: ToolProps): JSX.Element => (
   <S.Tool
     type="button"
     aria-label={C[name]}
     title={C[name]}
     aria-pressed={isOn}
+    aria-haspopup={isOpen === undefined ? undefined : 'listbox'}
+    aria-expanded={isOpen}
     disabled={disabled}
     // The words stay chosen while a tool is pressed.
     onMouseDown={(event) => event.preventDefault()}
@@ -73,7 +77,7 @@ export interface ToolbarProps {
   editor: Editor;
   panel: Panel | null;
   onPanel: (panel: Panel) => void;
-  onPicture: () => void;
+  menu: AddMenuState;
   isAdding: boolean;
 }
 
@@ -106,30 +110,17 @@ function WordTools({ editor, on }: WordToolsProps): JSX.Element {
   );
 }
 
-function BlockTools({ editor, on, rest }: WordToolsProps & { rest: Rest }): JSX.Element {
-  const go = () => editor.chain().focus();
-  return (
-    <Group rest={rest}>
-      <Tool name="bullets" isOn={on.bullets} onClick={() => go().toggleBulletList().run()} />
-      <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
-      <Tool name="quote" isOn={on.quote} onClick={() => go().toggleBlockquote().run()} />
-    </Group>
-  );
-}
+type RestToolsProps = ToolbarProps & { on: On; rest: Rest };
 
-type PutToolsProps = ToolbarProps & { on: On; rest: Rest };
-
-/** What puts something on the page, and what takes a step back. */
-function PutTools(props: PutToolsProps): JSX.Element {
-  const { editor, panel, onPanel, onPicture, isAdding, on, rest } = props;
+/** Lists and links, and what takes a step back. */
+function RestTools({ editor, panel, onPanel, on, rest }: RestToolsProps): JSX.Element {
   const go = () => editor.chain().focus();
   return (
     <>
       <Group rest={rest}>
+        <Tool name="bullets" isOn={on.bullets} onClick={() => go().toggleBulletList().run()} />
+        <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
         <Tool name="link" isOn={on.link || panel === 'link'} onClick={() => onPanel('link')} />
-        <Tool name="picture" disabled={isAdding} onClick={onPicture} />
-        <Tool name="video" onClick={() => onPanel('video')} />
-        <Tool name="line" onClick={() => go().setHorizontalRule().run()} />
       </Group>
       <Group rest={rest}>
         <Tool name="undo" disabled={!on.canUndo} onClick={() => go().undo().run()} />
@@ -155,19 +146,21 @@ const StyleChoice = ({ editor, on }: WordToolsProps): JSX.Element => (
 
 /** One slim row over the page. On a phone, most of it waits behind a button. */
 export function Toolbar(props: ToolbarProps): JSX.Element {
-  const { editor } = props;
+  const { editor, menu, isAdding } = props;
   const on = useEditorState({ editor, selector: read });
   const [isOpen, setOpen] = useState(false);
   const rest = isOpen ? 'open' : 'closed';
   return (
     <S.Toolbar role="toolbar" aria-label={C.tools}>
+      <Group>
+        <Tool name="plus" isOpen={menu.way !== null} disabled={isAdding} onClick={menu.toggle} />
+      </Group>
       <StyleChoice editor={editor} on={on} />
       <WordTools editor={editor} on={on} />
       <S.More data-more>
         <Tool name="more" isOn={isOpen} onClick={() => setOpen(!isOpen)} />
       </S.More>
-      <BlockTools editor={editor} on={on} rest={rest} />
-      <PutTools {...props} on={on} rest={rest} />
+      <RestTools {...props} on={on} rest={rest} />
     </S.Toolbar>
   );
 }

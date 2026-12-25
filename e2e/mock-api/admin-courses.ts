@@ -56,6 +56,7 @@ import {
   tokenOf,
   whoCalls,
 } from './people.ts';
+import { learningIn, readLearningWith } from './person-learning.ts';
 import { UNREACHABLE } from './personas.ts';
 import { progressReach } from './progress-reach.ts';
 import { scoredClasses } from './scored-class.ts';
@@ -682,6 +683,14 @@ export function teamEnrolments(token: string, unit?: string): Enrolled[] {
   const mine = idsOf(peopleOfUnits(token, unit));
   return stateFor(token).enrolments.filter((row) => mine?.has(row.userId));
 }
+
+readLearningWith((token, personId) => {
+  const mine = idsOf(peopleOfUnits(token));
+  const isSeen = progressReach(token) === 'all' || (mine?.has(personId) ?? false);
+  const state = stateFor(token);
+  const call: Call = { token, mine, state, query: new URLSearchParams(), body: {} };
+  return isSeen ? learningIn(coursesOf(call, personId)) : null;
+});
 
 /** Enrolments that stand in published courses, and how many are completed, as the overview says. */
 export function completionNow(token: string): { enrolments: number; completed: number } {
