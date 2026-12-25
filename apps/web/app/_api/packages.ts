@@ -29,6 +29,8 @@ const PLACED_SHAPES = {
 export type AddedPackage = ScormPackage | Cmi5Package;
 export interface AddedItem {
   itemId: string;
+  /** For a package with several lessons: the item of each. */
+  itemIds?: string[];
   package: AddedPackage;
   course: CourseModules;
 }

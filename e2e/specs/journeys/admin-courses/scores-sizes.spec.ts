@@ -21,6 +21,8 @@ const WHOLE = ['Progress', 'Score', 'Time spent'];
 
 interface Shown {
   columns: readonly string[];
+  /** One for the score, and one for the lesson it is from. */
+  scoreLines: number;
   /** From this width on the dates stand on one line too. */
   datesWholeFrom: number;
 }
@@ -28,11 +30,12 @@ interface Shown {
 const cellsOf = (table: Locator, column: number): Locator =>
   table.locator(`tbody td:nth-child(${column + 2})`);
 
-async function expectWhole(table: Locator, columns: readonly string[], whole: readonly string[]) {
-  for (const [index, column] of columns.entries()) {
+async function expectWhole(table: Locator, shown: Shown, whole: readonly string[]) {
+  for (const [index, column] of shown.columns.entries()) {
     if (whole.includes(column)) {
       const lines = await linesOf(cellsOf(table, index));
-      expect(Math.max(...lines), `lines of each cell of ${column}: ${lines.join(' ')}`).toBe(1);
+      const most = column === 'Score' ? shown.scoreLines : 1;
+      expect(Math.max(...lines), `lines of each cell of ${column}: ${lines.join(' ')}`).toBe(most);
     }
   }
 }
@@ -52,7 +55,7 @@ async function expectFits(page: Page, table: Locator, shown: Shown): Promise<voi
     await test.step(`at ${width}`, async () => {
       await page.setViewportSize({ width, height: 900 });
       const isRoomy = width >= shown.datesWholeFrom;
-      await expectWhole(table, shown.columns, isRoomy ? shown.columns : WHOLE);
+      await expectWhole(table, shown, isRoomy ? shown.columns : WHOLE);
       await expectNoHorizontalOverflow(page);
       if (width >= LAPTOP) {
         expect(await menuPastEdge(table), 'the menu past the card').toBeLessThanOrEqual(0);
@@ -72,12 +75,12 @@ test('a score takes no fact of a learner apart, and no menu out of view', async 
 
   await test.step('beside a due date', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.packaged}`);
-    await expectFits(page, table, { columns: DATED, datesWholeFrom: 1920 });
+    await expectFits(page, table, { columns: DATED, scoreLines: 1, datesWholeFrom: 1920 });
   });
 
   await test.step('without one', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.manyModules}`);
     await expect(table.getByRole('columnheader', { name: 'Due date' })).toHaveCount(0);
-    await expectFits(page, table, { columns: UNDATED, datesWholeFrom: 0 });
+    await expectFits(page, table, { columns: UNDATED, scoreLines: 2, datesWholeFrom: 0 });
   });
 });

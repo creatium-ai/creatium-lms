@@ -54,6 +54,25 @@
   rotate: 180deg;
 }
 
+/* Whether coaches may use what is read. The whole line can be pressed. */
+.share {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 6px;
+  cursor: pointer;
+}
+
+.share input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: currentcolor;
+  cursor: inherit;
+}
+
 .actions {
   display: flex;
   flex: none;

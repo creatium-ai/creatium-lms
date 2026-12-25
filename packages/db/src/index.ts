@@ -32,6 +32,7 @@ export * from './company-access.js';
 export * from './people/index.js';
 export * from './invites/index.js';
 export * from './library/index.js';
+export * from './lesson-pages/index.js';
 export * from './move/index.js';
 export { SAMPLE_ORGANISATION_ID } from './sample-data/ids.js';
 export * from './sign-in.js';

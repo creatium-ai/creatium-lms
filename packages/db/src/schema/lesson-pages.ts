@@ -1,0 +1,81 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { bytea, PICTURE_BYTES, PICTURE_CONTENT_TYPES } from './brand.js';
+import { organisations } from './organisations.js';
+
+/** In bytes. The API's bound is in characters, and one can take four of them. */
+export const MAX_STORED_PAGE = 1_000_000;
+
+/** The parts of a page. The API checks each of them before it is written. */
+export interface StoredPageDoc {
+  type: 'doc';
+  content: unknown[];
+}
+
+/**
+ * What someone wrote as a lesson. An item of a course or of the library names it, and no two items
+ * share one. One that nothing names is still being written, or was replaced: it is swept later.
+ */
+export const lessonPages = pgTable(
+  'lesson_pages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    doc: jsonb('doc').$type<StoredPageDoc>().notNull(),
+    /** The pictures in `doc`, so who may see one is told without reading the page. */
+    pictureIds: uuid('picture_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    revision: integer('revision').notNull().default(1),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // Target for the keys that keep an item and its page in one organisation.
+    unique('lesson_pages_id_organisation_id_unique').on(t.id, t.organisationId),
+    index('lesson_pages_organisation').on(t.organisationId),
+    check(
+      'lesson_pages_doc_size',
+      sql`jsonb_typeof(${t.doc}) = 'object'
+        and octet_length(${t.doc}::text) <= ${sql.raw(String(MAX_STORED_PAGE))}`,
+    ),
+  ],
+);
+
+/** A picture in a page. It belongs to the organisation, so a copied page shows the same one. */
+export const lessonPictures = pgTable(
+  'lesson_pictures',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    contentType: text('content_type', { enum: PICTURE_CONTENT_TYPES }).notNull(),
+    bytes: bytea('bytes').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('lesson_pictures_organisation').on(t.organisationId),
+    check(
+      'lesson_pictures_content_type_known',
+      sql`${t.contentType} in ('image/webp', 'image/jpeg', 'image/png')`,
+    ),
+    check(
+      'lesson_pictures_size',
+      sql`octet_length(${t.bytes}) between 1 and ${sql.raw(String(PICTURE_BYTES))}`,
+    ),
+  ],
+);

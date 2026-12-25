@@ -1,6 +1,6 @@
 import { type ErrorRequestHandler, type RequestHandler } from 'express';
-import { companyLimitMessage, type ErrorBody } from '@open-lms/contracts';
-import { CompanyClosedError, CompanyLimitError, faultOf } from '@open-lms/db';
+import { companyLimitMessage, MOVE_FINISHING_MESSAGE, type ErrorBody } from '@open-lms/contracts';
+import { CompanyClosedError, CompanyLimitError, faultOf, MoveFinishingError } from '@open-lms/db';
 import { ApiError, framesOf, reasonOf } from '../errors.js';
 import { requestIdOf, type Log } from './request-context.js';
 
@@ -29,6 +29,9 @@ export const gaveWay = (err: unknown): boolean => GAVE_WAY.has(faultOf(err).code
 function fromDatabase(err: unknown): ApiError | undefined {
   if (err instanceof CompanyClosedError) {
     return new ApiError('company_closed', err.message);
+  }
+  if (err instanceof MoveFinishingError) {
+    return new ApiError('move_finishing', MOVE_FINISHING_MESSAGE);
   }
   if (err instanceof CompanyLimitError) {
     const { kind, limit, refused } = err;

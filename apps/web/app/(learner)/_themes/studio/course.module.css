@@ -43,6 +43,11 @@
   color: #cfcfcf;
 }
 
+.name strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;

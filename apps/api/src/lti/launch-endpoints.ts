@@ -10,6 +10,7 @@ import {
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { launchFor } from './claims.js';
+import { logLaunched } from './log-lines.js';
 import {
   answerPage,
   bindCookieOf,
@@ -24,6 +25,8 @@ import {
 import { type LtiContext } from './context.js';
 
 export const AGAIN = 'This launch has ended. Go back to the LMS and open the course again.';
+export const NOT_NOW =
+  'This could not be opened because of a problem with the LMS. Close this page and try again later. If it happens again, tell your administrator.';
 
 const page = (ctx: LtiContext, res: Response, status: number) =>
   answerPage(res, status, AGAIN, ctx.settings.frameAncestors);
@@ -176,6 +179,7 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
     path: bindCookiePath(ctx.settings.publicUrl),
   });
   const idToken = await signedLaunch(ctx, spent, checked.request.nonce);
+  logLaunched(ctx, res, spent);
   const fields = withState({ id_token: idToken }, checked.request.state);
   await postPage(ctx, res, redirectUri, fields);
 }

@@ -18,6 +18,7 @@ import { type ContentSettings } from '../../scorm/content/settings.js';
 import { documentRecord, JSON_TYPE } from '../records.js';
 import { type Caller, sentOf } from './caller.js';
 import { type Asked, askedFor, type Resource } from './document-request.js';
+import { isTooDeep, TOO_DEEP } from './nesting.js';
 import { checkPreconditions } from './preconditions.js';
 import { notValid } from './query.js';
 
@@ -38,6 +39,9 @@ function objectIn({ content, contentType }: NewXapiDocument): Record<string, unk
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw notValid('body', 'Only JSON objects can be put together');
+  }
+  if (isTooDeep(value)) {
+    throw notValid('body', TOO_DEEP);
   }
   return value as Record<string, unknown>;
 }

@@ -1,3 +1,5 @@
+import { COPY as BRAND_COPY } from '../../brand/_screen/copy';
+
 export const COVER_COPY = {
   title: 'Cover picture',
   now: (shows: string): string => `Cover picture: ${shows}`,
@@ -11,4 +13,5 @@ export const COVER_COPY = {
   chosen: 'Your own picture is chosen.',
   default: (shows: string): string => `${shows} (default)`,
   unreadable: 'This file could not be read as a picture. Choose a PNG, JPEG, WebP or SVG file.',
+  tooLarge: BRAND_COPY.tooLarge,
 } as const;

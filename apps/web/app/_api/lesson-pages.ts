@@ -1,0 +1,45 @@
+import 'server-only';
+import {
+  type AddPageBody,
+  BrandPicture,
+  LessonPage,
+  LessonPicture,
+  SavedPage,
+  type SavePageBody,
+  type ItemPictureParams,
+  type PictureBody,
+} from '@open-lms/contracts';
+import { callApi, type ApiResult } from './call';
+
+const PAGES = '/lesson-pages';
+const PICTURES = '/lesson-pictures';
+const one = (root: string, id: string): string => `${root}/${encodeURIComponent(id)}`;
+
+/** The API checks every page again, so what the browser sent is passed on as it came. */
+export const addLessonPage = (body: unknown): Promise<ApiResult<SavedPage>> =>
+  callApi({ method: 'POST', path: PAGES, body: body as AddPageBody, shape: SavedPage });
+
+export const readLessonPage = (pageId: string): Promise<ApiResult<LessonPage>> =>
+  callApi({ method: 'GET', path: one(PAGES, pageId), shape: LessonPage });
+
+export const saveLessonPage = (pageId: string, body: unknown): Promise<ApiResult<SavedPage>> =>
+  callApi({
+    method: 'PUT',
+    path: one(PAGES, pageId),
+    body: body as SavePageBody,
+    shape: SavedPage,
+  });
+
+export const addLessonPicture = (body: unknown): Promise<ApiResult<LessonPicture>> =>
+  callApi({ method: 'POST', path: PICTURES, body: body as PictureBody, shape: LessonPicture });
+
+export const readLessonPicture = (pictureId: string): Promise<ApiResult<BrandPicture>> =>
+  callApi({ method: 'GET', path: one(PICTURES, pictureId), shape: BrandPicture });
+
+/** A picture in a lesson of one of the person's own courses. */
+export const readMyLessonPicture = (at: ItemPictureParams): Promise<ApiResult<BrandPicture>> =>
+  callApi({
+    method: 'GET',
+    path: `${one('/me/courses', at.courseId)}${one('/items', at.itemId)}${one('/pictures', at.pictureId)}`,
+    shape: BrandPicture,
+  });

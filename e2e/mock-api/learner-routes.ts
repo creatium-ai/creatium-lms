@@ -3,7 +3,13 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { answerCoach, launchCoach, recordResult } from './coach.ts';
-import { disconnect, finishSignIn, listConnections, startSignIn } from './connections.ts';
+import {
+  answerCoaches,
+  disconnect,
+  finishSignIn,
+  listConnections,
+  startSignIn,
+} from './connections.ts';
 import {
   confirmCompletion,
   launchCourse,
@@ -188,6 +194,12 @@ const ROUTES: readonly Route[] = [
     run: (c) => disconnect(c.session.connection, c.id),
   },
   {
+    method: 'PUT',
+    path: new RegExp(`^/me/connectors/${ANY}/coaches$`),
+    name: 'connections',
+    run: (c) => answerCoaches(c.session.connection, c.id, c.body),
+  },
+  {
     method: 'POST',
     path: new RegExp(`^/me/attempts/${ANY}/playback$`),
     name: 'playback',
@@ -243,6 +255,7 @@ interface Control {
   courseId?: string;
   itemId?: string;
   count?: number;
+  dueAt?: string;
 }
 
 /** The course and, when it is made of modules, everything in it. */
@@ -282,6 +295,11 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.removed = true)),
+  // An admin gives the course another due date.
+  'set-due': (session, { courseId, dueAt }) =>
+    session.enrolments
+      .filter(({ course }) => course.id === courseId)
+      .forEach((held) => void (held.dueAt = dueAt ?? null)),
   // An author takes one item out of a course.
   'remove-item': (session, { courseId, itemId }) =>
     heldIn(session, courseId)

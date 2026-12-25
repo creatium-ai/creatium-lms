@@ -19,8 +19,9 @@ import { loadCoach } from './_home/coach';
 import { currentTheme } from './_themes/current';
 import { KeepTheme } from './_themes/kept-theme';
 import { FrameTheme } from './_themes/same-theme';
-import type { LearnerPerson } from './_themes/types';
+import type { LearnerPerson, LearnerTheme } from './_themes/types';
 import { LearnerStateScreen } from './_ui/LearnerMessage';
+import { NoConnection } from './_ui/NoConnection';
 
 const AUTH_PATHS = { signInPath: SIGN_IN_PATH, signOutPath: SIGN_OUT_PATH };
 
@@ -64,6 +65,15 @@ async function aboutThisLms(id: string, name: string | null): Promise<ReactNode>
   );
 }
 
+/** What comes with every page and has no place in it. The dialog is drawn only when it is needed. */
+const Unseen = ({ logo, id }: { logo: string | null } & Pick<LearnerTheme, 'id'>) => (
+  <>
+    <OrganizationIcon logo={logo} />
+    <KeepTheme id={id} />
+    <NoConnection />
+  </>
+);
+
 /** The theme's frame, and the page or why it cannot be shown. Each page checks again for itself. */
 export default async function LearnerLayout({ children }: { children: ReactNode }) {
   const [who, account, { name, look, logo, background, theme }, coach] = await Promise.all([
@@ -99,8 +109,7 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
         background={background}
         coach={coach}
       >
-        <OrganizationIcon logo={logo} />
-        <KeepTheme id={id} />
+        <Unseen logo={logo} id={id} />
         <FrameTheme value={id}>{children}</FrameTheme>
       </Shell>
     </>

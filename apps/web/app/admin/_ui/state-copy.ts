@@ -65,8 +65,7 @@ export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   no_admin_access: {
     icon: 'shield',
     title: 'You do not have admin access',
-    // The first half is for an API that does not say yet when an admin role is held back.
-    body: 'Are you an administrator who has just set up a one-time code? Sign out, then sign in again with a new code. Otherwise your account can learn here, and an administrator can give it a role.',
+    body: 'Your account can learn here, and an administrator can give it a role.',
     actions: ['learning', 'sign_out'],
   },
   admin_needs_code: {

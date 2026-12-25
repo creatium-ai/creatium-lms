@@ -74,7 +74,7 @@ and skip the import. A realm holds users and sign-in rules.
 
 1. In the Keycloak admin console, choose **Create realm → Browse** and import
    [lms-realm.json](../keycloak/lms-realm.json) once. This sets up the `lms-web` client,
-   the `lms-admin` role and the authenticator flows.
+   the `lms-admin` role and the authenticator flows, which are off.
    For the LMS look on the sign-in page, also mount [themes/open-lms](../keycloak/themes/open-lms)
    at `/opt/keycloak/themes/open-lms`. Without it, Keycloak shows its own look.
 2. In **lms → Clients → lms-web**, save the settings for the web address you will open.
@@ -88,6 +88,12 @@ and skip the import. A realm holds users and sign-in rules.
 Helm sends `learner.name` to the web app and API. If you use our Keycloak image, set `LMS_NAME`
 to the same value on that service and restart it. With another image, set **Display name** in
 the realm by hand. Use "Acme LMS" for `Acme`. See [Name the install](../../docs/learner-themes.md#name-the-install).
+
+Nobody is asked for a code from an authenticator app. If you require one of admins, set
+`REQUIRE_ADMIN_MFA=true` on Keycloak as well as in `config`. The official Keycloak image doesn't read
+it, so run [apply-authenticator-step.sh](../keycloak/apply-authenticator-step.sh) once there too.
+Without it, admins are never asked for a code and can't open the admin pages. See
+[how to run it](../../docs/deploy.md#require-it-of-every-admin).
 
 ## 5. Create the API Secret
 
@@ -384,3 +390,36 @@ Set `learner` for the name, logo, theme and coach of the learner pages (`LMS_NAM
 **Development only.** With `devSecret.create=true`, leave `existingSecret` empty and
 put the API settings in `devSecret.stringData`. Helm stores them in release history.
 After a failed development install, check for a leftover `open-lms-migrate-db` Secret.
+
+### Ready-made courses
+
+To give every company courses of your own, write them in a JSON file as in
+[docs/deploy.md](../../docs/deploy.md#ready-made-courses-for-every-company). Then add this to
+`helm install` and to every `helm upgrade`:
+
+```bash
+--set-file sampleCourses="$HOME/.config/open-lms/sample-courses.json"
+```
+
+Or put the text of the file in your values file:
+
+```yaml
+sampleCourses: |
+  {
+    "courses": [
+      {
+        "title": "Fire safety",
+        "modules": [
+          {
+            "title": "Lessons",
+            "items": [{ "type": "video", "title": "The alarm", "url": "https://example.org/fire/alarm" }]
+          }
+        ]
+      }
+    ]
+  }
+```
+
+The chart keeps it in a ConfigMap, mounts it into the API and sets `LMS_SAMPLE_COURSE_FILE`. A change to the
+file restarts the API. Kubernetes takes up to 1 MiB. Anyone who can read ConfigMaps in the namespace can
+read the links in it.

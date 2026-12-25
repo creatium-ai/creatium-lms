@@ -53,6 +53,7 @@ const itemsOf = (tx: Transaction, courseId: string) =>
         activity: courseItems.activity,
         openIn: courseItems.openIn,
         mayRecord: courseItems.mayRecord,
+        pageId: courseItems.pageId,
         started: exists(
           tx.select({ id: attempts.id }).from(attempts).where(eq(attempts.itemId, courseItems.id)),
         ).mapWith(Boolean),
@@ -86,7 +87,7 @@ function asOneModule(course: CourseRow, started: boolean): ReadModule[] {
   // What only a whole course has yet.
   const own = { ...(ltiToolId && { ltiToolId }), ...(videoId && { videoId }) };
   const content = { ...own, kind, contentUrl, completionRule, completionPercent, durationSeconds };
-  const shown = { ...content, launchTargetId, ...linkColumns({}) };
+  const shown = { ...content, launchTargetId, ...linkColumns({}), pageId: null };
   const item = { id, title, description: null, ...shown, started };
   return [{ id, title: null, items: [item] }];
 }

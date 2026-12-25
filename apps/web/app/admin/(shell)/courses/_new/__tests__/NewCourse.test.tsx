@@ -472,6 +472,18 @@ describe('a new course that was left unfinished', () => {
     expect(notice()).toBeNull();
   });
 
+  it('never opens a later step while the name is not filled in', async () => {
+    await toContent();
+    await press(NEW_COPY.back);
+    fill('Course name', '');
+    fill('Description', 'How to talk about price.');
+    cleanup();
+    go.replace.call(window.history, null, '', '/admin/courses/new?step=preview');
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(title()).toBe(NEW_COPY.detailsTitle);
+    expect(window.location.search).toBe('');
+  });
+
   it('starts again from an empty form, with focus on the heading', async () => {
     await toContent();
     leaveAndReturn();

@@ -75,6 +75,11 @@ describe('the roles address', () => {
     ]);
   });
 
+  it('asks for managers of everything only: those of a team are listed by team', () => {
+    const asked = [holdersQuery(state({ role: 'manager' })), countQuery('manager')];
+    expect(asked).toEqual(['role=manager&limit=50', 'role=manager&limit=100']);
+  });
+
   it('asks the API for one page of the role, from the cursor', () => {
     const query = new URLSearchParams(holdersQuery(state({ role: 'author', after: 'abc' })));
     expect(Object.fromEntries(query)).toEqual({ role: 'author', cursor: 'abc', limit: '50' });
