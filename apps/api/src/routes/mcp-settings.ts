@@ -1,6 +1,7 @@
 import {
   McpSettings,
   UpdateMcpSettings,
+  type McpGroupMoves,
   type McpGroupSetting,
   type McpToolGroup,
 } from '@open-lms/contracts';
@@ -15,13 +16,26 @@ const access = 'platform.manage';
 const policy = peoplePolicy(access);
 const path = '/admin/mcp';
 
-type Saved = Omit<UpdateMcpSettings, 'groupsOff'> & { groupsOff: McpToolGroup[] };
+type Saved = Omit<UpdateMcpSettings, 'groups'> & { groupsOff: McpToolGroup[] };
+
+/** The groups this server has a tool of: all that an admin is shown. */
+const groupsOf = (tools: Api['tools']) => groupsWith(tools.map(({ mcp }) => mcp.name));
 
 const withSwitch = (tools: Api['tools'], groupsOff: readonly McpToolGroup[]): McpGroupSetting[] =>
-  groupsWith(tools.map(({ mcp }) => mcp.name)).map((group) => ({
+  groupsOf(tools).map((group) => ({
     ...group,
     on: !groupsOff.includes(group.id),
   }));
+
+// No page can have shown the switch of a group without a tool, so nobody asked for this.
+function checkGroups(tools: Api['tools'], named: McpGroupMoves = []): void {
+  const shown = new Set(groupsOf(tools).map(({ id }) => id));
+  if (named.some(({ id }) => !shown.has(id))) {
+    throw new ApiError('validation_failed', 'Some of the input is not valid', [
+      { path: 'body.groups', message: 'This server has no tool of a group you named' },
+    ]);
+  }
+}
 
 /** Report saved preferences separately from the installation's ability to serve MCP. */
 export function registerMcpSettings(api: Api, db: () => Database, resource?: string): void {
@@ -52,6 +66,7 @@ export function registerMcpSettings(api: Api, db: () => Database, resource?: str
       if (!resource) {
         throw new ApiError('forbidden', 'MCP is disabled on this server');
       }
+      checkGroups(api.tools, body.groups);
       const result = await updateMcpSettings(db(), actorOf(principal, requestId), policy, body);
       if (result.status === 'not_allowed') {
         throw refusalOf('not_allowed');
