@@ -122,6 +122,16 @@ const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
 /** How many learners it has, or will turn out to have. */
 const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
 
+/**
+ * The number on the tab. That of the course leaves out people who were removed or deactivated, and
+ * the list does not, so a list that is all here is counted itself.
+ */
+function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
+  const list = props.learners;
+  const isWhole = list?.kind === 'learners' && list.after === null && list.next === null;
+  return isWhole ? list.rows.length : numberOf(props);
+}
+
 function Details(
   props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
 ) {
@@ -161,7 +171,7 @@ function OneCourse(props: OneCourseProps): JSX.Element {
       <CourseHero {...shared} {...enrolling} copying={copying} />
       <CourseTabs
         first={firstTab(props)}
-        learners={numberOf(props)}
+        learners={peopleOf(props)}
         course={<CoursePanel {...shared} objectives={course.objectives} />}
         people={<People {...props} />}
         details={<Details {...props} {...shared} />}
