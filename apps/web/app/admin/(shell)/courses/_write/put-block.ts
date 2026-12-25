@@ -15,7 +15,7 @@ function writeBelow(tr: Transaction): void {
     tr.setSelection(Selection.near(tr.doc.resolve(below)));
     return;
   }
-  tr.insert(below, tr.doc.type.schema.nodes.paragraph.create());
+  tr.insert(below, tr.doc.type.schema.node('paragraph'));
   tr.setSelection(TextSelection.create(tr.doc, below + 1));
 }
 
