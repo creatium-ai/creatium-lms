@@ -22,14 +22,14 @@ Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an
 answer 503 `lti_unavailable`, and the API logs why at start.
 
 An admin (`platform.manage`) registers a tool in Settings > Connections > Outside tools, or at
-`POST /admin/lti/tools` with its login
-initiation URL, redirect URIs (matched exactly), target link URI, a key set URL or a pasted
-public key, custom parameters, and which of name, email and roles the tool may receive. Custom
-parameters are the same for every learner and are sent as they are written: no variable such as
-`$Person.name.full` is filled in, which LTI 1.3 allows a platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and the
-authentication, token and key set URLs. Registering, changing and removing a tool, and rotating
-the platform key, are recorded with the audit helper. A tool a course still launches cannot be
-removed. A change of the tool's key drops the access tokens it was given.
+`POST /admin/lti/tools` with its login initiation URL, redirect URIs (matched exactly), target
+link URI, a key set URL or a pasted public key, custom parameters, and which of name, email and
+roles the tool may receive. Custom parameters are the same for every learner and are sent as
+they are written: no variable such as `$Person.name.full` is filled in, which LTI 1.3 allows a
+platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and
+the authentication, token and key set URLs. Registering, changing and removing a tool, and
+rotating the platform key, are recorded with the audit helper. A tool a course still launches
+cannot be removed. A change of the tool's key drops the access tokens it was given.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:
