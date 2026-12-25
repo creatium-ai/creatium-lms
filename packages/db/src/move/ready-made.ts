@@ -16,20 +16,21 @@ const BY_THE_INSTALL = sql`(e.actor_id is null and e.actor_type = 'person'
   and e.action in ('course.created', 'course.published', 'library_item.created'))`;
 
 /** Whether the table has a row that someone made, or changed after the install made it. */
-const touched = (table: PgTable, organisationId: string): SQL => sql`
-  exists (select 1 from ${table} made where made.organisation_id = ${organisationId}
+const touched = (table: PgTable, organisationId: string, counts = sql`true`): SQL => sql`
+  exists (select 1 from ${table} made where made.organisation_id = ${organisationId} and ${counts}
     and (select coalesce(bool_and(${BY_THE_INSTALL}), false) from ${auditEvents} e
       where e.organisation_id = ${organisationId} and e.target_id = made.id) is false)`;
 
 /**
  * Whether all courses and library items the company has are ready-made ones, as the install gave
  * them. The audit log tells: every change of a course, its modules or the library is in it, only
- * what the install did names no one, and nobody can change or empty it.
+ * what the install did names no one, and nobody can change or empty it. A deleted course counts as
+ * gone, as it does for people.
  */
 export async function onlyReadyMade(tx: Transaction, organisationId: string): Promise<boolean> {
   const [found] = await rowsOf<{ touched: boolean }>(
     tx,
-    sql`select ${touched(courses, organisationId)}
+    sql`select ${touched(courses, organisationId, sql`made.deleted_at is null`)}
       or ${touched(libraryItems, organisationId)} as touched`,
   );
   return !found.touched;

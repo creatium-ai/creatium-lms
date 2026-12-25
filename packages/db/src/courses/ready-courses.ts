@@ -10,6 +10,7 @@ import {
   type LinkActivityName,
   type LinkOpeningName,
 } from './content-values.js';
+import { bringBack } from './restore.js';
 import { addPublished, sameId } from './sample.js';
 
 /** One link to open. `type` is what someone does there; `link` is a web page. */
@@ -127,6 +128,8 @@ async function addOne(tx: Transaction, actor: AuditActor, ready: ReadyCourse): P
   if (course) {
     const items = modules.flatMap((module) => module.items);
     await addModules(tx, course, modules, await addToLibrary(tx, actor, items));
+  } else {
+    await bringBack(tx, actor, id);
   }
 }
 

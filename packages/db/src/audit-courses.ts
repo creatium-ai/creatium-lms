@@ -78,6 +78,15 @@ export const COURSE_FIELDS = [
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
 
+/** The rules and paths it was taken out of, so an admin finds in the log what they were. */
+export type CourseDeleted = Deleted & { ruleIds?: string[]; pathIds?: string[] };
+
+const courseDeleted = ({ name, ruleIds, pathIds }: CourseDeleted): CourseDeleted => ({
+  ...deleted({ name }),
+  ...(ruleIds && { ruleIds: ruleIds.map(id) }),
+  ...(pathIds && { pathIds: pathIds.map(id) }),
+});
+
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
@@ -103,7 +112,9 @@ export interface CourseAudit {
   'course.updated': CourseChange;
   'course.published': Record<string, never>;
   'course.unpublished': Record<string, never>;
-  'course.deleted': Deleted;
+  'course.deleted': CourseDeleted;
+  'course.restored': Record<string, never>;
+  'course.deleted_for_good': Deleted;
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
@@ -120,7 +131,9 @@ export const COURSE_DETAILS = {
   'course.updated': courseChange,
   'course.published': none,
   'course.unpublished': none,
-  'course.deleted': deleted,
+  'course.deleted': courseDeleted,
+  'course.restored': none,
+  'course.deleted_for_good': deleted,
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
@@ -138,6 +151,8 @@ export const COURSE_TARGETS = {
   'course.published': 'course',
   'course.unpublished': 'course',
   'course.deleted': 'course',
+  'course.restored': 'course',
+  'course.deleted_for_good': 'course',
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',

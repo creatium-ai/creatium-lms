@@ -14,6 +14,7 @@ import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests_
 import * as schema from '../../../schema.js';
 import { setPublished } from '../../authoring.js';
 import { deleteCourse } from '../../delete.js';
+import { deleteCourseForGood } from '../../delete-for-good.js';
 import { removeEnrolment } from '../../enrolments.js';
 import {
   deleteXapiDocument,
@@ -74,7 +75,8 @@ describe('adding a cmi5 package', () => {
   it('goes with its course', async () => {
     const courseId = await seedCourse(t.db, org, UNSET);
     await seedCmi5Package(t.db, org, courseId);
-    expect(await deleteCourse(t.db, unnamed(org), courseId)).toBe('deleted');
+    await deleteCourse(t.db, unnamed(org), courseId);
+    expect(await deleteCourseForGood(t.db, unnamed(org), courseId)).toBe('deleted');
     const left = await t.db.select().from(cmi5Packages).where(eq(cmi5Packages.courseId, courseId));
     expect(left).toEqual([]);
   });

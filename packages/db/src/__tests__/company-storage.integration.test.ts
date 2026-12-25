@@ -6,6 +6,7 @@ import { saveCoursePicture } from '../courses/cover.js';
 import { companyStorageBytes } from '../company-storage.js';
 import { addScormPackage } from '../courses/scorm/packages.js';
 import { deleteCourse } from '../courses/delete.js';
+import { deleteCourseForGood } from '../courses/delete-for-good.js';
 import { deleteXapiDocument, saveXapiDocument } from '../courses/cmi5/documents.js';
 import { organisations } from '../schema.js';
 import { attachVideo } from '../videos/attach.js';
@@ -46,6 +47,12 @@ const start = async (id: string, byteSize: number) => {
   );
 };
 
+/** Until then its files are kept, and count. */
+async function gone(...course: Parameters<typeof deleteCourse>) {
+  expect(await deleteCourse(...course)).toBe('deleted');
+  expect(await deleteCourseForGood(...course)).toBe('deleted');
+}
+
 describe('all files of one company', () => {
   it('adds every retained version, logos, backgrounds and coach pictures, with credit for a replacement or removal', async () => {
     const actor = unnamed(org);
@@ -66,7 +73,7 @@ describe('all files of one company', () => {
     await seedCmi5Package(t.db, other, await seedCourse(t.db, other), { totalBytes: MiB });
     await removeBrandPicture(t.db, actor, 'background');
     await seedScormPackage(t.db, org, course, { totalBytes: 20 });
-    await deleteCourse(t.db, actor, cmi5);
+    await gone(t.db, actor, cmi5);
     await saveBrandPicture(t.db, actor, 'background', picture(20));
     await expect(start(org, 1)).rejects.toMatchObject(tooMuch);
     await saveAiCoachPicture(t.db, actor, null);
@@ -88,9 +95,9 @@ describe('all files of one company', () => {
     await seedScormPackage(t.db, org, two, shared);
     await seedScormPackage(t.db, org, two, { totalBytes: 600 });
     expect(await usedBytes()).toBe(1200);
-    await deleteCourse(t.db, unnamed(org), one);
+    await gone(t.db, unnamed(org), one);
     expect(await usedBytes()).toBe(1200);
-    await deleteCourse(t.db, unnamed(org), two);
+    await gone(t.db, unnamed(org), two);
     expect(await usedBytes()).toBe(0);
   });
 
@@ -105,7 +112,7 @@ describe('all files of one company', () => {
       tooMuch,
     );
     await saveCoursePicture(t.db, actor, course, picture(29));
-    await deleteCourse(t.db, actor, another);
+    await gone(t.db, actor, another);
     await saveCoursePicture(t.db, actor, course, picture(50));
   });
 
@@ -133,7 +140,7 @@ describe('all files of one company', () => {
     });
     expect(resultOf.status).toBe('attached');
     await expect(start(org, 1)).rejects.toMatchObject(tooMuch);
-    await deleteCourse(t.db, actor, courseId!);
+    await gone(t.db, actor, courseId!);
     expect((await start(org, MiB)).status).toBe('started');
   });
 

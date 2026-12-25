@@ -3,6 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
 import { updateCourse } from '../../courses/authoring.js';
 import { deleteCourse } from '../../courses/delete.js';
+import { restoreCourse } from '../../courses/restore.js';
 import { giveReadyCourses } from '../../courses/give-ready-courses.js';
 import { type ReadyCourse } from '../../courses/ready-courses.js';
 import { setLibraryItemArchived } from '../../library/change.js';
@@ -121,7 +122,17 @@ describe('moving into an LMS that was given ready-made courses', () => {
     const [course] = await ownCourses();
     expect(await deleteCourse(t.db, admin(), course.id)).toBe('deleted');
     expect(await start()).toBe('started');
-    const left = eq(courses.id, course.id);
-    expect(await t.db.$count(courses, left)).toBe(0);
+    await cancelMoveIn(t.db, adminId);
+    await arrive(t.db, adminId, copy);
+    expect(await finish()).toEqual({ status: 'finished' });
+    expect(await ownCourses()).toEqual([]);
+  });
+
+  it('refuses when that person brought it back during the move', async () => {
+    const [course] = await ownCourses();
+    await deleteCourse(t.db, admin(), course.id);
+    await arrive(t.db, adminId, copy);
+    await restoreCourse(t.db, admin(), course.id);
+    expect(await finish()).toEqual({ status: 'not_empty' });
   });
 });

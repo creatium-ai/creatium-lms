@@ -282,10 +282,11 @@ describe('deleting a course', () => {
   const exists = async (id: string) =>
     (await t.db.select().from(courses).where(eq(courses.id, id))).length === 1;
 
-  it('removes a course nobody is enrolled in', async () => {
+  // What becomes of it then is in `deleted-courses.integration.test.ts`.
+  it('takes a course nobody is enrolled in', async () => {
     const id = await seedCourse(t.db, org);
     expect(await deleteCourse(t.db, unnamed(org), id)).toBe('deleted');
-    expect(await exists(id)).toBe(false);
+    expect(await findCourse(t.db, org, id)).toBeUndefined();
   });
 
   it('refuses while anyone is enrolled, and keeps the course', async () => {

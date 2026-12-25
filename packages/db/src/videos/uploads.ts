@@ -3,6 +3,7 @@ import { and, asc, count, eq, inArray, or, sql } from 'drizzle-orm';
 import { holdCompanyStorage } from '../company-storage.js';
 import { type VideoRefusal } from '../audit-videos.js';
 import { recordAudit, type AuditActor, type Transaction } from '../audit.js';
+import { notDeleted } from '../courses/not-deleted.js';
 import { isCourseStarted } from '../courses/started.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -75,7 +76,13 @@ async function refusalToStart(
   const [course] = await tx
     .select({ kind: courses.kind, hasModules: courses.hasModules })
     .from(courses)
-    .where(and(eq(courses.id, upload.courseId), eq(courses.organisationId, actor.organisationId)))
+    .where(
+      and(
+        eq(courses.id, upload.courseId),
+        eq(courses.organisationId, actor.organisationId),
+        notDeleted,
+      ),
+    )
     .for('update');
   if (!course) {
     return 'not_found';
@@ -197,6 +204,14 @@ export async function reopenUpload(db: Database, id: string): Promise<void> {
     .update(videos)
     .set({ state: 'uploading', expiresAt: sql`now() + ${UPLOAD_IDLE}` })
     .where(and(eq(videos.id, id), eq(videos.state, 'completing')));
+}
+
+/** Hands the open uploads of a course that is being deleted to the sweep. The caller holds it. */
+export async function endUploadsOf(tx: Transaction, courseId: string): Promise<void> {
+  await tx
+    .update(videos)
+    .set({ state: 'deleting' })
+    .where(and(eq(videos.courseId, courseId), AT_REST));
 }
 
 /**

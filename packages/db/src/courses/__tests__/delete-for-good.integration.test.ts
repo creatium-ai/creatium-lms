@@ -1,0 +1,196 @@
+import { eq, inArray, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { seedCourse, seedEnrolment } from '../../__tests__/course-seeds.js';
+import { seedItem, seedModule } from '../../__tests__/module-seeds.js';
+import { PAGE_ITEM, seedPage } from '../../__tests__/page-seeds.js';
+import { auditAbout, seedActor } from '../../__tests__/people.js';
+import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
+import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
+import { seedCourseFile } from '../../__tests__/video-seeds.js';
+import { type AuditActor } from '../../audit.js';
+import { companyStorageBytes } from '../../company-storage.js';
+import { sweepPages } from '../../lesson-pages/sweep.js';
+import * as schema from '../../schema.js';
+import { claimVideoGarbage } from '../../videos/sweep.js';
+import { deleteCourse } from '../delete.js';
+import { deleteCourseForGood, deleteOldCourses, type OldCourse } from '../delete-for-good.js';
+import { NO_CONTENT } from '../content-values.js';
+import { packageLeftoversOf } from '../package-leftovers.js';
+
+const { courses, enrolments, lessonPages, lessonPictures, organisations } = schema;
+
+let t: OpenTestDb;
+let org: string;
+let author: AuditActor;
+let failed: OldCourse[];
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+beforeEach(async () => {
+  org = await seedOrganisation(t.db);
+  author = await seedActor(t.db, org, 'author');
+  failed = [];
+});
+
+const isThere = async (id: string) => (await t.db.$count(courses, eq(courses.id, id))) === 1;
+/** A course that was deleted so many days ago. */
+async function deletedCourse(days: number, title = 'Old'): Promise<string> {
+  const id = await seedCourse(t.db, org, { title });
+  await deleteCourse(t.db, author, id);
+  await ago(id, days);
+  return id;
+}
+const ago = (id: string, days: number) =>
+  t.db
+    .update(courses)
+    .set({ deletedAt: sql`now() - make_interval(days => ${days}) - interval '1 minute'` })
+    .where(eq(courses.id, id));
+const cleanUp = (limit?: number) => deleteOldCourses(t.db, (course) => failed.push(course), limit);
+
+describe('deleting now', () => {
+  it('takes a deleted course for good, and says who did', async () => {
+    const id = await deletedCourse(0, 'Fire safety');
+    expect(await deleteCourseForGood(t.db, author, id)).toBe('deleted');
+    expect(await isThere(id)).toBe(false);
+    expect((await auditAbout(t.db, id)).at(-1)).toMatchObject({
+      action: 'course.deleted_for_good',
+      actorId: author.id,
+      details: { name: 'Fire safety' },
+    });
+    expect(await deleteCourseForGood(t.db, author, id)).toBe('not_found');
+  });
+
+  it('does not find a course that was never deleted, or one of others', async () => {
+    const id = await seedCourse(t.db, org);
+    expect(await deleteCourseForGood(t.db, author, id)).toBe('not_found');
+    const stranger = await seedActor(t.db, await seedOrganisation(t.db), 'author');
+    await deleteCourse(t.db, author, id);
+    expect(await deleteCourseForGood(t.db, stranger, id)).toBe('not_found');
+    expect(await isThere(id)).toBe(true);
+  });
+
+  it('keeps one that a server from before enrolled someone in', async () => {
+    const id = await deletedCourse(0);
+    const { userId } = await seedEnrolment(t.db, org);
+    await t.db.insert(enrolments).values({ organisationId: org, userId, courseId: id });
+    expect(await deleteCourseForGood(t.db, author, id)).toBe('has_enrolments');
+    await ago(id, 31);
+    expect(await cleanUp()).toBe(0);
+    expect(failed).toEqual([]);
+    expect(await isThere(id)).toBe(true);
+  });
+});
+
+describe('the clean-up', () => {
+  it('takes what was deleted a month ago, by nobody, and nothing younger', async () => {
+    const [old, young] = [await deletedCourse(30), await deletedCourse(29)];
+    expect(await cleanUp()).toBe(1);
+    expect([await isThere(old), await isThere(young)]).toEqual([false, true]);
+    expect((await auditAbout(t.db, old)).at(-1)).toMatchObject({
+      action: 'course.deleted_for_good',
+      actorId: null,
+    });
+  });
+
+  it('keeps what a closed company deleted', async () => {
+    const id = await deletedCourse(31);
+    const close = (closedAt: Date | null) =>
+      t.db.update(organisations).set({ closedAt }).where(eq(organisations.id, org));
+    await close(new Date());
+    expect(await cleanUp()).toBe(0);
+    expect(await isThere(id)).toBe(true);
+    await close(null);
+    expect(await cleanUp()).toBe(1);
+  });
+
+  it('leaves what is over the bound of one run to the next, the oldest first', async () => {
+    const ids = [await deletedCourse(33), await deletedCourse(32), await deletedCourse(31)];
+    expect(await cleanUp(2)).toBe(2);
+    expect(await Promise.all(ids.map(isThere))).toEqual([false, false, true]);
+    expect(await cleanUp(2)).toBe(1);
+  });
+
+  it('goes on after a course that fails, and names that one', async () => {
+    const [bad, good] = [await deletedCourse(32, 'Stuck'), await deletedCourse(31)];
+    await t.db.execute(sql`create function stuck() returns trigger language plpgsql as $$
+      begin if old.title = 'Stuck' then raise 'stuck'; end if; return old; end $$`);
+    await t.db.execute(
+      sql`create trigger stuck before delete on courses for each row execute function stuck()`,
+    );
+    try {
+      expect(await cleanUp()).toBe(1);
+    } finally {
+      await t.db.execute(sql`drop trigger stuck on courses`);
+    }
+    expect(failed).toEqual([{ courseId: bad, organisationId: org }]);
+    expect([await isThere(bad), await isThere(good)]).toEqual([true, false]);
+    expect(await cleanUp()).toBe(1);
+  });
+});
+
+describe('the files of a deleted course', () => {
+  async function withFiles() {
+    const [packaged, filmed, written] = [
+      await seedCourse(t.db, org),
+      await seedCourse(t.db, org, { published: false }),
+      await seedCourse(t.db, org, { ...NO_CONTENT, published: false }),
+    ];
+    const { storagePrefix } = await seedScormPackage(t.db, org, packaged);
+    const { id: videoId } = await seedCourseFile(t.db, org, filmed);
+    const { pageId, pictureId } = await seedPage(t.db, org);
+    const module = await seedModule(t.db, { organisationId: org, courseId: written });
+    await seedItem(t.db, module, 0, { ...PAGE_ITEM, pageId });
+    const old = sql`now() - interval '60 days'`;
+    await t.db.update(lessonPages).set({ updatedAt: old }).where(eq(lessonPages.id, pageId));
+    const isIt = eq(lessonPictures.id, pictureId);
+    await t.db.update(lessonPictures).set({ createdAt: old }).where(isIt);
+    return { ids: [packaged, filmed, written], storagePrefix, videoId, pageId, pictureId };
+  }
+  /** What each of the sweeps would take now. */
+  async function swept({ storagePrefix, videoId }: Awaited<ReturnType<typeof withFiles>>) {
+    const packages = await packageLeftoversOf(t.db, 1000);
+    const garbage = await claimVideoGarbage(t.db, 1000);
+    return {
+      package: packages.some((one) => one.storagePrefix === storagePrefix),
+      video: garbage.some(({ id }) => id === videoId),
+      pages: await sweepPages(t.db),
+    };
+  }
+  const usedBytes = async () =>
+    (
+      await t.db
+        .select({ used: companyStorageBytes })
+        .from(organisations)
+        .where(eq(organisations.id, org))
+    )[0].used;
+
+  it('stay, and count, until it goes for good; then the sweeps take them', async () => {
+    const files = await withFiles();
+    const used = await usedBytes();
+    expect(used).toBeGreaterThan(0);
+    for (const id of files.ids) {
+      expect(await deleteCourse(t.db, author, id)).toBe('deleted');
+      await ago(id, 29);
+    }
+    await cleanUp();
+    expect(await swept(files)).toEqual({
+      package: false,
+      video: false,
+      pages: { pages: 0, pictures: 0 },
+    });
+    expect(await usedBytes()).toBe(used);
+
+    await Promise.all(files.ids.map((id) => ago(id, 30)));
+    expect(await cleanUp()).toBe(3);
+    expect(await swept(files)).toEqual({
+      package: true,
+      video: true,
+      pages: { pages: 1, pictures: 1 },
+    });
+    expect(await usedBytes()).toBe(0);
+    const left = await t.db.select().from(courses).where(inArray(courses.id, files.ids));
+    expect(left).toEqual([]);
+  });
+});
