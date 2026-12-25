@@ -3,7 +3,7 @@ import { visibleModules } from '../_course/outline-model';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
-import { ownDue } from '../_courses/path-groups';
+import { dueOfCourse } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
@@ -37,6 +37,7 @@ function percentOf({ state, itemCounts, attempt }: MyOutline): number {
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
   const { courseId, title, completedAt, dueAt, modules } = outline;
+  const due = dueOfCourse(outline, outline.state === 'completed');
   return {
     id: courseId,
     title,
@@ -44,8 +45,8 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     objectives: outline.objectives,
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
-    due: dueAt,
-    overdue: ownDue(dueAt, outline.state === 'completed')?.overdue,
+    due: due?.at ?? dueAt,
+    overdue: due?.overdue,
     certificateAt: null,
     finishedOn: completedAt,
     percent: percentOf(outline),

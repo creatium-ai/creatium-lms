@@ -18,6 +18,7 @@ import {
   type MockCourse,
   type MockEnrolment,
 } from './courses.ts';
+import { pathDayOf } from './my-paths.ts';
 import { isPackage, openPackage } from './packages.ts';
 import { playbackOf } from './playback.ts';
 import type { MockFailure } from './personas.ts';
@@ -239,7 +240,7 @@ export function readCourse(session: Session, courseId: string): Answer {
     return NOT_ENROLLED;
   }
   return found.course.published || found.completedAt !== null
-    ? ok(toMyCourse(found))
+    ? ok({ ...toMyCourse(found), ...pathDayOf(session, found) })
     : NOT_PUBLISHED;
 }
 
