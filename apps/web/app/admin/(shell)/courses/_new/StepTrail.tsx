@@ -9,11 +9,14 @@ import * as S from './steps-styles';
 export interface StepsProps {
   current: Step;
   onGo: (step: Step) => void;
+  /** Nothing is in the course yet: that step was passed by, not done. */
+  isEmpty?: boolean;
 }
 
 /** Where someone is in the three steps: links between them where there is room, words on a phone. */
-export function Steps({ current, onGo }: StepsProps): JSX.Element {
+export function Steps({ current, onGo, isEmpty = false }: StepsProps): JSX.Element {
   const at = STEPS.indexOf(current);
+  const isSkipped = (step: Step, index: number) => isEmpty && step === 'content' && index < at;
   return (
     <S.Nav aria-label={NEW_COPY.steps}>
       <S.Wide>
@@ -23,9 +26,12 @@ export function Steps({ current, onGo }: StepsProps): JSX.Element {
               type="button"
               aria-current={step === current ? 'step' : undefined}
               data-reached={index <= at || undefined}
+              data-skipped={isSkipped(step, index) || undefined}
               onClick={() => onGo(step)}
             >
-              <span aria-hidden="true">{index < at ? <CheckIcon size={14} /> : index + 1}</span>
+              <span aria-hidden="true">
+                {index < at && !isSkipped(step, index) ? <CheckIcon size={14} /> : index + 1}
+              </span>
               <S.StepName>{STEP_NAME[step]}</S.StepName>
             </S.StepButton>
           </li>
@@ -38,7 +44,7 @@ export function Steps({ current, onGo }: StepsProps): JSX.Element {
         </p>
         <S.Bars aria-hidden="true">
           {STEPS.map((step, index) => (
-            <i key={step} data-reached={index <= at || undefined} />
+            <i key={step} data-reached={(index <= at && !isSkipped(step, index)) || undefined} />
           ))}
         </S.Bars>
       </S.Narrow>

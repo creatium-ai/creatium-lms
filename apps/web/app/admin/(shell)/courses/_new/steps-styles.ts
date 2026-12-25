@@ -47,6 +47,10 @@ export const StepButton = styled('button')(({ theme }) => ({
     background: theme.maker.scale.gold['100'],
     color: theme.maker.scale.gold['800'],
   },
+  '&[data-skipped] > span': {
+    border: `1.5px solid ${theme.maker.scale.gold['600']}`,
+    background: theme.maker.surface.overlay,
+  },
   '&[aria-current]': {
     paddingRight: 16,
     background: theme.maker.surface.action,

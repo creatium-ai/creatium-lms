@@ -21,6 +21,7 @@ export const NEW_COPY = {
   back: 'Back',
   toContent: 'Next: add content',
   toPreview: 'Next: review',
+  addContent: 'Add content',
   editDetails: 'Edit details',
   editContent: 'Edit content',
   draft: { full: 'Save as draft', short: 'Save draft' },
