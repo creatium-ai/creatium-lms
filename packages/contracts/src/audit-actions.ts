@@ -48,6 +48,7 @@ export const AUDIT_ACTIONS = [
   'course.scorm_package_added',
   'course.cmi5_package_added',
   'course.modules_changed',
+  'course.picture_ordered',
   'enrolment.added',
   'enrolment.removed',
   'enrolment.due_changed',
@@ -98,6 +99,7 @@ export const AUDIT_ACTIONS = [
   'ai_provider.saved',
   'ai_provider.removed',
   'ai_provider.chosen',
+  'ai_provider.new_course_pictures_set',
   'mail_settings.saved',
   'mail_settings.removed',
 ] as const;

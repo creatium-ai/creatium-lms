@@ -15,6 +15,7 @@ admins and auditors can read it. Nobody can change or delete a record from the L
 - Teams and divisions, and the people placed in them
 - Courses: created, changed, published, unpublished and deleted
 - People enrolled in a course by hand, and enrollments taken back by hand
+- Pictures made for a course by AI: who asked for one, or that it was made for a new course
 - Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Learning paths: their courses, and who they are assigned to

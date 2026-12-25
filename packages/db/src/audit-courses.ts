@@ -78,6 +78,13 @@ export const COURSE_FIELDS = [
 export type CourseField = (typeof COURSE_FIELDS)[number];
 type CourseChange = { changed: CourseField[] };
 
+const ORDERED_BY = ['button', 'new_course'] as const;
+/** What asked for a made picture: a person's press, or the company's switch for new courses. */
+type PictureOrdered = { asked: (typeof ORDERED_BY)[number] };
+const pictureOrdered = ({ asked }: PictureOrdered): PictureOrdered => ({
+  asked: oneOf(ORDERED_BY, asked, 'what asked for a picture'),
+});
+
 const KEEPERS = ['rule', 'path'] as const;
 export type EnrolmentGiven = { courseId: string; due?: DueKind };
 /** `keptBy` is there when a rule or a learning path still covers the person, who stays enrolled. */
@@ -107,6 +114,7 @@ export interface CourseAudit {
   'course.scorm_package_added': ScormPackage;
   'course.cmi5_package_added': Cmi5Package;
   'course.modules_changed': ModulesChanged;
+  'course.picture_ordered': PictureOrdered;
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
@@ -124,6 +132,7 @@ export const COURSE_DETAILS = {
   'course.scorm_package_added': scormPackage,
   'course.cmi5_package_added': cmi5Package,
   'course.modules_changed': modulesChanged,
+  'course.picture_ordered': pictureOrdered,
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
@@ -141,6 +150,7 @@ export const COURSE_TARGETS = {
   'course.scorm_package_added': 'course',
   'course.cmi5_package_added': 'course',
   'course.modules_changed': 'course',
+  'course.picture_ordered': 'course',
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',

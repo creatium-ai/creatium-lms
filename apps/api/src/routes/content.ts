@@ -1,6 +1,7 @@
 import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
+import { type PictureMaker } from '../modules/course-picture/settings.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
@@ -12,6 +13,7 @@ import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
+import { pictureForNewCourse, registerMadePictureRoutes } from './made-pictures.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
@@ -27,10 +29,11 @@ export function registerContentRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  { scorm, ...sample }: { scorm?: ScormContent } & SampleOptions,
+  { scorm, maker, ...sample }: { scorm?: ScormContent; maker: PictureMaker } & SampleOptions,
 ): void {
   registerSampleCourseRoute(api, db, sample);
-  registerCourseRoutes(api, db, lti, sample.webOrigin);
+  registerCourseRoutes(api, db, lti, sample.webOrigin, pictureForNewCourse(db, maker));
+  registerMadePictureRoutes(api, db, maker);
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);

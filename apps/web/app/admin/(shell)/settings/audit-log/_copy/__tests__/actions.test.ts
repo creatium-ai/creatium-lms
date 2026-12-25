@@ -14,6 +14,7 @@ describe('what the log calls each change', () => {
       'course.created',
       'course.deleted',
       'course.modules_changed',
+      'course.picture_ordered',
       'course.published',
       'course.scorm_package_added',
       'course.unpublished',
@@ -60,6 +61,7 @@ describe('what the log calls each change', () => {
       'ai_provider.saved',
       'ai_provider.removed',
       'ai_provider.chosen',
+      'ai_provider.new_course_pictures_set',
     ]);
     expect(GROUP_LABELS.ai).toBe('AI and data');
   });

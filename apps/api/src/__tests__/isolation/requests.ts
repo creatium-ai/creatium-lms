@@ -236,6 +236,14 @@ const requests: Record<string, With | With[]> = {
     () => PICTURE,
   ),
   'DELETE /courses/:courseId/picture': at((a) => `/courses/${a.course}/picture`),
+  'GET /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  // Its own company has a key that does not open here, so nothing is asked of a provider.
+  'POST /courses/:courseId/picture/make': at((a) => `/courses/${a.course}/picture/make`),
+  'GET /admin/course-picture-settings': at(() => '/admin/course-picture-settings'),
+  'PUT /admin/course-picture-settings': at(
+    () => '/admin/course-picture-settings',
+    () => ({ forNewCourses: true }),
+  ),
   'GET /courses/:courseId/modules': at((a) => `/courses/${a.dividedCourse}/modules`),
   'GET /courses/:courseId/content': at((a) => `/courses/${a.dividedCourse}/content`),
   'PUT /courses/:courseId/modules': [

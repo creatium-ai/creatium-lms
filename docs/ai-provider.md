@@ -1,7 +1,8 @@
 # AI provider
 
 AI features use the organization's own account at a provider. An admin picks the provider and
-saves its key in **Settings > AI > AI provider**. No AI feature uses this yet: it is the base for them.
+saves its key in **Settings > AI > AI provider**. An OpenAI key also makes [course pictures](#course-pictures).
+No feature writes text with it yet.
 
 | Provider     | Where requests go                                                      |
 | ------------ | ---------------------------------------------------------------------- |
@@ -23,10 +24,16 @@ at step 3 and set it on `api`. On Coolify and Dokploy, set it in the project's e
    it. It encrypts every AI provider key in the database, and every [connector](connectors.md) key.
    If connectors are on, it is set already. With Helm, put it in the API Secret. With Compose, a
    file also has to be mounted into the `api` container.
-3. Set `CONTEXT_INSTALL_MODE=connected`. Unset, or `internal-only`, no AI provider is called.
-   This setting also lets [learner context](architecture/context-packet.md) go to coaches, for the
+3. Let the server call a provider, in one of two ways. With neither, no AI provider is called.
+
+   - `AI_ENABLED=true` lets it be called, and nothing about a learner leaves the server. The key can
+     be saved and checked, and makes course pictures. A feature that writes text stays off.
+   - `CONTEXT_INSTALL_MODE=connected` allows every AI feature.
+
+   The second one also lets [learner context](architecture/context-packet.md) go to coaches, for the
    fields allowed on each coach, and names or emails to an [LTI tool](architecture/lti.md) whose
    admin allowed them.
+
 4. Restart the API. `/ready` shows `aiProvider: false` when the install key cannot be used, and the
    log names the setting to fix.
 
@@ -41,7 +48,7 @@ Keep a copy of the install key apart from the database backup. Without it nobody
 keys, and each one has to be entered again. It is not the LTI key: see
 [both keys](deploy.md#encryption-keys).
 
-`AI_ENABLED` and `AI_BASE_URL` do nothing today and are not needed here.
+`AI_BASE_URL` does nothing today and is not needed here.
 
 ## Add a provider
 
@@ -59,11 +66,43 @@ last four characters. Saving, choosing and removing are in the audit log, withou
 Removing a key does not delete it at the provider, so delete it there too. When the provider in use
 is removed, no other one takes its place until someone chooses it.
 
+## Course pictures
+
+With an OpenAI key saved, the LMS can make the picture of a course: a calm photo about its subject, in a
+bright white room, with one item in the company's main color. OpenAI bills the company's own account.
+The key is used for this also when another provider is in use for text.
+
+- **For one course.** An author presses **Make a picture** where the course's picture is changed.
+- **For new courses.** An admin turns on **Make a picture for new courses**. It is off at first. A new course
+  nobody chose a picture for gets one a minute or so later. If that fails, it keeps its default photo.
+
+A picture that somebody chooses or uploads meanwhile is never replaced. Each order is in the audit log.
+
+| Setting on the API        | What it is                                                                               | Default                  |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ------------------------ |
+| `COURSE_PICTURE_MODEL`    | The [OpenAI image model](https://developers.openai.com/api/docs/guides/image-generation) | `gpt-image-2.6-sunburst` |
+| `COURSE_PICTURE_QUALITY`  | `low`, `medium` or `high`                                                                | `medium`                 |
+| `COURSE_PICTURES_PER_DAY` | The most one company makes in 24 hours, with those that failed. `0` makes none           | `50`                     |
+
+The price depends on input and output tokens. For example, at $30 per million image output tokens,
+1,132 output tokens would cost about 3.4 US cents, plus the prompt. This example is not a fixed
+price per picture. See [OpenAI's prices](https://developers.openai.com/api/docs/pricing).
+For each order the LMS sends one request and never repeats it by itself.
+
+A picture is made in the API's own process after its answer. On a host that stops the processor between requests,
+such as Cloud Run with its standard setting, it can stand still until the next request comes. It is given up
+after three and a half minutes, and an author can ask again.
+
+An Azure OpenAI key makes no pictures: there the picture model has a deployment of its own, which the page does
+not ask for.
+
 ## What leaves the network
 
 - The key, the model name and the text an AI feature sends go to the provider in use, over HTTPS.
   Nothing goes to the LMS project.
 - **Check key** sends only a fixed sentence, with no data of the organization.
+- A course picture sends the start of the course's name, description and learning objectives, and the company's
+  main color. Nothing about a learner.
 - OpenAI, Azure OpenAI and Google are asked not to store the request (`store: false`). Each
   provider's own terms still decide what it keeps, for example to look for abuse.
 

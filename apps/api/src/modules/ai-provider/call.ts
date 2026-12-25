@@ -1,5 +1,5 @@
 import { type AiCheckResult, type AiProviderId } from '@open-lms/contracts';
-import { TEXT_PROVIDERS, type TextRequest } from './providers.js';
+import { TEXT_PROVIDERS, type ProviderCall, type TextRequest } from './providers.js';
 
 type CallProblem = Exclude<AiCheckResult['result'], 'ok'>;
 export type AiProblem =
@@ -33,8 +33,13 @@ const REASONS: Readonly<Record<number, CallProblem>> = {
   429: 'limit_reached',
 };
 
-// Google answers a wrong key with 400 and this reason instead of 401.
-const GOOGLE_BAD_KEY = '"API_KEY_INVALID"';
+/** What a 400 says when nothing is wrong with the request itself. */
+const SAID: readonly (readonly [string, CallProblem])[] = [
+  // Google's answer to a wrong key, instead of 401.
+  ['"API_KEY_INVALID"', 'key_refused'],
+  // OpenAI's answer to a request for a picture when the account may spend no more.
+  ['"billing_hard_limit_reached"', 'limit_reached'],
+];
 
 async function problemOf(response: Response): Promise<CallProblem> {
   const known = REASONS[response.status];
@@ -43,18 +48,21 @@ async function problemOf(response: Response): Promise<CallProblem> {
   }
   if (response.status === 400) {
     const said = await response.text().catch(() => '');
-    return said.includes(GOOGLE_BAD_KEY) ? 'key_refused' : 'not_accepted';
+    return SAID.find(([words]) => said.includes(words))?.[1] ?? 'not_accepted';
   }
   return response.status < 500 ? 'not_accepted' : 'unreachable';
 }
 
+interface CallOptions {
+  timeoutMs: number;
+  fetch?: typeof fetch;
+}
+
 /** One request to a provider: no retry, no redirect, and an end to the wait. */
-export async function callProvider(
-  provider: AiProviderId,
-  input: TextRequest,
-  { timeoutMs, fetch: send = fetch }: { timeoutMs: number; fetch?: typeof fetch },
+export async function postToProvider(
+  { url, headers, body }: ProviderCall,
+  { timeoutMs, fetch: send = fetch }: CallOptions,
 ): Promise<unknown> {
-  const { url, headers, body } = TEXT_PROVIDERS[provider].request(input);
   let response: Response;
   try {
     response = await send(url, {
@@ -75,3 +83,10 @@ export async function callProvider(
     throw new AiProviderError('unreachable', response.status);
   });
 }
+
+/** Asks a provider for text. */
+export const callProvider = (
+  provider: AiProviderId,
+  input: TextRequest,
+  options: CallOptions,
+): Promise<unknown> => postToProvider(TEXT_PROVIDERS[provider].request(input), options);

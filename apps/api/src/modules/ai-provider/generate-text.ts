@@ -27,8 +27,10 @@ export async function generateText(
   organisationId: string,
   { system, prompt }: GenerateTextInput,
 ): Promise<GeneratedText> {
-  const { status, box, fetch } = ai;
-  const saved = status === 'ready' ? await findAiKey(db, organisationId) : undefined;
+  const { status, box, fetch, noLearnerData } = ai;
+  // A text can be about a learner, and this server lets nothing about one out.
+  const mayCall = status === 'ready' && !noLearnerData;
+  const saved = mayCall ? await findAiKey(db, organisationId) : undefined;
   if (!saved || !box) {
     throw new AiProviderError('not_set_up');
   }

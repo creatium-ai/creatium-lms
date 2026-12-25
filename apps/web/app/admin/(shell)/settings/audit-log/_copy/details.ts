@@ -138,6 +138,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  asked: ([asked]) => (asked === 'new_course' ? 'Made for a new course' : 'Asked for by hand'),
+  pictures: ([pictures]) => `Pictures for new courses: ${pictures}`,
   ...MEMBERSHIP_DETAILS,
 };
 
