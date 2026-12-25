@@ -4,9 +4,11 @@ const PLATFORM = 'platform.manage';
 
 /** The person's own page. It opens from their picture and is not one of the Settings pages. */
 export const ACCOUNT_PATH = '/admin/settings/account';
+/** Where a person connects an assistant. It opens from their picture too. */
+export const CONNECT_PATH = '/admin/connect';
 
 /**
- * The person's own page, then the Settings pages in the order of the tabs that list them. A new
+ * The person's own pages, then the Settings pages in the order of the tabs that list them. A new
  * page needs an entry here, its `tab`, and, when it has a value to show, a line in
  * `(shell)/settings/_rows/states.ts`.
  */
@@ -19,6 +21,15 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     permission: null,
     fromPicture: true,
     summary: 'How you sign in.',
+  },
+  {
+    key: 'connect',
+    label: 'Claude and ChatGPT',
+    path: CONNECT_PATH,
+    icon: 'sparkle',
+    permission: null,
+    fromPicture: true,
+    summary: 'Connect an assistant of your own.',
   },
   {
     key: 'general',
