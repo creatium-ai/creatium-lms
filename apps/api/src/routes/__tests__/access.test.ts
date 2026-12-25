@@ -76,6 +76,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['put', '/admin/mail', 'platform.manage'],
   ['delete', '/admin/mail', 'platform.manage'],
   ['post', '/admin/mail/test', 'platform.manage'],
+  ['get', '/admin/support', 'platform.manage'],
+  ['post', '/admin/support/requests', 'platform.manage'],
   ['post', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/courses/:courseId/video-uploads', 'courses.manage'],
   ['get', '/video-uploads/:uploadId', 'courses.manage'],
@@ -87,7 +89,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
 ];
 
 const OURS =
-  /^\/(admin\/mail|courses|learning-paths|packages|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
+  /^\/(admin\/(mail|support)|courses|learning-paths|packages|video-uploads|me\/(courses|learning-paths|attempts)|progress)(\/|$)/;
 const concrete = (path: string) => path.replace(/:\w+/g, ID);
 
 let w: World;

@@ -15,6 +15,8 @@ export interface MockPerson {
   adminNeedsCode?: 'local' | 'school';
   /** Their account is in more than one LMS. */
   manyLms?: true;
+  /** An admin of an install with a help address. */
+  support?: true;
 }
 
 export interface MockFailure {
@@ -80,6 +82,16 @@ export const PEOPLE = {
     roles: ['admin', 'author'],
     permissions: ALL_PERMISSIONS,
     manyLms: true,
+  },
+  // An admin of an install with a help address (see support.ts).
+  'helped-admin': {
+    id: '9d8e7f6a-5b4c-4d3e-8f2a-1b0c9d8e7f6a',
+    organisationId: ORGANISATION,
+    email: 'asha@example.com',
+    displayName: 'Asha Rao',
+    roles: ['admin', 'author'],
+    permissions: ALL_PERMISSIONS,
+    support: true,
   },
   // Not one of the people the mock lists: only their permissions matter to the journeys.
   author: {

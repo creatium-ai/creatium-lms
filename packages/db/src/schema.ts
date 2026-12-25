@@ -4,6 +4,7 @@ export * from './schema/organisation-setups.js';
 export * from './schema/mcp-settings.js';
 export * from './schema/mail-settings.js';
 export * from './schema/people.js';
+export * from './schema/support-requests.js';
 export * from './schema/invites.js';
 export * from './schema/company-sign-ups.js';
 export * from './schema/company-moves.js';

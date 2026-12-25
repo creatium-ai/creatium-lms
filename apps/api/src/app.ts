@@ -53,11 +53,13 @@ import { registerPeopleRoutes } from './routes/people.js';
 import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
+import { registerSupportRoutes } from './routes/support.js';
 import { registerStatusRoutes } from './routes/status.js';
 import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
 import { type MediaStore } from './storage/media-store.js';
+import { type SupportSettings } from './support/settings.js';
 
 export interface AppOptions {
   db?: Database;
@@ -96,6 +98,8 @@ export interface AppOptions {
   invites?: Partial<InviteSetup>;
   /** The install's mailer and the key that opens its saved password. */
   mail?: MailAdmin;
+  /** Where admins' questions go. Without it the LMS has no "Get help". */
+  support?: SupportSettings;
   /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
@@ -162,6 +166,7 @@ function registerDataRoutes(
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
   registerMailRoutes(api, db, options.mail);
+  registerSupportRoutes(api, db, { settings: options.support, mailer: invites.mailer });
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

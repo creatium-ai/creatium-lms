@@ -86,6 +86,7 @@ async function serverFor(db: Db, caller: Principal, media: Media): Promise<Serve
     authenticate,
     launchKey: (await testLaunchKey()).key,
     contextInstallMode: 'connected',
+    support: { email: 'help@example.test' },
     connectors: {
       box: connectorBox(INSTALL_KEY),
       personal: {

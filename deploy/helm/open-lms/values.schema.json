@@ -206,6 +206,11 @@
           "type": "string",
           "pattern": "^([^<>\\r\\n]*<[^\\s<>@]+@[^\\s<>@]+>|[^\\s<>@]+@[^\\s<>@]+)?$"
         },
+        "SUPPORT_EMAIL": {
+          "description": "One address for questions from admins.",
+          "type": "string",
+          "pattern": "^([^\\s<>@,;]+@[^\\s<>@,;]+)?$"
+        },
         "LMS_PUBLIC_URL": {
           "description": "Public address of the API for LTI tools: https, unless it is localhost.",
           "type": "string",
