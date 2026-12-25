@@ -71,15 +71,23 @@ export const AddLibraryItemBody = z.strictObject({
 });
 export type AddLibraryItemBody = z.infer<typeof AddLibraryItemBody>;
 
-/** Only the fields sent change. `content` is replaced as a whole. */
+/**
+ * Only the fields sent change. `content` is replaced as a whole. With `seenUpdatedAt`, the
+ * `updatedAt` of the item as the sender read it, answers 409 `conflict` once it has changed.
+ */
 export const UpdateLibraryItemBody = z
   .strictObject({
     title: Title.optional(),
     description: ItemDescription.optional(),
     content: LibraryContentInput.optional(),
     thumbnailUrl: Thumbnail.optional(),
+    seenUpdatedAt: z.iso.datetime().optional(),
   })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
+  .refine(
+    ({ seenUpdatedAt: _, ...changes }) =>
+      Object.values(changes).some((value) => value !== undefined),
+    'Nothing to change',
+  );
 export type UpdateLibraryItemBody = z.infer<typeof UpdateLibraryItemBody>;
 
 /**

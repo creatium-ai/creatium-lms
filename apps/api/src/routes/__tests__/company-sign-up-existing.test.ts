@@ -138,7 +138,6 @@ describe('the right code from someone who has an account', () => {
   it.each([
     ['is linked to a company or Google', { links: [{ identityProvider: 'company' }] }],
     ['comes from a directory', { federationLink: 'ldap-1' }],
-    ['is an admin who has no authenticator yet', { roles: ['lms-admin'] }],
     ['waits for its first password', { credentials: [] }],
   ])('leads to the usual sign-in when the account %s', async (_why, facts) => {
     account(facts);
@@ -147,6 +146,14 @@ describe('the right code from someone who has an account', () => {
     expect(answer).toMatchObject({ status: 200, body: { existing: true } });
     expect(answer.body).toEqual({ existing: true });
     expect(writes()).toEqual([]);
+  });
+
+  it('asks an admin for an authenticator first only where the install requires one', async () => {
+    account({ roles: ['lms-admin'] });
+    await inTheLms();
+    expect((await typedTheCode()).answer.body).toHaveProperty('signInPass');
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+    expect((await typedTheCode()).answer.body).toEqual({ existing: true });
   });
 
   it('leads to the usual sign-in where that page takes no emailed codes', async () => {

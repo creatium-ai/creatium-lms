@@ -5,6 +5,7 @@ import { logFinished, logLearned } from '../log-events.js';
 const IDS = { organisationId: 'o', userId: 'u', courseId: 'c', attemptId: 'a' };
 const EVENTS: LearningEvent[] = [
   { type: 'attempt_started', ...IDS, itemId: 'i' },
+  { type: 'video_replaced', ...IDS },
   { type: 'lesson_completed', ...IDS, itemId: 'i' },
   { type: 'course_completed', ...IDS },
 ];
@@ -15,6 +16,7 @@ describe('the lines about learning', () => {
     logLearned(log, EVENTS);
     expect(log.mock.calls).toEqual([
       [{ level: 'info', msg: 'attempt started', ...IDS, itemId: 'i' }],
+      [{ level: 'info', msg: 'attempt moved to another video', ...IDS }],
       [{ level: 'info', msg: 'lesson completed', ...IDS, itemId: 'i' }],
       [{ level: 'info', msg: 'course completed', ...IDS }],
     ]);
@@ -52,6 +54,6 @@ describe('the lines about learning', () => {
       logLearned(broken, EVENTS);
       logFinished(broken, 'o', 'c', 3);
     }).not.toThrow();
-    expect(broken).toHaveBeenCalledTimes(4);
+    expect(broken).toHaveBeenCalledTimes(EVENTS.length + 1);
   });
 });

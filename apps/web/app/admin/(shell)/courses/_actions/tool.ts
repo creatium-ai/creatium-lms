@@ -1,0 +1,68 @@
+import 'server-only';
+import { CourseContentInput, CourseParams } from '@open-lms/contracts';
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+import type { ApiFailure } from '../../../../_api/admin-call';
+import { fetchCourse, updateCourse } from '../../../../_api/courses';
+import { coursePath } from '../_course/model';
+import { isTooLongAddress } from '../_form/course-form';
+import { failureOf, type Failure } from './outcome';
+
+export type ChangeToolResult =
+  | { kind: 'saved' }
+  /** The tool is no longer there, or cannot be opened. */
+  | { kind: 'wrong_tool' }
+  | { kind: 'wrong_link' | 'long_link' }
+  | Failure;
+
+const Chosen = z.strictObject({ toolId: z.guid(), url: z.string().max(20_000) });
+
+const refusedBy = (answer: ApiFailure): ChangeToolResult => {
+  if (answer.kind !== 'invalid') {
+    return failureOf(answer);
+  }
+  return answer.paths.some((path) => path.endsWith('url'))
+    ? { kind: 'wrong_link' }
+    : { kind: 'wrong_tool' };
+};
+
+/**
+ * Why the tool must not be sent. A page that was opened before the course got other content still
+ * offers this, and saving would replace what the course opens now.
+ */
+async function otherContent(id: string): Promise<Failure | null> {
+  const now = await fetchCourse(id);
+  if (!now.ok) {
+    return failureOf(now);
+  }
+  return now.data.content?.kind === 'lti' ? null : { kind: 'conflict' };
+}
+
+/** Lets a course open another outside tool, or another link in it. An empty link is the tool's own. */
+export async function changeTool(id: unknown, input: unknown): Promise<ChangeToolResult> {
+  const params = CourseParams.safeParse({ courseId: id });
+  const chosen = Chosen.safeParse(input);
+  if (!params.success || !chosen.success) {
+    return { kind: 'failed', requestId: null };
+  }
+  const { toolId, url } = chosen.data;
+  const content = CourseContentInput.safeParse({
+    kind: 'lti',
+    toolId,
+    url: url.trim() || undefined,
+  });
+  if (!content.success) {
+    return { kind: content.error.issues.some(isTooLongAddress) ? 'long_link' : 'wrong_link' };
+  }
+  const { courseId } = params.data;
+  const refused = await otherContent(courseId);
+  if (refused) {
+    return refused;
+  }
+  const answer = await updateCourse(courseId, { content: content.data });
+  if (!answer.ok) {
+    return refusedBy(answer);
+  }
+  revalidatePath(coursePath(courseId));
+  return { kind: 'saved' };
+}

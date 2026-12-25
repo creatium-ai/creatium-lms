@@ -143,6 +143,11 @@ jobs:
           # Remove the new database dependency and its interpolation guard from the fixture.
           yq -i 'del(.services.keycloak-db, .services.keycloak.depends_on, .services.keycloak.environment.KC_DB)' \
             ../main/deploy/compose/docker-compose.yml
+          # An install from then asks for a one-time code, whatever main's realm file does by now.
+          jq 'del(.attributes["lms.authenticator-step"])
+            | (.authenticationFlows[].authenticationExecutions[] | select(.requirement == "DISABLED")
+              | .requirement) = "CONDITIONAL"' ../main/deploy/keycloak/lms-realm.json > "$RUNNER_TEMP/realm.json"
+          cat "$RUNNER_TEMP/realm.json" > ../main/deploy/keycloak/lms-realm.json
           cat > "$RUNNER_TEMP/legacy.yml" <<'YAML'
           services:
             keycloak:

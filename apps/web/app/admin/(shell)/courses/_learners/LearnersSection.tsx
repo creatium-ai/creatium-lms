@@ -116,7 +116,9 @@ export function LearnersSection(props: LearnersSectionProps): JSX.Element {
         ) : undefined
       }
     >
-      <ChangeMessage message={actions.message} />
+      <S.Outcome>
+        <ChangeMessage message={actions.message} />
+      </S.Outcome>
       {view.kind === 'problem' ? (
         <SectionProblem text={learnersProblem(view.problem)} />
       ) : (
