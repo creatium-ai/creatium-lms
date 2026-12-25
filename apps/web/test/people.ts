@@ -35,9 +35,8 @@ export const aListedPerson = (changes: Partial<ListedPerson> = {}): ListedPerson
   ...changes,
 });
 
-/** What a list row holds for a person in no team and over none, with no courses, who never learned. */
+/** What a list row holds for a person in no team, who never learned. */
 export const NO_FACTS = {
   teams: { names: [], more: 0 },
-  over: [],
-  learning: { given: 0, done: 0, lastActive: null },
+  learning: { lastActive: null },
 };

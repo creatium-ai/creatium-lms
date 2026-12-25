@@ -407,8 +407,8 @@ test.describe('inviting people', () => {
 
     await test.step('on a send again, where the invite stays as it was', async () => {
       await people.openList('?status=invited');
-      await invite.menu(WAITING_NAME).click();
-      await invite.menuItem('Resend invite').click();
+      await people.person(WAITING_NAME).click();
+      await invite.cardButton('Resend invite').click();
       await expect(invite.refused).toHaveText(NO_WEB_ADDRESS);
       await expectSound(page);
     });
@@ -447,6 +447,8 @@ test.describe('inviting people', () => {
     await people.openList('?status=invited');
     await expect(people.people).not.toHaveCount(0);
     await expect(invite.openButton).toHaveCount(0);
-    await expect(invite.menus).toHaveCount(0);
+    await people.people.first().click();
+    await expect(invite.card).toBeVisible();
+    await expect(invite.card.getByRole('button')).toHaveCount(0);
   });
 });
