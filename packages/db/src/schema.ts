@@ -25,6 +25,7 @@ export * from './schema/attempts.js';
 export * from './schema/launch-results.js';
 export * from './schema/scorm.js';
 export * from './schema/cmi5.js';
+export * from './schema/package-leftovers.js';
 export * from './schema/videos.js';
 export * from './schema/xapi.js';
 export * from './schema/groups.js';

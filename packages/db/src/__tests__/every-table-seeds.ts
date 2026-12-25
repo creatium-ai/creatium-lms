@@ -102,6 +102,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
+  await db
+    .insert(schema.packageLeftovers)
+    .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });
   const [divided] = await db
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course of modules' })

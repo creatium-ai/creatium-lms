@@ -211,7 +211,8 @@ async function startKeycloak(t, extra = {}, listening = true) {
     writeFileSync(join(bin, name), '#!/bin/bash\n' + body, { mode: 0o755 });
   stub('kc.sh', 'echo "$* origin=${LMS_WEB_URL-unset} pid=$$"');
   stub('sleep', 'exit 0');
-  // Every start asks this one, which has tests of its own.
+  // Every start asks these two, which have tests of their own.
+  stub('apply-fixed-email.sh', 'echo unchanged');
   stub('apply-password-reset.sh', 'echo unchanged');
   stub(
     'kcadm.sh',
@@ -255,8 +256,8 @@ async function startKeycloak(t, extra = {}, listening = true) {
 
 test('retries the admin API and updates only the four lms-web URL settings', async (t) => {
   const { stdout, stderr, calls, port, probes } = await startKeycloak(t, { FAIL_FIRST: '1' });
-  // Not ready, ready for the web URL, and ready for the password reset.
-  assert.equal(probes, 3);
+  // Not ready, then ready for the web URL, the fixed email and the password reset.
+  assert.equal(probes, 4);
   assert.match(stdout, /origin=https:\/\/web.example.org/);
   assert.match(stderr, /applied LMS_WEB_URL/);
   const [first, retry, update, extra] = calls.split('\n');

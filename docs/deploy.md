@@ -1011,6 +1011,9 @@ Existing startup checks for malformed or incomplete mail settings still apply.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
+When invite mail fails on such an install, the admin does not get the link to pass on by hand, only **Resend**.
+Links handed out before you turned sign-up on keep working until they end. Cancel the ones you do not trust.
+
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
 leads to the first. The old address `/start` still works. Each six-digit code works only with the
 request that sent it. Asking for another code leaves earlier requests valid. Creating a company
@@ -1144,9 +1147,6 @@ off, a second invite says that it cannot be used with this account.
   [let the account open other LMSs again](#let-an-account-open-other-lmss-again).
 - An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
   sign-in service was used to connect it.
-
-When invite mail fails, the admin no longer gets the link to pass on by hand, only **Resend**.
-Links handed out before you turned the setting on keep working until they end. Cancel the ones you do not trust.
 
 Only you can [close a company](#list-close-or-reopen-a-company). There is no button for it in the LMS.
 
@@ -2030,8 +2030,8 @@ A failed update leaves Keycloak running. Check the values and administrator cred
 2. Confirm you can sign in with the new account before retiring the temporary one.
 3. For automatic updates, create a dedicated `master` user with a permanent password
    and no pending required actions.
-4. On the `lms-realm` client, grant `manage-realm` for session settings and
-   [forgotten passwords](#forgotten-passwords). Also grant
+4. On the `lms-realm` client, grant `manage-realm` for session settings, the
+   [fixed email](#upgrade-an-existing-realm) and [forgotten passwords](#forgotten-passwords). Also grant
    `manage-clients` for automatic `lms-web` redirects, or [maintain redirects manually](#web-sign-in).
    For [accounts made by an invite](#accounts-made-by-an-invite), grant `manage-clients` and
    `manage-users`.
@@ -2055,6 +2055,12 @@ docker compose --env-file .env -f deploy/compose/docker-compose.yml \
 ### Upgrade an existing realm
 
 Startup imports [lms-realm.json](../deploy/keycloak/lms-realm.json) only for a new realm.
+Every start also makes sure that only an administrator can change an account's email, because the
+LMS knows people by it. Look for `LMS fixed email applied.` in the logs. For a Keycloak of your own,
+run [the script](../deploy/keycloak/apply-fixed-email.sh) once with `kcadm.sh` on `PATH`. Set
+`KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and `KC_CLI_PASSWORD` first. It needs `manage-realm`.
+To correct someone's address, change it under **Users** in the Keycloak console.
+
 The session script does not install sign-in flows, and the
 [password reset](#forgotten-passwords) installs only its own. Before upgrading the API, open the
 `lms` realm in the [Keycloak console](#create-the-account-by-hand) and check the following.
