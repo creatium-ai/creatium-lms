@@ -89,11 +89,21 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
     await expectAllDrawnForTouch({
       'Edit group': groups.button('Edit group'),
       'Add people': groups.button('Add people'),
-      Remove: groups.memberResults.getByRole('button', { name: /^Remove / }).first(),
+      'Options for a member': groups.memberResults
+        .getByRole('button', { name: /^Options for / })
+        .first(),
       Previous: groups.button('Previous'),
       Next: groups.button('Next'),
       'Delete group': groups.button('Delete group'),
     });
+    await groups.memberResults
+      .getByRole('button', { name: /^Options for / })
+      .first()
+      .click();
+    await expectAllDrawnForTouch({
+      'Remove from group': page.getByRole('menuitem', { name: 'Remove from group' }),
+    });
+    await page.keyboard.press('Escape');
     await groups.button('Edit group').click();
     await expectAllDrawnForTouch({
       Save: groups.button('Save'),

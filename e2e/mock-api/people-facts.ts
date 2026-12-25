@@ -66,7 +66,8 @@ export function factsOf(person: Someone): Facts {
   const { done, given, daysAgo } = learning;
   const lastActiveAt =
     daysAgo === null ? null : new Date(Date.now() - daysAgo * DAY_MS).toISOString();
-  return { units, learning: { done, given, lastActiveAt } };
+  const inProgress = daysAgo === null ? 0 : Math.min(given - done, 1);
+  return { units, learning: { done, given, inProgress, lastActiveAt } };
 }
 
 /**

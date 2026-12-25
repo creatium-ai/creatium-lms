@@ -60,7 +60,7 @@ test('a manager over one team sees the people of their teams, and can change not
     expect(name).not.toBe('');
     await expect(people.main.getByRole('switch')).toHaveCount(0);
     await expect(people.button('Deactivate')).toHaveCount(0);
-    await expect(people.link('Change on Roles')).toHaveCount(0);
+    await expect(people.button('Change roles')).toHaveCount(0);
     await expect(people.main.getByText(RAW_API_TEXT)).toHaveCount(0);
     await expectNoA11yViolations(page);
   });
@@ -121,16 +121,18 @@ test('an admin reads the teams a person manages, and where to change them', asyn
   await expect(roles.getByRole('list', { name: 'Manager over' }).getByRole('listitem')).toHaveText([
     'Operations',
   ]);
-  await expect(roles.getByRole('link', { name: 'Change on Roles' })).toHaveAttribute(
-    'href',
-    '/admin/roles',
-  );
   await atEverySize(page, async () => {
     await expect(roles.getByText('Manager over')).toBeVisible();
   });
+  await people.openRoles();
+  await expect(
+    people.rolesDialog.getByRole('link', { name: 'Change roles over teams' }),
+  ).toHaveAttribute('href', '/admin/roles');
+  await expectNoA11yViolations(page);
 
   await people.openPerson(FIXTURES.invited);
-  await expect(people.section('Roles').getByText('No roles over a team.')).toBeVisible();
+  await expect(people.button('Change roles')).toBeVisible();
+  await expect(people.section('Roles')).not.toContainText(/over/i);
 });
 
 test('the list can be narrowed to learners', async ({ page, signInAs }) => {
