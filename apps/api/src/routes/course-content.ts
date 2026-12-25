@@ -8,6 +8,7 @@ import { findLtiTool, type CourseContentValues, type CourseRow, type Database } 
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type LtiContext } from '../lti/context.js';
+import { mayOpenAt } from '../lti/opens-at.js';
 import { toContentValues } from './course-shapes.js';
 
 /** `at` is where the content is in what was sent. */
@@ -17,12 +18,6 @@ export const noSuchTool = (at = 'content'): ApiError =>
   ]);
 
 type SentContent = CourseContentInput | ItemContentInput | LibraryContentInput;
-
-/** A launch hands over a signed token, so it goes to https, unless the install allows http. */
-export const mayOpenAt =
-  (lti: () => LtiContext) =>
-  (url: string): boolean =>
-    new URL(url).protocol !== 'http:' || lti().settings.allowHttpTools;
 
 /** What was sent has an http address, or takes that of a tool from when http was allowed. */
 export const notOverHttps = (hasAddress: boolean, at = 'content'): ApiError =>

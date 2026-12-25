@@ -1,5 +1,10 @@
 import { type Request, type Response } from 'express';
-import { type AuthenticatedLaunch, type ScoreRecordResult, type ToolAccess } from '@open-lms/db';
+import {
+  type AuthenticatedLaunch,
+  type ScoreRecordResult,
+  type StartedLaunch,
+  type ToolAccess,
+} from '@open-lms/db';
 import { requestLog } from '../http/request-context.js';
 import { type LtiContext } from './context.js';
 import { UUID } from './http.js';
@@ -10,6 +15,14 @@ export function logLaunched(ctx: LtiContext, res: Response, launch: Authenticate
   const lesson = itemId === null ? {} : { itemId };
   const ids = { organisationId, userId, courseId, ...lesson, attemptId, toolId, launchId };
   requestLog(ctx.log, res)({ level: 'info', msg: 'lti tool launched', ...ids });
+}
+
+/** A lesson from when tools could be opened over http, which this install no longer allows. */
+export function logOverHttp(ctx: LtiContext, res: Response, launch: StartedLaunch): void {
+  const { organisationId, itemId, toolId, launchId } = launch;
+  const ids = { organisationId, itemId, toolId, launchId };
+  const line = { level: 'info', msg: 'lti launch refused', reason: 'http_address' } as const;
+  requestLog(ctx.log, res)({ ...line, ...ids });
 }
 
 const REFUSED = 'lti score refused';

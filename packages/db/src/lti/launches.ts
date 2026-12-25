@@ -86,6 +86,8 @@ export interface StartedLaunch {
   toolId: string;
   organisationId: string;
   subject: string;
+  /** Null when the whole course is the tool. */
+  itemId: string | null;
   /** The address of the course or lesson, kept with the launch so that a later edit cannot change this one. */
   targetLinkUri: string | null;
 }
@@ -112,7 +114,7 @@ export async function spendLtiStart(
           and c.id = l.course_id
         returning l.id::text as "launchId", l.tool_id::text as "toolId",
           l.organisation_id::text as "organisationId", s.subject::text as "subject",
-          l.target_link_uri as "targetLinkUri"`,
+          l.item_id::text as "itemId", l.target_link_uri as "targetLinkUri"`,
   );
   return row;
 }

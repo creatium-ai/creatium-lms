@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CourseModules, CourseProgress, MyOutline } from '@open-lms/contracts';
+import { eq } from 'drizzle-orm';
 import { schema } from '@open-lms/db';
+import { seedCourse } from '@open-lms/db/testing';
 import { lti } from '@open-lms/standards';
-import { formOf, LMS, TOOL } from '../../__tests__/lti-tool.js';
+import { formOf, LMS, TOOL, WEB } from '../../__tests__/lti-tool.js';
 import { type Actor } from '../../__tests__/world.js';
 import { openToolWorld, type ToolWorld } from './launched-learner.js';
 
@@ -197,6 +199,37 @@ describe('a lesson that opens an outside tool', () => {
     expect(saved.status).toBe(200);
     expect(await send(opened, 6)).toBe(404);
     expect((await launch(learner, courseId, call.id)).status).toBe(404);
+  });
+
+  it('does not open at an http address from when that was allowed', async () => {
+    const tool = await register();
+    const { courseId, call } = await courseOf(tool);
+    const learner = await enrol(courseId);
+    const plain = { contentUrl: 'http://tool.example.test/launch' };
+    await w.db.update(schema.courseItems).set(plain).where(eq(schema.courseItems.id, call.id));
+    const started = (await launch(learner, courseId, call.id)).body as Start;
+    const { launchId, startKey } = started.lti;
+    const form = { launch: launchId, key: startKey };
+    const res = await w.tool.raw().post('/lti/start').set('Origin', WEB).type('form').send(form);
+    expect(res.status).toBe(409);
+    expect(res.text).toContain('problem with the LMS');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(w.logLines().filter((line) => line.launchId === launchId)).toMatchObject([
+      { msg: 'lti launch refused', reason: 'http_address', itemId: call.id, toolId: tool.toolId },
+    ]);
+  });
+
+  it('leaves a course that is a tool as a whole at the http address it has', async () => {
+    const { toolId } = await register();
+    const courseId = await seedCourse(w.db, w.org, {
+      kind: 'lti',
+      ltiToolId: toolId,
+      contentUrl: 'http://tool.example.test/launch',
+      completionRule: 'tool_reports',
+    });
+    const learner = await enrol(courseId);
+    const { body } = await learner.call('post', `/me/courses/${courseId}/launch`);
+    await expect(w.tool.start((body as Start).lti)).resolves.toBeDefined();
   });
 
   it('writes lines with ids only, and the lesson among them', async () => {
