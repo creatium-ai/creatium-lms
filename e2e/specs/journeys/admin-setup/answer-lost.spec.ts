@@ -77,6 +77,33 @@ test('setup goes on after a name and an end whose answers were lost', async ({
   await expect(heading).toHaveText('Your LMS is ready');
 });
 
+test('a new password and two-step sign-in each say what may have happened', async ({
+  page,
+  signInAs,
+}) => {
+  test.slow();
+  await signInAs('admin');
+  await open(page, '/admin/settings/account');
+  const answersCome = await loseAnswers(page, '/admin/settings/account');
+  await button(page, 'Change password').click();
+  const field = page.getByLabel('New password', { exact: true });
+  await field.fill(PASSWORD);
+  await page.getByRole('button', { name: 'Save password', exact: true }).click();
+  await expectUnsure(page, 'your new password may already be the one that works.');
+  await answersCome();
+  await page.getByRole('button', { name: 'Save password', exact: true }).click();
+  await expect(field).toBeHidden();
+  await expect(main(page).getByText('Your password is saved.')).toBeVisible();
+
+  await loseAnswers(page, '/admin/settings/account');
+  await button(page, 'Turn off').click();
+  const question = page.getByRole('alertdialog');
+  await question.getByRole('button', { name: 'Turn off', exact: true }).click();
+  await expectUnsure(page, 'two-step sign-in may already be off. Reload the page to see.');
+  await page.reload();
+  await expect(button(page, 'Turn off')).toBeHidden();
+});
+
 test('an AI key stays typed until its save is confirmed', async ({ page, signInAs }) => {
   test.slow();
   await signInAs('it-admin');
