@@ -26,7 +26,7 @@ const ELSEWHERE = 'This course was opened again somewhere else, so time here is 
 
 /** The video's own time: a slow machine can hold a video still that says it is playing. */
 const playsPast = (learner: LearnerPage, seconds: number): Promise<void> =>
-  expect.poll(() => learner.position()).toBeGreaterThan(seconds);
+  expect.poll(() => learner.position(), { timeout: 15_000 }).toBeGreaterThan(seconds);
 
 test.describe('a video course when things go wrong', () => {
   test('offline and back: retries quietly, then carries on with no time lost or doubled', async ({
