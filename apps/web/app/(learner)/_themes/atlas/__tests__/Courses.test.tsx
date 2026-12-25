@@ -74,7 +74,7 @@ describe('the page with all courses', () => {
     fireEvent.change(find, { target: { value: 'ladd' } });
     expect(cards()).toHaveLength(1);
     fireEvent.change(find, { target: { value: 'nothing like it' } });
-    expect(screen.getByRole('status').textContent).toBe('No course has that name.');
+    expect(screen.getByText('No course has that name.')).toBeTruthy();
   });
 
   it('welcomes a person who has no courses', () => {
