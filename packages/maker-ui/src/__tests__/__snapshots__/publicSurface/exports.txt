@@ -46,6 +46,7 @@ FolderGrid
 FolderIcon
 FolderOpenIcon
 GearIcon
+GridIcon
 HomeIcon
 ICON_NAMES
 IconButton

@@ -15,7 +15,7 @@ import { ToggleGroup } from '@open-lms/maker-ui';
 | Prop         | Type                           | Default  | Notes                                 |
 | ------------ | ------------------------------ | -------- | ------------------------------------- |
 | `aria-label` | `string`                       | required | what the options choose, such as Role |
-| `options`    | `readonly ToggleGroupOption[]` | required | `value` and `label`                   |
+| `options`    | `readonly ToggleGroupOption[]` | required | `value`, `label`, and maybe an `icon` |
 | `value`      | `string`                       | required | the chosen option                     |
 | `onChange`   | `(value: string) => void`      | required | not called for the option chosen now  |
 
@@ -24,6 +24,7 @@ Other div attributes pass through.
 ## Behaviour
 
 - `role="group"` of buttons with `aria-pressed`; each is a Tab stop.
+- Options with an `icon` show it in place of their label, on an inset track. The label still names each one, and shows as its tip.
 - Options wrap to another row when there is no room, and are 44px tall on touch screens.
 
 ## Do
@@ -36,4 +37,4 @@ Other div attributes pass through.
 
 ## Examples
 
-`toggleGroupExamples`: List filter, Narrow: options wrap.
+`toggleGroupExamples`: List filter, Icons, Narrow: options wrap.
