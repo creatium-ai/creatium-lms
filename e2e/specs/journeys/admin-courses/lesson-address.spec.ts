@@ -13,13 +13,13 @@ test('a lesson address is refused in the dialog, with the reason', async ({ page
   await signInAs('author');
   await modules.open(COURSES.divided);
   await courses.startItem(D.practice);
-  const address = courses.dialogField('Address');
+  const address = courses.dialogField('Link');
 
   await address.fill('http:// bad host');
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add web page').click();
   await expect(courses.dialog.getByText(/Give a full address/)).toBeVisible();
 
   await address.fill(`https://learn.example.org/${'a'.repeat(3000)}`);
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add web page').click();
   await expect(courses.dialog.getByText(/This address is too long/)).toBeVisible();
 });

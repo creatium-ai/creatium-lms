@@ -47,16 +47,19 @@ test('an author adds a video, gives its length and publishes it', async ({ page,
     await expect(courses.heading('New product tour')).toBeFocused();
     await expect(courses.main.getByText('Nothing in this module yet')).toBeVisible();
     await expectSound(page);
-    await courses.startItem();
-    await expect(courses.dialog.getByRole('radio', { name: /package/ })).toBeVisible();
-    await courses.dialogButton('Add').click();
-    await expect(courses.dialogField('Address')).toBeFocused();
-    await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-    await courses.dialogField('Address').fill(VIDEO);
+    await courses.button('Add lesson to Untitled').click();
+    await expect(courses.tile('SCORM or cmi5')).toBeVisible();
     await expectSound(page);
-    await courses.dialogButton('Add').click();
+    await courses.tile('Video').click();
+    await expect(courses.dialogField('Link')).toBeFocused();
+    await courses.dialogButton('Add video').click();
+    await expect(courses.dialogField('Link')).toBeFocused();
+    await expect(courses.dialogField('Link')).toHaveAttribute('aria-invalid', 'true');
+    await courses.dialogField('Link').fill(VIDEO);
+    await expectSound(page);
+    await courses.dialogButton('Add video').click();
     await expect(courses.dialog.getByRole('status')).toContainText('new-tour.mp4 added');
-    await expect(courses.dialogField('Address')).toHaveValue('');
+    await expect(courses.dialogField('Link')).toHaveValue('');
     await courses.dialogButton('Done').click();
     await expect(courses.dialog).toHaveCount(0);
     await expect(
@@ -173,10 +176,10 @@ test('turning the phone keeps the open dialog and what is typed', async ({
   await page.setViewportSize({ width: 844, height: 390 });
   await courses.startCourse('Price talk');
   await courses.startItem();
-  await courses.dialogField('Address').fill('https://learn.example.org/a');
+  await courses.dialogField('Link').fill('https://learn.example.org/a');
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(courses.dialogField('Address')).toHaveValue('https://learn.example.org/a');
-  await expectPressable(courses.dialogButton('Add'));
+  await expect(courses.dialogField('Link')).toHaveValue('https://learn.example.org/a');
+  await expectPressable(courses.dialogButton('Add web page'));
 });
 
 test('one course and the three steps fit every size', async ({ page, signInAs, isMobile }) => {

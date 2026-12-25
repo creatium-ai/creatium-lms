@@ -185,7 +185,8 @@ export const Receipt = styled('div')(({ theme }) => ({
   minWidth: 0,
   '& > :last-child': { minWidth: 0 },
   [theme.breakpoints.down('sm')]: { flex: '0 0 100%' },
-  [SHORT_SCREEN]: { display: 'none' },
+  // The buttons are beside the title there. What was added is still said to a screen reader.
+  [SHORT_SCREEN]: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 }));
 
 export const What = styled('b')(({ theme }) => ({
