@@ -40,6 +40,16 @@ describe('who a record names', () => {
     expect(partyName(party({ type, name: null, status: 'deleted' }))).toBe(words);
   });
 
+  it('does not call a directory connection deleted that only has no name', () => {
+    const unnamed = (status: AuditParty['status']) =>
+      party({ type: 'scim_token', name: null, status });
+    expect(partyName(unnamed('active'))).toBe('A directory connection with no name');
+    expect(partyName(unnamed('revoked'))).toBe('A directory connection with no name');
+    expect(partyStatus(unnamed('revoked'))?.label).toBe('Disconnected');
+    // The name says it already.
+    expect(partyStatus(unnamed('deleted'))).toBeNull();
+  });
+
   it('calls a change with no actor the work of the system', () => {
     expect(partyName(null)).toBe('The system');
     expect([partyKind(null), partyStatus(null), hasPage(null)]).toEqual([null, null, false]);

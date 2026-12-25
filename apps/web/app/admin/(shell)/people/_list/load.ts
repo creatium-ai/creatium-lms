@@ -7,6 +7,17 @@ import { canChangeInvite, type Viewer } from '../_person/rules';
 import { lastActiveDay } from './last-active';
 import { toApiQuery, type ListState } from './list-state';
 
+/** The names of the first few teams, and how many more there are. */
+interface TeamNames {
+  names: string[];
+  more: number;
+}
+
+/** A role held over teams, with the teams. */
+export interface RoleOver extends TeamNames {
+  role: string;
+}
+
 /** What the list draws for one person. Nothing else about them is sent to the browser. */
 export interface PersonRow {
   id: string;
@@ -14,6 +25,8 @@ export interface PersonRow {
   email: string;
   status: PersonStatus;
   roles: string[];
+  /** Roles over some teams only. Who holds the same role over everything has none here. */
+  over: RoleOver[];
   /**
    * Still to sign in for the first time, and the viewer may change them: an invite can be sent
    * to them, sent again or cancelled from their row.
@@ -21,8 +34,8 @@ export interface PersonRow {
   invitable: boolean;
   /** What to say of the invite they hold; null for everyone who holds none. */
   invite: InviteLine | null;
-  /** The names of the first few teams they are in, and how many more there are. */
-  teams: { names: string[]; more: number };
+  /** The teams they are in. */
+  teams: TeamNames;
   /** Null when the viewer may not see how this person is doing. */
   learning: Learning | null;
 }
@@ -48,10 +61,15 @@ export type ListView =
     }
   | { kind: 'problem'; state: ListState; problem: ListProblem };
 
-const teamsOf = ({ items, total }: ListedPerson['teams']): PersonRow['teams'] => ({
+const teamsOf = ({ items, total }: ListedPerson['teams']): TeamNames => ({
   names: items.map(({ name }) => name),
   more: Math.max(0, total - items.length),
 });
+
+const overTeams = ({ roles, unitRoles }: ListedPerson): RoleOver[] =>
+  unitRoles
+    .filter(({ role }) => !roles.some((held) => held.role === role))
+    .map((held) => ({ role: held.role, ...teamsOf(held) }));
 
 function learningOf(learning: ListedPerson['learning'], now: Date): Learning | null {
   if (learning === null) {
@@ -68,6 +86,7 @@ const toRow = (person: ListedPerson, viewer: Viewer, now: Date): PersonRow => ({
   email: person.email,
   status: person.status,
   roles: person.roles.map((held) => held.role),
+  over: overTeams(person),
   invitable: canChangeInvite(viewer, person),
   invite: person.invite && inviteLine(person.invite, now),
   teams: teamsOf(person.teams),

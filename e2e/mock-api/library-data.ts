@@ -1,7 +1,8 @@
 // What the mock API's library holds, newest first.
 import type { LibraryContent, LibraryItem } from '@open-lms/contracts';
 
-type Kind = LibraryContent['kind'];
+// What is added by its address. A page is written instead.
+type Kind = Exclude<LibraryContent['kind'], 'page'>;
 
 const TITLES: readonly (readonly [Kind, string])[] = [
   ['video', 'Why price objections happen'],

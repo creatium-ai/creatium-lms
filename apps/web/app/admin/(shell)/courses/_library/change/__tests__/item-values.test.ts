@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { LibraryContent } from '@open-lms/contracts';
+import type { LinkedContent } from '../../copy';
 import { changesOf, itemValuesOf, type EditableItem } from '../item-values';
 
 const LINK = {
@@ -17,13 +17,13 @@ const VIDEO = {
   completionPercent: 70,
 } as const;
 const COACH = { kind: 'coach', url: 'https://coach.example.org/', targetId: 'sales-1' } as const;
-const item = (content: LibraryContent): EditableItem => ({
+const item = (content: LinkedContent): EditableItem => ({
   title: 'Our pricing page',
   description: null,
   content,
 });
 /** The change the form sends after an edit. */
-const edited = (content: LibraryContent, change: Partial<ReturnType<typeof itemValuesOf>>) => {
+const edited = (content: LinkedContent, change: Partial<ReturnType<typeof itemValuesOf>>) => {
   const was = item(content);
   return changesOf(was, { ...itemValuesOf(was), ...change });
 };

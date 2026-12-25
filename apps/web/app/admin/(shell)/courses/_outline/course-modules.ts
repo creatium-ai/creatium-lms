@@ -58,6 +58,9 @@ type Facts = Pick<CurriculumItem, 'kind' | 'activity' | 'about' | 'href' | 'prev
 
 function factsOf(content: ShownContent): Facts {
   const { kind } = content;
+  if (content.kind === 'page') {
+    return { kind, about: completionOf(content) };
+  }
   if (!('url' in content)) {
     return { kind, about: isPackageKind(kind) ? ON_REPORT : UNKNOWN };
   }

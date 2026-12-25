@@ -47,9 +47,14 @@ export const PersonLine = styled(PictureLine)({
   gridTemplateColumns: `${FACE}px minmax(210px, 1fr) minmax(0, auto) auto auto`,
   gridTemplateAreas: '"face who facts roles menu"',
   '& > span:first-of-type': { gridArea: 'face' },
+  '&[data-over]': { gridTemplateAreas: '"face who facts roles menu" "face who facts over menu"' },
   [COMPACT]: {
     gridTemplateColumns: `${FACE}px minmax(0, 1fr) auto auto`,
     gridTemplateAreas: '"face who roles menu" "face facts facts menu"',
+    // The width of the row, as beside the facts the names of teams would take many lines.
+    '&[data-over]': {
+      gridTemplateAreas: '"face who roles menu" "face over over menu" "face facts facts menu"',
+    },
   },
 });
 
@@ -80,9 +85,23 @@ export const RowRoles = styled('div')({
   gap: 6,
   maxWidth: 220,
   // No menu after it, so no gap for one either.
-  '&:last-child': { marginInlineEnd: -GAP },
+  '&:last-child, &:has(+ [data-teams]:last-child)': { marginInlineEnd: -GAP },
   [COMPACT]: { maxWidth: 110 },
 });
+
+/** Under the roles; on a narrow page under the name, over the facts. */
+export const RoleTeams = styled('div')(({ theme }) => ({
+  ...theme.typography.caption,
+  gridArea: 'over',
+  display: 'grid',
+  justifySelf: 'end',
+  maxWidth: 220,
+  marginTop: 4,
+  textAlign: 'end',
+  color: theme.maker.text.secondary,
+  '&:last-child': { marginInlineEnd: -GAP },
+  [COMPACT]: { justifySelf: 'start', maxWidth: 'none', marginTop: 2, textAlign: 'start' },
+}));
 
 /** One role: teal for an admin, gold for everyone else. The word says which it is. */
 export const RolePill = styled(Lozenge)(({ theme: { maker } }) => ({

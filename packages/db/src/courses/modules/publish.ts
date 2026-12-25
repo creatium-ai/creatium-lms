@@ -2,12 +2,21 @@ import { and, eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { type CourseRow, type PublishResult } from '../authoring.js';
+import { type CourseChangeResult, type CourseRow } from '../authoring.js';
 import { settleCourse } from '../items/total.js';
 import { readModules } from './read.js';
-import { canBePublished, closedItem } from './values.js';
+import { canBePublished, closedItem, type NamedItem } from './values.js';
 
 const { courses } = schema;
+
+/**
+ * `not_openable`: learners could not open this item, so nobody could finish the course. `finished`
+ * is how many people publishing finished, left out when nobody.
+ */
+export type PublishResult =
+  | { status: 'updated'; course: CourseRow; finished?: number }
+  | Exclude<CourseChangeResult, { status: 'updated' }>
+  | { status: 'not_openable'; item: NamedItem };
 
 /**
  * Holds a course whose items may change, to the end. The enrolment rules lock comes first, as
@@ -59,6 +68,6 @@ export const publishModules = (
       });
     }
     // Items may have been added or taken out since people last learned here.
-    await settleCourse(tx, courseId);
-    return { status: 'updated', course };
+    const finished = await settleCourse(tx, courseId);
+    return { status: 'updated', course, ...(finished > 0 && { finished }) };
   });
