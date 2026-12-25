@@ -45,7 +45,7 @@ const COMPLETING_LAPSED = and(
   sql`${videos.expiresAt} < now() + ${UPLOAD_IDLE} - ${COMPLETING_LEASE}`,
 );
 /** Nobody is at work on it: it waits for parts, or whoever was completing it stopped. */
-const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
+export const AT_REST = or(eq(videos.state, 'uploading'), COMPLETING_LAPSED);
 
 const openIn = (organisationId: string) =>
   and(eq(videos.organisationId, organisationId), inArray(videos.state, OPEN));
@@ -72,17 +72,12 @@ async function refusalToStart(
   upload: NewUpload,
   limits: UploadLimits,
 ): Promise<StartRefusal | undefined> {
+  const mine = eq(courses.organisationId, actor.organisationId);
   // Held to the end, so two starts for one course are counted one after the other.
   const [course] = await tx
     .select({ kind: courses.kind, hasModules: courses.hasModules })
     .from(courses)
-    .where(
-      and(
-        eq(courses.id, upload.courseId),
-        eq(courses.organisationId, actor.organisationId),
-        notDeleted,
-      ),
-    )
+    .where(and(eq(courses.id, upload.courseId), mine, notDeleted))
     .for('update');
   if (!course) {
     return 'not_found';
@@ -204,14 +199,6 @@ export async function reopenUpload(db: Database, id: string): Promise<void> {
     .update(videos)
     .set({ state: 'uploading', expiresAt: sql`now() + ${UPLOAD_IDLE}` })
     .where(and(eq(videos.id, id), eq(videos.state, 'completing')));
-}
-
-/** Hands the open uploads of a course that is being deleted to the sweep. The caller holds it. */
-export async function endUploadsOf(tx: Transaction, courseId: string): Promise<void> {
-  await tx
-    .update(videos)
-    .set({ state: 'deleting' })
-    .where(and(eq(videos.courseId, courseId), AT_REST));
 }
 
 /**

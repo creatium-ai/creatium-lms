@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { type AuditActor, recordAudit, type Transaction } from '../audit.js';
 import { enrolmentRules, enrolments, courses, learningPathCourses } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { endUploadsOf } from '../videos/uploads.js';
+import { endUploadsOf } from '../videos/end-uploads.js';
 import { holdForItems } from './modules/publish.js';
 
 export type CourseDeleteResult = 'deleted' | 'not_found' | 'has_enrolments';

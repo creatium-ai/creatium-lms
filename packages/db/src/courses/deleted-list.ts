@@ -30,10 +30,20 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const keptUntil = (deletedAt: Date): Date =>
   new Date(deletedAt.getTime() + DELETED_COURSE_DAYS * DAY_MS);
 
+const askedFor = ({ organisationId, search, after }: DeletedCourseFilter) =>
+  and(
+    eq(courses.organisationId, organisationId),
+    isDeleted,
+    search ? hasText(courses.title, search) : undefined,
+    after
+      ? sql`(${courses.deletedAt}, ${courses.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`
+      : undefined,
+  );
+
 /** The deleted courses that can still be brought back, the last one deleted first. */
 export async function listDeletedCourses(
   db: Database,
-  { organisationId, search, after, limit }: DeletedCourseFilter,
+  filter: DeletedCourseFilter,
 ): Promise<Page<DeletedCourseRow, EnrolmentKey>> {
   const { id, title, category, hasModules } = courses;
   const rows = await db
@@ -45,19 +55,10 @@ export async function listDeletedCourses(
     })
     .from(courses)
     .leftJoin(users, eq(users.id, courses.deletedBy))
-    .where(
-      and(
-        eq(courses.organisationId, organisationId),
-        isDeleted,
-        search ? hasText(courses.title, search) : undefined,
-        after
-          ? sql`(${courses.deletedAt}, ${courses.id}) < (${after.at}::timestamptz, ${after.id}::uuid)`
-          : undefined,
-      ),
-    )
+    .where(askedFor(filter))
     .orderBy(desc(courses.deletedAt), desc(courses.id))
-    .limit(limit + 1);
-  const page = toPage(rows, limit, ({ at, course }) => ({ at, id: course.id }));
+    .limit(filter.limit + 1);
+  const page = toPage(rows, filter.limit, ({ at, course }) => ({ at, id: course.id }));
   const totals = await moduleTotals(
     db,
     page.items.map(({ course }) => course),
