@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { FRAME_LIMITS, FRAME_PLAYS } from '../(learner)/_practice/PracticeStage';
+import { FRAME_LIMITS, FRAME_PLAYS } from '../_ui/frame-policy';
 import * as S from './page-styles';
 import { videoPlace } from './video-place';
 

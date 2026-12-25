@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { GLASS_EDGE } from './tones';
-import { frameCorner } from './Video.styles';
+import { frameCorner } from '../../_ui/ContentFrame';
 
 /** The page itself: a sheet in the lesson's glass, with a line length that is easy to read. */
 export const Sheet = styled('article')(({ theme }) => ({

@@ -1,4 +1,4 @@
-import { frameOrigin } from '../(learner)/_practice/messages';
+import { frameOrigin } from '../_ui/frame-policy';
 
 /** How a video in a page is shown: by the browser's own player, in a frame, or not at all. */
 export type VideoPlace =
