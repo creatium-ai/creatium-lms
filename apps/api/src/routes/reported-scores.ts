@@ -20,13 +20,25 @@ function fromTool(kept: NonNullable<KeptResult['lti']>): Reported {
   return { scaled: scoreScaled, raw: kept.scoreGiven, verdict: null, final };
 }
 
-function reportedBy({ scorm: run, cmi5: played, lti: result, completedAt }: KeptResult) {
+// Links, coaches and roleplays have no pass mark either.
+const fromSigned = (scaled: number): Reported => ({
+  scaled,
+  raw: null,
+  verdict: null,
+  final: true,
+});
+
+function reportedBy(kept: KeptResult): Reported | null {
+  const { scorm: run, cmi5: played, lti: result, signedScore, completedAt } = kept;
   const completed = completedAt !== null;
   if (run) {
     return fromPackage(run, completed);
   }
   if (played) {
     return fromPackage(outcomeOf(played.record as cmi5.Cmi5Registration), completed);
+  }
+  if (signedScore !== null) {
+    return fromSigned(signedScore);
   }
   return result && fromTool(result);
 }

@@ -48,7 +48,15 @@ describe('what the content of an enrolment reported', () => {
     await plays(one, null, PASSED);
     await plays(two, null, FAILED);
     expect(await resultsOf(one.id)).toEqual([
-      { enrolmentId: one.id, item: null, completedAt: null, scorm: PASSED, cmi5: null, lti: null },
+      {
+        enrolmentId: one.id,
+        item: null,
+        completedAt: null,
+        scorm: PASSED,
+        cmi5: null,
+        lti: null,
+        signedScore: null,
+      },
     ]);
     expect(await resultsOf(one.id, two.id)).toHaveLength(2);
     expect(await resultsOf()).toEqual([]);

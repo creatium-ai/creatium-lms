@@ -538,6 +538,7 @@ export const leftOut: Record<string, string> = {
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
+  'POST /launch-results/:attemptId/:launchId': 'the signature is the credential, for one launch',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

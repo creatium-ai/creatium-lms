@@ -28,10 +28,37 @@ export const LaunchResultBody = z.strictObject({
 });
 export type LaunchResultBody = z.infer<typeof LaunchResultBody>;
 
-/** What is stored for the launch. A browser reported it, so it is practice and never a grade. */
+/**
+ * What is stored for the launch: the score the far end's server signed, or else the one a browser
+ * reported. That one is practice and never a grade, so only the learner's own page is told it.
+ */
 export const LaunchResultResponse = z.object({
   attempt: AttemptProgress,
   score: Scaled.nullable(),
   recordedAt: z.iso.datetime(),
 });
 export type LaunchResultResponse = z.infer<typeof LaunchResultResponse>;
+
+export const SignedResultParams = z.object({ attemptId: z.guid(), launchId: z.guid() });
+export type SignedResultParams = z.infer<typeof SignedResultParams>;
+
+const MAX_RESULT_LENGTH = 8192;
+
+/** Sent by the server of a coach, roleplay or assessment to the packet's `resultUrl`. */
+export const SignedResultBody = z.strictObject({
+  /** A compact JWS of `typ` `lms-result+jwt`. See docs/architecture/signed-results.md. */
+  result: z.string().min(1).max(MAX_RESULT_LENGTH),
+});
+export type SignedResultBody = z.infer<typeof SignedResultBody>;
+
+export const SignedResultResponse = z.object({ recorded: z.literal(true) });
+export type SignedResultResponse = z.infer<typeof SignedResultResponse>;
+
+/** The claims of a signed result that are its own; the others are the registered ones. */
+export const SignedResultClaims = z.object({
+  /** The packet's `tgt`: the id of the coach, roleplay or assessment that ran. */
+  tgt: z.string().min(1),
+  /** Left out, or null, when the session is over and gave no score. */
+  score: Scaled.nullish(),
+});
+export type SignedResultClaims = z.infer<typeof SignedResultClaims>;

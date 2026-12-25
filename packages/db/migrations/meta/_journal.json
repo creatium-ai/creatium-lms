@@ -414,6 +414,20 @@
       "when": 1798154079714,
       "tag": "0058_package_leftovers",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798159753221,
+      "tag": "0059_signed_launches",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798160370386,
+      "tag": "0060_coach_memory",
+      "breakpoints": true
     }
   ]
 }

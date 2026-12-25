@@ -181,6 +181,12 @@ services:
       LTI_KEY_ENCRYPTION_KEY: ${LTI_KEY_ENCRYPTION_KEY:-}
       LTI_KEY_ENCRYPTION_KEY_PREVIOUS: ${LTI_KEY_ENCRYPTION_KEY_PREVIOUS:-}
       LTI_FRAME_ANCESTORS: ${LTI_FRAME_ANCESTORS:-}
+      # Coaches, roleplays and assessments of your own, and their scores. Off until LMS_PUBLIC_URL
+      # and the first of these are set (docs/deploy.md).
+      CONTEXT_LAUNCH_SIGNING_KEY: ${CONTEXT_LAUNCH_SIGNING_KEY:-}
+      CONTEXT_LAUNCH_PREVIOUS_PUBLIC_KEYS: ${CONTEXT_LAUNCH_PREVIOUS_PUBLIC_KEYS:-}
+      LAUNCH_RESULT_SENDERS: ${LAUNCH_RESULT_SENDERS:-}
+      COACH_MEMORY_ORIGINS: ${COACH_MEMORY_ORIGINS:-}
       # Only `connected` lets names, emails and roles leave this install.
       CONTEXT_INSTALL_MODE: ${CONTEXT_INSTALL_MODE:-internal-only}
       MIGRATE_ON_START: 'true'

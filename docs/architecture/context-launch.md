@@ -156,8 +156,9 @@ only: no person id is read from the request.
 | `signedPacket` | The compact JWS, or `null` when no packet could be built or signed (the item still opens)                        |
 | `context`      | What [coaches remember](#what-coaches-remember), as text. Left out where there is nothing to tell.               |
 
-- **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/me/launches/<launchId>/result`. The course
-  page posts there for the signed-in learner; no other server can yet.
+- **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/launch-results/<attemptId>/<launchId>`. The far
+  end's server may post a [signed result](signed-results.md) there, on an install that takes them.
+  The first id is the LMS's own record; the second is this launch, the packet's `attemptId`.
 
 ### When it still opens, and when it refuses
 
@@ -238,6 +239,8 @@ recorded.
   it never changes a skill level, and must not be shown as a grade.
 - The skills are kept only as a note for [the next session](#what-coaches-remember). They are never
   answered or logged.
+- Once the far end's server has sent a [signed result](signed-results.md) for the launch, the answer
+  holds that score instead. The browser's stays stored apart, as practice.
 - One line is logged, `launch result recorded`, with ids and whether there was a score.
 
 ### What the course page does
@@ -461,7 +464,5 @@ of the attempt row.
 
 ## Not in this work
 
-- Server-to-server posting of results to `resultUrl`: results come back through the browser
-  this round.
 - Course-level packets: a packet is built per item launch only.
 - Updating skill levels from practice: only assessments (module 6) do that.

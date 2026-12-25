@@ -89,13 +89,14 @@ describe('issuing a context launch', () => {
     const claims = await claimsOf(launch.signedPacket, COACH_ORIGIN);
 
     const { launchId } = launch;
-    expect(await stored.attemptsOf(t.db, enrolmentId)).toHaveLength(1);
+    const [attempt, ...others] = await stored.attemptsOf(t.db, enrolmentId);
+    expect(others).toEqual([]);
     expect(launch.launchUrl).toBe(`${COACH_ORIGIN}/session/coach-profile-7?embed=true`);
     expect(claims).toMatchObject({ tgt: 'coach-profile-7', jti: launchId });
     expect(claims.ctx).toMatchObject({
       item: { id: courseId, kind: 'coach' },
       attemptId: launchId,
-      resultUrl: `${LAUNCH_ISSUER}/me/launches/${launchId}/result`,
+      resultUrl: `${LAUNCH_ISSUER}/launch-results/${attempt.id}/${launchId}`,
     });
   });
 
