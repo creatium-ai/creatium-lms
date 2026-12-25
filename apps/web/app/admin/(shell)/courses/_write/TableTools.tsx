@@ -82,7 +82,7 @@ export function TableTools({ editor, top }: { editor: Editor; top: number }): JS
         onClick={() => setColoring(!isColoring)}
       />
       {isColoring ? (
-        <CellColors role="group" aria-label={C.cellColor}>
+        <CellColors data-coloring role="group" aria-label={C.cellColor}>
           <Swatches
             kind="highlight"
             now={now.color}
