@@ -86,7 +86,7 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
       return { kind: 'saved', setup: now.data };
     }
     const { name, version } = now.data;
-    result = await saveSetup(organisationId, { name, version });
+    result = await saveSetup(organisationId, { name, previousName: name, version });
     if (result.kind !== 'conflict') {
       return result;
     }

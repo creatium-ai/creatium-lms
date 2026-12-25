@@ -4,6 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useRef, useState, type JSX } from 'react';
 import type { AddName } from './add-choices';
 import { AddressPanel } from './AddressPanel';
+import { putPart, putQuote } from './put';
 import { Toolbar, type Panel } from './Toolbar';
 import { useAddMenu } from './useAddMenu';
 import type { Pictures } from './usePageEditor';
@@ -37,7 +38,6 @@ export function useDesk({ editor, pictures }: DeskOptions) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   const put = (name: AddName): void => {
-    const go = editor.chain().focus();
     switch (name) {
       case 'picture':
         pick();
@@ -46,10 +46,10 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         setPanel('video');
         break;
       case 'quote':
-        go.toggleBlockquote().run();
+        putQuote(editor);
         break;
       case 'line':
-        go.setHorizontalRule().run();
+        putPart(editor, { type: 'horizontalRule' });
         break;
     }
   };

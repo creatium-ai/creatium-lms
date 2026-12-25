@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { expectInSight } from '../../../helpers/in-sight';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -144,6 +145,23 @@ test.describe('making and changing a group', () => {
     await expect(groups.heading('Empty group')).toBeVisible();
     await expect(groups.button('Edit group')).toHaveCount(0);
     await expect(groups.button('Delete group')).toHaveCount(0);
+  });
+
+  test('the reason a delete at the foot of the page got no answer is in sight', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const groups = new GroupsPage(page);
+    const token = await signInAs('it-admin');
+    await groups.openGroup(GROUP_FIXTURES.byHand);
+    await controlPeople(request, token, { op: 'fail', mode: 'down' });
+    await groups.button('Delete group').click();
+    const question = page.getByRole('alertdialog');
+    await question.getByRole('button', { name: 'Delete group' }).click();
+    await expect(question).toHaveCount(0);
+    await expectInSight(page, groups.main.getByRole('alert'));
+    await controlPeople(request, token, { op: 'fail', mode: null });
   });
 
   test('the server being down is said plainly, and trying again works', async ({

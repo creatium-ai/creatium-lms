@@ -29,6 +29,8 @@ const KNOWN = [
   'scorm_version_unsupported',
   'multi_sco_unsupported',
   'multi_au_unsupported',
+  'too_many_lessons',
+  'too_many_modules',
   'no_sco',
 ];
 
@@ -71,11 +73,17 @@ describe('why a package was not added', () => {
     expect(about({ code: 'unreachable', allSent: false })[0]).toMatch(/Check your connection/);
   });
 
+  it('says where a package with several lessons can go', () => {
+    const problems = ['multi_sco_unsupported'];
+    expect(about({ problems })[0]).toMatch(/Add it to a module of a course/);
+    expect(about({ problems, into: 'item' })[0]).toMatch(/then remove the lesson it replaces/);
+  });
+
   it('speaks of the place it was sent to', () => {
     expect(about({ code: 'not_found', into: 'module' })[0]).toMatch(/^This module/);
     expect(about({ code: 'not_found', into: 'item' })[0]).toMatch(/^This lesson/);
-    expect(about({ code: 'module_full', into: 'module' })[0]).toMatch(/^This module is full/);
-    expect(about({ code: 'course_full', into: 'module' })[0]).toMatch(/^This course is full/);
+    expect(about({ code: 'module_full', into: 'module' })[0]).toMatch(/a module holds up to 100/);
+    expect(about({ code: 'course_full', into: 'module' })[0]).toMatch(/a course holds up to 200/);
     expect(about({ code: 'conflict', changesType: true, into: 'item' })[0]).toMatch(/new lesson/);
     expect(about({ code: 'conflict', changesType: false, into: 'module' })[0]).toMatch(/Someone/);
   });

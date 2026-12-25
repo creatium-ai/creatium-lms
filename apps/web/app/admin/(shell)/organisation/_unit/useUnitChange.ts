@@ -21,7 +21,7 @@ async function send(action: UnitAction): Promise<ShownResult> {
   try {
     return await changeUnitAction(action);
   } catch {
-    return { kind: 'not_sent' };
+    return { kind: 'unreachable' };
   }
 }
 
