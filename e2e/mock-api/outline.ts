@@ -19,6 +19,7 @@ import {
   videoBefore,
   type Answer,
 } from './learning.ts';
+import { pathDayOf } from './my-paths.ts';
 import type { Session } from './sessions.ts';
 
 const linkShown = (content: CourseContent): Pick<MyItem, 'activity' | 'openIn'> =>
@@ -70,6 +71,7 @@ export function readOutline(session: Session, courseId: string): Answer {
     state,
     completedAt: found.completedAt,
     dueAt: found.dueAt,
+    ...pathDayOf(session, found),
     available: found.course.published,
     itemCounts: {
       total: items.length,
