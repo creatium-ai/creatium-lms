@@ -87,7 +87,7 @@ export interface LatestRecordsAsk {
 }
 
 /**
- * The latest records of one kind from a person's own accounts, for what they open next. What an
+ * The latest records of one kind from the accounts a person lets coaches use. What an
  * organisation's connection read is left out, and so is an account whose last read did not work.
  * Several accounts take turns, so that one of them does not fill the list alone.
  */
@@ -119,6 +119,7 @@ export function latestOwnRecords(
         eq(users.id, userId),
         ne(users.status, 'deactivated'),
         eq(connectorRecords.kind, kind),
+        eq(connectorConnections.coachesMayUse, true),
         isNull(connectorConnections.problem),
         lately,
       ),

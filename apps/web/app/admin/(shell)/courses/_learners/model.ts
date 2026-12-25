@@ -1,7 +1,8 @@
 import type { DueDate, LearnerProgress } from '@open-lms/contracts';
 import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { readableTime } from '../_course/facts';
-import { dueOn, earlierDue } from '../_due/due-copy';
+import { readableDate } from '../_course/model';
+import { earlierDue } from '../_due/due-copy';
 import { dueAtOf } from '../_due/model';
 import { toScores, type Score } from '../_scores/score-words';
 
@@ -24,7 +25,7 @@ export interface LearnerRow {
   completedAt: string | null;
   lastActiveAt: string | null;
   enrolledAt: string;
-  /** "Due 12 Jan 2027". Null without a due date. */
+  /** "12 Jan 2027". Null without a due date. */
   due: string | null;
   overdue: boolean;
   /** Empty while nothing was reported. */
@@ -84,7 +85,7 @@ export function toRow(learner: LearnerProgress): LearnerRow {
     // Someone who completed it before attempts were recorded has no attempt to read a date from.
     lastActiveAt: attempt?.lastActivityAt ?? learner.completedAt,
     enrolledAt: learner.enrolledAt,
-    due: learner.dueAt === null ? null : dueOn(learner.dueAt),
+    due: learner.dueAt === null ? null : readableDate(learner.dueAt),
     overdue: learner.overdue,
     scores: toScores(learner.scores),
     own: ownOf(learner),

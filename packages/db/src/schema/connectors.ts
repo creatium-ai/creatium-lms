@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -52,6 +53,8 @@ export const connectorConnections = pgTable(
     nextSyncAt: timestamp('next_sync_at', { withTimezone: true }).defaultNow(),
     /** The running sync. Only the sync that holds it may save. */
     syncClaim: uuid('sync_claim'),
+    /** The person's yes or no to coaches using what is read. Null when they were never asked. */
+    coachesMayUse: boolean('coaches_may_use'),
   },
   (t) => [
     unique('connector_connections_one_each')
@@ -135,6 +138,8 @@ export const connectorSignIns = pgTable(
     sealedKey: text('sealed_key').notNull(),
     sealedWith: text('sealed_with').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** They pressed Connect beside the line that says coaches may use what is read. */
+    coachesMayUse: boolean('coaches_may_use').notNull().default(false),
   },
   (t) => [
     primaryKey({ name: 'connector_sign_ins_pk', columns: [t.userId, t.provider] }),

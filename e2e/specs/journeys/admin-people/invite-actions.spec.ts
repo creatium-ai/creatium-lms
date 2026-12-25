@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -249,6 +250,24 @@ test.describe('the invite on a person’s page', () => {
     await resend.click();
     await expect(invite.said).toHaveText(`Invite sent again to ${SENT.email}.`);
     await expectSound(page);
+  });
+
+  test('a role ends the invite, and what was said of it goes too', async ({ page, signInAs }) => {
+    const people = new PeoplePage(page);
+    const invite = new InvitePage(page);
+    await signInAs('it-admin');
+    await people.openPerson(INVITE_FIXTURES.sent);
+    await invite.card.getByRole('button', { name: 'Resend invite' }).click();
+    await expect(invite.said).toHaveText(`Invite sent again to ${SENT.email}.`);
+    await people.openRoles();
+    await people.role('Manager').click();
+    await people.dialogButton('Give role').click();
+    await people.rolesDialog.getByRole('button', { name: 'Done' }).click();
+    await expect(people.rolesDialog).toHaveCount(0);
+    await atEverySize(page, async () => {
+      await expect(invite.card).toContainText('This person has no invite.');
+      await expect(invite.said).toHaveCount(0);
+    });
   });
 
   test('says in words when no email went out, or the link ran out', async ({ page, signInAs }) => {

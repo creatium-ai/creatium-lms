@@ -1,11 +1,18 @@
 'use client';
 
+import { COACHES_NOTICE } from '@open-lms/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { disconnect, startSignIn, type ClientFailure } from '../_client/learner-api';
+import { disconnect, letCoachesUse, startSignIn, type ClientFailure } from '../_client/learner-api';
 import { leaveTo } from '../_client/leave';
 import type { Connector } from '../_learning/model';
-import { notConnected, removeFailure, startFailure } from './connection-copy';
+import {
+  COACHES_FAILURE,
+  coachesSaid,
+  notConnected,
+  removeFailure,
+  startFailure,
+} from './connection-copy';
 
 const REFRESH_MS = 5000;
 const REFRESHES = 24;
@@ -83,17 +90,25 @@ export interface Connections {
   done: string | null;
   connect: (item: Connector) => Promise<void>;
   remove: (item: Connector) => Promise<void>;
+  /** Lets coaches use what is read from it, or stops them. */
+  share: (item: Connector, allowed: boolean) => Promise<void>;
 }
 
 export function useConnections(given: readonly Connector[]): Connections {
   const { busy, failure, done, begin, succeed, fail } = useClick();
   const [removed, setRemoved] = useState<readonly string[]>([]);
-  const items = given.map((item) => (removed.includes(item.id) ? notConnected(item) : item));
+  const [answers, setAnswers] = useState<Readonly<Record<string, boolean>>>({});
+  const items = given.map((item) =>
+    removed.includes(item.id)
+      ? notConnected(item)
+      : { ...item, coachesMayUse: answers[item.id] ?? item.coachesMayUse },
+  );
   useRefreshWhileReading(items.some(({ reading }) => reading));
 
-  const connect = async ({ id, name }: Connector): Promise<void> => {
+  const connect = async ({ id, name, connected }: Connector): Promise<void> => {
     begin(id);
-    const result = await startSignIn(id);
+    // Connecting again is no answer about coaches: the one given before stays.
+    const result = await startSignIn(id, connected ? undefined : COACHES_NOTICE);
     // It stays busy when this works: the browser is on its way to the provider.
     return result.ok
       ? leaveTo(result.data.url)
@@ -109,5 +124,14 @@ export function useConnections(given: readonly Connector[]): Connections {
     setRemoved((now) => [...now, id]);
     succeed(`${name} is disconnected.`);
   };
-  return { items, busy, failure, done, connect, remove };
+  const share = async ({ id, name }: Connector, allowed: boolean): Promise<void> => {
+    begin(id);
+    const result = await letCoachesUse(id, allowed);
+    if (!result.ok) {
+      return fail(result.failure, COACHES_FAILURE);
+    }
+    setAnswers((now) => ({ ...now, [id]: allowed }));
+    succeed(coachesSaid(name, allowed));
+  };
+  return { items, busy, failure, done, connect, remove, share };
 }

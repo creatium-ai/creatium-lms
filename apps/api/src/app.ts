@@ -153,7 +153,7 @@ function registerDataRoutes(
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
   registerAiCoachRoutes(api, db);
-  registerConsentRoutes(api, db);
+  registerConsentRoutes(api, db, options.connectors);
   registerGroupRoutes(api, db);
   registerSetupRoutes(api, db);
   registerScimTokenRoutes(api, db);
