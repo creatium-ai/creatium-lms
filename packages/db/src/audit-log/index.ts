@@ -31,6 +31,7 @@ async function readPage(
   const events = shown.map(({ within, ...row }) => ({
     id: row.id,
     at: row.at,
+    ...(row.via !== null && { via: row.via }),
     action: row.action,
     actor: row.actorId === null ? null : partyOf(row.actorType, row.actorId),
     subject: NAMELESS.has(row.action)

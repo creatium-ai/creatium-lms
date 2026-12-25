@@ -175,7 +175,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only these reads as MCP tools', () => {
+  it('offer only these reads and the draft course as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -191,6 +191,7 @@ describe('the routes', () => {
       'list_courses_i_manage get /courses',
       'get_course_content get /courses/:courseId/content',
       'get_lesson_page get /lesson-pages/:pageId/markdown',
+      'create_draft_course post /courses/drafts',
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
@@ -353,6 +354,7 @@ describe('the routes', () => {
       'post /courses': 'courses.manage',
       'post /courses/spreadsheet/check': 'courses.manage',
       'post /courses/spreadsheet': 'courses.manage',
+      'post /courses/drafts': 'courses.manage',
       'get /courses': 'courses.manage',
       'get /course-categories': 'courses.manage',
       'patch /course-categories': 'courses.manage',

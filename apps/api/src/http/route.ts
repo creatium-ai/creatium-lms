@@ -81,10 +81,12 @@ export interface RouteInfo {
   mcp?: McpFlag | McpFlag[];
 }
 
-/** Where a route reads its params and query: the request, or an MCP tool call's arguments. */
+/** Where a route reads its input: the request, or an MCP tool call's arguments. */
 export interface Sources {
   params: unknown;
   query: unknown;
+  /** A tool call's own body. Without it the request's is read, which for a tool is the protocol's. */
+  toolBody?: Record<string, unknown>;
 }
 
 /** A route's own steps, from sign-in to the response shape, with the params and query given. */
@@ -99,6 +101,7 @@ export interface RouteTool extends RouteInfo {
   mcp: McpFlag;
   params?: ZodType;
   query?: ZodType;
+  body?: ZodType;
   run: RunRoute;
 }
 
@@ -155,7 +158,7 @@ async function readInput<P, Q, B>(
     }
     return undefined as T;
   };
-  const body = spec.body ? await readBody(req, res) : undefined;
+  const body = spec.body ? (sources.toolBody ?? (await readBody(req, res))) : undefined;
   const input = {
     params: read('params', spec.params, sources.params),
     query: read('query', spec.query, sources.query),
@@ -214,20 +217,21 @@ export function createApi(
     routes,
     tools,
     route<A extends Access, P, Q, B, R>(spec: RouteSpec<A, P, Q, B, R>) {
-      const { method, path, access, mcp, params, query } = spec;
+      const { method, path, access, mcp, params, query, body } = spec;
       const flags = checkMcpFlag(spec, routes);
       checkCacheControl(spec);
       routes.push(keepShapes({ method, path, access, ...(mcp && { mcp }) }, spec));
       const run = routeRunner(spec, authenticate, log, requireMayChange);
       for (const mcp of flags) {
-        tools.push({ method, path, access, mcp, params, query, run });
+        tools.push({ method, path, access, mcp, params, query, body, run });
       }
       app[spec.method](spec.path, async (req, res) => {
         if (spec.noHead && req.method === 'HEAD') {
           res.status(405).set('Allow', 'GET').set('Cache-Control', 'no-store').end();
           return;
         }
-        await answer(spec, await run(req, res, req), req, res);
+        const sources = { params: req.params, query: req.query };
+        await answer(spec, await run(req, res, sources), req, res);
       });
     },
   };

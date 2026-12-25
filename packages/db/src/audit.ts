@@ -198,6 +198,7 @@ function auditRow(actor: AuditActor, event: AuditEvent) {
     actorType: actor.type ?? 'person',
     actorId: actor.id,
     requestId: actor.requestId,
+    via: actor.via ?? null,
     action: event.action,
     targetType: TARGET_TYPE[event.action],
     targetId: event.targetId,

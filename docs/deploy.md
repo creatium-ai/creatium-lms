@@ -1537,7 +1537,8 @@ stop once the old one is gone.
 
 ## AI assistants (MCP)
 
-Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
+Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, unless you
+also let it [create drafts](#let-assistants-create-draft-courses), and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
 People who make courses can also have it read the courses of your company, drafts too. People
 who can view others, such as admins, managers and auditors, can have it find people, groups and
@@ -1596,6 +1597,19 @@ After that each learner connects and agrees on their own. The learner app does n
 address or the steps, so pass them on yourself.
 
 If the settings don't fit, the API still starts with `/mcp` off and logs which one is wrong.
+
+### Let assistants create draft courses
+
+People who manage courses can then ask Claude or ChatGPT to start a course. It arrives as an
+unpublished draft, and a person checks and publishes it.
+
+1. Run the registration command in step 3 above again for each assistant. It adds the permission to
+   create drafts. **Do this first:** without it nobody can connect.
+2. Set `MCP_WRITE_ENABLED=true` on the API and restart it.
+3. An admin turns on **Create drafts** in **Settings → Connections → MCP**.
+4. Anyone already connected disconnects and connects again, and agrees to it.
+
+[Who has to agree, and why](architecture/mcp-server.md#letting-assistants-write).
 
 ## Email (invites)
 

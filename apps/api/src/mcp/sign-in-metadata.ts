@@ -1,20 +1,20 @@
 import type { Express } from 'express';
-import { ASSISTANT_SCOPE } from '../auth/assistant-grant.js';
+import { assistantScopes } from '../auth/assistant-grant.js';
 import type { AssistantAccess } from './access.js';
 
 export const REGISTRATION_PATH = '/mcp/register';
 
-type SignIn = Pick<AssistantAccess, 'issuer' | 'resource'>;
+type SignIn = Pick<AssistantAccess, 'issuer' | 'resource' | 'writes'>;
 
 // Every scope scripts/register-mcp-client.mjs gives both clients. Keycloak refuses a whole
 // sign-in that asks for any other, so the realm's longer list is not repeated here.
-const SCOPES = ['openid', 'email', 'profile', 'offline_access', ASSISTANT_SCOPE];
+const SCOPES = ['openid', 'email', 'profile', 'offline_access'];
 
 /** Only Keycloak's addresses can be worked out from its issuer, so only it is described. */
 export const isKeycloak = (issuer: string): boolean =>
   /\/realms\/[^/]+$/.test(new URL(issuer).pathname);
 
-function document({ issuer, resource }: SignIn) {
+function document({ issuer, resource, writes }: SignIn) {
   const keycloak = issuer + '/protocol/openid-connect';
   return {
     issuer,
@@ -23,7 +23,7 @@ function document({ issuer, resource }: SignIn) {
     revocation_endpoint: keycloak + '/revoke',
     jwks_uri: keycloak + '/certs',
     registration_endpoint: new URL(REGISTRATION_PATH, resource).href,
-    scopes_supported: SCOPES,
+    scopes_supported: [...SCOPES, ...assistantScopes(writes)],
     response_types_supported: ['code'],
     grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],

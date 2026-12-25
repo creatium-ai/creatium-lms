@@ -19,7 +19,7 @@ import { signedInAs } from '../../__tests__/test-app.js';
 import { registerAuditEventRoutes } from '../audit-events.js';
 
 const HEADER =
-  '\ufeff"Time (UTC)","Who","Who type","Who id","Action","What","What type","What id","Details","Request id","Course or group"';
+  '\ufeff"Time (UTC)","Who","Who type","Who id","Action","What","What type","What id","Details","Request id","Course or group","Through"';
 
 let t: OpenTestDb;
 let org: string;
@@ -75,7 +75,7 @@ describe('the audit log as a CSV file', () => {
     expect(second).toContain('2026-12-01T10:00:00.000000Z');
   });
 
-  it('ends with the name of the course someone was enrolled in, never as a formula', async () => {
+  it('gives the name of the course someone was enrolled in, never as a formula', async () => {
     const actorId = await seedSignedIn(t, org);
     const details = { courseId: '' };
     for (const title of ['Fire safety', '=1+1', '+1', '-1', '@SUM(1)']) {
@@ -86,18 +86,18 @@ describe('the audit log as a CSV file', () => {
 
     const res = await appFor(admin).agent.get(`/audit-events/export?actorId=${actorId}`);
 
-    const last = linesOf(res.text).map((line) => line.split(',').at(-1));
+    const last = linesOf(res.text).map((line) => line.split(',').at(-2));
     const names = ['Course or group', 'Fire safety', "'=1+1", "'+1", "'-1", "'@SUM(1)", ''];
     expect(new Set(last)).toEqual(new Set(names.map((name) => `"${name}"`)));
   });
 
-  it('ends with the name of the group someone was added to, never as a formula', async () => {
+  it('gives the name of the group someone was added to, never as a formula', async () => {
     const actorId = await seedSignedIn(t, org);
     const group = { organisationId: org, name: '=Wardens' };
     const [{ id: groupId }] = await t.db.insert(schema.groups).values(group).returning();
     await seedEvent(t.db, org, { actorId, action: 'group.person_added', details: { groupId } });
     const res = await appFor(admin).agent.get(`/audit-events/export?actorId=${actorId}`);
-    expect(linesOf(res.text)[1]).toMatch(/,"'=Wardens"$/);
+    expect(linesOf(res.text)[1]).toMatch(/,"'=Wardens",""$/);
   });
 
   it("never holds another organisation's records", async () => {

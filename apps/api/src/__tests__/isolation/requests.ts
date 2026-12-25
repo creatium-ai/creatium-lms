@@ -224,6 +224,10 @@ const requests: Record<string, With | With[]> = {
     () => COURSES,
     'text/csv',
   ),
+  'POST /courses/drafts': at(
+    () => '/courses/drafts',
+    () => ({ title: 'New' }),
+  ),
   'POST /courses': [
     at(
       () => '/courses',
@@ -593,7 +597,7 @@ const requests: Record<string, With | With[]> = {
   'GET /admin/mcp': at(() => '/admin/mcp'),
   'PATCH /admin/mcp': at(
     () => '/admin/mcp',
-    () => ({ enabled: false, chatgpt: false, claude: false, version: 1 }),
+    () => ({ enabled: false, chatgpt: false, claude: false, write: false, version: 1 }),
   ),
   'GET /admin/course-emails': at(() => '/admin/course-emails'),
   'PUT /admin/course-emails': at(

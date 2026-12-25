@@ -39,6 +39,8 @@ export interface AuditFilter {
 export interface AuditRecord {
   id: string;
   at: string;
+  /** The assistant the person made the change through. */
+  via?: string;
   action: string;
   actor: AuditPartyRecord | null;
   subject: AuditPartyRecord;

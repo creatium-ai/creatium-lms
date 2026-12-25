@@ -123,6 +123,8 @@ export const AuditEvent = z.object({
   id: z.guid(),
   /** UTC, to the microsecond. */
   at: z.string(),
+  /** The AI assistant the person made the change through. Left out when they made it themselves. */
+  via: z.string().optional(),
   /** A string, not the list above: a row a newer version wrote still lists. */
   action: z.string(),
   actor: AuditParty.nullable(),

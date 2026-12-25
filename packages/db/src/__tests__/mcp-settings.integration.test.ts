@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 const access = policy('roles');
-const start = { enabled: true, chatgpt: true, claude: true, version: 0 };
+const start = { enabled: true, chatgpt: true, claude: true, write: false, version: 0 };
 // They show other people's data, so an admin turns them on.
 const defaults = { ...start, groupsOff: ['people', 'progress'] as McpToolGroupName[] };
 

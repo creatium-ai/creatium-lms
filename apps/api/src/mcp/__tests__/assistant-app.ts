@@ -8,10 +8,15 @@ import { assistantAccess } from '../access.js';
 export const RESOURCE = 'https://learn.example.test/mcp';
 
 /** The app with /mcp on, wired as `index.ts` wires it: a real token check, people from the tables. */
-export function assistantApp(db: TestDb, idp: FakeIdentityProvider): Express {
+export function assistantApp(
+  db: TestDb,
+  idp: FakeIdentityProvider,
+  { writes = false } = {},
+): Express {
   const env = {
     MCP_ENABLED: 'true',
     MCP_RESOURCE_URL: RESOURCE,
+    MCP_WRITE_ENABLED: String(writes),
     OIDC_ISSUER: ISSUER,
     OIDC_AUDIENCE: AUDIENCE,
     OIDC_JWKS_URL: idp.jwksUrl.href,

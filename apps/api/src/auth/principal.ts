@@ -48,6 +48,14 @@ export interface Principal {
   rolesNeedSignIn?: true;
   /** For an AI assistant: the groups of tools the organisation turned off. Never answered. */
   toolsOff?: readonly McpToolGroup[];
+  /** Set when an AI assistant is calling for the person. Never answered. */
+  assistant?: ActingAssistant;
+}
+
+export interface ActingAssistant {
+  client: 'claude' | 'chatgpt';
+  /** The person agreed to changes, and their organisation and this installation allow them. */
+  mayWrite: boolean;
 }
 
 // A stored role that cannot be held over a unit gives nothing there, so it is not carried.
@@ -227,8 +235,10 @@ export async function loadAssistantPrincipal(
     if (!settings.enabled || !settings[client]) {
       throw denied();
     }
+    const mayWrite = settings.write && claims.assistantWrites === true;
+    const assistant = { client, mayWrite };
     // Added to the same object, which is what the sign-in is remembered by.
-    return Object.assign(principal, { toolsOff: settings.groupsOff });
+    return Object.assign(principal, { toolsOff: settings.groupsOff, assistant });
   };
   // Read fresh settings even for an existing token. Active learners need no write transaction.
   const way = asStored(await reachOf(db, claims, tiedTo));

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { McpSettings, UpdateMcpSettings } from '../index.js';
 
-const input = { enabled: true, claude: false, chatgpt: true, version: 0 };
+const input = { enabled: true, claude: false, chatgpt: true, write: false, version: 0 };
 describe('MCP organization settings', () => {
   it('accepts preferences and a concurrency version', () => {
     expect(UpdateMcpSettings.parse(input)).toEqual(input);
-    expect(McpSettings.parse({ ...input, serverEnabled: false, url: null }).url).toBeNull();
+    expect(
+      McpSettings.parse({ ...input, serverEnabled: false, serverWrites: false, url: null }).url,
+    ).toBeNull();
   });
   it.each([
     { enabled: 'false' },
@@ -13,6 +15,8 @@ describe('MCP organization settings', () => {
     { version: 1.5 },
     { claude: null },
     { chatgpt: undefined },
+    { write: undefined },
+    { serverWrites: true },
     { serverEnabled: true },
     { organisationId: 'other' },
     { url: 'https://invalid.example' },

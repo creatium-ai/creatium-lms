@@ -49,6 +49,8 @@ export interface PeopleActor {
   id: string;
   organisationId: string;
   requestId: string;
+  /** The assistant the person is acting through, for the record of the change. */
+  via?: 'claude' | 'chatgpt';
 }
 
 // Passed in, so this package keeps no role list. Asked only about roles read inside the change.

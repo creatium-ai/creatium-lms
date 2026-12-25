@@ -377,6 +377,10 @@ These are the chart's parts of them:
 
 `config.OIDC_ISSUER` must be the public address of sign-in.
 
+To let assistants create draft courses too, follow
+[these steps](../../docs/deploy.md#let-assistants-create-draft-courses), with
+`MCP_WRITE_ENABLED: 'true'` under `config`.
+
 ## Other settings
 
 See [values.yaml](open-lms/values.yaml) for defaults, probes, scaling and network policies.
