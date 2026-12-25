@@ -18,7 +18,7 @@ const ROWS_PER_INSERT = 1000;
 export type ConnectorProblem = (typeof CONNECTOR_PROBLEMS)[number];
 export type NewConnectorRecord = Omit<
   typeof connectorRecords.$inferInsert,
-  'connectionId' | 'organisationId'
+  'connectionId' | 'organisationId' | 'position'
 >;
 
 export interface DueConnection extends SealedKey {
@@ -129,7 +129,9 @@ export function saveSync(
       // A record that moves between pages while they are read can come twice.
       await tx
         .insert(connectorRecords)
-        .values(rows.map((row) => ({ ...row, connectionId, organisationId })))
+        .values(
+          rows.map((row, at) => ({ ...row, connectionId, organisationId, position: start + at })),
+        )
         .onConflictDoNothing();
     }
     return true;

@@ -3,6 +3,7 @@ import { type Log } from '../../http/request-context.js';
 import { assembleContextPacket } from './assemble-context-packet.js';
 import { installModeOf } from './install-mode.js';
 import { type LaunchKey } from './launch-keys.js';
+import { ownRecordsOf } from './launch-records.js';
 import { signLaunchPacket } from './launch-signing.js';
 import { CONTEXT_KINDS, launchTargetOf, type LaunchTarget } from './launch-target.js';
 
@@ -76,6 +77,7 @@ async function signedContext(
       now,
       installMode: settings.installMode,
       log,
+      fetchRecords: ownRecordsOf(db, { organisationId, userId }),
     });
     if (!built.ok) {
       return UNSIGNED;

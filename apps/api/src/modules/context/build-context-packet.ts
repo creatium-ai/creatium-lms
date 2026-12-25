@@ -7,7 +7,12 @@ import {
   type ItemKind,
   type LearnerProfile,
 } from '@open-lms/contracts';
-import { LEARNER_RULES, RECORD_RULES, weakSkillsOf, type ContextRecords } from './packet-rules.js';
+import {
+  LEARNER_RULES,
+  recordFieldsOf,
+  weakSkillsOf,
+  type ContextRecords,
+} from './packet-rules.js';
 
 /** `internal-only` installs keep every learner detail inside the network. */
 export type InstallMode = 'connected' | 'internal-only';
@@ -38,10 +43,8 @@ function learnerOf(profile: LearnerProfile, allowed: ReadonlySet<ContextField>) 
 }
 
 function contextOf(input: ContextPacketInput, allowed: ReadonlySet<ContextField>) {
-  const blocks = RECORD_RULES.filter(
-    (rule) => allowed.has(rule.field) && input.consents.has(rule.consent),
-  )
-    .map((rule) => [rule.field, input.records?.[rule.field] ?? []] as const)
+  const blocks = recordFieldsOf(allowed, input.consents)
+    .map((field) => [field, input.records?.[field] ?? []] as const)
     .filter(([, records]) => records.length > 0);
   return blocks.length > 0 ? Object.fromEntries(blocks) : undefined;
 }
