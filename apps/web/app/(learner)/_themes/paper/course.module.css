@@ -96,6 +96,11 @@
   color: var(--ink-soft);
 }
 
+.facts strong {
+  font-weight: 600;
+  color: var(--number);
+}
+
 .finished {
   max-width: 44ch;
   margin-top: 8px;
