@@ -8,6 +8,7 @@ import { createApp } from '../../app.js';
 import { type Principal } from '../../auth/principal.js';
 import { testAccess } from '../../mcp/__tests__/access-fixture.js';
 import { secretBox as connectorBox } from '../../modules/connectors/secret-box.js';
+import { NO_CREATIUM } from '../../modules/creatium/settings.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { memoryStore } from '../../storage/memory-store.js';
@@ -95,6 +96,7 @@ async function serverFor(db: Db, caller: Principal, media: Media): Promise<Serve
         readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
+    creatium: { ...NO_CREATIUM, status: 'ready', box: secretBox(INSTALL_KEY) },
     aiProviders: { status: 'ready', box: secretBox(INSTALL_KEY) },
     lti: ltiOptions({ fetch: () => Promise.reject(new Error('no network in this test')) }),
     mcp: testAccess(authenticate),
