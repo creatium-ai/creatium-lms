@@ -27,6 +27,7 @@ export interface DueConnection extends SealedKey {
   /** Whose own account it is; null for the organisation's. */
   userId: string | null;
   provider: string;
+  readyMadeClientId: string | null;
   claim: string;
 }
 
@@ -78,6 +79,7 @@ export async function claimDueConnection(db: Database): Promise<DueConnection | 
       provider: connectorConnections.provider,
       sealedKey: connectorConnections.sealedKey,
       sealedWith: connectorConnections.sealedWith,
+      readyMadeClientId: connectorConnections.readyMadeClientId,
     });
   return taken && { ...taken, claim };
 }
