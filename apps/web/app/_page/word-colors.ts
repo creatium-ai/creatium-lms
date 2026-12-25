@@ -38,7 +38,7 @@ export const ownGround = (color: string) => ({
 const isNamed = (color: PageColor): boolean => PAGE_COLORS.some((name) => name === color);
 
 /** What says in the page which color its words, or what is under them, have. */
-export function colored(kind: 'color' | 'highlight', color: PageColor) {
+export function colored(kind: 'color' | 'highlight' | 'cell', color: PageColor) {
   if (isNamed(color)) {
     return { [`data-${kind}`]: color };
   }
@@ -55,6 +55,15 @@ const isDark = ({ maker }: Theme): boolean => maker.text.primary.toLowerCase() =
 const tint = (color: string, percent: number): string =>
   `color-mix(in srgb, ${color} ${percent}%, transparent)`;
 
+const cells = (theme: Theme, mode: 'light' | 'dark'): CSSObject => ({
+  '& [data-cell="main"]': { background: tint(lead(theme), 12) },
+  '& [data-cell="accent"]': {
+    background: tint(`var(--gold, ${theme.maker.scale.gold['400']})`, 24),
+  },
+  '& [data-cell="gray"]': { background: tint(theme.maker.text.secondary, 12) },
+  '& [data-cell="own"]': { background: `var(--cell-${mode})` },
+});
+
 /** How words with a color, a highlight or a size of their own look. */
 export function wordMarks(theme: Theme): CSSObject {
   const dark = isDark(theme);
@@ -69,6 +78,7 @@ export function wordMarks(theme: Theme): CSSObject {
     '& [data-color="gray"]': { color: theme.maker.text.secondary },
     '& [data-color="own"]': { color: `var(--color-${mode})` },
     '& mark': { borderRadius: 3, padding: '0.08em 0.1em', color: 'inherit', background: 'none' },
+    ...cells(theme, mode),
     '& mark[data-highlight="main"]': { background: tint(lead(theme), 14) },
     '& mark[data-highlight="accent"]': { background: tint(gold, 30) },
     '& mark[data-highlight="gray"]': { background: tint(theme.maker.text.secondary, 16) },

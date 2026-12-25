@@ -3,6 +3,7 @@
 import type { PageFold, PageNote, PageTable } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { Paragraph, Parts } from './PageWords';
+import { colored } from './word-colors';
 
 const COPY = { table: 'Table', more: 'More' } as const;
 
@@ -26,31 +27,56 @@ export function FoldOut({ content: [title, body] }: PageFold): JSX.Element {
 }
 
 type Row = PageTable['content'][number];
+type Cell = Row['content'][number];
 
-const Cells = ({ row, isFirst }: { row: Row; isFirst: boolean }): JSX.Element => (
-  <tr>
-    {row.content.map(({ type, content }, at) => {
-      const lines = content.map((line, place) => <Paragraph key={place} {...line} />);
-      return type === 'tableHeader' ? (
-        <th key={at} scope={isFirst ? 'col' : 'row'}>
-          {lines}
-        </th>
-      ) : (
-        <td key={at}>{lines}</td>
-      );
-    })}
-  </tr>
-);
+function CellHere({ cell, scope }: { cell: Cell; scope: 'col' | 'row' }): JSX.Element {
+  const { type, attrs: { colspan, rowspan, color } = {}, content } = cell;
+  const look = { colSpan: colspan, rowSpan: rowspan, ...(color && colored('cell', color)) };
+  const lines = content.map((line, place) => <Paragraph key={place} {...line} />);
+  return type === 'tableHeader' ? (
+    <th scope={scope} {...look}>
+      {lines}
+    </th>
+  ) : (
+    <td {...look}>{lines}</td>
+  );
+}
+
+const widthsOf = ({ content }: PageTable): number[] =>
+  (content[0]?.content ?? []).flatMap(
+    ({ attrs: { colspan = 1, colwidth } = {} }) => colwidth ?? Array<number>(colspan).fill(0),
+  );
+
+/** The columns its author gave a width. Where all have one, the table is as wide as they are. */
+function Columns({ widths }: { widths: number[] }): JSX.Element {
+  return (
+    <colgroup>
+      {widths.map((width, at) => (
+        <col key={at} style={width > 0 ? { width } : undefined} />
+      ))}
+    </colgroup>
+  );
+}
 
 /** A wide table moves in itself. It can have the focus, so the arrow keys can move it too. */
-export const TableHere = ({ content }: PageTable): JSX.Element => (
-  <div data-table role="region" aria-label={COPY.table} tabIndex={0}>
-    <table>
-      <tbody>
-        {content.map((row, at) => (
-          <Cells key={at} row={row} isFirst={at === 0} />
-        ))}
-      </tbody>
-    </table>
-  </div>
-);
+export function TableHere(table: PageTable): JSX.Element {
+  const widths = widthsOf(table);
+  const isSet = widths.every((width) => width > 0);
+  const width = widths.reduce((sum, one) => sum + one, 0);
+  return (
+    <div data-table role="region" aria-label={COPY.table} tabIndex={0}>
+      <table style={isSet ? { width } : undefined}>
+        {width > 0 ? <Columns widths={widths} /> : null}
+        <tbody>
+          {table.content.map((row, at) => (
+            <tr key={at}>
+              {row.content.map((cell, place) => (
+                <CellHere key={place} cell={cell} scope={at === 0 ? 'col' : 'row'} />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
