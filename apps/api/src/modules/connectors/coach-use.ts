@@ -1,0 +1,27 @@
+import { type PersonalProvider } from '@open-lms/connectors';
+import { type ConsentSource } from '@open-lms/contracts';
+import { type CoachSource } from '@open-lms/db';
+import { CONSENT_NOTICES } from '../context/consent-notices.js';
+import { RECORD_RULES } from '../context/packet-rules.js';
+import { type Connectors } from './settings.js';
+
+/** The consents that cover what a provider reads. None for a calendar: meetings are never sent. */
+function consentsOf({ kinds }: PersonalProvider): ConsentSource[] {
+  const rules = RECORD_RULES.filter(({ kind }) => kinds.includes(kind));
+  return [...new Set(rules.map(({ consent }) => consent))];
+}
+
+/** Whether a coach or roleplay can be given anything from it. */
+export const isForCoaches = (provider: PersonalProvider): boolean =>
+  consentsOf(provider).length > 0;
+
+/** What a yes to one provider covers, with the other providers that the same consent is for. */
+export function coachSourcesOf({ personal }: Connectors, id: string): CoachSource[] {
+  const providers = personal?.providers ?? [];
+  const provider = providers.find((one) => one.id === id);
+  return (provider ? consentsOf(provider) : []).map((source) => ({
+    source,
+    noticeVersion: CONSENT_NOTICES[source],
+    providers: providers.filter((one) => consentsOf(one).includes(source)).map((one) => one.id),
+  }));
+}

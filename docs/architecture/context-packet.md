@@ -46,7 +46,7 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
   reads the setting, and `assemble-context-packet.ts` puts them together.
 - **Records:** a launch sends the learner's own, from the accounts they connected themselves
   (`latestOwnRecords` in `@open-lms/db`). An account counts only while its last read worked and is
-  under a day old. Nothing is read for a field that the admin or the learner does not allow.
+  under a day old, and only while the learner lets coaches use it. Nothing is read for a field that the admin or the learner does not allow.
 - **Which records:** the latest of each kind, in the order the connector read them, and several
   accounts take turns. `launch-records.ts` sends at most five of a kind, cuts a long title, and
   stops at 2,400 bytes of titles: a coach refuses a whole packet whose context is over 4 KB.
@@ -276,7 +276,8 @@ The launch route (7.4) will:
 
 ## Not in this work
 
-- The consent screen.
+- A consent screen of its own. The learner says yes in Settings, where they connect an account: see
+  [what coaches may use](../connectors.md#what-coaches-may-use).
 - An admin recording consent on a learner's behalf (the `actorId` path).
 - Editing the consent notice versions: they are a data table in code, not an admin setting.
 - `hr` consent: it waits for the decision on whether role, team and skills need consent.

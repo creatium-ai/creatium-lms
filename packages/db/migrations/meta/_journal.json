@@ -428,6 +428,13 @@
       "when": 1798170352610,
       "tag": "0060_record_position",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798171440980,
+      "tag": "0061_coaches_may_use",
+      "breakpoints": true
     }
   ]
 }

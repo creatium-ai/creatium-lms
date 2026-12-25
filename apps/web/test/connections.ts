@@ -9,6 +9,7 @@ export const connection = (over: Partial<ConnectorState> = {}): ConnectorState =
   connectedAt: null,
   lastSyncedAt: null,
   records: 0,
+  coachesMayUse: false,
   ...over,
 });
 

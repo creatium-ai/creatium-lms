@@ -3,7 +3,13 @@
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { answerCoach, launchCoach, recordResult } from './coach.ts';
-import { disconnect, finishSignIn, listConnections, startSignIn } from './connections.ts';
+import {
+  answerCoaches,
+  disconnect,
+  finishSignIn,
+  listConnections,
+  startSignIn,
+} from './connections.ts';
 import {
   confirmCompletion,
   launchCourse,
@@ -186,6 +192,12 @@ const ROUTES: readonly Route[] = [
     path: new RegExp(`^/me/connectors/${ANY}$`),
     name: 'connections',
     run: (c) => disconnect(c.session.connection, c.id),
+  },
+  {
+    method: 'PUT',
+    path: new RegExp(`^/me/connectors/${ANY}/coaches$`),
+    name: 'connections',
+    run: (c) => answerCoaches(c.session.connection, c.id, c.body),
   },
   {
     method: 'POST',

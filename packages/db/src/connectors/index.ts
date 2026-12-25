@@ -1,4 +1,5 @@
 export * from './apps.js';
+export { answerCoachUse, type CoachSource } from './coach-use.js';
 export * from './connections.js';
 export * from './ended.js';
 export * from './records.js';

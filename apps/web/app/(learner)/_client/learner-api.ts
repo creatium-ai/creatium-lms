@@ -178,10 +178,14 @@ export const sendLaunchResult = (
     keepalive: true,
   });
 
-export const startSignIn = (provider: string): Promise<ClientResult<ConnectorSignIn>> =>
+/** `coachesNotice` is the version of the line about coaches that the person saw beside Connect. */
+export const startSignIn = (
+  provider: string,
+  coachesNotice?: string,
+): Promise<ClientResult<ConnectorSignIn>> =>
   callLearnerApi({
     method: 'POST',
-    path: `/me/connectors/${encodeURIComponent(provider)}/sign-in`,
+    path: `/me/connectors/${encodeURIComponent(provider)}/sign-in${coachesNotice ? `?coachesNotice=${coachesNotice}` : ''}`,
     // The browser goes to this address, so it has to be a web page and nothing else.
     shape: ConnectorSignIn.extend({ url: z.url({ protocol: /^https?$/ }) }),
   });
@@ -198,6 +202,15 @@ export const disconnect = (provider: string): Promise<ClientResult<null>> =>
   callLearnerApi({
     method: 'DELETE',
     path: `/me/connectors/${encodeURIComponent(provider)}`,
+    shape: z.null(),
+  });
+
+/** Whether coaches and roleplays may use what is read from this account. */
+export const letCoachesUse = (provider: string, allowed: boolean): Promise<ClientResult<null>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: `/me/connectors/${encodeURIComponent(provider)}/coaches`,
+    body: { allowed },
     shape: z.null(),
   });
 

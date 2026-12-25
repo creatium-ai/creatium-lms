@@ -493,6 +493,10 @@ const requests: Record<string, With | With[]> = {
   'DELETE /admin/connector-apps/:provider': at(() => APP),
   'GET /me/connectors': at(() => '/me/connectors'),
   'DELETE /me/connectors/:provider': at(() => '/me/connectors/google_drive'),
+  'PUT /me/connectors/:provider/coaches': at(
+    () => '/me/connectors/google_drive/coaches',
+    () => ({ allowed: true }),
+  ),
 };
 
 /** One entry for each request, some routes having several. */

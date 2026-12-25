@@ -45,9 +45,14 @@ interface Account {
 async function readOnce(titles: string[], account: Account = {}): Promise<void> {
   const { organisationId = org, userId = ann, provider = 'linear' } = account;
   const reader = account.reader ?? personPrincipal(userId ?? ann);
-  await t.db
-    .insert(connectorConnections)
-    .values({ organisationId, userId, provider, sealedKey: 'sealed', sealedWith: 'k1' });
+  await t.db.insert(connectorConnections).values({
+    organisationId,
+    userId,
+    provider,
+    sealedKey: 'sealed',
+    sealedWith: 'k1',
+    coachesMayUse: true,
+  });
   const due = (await claimDueConnection(t.db)) as DueConnection;
   expect(
     await saveSync(
@@ -122,6 +127,14 @@ describe('whose records they are', () => {
       .update(users)
       .set({ status: 'deactivated', deactivatedAt: new Date() })
       .where(eq(users.id, ann));
+    expect(await latest()).toEqual([]);
+  });
+});
+
+describe('an account the person does not let coaches use', () => {
+  it.each([null, false])('gives nothing when their answer is %s', async (coachesMayUse) => {
+    await readOnce(['one']);
+    await update({ coachesMayUse });
     expect(await latest()).toEqual([]);
   });
 });

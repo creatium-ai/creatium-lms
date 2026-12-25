@@ -1,0 +1,90 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import { type Transaction } from '../audit.js';
+import { recordConsent, type ConsentAnswer } from '../consents.js';
+import { openScene } from '../people/change.js';
+import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
+import { connectorConnections, consents } from '../schema.js';
+import { type Database } from '../sign-in.js';
+
+/** One source of a learner's consent, and every provider whose records it covers. */
+export interface CoachSource extends Pick<ConsentAnswer, 'source' | 'noticeVersion'> {
+  providers: readonly string[];
+}
+
+interface Person {
+  organisationId: string;
+  userId: string;
+}
+
+async function hasConsent(tx: Transaction, { userId }: Person, source: CoachSource['source']) {
+  const [answer] = await tx
+    .select({ granted: consents.granted })
+    .from(consents)
+    .where(and(eq(consents.userId, userId), eq(consents.source, source)));
+  return answer?.granted ?? false;
+}
+
+async function isStillUsed(tx: Transaction, person: Person, providers: readonly string[]) {
+  const [used] = await tx
+    .select({ id: connectorConnections.id })
+    .from(connectorConnections)
+    .where(
+      and(
+        eq(connectorConnections.organisationId, person.organisationId),
+        eq(connectorConnections.userId, person.userId),
+        inArray(connectorConnections.provider, [...providers]),
+        eq(connectorConnections.coachesMayUse, true),
+      ),
+    )
+    .limit(1);
+  return used !== undefined;
+}
+
+/**
+ * Keeps the person's consent for each source in step with their connections: a yes to one of them
+ * is a yes to its sources, and a source without any such connection left becomes a no.
+ */
+export async function settleConsents(
+  tx: Transaction,
+  person: Person,
+  sources: readonly CoachSource[],
+  granted: boolean,
+): Promise<void> {
+  for (const { source, noticeVersion, providers } of sources) {
+    const changes = (await hasConsent(tx, person, source)) !== granted;
+    if (changes && (granted || !(await isStillUsed(tx, person, providers)))) {
+      await recordConsent(tx, { ...person, source, granted, noticeVersion });
+    }
+  }
+}
+
+/** The person's own answer for one of their connections. */
+export function answerCoachUse(
+  db: Database,
+  actor: PeopleActor,
+  policy: PeoplePolicy,
+  answer: { provider: string; allowed: boolean; sources: readonly CoachSource[] },
+): Promise<'saved' | 'not_allowed' | 'not_found'> {
+  return db.transaction(async (tx) => {
+    if (!(await openScene(tx, actor, policy))) {
+      return 'not_allowed';
+    }
+    const person = { organisationId: actor.organisationId, userId: actor.id };
+    const changed = await tx
+      .update(connectorConnections)
+      .set({ coachesMayUse: answer.allowed })
+      .where(
+        and(
+          eq(connectorConnections.organisationId, person.organisationId),
+          eq(connectorConnections.userId, person.userId),
+          eq(connectorConnections.provider, answer.provider),
+        ),
+      )
+      .returning({ id: connectorConnections.id });
+    if (changed.length === 0) {
+      return 'not_found';
+    }
+    await settleConsents(tx, person, answer.sources, answer.allowed);
+    return 'saved';
+  });
+}

@@ -39,6 +39,7 @@ export const githubProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'github',
     name: 'GitHub',
+    kinds: ['ticket'],
     package: github({}),
     // Needs a GitHub App, whose own permissions are read-only. An OAuth app could only ask to write.
     oauth: { scopes: ['offline_access'], unnamedScopes: ['offline_access'] },
