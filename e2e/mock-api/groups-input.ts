@@ -104,9 +104,10 @@ export function readGroupsQuery(
   query: URLSearchParams,
   read: ReadPosition = readCursor,
 ): Read<GroupsFilter> {
+  const total = query.get('total') === 'true';
   const [q, limit, after] = [searchOf(query), limitOf(query), afterOf(query, read)];
   if (q.ok && limit.ok && after.ok) {
-    return { ok: true, value: { q: q.value, limit: limit.value, after: after.value } };
+    return { ok: true, value: { q: q.value, limit: limit.value, after: after.value, total } };
   }
   return failed(...[q, limit, after].flatMap((read) => (read.ok ? [] : read.details)));
 }

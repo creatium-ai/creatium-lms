@@ -161,7 +161,7 @@ api.route({
 });
 ```
 
-- Use verb-first snake*case. Use `get*`for one resource and`list\_` for a collection.
+- Use verb-first `snake_case`. Use `get_` for one resource and `list_` for a collection.
   Make the caller's scope clear in the name when the result is personal.
 - The server advertises these LMS reads as read-only, non-destructive, idempotent and
   limited to LMS data. These hints do not grant access. Keep permission checks on the route.
