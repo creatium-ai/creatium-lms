@@ -49,6 +49,8 @@ export const scormPackages = pgTable(
     warnings: jsonb('warnings').$type<string[]>().notNull().default([]),
     fileCount: integer('file_count').notNull(),
     totalBytes: bigint('total_bytes', { mode: 'number' }).notNull(),
+    /** Its frame may use the microphone. Only a lesson Creatium made for the LMS: never an upload. */
+    mayRecord: boolean('may_record').notNull().default(false),
     /** Where the files are in storage, ending in `/`. */
     storagePrefix: text('storage_prefix').notNull(),
     uploadedBy: uuid('uploaded_by').references(() => users.id, { onDelete: 'set null' }),

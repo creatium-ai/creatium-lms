@@ -617,6 +617,13 @@
       "when": 1798365841368,
       "tag": "0087_creatium_courses",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798354979343,
+      "tag": "0088_packages_may_record",
+      "breakpoints": true
     }
   ]
 }

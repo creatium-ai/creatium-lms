@@ -1,0 +1,1 @@
+ALTER TABLE "scorm_packages" ADD COLUMN "may_record" boolean DEFAULT false NOT NULL;

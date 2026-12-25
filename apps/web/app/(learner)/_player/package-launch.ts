@@ -11,6 +11,8 @@ export interface PackageOpening {
   readEveryMs: number;
   /** It must not, or cannot, run in a frame of this page. */
   ownWindow: boolean;
+  /** Its frame may use the microphone. */
+  mayRecord: boolean;
   /** Milliseconds from the launch in which it can be left and still save. */
   lastsMs: number;
 }
@@ -37,20 +39,20 @@ export function openingOf({ attempt, scorm, cmi5, lti }: LaunchResponse): Packag
   const lasts = (expiresAt: string): number =>
     Date.parse(expiresAt) - Date.parse(attempt.lastActivityAt) - TIME_TO_SAVE_MS;
   if (scorm !== null) {
-    const { playerUrl: url, expiresAt } = scorm;
+    const { playerUrl: url, mayRecord, expiresAt } = scorm;
     const how = { reports: true, readEveryMs: NOW_AND_THEN_MS, ownWindow: false };
-    return { url, form: null, ...how, lastsMs: lasts(expiresAt) };
+    return { url, form: null, ...how, mayRecord, lastsMs: lasts(expiresAt) };
   }
   if (cmi5 !== null) {
     const { launchUrl: url, launchMethod, expiresAt } = cmi5;
     const ownWindow = launchMethod === 'OwnWindow' || isElsewhere(url);
-    const how = { reports: false, readEveryMs: SOON_MS, ownWindow };
+    const how = { reports: false, readEveryMs: SOON_MS, ownWindow, mayRecord: false };
     return { url, form: null, ...how, lastsMs: lasts(expiresAt) };
   }
   if (lti !== undefined) {
     // Never in a frame: many browsers keep a framed tool from its cookies, and then it cannot start.
     const form = { launch: lti.launchId, key: lti.startKey };
-    const how = { reports: false, readEveryMs: NOW_AND_THEN_MS, ownWindow: true };
+    const how = { reports: false, readEveryMs: NOW_AND_THEN_MS, ownWindow: true, mayRecord: false };
     return { url: lti.startUrl, form, ...how, lastsMs: TOOL_LASTS_MS };
   }
   return null;

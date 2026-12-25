@@ -17,6 +17,7 @@ export interface PlayerSession {
   page: number;
   finished: boolean;
   launchHref: string;
+  mayRecord: boolean;
   /** The most data one attempt may keep, as JSON. */
   maxStateBytes: number;
 }

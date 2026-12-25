@@ -37,7 +37,8 @@ function show(session: PlayerSession): HTMLIFrameElement {
   const frame = document.createElement('iframe');
   frame.title = 'Course content';
   // `unload`: a course's last save, which Chromium only lets it make when every page around it agrees.
-  frame.allow = 'fullscreen; autoplay; unload *';
+  const plays = 'fullscreen; autoplay; unload *';
+  frame.allow = session.mayRecord ? `microphone; ${plays}` : plays;
   frame.src = new URL(`f/${session.launchHref}`, here).href;
   Object.assign(document.body.style, { margin: '0' });
   Object.assign(frame.style, { position: 'fixed', inset: '0', width: '100%', height: '100%' });
