@@ -4,6 +4,7 @@ import { menuFor, ROLE_LABELS } from '../_menu/access';
 import {
   ADMIN_MENU,
   ADMIN_SECTIONS,
+  sectionPathOf,
   type AdminMenuEntry,
   type AdminMenuGroup,
 } from '../_menu/menu';
@@ -17,6 +18,8 @@ import {
 export interface ShellOptions {
   signOutPath: string | null;
   initialLayout: ShellLayout;
+  /** Only when the API allows email settings on this install. */
+  mailAvailable?: boolean;
   menu?: readonly AdminMenuGroup[];
 }
 
@@ -48,28 +51,37 @@ export function initialLayoutFrom(
   return looksLikePhone(hints) ? 'phone' : 'rail';
 }
 
-const toEntry = ({ key, label, path, icon, summary }: AdminMenuEntry): ShellEntry => ({
+const toEntry = ({
   key,
   label,
   path,
   icon,
   summary,
+  tab,
+  rowLabel,
+}: AdminMenuEntry): ShellEntry => ({
+  key,
+  label,
+  path,
+  icon,
+  summary,
+  ...(tab ? { tab } : {}),
+  ...(rowLabel ? { rowLabel } : {}),
 });
 
-// A section's pages become one rail item, where the first of them stood, holding them as tabs.
+// A section's pages become one rail item, where the first of them stood, holding them all.
 function toEntries(entries: readonly AdminMenuEntry[]): ShellEntry[] {
   const drawn: ShellEntry[] = [];
-  for (const entry of entries) {
+  for (const entry of entries.filter(({ fromPicture }) => !fromPicture)) {
     if (!entry.section) {
       drawn.push(toEntry(entry));
       continue;
     }
     const { key, label, icon, summary } = ADMIN_SECTIONS[entry.section];
-    const section = drawn.find((candidate) => candidate.key === key);
-    if (section) {
-      section.tabs = [...(section.tabs ?? []), toEntry(entry)];
-    } else {
-      drawn.push({ key, label, path: entry.path, icon, summary, tabs: [toEntry(entry)] });
+    if (drawn.every((candidate) => candidate.key !== key)) {
+      const pages = entries.filter(({ section }) => section === entry.section).map(toEntry);
+      const path = sectionPathOf(entry.section, pages) ?? entry.path;
+      drawn.push({ key, label, path, icon, summary, pages });
     }
   }
   return drawn;
@@ -87,8 +99,8 @@ export function shellData(me: Me, options: ShellOptions): ShellData {
   // Two of the roles share a name.
   const roles = [...new Set(me.roles.map((role) => ROLE_LABELS[role]))];
   return {
-    person: { name: nameOf(me), email: me.email, roles },
-    groups: toGroups(menuFor(me, menu)),
+    person: { name: nameOf(me), email: me.email, roles, manyLms: me.manyLms },
+    groups: toGroups(menuFor(me, menu, options.mailAvailable)),
     signOutPath,
     initialLayout,
   };

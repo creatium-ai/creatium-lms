@@ -54,6 +54,9 @@ running on those ports are reused outside CI, so a web server you started yourse
 given the same `API_BASE_URL`. Set `E2E_WEB_PORT` to serve the web app on another port, and
 `MOCK_API_PORT` to serve the mock API on another port.
 
+A second web server, on the port after the first, runs the same build with `LMS_FRONT_PAGE=true` for
+`specs/journeys/front-page`.
+
 Useful flags: `--project=phone`, `--headed`, `--ui`. After a failure, open the report with
 `pnpm --filter @open-lms/e2e exec playwright show-report`. Traces, screenshots and video are
 kept for failed tests in `test-results/`.
@@ -80,7 +83,7 @@ in order, file by file, and need an empty install, so they are not part of `test
 can take only the SCORM and cmi5 packages in every browser: those tests make what they need.
 
 The workflow adds `real-install/company-sign-up.yml` to Compose to build the Keycloak add-on
-and catch mail in Mailpit. The last test creates a company at `/start`, reads the emailed code,
+and catch mail in Mailpit. The last test creates a company at `/sign-up`, reads the emailed code,
 sets up the authenticator, which this workflow requires, and checks the new company's admin area. It disables screenshots
 and traces to keep the sign-up code, pass and authenticator setup out of the artifacts.
 

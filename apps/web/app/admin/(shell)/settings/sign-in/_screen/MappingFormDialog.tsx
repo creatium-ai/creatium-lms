@@ -33,19 +33,19 @@ interface FieldsProps {
   withGroup: boolean;
 }
 
+const choicesOf = ({ roles, current }: Pick<FieldsProps, 'roles' | 'current'>) =>
+  roles
+    .filter((role) => isGiven(role) || role === current)
+    .map((role) => ({ value: role, label: ROLE_LABELS[role], description: describeRole(role) }));
+
 function Fields({ form, roles, current, withGroup }: FieldsProps): JSX.Element {
-  const choices = roles.filter((role) => isGiven(role) || role === current);
-  const options = choices.map((role) => ({
-    value: role,
-    label: ROLE_LABELS[role],
-    description: describeRole(role),
-  }));
   return (
     <>
       {withGroup ? (
         <TextField
           id={form.ids.groupPath}
           label={C.FIELDS.groupPath.label}
+          placeholder={C.FIELDS.groupPath.placeholder}
           hint={C.FIELDS.groupPath.hint}
           value={form.groupPath}
           maxLength={PATH_LENGTH}
@@ -60,7 +60,7 @@ function Fields({ form, roles, current, withGroup }: FieldsProps): JSX.Element {
         id={form.ids.role}
         label={C.FIELDS.role.label}
         placeholder={C.FIELDS.role.placeholder}
-        options={options}
+        options={choicesOf({ roles, current })}
         value={form.role}
         error={form.errors.role}
         onChange={(value) => form.setRole(value as Role)}

@@ -7,6 +7,7 @@ const PAGES = [
   '/admin/people/groups',
   '/admin/analytics',
   '/admin/settings/brand',
+  '/admin/settings',
   '/admin/settings/connectors',
   '/admin/settings/mcp',
   '/admin/settings/audit-log',

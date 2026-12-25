@@ -7,7 +7,9 @@ export const COPY = {
   /** For both: it is not known here whether there is one. */
   elsewhere: 'Managed where you sign in',
   create: 'Create password',
+  createShort: 'Create',
   change: 'Change password',
+  changeShort: 'Change',
   save: 'Save password',
   saving: 'Saving',
   saved: 'Your password is saved.',

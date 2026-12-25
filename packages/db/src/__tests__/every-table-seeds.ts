@@ -65,6 +65,12 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const org = await seedOrganisation(db);
   await db.insert(schema.organisationSetups).values({ organisationId: org });
   const lead = await seedPerson(db, org, { externalId: `real-${org}`, status: 'active' });
+  await db.insert(schema.companyMoves).values({
+    organisationId: org,
+    startedBy: lead,
+    codeHash: tokenFor(`moving ${org}`).tokenHash,
+    codeExpiresAt: new Date(),
+  });
   const unit = await seedUnit(db, org);
   await db
     .insert(schema.orgUnitMembers)
@@ -100,6 +106,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const told = await seedEnrolment(db, org);
   await seedCmi5Package(db, org, told.courseId);
   await launchCmi5(db, told);
+  await db
+    .insert(schema.packageLeftovers)
+    .values({ organisationId: org, storagePrefix: `scorm/${org}/deleted/` });
   const [divided] = await db
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course of modules' })
@@ -213,6 +222,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.brandLooks)
     .values({ organisationId: org, mainColor: '#7A1F2B', accentColor: '#C2410C' });
+  const service = { alias: `sso-${org}`, organisationId: org };
+  await db.insert(schema.signInServices).values(service);
+  await db.insert(schema.vouchedAccounts).values({ ...service, subject: `account-${org}` });
   await db.insert(schema.companySignUps).values({
     id: randomUUID(),
     organisationId: org,

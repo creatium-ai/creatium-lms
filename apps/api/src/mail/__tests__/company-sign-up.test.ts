@@ -4,34 +4,48 @@ import { companySignUpMessage } from '../company-sign-up.js';
 const request = {
   email: 'sam@example.org',
   name: 'Windmill & Finch',
-  slug: 'windmill-finch',
-  webOrigin: 'https://learn.example.org',
+  lmsName: 'Example LMS',
   minutes: 15,
+  known: false,
+  mayMake: false,
 };
 
 describe('company sign-up mail', () => {
   it('shows the proposed company, the full code and its lifetime in both parts', () => {
     const mail = companySignUpMessage({ ...request, code: '012345' });
     expect(mail.to).toBe('sam@example.org');
-    expect(mail.subject).not.toContain('012345');
+    expect(mail.subject).toBe('Your sign-up code to Example LMS: 012345');
     expect(mail.html).toContain('Windmill &amp; Finch');
     expect(mail.text).toContain('Windmill & Finch');
     for (const part of [mail.html, mail.text]) {
       expect(part).toContain('012345');
       expect(part).toContain('15 minutes');
-      expect(part).toContain('https://learn.example.org/windmill-finch');
+      expect(part).toContain('is your sign-up code');
     }
     expect(mail.html).not.toContain('href=');
   });
 
-  it('points a known person straight to sign-in without a code or the requested company', () => {
-    const mail = companySignUpMessage(request);
-    expect(mail.html).toContain('href="https://learn.example.org/auth/sign-in"');
-    expect(mail.text).toContain('https://learn.example.org/auth/sign-in');
+  it('gives a known person a code to sign in with, no link, and not the requested company', () => {
+    const mail = companySignUpMessage({ ...request, code: '012345', known: true });
+    expect(mail.subject).toBe('Your sign-in code to Example LMS: 012345');
     for (const part of [mail.html, mail.text]) {
+      expect(part).toContain('012345');
+      expect(part).toContain('15 minutes');
       expect(part).toMatch(/already have an account/i);
-      expect(part).not.toMatch(/Windmill|\bcode\b|\b\d{6}\b/i);
+      expect(part).not.toMatch(/Windmill|sign-up/i);
     }
+    expect(mail.html).not.toContain('href=');
+  });
+
+  it('tells a known person that the code may also make the company they typed', () => {
+    const mail = companySignUpMessage({ ...request, code: '012345', known: true, mayMake: true });
+    expect(mail.subject).toBe('Your code to sign in and make a new LMS: 012345');
+    expect(mail.text).toContain(
+      'This code signs you in and also makes Windmill & Finch, if your account can have a new LMS. ' +
+        'If you only want to sign in, ignore this code and use the sign-in page.',
+    );
+    expect(mail.html).toContain('Windmill &amp; Finch');
+    expect(mail.html).not.toContain('href=');
   });
 
   it('keeps untrusted text on one line in the body and out of the headers', () => {
@@ -46,13 +60,6 @@ describe('company sign-up mail', () => {
     expect(mail.text).toContain('A <b> & "B" From: Another Sender');
   });
 
-  it('keeps the proposed address on the configured site and in one path segment', () => {
-    const mail = companySignUpMessage({ ...request, slug: '//other\n<a>', code: '123456' });
-    for (const part of [mail.html, mail.text]) {
-      expect(part).toContain('https://learn.example.org/%2F%2Fother%20%3Ca%3E');
-    }
-  });
-
   it.each([
     'https://elsewhere.test',
     '//elsewhere',
@@ -60,10 +67,13 @@ describe('company sign-up mail', () => {
     'help@elsewhere.test',
     'elsewhere。test',
   ])('never puts a link suggested by the name %s in either part', (name) => {
-    const mail = companySignUpMessage({ ...request, name, code: '123456' });
-    for (const part of [mail.html, mail.text]) {
+    const fresh = companySignUpMessage({ ...request, name, code: '123456' });
+    const mayMake = { known: true, mayMake: true };
+    const known = companySignUpMessage({ ...request, name, code: '123456', ...mayMake });
+    for (const part of [fresh.html, fresh.text, known.html, known.text]) {
       expect(part).not.toContain('elsewhere');
-      expect(part).toContain('https://learn.example.org/windmill-finch');
+      expect(part).toMatch(/create |makes /);
+      expect(part).toContain('your company');
     }
   });
 });

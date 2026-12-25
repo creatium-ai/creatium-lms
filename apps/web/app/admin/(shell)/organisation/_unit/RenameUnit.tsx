@@ -16,7 +16,6 @@ export function RenameDialog({
   onClose: () => void;
 }): JSX.Element {
   const tree = useOrgTree();
-  const { name, check, field } = useName(unit.name);
   const change = useUnitChange((renamed) => {
     if (renamed) {
       tree.dispatch({ type: 'saved', unit: renamed });
@@ -24,6 +23,7 @@ export function RenameDialog({
       onClose();
     }
   }, onClose);
+  const { name, check, field } = useName(unit.name, change);
   const submit = (): void => {
     if (name.trim() === unit.name) {
       onClose();

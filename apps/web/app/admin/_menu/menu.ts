@@ -2,9 +2,24 @@ import type { Permission } from '@open-lms/contracts';
 import type { MakerIconName } from '@open-lms/maker-ui';
 import { MODULE_ENTRIES } from './extensions';
 import { SETTINGS_ENTRIES } from './settings-entries';
+import { SETTINGS_PATH, type SettingsTabKey } from './settings-tabs';
 
 /** A design-system glyph, or one of the few the admin area draws itself (see `_ui/AdminIcon`). */
-export type AdminOwnIconName = 'orgTree' | 'cog' | 'bars' | 'bookOpen' | 'books' | 'shieldCheck';
+export type AdminOwnIconName =
+  | 'orgTree'
+  | 'cog'
+  | 'bars'
+  | 'bookOpen'
+  | 'books'
+  | 'shieldCheck'
+  | 'building'
+  | 'lock'
+  | 'signOut'
+  | 'sparkle'
+  | 'talk'
+  | 'plug'
+  | 'chip'
+  | 'openOut';
 export type AdminIconName = MakerIconName | AdminOwnIconName;
 
 export interface AdminMenuEntry {
@@ -18,8 +33,14 @@ export interface AdminMenuEntry {
   permission: Permission | null;
   /** `unit`: a person who holds `permission` over some unit, not only across the organisation, may open it. */
   over?: 'unit';
-  /** Set on a page drawn as a tab under one rail item, such as the settings pages. */
+  /** Set on a page that sits under one rail item, such as the settings pages. */
   section?: AdminSectionKey;
+  /** The Settings tab that lists the page. */
+  tab?: SettingsTabKey;
+  /** The page's name in that list, where the tab around it already says the rest. */
+  rowLabel?: string;
+  /** Opened from the person's own picture, so the menu does not list it. */
+  fromPicture?: true;
   /** One line on what the section is for. */
   summary: string;
 }
@@ -34,7 +55,7 @@ export const ADMIN_HOME = '/admin';
 
 export type AdminSectionKey = 'settings';
 
-/** A rail item that holds several pages as tabs. It is shown when the person may open one of them. */
+/** A rail item that holds several pages. It is shown when the person may open one of them. */
 export interface AdminSection {
   key: AdminSectionKey;
   label: string;
@@ -48,11 +69,23 @@ export const ADMIN_SECTIONS: Readonly<Record<AdminSectionKey, AdminSection>> = {
   settings: {
     key: 'settings',
     label: 'Settings',
-    path: '/admin/settings',
+    path: SETTINGS_PATH,
     icon: 'cog',
-    summary: 'Your account, your company, sign-in, AI and the audit log.',
+    summary: 'Your company, sign-in, AI and connections.',
   },
 };
+
+/**
+ * Where a section with these pages starts: its own address, which lists them, or the page itself
+ * when it is the only one. Null without a page.
+ */
+export function sectionPathOf(
+  section: AdminSectionKey,
+  pages: readonly { path: string }[],
+): string | null {
+  const [first, second] = pages;
+  return first && second ? ADMIN_SECTIONS[section].path : (first?.path ?? null);
+}
 
 const CORE_ENTRIES: readonly AdminMenuEntry[] = [
   {

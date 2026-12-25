@@ -4,8 +4,35 @@ export {
   startMoveIn,
   type MoveInEnd,
   type MoveInFinished,
+  type MoveInStarted,
 } from './arrive.js';
+export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';
+export { cancelMoveByKey, connectMove, pauseForMove } from './new-server.js';
+export { type MoveKey } from './key.js';
+export { companiesWithOverdueMove, endOverdueMove } from './overdue.js';
+export {
+  cancelPausedMove,
+  findPersonOfPausedCompany,
+  readPausedMove,
+  type PausedMove,
+} from './paused.js';
 export { countMovedRows, type MovedCounts } from './count.js';
-export { readMovedPage, type MovedPage, type MovedRow } from './read.js';
+export {
+  findMovedFile,
+  readMovedFiles,
+  sizeOfMovedFiles,
+  type MovedFile,
+  type MovedFileName,
+  type MovedFiles,
+} from './files.js';
+export { NoSuchPlace, readMovedPage, type MovedPage, type MovedRow } from './read.js';
+export {
+  sendMovedFile,
+  sendMovedFiles,
+  sendMovedPage,
+  sizeOfMove,
+  type MovedSize,
+  type NotSent,
+} from './send.js';
 export { movedTableNames } from './tables.js';
 export { tablesToTie, tieMovedPage, writeMovedPage } from './write.js';

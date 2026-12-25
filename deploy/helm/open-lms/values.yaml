@@ -58,7 +58,9 @@ config:
   OIDC_AUDIENCE: lms-web # Client or audience expected in access tokens.
   # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
+  # MOVE_PAUSE_HOURS: '12' # Most hours an LMS stays paused while it moves to another server.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
+  # COMPANY_SHARED_ACCOUNTS: 'true' # One account, several LMSs. Turn on last. See docs/deploy.md.
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
   # COMPANY_SIGN_UP_MAILS_TOTAL: '100' # Most sign-up emails every 15 minutes, for each API process.
   CONNECTORS_ENABLED: 'false' # Quoted. When true, put CONNECTOR_SECRETS_KEY in the API Secret.
@@ -68,7 +70,7 @@ config:
   # Left out, the API gets the web app's address: webUrl above, or the first ingress.web host.
   # SCORM_MAX_DATA_MB: '10' # Most data one attempt at a SCORM course may keep, 1 to 100.
   # SCIM_BASE_URL: https://lms.example.com/scim/v2 # Where a directory syncs accounts. See docs/scim.md.
-  # SMTP_HOST: smtp.example.org # With SMTP_PORT, MAIL_FROM and LMS_WEB_URL, turns invite emails on.
+  # SMTP_HOST: smtp.example.org # With SMTP_PORT and MAIL_FROM, turns invite emails on.
   # SMTP_PORT: '587' # Quoted. 465 uses TLS from the first byte, other ports upgrade with STARTTLS.
   # SMTP_USER: lms-mailer # Optional login. Its password goes in the API Secret, never here.
   # SMTP_SECURE: 'false' # Optional. 'true' or 'false' overrides what the port says.
@@ -88,9 +90,13 @@ config:
 # What learners see. These reach the web pods as LMS_NAME, LMS_LOGO*, LMS_SIGN_IN_*,
 # LEARNER_THEME and LMS_COACH_*. The API gets LMS_NAME too, to name the MCP connector.
 learner:
-  name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows Your LMS.
+  name: '' # Your organisation's name, in the menu, footer and browser tab. Empty shows the company's.
   logo: '' # The https address of a logo picture, shown in place of the name.
   logoOnLight: '' # The same logo for light pages: the admin's sign-in and setup.
+  frontPage: # A page about this LMS at the bare address, for visitors. See docs/learner-themes.md.
+    enabled: false # Off: the bare address leads to sign-in.
+    mark: '' # The https address of a small logo, for the browser tab. Empty shows a book.
+    link: '' # The https address of your own website, for the footer.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
   coach: # The coach on the home, the same for every learner.

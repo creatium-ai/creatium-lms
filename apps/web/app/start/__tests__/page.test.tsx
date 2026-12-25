@@ -5,15 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../test/render';
 import { watchSignIn } from '../../invite/_ui/__tests__/create-password-kit';
 import { checkCode, sendCode } from '../actions';
-import Missing from '../not-found';
-import StartPage, { generateMetadata } from '../page';
+import Missing from '../../sign-up/not-found';
+import StartPage, { generateMetadata } from '../../sign-up/page';
+import OldPage from '../page';
 import { slugFromName } from '../slug';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
+const kept = vi.hoisted(() => ({ set: vi.fn() }));
 vi.mock('next/headers', () => ({
+  cookies: async () => kept,
   headers: async () => new Headers({ 'x-forwarded-for': '192.0.2.1, 203.0.113.8' }),
 }));
 
@@ -59,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   send.mockReset();
+  kept.set.mockReset();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -104,6 +108,10 @@ describe('a company starting on its own', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('keeps links to the old address working', () => {
+    expect(() => OldPage()).toThrow('NEXT_REDIRECT /sign-up');
+  });
+
   it('also shows the centred missing page when the API did not register sign-up', async () => {
     send.mockResolvedValueOnce(fail(404, 'not_found'));
     await expect(StartPage()).rejects.toThrow('NEXT_NOT_FOUND');
@@ -122,20 +130,21 @@ describe('a company starting on its own', () => {
     const request = { name: 'Grove', slug: 'grove', email: EMAIL };
     expect((await sendCode({ ...request, password: TYPED })).ok).toBe(false);
     expect((await sendCode({ ...request, code: '123456' })).ok).toBe(false);
-    expect((await checkCode({ id: ID, code: '123456', password: TYPED })).ok).toBe(false);
+    expect((await checkCode({ id: ID, code: '123456', password: TYPED }, request)).ok).toBe(false);
     expect(send).not.toHaveBeenCalled();
   });
 
   it('asks for two things, and reads each new screen from its heading', async () => {
     await details();
     expect(screen.getAllByRole('textbox')).toHaveLength(2);
-    expect(title().textContent).toBe('Start free');
+    expect(title().textContent).toBe('Sign up');
     expect(title()).not.toBe(document.activeElement);
     await click('Continue');
     await waitFor(() => expect(title().textContent).toBe('Check your email'));
     expect(title()).toBe(document.activeElement);
-    // The same words for an email that has an account, whose mail has a link and no code.
-    expect(screen.getByText(/^We sent a code or sign-in link to/).textContent).toContain(EMAIL);
+    // The same words for an email that has an account.
+    expect(screen.getByText(/^We sent a code to/).textContent).toContain(EMAIL);
+    expect(screen.queryByText(/sign-in link/)).toBeNull();
     expect(field('Code').autocomplete).toBe('one-time-code');
     expect(bodies()).toEqual([{ name: 'River Mill', email: EMAIL, slug: 'river-mill-2' }]);
   });
@@ -190,6 +199,30 @@ describe('a company starting on its own', () => {
     }
   });
 
+  it.each([
+    ['with a pass', { signInPass: 'example.sign.in.pass' }],
+    ['without one', {}],
+  ])('signs in someone who has an account, %s, and asks for no password', async (_name, pass) => {
+    const signIn = watchSignIn();
+    try {
+      await toCode();
+      send.mockResolvedValueOnce(Response.json({ existing: true, ...pass }));
+      type('Code', '012345');
+      await waitFor(() => expect(signIn.asked).toHaveLength(1));
+      // The company they typed waits in a cookie that only the server reads.
+      const wanted = { name: 'River Mill', slug: 'river-mill-2', email: EMAIL };
+      const [, value, options] = kept.set.mock.lastCall as [string, string, object];
+      expect(JSON.parse(Buffer.from(value, 'base64url').toString())).toEqual(wanted);
+      expect(options).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/sign-up' });
+      expect(signIn.asked[0]?.fields).toEqual({ returnTo: '/sign-up/open', email: EMAIL, ...pass });
+      expect(screen.getByText(/^You already have an account/)).toBeTruthy();
+      expect(screen.queryByLabelText('New password')).toBeNull();
+      expect(paths()).toEqual(['', '/check']);
+    } finally {
+      signIn.stop();
+    }
+  });
+
   it('cannot be skipped where nobody could sign in with a code', async () => {
     passwordRequired = true;
     await toPassword();
@@ -214,8 +247,8 @@ describe('a company starting on its own', () => {
     expect(field('Code')).toBe(document.activeElement);
     expect(field('Code').getAttribute('aria-invalid')).toBe('true');
     send.mockResolvedValueOnce(Response.json({ id: SECOND }));
-    await click('Send a new email');
-    await waitFor(() => expect(screen.getByText('A new email is on its way.')).toBeTruthy());
+    await click('Send a new code');
+    await waitFor(() => expect(screen.getByText('A new code is on its way.')).toBeTruthy());
     expect(field('Code').value).toBe('');
     type('Code', '000731');
     await screen.findByLabelText('New password');
@@ -298,7 +331,7 @@ describe('a company starting on its own', () => {
       await click('Continue');
       await screen.findByRole('button', { name: `Use another email, ${EMAIL}` });
       await click(`Use another email, ${EMAIL}`);
-      expect(title().textContent).toBe('Start free');
+      expect(title().textContent).toBe('Sign up');
       expect(back).toHaveBeenCalledTimes(times);
     }
     back.mockRestore();
@@ -307,17 +340,17 @@ describe('a company starting on its own', () => {
   it('goes back once the new email is sent when Back is pressed meanwhile', async () => {
     await details();
     await click('Continue');
-    await screen.findByRole('button', { name: 'Send a new email' });
+    await screen.findByRole('button', { name: 'Send a new code' });
     let answer: (response: Response) => void = () => undefined;
     send.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    fireEvent.click(screen.getByRole('button', { name: 'Send a new email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send a new code' }));
     const steps = vi.spyOn(history, 'pushState');
     window.dispatchEvent(new PopStateEvent('popstate'));
     // The step Back took away is there again, so another Back stays on the page too.
     expect(steps).toHaveBeenCalledOnce();
     expect(title().textContent).toBe('Check your email');
     answer(Response.json({ id: SECOND }));
-    await waitFor(() => expect(title().textContent).toBe('Start free'));
+    await waitFor(() => expect(title().textContent).toBe('Sign up'));
     expect(field('Work email').value).toBe(EMAIL);
     steps.mockRestore();
   });

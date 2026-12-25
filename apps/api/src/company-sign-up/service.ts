@@ -13,18 +13,24 @@ import {
   saveCompanySignUp,
   type Database,
 } from '@open-lms/db';
-import { ApiError } from '../errors.js';
+import { type ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
 import { type IssueSignInPass, type SignInAccounts } from '../invites/accounts.js';
 import { type InviteSetup } from '../invites/setup.js';
 import { companySignUpMessage } from '../mail/company-sign-up.js';
+import { connectorName } from '../mcp/settings.js';
 import { type Mailer } from '../mail/mailer.js';
 import { invalidCode, provisionAdmin, type AdminAccounts } from './accounts.js';
+import { existingSignIn } from './existing.js';
+import { firstLms } from './first-lms.js';
+import { type SampleCourses } from '../sample-courses/settings.js';
+import { giveToNewCompany } from '../sample-courses/give.js';
 import { codeHash, matchesCode, newCode, newProof } from './code.js';
 import { nameFrom } from './name.js';
 import { MINUTE_MS, signUpLimits, type SignUpLimits } from './limits.js';
 import { passwordRule, type PasswordRule } from './password-rule.js';
+import { companiesFull, taken } from './refusals.js';
 
 export interface SignUp {
   webOrigin: string;
@@ -32,13 +38,19 @@ export interface SignUp {
   mailer: Mailer;
   limits: SignUpLimits;
   password: PasswordRule;
+  membersMayMake?: boolean;
+  sampleCourses?: SampleCourses;
 }
 
 function adminAccounts(accounts: SignInAccounts): accounts is AdminAccounts {
   return !!accounts.firstPassword && !!accounts.canSignIn;
 }
 
-export function signUpSetup(setup: InviteSetup, log: Log): SignUp | undefined {
+export function signUpSetup(
+  setup: InviteSetup,
+  log: Log,
+  sampleCourses?: SampleCourses,
+): SignUp | undefined {
   if (process.env.COMPANY_SIGN_UP !== 'true') {
     return undefined;
   }
@@ -53,34 +65,32 @@ export function signUpSetup(setup: InviteSetup, log: Log): SignUp | undefined {
   }
   try {
     const limits = signUpLimits(process.env);
-    return { webOrigin, accounts, mailer, limits, password: passwordRule(accounts, webOrigin) };
+    const password = passwordRule(accounts, webOrigin);
+    return { webOrigin, accounts, mailer, limits, password, sampleCourses };
   } catch (error) {
     log({ level: 'warn', msg: `COMPANY_SIGN_UP is off. ${(error as Error).message}` });
     return undefined;
   }
 }
 
-const taken = (slug: string) =>
-  new ApiError('conflict', 'That company address is taken.', [
-    { path: 'body.slug', message: slug },
-  ]);
-
 // Account lookups and SMTP can take very different lengths of time. Neither is on the path
-// to the public response. A known person receives only the sign-in link.
+// to the public response. Everyone gets a code. Only the mail itself says what it will do.
 async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, code: string) {
-  const { accounts, mailer, webOrigin, limits } = setup;
-  const known = (await companyEmailKnown(db, body.email)) || (await accounts.canSignIn(body.email));
+  const { accounts, mailer, limits } = setup;
+  const hasLms = await companyEmailKnown(db, body.email);
+  const known = hasLms || (await accounts.canSignIn(body.email));
   const message = companySignUpMessage({
     ...body,
-    code: known ? undefined : code,
+    code,
+    known,
+    mayMake: hasLms ? setup.membersMayMake === true : accounts.passFor !== undefined,
     minutes: limits.minutes,
-    webOrigin,
+    lmsName: connectorName(process.env),
   });
   if (await closedCompanyEmail(db, body.email)) {
     return;
   }
-  const answer = await mailer.send(message);
-  if (answer.outcome !== 'sent') {
+  if ((await mailer.send(message)).outcome !== 'sent') {
     throw new Error('Mail not sent');
   }
 }
@@ -113,20 +123,38 @@ export async function sendCode(db: Database, setup: SignUp, { body, clientAddres
   return { id };
 }
 
-/** A right code is swapped for the proof at once, so it works only once and cannot be tried again. */
-export async function check(db: Database, setup: SignUp, { id, code }: CheckCompanySignUpBody) {
+/**
+ * A right code is swapped for the proof at once, so it works only once and cannot be tried again.
+ * Someone with an account is signed in instead. If that account is in no LMS yet, the company they
+ * typed is made first. Only a right code tells them apart.
+ */
+export async function check(
+  db: Database,
+  setup: SignUp,
+  { body: { id, code }, log }: { body: CheckCompanySignUpBody; log: Log },
+) {
   const { maxTries, minutes } = setup.limits;
   const proof = newProof();
   const digest = await codeHash(id, code);
-  const swapped = await checkCompanySignUp(
+  const person = await checkCompanySignUp(
     db,
     { id, maxTries, lifetimeMs: minutes * MINUTE_MS, codeHash: await codeHash(id, proof) },
     (hash) => matchesCode(hash, digest),
   );
-  if (!swapped) {
+  if (!person) {
     throw invalidCode();
   }
-  return { proof };
+  const existing = await existingSignIn(setup, person, log);
+  if (!existing) {
+    return { proof };
+  }
+  const { signInId, answer } = existing;
+  const made =
+    signInId && !person.known ? await firstLms(db, setup, { signInId, person, log }) : 'has_one';
+  if (made === 'taken' || made === 'full') {
+    throw made === 'full' ? companiesFull() : taken(await nextCompanySlug(db, person.slug));
+  }
+  return made === 'kept' ? { existing: true as const } : answer;
 }
 
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
@@ -142,7 +170,24 @@ function confirmed(issuePass: IssueSignInPass | undefined) {
   }
 }
 
-export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanySignUpBody) {
+type Refused = Exclude<Awaited<ReturnType<typeof confirmCompanySignUp>>, 'created'>;
+
+async function refusalOf(db: Database, result: Refused): Promise<ApiError> {
+  if (result === 'invalid') {
+    return invalidCode();
+  }
+  if (result === 'full') {
+    return companiesFull();
+  }
+  return taken(await nextCompanySlug(db, result.taken));
+}
+
+export async function confirm(
+  db: Database,
+  setup: SignUp,
+  body: ConfirmCompanySignUpBody,
+  log: Log,
+) {
   const { id, password } = body;
   if (password === undefined) {
     await setup.password.mayBeSkipped();
@@ -150,6 +195,7 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
   const { maxCompanies, maxTries } = setup.limits;
   const digest = await codeHash(id, secretOf(body));
   let issuePass: IssueSignInPass | undefined;
+  let company = '';
   const result = await confirmCompanySignUp(
     db,
     {
@@ -162,21 +208,15 @@ export async function confirm(db: Database, setup: SignUp, body: ConfirmCompanyS
     {
       verify: (hash) => matchesCode(hash, digest),
       provision: async (person) => {
+        company = person.organisationId;
         issuePass = await provisionAdmin(setup.accounts, person, password);
       },
     },
   );
-  if (result === 'invalid') {
-    throw invalidCode();
-  }
-  if (result === 'full') {
-    throw new ApiError('conflict', 'This site cannot accept more companies.', [
-      { path: 'companies', message: 'full' },
-    ]);
-  }
   if (result !== 'created') {
-    throw taken(await nextCompanySlug(db, result.taken));
+    throw await refusalOf(db, result);
   }
+  await giveToNewCompany(db, company, setup.sampleCourses, log);
   // Start the short lifetime only after the company and admin have committed.
   return confirmed(issuePass);
 }

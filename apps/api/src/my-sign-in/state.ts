@@ -1,35 +1,37 @@
-import { needsCode, type MySignIn } from '@open-lms/contracts';
-import { type Principal } from '../auth/principal.js';
-import { adminMfaRequired } from '../auth/settings.js';
+import { type MySignIn } from '@open-lms/contracts';
 import { isFresh, type SignInMoment } from '../auth/signed-in-at.js';
 import { type OwnAccount } from '../invites/accounts.js';
 
-/** The install asks every admin for a code, and this person is one. They cannot turn it off. */
-const isRequiredOf = (principal: Principal): boolean =>
-  adminMfaRequired(process.env) &&
-  (principal.adminNeedsCode !== undefined || principal.roles.some(needsCode));
+/** What the roles of an account say about its one-time code, in all of its LMSs together. */
+export interface CodeNeed {
+  /** The install asks every admin for a code, and this account is one somewhere. */
+  required: boolean;
+  /** The person may turn it on for their admin role themselves, see `countMyCode`. */
+  byThemselves: boolean;
+}
 
 /**
  * Whether this sign-in is recent enough to change the account. One made before the authenticator
  * was set up never proved it, and one that lacks a required code is not trusted with this at all.
  */
 function mayChange(
-  principal: Principal,
+  { required }: CodeNeed,
   moment: SignInMoment | undefined,
   account: OwnAccount | undefined,
 ): boolean {
   const provenAll = (moment?.at ?? 0) >= (account?.twoStepSince ?? 0);
-  return principal.adminNeedsCode === undefined && provenAll && isFresh(moment, Date.now());
+  return (!required || moment?.otp === true) && provenAll && isFresh(moment, Date.now());
 }
 
+const NO_ACCOUNT: OwnAccount = { managedHere: false, password: false };
+
 export function stateOf(
-  principal: Principal,
+  need: CodeNeed,
   moment: SignInMoment | undefined,
-  account: OwnAccount | undefined,
+  account: OwnAccount = NO_ACCOUNT,
 ): MySignIn {
-  const managedHere = account?.managedHere ?? false;
-  const on = account?.twoStepSince !== undefined;
-  const password = account?.password ?? false;
+  const { managedHere, password } = account;
+  const on = account.twoStepSince !== undefined;
   // What this sign-in server does not have, the one that looks after the account may.
   const known = (has: boolean) => (has || managedHere ? has : null);
   return {
@@ -37,8 +39,9 @@ export function stateOf(
     twoStep: {
       on: known(on),
       canTurnOn: managedHere && !on,
-      canTurnOff: managedHere && on && !isRequiredOf(principal),
+      canTurnOff: managedHere && on && !need.required,
+      ...(managedHere && need.byThemselves ? { forAdmin: on ? 'use' : 'set_up' } : {}),
     },
-    fresh: mayChange(principal, moment, account),
+    fresh: mayChange(need, moment, account),
   };
 }

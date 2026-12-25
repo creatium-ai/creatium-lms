@@ -27,7 +27,7 @@ import { readOwnName, saveOwnName } from './own-name.ts';
 import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
 import { BROKEN_REQUEST_ID, type MockFailure } from './personas.ts';
-import { answerUploaded } from './playback.ts';
+import { answerPreview, answerUploaded } from './playback.ts';
 import {
   callerOf,
   sessionFor,
@@ -368,6 +368,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
   return (
     answerCoach(res, url) ||
     answerUploaded(req, res, url) ||
+    answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
     answerPackage(req, res, url) ||
     answerMedia(req, res, url)
   );

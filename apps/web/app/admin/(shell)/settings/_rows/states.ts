@@ -1,0 +1,97 @@
+import 'server-only';
+import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
+import { readAiCoachToEdit } from '../../../../_api/ai-coach';
+import { fetchAiProviders } from '../../../../_api/ai-provider';
+import { fetchConnectorApps } from '../../../../_api/connector-apps';
+import { fetchLtiTools } from '../../../../_api/lti-tools';
+import { loadMailSettings } from '../../../../_api/mail';
+import { fetchMcpSettings } from '../../../../_api/mcp-settings';
+import { fetchSetup } from '../../../../_api/setup';
+import type { RowStates } from '../../../_ui/settings';
+
+const NOT_SET_UP = 'Not set up';
+const NONE = 'None';
+const onOff = (isOn: boolean): string => (isOn ? 'On' : 'Off');
+
+/** How a page's setting stands, in a word or two. Null when it could not be read. */
+type Read = () => Promise<string | null>;
+
+async function company(): Promise<string | null> {
+  const setup = await fetchSetup();
+  return setup.ok ? setup.data.name : null;
+}
+
+/** The sender address, or what keeps email from going out. */
+async function email(): Promise<string | null> {
+  const mail = await loadMailSettings();
+  if (!mail.ok) {
+    return null;
+  }
+  const { source, settings } = mail.data;
+  if (source === 'server') {
+    return 'Set on the server';
+  }
+  if (!settings) {
+    return NOT_SET_UP;
+  }
+  return settings.passwordLost ? 'Needs its password again' : settings.fromAddress;
+}
+
+async function aiProvider(): Promise<string | null> {
+  const answer = await fetchAiProviders();
+  if (!answer.ok) {
+    return null;
+  }
+  const { status, inUse } = answer.data;
+  return status === 'ready' && inUse ? AI_PROVIDER_NAMES[inUse] : NOT_SET_UP;
+}
+
+async function aiCoach(): Promise<string | null> {
+  const coach = await readAiCoachToEdit();
+  return coach.ok ? onOff(coach.data.isOn) : null;
+}
+
+async function connectors(): Promise<string | null> {
+  const apps = await fetchConnectorApps();
+  if (!apps.ok) {
+    // The API has no such address while this install has connectors turned off.
+    return apps.kind === 'not_found' ? onOff(false) : null;
+  }
+  const count = apps.data.items.filter(({ clientId }) => clientId !== null).length;
+  return count === 0 ? NONE : `${count} connected`;
+}
+
+async function mcp(): Promise<string | null> {
+  const settings = await fetchMcpSettings();
+  return settings.ok ? onOff(settings.data.serverEnabled && settings.data.enabled) : null;
+}
+
+async function outsideTools(): Promise<string | null> {
+  const tools = await fetchLtiTools();
+  if (!tools.ok) {
+    return tools.kind === 'off' ? onOff(false) : null;
+  }
+  const count = tools.data.items.length;
+  return count === 0 ? NONE : `${count} ${count === 1 ? 'tool' : 'tools'}`;
+}
+
+/** By the page's key in the menu. A page without a line here is a row without a value. */
+const READS: Readonly<Partial<Record<string, Read>>> = {
+  general: company,
+  email,
+  ai: aiProvider,
+  'ai-coach': aiCoach,
+  connectors,
+  mcp,
+  'outside-tools': outsideTools,
+};
+
+/** Starts reading how each of these pages stands. Nothing waits for it: a slow one holds up no row. */
+export function rowStatesOf(keys: readonly string[]): RowStates {
+  return Object.fromEntries(
+    keys.flatMap((key) => {
+      const read = READS[key];
+      return read ? [[key, read().catch(() => null)]] : [];
+    }),
+  );
+}

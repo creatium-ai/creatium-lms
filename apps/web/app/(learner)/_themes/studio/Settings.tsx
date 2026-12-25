@@ -2,11 +2,11 @@ import type { JSX } from 'react';
 import { SETTINGS_TITLE } from '../../_ui/routes';
 import type { SettingsProps } from '../types';
 import { RememberEmpty } from '../known-empty';
-import { CoachMemory, Connectors } from './parts';
+import { CoachMemory, Connectors, MyLms } from './parts';
 import ui from './ui.module.css';
 
-/** What a person sets for themselves: their own accounts. */
-export function Settings(own: SettingsProps): JSX.Element {
+/** What a person sets for themselves: their own accounts, then their LMSs. */
+export function Settings({ lms, ...own }: SettingsProps): JSX.Element {
   return (
     <div className={ui.pane}>
       <div>
@@ -15,7 +15,8 @@ export function Settings(own: SettingsProps): JSX.Element {
       </div>
       <Connectors {...own} />
       {own.coachMemory ? <CoachMemory current={own.coachMemory} /> : null}
-      <RememberEmpty screen="settings" isEmpty={own.connectors.length === 0} />
+      {lms ? <MyLms items={lms} /> : null}
+      <RememberEmpty screen="settings" isEmpty={!lms && own.connectors.length === 0} />
     </div>
   );
 }

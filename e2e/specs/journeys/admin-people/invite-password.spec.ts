@@ -5,9 +5,9 @@ import { signInAsked } from '../../../helpers/sign-in-asked';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { INVITE_TOKENS } from '../../../mock-api/invite-tokens';
-import { InvitePage } from '../../../pages/invite-page';
+import { InvitePage, joinPath } from '../../../pages/invite-page';
 
-const PERSON = { email: 'mira.costa@example.org', landing: '/learner' };
+const PERSON = { email: 'mira.costa@example.org' };
 const ORGANISATION = 'Harbour Training';
 // Made at run time: a literal that looks like a secret would trip the secrets scan.
 const GOOD = ['harbour', 'Quay', '2026'].join('-');
@@ -32,8 +32,11 @@ async function openStep(page: Page, token: string): Promise<InvitePage> {
   return invite;
 }
 
-async function expectSignInAs(asked: { searchParams: URLSearchParams }): Promise<void> {
-  expect(asked.searchParams.get('returnTo')).toBe(PERSON.landing);
+async function expectSignInAs(
+  token: string,
+  asked: { searchParams: URLSearchParams },
+): Promise<void> {
+  expect(asked.searchParams.get('returnTo')).toBe(joinPath(token));
   expect(asked.searchParams.get('email')).toBe(PERSON.email);
 }
 
@@ -78,7 +81,10 @@ test.describe('creating a first password on the page behind an invite link', () 
     });
 
     await test.step('the one button creates it and asks to sign in, as this person', async () => {
-      await expectSignInAs(await signInAsked(page, () => invite.createButton.click()));
+      await expectSignInAs(
+        INVITE_TOKENS.password,
+        await signInAsked(page, () => invite.createButton.click()),
+      );
       expect(addresses.filter((address) => address.includes(GOOD))).toEqual([]);
     });
   });
@@ -121,7 +127,10 @@ test.describe('creating a first password on the page behind an invite link', () 
 
     await test.step('a password that follows the rule is taken', async () => {
       await invite.typePasswords(GOOD);
-      await expectSignInAs(await signInAsked(page, () => invite.createButton.click()));
+      await expectSignInAs(
+        INVITE_TOKENS.password,
+        await signInAsked(page, () => invite.createButton.click()),
+      );
     });
   });
 
@@ -143,7 +152,7 @@ test.describe('creating a first password on the page behind an invite link', () 
     await expect(invite.createButton).toBeInViewport({ ratio: 1 });
     await expect(invite.password).toHaveValue(GOOD);
     await expectSound(page);
-    await expectSignInAs(await signInAsked(page, () => invite.tryAgain.click()));
+    await expectSignInAs(mine, await signInAsked(page, () => invite.tryAgain.click()));
   });
 
   test('says to wait after too many tries with one link', async ({ page }) => {
@@ -195,7 +204,10 @@ test.describe('a link that changed while the password was being typed', () => {
     await atEverySize(page, async () => {
       await expect(invite.signInButton).toBeInViewport({ ratio: 1 });
     });
-    await expectSignInAs(await signInAsked(page, () => invite.signInButton.click()));
+    await expectSignInAs(
+      INVITE_TOKENS.passwordSet,
+      await signInAsked(page, () => invite.signInButton.click()),
+    );
   });
 
   test('a link that ran out meanwhile says it is no longer valid', async ({ page }) => {
@@ -217,7 +229,7 @@ test.describe('a link that changed while the password was being typed', () => {
     await expect(invite.heading).toHaveText("You've already joined");
     await expectSound(page);
     const asked = await signInAsked(page, () => invite.signInButton.click());
-    expect(asked.searchParams.get('returnTo')).toBe('/');
+    expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.passwordJoined));
   });
 
   test('with no account waiting any more, the page falls back to plain sign-in', async ({
@@ -229,6 +241,9 @@ test.describe('a link that changed while the password was being typed', () => {
 
     await expect(invite.heading).toHaveText("You've been invited");
     await expectSound(page);
-    await expectSignInAs(await signInAsked(page, () => invite.continueButton.click()));
+    await expectSignInAs(
+      INVITE_TOKENS.passwordNone,
+      await signInAsked(page, () => invite.continueButton.click()),
+    );
   });
 });

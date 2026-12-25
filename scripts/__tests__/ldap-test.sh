@@ -31,4 +31,17 @@ check_membership "$alice"
 echo 'Checking the web client and signing in through a disposable client'
 create_test_client
 check_sign_in "$alice"
+
+echo 'Listing the accounts of the directory, which the LMS keeps before it is unlinked'
+accounts=$(OIDC_ISSUER="$KEYCLOAK_URL/realms/lms" node scripts/sign-in-services.mjs --accounts)
+grep -qxF "directory:$provider"$'\t'"$alice" <<<"$accounts"
+[[ $(tail -n 1 <<<"$accounts") == end ]]
+
+echo 'Unlinking the directory leaves an account with no password and no sign of where it came from'
+admin "users/$alice" | jq -e '.federationLink and .attributes.LDAP_ID' >/dev/null
+admin "user-storage/$provider/unlink-users" -X POST
+# docs/deploy.md has administrators keep the accounts first because of this.
+admin "users/$alice" | jq -e '(.federationLink or .attributes) | not' >/dev/null
+admin "users/$alice/credentials" | jq -e 'length == 0' >/dev/null
+assert_denied alice "$LDAP_TEST_PASSWORD"
 echo 'LDAP sign-in passed.'

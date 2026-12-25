@@ -143,6 +143,7 @@ export const SUITES = {
     'deploy/keycloak/**',
     'scripts/*ldap*',
     'scripts/__tests__/*ldap*',
+    'scripts/sign-in-services.mjs',
     'docs/sign-in-ldap.md',
     'deploy/docker/keycloak-start.sh',
     '.github/workflows/ldap.yml',
@@ -176,6 +177,9 @@ export const SUITES = {
     'deploy/docker/keycloak.Dockerfile',
     'deploy/docker/keycloak-start.sh',
     'scripts/__tests__/email-code-*',
+    'scripts/__tests__/keep-links-test.sh',
+    'scripts/sign-in-service-mappers.mjs',
+    'scripts/sign-in-services.mjs',
     '.github/workflows/email-code.yml',
   ],
   'forgot-password': [

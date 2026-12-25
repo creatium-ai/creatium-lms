@@ -1,6 +1,7 @@
 import 'server-only';
 import {
   CourseProgress,
+  DeletedCourse,
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
@@ -68,6 +69,10 @@ export const setCoursePublished = (
     { method: 'POST', path: `${one(id)}/${published ? 'publish' : 'unpublish'}`, shape: Course },
     session,
   );
+
+/** Deletes a course for good. The API refuses (409) when anyone is or was ever enrolled in it. */
+export const deleteCourse = (id: string, session?: ApiSession): Promise<ApiResult<DeletedCourse>> =>
+  callAdminApi({ method: 'DELETE', path: one(id), shape: DeletedCourse }, session);
 
 /**
  * Enrols one person. Asking again for someone already enrolled changes nothing but the due date,

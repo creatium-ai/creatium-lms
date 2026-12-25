@@ -182,6 +182,14 @@ describe('the document of the real app', () => {
     },
   );
 
+  it('describes the mail settings and the limit on test emails', () => {
+    const mail = paths['/admin/mail'];
+    expect(mail.put.responses['409']['x-error-codes']).toEqual(['company_changed', 'conflict']);
+    expect(mail.delete.responses['409']['x-error-codes']).toEqual(['company_changed', 'conflict']);
+    const test = paths['/admin/mail/test'].post;
+    expect(test.responses['429']['x-error-codes']).toEqual(['too_many_requests']);
+  });
+
   it('lists what connecting a provider can fail with', () => {
     const { responses } = paths['/admin/connector-apps/{provider}'].put;
     expect(responses['404']['x-error-codes']).toEqual(['not_found']);
@@ -197,7 +205,11 @@ describe('the document of the real app', () => {
 
     expect(requestBody).toEqual({ required: true, content: { 'application/zip': {} } });
     expect(responses['404']['x-error-codes']).toEqual(['not_found']);
-    expect(responses['409']['x-error-codes']).toEqual(['conflict', 'company_storage_limit']);
+    expect(responses['409']['x-error-codes']).toEqual([
+      'company_changed',
+      'conflict',
+      'company_storage_limit',
+    ]);
     expect(responses['413']['x-error-codes']).toEqual(['payload_too_large']);
     expect(responses['422']['x-error-codes']).toEqual(['package_refused']);
     expect(responses['429']['x-error-codes']).toEqual(['too_many_requests']);
@@ -207,6 +219,7 @@ describe('the document of the real app', () => {
   it('says a new item may find its module or its course full', () => {
     const { responses } = paths['/courses/{courseId}/modules/{moduleId}/scorm-package'].post;
     expect(responses['409']['x-error-codes']).toEqual([
+      'company_changed',
       'conflict',
       'company_storage_limit',
       'module_full',

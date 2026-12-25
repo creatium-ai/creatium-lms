@@ -7,6 +7,9 @@ const MADE_AGAIN = 'made again';
 
 export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.aiProviderKeys, is: 'stays', why: SEALED },
+  // One for the whole server, and read only while a single company is on it.
+  { table: schema.mailSettings, is: 'stays', why: SEALED },
+  { table: schema.mailTestAttempts, is: 'stays', why: 'counts test emails of the last minutes' },
   { table: schema.connectorConnections, is: 'stays', why: SEALED },
   { table: schema.connectorApps, is: 'stays', why: SEALED },
   { table: schema.connectorSignIns, is: 'stays', why: SEALED },
@@ -18,13 +21,22 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.scormLaunches, is: 'stays', why: OPENS },
   { table: schema.cmi5Launches, is: 'stays', why: OPENS },
   { table: schema.videoPlaybackGrants, is: 'stays', why: OPENS },
+  {
+    table: schema.packageLeftovers,
+    is: 'stays',
+    why: 'names files to remove from the old storage',
+  },
   { table: schema.personInvites, is: 'stays', why: OPENS },
+  { table: schema.companyMoves, is: 'stays', why: OPENS },
   { table: schema.companySignUps, is: 'stays', why: OPENS },
+  { table: schema.companySignUpWrongCodes, is: 'stays', why: 'limits guessing on one server' },
   {
     table: schema.scimTokens,
     is: 'stays',
     why: 'a directory is connected again, with a new token',
   },
+  { table: schema.signInServices, is: 'stays', why: 'names a service of the old sign-in server' },
+  { table: schema.vouchedAccounts, is: 'stays', why: 'names accounts of the old sign-in server' },
   { table: schema.orgUnitAncestors, is: MADE_AGAIN, why: 'the database works it out from units' },
   { table: schema.orgUnitTreeVersions, is: MADE_AGAIN, why: 'counts changes made on one server' },
   { table: schema.enrolmentRuleVersions, is: MADE_AGAIN, why: 'counts changes on one server' },

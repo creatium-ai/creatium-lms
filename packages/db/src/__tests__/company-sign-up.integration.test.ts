@@ -12,6 +12,7 @@ import {
 } from '../index.js';
 import {
   companySignUps,
+  companySignUpWrongCodes,
   organisations,
   organisationSetups,
   roleAssignments,
@@ -67,11 +68,22 @@ it('creates one admin and a finished setup, leaving the first bootstrap admin al
   expect(provision.mock.calls).toEqual([
     [{ personId: person.id, organisationId: company.id, email: 'first@example.test' }],
   ]);
-  // A resend begun while the account was being made must not reopen the completed sign-up.
-  await saveCompanySignUp(t.db, { ...signUp, id: crypto.randomUUID() });
   expect(await t.db.select().from(companySignUps)).toMatchObject([
     { id: signUp.id, organisationId: company.id, personId: person.id },
   ]);
+  // A later request can sign the person in, and never makes a second company.
+  const resent = { ...signUp, id: crypto.randomUUID() };
+  await saveCompanySignUp(t.db, resent);
+  expect(await confirmCompanySignUp(t.db, { ...request, id: resent.id }, callbacks)).toBe(
+    'invalid',
+  );
+  expect(await checkCompanySignUp(t.db, { ...swap, id: resent.id }, callbacks.verify)).toEqual({
+    email: 'first@example.test',
+    name: signUp.name,
+    slug: signUp.slug,
+    known: true,
+    guessed: false,
+  });
   // Setup is still to do, so the first visit opens it. The install is in use all the same.
   expect(await t.db.select().from(organisationSetups)).toHaveLength(0);
   expect(await firstAdminStanding(t.db)).toEqual({ kind: 'taken' });
@@ -111,7 +123,7 @@ it('checks the whole install again after issuing the code, even for deactivated 
   expect(await t.db.select().from(organisations)).toHaveLength(2);
 });
 
-it('counts wrong guesses in the database and invalidates the old id on resend', async () => {
+it('keeps the try count on each request and rejects a code from a different request', async () => {
   await saveCompanySignUp(t.db, signUp);
   const wrong = () => confirmCompanySignUp(t.db, request, { ...callbacks, verify: () => false });
   await Promise.all(Array.from({ length: 8 }, wrong));
@@ -124,10 +136,38 @@ it('counts wrong guesses in the database and invalidates the old id on resend', 
     email: 'first@example.test',
     codeHash: 'b'.repeat(64),
   });
-  expect(await t.db.select().from(companySignUps)).toMatchObject([{ id, tries: 0 }]);
+  const rows = await t.db
+    .select({ id: companySignUps.id, tries: companySignUps.tries })
+    .from(companySignUps);
+  expect(rows).toEqual(
+    expect.arrayContaining([
+      { id: signUp.id, tries: 5 },
+      { id, tries: 0 },
+    ]),
+  );
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
+  expect(await checkCompanySignUp(t.db, { ...swap, id }, callbacks.verify)).toBeUndefined();
   expect(await confirmCompanySignUp(t.db, { ...request, id }, callbacks)).toBe('invalid');
   expect(provision).not.toHaveBeenCalled();
+});
+
+it('retires only the other requests for this email when a company is created', async () => {
+  const sibling = { ...signUp, id: crypto.randomUUID(), slug: 'elm', email: 'first@example.test' };
+  const unrelated = { ...signUp, id: crypto.randomUUID(), email: 'other@example.test' };
+  await saveCompanySignUp(t.db, signUp);
+  await saveCompanySignUp(t.db, sibling);
+  await saveCompanySignUp(t.db, unrelated);
+  expect(
+    await checkCompanySignUp(t.db, { ...swap, id: sibling.id }, callbacks.verify),
+  ).toMatchObject({ known: false });
+  expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
+
+  const rows = await t.db.select({ id: companySignUps.id }).from(companySignUps);
+  expect(rows.map(({ id }) => id).sort()).toEqual([signUp.id, unrelated.id].sort());
+  const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
+  expect(await confirmCompanySignUp(t.db, { ...request, id: sibling.id }, byProof)).toBe('invalid');
+  expect(provision).toHaveBeenCalledTimes(1);
+  expect(await t.db.select().from(organisations)).toMatchObject([{ slug: signUp.slug }]);
 });
 
 it('refuses expired codes and clears old rows on the next request', async () => {
@@ -144,15 +184,21 @@ it('refuses expired codes and clears old rows on the next request', async () => 
   expect(await t.db.select().from(companySignUps)).toMatchObject([{ id }]);
 });
 
-it('rolls back on a sign-in refusal and accepts the same code again on the final try', async () => {
+it('restores both requests on a sign-in refusal and allows the final try again', async () => {
   await saveCompanySignUp(t.db, signUp);
   await t.db.update(companySignUps).set({ tries: 4 });
+  const sibling = { ...signUp, id: crypto.randomUUID(), slug: 'elm' };
+  await saveCompanySignUp(t.db, sibling);
   provision.mockRejectedValueOnce(new Error('refused'));
   await expect(confirmCompanySignUp(t.db, request, callbacks)).rejects.toThrow('refused');
   expect(await t.db.select().from(organisations)).toHaveLength(0);
   expect(await t.db.select().from(users)).toHaveLength(0);
   expect(await t.db.select().from(organisationSetups)).toHaveLength(0);
-  expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4, personId: null }]);
+  const rows = await t.db.select().from(companySignUps).orderBy(companySignUps.tries);
+  expect(rows).toMatchObject([
+    { id: sibling.id, tries: 0, personId: null },
+    { id: signUp.id, tries: 4, personId: null },
+  ]);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('created');
   expect(await t.db.select().from(organisations)).toHaveLength(1);
 });
@@ -235,35 +281,113 @@ it('trades a right code for the proof once, and the old code is gone everywhere'
   await saveCompanySignUp(t.db, signUp);
   const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
 
-  expect((await Promise.all([check(), check()])).sort()).toEqual([false, true]);
+  const both = await Promise.all([check(), check()]);
+  expect(both.filter(Boolean)).toEqual([
+    {
+      email: 'first@example.test',
+      name: signUp.name,
+      slug: signUp.slug,
+      known: false,
+      guessed: false,
+    },
+  ]);
   expect(await confirmCompanySignUp(t.db, request, callbacks)).toBe('invalid');
   const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
   expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('created');
-  expect(await check()).toBe(false);
+  expect(await check()).toBeUndefined();
 });
 
 it('counts a wrong check like a wrong confirmation, and gives a right one fresh time', async () => {
   await saveCompanySignUp(t.db, signUp);
   for (let i = 0; i < 4; i++) {
-    expect(await checkCompanySignUp(t.db, swap, () => false)).toBe(false);
+    expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
   }
   expect(await t.db.select().from(companySignUps)).toMatchObject([{ tries: 4 }]);
   const soon = new Date(Date.now() + 60_000);
   await t.db.update(companySignUps).set({ expiresAt: soon });
-  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBe(true);
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toMatchObject({ guessed: false });
   const [row] = await t.db.select().from(companySignUps);
   expect(row).toMatchObject({ tries: 0, codeHash: PROOF_HASH });
   expect(row.expiresAt.getTime()).toBeGreaterThan(soon.getTime());
 });
 
-it('takes no code that is spent, too old, or for an email that has become known', async () => {
+it('takes no code that is spent, too old, or for an email of a closed company', async () => {
   const check = () => checkCompanySignUp(t.db, swap, callbacks.verify);
   await saveCompanySignUp(t.db, signUp);
   await t.db.update(companySignUps).set({ tries: 5 });
-  expect(await check()).toBe(false);
+  expect(await check()).toBeUndefined();
   await t.db.update(companySignUps).set({ tries: 0, expiresAt: new Date(0) });
-  expect(await check()).toBe(false);
+  expect(await check()).toBeUndefined();
+  await saveCompanySignUp(t.db, signUp);
+  const organisationId = await seedOrganisation(t.db);
+  await seedPerson(t.db, organisationId, { email: 'first@example.test' });
+  await t.db.update(organisations).set({ closedAt: new Date() });
+  expect(await check()).toBeUndefined();
+  // In an open company as well, they can still sign in to that one.
+  await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
+  expect(await check()).toMatchObject({ known: true });
+});
+
+it('says that the email is known only for a right code, and makes nothing for them', async () => {
   await saveCompanySignUp(t.db, signUp);
   await seedPerson(t.db, await seedOrganisation(t.db), { email: 'first@example.test' });
-  expect(await check()).toBe(false);
+  expect(await checkCompanySignUp(t.db, swap, () => false)).toBeUndefined();
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toEqual({
+    email: 'first@example.test',
+    name: signUp.name,
+    slug: signUp.slug,
+    known: true,
+    guessed: false,
+  });
+  expect(await checkCompanySignUp(t.db, swap, callbacks.verify)).toBeUndefined();
+  const byProof = { provision, verify: (hash: string) => hash === PROOF_HASH };
+  expect(await confirmCompanySignUp(t.db, request, byProof)).toBe('invalid');
+  expect(provision).not.toHaveBeenCalled();
+  expect(await t.db.select().from(organisations)).toHaveLength(1);
+});
+
+/** A new code each time, and wrong ones typed for it. */
+async function typeWrong(times: number, email = signUp.email): Promise<void> {
+  for (let typed = 0; typed < times; typed++) {
+    const id = crypto.randomUUID();
+    await saveCompanySignUp(t.db, { ...signUp, id, email });
+    expect(await checkCompanySignUp(t.db, { ...swap, id }, () => false)).toBeUndefined();
+  }
+}
+
+async function typeRight(email = signUp.email) {
+  const id = crypto.randomUUID();
+  await saveCompanySignUp(t.db, { ...signUp, id, email });
+  return checkCompanySignUp(t.db, { ...swap, id }, callbacks.verify);
+}
+
+it('shares the daily count across live requests, checks, confirmations and resends', async () => {
+  const other = { ...signUp, id: crypto.randomUUID(), email: 'FIRST@example.test' };
+  await saveCompanySignUp(t.db, signUp);
+  await saveCompanySignUp(t.db, other);
+  const wrongCheck = () => checkCompanySignUp(t.db, swap, () => false);
+  const wrongConfirm = () =>
+    confirmCompanySignUp(t.db, { ...request, id: other.id }, { ...callbacks, verify: () => false });
+  await Promise.all([
+    ...Array.from({ length: 5 }, wrongCheck),
+    ...Array.from({ length: 4 }, wrongConfirm),
+  ]);
+  expect(await t.db.select().from(companySignUpWrongCodes)).toHaveLength(9);
+  expect(await typeRight()).toMatchObject({ guessed: false });
+  // A right code neither resets the daily count nor ends the other request.
+  expect(await wrongConfirm()).toBe('invalid');
+  expect(await typeRight()).toMatchObject({ guessed: true });
+  expect(await typeRight('second@example.test')).toMatchObject({ guessed: false });
+  const kept = JSON.stringify(await t.db.select().from(companySignUpWrongCodes));
+  expect(kept).not.toContain('example.test');
+});
+
+it('forgets a wrong code after a day, and removes it with the next request', async () => {
+  await typeWrong(10);
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+  await t.db.update(companySignUpWrongCodes).set({ typedAt: hoursAgo(23) });
+  expect(await typeRight()).toMatchObject({ guessed: true });
+  await t.db.update(companySignUpWrongCodes).set({ typedAt: hoursAgo(25) });
+  expect(await typeRight()).toMatchObject({ guessed: false });
+  expect(await t.db.select().from(companySignUpWrongCodes)).toEqual([]);
 });

@@ -3,6 +3,7 @@ import { requireOpenCompany, recordInviteMail, type Database } from '@open-lms/d
 import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
+import { companiesSignUp } from '../my-lms/settings.js';
 import { ensureAccounts, ensureAccountWithin, personFor } from './account-step.js';
 import { inviteUrl, type LinkSecret } from './link.js';
 import { type ReadySetup } from './setup.js';
@@ -31,7 +32,12 @@ export interface ToSend {
   secondStep: boolean;
 }
 
-/** `link` only when no mail went out, so whoever invited can pass it on by hand. */
+/**
+ * `link` only when no mail went out, so whoever invited can pass it on by hand. Never on an
+ * install where strangers run LMSs of their own: holding the link of an address that has no account
+ * yet is enough to choose its password, and the same account then opens an LMS that waits for that
+ * address, whether or not accounts are shared.
+ */
 export interface Sent {
   mail: MailOutcome;
   link?: string;
@@ -101,10 +107,10 @@ async function mailWithin(
   }
 }
 
-const toSent = (deps: InviteDeps, item: ToSend, result: MailResult): Sent =>
-  result.outcome === 'sent'
-    ? { mail: 'sent' }
-    : { mail: result.outcome, link: inviteUrl(deps.setup.webOrigin, item.secret) };
+function toSent({ setup }: InviteDeps, item: ToSend, { outcome }: MailResult): Sent {
+  const byHand = outcome !== 'sent' && !(setup.mailer.configured && companiesSignUp(process.env));
+  return { mail: outcome, ...(byHand ? { link: inviteUrl(setup.webOrigin, item.secret) } : {}) };
+}
 
 /** Makes the account, then mails one link: each within its own time. */
 export async function sendInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise<Sent> {

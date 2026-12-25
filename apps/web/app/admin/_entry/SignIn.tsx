@@ -66,6 +66,8 @@ export interface SignInProps {
   path: string;
   /** A learner has no setup to start, and gets the learner's words. */
   learner?: boolean;
+  /** Companies sign up by themselves here, so a phone says so too. */
+  companies?: boolean;
   /** The install's own heading and line, in place of the usual ones. */
   own?: SignInWords;
   /** What this install offers. It appears when Keycloak has answered. */
@@ -92,15 +94,15 @@ function Words(props: WordsProps): JSX.Element {
   );
 }
 
-interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'own'> {
+interface OtherWaysProps extends Omit<SignInProps, 'brand' | 'learner' | 'companies' | 'own'> {
   returnTo: string;
 }
 
-const SetupInstead = (): JSX.Element => (
+const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Element => (
   <>
-    <ByWidth wide={C.noAccount} phone={C.phoneNoAccount} />{' '}
+    <ByWidth wide={C.noAccount} phone={companies ? C.noAccount : C.phoneNoAccount} />{' '}
     <S.FootLink href={SIGN_UP_PATH}>
-      <ByWidth wide={C.signUp} phone={C.phoneSignUp} />
+      <ByWidth wide={C.signUp} phone={companies ? C.signUp : C.phoneSignUp} />
     </S.FootLink>
   </>
 );
@@ -110,7 +112,7 @@ const SetupInstead = (): JSX.Element => (
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
  */
 export function SignIn(props: SignInProps): JSX.Element {
-  const { brand, path, learner = false, own = {}, ways } = props;
+  const { brand, path, learner = false, companies, own = {}, ways } = props;
   const returnTo = usePathname();
   const words = { ...(learner && { lead: C.learnerLead }), ...own };
   return (
@@ -132,7 +134,7 @@ export function SignIn(props: SignInProps): JSX.Element {
       <Suspense fallback={null}>
         <OtherWays path={path} returnTo={returnTo} ways={ways} />
       </Suspense>
-      <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead />}</S.Foot>
+      <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead companies={companies} />}</S.Foot>
     </EntryPage>
   );
 }

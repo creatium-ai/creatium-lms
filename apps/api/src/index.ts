@@ -4,6 +4,7 @@ import { companyLimits, createDb, ping } from '@open-lms/db';
 import { createApp } from './app.js';
 import { startSignIn } from './auth/authenticate.js';
 import { loadAssistantPrincipal, loadPrincipal } from './auth/principal.js';
+import { askTiedTo } from './auth/tied-to.js';
 import { adminMfaLine } from './auth/settings.js';
 import { issuerSetting, s3Endpoint, webUrlSetting } from './config.js';
 import { reasonOf } from './errors.js';
@@ -14,6 +15,7 @@ import { closeMailer } from './invites/setup.js';
 import { startInvites, type StartedInvites } from './invites/start.js';
 import { ltiSettings } from './lti/settings.js';
 import { logger } from './logger.js';
+import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
@@ -21,10 +23,14 @@ import { startMemoryCleanUp } from './modules/coach-memory/clean-up.js';
 import { coachOrigins } from './modules/coach-memory/origins.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
+import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
+import { startMoveLimit } from './move/overdue.js';
+import { movePauseHours } from './move/settings.js';
 import { storageAnswers } from './readiness.js';
+import { startReadyCourses } from './sample-courses/give.js';
 import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
@@ -32,6 +38,7 @@ import { ensureBucket, prepareBucket } from './storage/bucket.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
 const issuer = issuerSetting(process.env);
@@ -59,7 +66,10 @@ const invites = ((): StartedInvites => {
   }
 })();
 const { mailer } = invites;
+const tiedTo = askTiedTo(invites.accounts.own);
 
+// A wrong value stops the start before anything is written.
+const pauseHours = movePauseHours(process.env);
 const db = createDb(process.env.DATABASE_URL, (reason) =>
   logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
 );
@@ -71,7 +81,7 @@ await ensureFirstAdmin(db, process.env, logTo(logger));
 
 const mcp = startAssistantAccess(
   process.env,
-  (claims) => loadAssistantPrincipal(db, claims),
+  (claims) => loadAssistantPrincipal(db, claims, tiedTo),
   (line) => logger.error(line),
 );
 logTo(logger)(mcpSwitchLine(!!mcp.access));
@@ -85,6 +95,9 @@ if (!lti.ok) {
 
 const connectors = await loadConnectors(process.env, logTo(logger));
 const aiProviders = await loadAiProviders(process.env, logTo(logger));
+// The same install key opens mail passwords even when AI calls are switched off.
+const mail = { mailer, box: aiProviders.box };
+await mailer.start(savedMail(db, mail.box, logTo(logger)), logTo(logger));
 const { scorm, withContent } = await startScorm(process.env, db, logTo(logger));
 
 const storageEndpoint = s3Endpoint();
@@ -93,6 +106,7 @@ const media = storage && s3MediaStore(storage);
 if (!storage) {
   logger.warn('S3_ENDPOINT (or S3_HOST) and S3_BUCKET are not set. Videos cannot be uploaded.');
 }
+const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
 const app = createApp({
   db,
   readiness: {
@@ -101,7 +115,7 @@ const app = createApp({
   },
   authenticate: startSignIn(
     process.env,
-    (claims) => loadPrincipal(db, claims, logTo(logger)),
+    (claims, asked) => loadPrincipal(db, claims, logTo(logger), asked, tiedTo),
     logTo(logger),
   ),
   logger,
@@ -121,7 +135,8 @@ const app = createApp({
   videoLimits: videoLimits(process.env),
   scorm,
   invites,
-  sampleCourses: await loadSampleCourses(process.env, logTo(logger)),
+  mail,
+  sampleCourses,
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });
 
@@ -138,14 +153,20 @@ process.once('SIGTERM', () => {
   server.close();
 });
 
+if (sampleCourses) {
+  startReadyCourses(db, sampleCourses, logTo(logger));
+}
 if (connectors.on) {
   startConnectorSync(db, connectors.on, logTo(logger));
 }
+startMoveLimit(db, pauseHours, logTo(logger));
+void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 startMemoryCleanUp(db, logTo(logger));
 
 if (storage && media) {
-  void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() =>
-    startVideoSweep(db, media, logTo(logger)),
-  );
+  void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {
+    startVideoSweep(db, media, logTo(logger));
+    startPackageSweep(db, media, logTo(logger));
+  });
 }

@@ -1,10 +1,7 @@
-import { CompleteSetup, type Setup } from '@open-lms/contracts';
+import { CompleteSetup, UNNAMED_ORGANISATION, type Setup } from '@open-lms/contracts';
 import { useRef, useState, type RefObject } from 'react';
 import { saveSetup } from './actions';
 import { BRAND } from './copy';
-
-/** What an install calls its organisation until someone names it. */
-const UNNAMED = 'My organisation';
 
 export interface NameDraft {
   field: RefObject<HTMLInputElement | null>;
@@ -20,7 +17,10 @@ export interface NameDraft {
 
 const FAILED = { kind: 'failed' } as const;
 
-const typedFrom = ({ name }: Setup): string => (name === UNNAMED ? '' : name);
+const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? '' : name);
+
+const rename = (company: string, { version }: Setup, name: string) =>
+  saveSetup(company, { name, version, finish: false }).catch(() => FAILED);
 
 /** The company's name on an install of its own. Saving it leaves setup open. */
 export function useName(company: string, setup: Setup, onSaved: (setup: Setup) => void): NameDraft {
@@ -44,8 +44,7 @@ export function useName(company: string, setup: Setup, onSaved: (setup: Setup) =
     }
     setBusy(true);
     setProblem(null);
-    const body = { name, version: setup.version, finish: false };
-    const result = await saveSetup(company, body).catch(() => FAILED);
+    const result = await rename(company, setup, name);
     setBusy(false);
     if (result.kind === 'saved') {
       onSaved(result.setup);
@@ -60,6 +59,7 @@ export function useName(company: string, setup: Setup, onSaved: (setup: Setup) =
   const type = (name: string) => {
     setTyped(name);
     setBad(false);
+    setProblem(null);
   };
   return { field, typed, bad, busy, problem, type, save, reset: () => type(typedFrom(setup)) };
 }

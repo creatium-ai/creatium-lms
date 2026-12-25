@@ -2,9 +2,13 @@
 
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import { confirmFinished, isTransient } from '../_client/learner-api';
-import { Actions, Lines, Panel, PanelTitle, Quiet } from './CourseView.styles';
+import { Actions, Lines, Panel, Quiet } from './CourseView.styles';
+import { LessonMark } from './LessonMark';
+import { Under, useLessonFrame } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useWords } from './words';
@@ -103,13 +107,12 @@ function OpenForm(props: {
 }) {
   const { live, primary, onSubmit } = props;
   const again = live.course.state !== 'not_started';
+  // A form sends no header of ours, so its address names the LMS. Known once the page has begun.
+  const [lms, setLms] = useState<string | null>(null);
+  useEffect(() => setLms(pageLms()), []);
+  const address = forLms(`/learner-api/me/courses/${live.at}/open`, lms);
   return (
-    <form
-      method="post"
-      action={`/learner-api/me/courses/${live.at}/open`}
-      onSubmit={onSubmit}
-      {...NEW_TAB}
-    >
+    <form method="post" action={address} onSubmit={onSubmit} {...NEW_TAB}>
       <Button type="submit" size="lg" variant={primary ? 'primary' : 'secondary'}>
         {again ? 'Open the page again' : 'Open the page'}
         <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
@@ -121,6 +124,7 @@ function OpenForm(props: {
 /** A course that is a page on another site. It opens in a new tab. */
 export function LinkPlayer({ live }: PlayerProps): JSX.Element {
   const say = useWords();
+  const isFramed = useLessonFrame() !== null;
   const { course } = live;
   const opening = useOpening(live);
   const finish = useFinish(live);
@@ -129,17 +133,19 @@ export function LinkPlayer({ live }: PlayerProps): JSX.Element {
     course.course.completion?.rule === 'on_confirm' && course.state === 'in_progress';
   return (
     <Panel>
-      <PanelTitle>{say('This course is a page on another site')}</PanelTitle>
+      <LessonMark course={course} plain={say('This course is a page on another site')} />
       <Lines>
         <p>It opens in a new tab{host === null ? '' : ` at ${host}`}.</p>
-        <p>{ruleLine(course)}</p>
+        <p data-more={!isFramed || undefined}>{ruleLine(course)}</p>
       </Lines>
       <Actions>
         <OpenForm live={live} primary={!canFinish} onSubmit={opening.onSubmit} />
         {canFinish ? (
-          <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-            I have finished
-          </Button>
+          <Under>
+            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+              I have finished
+            </Button>
+          </Under>
         ) : null}
       </Actions>
       <Quiet role="status">{opening.opened ? 'The page is opening in a new tab.' : ''}</Quiet>

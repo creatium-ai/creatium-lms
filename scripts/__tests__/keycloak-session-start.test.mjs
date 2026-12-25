@@ -34,6 +34,8 @@ function sandbox(t) {
   }
   const stub = (name, script) =>
     writeFileSync(join(dir, name), '#!/bin/bash\n' + script, { mode: 0o700 });
+  // Every start runs this one too. It has tests of its own.
+  stub('apply-fixed-email.sh', 'echo unchanged');
   stub('sleep', 'exec /bin/sleep 0.01');
   stub(
     'kc.sh',
@@ -115,7 +117,7 @@ async function start(t, settings, { readyAfter = 0, failures = 0, args = [], pre
     log,
   );
   // Every start also looks once whether a password reset has to go off. See the last tests.
-  const aboutReset = (call) => call.startsWith('get realms/lms ');
+  const aboutReset = (call) => call.startsWith('get realms/lms ') && !call.includes('--fields');
   return {
     calls: calls.filter((call) => !aboutReset(call)),
     resetCalls: calls.filter(aboutReset),
@@ -136,7 +138,24 @@ test('with nothing set and no bootstrap password, Keycloak is left alone', async
   const { calls, resetCalls, probes, log } = await start(t, { KC_BOOTSTRAP_ADMIN_PASSWORD: '' });
   assert.equal(probes, 0);
   assert.deepEqual([...calls, ...resetCalls], []);
-  assert.doesNotMatch(log, /WARNING/);
+  assert.deepEqual(log.match(/^WARNING.*$/gm), [
+    'WARNING: No bootstrap password. Skipping LMS fixed email.',
+  ]);
+});
+
+test('the name alone runs the sign-in step without changing the heading', async (t) => {
+  const { calls, log } = await start(t, { LMS_NAME: 'Acme', REALM: '{"displayName":"Your LMS"}' });
+  assert.deepEqual(
+    calls.map((call) => call.split(' ').slice(0, 2).join(' ')),
+    ['get realms/lms', 'update realms/lms'],
+  );
+  assert.match(log, /LMS sign-in words applied/);
+});
+
+test('a failed name check warns and still lets the password reset step run', async (t) => {
+  const { log, resetCalls } = await start(t, { LMS_NAME: 'Acme' }, { failures: 3 });
+  assert.match(log, /WARNING: Applying LMS sign-in words failed.*LMS_NAME/);
+  assert.equal(resetCalls.length, 1);
 });
 
 test('waits for the realm, then retries a failed local update with bootstrap credentials', async (t) => {
@@ -235,8 +254,8 @@ test('gives up if the realm never becomes ready without attempting a login', asy
     { LMS_ACCESS_TOKEN_SECONDS: '120' },
     { readyAfter: Infinity },
   );
-  // At most 60 for the session lengths, and as many for the look at the password reset.
-  assert.ok(probes > 1 && probes <= 120);
+  // At most 60 each for the fixed email, the session lengths and the look at the password reset.
+  assert.ok(probes > 1 && probes <= 180);
   assert.deepEqual(calls, []);
   assert.match(log, /session lengths.*failed/i);
 });

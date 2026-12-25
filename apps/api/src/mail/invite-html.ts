@@ -2,11 +2,14 @@ import { escapeHtml } from './escape.js';
 import { type Sentence } from './sentence.js';
 import { MAIL_FONT, MAIL_THEME } from './theme.js';
 
-/** The words of a mail, the same in the HTML and the plain-text part. */
-export interface MailWords {
+export interface MailHead {
   /** The page's title, and what a logo says where images are off. */
   title: string;
   preheader: string;
+}
+
+/** The words of a mail, the same in the HTML and the plain-text part. */
+export interface MailWords extends MailHead {
   greeting: string;
   message: Sentence;
   /** What to know before the button, a paragraph each. */
@@ -104,11 +107,11 @@ ${line(escapeHtml(words.expires))}
 ${line(`${escapeHtml(words.fallback.question)} ${link}`)}`;
 }
 
-const footer = (words: MailWords): string =>
+export const mailFooter = (lines: string[]): string =>
   `<div class="hairline" style="border-top:1px solid ${T.hairline};margin:50px 0 30px;font-size:0;line-height:0">&nbsp;</div>
-<p class="muted" style="${FOOTER_TYPE}margin:0">${words.footer.map(escapeHtml).join('<br>')}</p>`;
+<p class="muted" style="${FOOTER_TYPE}margin:0">${lines.map(escapeHtml).join('<br>')}</p>`;
 
-const head = (words: MailWords, colours: InviteColours): string => `<head>
+const head = (words: MailHead, colours: InviteColours): string => `<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -118,7 +121,7 @@ ${styles(colours)}
 </head>`;
 
 // The first line a mail program shows next to the subject, and nowhere in the mail itself.
-const preheader = (words: MailWords): string =>
+const preheader = (words: MailHead): string =>
   `<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">${escapeHtml(words.preheader)}</div>`;
 
 export function inviteHtml(words: InviteWords, colours: InviteColours, links: InviteLinks): string {
@@ -130,16 +133,10 @@ export function inviteHtml(words: InviteWords, colours: InviteColours, links: In
   );
 }
 
-/** The same layout for a note, with or without a button. */
-export function noticeHtml(
-  words: MailWords,
-  colours: InviteColours,
-  action?: { label: string; url: string },
-): string {
-  return layout(words, colours, action ? [button(action.label, colours, action.url)] : []);
-}
+/** The same layout for a note, without a button. */
+export const noticeHtml = (words: MailWords, colours: InviteColours): string =>
+  layout(words, colours, []);
 
-/** One column, 600px at most, laid out with tables and inline styles so it reads with images off. */
 function layout(
   words: MailWords,
   colours: InviteColours,
@@ -151,8 +148,13 @@ function layout(
     message(words, colours),
     ...details(words),
     ...actions,
-    footer(words),
+    mailFooter(words.footer),
   ].join('\n');
+  return mailPage(words, colours, column);
+}
+
+/** One column, 600px at most, laid out with tables and inline styles so it reads with images off. */
+export function mailPage(words: MailHead, colours: InviteColours, column: string): string {
   return `<!doctype html>
 <html lang="en">
 ${head(words, colours)}

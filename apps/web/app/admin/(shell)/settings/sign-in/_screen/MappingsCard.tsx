@@ -43,6 +43,7 @@ export function MappingsCard({ view }: { view: MappingsView }): JSX.Element {
   return (
     <Fold
       title={C.TITLE}
+      icon={<UsersIcon size={22} />}
       state={unread ? NOT_LOADED : C.countText(rows.items)}
       alert={unread || changes.said !== null}
     >

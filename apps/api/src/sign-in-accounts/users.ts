@@ -7,6 +7,9 @@ import { type AccountSettings } from './settings.js';
 /** An account on the sign-in server, as far as this module needs to know it. */
 export interface Account {
   id: string;
+  disabled?: boolean;
+  /** Whoever holds this account has shown that the address is theirs. */
+  confirmed?: boolean;
   /** Kept by a directory the server reads from: its password is not the server's to set. */
   directory: boolean;
 }
@@ -39,7 +42,12 @@ function toAccount(found: Json): Account {
   if (typeof id !== 'string' || id === '') {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  return { id, directory: typeof federationLink === 'string' && federationLink !== '' };
+  return {
+    id,
+    directory: typeof federationLink === 'string' && federationLink !== '',
+    ...(found.emailVerified === true ? { confirmed: true } : {}),
+    ...(found.enabled === false ? { disabled: true } : {}),
+  };
 }
 
 /**
@@ -148,9 +156,12 @@ export async function hasWayIn(call: AdminCall, account: Account): Promise<boole
 }
 
 /** Whether someone else's sign-in, such as a school's, can sign this account in. */
-export async function isLinked(call: AdminCall, { id }: Account): Promise<boolean> {
-  return (await listFrom(call, `${userPath(id)}/federated-identity`, 'links')).length > 0;
+export async function isLinked(call: AdminCall, { id }: Pick<Account, 'id'>): Promise<boolean> {
+  return (await linksOf(call, id)).length > 0;
 }
+
+export const linksOf = (call: AdminCall, id: string): Promise<unknown[]> =>
+  listFrom(call, `${userPath(id)}/federated-identity`, 'links');
 
 function ruleIn(body: unknown): string | undefined {
   const { error_description: described, errorMessage } = isObject(body) ? body : {};

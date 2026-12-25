@@ -85,6 +85,10 @@ and skip the import. A realm holds users and sign-in rules.
 | Valid post logout redirect URIs | `https://lms.example.org/*` | `http://localhost:3000/*` |
 | Web origins                     | `https://lms.example.org`   | `http://localhost:3000`   |
 
+Helm sends `learner.name` to the web app and API. If you use our Keycloak image, set `LMS_NAME`
+to the same value on that service and restart it. With another image, set **Display name** in
+the realm by hand. Use "Acme LMS" for `Acme`. See [Name the install](../../docs/learner-themes.md#name-the-install).
+
 ## 5. Create the API Secret
 
 Save `$HOME/.config/open-lms/api.env` with your own values. URL-encode credentials in
@@ -167,8 +171,8 @@ If anyone can reach the sign-up page, set `config.COMPANY_SIGN_UP_MAX_COMPANIES`
 [docs/deploy.md](../../docs/deploy.md#let-a-company-sign-itself-up) works under `config`, as a quoted number.
 
 SCORM courses are off by default. To turn them on, set `config.SCORM_CONTENT_ORIGIN` and
-`config.LMS_WEB_URL` (Helm fills in the web address for the web app only), and add the content
-host name to `ingress.api.hosts`. See [SCORM courses](../../docs/deploy.md#scorm-and-cmi5-courses).
+add the content host name to `ingress.api.hosts`. The web address is the one from step 4. See
+[SCORM courses](../../docs/deploy.md#scorm-and-cmi5-courses).
 
 ## 7. Install the release
 
@@ -261,12 +265,11 @@ each setting does and how to test it.
      kubectl -n lms apply -f -
    ```
 
-3. Add the other settings to `config` in your values file. With email on, the chart asks for
-   the web address here too. Every invite link starts with it.
+3. Add the other settings to `config` in your values file. Every
+   invite link starts with the web address: `webUrl`, or else the first `ingress.web` host.
 
    ```yaml
    config:
-     LMS_WEB_URL: https://lms.example.org
      SMTP_HOST: smtp.example.org
      SMTP_PORT: '587'
      SMTP_USER: lms-mailer
@@ -276,13 +279,12 @@ each setting does and how to test it.
 4. [Run `helm upgrade`](#upgrade-and-migrate). A change to `config` restarts the API. After a
    change to the Secret alone, [restart the API](#remove-the-bootstrap-email) yourself.
 
-The chart refuses `SMTP_HOST`, `SMTP_PORT` or `MAIL_FROM` without the other two and
-`config.LMS_WEB_URL`. It cannot see the Secret: with `SMTP_USER` set and no `SMTP_PASSWORD`
+The chart refuses `SMTP_HOST`, `SMTP_PORT` or `MAIL_FROM` without the other two, and refuses all
+three when it knows no web address. It cannot see the Secret: with `SMTP_USER` set and no `SMTP_PASSWORD`
 there, the API stops at start and the rollout fails.
 
-While email is off, the chart gives the API the web app's address, `webUrl` or else the first
-`ingress.web` host, so the links admins copy lead there. `config.LMS_WEB_URL` wins over it. With
-none of the three, the API makes no invite and says the web address is not set.
+`config.LMS_WEB_URL` gives the API another web address than the web app has. While email is off
+and the chart knows no web address, the API makes no invite and says the address is not set.
 
 ## Forgotten passwords
 
@@ -377,7 +379,7 @@ create extra schemas before migrations. Disable `migrations.enabled` only if ano
 process applies migrations first.
 
 Set `learner` for the name, logo, theme and coach of the learner pages (`LMS_NAME`, `LMS_LOGO`,
-`LMS_LOGO_ON_LIGHT`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
+`LMS_LOGO_ON_LIGHT`, `LMS_FRONT_PAGE`, `LMS_FRONT_PAGE_MARK`, `LMS_FRONT_PAGE_LINK`, `LMS_SIGN_IN_TITLE`, `LMS_SIGN_IN_TEXT`, `LEARNER_THEME`, `LMS_COACH_URL`, `LMS_COACH_NAME`, `LMS_COACH_IMAGE`).
 
 **Development only.** With `devSecret.create=true`, leave `existingSecret` empty and
 put the API settings in `devSecret.stringData`. Helm stores them in release history.

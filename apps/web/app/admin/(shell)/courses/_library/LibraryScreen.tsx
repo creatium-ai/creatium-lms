@@ -1,16 +1,20 @@
 'use client';
 
 import type { LibraryKind } from '@open-lms/contracts';
-import { Button, Notice, PageHeader } from '@open-lms/maker-ui';
+import { Button, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type JSX } from 'react';
 import { PageStack } from '../../../_ui/parts';
+import type { SectionMessage } from '../_course/section-parts';
 import { AddChooser } from './AddChooser';
 import { AddItemDialog, type AddItemDialogProps } from './AddItemDialog';
+import { AskedOfItem } from './change/AskedOfItem';
+import { useItemChanges } from './change/useItemChanges';
 import { addedText, LIBRARY_COPY as C } from './copy';
 import { LIBRARY_PATH, libraryHref } from './library-state';
 import { LibraryList } from './LibraryList';
 import type { LibraryView } from './load';
+import { Said } from './Said';
 
 export interface LibraryScreenProps {
   view: LibraryView;
@@ -42,15 +46,16 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
   const router = useRouter();
   const [adding, setAdding] = useState<LibraryKind | 'choose' | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const [added, setAdded] = useState<string | null>(null);
+  const [said, setSaid] = useState<SectionMessage | null>(null);
+  const changes = useItemChanges(view, setSaid);
   const open = () => {
-    setAdded(null);
+    setSaid(null);
     setAdding('choose');
   };
   const close = () => setAdding(null);
   const onAdded = (title: string) => {
     close();
-    setAdded(title);
+    setSaid({ ok: true, text: addedText(title) });
     // The newest comes first, but a search or a later page could still hide it.
     if (libraryHref(view.state) !== LIBRARY_PATH) {
       router.push(LIBRARY_PATH);
@@ -67,13 +72,10 @@ export function LibraryScreen(props: LibraryScreenProps): JSX.Element {
           </Button>
         }
       />
-      {added === null ? null : (
-        <Notice tone="info" role="status">
-          {addedText(added)}
-        </Notice>
-      )}
-      <LibraryList view={view} refusedSearch={refusedSearch} hasOwn={hasOwn} />
+      {said === null ? null : <Said said={said} />}
+      <LibraryList {...{ view, refusedSearch, hasOwn }} onAsk={changes.ask} />
       <Adding {...{ adding, onAdded }} onKind={setAdding} onClose={close} returnFocus={addButton} />
+      <AskedOfItem changes={changes} />
     </PageStack>
   );
 }

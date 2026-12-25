@@ -1,11 +1,6 @@
 'use client';
 
-import {
-  ArrowRightIcon,
-  CheckCircleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from '@open-lms/maker-ui';
+import { ArrowRightIcon, CheckCircleIcon, ChevronLeftIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
@@ -55,11 +50,15 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
     return null;
   }
   return (
-    <StepsRow aria-label="Previous and next item" data-in-reach>
+    <StepsRow
+      aria-label="Previous and next item"
+      data-in-reach
+      data-done={item.state === 'completed'}
+    >
       {previous === null ? null : (
         <Step
           href={itemPath(courseId, previous.id)}
-          aria-label={`Previous item: ${previous.title}`}
+          aria-label={`Previous lesson: ${previous.title}`}
           data-back
         >
           <ChevronLeftIcon />
@@ -69,11 +68,10 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
       {next === null ? null : (
         <Step
           href={itemPath(courseId, next.id)}
-          aria-label={`Next item: ${next.title}`}
-          data-main={item.state === 'completed'}
+          aria-label={`Next lesson: ${next.title}`}
+          data-main="true"
         >
-          Next item
-          <ChevronRightIcon />
+          Next lesson
         </Step>
       )}
     </StepsRow>

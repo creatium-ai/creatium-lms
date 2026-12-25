@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent, type JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { ActionLink } from './parts';
-import type { StateAction } from './state-copy';
+import { COMPANY_STATES, type StateAction } from './state-copy';
 
 export interface AuthPaths {
   /** Where sign-in lives; null draws no sign-in button. */
@@ -52,6 +52,8 @@ export function keepQuery(event: FormEvent<HTMLFormElement>): void {
 interface SignInFormProps {
   path: string;
   returnTo?: string;
+  /** Sets up a one-time code on the way. */
+  setUp?: boolean;
   label?: string;
   button?: Pick<ButtonProps, 'size' | 'variant'>;
 }
@@ -60,6 +62,7 @@ interface SignInFormProps {
 export function SignInForm({
   path,
   returnTo,
+  setUp,
   label = 'Sign in',
   button,
 }: SignInFormProps): JSX.Element {
@@ -67,6 +70,7 @@ export function SignInForm({
   return (
     <form action={path} method="get" onSubmit={returnTo === undefined ? keepQuery : undefined}>
       <input type="hidden" name="returnTo" value={returnTo ?? pathname} />
+      {setUp ? <input type="hidden" name="setup" value="two-step" /> : null}
       <Button type="submit" {...button}>
         {label}
       </Button>
@@ -115,6 +119,14 @@ export function StateActionButton({
 }: ActionProps): JSX.Element | null {
   if (action === 'retry') {
     return <RetryButton />;
+  }
+  if (action === 'reload') {
+    // The whole document: what this tab holds is about the other LMS.
+    return (
+      <Button startIcon={<RefreshIcon />} onClick={() => window.location.reload()}>
+        {COMPANY_STATES.company_changed.reload}
+      </Button>
+    );
   }
   if (action === 'learning') {
     return (

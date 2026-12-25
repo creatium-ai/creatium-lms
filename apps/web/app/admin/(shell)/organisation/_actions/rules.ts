@@ -44,6 +44,8 @@ export interface Refusal {
 }
 
 export const ORGANISATION_PATH = '/admin/organisation';
+export const unitHref = (id: string): string =>
+  `${ORGANISATION_PATH}?unit=${encodeURIComponent(id)}`;
 /** The source of a unit, a place or a role that a person gave, not a sync. */
 export const BY_HAND = 'manual';
 

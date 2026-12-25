@@ -1,3 +1,4 @@
+import { loadLmsRows } from '../../_lms/rows';
 import { learnerFailure, learnerPage, learnerTitle } from '../_guard/learner-page';
 import { loadCoachMemory, loadConnectors } from '../_learning/load';
 import { currentTheme } from '../_themes/current';
@@ -9,8 +10,12 @@ interface Props {
 
 export const generateMetadata = learnerTitle<Props>(SETTINGS_TITLE);
 
-export default learnerPage<Props>(async (_context, { searchParams }) => {
-  const [own, coachMemory] = await Promise.all([loadConnectors(), loadCoachMemory()]);
+export default learnerPage<Props>(async ({ me }, { searchParams }) => {
+  const [own, coachMemory, lms] = await Promise.all([
+    loadConnectors(),
+    loadCoachMemory(),
+    loadLmsRows(me.manyLms),
+  ]);
   if (!own.ok) {
     return learnerFailure(own.failure);
   }
@@ -18,5 +23,12 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
   const { connected: provider } = await searchParams;
   // Anyone can write the address, so it is believed only when the account really is connected.
   const fresh = own.data.find(({ id, connected }) => connected && id === provider);
-  return <Settings connectors={own.data} justConnected={fresh?.name} coachMemory={coachMemory} />;
+  return (
+    <Settings
+      connectors={own.data}
+      justConnected={fresh?.name}
+      coachMemory={coachMemory}
+      lms={lms}
+    />
+  );
 });

@@ -266,6 +266,15 @@ function change(call: Call, course: Course): Answer {
   return ok(counted(call.token, Object.assign(course, next)));
 }
 
+/** As in the real API: a course that anyone was ever enrolled in stays, also after they left it. */
+function deleteCourse({ state }: Call, { id }: Course): Answer {
+  if (state.enrolments.some((row) => row.courseId === id)) {
+    return failure('conflict');
+  }
+  state.courses = state.courses.filter((course) => course.id !== id);
+  return ok({ id });
+}
+
 function setPublished({ token }: Call, course: Course, published: boolean): Answer {
   return published && !canOpen(token, course)
     ? failure('conflict')
@@ -360,8 +369,12 @@ function addSample(call: Call): Answer {
   }
   const url = 'http://localhost/entry/sample.html';
   const content = { kind: 'link', url, completionRule: 'on_open' } as const;
-  const made = create({ ...call, body: { title: SAMPLE_TITLE, content } });
-  return ok({ ...Object.assign(made.body as Course, { published: true }) });
+  const made = create({ ...call, body: { title: SAMPLE_TITLE } });
+  const { id } = made.body as Course;
+  const course = call.state.courses.find((one) => one.id === id)!;
+  const modules = [{ title: 'Start here', items: [{ title: 'A quick look around', content }] }];
+  saveModules(call.token, course, false, { revision: 0, modules });
+  return ok(counted(call.token, Object.assign(course, { published: true })));
 }
 
 const SECTION = 4;
@@ -492,6 +505,12 @@ const ROUTES: readonly Route[] = [
     pattern: at(ONE),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => change(call, course)),
+  },
+  {
+    method: 'DELETE',
+    pattern: at(ONE),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => deleteCourse(call, course)),
   },
   {
     method: 'GET',

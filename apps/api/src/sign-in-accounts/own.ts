@@ -3,8 +3,8 @@ import { type AdminCall } from './admin-api.js';
 import { signsInByCode } from './by-code-role.js';
 import { AccountsFault, type Step } from './fault.js';
 import { ruleToShow } from './password-words.js';
-import { removeRole } from './roles.js';
-import { isLinked, isObject, listFrom, setPassword, userPath } from './users.js';
+import { ensureRole, removeRole } from './roles.js';
+import { isLinked, isObject, linksOf, listFrom, setPassword, userPath } from './users.js';
 
 const NOT_FOUND = 404;
 
@@ -20,9 +20,27 @@ async function read(call: AdminCall, id: string) {
   if (!isObject(body) || body.id !== id) {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  const { federationLink, attributes } = body;
-  const directory = isObject(attributes) && attributes.LDAP_ID !== undefined;
-  return { id, directory: directory || (typeof federationLink === 'string' && !!federationLink) };
+  const { federationLink, attributes, enabled } = body;
+  if (typeof federationLink === 'string' && federationLink) {
+    return { id, directory: federationLink, enabled };
+  }
+  // Once from a directory that is not connected any more.
+  const left = isObject(attributes) && attributes.LDAP_ID !== undefined;
+  return { id, directory: left ? 'unknown' : undefined, enabled };
+}
+
+async function tiedTo(call: AdminCall, id: string): Promise<string[] | undefined> {
+  const account = await read(call, id);
+  if (!account) {
+    return undefined;
+  }
+  const services = (await linksOf(call, id)).map((link) => {
+    if (!isObject(link) || typeof link.identityProvider !== 'string') {
+      throw new AccountsFault('unreadable', { step: 'links' });
+    }
+    return link.identityProvider;
+  });
+  return account.directory ? [...services, `directory:${account.directory}`] : services;
 }
 
 async function credentialsOf(call: AdminCall, id: string) {
@@ -52,7 +70,8 @@ async function look(call: AdminCall, id: string): Promise<OwnAccount | undefined
     password,
     // Someone else, such as a school or a directory, may decide how the person signs in.
     managedHere:
-      !account.directory &&
+      account.enabled !== false &&
+      account.directory === undefined &&
       !(await isLinked(call, account)) &&
       (password || (await signsInByCode(call, id))),
     ...(authenticators.length > 0 ? { twoStepSince: since(authenticators) } : {}),
@@ -85,10 +104,14 @@ async function turnOffTwoStep(call: AdminCall, id: string, adminRole: string): P
 export function ownAccounts(call: AdminCall, adminRole: string): OwnAccounts {
   return {
     look: (id) => look(call, id),
+    tiedTo: (id) => tiedTo(call, id),
     setPassword: async (id, password) => {
       const set = await setPassword(call, id, password);
       return set.ok ? set : { ok: false, rule: ruleToShow(set.rule, password) };
     },
     turnOffTwoStep: (id) => turnOffTwoStep(call, id, adminRole),
+    askForCode: async (id) => {
+      await ensureRole(call, id, adminRole);
+    },
   };
 }

@@ -19,37 +19,45 @@ const ADDRESS_ERROR = 'Enter the full address, starting with https://';
 interface FieldCopy {
   label: string;
   hint: string;
+  /** What goes in the empty box looks like this. */
+  placeholder: string;
   error: string;
 }
 export const FIELDS: Readonly<Record<ToolField, FieldCopy>> = {
   name: {
     label: 'Name',
     hint: 'Course authors choose the tool by this name.',
+    placeholder: 'Practice lab',
     error: 'Enter a name of at most 200 characters.',
   },
   loginUrl: {
     label: 'Login address',
     hint: 'Tools also call it the OIDC login or initiate login URL.',
+    placeholder: 'https://tool.example.org/login',
     error: ADDRESS_ERROR,
   },
   targetLinkUri: {
     label: 'Launch address',
     hint: 'Where a course opens the tool. Also called the target link URI.',
+    placeholder: 'https://tool.example.org/launch',
     error: ADDRESS_ERROR,
   },
   redirectUris: {
     label: 'Redirect addresses',
     hint: 'One on each line, exactly as the tool gives them. Leave empty if it is only the launch address.',
+    placeholder: 'https://tool.example.org/redirect',
     error: 'Enter up to 10 full addresses, each on its own line and starting with https://',
   },
   keyUrl: {
     label: 'Key address',
     hint: 'Also called the public JWKS or keyset URL.',
+    placeholder: 'https://tool.example.org/keys',
     error: ADDRESS_ERROR,
   },
   keyText: {
     label: 'Public key',
     hint: 'It starts with BEGIN PUBLIC KEY, or it is a JWK. Never paste a private key.',
+    placeholder: '-----BEGIN PUBLIC KEY-----',
     error:
       'This is not a public key we can use. Paste an RSA key of 2048 bits or more, or an EC key (P-256 or P-384), and never a private key.',
   },

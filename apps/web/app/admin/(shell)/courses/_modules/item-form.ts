@@ -18,6 +18,7 @@ import {
   LINK_COPY,
   linkShownOf,
   linkValuesOf,
+  ruleOf,
   type LinkValues,
 } from '../_form/link-shown';
 import { changedTo, oneLine, type DraftItem } from './draft';
@@ -74,7 +75,9 @@ function typedIn({ content }: CreateCourseBody, values: ItemValues): ShownConten
   if (content?.kind === 'video') {
     return { ...content, url: content.url ?? null, file: null };
   }
-  return content?.kind === 'link' ? { ...content, ...linkShownOf(values) } : undefined;
+  return content?.kind === 'link'
+    ? { ...content, ...linkShownOf(values), completionRule: ruleOf(values) }
+    : undefined;
 }
 
 /** An item as typed: a new one, or what an item becomes. */

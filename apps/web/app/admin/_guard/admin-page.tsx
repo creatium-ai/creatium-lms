@@ -65,20 +65,19 @@ export function adminNotFoundPage() {
 }
 
 /**
- * The page at a section's own address, such as `/admin/settings`. A section has no screen of
- * its own, so this goes where the rail's item for it goes: the first of its pages the person may
- * open. A person who may open none is told so, as on any page they may not open.
+ * The page at a section's own address, such as `/admin/settings`: the list of its pages. A person
+ * with one page to open, or none, is sent on instead.
  */
-export function adminSectionPage(key: AdminSectionKey) {
-  return async function AdminSectionPage(): Promise<ReactNode> {
+export function adminSectionPage<Props = unknown>(
+  key: AdminSectionKey,
+  render: (me: Me, props: Props | undefined) => ReactNode,
+) {
+  return async function AdminSectionPage(props?: Props): Promise<ReactNode> {
     const decision = decideSection(await loadMe(), key);
     if (decision.kind === 'state') {
       return refused(decision.state);
     }
-    if (decision.kind === 'page_refused') {
-      return <PageRefused label={ADMIN_SECTIONS[key].label} />;
-    }
-    return redirect(decision.path);
+    return decision.kind === 'open' ? render(decision.me, props) : redirect(decision.path);
   };
 }
 
@@ -87,11 +86,11 @@ const NOT_FOUND_TITLE = 'Page not found';
 // Written out in full: a title template in the shell layout would skip the page beside it.
 const titled = (name: string): { title: string } => ({ title: `${name} · ${ADMIN_TITLE}` });
 
-/** For a page below a menu entry's own, which has a name and a rule of its own. */
-export interface PageTitle {
-  name: string;
+/** A page below a menu entry can have its own name and an extra rule for opening it. */
+export interface PageTitle<Props = unknown> {
+  name: string | ((props?: Props) => Promise<string | undefined>);
   /** What the page itself asks for, on top of the entry's permission. */
-  mayOpen: (me: Me) => boolean;
+  mayOpen?: (me: Me) => boolean | Promise<boolean>;
 }
 
 /**
@@ -99,27 +98,27 @@ export interface PageTitle {
  * so the name of a page is only shown to a person who may open it. Pass null for the page of
  * an address nothing lives at.
  */
-export function adminTitle(key: string | null, page?: PageTitle) {
+export function adminTitle<Props = unknown>(key: string | null, page?: PageTitle<Props>) {
   const entry = key === null ? null : entryByKey(key);
-  return async function generateMetadata(): Promise<{ title: string }> {
+  const { name, mayOpen } = page ?? {};
+  return async function generateMetadata(props?: Props): Promise<{ title: string }> {
     const decision = decidePage(await loadMe(), entry);
     if (decision.kind === 'state') {
       return titled(STATE_COPY[decision.state.kind].title);
     }
-    if (decision.kind === 'page_refused' || page?.mayOpen(decision.me) === false) {
+    if (decision.kind === 'page_refused' || (await mayOpen?.(decision.me)) === false) {
       return titled(REFUSED_TITLE);
     }
-    return titled(page?.name ?? entry?.label ?? NOT_FOUND_TITLE);
+    const title = typeof name === 'function' ? await name(props) : name;
+    return titled(title ?? entry?.label ?? NOT_FOUND_TITLE);
   };
 }
 
-/** The same for a section's own address: its name only for a person it leads somewhere. */
+/** The same for a section's own address. */
 export function adminSectionTitle(key: AdminSectionKey) {
   return async function generateMetadata(): Promise<{ title: string }> {
     const decision = decideSection(await loadMe(), key);
-    if (decision.kind === 'state') {
-      return titled(STATE_COPY[decision.state.kind].title);
-    }
-    return titled(decision.kind === 'go' ? ADMIN_SECTIONS[key].label : REFUSED_TITLE);
+    const { label } = ADMIN_SECTIONS[key];
+    return titled(decision.kind === 'state' ? STATE_COPY[decision.state.kind].title : label);
   };
 }

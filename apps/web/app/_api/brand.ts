@@ -18,6 +18,8 @@ export type PictureKind = BrandPictureKind;
 
 /** How the organisation looks, with addresses a browser can load its pictures from. */
 export type BrandView = {
+  /** Null: nobody has named it yet, or it could not be read. */
+  name: string | null;
   look: BrandLook | null;
   /** The learner theme that was picked; null while none was. */
   theme: LearnerThemeId | null;
@@ -26,6 +28,7 @@ export type BrandView = {
 } & Record<PictureKind, string | null>;
 
 const PLAIN: BrandView = {
+  name: null,
   look: null,
   theme: null,
   logo: null,
@@ -40,6 +43,7 @@ const addressOf = (kind: PictureKind, picture: { version: string } | null): stri
 
 export const viewOf = (brand: Brand): BrandView => ({
   ...PLAIN,
+  name: brand.name,
   look: brand.look,
   theme: brand.theme,
   ...Object.fromEntries(BRAND_PICTURE_KINDS.map((kind) => [kind, addressOf(kind, brand[kind])])),

@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/first-admin';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
-import { ADMIN_SIGN_IN } from '../../../pages/admin-shell-page';
+import { ADMIN_SIGN_IN, ADMIN_SIGN_UP } from '../../../pages/admin-shell-page';
 
 test.skip(noMockApi, 'needs an install of its own');
 
@@ -123,7 +123,7 @@ test('the first visitor corrects the form and goes on to sign in by keyboard', a
     await expect(page.getByRole('button', { name: 'Create account' })).toHaveCount(0);
     await expectSound(page);
     await page.goto(`${install.web}/admin/sign-up`);
-    await expect(page.getByRole('heading', { name: 'Set up your LMS' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: ADMIN_SIGN_UP })).toBeVisible();
     await expect(fields.form).toHaveCount(0);
   });
 });

@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { type Express } from 'express';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { CompanySignInPass, CompanySignUpResponse, ErrorBody } from '@open-lms/contracts';
@@ -25,6 +25,9 @@ import {
   SETTINGS,
   tokenAnswer,
 } from '../../sign-in-accounts/__tests__/fake-http.js';
+import { giveToEveryCompany } from '../../sample-courses/give.js';
+import { loadSampleCourses, type SampleCourses } from '../../sample-courses/settings.js';
+import { readyCourse } from '../../sample-courses/__tests__/ready-course.js';
 import { keycloakAccounts } from '../../sign-in-accounts/keycloak.js';
 
 const START = '/company-sign-up';
@@ -72,11 +75,12 @@ beforeEach(() => {
   };
 });
 
-function server(send: Mailer = mailer) {
+function server(send: Mailer = mailer, sampleCourses?: SampleCourses) {
   return createApp({
     db: t.db,
     logger: createLogger({ service: 'test', destination: logs.stream }),
     invites: { mailer: send, accounts, webOrigin: 'https://learn.example.test' },
+    sampleCourses,
   });
 }
 
@@ -111,9 +115,9 @@ async function call(app: Express, path: string, data?: object, ip = IP, peer = '
 const routes = (app: Express) =>
   (app.locals.routes as RouteInfo[]).filter((r) => r.path.startsWith(START));
 
-async function sent(app: Express) {
+async function sent(app: Express, details = company) {
   const before = mailer.sent.length;
-  const answer = await call(app, START, company);
+  const answer = await call(app, START, details);
   expect(answer.status).toBe(200);
   await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
   const { id } = CompanySignUpResponse.parse(answer.body);
@@ -175,7 +179,7 @@ it('exposes only public, documented routes and never takes a password in step on
   expect(JSON.stringify(logs.lines())).not.toContain(PASSWORD);
 });
 
-it('answers identically for an existing person in any company, but mails only a sign-in link', async () => {
+it('answers identically for an existing person in any company, and mails them a code too', async () => {
   const app = server();
   const email = 'existing@example.test';
   await seedPerson(t.db, await seedOrganisation(t.db), {
@@ -192,11 +196,43 @@ it('answers identically for an existing person in any company, but mails only a 
   expect(fresh.body).not.toEqual(known.body);
   await vi.waitFor(() => expect(mailer.sent).toHaveLength(2));
   const notice = mailer.sent.find((m) => m.to === email);
-  expect(notice?.text).toContain('https://learn.example.test/auth/sign-in');
-  expect(notice?.text).not.toMatch(/\b\d{6}\b/);
+  expect(notice?.text).toContain('You already have an account');
+  const code = /\b\d{6}\b/.exec(notice?.text ?? '')?.[0];
+  expect(code).toBeDefined();
+  // Even the right code never makes a company or sets a password for them.
   const id = CompanySignUpResponse.parse(known.body).id;
-  expect((await call(app, CONFIRM, { id, code: '123456', password: PASSWORD })).status).toBe(400);
+  expect((await call(app, CONFIRM, { id, code, password: PASSWORD })).status).toBe(400);
   expect(chosen).toHaveLength(0);
+});
+
+it.each([
+  ['accounts stay in one LMS', {}, false],
+  ['they can have several', { COMPANY_SHARED_ACCOUNTS: 'true' }, true],
+  [
+    'nobody makes a second',
+    { COMPANY_SHARED_ACCOUNTS: 'true', COMPANY_SIGN_UP_MORE: 'off' },
+    false,
+  ],
+])('names the new LMS in the mail to someone who has one: %s', async (_when, settings, named) => {
+  for (const [name, value] of Object.entries(settings)) {
+    vi.stubEnv(name, value);
+  }
+  await seedPerson(t.db, await seedOrganisation(t.db), { email: company.email });
+  expect((await call(server(), START, company)).status).toBe(200);
+  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+  expect(mailer.sent[0].text).toContain('You already have an account');
+  expect(mailer.sent[0].text.includes('also makes Pine School')).toBe(named);
+});
+
+it('names the new LMS in the mail to someone whose account has none yet', async () => {
+  accounts = {
+    ...accounts,
+    canSignIn: () => Promise.resolve(true),
+    passFor: () => Promise.resolve(undefined),
+  };
+  expect((await call(server(), START, company)).status).toBe(200);
+  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+  expect(mailer.sent[0].text).toContain('also makes Pine School');
 });
 
 it('keeps the same public answer but sends no sign-up mail to a closed company', async () => {
@@ -217,7 +253,7 @@ it('keeps the same public answer but sends no sign-up mail to a closed company',
   }
   await vi.waitFor(() => expect(mailer.sent.map((mail) => mail.to)).toContain(openEmail));
   expect(mailer.sent.map((mail) => mail.to)).toEqual([openEmail]);
-  expect(mailer.sent[0].text).toContain('/auth/sign-in');
+  expect(mailer.sent[0].text).toMatch(/\b\d{6}\b/);
   expect(chosen).toHaveLength(0);
 });
 
@@ -256,11 +292,34 @@ it('shows the next free address both before sending and if taken while the code 
   expect(chosen).toHaveLength(0);
 });
 
-it('ends the old code on resend, locks out five wrong guesses across instances and checks expiry', async () => {
+it('keeps the first code valid when another browser starts with the same email', async () => {
   const app = server();
-  const old = await sent(app);
+  const { id, code } = await sent(app);
+  const other = { name: 'Elm School', slug: 'elm-school', email: company.email };
+  const second = await call(app, START, other, '192.0.2.9');
+  expect(second.status).toBe(200);
+  expect(CompanySignUpResponse.parse(second.body).id).not.toBe(id);
+
+  const checked = await call(app, START + '/check', { id, code });
+  expect(checked).toMatchObject({ status: 200, body: { proof: expect.any(String) } });
+});
+
+it('lets each code work with its own request after a resend', async () => {
+  const app = server();
+  const first = await sent(app);
+  const resend = await sent(app);
+  expect(resend.id).not.toBe(first.id);
+  for (const { id, code } of [first, resend]) {
+    expect(await call(app, START + '/check', { id, code })).toMatchObject({
+      status: 200,
+      body: { proof: expect.any(String) },
+    });
+  }
+});
+
+it('locks out five wrong guesses across instances and checks expiry', async () => {
+  const app = server();
   const body = await sent(app);
-  expect((await call(app, CONFIRM, old)).status).toBe(400);
   const wrong = body.code === '100000' ? '200000' : '100000';
   for (let i = 0; i < 5; i++) {
     expect((await call(app, CONFIRM, { ...body, code: wrong })).status).toBe(400);
@@ -274,6 +333,33 @@ it('ends the old code on resend, locks out five wrong guesses across instances a
     .where(eq(schema.companySignUps.id, next.id));
   expect((await call(app, CONFIRM, next)).status).toBe(400);
   expect(chosen).toHaveLength(0);
+});
+
+it('creates one company and account when different requests for the same email confirm at once', async () => {
+  const app = server();
+  const first = await sent(app);
+  const otherSlug = company.slug + '-other';
+  const other = await sent(app, { ...company, slug: otherSlug });
+  expect(await pending(first.id)).toHaveLength(1);
+  expect(await pending(other.id)).toHaveLength(1);
+  const requests = [first, other];
+  const results = await Promise.all(requests.map((body) => call(app, CONFIRM, body)));
+  expect(results.map(({ status }) => status).sort()).toEqual([200, 400]);
+  expect(chosen).toHaveLength(1);
+  const made = await t.db
+    .select()
+    .from(schema.organisations)
+    .where(inArray(schema.organisations.slug, [company.slug, otherSlug]));
+  expect(made).toMatchObject([{ id: chosen[0].organisationId }]);
+  const people = await t.db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.email, company.email));
+  expect(people).toMatchObject([
+    { id: chosen[0].personId, organisationId: chosen[0].organisationId },
+  ]);
+  const loser = requests[results.findIndex(({ status }) => status === 400)];
+  expect(await pending(loser.id)).toEqual([]);
 });
 
 it('creates one company on simultaneous confirmations and signs the new IT admin straight in', async () => {
@@ -395,13 +481,13 @@ it('applies a shared mail ceiling only by explicit setting, and logs why mail st
   expect(JSON.stringify(logs.lines())).toContain('COMPANY_SIGN_UP_MAILS_TOTAL');
 });
 
-it('sends a sign-in link if the sign-in server knows a usable account before its first LMS visit', async () => {
+it('says who has an account in the mail if the sign-in server knows a usable account before its first LMS visit', async () => {
   accounts.canSignIn = async (email) => email === company.email;
   const answer = await call(server(), START, company);
   expect(answer.status).toBe(200);
   await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
-  expect(mailer.sent[0].text).toContain('/auth/sign-in');
-  expect(mailer.sent[0].text).not.toMatch(/\b\d{6}\b/);
+  expect(mailer.sent[0].text).toContain('You already have an account');
+  expect(mailer.sent[0].text).toMatch(/\b\d{6}\b/);
 });
 
 it('logs a failed delivery without the mail contents and returns the usual response', async () => {
@@ -432,4 +518,52 @@ it('applies the configured company cap before any account is made', async () => 
   ]);
   expect(await companies()).toEqual([]);
   expect(chosen).toHaveLength(0);
+});
+
+const coursesOf = (organisationId: string) =>
+  t.db.select().from(schema.courses).where(eq(schema.courses.organisationId, organisationId));
+
+it('gives a new company the ready courses before the first sign-in', async () => {
+  const app = server(mailer, [readyCourse('Fire'), readyCourse('Water')]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(made.readyCourses).toHaveLength(2);
+  expect((await coursesOf(made.id)).map(({ title }) => title).sort()).toEqual(['Fire', 'Water']);
+  const others = await t.db.select().from(schema.courses);
+  expect(others.every(({ organisationId }) => organisationId === made.id)).toBe(true);
+});
+
+it.each([
+  ['the address it took', () => company.slug],
+  ['another company', () => crypto.randomUUID()],
+])('gives a new company no course that names %s', async (_what, named) => {
+  const others = { ...readyCourse('Water'), onlyFor: [named()] };
+  const app = server(mailer, [readyCourse('Fire'), others]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect((await coursesOf(made.id)).map(({ title }) => title)).toEqual(['Fire']);
+});
+
+it('completes the sign-up when the courses cannot be added, and they are added later', async () => {
+  const app = server(mailer, [readyCourse('Fire'), readyCourse('')]);
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(await coursesOf(made.id)).toEqual([]);
+  expect(logs.lines()).toContainEqual(
+    expect.objectContaining({
+      msg: expect.stringContaining('ready-made content'),
+      organisationId: made.id,
+    }),
+  );
+  await giveToEveryCompany(t.db, [readyCourse('Fire')], () => undefined);
+  expect(await coursesOf(made.id)).toMatchObject([{ title: 'Fire' }]);
+});
+
+it('adds nothing at sign-up when the file cannot be used', async () => {
+  const env = { LMS_SAMPLE_COURSE_FILE: 'no-such-file.json' };
+  const app = server(mailer, await loadSampleCourses(env, () => undefined));
+  expect((await call(app, CONFIRM, await sent(app))).status).toBe(200);
+  const [made] = await companies();
+  expect(made.readyCourses).toEqual([]);
+  expect(await coursesOf(made.id)).toEqual([]);
 });

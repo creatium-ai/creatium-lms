@@ -25,6 +25,20 @@ describe('the quiet line under a module', () => {
     expect(lineOf('The basics', ...kinds)).toBe(said);
   });
 
+  it('calls a link what it is labelled', () => {
+    const link = (activity?: CurriculumItem['activity']): CurriculumItem => ({
+      key: String(activity),
+      kind: 'link',
+      activity,
+      name: 'A lesson',
+      about: '',
+    });
+    const items = [link('video'), link('video'), link('assessment'), link()];
+    expect(moduleLine({ key: 'module', title: 'The basics', items })).toBe(
+      'Videos, an assessment and a web page',
+    );
+  });
+
   it('is left out where it would say nothing new, or not all of it', () => {
     expect(lineOf('The basics')).toBeNull();
     expect(lineOf('lesson 1', 'video')).toBeNull();

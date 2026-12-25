@@ -1,4 +1,5 @@
 import type { BrandLook, CoachMemory, LearnerThemeId } from '@open-lms/contracts';
+import type { LmsRow } from '../../_lms/row';
 import type { ComponentType, ReactNode } from 'react';
 import type { MyCourse, MyCourseList } from '../../_api/my-course';
 import type { Brand, Ground } from '../_home/brand';
@@ -12,6 +13,8 @@ export interface LearnerPerson {
   name: string;
   /** True when some part of the admin area is open to this person, or waits for a one-time code. */
   hasAdminAccess: boolean;
+  /** Set when their account has, or may make, more than this one LMS. */
+  manyLms?: true;
 }
 
 /** What the account menu shows of the person beside their name. */
@@ -82,6 +85,8 @@ export interface SettingsProps {
   justConnected?: string;
   /** What coaches remember of the person. Left out where there is nothing to switch. */
   coachMemory?: CoachMemory;
+  /** Their account's LMSs, once there are two or more. */
+  lms?: readonly LmsRow[];
 }
 
 /**

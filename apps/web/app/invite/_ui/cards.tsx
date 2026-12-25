@@ -5,6 +5,7 @@ import type { JSX, Ref } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { ADMIN_HOME } from '../../admin/_menu/menu';
 import { PRODUCT_NAME } from '../../admin/_ui/brand';
+import { ActionLink } from '../../admin/_ui/parts';
 import { RetryButton } from '../../admin/_ui/StateActions';
 import * as C from './copy';
 import { InviteCard } from './InviteCard';
@@ -18,11 +19,14 @@ export interface CardProps {
 export interface OpenCardProps extends CardProps {
   invite: InviteOpenResponse;
   signInPath: string;
+  /** Where sign-in comes back to when one account can be in several LMSs. */
+  joinPath?: string;
 }
 
-const signInOf = ({ invite, signInPath }: OpenCardProps) => ({
+const signInOf = ({ invite, signInPath, joinPath }: OpenCardProps) => ({
   signInPath,
-  returnTo: invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME,
+  // Through the link again, for an account that may be in another LMS already.
+  returnTo: joinPath ?? (invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME),
   email: invite.email,
 });
 
@@ -77,20 +81,29 @@ export function HasPasswordCard(props: OpenCardProps): JSX.Element {
 
 export interface JoinedCardProps extends CardProps {
   signInPath: string;
+  /** As on an open invite. */
+  joinPath?: string;
 }
 
 /**
  * The API says nothing about the person behind a used link, so sign-in starts from scratch and
  * the bare address then sends them to the area that is theirs.
  */
-export function JoinedCard({ signInPath, titleRef }: JoinedCardProps): JSX.Element {
+export function JoinedCard({ signInPath, joinPath, titleRef }: JoinedCardProps): JSX.Element {
   return (
     <InviteCard
       icon="checkCircle"
       from={PRODUCT_NAME}
       title={C.JOINED}
       titleRef={titleRef}
-      actions={<ToSignIn signInPath={signInPath} returnTo="/" label={C.SIGN_IN} />}
+      actions={
+        <ToSignIn
+          signInPath={signInPath}
+          returnTo={joinPath ?? '/'}
+          agrees={joinPath !== undefined}
+          label={C.SIGN_IN}
+        />
+      }
     >
       {C.JOINED_NOTE}
     </InviteCard>
@@ -101,6 +114,20 @@ export function NotValidCard({ titleRef }: CardProps): JSX.Element {
   return (
     <InviteCard icon="alert" from={PRODUCT_NAME} title={C.NOT_VALID} titleRef={titleRef}>
       {C.ASK_ADMIN}
+    </InviteCard>
+  );
+}
+
+/** The same for every reason, so it says nothing about the account to whoever holds the link. */
+export function RefusedCard(): JSX.Element {
+  return (
+    <InviteCard
+      icon="alert"
+      from={PRODUCT_NAME}
+      title={C.REFUSED_TITLE}
+      actions={<ActionLink href={LEARNER_HOME}>{C.GO_ON}</ActionLink>}
+    >
+      {C.REFUSED_NOTE}
     </InviteCard>
   );
 }

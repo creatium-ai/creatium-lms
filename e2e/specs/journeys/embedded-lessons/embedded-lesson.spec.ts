@@ -92,7 +92,7 @@ test('a learner plays it inside the course page, and finishes it', async ({
   // density. A real screen of that density takes them, so the phone project presses a key instead.
   await (isMobile ? play.press('Enter') : play.click());
   await expect(page.frameLocator('iframe').getByRole('button')).toHaveText('Playing');
-  await expect(learner.main.getByRole('link', { name: 'Open in a new tab' })).toBeVisible();
+  await expect(learner.main.getByRole('link', { name: 'Open it in a new tab.' })).toBeVisible();
   const box = await frame.boundingBox();
   const width = page.viewportSize()?.width ?? 0;
   expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
