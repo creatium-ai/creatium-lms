@@ -43,7 +43,10 @@ describe('reading a file', () => {
       },
     });
     const read = websiteReader(() => Promise.resolve(new Response(endless, HTML)));
-    expect((await read(url, 'text/html', 2500))?.text).toHaveLength(2500);
+    expect(await read(url, ['text/html'], 2500)).toMatchObject({
+      bytes: Buffer.from('a'.repeat(2500)),
+      isWhole: false,
+    });
     expect(isClosed).toBe(true);
   });
 
@@ -51,7 +54,7 @@ describe('reading a file', () => {
     const packed = gzipSync('a'.repeat(5_000_000));
     const headers = { 'content-type': 'text/html', 'content-encoding': 'gzip' };
     const read = websiteReader(() => Promise.resolve(new Response(packed, { headers })));
-    expect((await read(url, 'text/html', 2500))?.text).toBe('a'.repeat(2500));
+    expect((await read(url, ['text/html'], 2500))?.bytes.toString()).toBe('a'.repeat(2500));
   });
 
   it('gives up when the time for everything is over', async () => {
@@ -59,6 +62,6 @@ describe('reading a file', () => {
       new Promise<Response>((_done, fail) => {
         init?.signal?.addEventListener('abort', () => fail(new Error('too late')));
       });
-    await expect(websiteReader(silent, 20)(url, 'text/html', 100)).resolves.toBeUndefined();
+    await expect(websiteReader(silent, 20)(url, ['text/html'], 100)).resolves.toBeUndefined();
   });
 });

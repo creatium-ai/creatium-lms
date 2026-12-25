@@ -118,6 +118,7 @@ it('reports excess CSV rows in file order and skips them only with skipRefused',
   expect(await peopleOf(admin)).toHaveLength(1);
   expect(ImportResponse.parse((await file(admin, '?skipRefused=true', csv)).body)).toEqual({
     added: 1,
+    changed: 0,
     existing: 0,
     skipped: 2,
     peopleLimit: 2,
@@ -126,6 +127,7 @@ it('reports excess CSV rows in file order and skips them only with skipRefused',
   expect((await peopleOf(admin)).map(({ email }) => email)).toContain('z@example.test');
   expect(ImportResponse.parse((await file(other, '', 'email\na@example.test')).body)).toEqual({
     added: 1,
+    changed: 0,
     existing: 0,
     skipped: 0,
   });

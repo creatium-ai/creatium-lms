@@ -62,7 +62,10 @@ function Manager({ unit, holder, changes }: ManagerProps): JSX.Element {
           <RemoveButton
             label={C.removeManager(name, unit.name)}
             loading={changes.pending === holder.id}
-            onRemove={() => void changes.run(holder.id, name, 'remove')}
+            question={C.takeManager(name, unit.name, sources)}
+            onRemove={async () => {
+              await changes.run(holder.id, name, 'remove');
+            }}
           />
         ) : null}
       </S.HolderTop>

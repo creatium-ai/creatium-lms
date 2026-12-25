@@ -16,6 +16,9 @@
   --paper: #fcf5ea;
   --veil: color-mix(in srgb, var(--paper) 90%, transparent);
   --cream: #f8ebd0;
+  /* Large cards. A brand's own are almost white: a tint of some colors is too strong there. */
+  --surface: var(--cream);
+  --surface-hover: var(--warm);
   --ink: #1d2424;
   --ink-soft: #565f5e;
   --glass: linear-gradient(
