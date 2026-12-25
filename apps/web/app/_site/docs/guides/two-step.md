@@ -8,6 +8,7 @@ Without it, whoever can read an admin's email can get into the admin pages.
 
 1. Set `REQUIRE_ADMIN_MFA=true`, best before the first admin account is made. It is off by default on every kind of install.
 2. Restart. On Render, Railway and CapRover, set it on `auth` as well as on `api`. With a Keycloak of your own, set it there too.
+3. If that Keycloak doesn't run our image, also run `apply-authenticator-step.sh` once. The official image doesn't read the setting, so admins would not be asked for a code and could not open the admin pages. See [how to run it](https://github.com/creatium-ai/creatium-lms/blob/main/docs/deploy.md#require-it-of-every-admin).
 
 **Never set it on `api` alone.** The first admin could then not open the admin pages.
 
