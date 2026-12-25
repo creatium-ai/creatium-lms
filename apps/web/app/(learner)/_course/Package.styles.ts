@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { GLASS_EDGE } from './tones';
+import { BUTTON_CORNER, GLASS_EDGE } from './tones';
 
 // A finger on the content scrolls the content, so some of the page always stays in reach.
 const PAGE_LEFT_IN_VIEW = 160;
@@ -60,7 +60,7 @@ export const OpenLink = styled('a')(({ theme }) => ({
   alignItems: 'center',
   minHeight: 44,
   paddingInline: theme.maker.space.lg,
-  borderRadius: 99,
+  borderRadius: BUTTON_CORNER,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',

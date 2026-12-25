@@ -31,7 +31,7 @@ const ROW = {
   padding: 10,
   paddingRight: 44,
   '& > i': { flex: 'none', width: 84, minHeight: 0, height: 80, borderRadius: 13 },
-  '& > span': { margin: '0 0 0 16px', fontSize: 15.5 },
+  '& > span': { margin: '0 0 0 16px', fontSize: 16 },
   '&:has(:checked)::after': {
     top: 'calc(50% - 12px)',
     right: 12,
@@ -82,7 +82,7 @@ export const Pick = styled('label')(({ theme: { maker } }) => ({
   '& > i': { flex: 1, minHeight: 150, borderRadius: 14, background: 'center / cover no-repeat' },
   '& > span': {
     margin: '15px 8px 0',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: 500,
     letterSpacing: '-0.02em',
     color: maker.surface.action,
