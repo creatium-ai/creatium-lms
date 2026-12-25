@@ -463,6 +463,20 @@
       "when": 1798195757355,
       "tag": "0065_search_without_accents",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798207753641,
+      "tag": "0066_active_course",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798214902735,
+      "tag": "0067_google_accounts",
+      "breakpoints": true
     }
   ]
 }

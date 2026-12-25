@@ -8,6 +8,9 @@ import { TEAL } from './tones';
 /** Above the player: the way back, quiet beside the lesson itself. */
 export const Back = styled(ActionLink)({
   justifySelf: 'start',
+  // One line, however long the name is: the arrow keeps its size and the name ends in "...".
+  maxWidth: '100%',
+  '& svg': { flexShrink: 0 },
   color: TEAL,
   textDecoration: 'none',
   '&:hover': { textDecoration: 'underline' },
@@ -86,10 +89,7 @@ export const Title = styled('div')(({ theme }) => ({
     [theme.breakpoints.up('md')]: { fontSize: 30 },
   },
   '& p': { ...theme.typography.body, margin: '6px 0 0', color: theme.maker.text.secondary },
-  '& p b': { fontWeight: 500, color: TEAL },
   '& p strong': { fontWeight: 600, color: TEAL },
-  // On a phone the way back above the player already names the course.
-  '@media (width < 700px)': { '& [data-wide]': { display: 'none' } },
 }));
 
 export const DoneBanner = styled('div')(({ theme }) => ({
@@ -121,5 +121,11 @@ export const AnyLength = styled('span')(({ theme }) => ({
   minWidth: 0,
   overflowWrap: 'anywhere',
 }));
+
+export const OneLine = styled(AnyLength)({
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
 
 export const MidwayRoot = styled('div')({ '&:focus': { outline: 'none' } });

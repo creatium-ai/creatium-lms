@@ -11,6 +11,7 @@ interface ChangeCourseProps {
   /** There are more courses than these. */
   hasMore: boolean;
   activeId: string;
+  onPick: (courseId: string) => void;
 }
 
 /** Closes on Escape, with the focus back on the arrow, and on a press or a move to anything else. */
@@ -66,7 +67,7 @@ function Choice(props: { course: CourseCard; isActive: boolean; onPick: () => vo
   );
 }
 
-function Choices(props: ChangeCourseProps & { onPick: () => void }): JSX.Element {
+function Choices(props: ChangeCourseProps): JSX.Element {
   const { courses, hasMore, activeId, onPick } = props;
   return (
     <>
@@ -77,7 +78,7 @@ function Choices(props: ChangeCourseProps & { onPick: () => void }): JSX.Element
             key={course.id}
             course={course}
             isActive={course.id === activeId}
-            onPick={onPick}
+            onPick={() => onPick(course.id)}
           />
         ))}
       </ul>
@@ -86,17 +87,22 @@ function Choices(props: ChangeCourseProps & { onPick: () => void }): JSX.Element
   );
 }
 
-/** The small arrow beside the name. Each choice is a link: the course stands in the address. */
+/** The small arrow beside the name. Each choice is a link, and is kept as the active course. */
 export function ChangeCourse({
   courses,
   hasMore,
   activeId,
+  onPick,
 }: ChangeCourseProps): JSX.Element | null {
   const root = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
   const id = useId();
   useClosing(root, isOpen, close);
+  const pick = (courseId: string): void => {
+    close();
+    onPick(courseId);
+  };
   if (!hasMore && courses.every((course) => course.id === activeId)) {
     return null;
   }
@@ -115,7 +121,7 @@ export function ChangeCourse({
       </button>
       {isOpen ? <div className={styles.scrim} aria-hidden="true" onClick={close} /> : null}
       <div id={id} className={styles.menu} hidden={!isOpen}>
-        {isOpen ? <Choices {...{ courses, hasMore, activeId }} onPick={close} /> : null}
+        {isOpen ? <Choices {...{ courses, hasMore, activeId }} onPick={pick} /> : null}
       </div>
     </div>
   );

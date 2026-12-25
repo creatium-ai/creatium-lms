@@ -15,7 +15,7 @@ import { answerContextPolicy, isContextPolicyPath } from './context-policy.ts';
 import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
-import { answerMcp, controlMcp } from './mcp.ts';
+import { answerMcp, answerMcpConnection, controlMcp } from './mcp.ts';
 import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
@@ -48,6 +48,7 @@ type Handler = (req: IncomingMessage, res: ServerResponse, url: URL) => unknown;
 const FIXED_ROUTES = new Map<string, Handler>([
   ['/admin/mcp', answerMcp],
   ['/__mcp/control', controlMcp],
+  ['/me/mcp-connection', answerMcpConnection],
   ['/me/password', answerMySignIn],
   ['/me/sign-in', answerMySignIn],
   ['/me/two-step', answerMySignIn],

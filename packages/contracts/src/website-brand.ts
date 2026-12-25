@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BrandColor } from './brand.js';
+import { BrandColor, PictureType } from './brand.js';
 
 /** The fonts a brand can be drawn in. All of them are open, so an install may ship them itself. */
 export const OPEN_FONTS = [
@@ -62,3 +62,32 @@ export type WebsiteBrand = z.infer<typeof WebsiteBrand>;
 /** A proposal: nothing is saved. Null when the website could not be read or shows no brand. */
 export const WebsiteBrandAnswer = z.object({ brand: WebsiteBrand.nullable() });
 export type WebsiteBrandAnswer = z.infer<typeof WebsiteBrandAnswer>;
+
+export const MOST_WEBSITE_LOGOS = 3;
+export const MOST_WEBSITE_PHOTOS = 6;
+
+/**
+ * A logo of a website, the likeliest first. A drawing holds only shapes and colors; show it as an
+ * image and save what is drawn, because `PictureBody` takes no SVG.
+ */
+export const WebsiteLogo = z.object({
+  contentType: z.enum([...PictureType.options, 'image/svg+xml']),
+  data: z.base64(),
+});
+export type WebsiteLogo = z.infer<typeof WebsiteLogo>;
+
+/** A large photo of a website. It may be too large to save as it is. */
+export const WebsitePhoto = z.object({
+  contentType: PictureType,
+  width: z.int().positive(),
+  height: z.int().positive(),
+  data: z.base64(),
+});
+export type WebsitePhoto = z.infer<typeof WebsitePhoto>;
+
+/** To choose from: nothing is saved. Both are empty when the website shows none. */
+export const WebsitePictures = z.object({
+  logos: z.array(WebsiteLogo).max(MOST_WEBSITE_LOGOS),
+  photos: z.array(WebsitePhoto).max(MOST_WEBSITE_PHOTOS),
+});
+export type WebsitePictures = z.infer<typeof WebsitePictures>;

@@ -154,6 +154,27 @@ export const Head = styled('div')(({ theme }) => ({
   [theme.breakpoints.down('sm')]: { marginBottom: 4, '& > a': { fontSize: 14 } },
 }));
 
+/**
+ * The ways to change it, at the end of the heading's line. Two of them are too long for that on a
+ * phone, so there they have the line under it.
+ */
+export const Ways = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '0 28px',
+  marginBlock: -10,
+  [theme.breakpoints.down('sm')]: {
+    '& > a, & > button': { fontSize: 13 },
+    '&:has(> button)': {
+      flexBasis: '100%',
+      columnGap: 12,
+      marginBlock: 0,
+      '& > a': { marginInlineStart: 'auto' },
+    },
+  },
+}));
+
 export const Files = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: '0 24px' });
 
 export const Stack = styled('div')({ display: 'grid', gap: 24, minWidth: 0 });
