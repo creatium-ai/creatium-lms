@@ -1,7 +1,5 @@
 import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
-import { type LtiContext } from '../lti/context.js';
-import { type ScormContent } from '../scorm/launch.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
@@ -9,6 +7,7 @@ import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
+import { type Players } from './learning-launch.js';
 import { registerLearningRoutes } from './learning.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
@@ -23,8 +22,7 @@ import { registerScormPackageRoutes } from './scorm-packages.js';
 export function registerContentRoutes(
   api: Api,
   db: () => Database,
-  lti: () => LtiContext,
-  { scorm, ...sample }: { scorm?: ScormContent } & SampleOptions,
+  { lti, scorm, scoring, ...sample }: Players & SampleOptions,
 ): void {
   registerSampleCourseRoute(api, db, sample);
   registerCourseRoutes(api, db, lti);
@@ -34,7 +32,7 @@ export function registerContentRoutes(
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
   registerCmi5PackageRoutes(api, db, scorm?.store);
-  registerLearningRoutes(api, db, lti, scorm);
+  registerLearningRoutes(api, db, { lti, scorm, scoring });
   registerProgressReportRoutes(api, db);
   registerProgressSummaryRoutes(api, db);
   registerEnrolmentRuleRoutes(api, db);

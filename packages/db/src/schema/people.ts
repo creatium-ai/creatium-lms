@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   index,
   jsonb,
@@ -34,6 +35,8 @@ export const users = pgTable(
     status: text('status', { enum: ['invited', 'active', 'deactivated'] })
       .notNull()
       .default('invited'),
+    /** The learner turned coach memory off for themselves. Nobody asks them first. */
+    coachMemoryOff: boolean('coach_memory_off').notNull().default(false),
     deactivatedAt: timestamp('deactivated_at', { withTimezone: true }),
     /** Who created the row (`manual`, `import`, `scim`, a connector's name) and its id there. */
     source: text('source').notNull().default('manual'),

@@ -76,7 +76,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'unit.role_removed': ['person', { ...ROLE, unitId: ID }],
   'ai_coach.changed': [
     'organisation',
-    { changed: ['coachOn', 'coachName', 'coachLink', 'coachPicture'] },
+    { changed: ['coachOn', 'coachMemory', 'coachName', 'coachLink', 'coachPicture'] },
   ],
   'brand.look_changed': ['organisation', {}],
   'brand.logo_changed': ['organisation', {}],

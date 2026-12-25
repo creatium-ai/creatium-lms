@@ -226,6 +226,18 @@ describe('a course the learner marks as finished', () => {
     expect(screen.queryByText(COMPLETED)).toBeNull();
   });
 
+  it('shows a completion its own site sent, when the learner comes back', async () => {
+    reads(started('on_confirm'));
+    show(linkCourse('on_confirm'));
+    fireEvent.submit(form());
+    await pass(60_000);
+    reads(completed('on_confirm'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(screen.getByText(COMPLETED)).toBeTruthy();
+  });
+
   it('completes on the server’s word after the press', async () => {
     confirms({ ok: true, data: attemptProgress({ completedAt: DONE, progress: 1 }) });
     show(started('on_confirm'));

@@ -25,6 +25,35 @@
   color: var(--ink-soft);
 }
 
+/* The apps, and what coaches remember below them. */
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+}
+
+.memory {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+.memory h2 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  color: var(--teal);
+}
+
+.memory p {
+  color: var(--ink-soft);
+}
+
+.memory .actions {
+  flex-flow: row wrap;
+  column-gap: 24px;
+}
+
 /* On a phone the words of a page are as few as can be. */
 @media (width < 700px) {
   .lead {
@@ -153,6 +182,18 @@
   }
 
   .card {
+    padding: 28px;
+    background: var(--glass);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--corner);
+  }
+
+  .stack {
+    gap: 20px;
+  }
+
+  .memory {
     padding: 28px;
     background: var(--glass);
     backdrop-filter: blur(22px) saturate(1.35);

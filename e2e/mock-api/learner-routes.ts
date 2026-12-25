@@ -22,6 +22,7 @@ import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
+import { readCoachMemory, switchCoachMemory } from './coach-memory.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
@@ -66,6 +67,24 @@ const ROUTES: readonly Route[] = [
     path: /^\/me\/name$/,
     name: 'saveName',
     run: (c) => saveOwnName(c.session, c.body),
+  },
+  {
+    method: 'GET',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => readCoachMemory(c.session),
+  },
+  {
+    method: 'PUT',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => switchCoachMemory(c.session, c.body),
+  },
+  {
+    method: 'DELETE',
+    path: /^\/me\/coach-memory$/,
+    name: 'coachMemory',
+    run: (c) => readCoachMemory(c.session),
   },
   {
     method: 'GET',

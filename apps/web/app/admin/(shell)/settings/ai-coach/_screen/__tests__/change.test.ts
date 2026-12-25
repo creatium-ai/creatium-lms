@@ -16,7 +16,7 @@ vi.mock('../../../../../../_api/ai-coach', async (load) => ({
   saveAiCoachPicture: vi.fn(),
 }));
 
-const COACH = { isOn: true, name: 'Ada', url: 'https://coach.example.org/i/1' };
+const COACH = { isOn: true, remembers: true, name: 'Ada', url: 'https://coach.example.org/i/1' };
 const PICTURE = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const VERSION = '7d3f8f0e-5a55-4a1e-9f0c-1f1f8a4f0b11';
 

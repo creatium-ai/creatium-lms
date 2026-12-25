@@ -1,5 +1,6 @@
 import {
   AttemptProgress,
+  CoachMemory,
   ConnectorSignIn,
   ContextLaunchResponse,
   FinishedSignIn,
@@ -203,3 +204,10 @@ export const disconnect = (provider: string): Promise<ClientResult<null>> =>
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>
   callLearnerApi({ method: 'POST', path: '/me/name', body: { displayName }, shape: MyName });
+
+/** Turns coach memory on or off for me. Off deletes what there is. */
+export const switchCoachMemory = (isOn: boolean): Promise<ClientResult<CoachMemory>> =>
+  callLearnerApi({ method: 'POST', path: '/me/coach-memory', body: { isOn }, shape: CoachMemory });
+
+export const deleteCoachMemory = (): Promise<ClientResult<CoachMemory>> =>
+  callLearnerApi({ method: 'DELETE', path: '/me/coach-memory', shape: CoachMemory });

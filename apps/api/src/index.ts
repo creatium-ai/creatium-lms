@@ -19,11 +19,14 @@ import { warnOfAccountsNotKept } from './my-lms/not-kept.js';
 import { startAssistantAccess } from './mcp/access.js';
 import { mcpAllowedOrigins, mcpSwitchLine } from './mcp/settings.js';
 import { migrate } from './migrate.js';
+import { startMemoryCleanUp } from './modules/coach-memory/clean-up.js';
+import { coachOrigins } from './modules/coach-memory/origins.js';
 import { loadConnectors } from './modules/connectors/settings.js';
 import { startConnectorSync } from './modules/connectors/sync.js';
 import { savedMail } from './modules/mail-settings/settings.js';
 import { loadAiProviders, resealAiKeys } from './modules/ai-provider/settings.js';
 import { startLaunchSigning } from './modules/context/launch-keys.js';
+import { startResultSenders } from './modules/context/result-senders.js';
 import { contextInstallMode } from './modules/context/install-mode.js';
 import { startMoveLimit } from './move/overdue.js';
 import { movePauseHours } from './move/settings.js';
@@ -121,8 +124,10 @@ const app = createApp({
   mcpBroken: mcp.broken,
   mcpOrigins: mcpAllowedOrigins(process.env),
   launchKey: launchSigning.key,
+  resultSenders: startResultSenders(process.env, !!launchSigning.key, (line) => logger.error(line)),
   launchSigningBroken: launchSigning.broken,
   contextInstallMode: contextInstallMode(process.env),
+  coachOrigins: coachOrigins(process.env, (line) => logger.error(line)),
   connectors: connectors.on,
   connectorsBroken: connectors.broken,
   aiProviders,
@@ -159,6 +164,7 @@ if (connectors.on) {
 startMoveLimit(db, pauseHours, logTo(logger));
 void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
+startMemoryCleanUp(db, logTo(logger));
 
 if (storage && media) {
   void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {

@@ -2,12 +2,14 @@ import { ContextLaunchResponse, CourseParams, type ErrorCode } from '@open-lms/c
 import { type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { type CoachOrigins } from '../modules/coach-memory/origins.js';
 import {
   issueContextLaunch,
   type ContextLaunchRefusal,
   type ContextLaunchSettings,
 } from '../modules/context/context-launch.js';
 import { noSuchCourse } from './course-shapes.js';
+import { registerCoachMemoryRoutes } from './coach-memory.js';
 import { registerLaunchResultRoute } from './launch-result.js';
 import { REFUSED as COURSE_REFUSED } from './learning-refusals.js';
 
@@ -17,6 +19,8 @@ const REFUSED: Record<ContextLaunchRefusal, () => ApiError> = {
   'internal-only': () =>
     new ApiError('launch_unavailable', 'Coaches and roleplays are not available on this install'),
 };
+
+const NO_COACHES: CoachOrigins = new Set();
 
 const ERRORS: readonly ErrorCode[] = [
   'not_found',
@@ -54,9 +58,11 @@ export function registerContextLaunchRoutes(
       if (result.status === 'refused') {
         throw REFUSED[result.reason]();
       }
-      const { launchId, launchUrl, signedPacket } = result;
-      return { launchId, launchUrl, signedPacket };
+      const { launchId, launchUrl, signedPacket, context } = result;
+      return { launchId, launchUrl, signedPacket, context };
     },
   });
-  registerLaunchResultRoute(api, db);
+  const { coachOrigins = NO_COACHES } = settings;
+  registerLaunchResultRoute(api, db, coachOrigins);
+  registerCoachMemoryRoutes(api, db, coachOrigins);
 }

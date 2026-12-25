@@ -14,6 +14,8 @@ export const aiCoaches = pgTable(
       .primaryKey()
       .references(() => organisations.id, { onDelete: 'cascade' }),
     isOn: boolean('is_on').notNull().default(true),
+    /** Whether coaches are told of a learner's earlier sessions. */
+    remembers: boolean('remembers').notNull().default(true),
     name: text('name'),
     url: text('url'),
     pictureVersion: uuid('picture_version'),

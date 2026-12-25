@@ -20,7 +20,7 @@
 }
 
 :{$PORT} {
-	@api path /scim/v2 /scim/v2/* /mcp /mcp/register /.well-known/oauth-protected-resource/mcp /.well-known/jwks.json /lti/*
+	@api path /scim/v2 /scim/v2/* /mcp /mcp/register /.well-known/oauth-protected-resource/mcp /.well-known/jwks.json /launch-results/* /lti/*
 	# Where an assistant looks for its client ID: the issuer's path comes last.
 	@assistants path /.well-known/oauth-authorization-server/auth/realms/lms
 	@webAuth path /auth/sign-in /auth/sign-out /auth/callback /auth/problem

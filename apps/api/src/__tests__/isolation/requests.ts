@@ -187,7 +187,7 @@ const requests: Record<string, With | With[]> = {
   'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
   'PUT /admin/ai-coach': at(
     () => '/admin/ai-coach',
-    () => ({ isOn: false, name: 'New', url: null }),
+    () => ({ isOn: false, remembers: false, name: 'New', url: null }),
   ),
   'PUT /admin/ai-coach/picture': at(
     () => '/admin/ai-coach/picture',
@@ -389,8 +389,14 @@ const requests: Record<string, With | With[]> = {
   'POST /me/courses/:courseId/context-launch': at((a) => `/me/courses/${a.course}/context-launch`),
   'POST /me/launches/:launchId/result': at(
     (a) => `/me/launches/${a.launch}/result`,
-    () => ({ score: 0.5 }),
+    () => ({ score: 0.5, skills: [{ name: 'New', score: 0.5 }] }),
   ),
+  'GET /me/coach-memory': at(() => '/me/coach-memory'),
+  'PUT /me/coach-memory': at(
+    () => '/me/coach-memory',
+    () => ({ isOn: false }),
+  ),
+  'DELETE /me/coach-memory': at(() => '/me/coach-memory'),
   'GET /me/learning-paths': at(() => '/me/learning-paths'),
   'GET /me/learning-paths/:pathId': at((a) => `/me/learning-paths/${a.path}`),
   'GET /me/progress': [at(() => '/me/progress'), at((a) => `/me/progress?courseId=${a.course}`)],
@@ -532,6 +538,7 @@ export const leftOut: Record<string, string> = {
   'GET /invites/open/:token': 'the secret link is the credential',
   'POST /invites/open/:token/password': 'the secret link is the credential',
   'GET /media/videos/:token': 'the secret link is the credential',
+  'POST /launch-results/:attemptId/:launchId': 'the signature is the credential, for one launch',
   'GET /admin/lti/keys': 'the public keys of the install',
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',

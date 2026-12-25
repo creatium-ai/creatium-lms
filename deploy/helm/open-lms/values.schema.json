@@ -216,6 +216,14 @@
           "type": "string",
           "pattern": "^(https?://[a-z0-9.-]+(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?( *, *https?://[a-z0-9.-]+(:([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?)*)?$"
         },
+        "LAUNCH_RESULT_SENDERS": {
+          "description": "Origins of your own coaches, roleplays and assessments whose signed scores are taken, separated by commas. Each may add = and the address of its keys.",
+          "type": "string"
+        },
+        "COACH_MEMORY_ORIGINS": {
+          "description": "Https origins of your own coaches and roleplays that may know how a learner's earlier sessions went, separated by commas. Empty, none is told and nothing is kept.",
+          "type": "string"
+        },
         "MCP_ENABLED": { "enum": ["true", "false"] },
         "MCP_RESOURCE_URL": {
           "description": "Public address of /mcp for AI assistants: https, unless it is localhost.",

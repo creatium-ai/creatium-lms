@@ -15,6 +15,7 @@ export * from './audit-log/index.js';
 export * from './ai-coach.js';
 export * from './brand.js';
 export * from './connectors/index.js';
+export * from './coach-memory.js';
 export * from './consents.js';
 export * from './context-policies.js';
 export * from './courses/index.js';

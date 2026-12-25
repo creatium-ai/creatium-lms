@@ -1,7 +1,9 @@
 import 'server-only';
+import type { CoachMemory } from '@open-lms/contracts';
 import { cache } from 'react';
 import type { MyCourseList } from '../../_api/my-course';
 import type { ApiResult } from '../../_api/call';
+import { readCoachMemory } from '../../_api/coach-memory';
 import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
 import { connectorOf } from '../_connections/connection-copy';
@@ -63,4 +65,10 @@ export async function loadConnectors(): Promise<ApiResult<readonly Connector[]>>
   }
   const result = await listMyConnections();
   return result.ok ? { ok: true, data: result.data.items.map(connectorOf) } : result;
+}
+
+/** What coaches remember of the person, or nothing where it is off or cannot be read. */
+export async function loadCoachMemory(): Promise<CoachMemory | undefined> {
+  const result = usesSample() ? null : await readCoachMemory();
+  return result?.ok && result.data.available ? result.data : undefined;
 }

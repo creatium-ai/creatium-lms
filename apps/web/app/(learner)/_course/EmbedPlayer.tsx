@@ -14,6 +14,7 @@ import { Under } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
+import { useReadOnReturn } from './use-read-on-return';
 import { NewTabLink } from './Video.styles';
 
 const START: Readonly<Record<LinkActivity | 'page', string>> = {
@@ -111,6 +112,7 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
 function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed }): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
   const { title, activity } = live.course.course;
+  useReadOnReturn(live, true);
   // The button that was pressed has gone: what took its place takes the focus.
   useEffect(() => frame.current?.focus(), []);
   return (

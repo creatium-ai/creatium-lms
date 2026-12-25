@@ -154,9 +154,11 @@ only: no person id is read from the request.
 | `launchId`     | The id of this launch, new each time. The result is reported under it; it is the packet's `attemptId` and `jti`. |
 | `launchUrl`    | What the course page opens in its iframe. It never carries the packet.                                           |
 | `signedPacket` | The compact JWS, or `null` when no packet could be built or signed (the item still opens)                        |
+| `context`      | What [coaches remember](#what-coaches-remember), as text. Left out where there is nothing to tell.               |
 
-- **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/me/launches/<launchId>/result`. The course
-  page posts there for the signed-in learner; no other server can yet.
+- **The packet's `resultUrl`** is `<LMS_PUBLIC_URL>/launch-results/<attemptId>/<launchId>`. The far
+  end's server may post a [signed result](signed-results.md) there, on an install that takes them.
+  The first id is the LMS's own record; the second is this launch, the packet's `attemptId`.
 
 ### When it still opens, and when it refuses
 
@@ -222,8 +224,8 @@ published under both ids.
 ## The result route
 
 `POST /me/launches/:launchId/result` (`apps/api/src/routes/launch-result.ts`), access
-`signed-in`, registered together with the launch route. Body: `{ "score"?: 0..1 }`. To call it is
-to say that the session is over. It answers the attempt, the stored score and when it was
+`signed-in`, registered together with the launch route. Body: `{ "score"?: 0..1, "skills"?: [{ name,
+score, improve? }] }`. To call it is to say that the session is over. It answers the attempt, the stored score and when it was
 recorded.
 
 - It completes the course (`on_result`), and keeps the day it was first completed.
@@ -235,6 +237,10 @@ recorded.
   else's, answers 404 `not_found` and stores nothing.
 - The score came through the learner's browser, so a learner could make one up. It is practice:
   it never changes a skill level, and must not be shown as a grade.
+- The skills are kept only as a note for [the next session](#what-coaches-remember). They are never
+  answered or logged.
+- Once the far end's server has sent a [signed result](signed-results.md) for the launch, the answer
+  holds that score instead. The browser's stays stored apart, as practice.
 - One line is logged, `launch result recorded`, with ids and whether there was a score.
 
 ### What the course page does
@@ -246,6 +252,47 @@ asks for one. An address on the LMS's own origin is never framed.
 
 A coach's average skill score is out of 10. A roleplay's score is out of the `maxScore` it
 sends, or 5 when it sends none.
+
+## What coaches remember
+
+A coach is told how earlier sessions went, so it can go on from there. Nobody is asked first. It is
+on when all three are true:
+
+- `COACH_MEMORY_ORIGINS` names the site of the coach or roleplay. It lists the install's own, by
+  origin and separated by commas. Unset, nothing is kept or told anywhere. One entry that does not
+  fit turns it off for all, with a line in the log that does not repeat the value.
+- The company has it on: Settings, AI coach. It is, until an admin turns it off.
+- The learner has it on: their own Settings. It is, until they turn it off.
+
+**What is kept.** When a session ends, the page of the coach reports a score and one line per skill.
+Both go into `launch_results.coach_note`, beside the result of that session, after links, tags and
+hidden characters are taken out and long text is cut (`apps/api/src/modules/coach-memory`). There is
+no transcript in the LMS. The transcript stays with the coach's own server.
+
+**What it is for.** The note came through the learner's browser, so it is no proof of anything. Only
+the learner's own next session reads it. No report, export, admin page, completion or skill level
+may, and admins are never shown it: learners are told so.
+
+**What is told.** At each launch the API makes the text from its own rows, for that learner in that
+company only (`context.ts`), and the course page puts it in the start message, as `data.context`,
+to the framed page's own origin. It is JSON, and says that its values are data and not instructions.
+
+| Field                                 | Coach | Roleplay |
+| ------------------------------------- | ----- | -------- |
+| `times_here`                          | yes   | yes      |
+| `days_since_last_session`             | yes   | yes      |
+| `courses_done`                        | yes   | yes      |
+| `last_session`, with a short summary  | yes   | no       |
+| `strengths`, `weaknesses`             | yes   | no       |
+| `practice`: scores and trend per item | yes   | no       |
+
+A roleplay is not told how the learner did, because its character could give that away. When the
+text cannot be made, the item opens without it, and the log says `coach memory failed`.
+
+**How long.** Notes are deleted after 180 days. `PUT /me/coach-memory` with `{ "isOn": false }`
+deletes the learner's own at once, and turning it on again starts empty. `DELETE /me/coach-memory`
+deletes them and leaves memory on. Scores stay. A company that turns memory off stops it at once,
+and the notes it has are deleted when their time is up.
 
 ## Verifier rules (the coach server and the roleplay server)
 
@@ -322,6 +369,7 @@ One info line per event, with ids only: never names, skills, record titles, URLs
 | open-lms                      | `launch refused`          | `itemId`, `organisationId`, `reason`                                                |
 | open-lms                      | `launch context failed`   | `launchId`, `attemptId`, `itemId`, `organisationId`, `step`, `error` (error level)  |
 | open-lms                      | `launch result recorded`  | `launchId`, `attemptId`, `itemId`, `organisationId`, `scored` (yes or no)           |
+| open-lms                      | `coach memory failed`     | `launchId`, `attemptId`, `itemId`, `organisationId`, `error` (error level)          |
 | coach server, roleplay server | `lms packet accepted`     | `attemptId`, `sessionId` (or `agentId`), `blocks`                                   |
 | coach server, roleplay server | `lms packet rejected`     | `sessionId` (or `agentId`), `reason`, `iss` host                                    |
 | agent worker                  | `learner context applied` | session or room id, `blocks` (keys present)                                         |
@@ -411,9 +459,10 @@ of the attempt row.
   `launchId` and a packet under it, so the new session has its context. A page that sends the
   same packet again gets a session without context.
 
+- **Coach memory in a course of several lessons:** a coach is remembered only as a course of its
+  own, because only that reports a result.
+
 ## Not in this work
 
-- Server-to-server posting of results to `resultUrl`: results come back through the browser
-  this round.
 - Course-level packets: a packet is built per item launch only.
 - Updating skill levels from practice: only assessments (module 6) do that.

@@ -9,7 +9,10 @@ interface Kept {
   picture: AiCoachPicture | null;
 }
 
-const UNCHANGED: Kept = { values: { isOn: true, name: null, url: null }, picture: null };
+const UNCHANGED: Kept = {
+  values: { isOn: true, remembers: true, name: null, url: null },
+  picture: null,
+};
 const kept = new Map<string, Kept>();
 const PATH = /^\/(me|admin)\/ai-coach(\/picture)?$/;
 

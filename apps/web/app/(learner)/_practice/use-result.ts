@@ -1,6 +1,6 @@
 'use client';
 
-import type { ContextLaunchResponse } from '@open-lms/contracts';
+import type { ContextLaunchResponse, LaunchResultBody } from '@open-lms/contracts';
 import { useCallback, useRef, useState } from 'react';
 import type { LivePlayable } from '../_course/use-course';
 import { isTransient, sendLaunchResult, type ClientFailure } from '../_client/learner-api';
@@ -11,8 +11,8 @@ export interface PracticeResult {
   saving: Saving;
   /** From 0 to 1, as the server stored it. */
   score: number | null;
-  /** The session is over; its score may be given now or later. */
-  finish(score?: number): void;
+  /** The session is over; its score and skills may be given now or later. */
+  finish(report: LaunchResultBody): void;
   /** Sends again what did not save. */
   retry(): void;
 }
@@ -41,17 +41,22 @@ function useOneAtATime(save: () => Promise<void>): () => Promise<void> {
   }, [save]);
 }
 
+/** How much a report says. The same news often comes twice, under two names. */
+function worthOf({ score, skills }: LaunchResultBody): number {
+  const says = [true, score !== undefined, skills, skills?.some(({ improve }) => improve)];
+  return says.findLastIndex(Boolean);
+}
+
 /** Saves what one launch reports. Safe to repeat: the server keeps the first score it gets. */
 export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayable): PracticeResult {
   const [saving, setSaving] = useState<Saving>('none');
   const [score, setScore] = useState<number | null>(null);
-  const known = useRef<number | undefined>(undefined);
-  const sent = useRef<Set<string>>(new Set());
+  const known = useRef<LaunchResultBody>({});
+  const sent = useRef(-1);
   const { took, fail } = live;
   const save = useCallback(async () => {
-    const given = known.current;
     setSaving('saving');
-    const result = await sendLaunchResult(launchId, given === undefined ? {} : { score: given });
+    const result = await sendLaunchResult(launchId, known.current);
     if (result.ok) {
       took(result.data.attempt);
       setScore((now) => result.data.score ?? now);
@@ -67,14 +72,15 @@ export function useResult({ launchId }: ContextLaunchResponse, live: LivePlayabl
   }, [launchId, took, fail]);
   const send = useOneAtATime(save);
   const finish = useCallback(
-    (given?: number) => {
-      known.current ??= given;
-      // The same news often comes twice, under two names.
-      const news = known.current === undefined ? 'over' : 'scored';
-      if (sent.current.has(news) || sent.current.has('scored')) {
+    (report: LaunchResultBody) => {
+      const { score: first } = known.current;
+      const skills = report.skills ?? known.current.skills;
+      const now = { score: first ?? report.score, skills };
+      if (worthOf(now) <= sent.current) {
         return;
       }
-      sent.current.add(news);
+      known.current = now;
+      sent.current = worthOf(now);
       void send();
     },
     [send],
