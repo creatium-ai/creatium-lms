@@ -4,7 +4,7 @@ import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
 import { type CompanyLook } from './company-look.js';
-import { accountsShareLms } from '../my-lms/settings.js';
+import { companiesSignUp } from '../my-lms/settings.js';
 import { ensureAccounts, ensureForMail, personFor } from './account-step.js';
 import { inviteUrl, type LinkSecret } from './link.js';
 import { type ReadySetup } from './setup.js';
@@ -40,7 +40,8 @@ export interface ToSend {
 /**
  * `link` only when no mail went out, so whoever invited can pass it on by hand. Never on an
  * install where strangers run LMSs of their own: holding the link of an address that has no account
- * yet is enough to choose its password, and the same account then opens every LMS it is invited to.
+ * yet is enough to choose its password, and the same account then opens an LMS that waits for that
+ * address, whether or not accounts are shared.
  */
 export interface Sent {
   mail: MailOutcome;
@@ -115,7 +116,7 @@ async function mailWithin(
 }
 
 function toSent({ setup }: InviteDeps, from: Sender, item: ToSend, { outcome }: MailResult): Sent {
-  const byHand = outcome !== 'sent' && !(setup.mailer.configured && accountsShareLms(process.env));
+  const byHand = outcome !== 'sent' && !(setup.mailer.configured && companiesSignUp(process.env));
   const link = () => inviteUrl(setup.webOrigin, item.secret, from.company?.slug);
   return { mail: outcome, ...(byHand ? { link: link() } : {}) };
 }

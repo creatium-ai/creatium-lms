@@ -65,7 +65,8 @@ final class CodeAccount {
         holds(person, mark) || (mark != null && holds(person, realm.getRole(INVITED))),
         linked(context, person),
         admin != null && person.hasRole(admin),
-        credentials.isConfiguredFor(OTPCredentialModel.TYPE));
+        credentials.isConfiguredFor(OTPCredentialModel.TYPE),
+        person.isEmailVerified());
   }
 
   private static boolean usable(AuthenticationFlowContext context, UserModel person) {

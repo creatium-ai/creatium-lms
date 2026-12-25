@@ -4,6 +4,7 @@ import type { AttemptProgress, LaunchResponse, LinkOpening } from '@open-lms/con
 import { useCallback } from 'react';
 import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourse } from '../../_api/my-course';
+import { shareSoFar } from '../../admin/_ui/percent';
 import { launch, readCourse, type ClientResult } from '../_client/learner-api';
 import { coverOf } from '../_courses/cover';
 import { movedOn } from './moved-on';
@@ -15,9 +16,9 @@ export type Playable = Pick<MyCourse, 'state' | 'available' | 'completedAt' | 'a
   course: Omit<MyCourse['course'], 'objectives' | 'coverPhoto' | 'coverVersion'> & LinkShown;
 };
 
-/** How far, 0 to 1. Something completed at a part of it, such as half a video, is all done. */
+/** How far, 0 to 1. Only what is completed is at 1, also at a part of it, such as half a video. */
 export const shareOf = ({ state, attempt }: Pick<Playable, 'state' | 'attempt'>): number =>
-  state === 'completed' ? 1 : (attempt?.progress ?? 0);
+  state === 'completed' ? 1 : shareSoFar(attempt?.progress ?? 0);
 
 export interface LivePlayable {
   /** It, as the server last described it. */

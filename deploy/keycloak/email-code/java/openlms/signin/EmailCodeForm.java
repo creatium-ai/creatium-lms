@@ -267,8 +267,9 @@ final class EmailCodeForm extends UsernamePasswordForm {
     }
     SentCode.forget(context.getAuthenticationSession());
     context.setUser(person);
-    // The code came from this address, which is all that Keycloak's own check asks.
-    person.setEmailVerified(true);
+    if (!person.isEmailVerified()) {
+      FirstProof.take(context.getSession(), context.getRealm(), person);
+    }
     CodeAccount.cameIn(context, person);
     context.getEvent().user(person).detail(Details.USERNAME, person.getUsername());
     context.success();

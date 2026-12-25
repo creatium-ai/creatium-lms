@@ -21,8 +21,12 @@ export async function passForExisting(
 ): Promise<{ signInId: string; signInPass?: string } | undefined> {
   const { adminRole } = settings;
   const found = await findAccount(call, email);
-  const account = found && (await ownAccounts(call, adminRole).look(found.id));
-  if (!found || !account?.managedHere) {
+  // An address that is not confirmed yet is confirmed on the sign-in page, with a code, first.
+  if (!found || found.disabled || !found.confirmed) {
+    return undefined;
+  }
+  const account = await ownAccounts(call, adminRole).look(found.id);
+  if (!account?.managedHere) {
     return undefined;
   }
   const authenticatorMissing =
