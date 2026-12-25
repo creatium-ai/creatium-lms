@@ -69,10 +69,20 @@ describe('an action of the section', () => {
     [{ kind: 'signed_out' }, 'refused'],
     [{ kind: 'conflict' }, 'stale'],
     [{ kind: 'not_found' }, 'stale'],
-    [{ kind: 'unavailable', reason: 'network' }, 'failed'],
+    [{ kind: 'error', requestId: null }, 'failed'],
+    [{ kind: 'unavailable', reason: 'auth' }, 'failed'],
+    [{ kind: 'unavailable', reason: 'network' }, 'unreachable'],
+    [{ kind: 'unreadable', requestId: null }, 'unreachable'],
   ] as const)('says %o as %s', async (failure, kind) => {
     vi.mocked(api.chooseAiProvider).mockResolvedValue({ ok: false, ...failure });
     expect(await runAiProvider({ do: 'use', provider: 'openai' })).toEqual({ kind });
+  });
+
+  it('never says of a check, which stores nothing, that it may be saved', async () => {
+    const lost = { ok: false, kind: 'unavailable', reason: 'network' } as const;
+    vi.mocked(api.checkAiProvider).mockResolvedValue(lost);
+    const answer = await runAiProvider({ do: 'check', provider: 'openai', body });
+    expect(answer).toEqual({ kind: 'failed' });
   });
 });
 
