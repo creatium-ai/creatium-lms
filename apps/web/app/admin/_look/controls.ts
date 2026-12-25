@@ -1,5 +1,6 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import type { MakerSkin } from '@open-lms/maker-ui';
+import { WARNING } from '../../_brand/warning';
 
 const PILL = 999;
 const LIVE = '&:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])';
@@ -27,14 +28,13 @@ function quiet({ maker }: Theme): CSSObject {
 }
 
 // What cannot be taken back is brown, not red: a warning without the alarm.
-function warn({ maker }: Theme): CSSObject {
-  const brown = maker.scale.gold['800'];
+function warn(): CSSObject {
   return {
-    backgroundColor: brown,
+    backgroundColor: WARNING.strong,
     backgroundImage: 'none',
     borderColor: 'transparent',
-    [LIVE]: { backgroundColor: maker.scale.gold['700'], backgroundImage: 'none' },
-    '&:active': { backgroundColor: brown, backgroundImage: 'none', boxShadow: 'none' },
+    [LIVE]: { backgroundColor: WARNING.words, backgroundImage: 'none' },
+    '&:active': { backgroundColor: WARNING.strong, backgroundImage: 'none', boxShadow: 'none' },
   };
 }
 
