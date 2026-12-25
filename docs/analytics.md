@@ -27,6 +27,9 @@ The page says so in a line under the numbers, which a phone leaves out, and the 
 column. Someone enrolled in two courses counts twice in both. The list of courses also has drafts,
 with the enrollments they keep, so its rows can add up to more than the completion rate counts.
 
+- **Marked by hand:** a course that somebody marked as completed for a person counts like any other,
+  on the day it was marked for. Taking the mark back takes it out of the numbers again, unless the
+  person has completed the course themselves.
 - **Days:** a day is the 24 hours before the moment the page was read, not a calendar day, so time
   zones do not move the numbers. The page and the file say at what time a day ends, in UTC. Two files
   made at different times cut the days at different times, so their days can differ.
@@ -71,6 +74,11 @@ courses, no file is made and the page says so.
 | `GET /progress/summary?days=30&unit=<id>` | The figures, each day, and the period before       |
 | `GET /progress/units?parentId=<id>&q=`    | Teams, with enrollments and how many are completed |
 | `GET /progress/courses?unit=<id>`         | Courses, with learners and how many have completed |
+
+`PUT /courses/<id>/enrolments/<user>/completion` marks a course as completed for one person, with
+`{ "day": "2026-12-01", "reason": "Attended the class" }`, and `DELETE` takes the mark back. Both need
+`enrolments.manage`. Neither touches what the person completed themselves. The lists of learners and
+of a person's courses then have `completionMark`, with the reason and who marked it.
 
 Someone with `progress.read` over some teams only gets the courses the people in those teams have,
 and counts of those people alone. The lists of the learners of a course and of a learning path give an

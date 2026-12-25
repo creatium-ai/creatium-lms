@@ -184,11 +184,16 @@ export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptPr
 export const toPathDay = ({ pathDueAt }: Pick<MyCourseRow, 'pathDueAt'>): { pathDueAt?: string } =>
   pathDueAt ? { pathDueAt: iso(pathDueAt) } : {};
 
+/** Only that it was by hand: who marked it, and why, is not for the learner. */
+export const toByHand = ({ completedByHand }: Pick<MyCourse, 'completedByHand'>) =>
+  completedByHand ? { completedByHand } : {};
+
 export function toMyCourse(item: MyCourseRow): MyCourse {
   return {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
     completedAt: isoOrNull(item.completedAt),
+    ...toByHand(item),
     dueAt: isoOrNull(item.dueAt),
     ...toPathDay(item),
     state: item.state,

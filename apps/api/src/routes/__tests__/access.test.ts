@@ -36,6 +36,8 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
+  ['put', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
+  ['delete', '/courses/:courseId/enrolments/:userId/completion', 'enrolments.manage'],
   ['get', '/packages/status', 'courses.manage'],
   ['put', '/courses/:courseId/scorm-package', 'courses.manage'],
   ['post', '/courses/:courseId/modules/:moduleId/scorm-package', 'courses.manage'],
