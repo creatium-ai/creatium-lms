@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
+import type { BrandResult } from '../../(shell)/brand/_screen/change';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
 import {
   COMPANY,
@@ -103,6 +104,35 @@ it('saves what was put back, and keeps none of it then', async () => {
   expect(inTab()).toBe('');
   press('Back');
   expect(radio('Black').checked).toBe(true);
+});
+
+it('stays with a logo that was dropped while another was saved, and saves that next', async () => {
+  const answers: ((result: BrandResult) => void)[] = [];
+  vi.mocked(changePictureAction).mockImplementation(
+    () => new Promise((resolve) => answers.push(resolve)),
+  );
+  openWizard();
+  await choose('logo', LOGO);
+  press('Continue');
+  await waitFor(() => expect(answers).toHaveLength(1));
+  vi.mocked(shrinkFor).mockResolvedValueOnce({ contentType: 'image/webp', data: PHOTO });
+  fireEvent.drop(screen.getByRole('button', { name: FIELDS.logo }), {
+    dataTransfer: { files: [new File(['x'], 'other.png', { type: 'image/png' })] },
+  });
+  await waitFor(() => expect(shows(PHOTO)).toBe(true));
+  await act(async () => answers[0]?.({ kind: 'done', brand: { ...PLAIN, logo: '/logo?v=1' } }));
+  expect(heading().textContent).not.toBe(CONTENT);
+  expect(shows(PHOTO)).toBe(true);
+  expect(inTab()).toContain(PHOTO);
+  expect(inTab()).not.toContain(LOGO);
+
+  press('Continue');
+  await waitFor(() => expect(answers).toHaveLength(2));
+  const body = { contentType: 'image/webp', data: PHOTO };
+  expect(changePictureAction).toHaveBeenLastCalledWith('logo', body);
+  await act(async () => answers[1]?.({ kind: 'done', brand: { ...PLAIN, logo: '/logo?v=2' } }));
+  await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+  expect(inTab()).toBe('');
 });
 
 it('keeps nothing once the step is skipped or the color is as it was', async () => {

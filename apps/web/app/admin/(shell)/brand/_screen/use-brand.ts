@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
 import {
+  changedPictures,
   choiceOf,
   lookFor,
   partsOf,
@@ -17,8 +18,7 @@ import {
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import type { PartOf } from './unpublished';
-import { shrinkFor } from './shrink';
-import { whyNot } from './why-not';
+import { usePictures, type Say } from './use-pictures';
 
 /** What was changed here and not saved. */
 export interface Unsaved {
@@ -72,75 +72,47 @@ const picturesOf = (picked: Picked, saved: BrandView): BrandDraft['pictures'] =>
   adminHome: shown('adminHome', picked, saved),
 });
 
-type Say = (message: Message) => void;
-
-/** The pictures chosen here. Reading a large one takes seconds, and more can happen meanwhile. */
-function usePictures(say: Say) {
-  const [picked, setPicked] = useState<Picked>({});
-  // As it is now, also for a click made before the last picture was read.
-  const now = useRef<Picked>({});
-  const reading = useRef(new Set<Promise<boolean>>());
-  const round = useRef(0);
-  const change = (next: Picked) => {
-    now.current = next;
-    setPicked(next);
-  };
-  const put = (kind: PictureKind, body: PictureBody | null | undefined) =>
-    change({ ...now.current, [kind]: body });
-  const read = async (kind: PictureKind, file: File): Promise<boolean> => {
-    const started = round.current;
-    say(null);
-    const body = await shrinkFor(kind, file);
-    const problem = body ? null : await whyNot(file);
-    if (started !== round.current) {
-      return true;
-    }
-    if (problem) {
-      say({ tone: 'failed', text: COPY[problem] });
-    } else {
-      put(kind, body);
-    }
-    return !problem;
-  };
-  const pick = async (kind: PictureKind, file: File) => {
-    const job = read(kind, file);
-    reading.current.add(job);
-    await job;
-    reading.current.delete(job);
-  };
-  const settled = async () => (await Promise.all(reading.current)).every(Boolean);
-  const clear = () => {
-    round.current += 1;
-    change({});
-  };
-  return { picked, now, change, put, pick, settled, clear };
-}
-
 /** The colors and the theme chosen here. */
 function useChoice(first: Choice, say: Say) {
   const [choice, setChoice] = useState(first);
-  const edit = (change: Partial<Choice>) => {
-    say(null);
-    setChoice((before) => ({ ...before, ...change }));
+  // As it is now, also once an answer comes to what was sent before the last change.
+  const now = useRef(first);
+  const change = (next: Choice) => {
+    now.current = next;
+    setChoice(next);
   };
-  return { choice, setChoice, edit };
+  const edit = (part: Partial<Choice>) => {
+    say(null);
+    change({ ...now.current, ...part });
+  };
+  return { choice, now, change, edit };
 }
 
+type PartsNow = (saved: BrandView) => readonly Part[];
+
 /** Sends the changes and tells what came of it. */
-function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: OnSaved) {
+function usePublish(setMessage: Say, partsNow: PartsNow, onSaved: OnSaved) {
   const [busy, setBusy] = useState(false);
-  const publish = async (): Promise<boolean> => {
+  /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
+  const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
+  const publish = async (saved: BrandView): Promise<boolean> => {
+    const parts = partsNow(saved);
     setBusy(true);
+    setOnWay(parts.map(({ of }) => of));
     setMessage(null);
     let someSaved = false;
-    const result = await sendAll(partsNow(), (part, brand) => {
+    const result = await sendAll(parts, (part, brand) => {
       someSaved = true;
+      setOnWay((before) => before.filter((of) => of !== part.of));
       onSaved(part, brand);
     });
     setBusy(false);
+    setOnWay([]);
     if (result?.kind === 'done') {
       setMessage({ tone: 'done', text: COPY.published });
-    } else if (result) {
+      return partsNow(result.brand).length === 0;
+    }
+    if (result) {
       setMessage({
         tone: 'failed',
         text: wordsFor(result, someSaved),
@@ -148,23 +120,49 @@ function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: O
         unsure: result.kind === 'unreachable',
       });
     }
-    return result === null || result.kind === 'done';
+    return result === null;
   };
-  return { busy, publish };
+  return { busy, onWay, publish };
 }
 
-type Waiting = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
+/** What was sent and has no answer yet, and what was changed here. */
+const changesIn = (onWay: readonly PartOf[], waiting: readonly Part[]): readonly PartOf[] => [
+  ...new Set([...onWay, ...waiting.map(({ of }) => of)]),
+];
+
+type State = Pick<BrandDraft, 'changes' | 'changed' | 'liveTheme' | 'unsaved'>;
 
 /** What was changed here and is not live, beside what is. */
-function waiting(choice: Choice, inUse: Choice, pictures: Picked): Waiting {
-  const changes = partsOf(choice, inUse, pictures).map(({ of }) => of);
-  const look = sameLook(choice.look, inUse.look) ? null : choice.look;
+function stateOf(
+  { look }: Choice,
+  inUse: Choice,
+  pictures: Picked,
+  changes: readonly PartOf[],
+): State {
   return {
     changes,
     changed: changes.length > 0,
     liveTheme: inUse.theme,
-    unsaved: { look, pictures },
+    unsaved: { look: sameLook(look, inUse.look) ? null : look, pictures },
   };
+}
+
+/** The brand in use, and what was chosen here since. */
+function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
+  const [saved, setSaved] = useState(current);
+  const chosen = useChoice(choiceOf(current, fallback), say);
+  const pictures = usePictures(say);
+  const partsIn = (choice: Choice, picked: Picked, live: BrandView) =>
+    partsOf(choice, choiceOf(live, fallback), changedPictures(picked, live));
+  const onSaved: OnSaved = ({ picture }, brand) => {
+    setSaved(brand);
+    if (picture) {
+      pictures.published(picture.kind, picture.body);
+    }
+  };
+  const partsNow: PartsNow = (live) => partsIn(chosen.now.current, pictures.now.current, live);
+  const waiting = partsIn(chosen.choice, pictures.picked, saved);
+  return { saved, chosen, pictures, waiting, partsNow, onSaved };
 }
 
 /**
@@ -172,43 +170,40 @@ function waiting(choice: Choice, inUse: Choice, pictures: Picked): Waiting {
  * `fallback` is the theme learners see while none was picked.
  */
 export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDraft {
-  const [saved, setSaved] = useState(current);
   const [message, setMessage] = useState<Message>(null);
-  const { choice, setChoice, edit } = useChoice(choiceOf(current, fallback), setMessage);
-  const chosen = usePictures(setMessage);
+  const { saved, chosen, pictures, waiting, partsNow, onSaved } = useChosen(
+    current,
+    fallback,
+    setMessage,
+  );
+  const { busy, onWay, publish } = usePublish(setMessage, partsNow, onSaved);
+  const { choice, edit } = chosen;
   const inUse = choiceOf(saved, fallback);
-  const partsNow = () => partsOf(choice, inUse, chosen.now.current);
-  const sending = usePublish(setMessage, partsNow, (part, brand) => {
-    setSaved(brand);
-    if (part !== 'look' && part !== 'theme') {
-      chosen.put(part, undefined);
-    }
-  });
   const goBack = (next: Message) => {
-    setChoice(inUse);
-    chosen.clear();
+    chosen.change(inUse);
+    pictures.clear();
     setMessage(next);
   };
   return {
-    ...sending,
     ...choice,
-    ...waiting(choice, inUse, chosen.picked),
+    busy,
+    ...stateOf(choice, inUse, pictures.picked, changesIn(onWay, waiting)),
     message,
-    pictures: picturesOf(chosen.picked, saved),
+    pictures: picturesOf(pictures.picked, saved),
     setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
     setTheme: (theme) => edit({ theme }),
-    pick: chosen.pick,
-    settled: chosen.settled,
+    pick: pictures.pick,
+    settled: pictures.settled,
     remove: (kind) => {
       setMessage(null);
-      // With none in use, taking back the one just chosen changes nothing.
-      chosen.put(kind, saved[kind] === null ? undefined : null);
+      pictures.put(kind, null);
     },
+    publish: () => publish(saved),
     reset: () => goBack(null),
     undo: () => goBack({ tone: 'done', text: COPY.undone }),
     putBack: (unsaved) => {
       edit(unsaved.look ? { look: unsaved.look } : {});
-      chosen.change(unsaved.pictures);
+      pictures.change(unsaved.pictures);
     },
   };
 }

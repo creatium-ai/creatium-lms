@@ -16,6 +16,8 @@ export type Picked = Partial<Record<PictureKind, PictureBody | null>>;
 
 export interface Part {
   of: PartOf;
+  /** What is sent, for a part that is a picture. */
+  picture?: { kind: PictureKind; body: PictureBody | null };
   send: () => Promise<BrandResult>;
 }
 
@@ -34,12 +36,22 @@ export const choiceOf = ({ look, theme }: BrandView, fallback: LearnerThemeId): 
 export const lookFor = (mainColor: string, { look }: BrandView): BrandLook =>
   look?.mainColor === mainColor ? look : lookOf(mainColor);
 
+/** Without the kinds that go back to none where none is in use: nothing changes there. */
+export function changedPictures(picked: Picked, saved: BrandView): Picked {
+  const isChanged = (kind: PictureKind) => picked[kind] !== null || saved[kind] !== null;
+  return Object.fromEntries(
+    BRAND_PICTURE_KINDS.filter(isChanged).map((kind) => [kind, picked[kind]]),
+  );
+}
+
 /** Only what changed is sent, one part at a time. */
 export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
   const { look, theme } = choice;
   const pictures = BRAND_PICTURE_KINDS.flatMap((kind): Part[] => {
     const body = picked[kind];
-    return body === undefined ? [] : [{ of: kind, send: () => changePictureAction(kind, body) }];
+    return body === undefined
+      ? []
+      : [{ of: kind, picture: { kind, body }, send: () => changePictureAction(kind, body) }];
   });
   const parts: Part[] = [];
   if (theme !== inUse.theme) {
@@ -51,7 +63,7 @@ export function partsOf(choice: Choice, inUse: Choice, picked: Picked): Part[] {
   return [...parts, ...pictures];
 }
 
-export type OnSaved = (part: PartOf, brand: BrandView) => void;
+export type OnSaved = (part: Part, brand: BrandView) => void;
 
 /** Stops at the first part that fails. Publishing again then sends only what is not saved yet. */
 export async function sendAll(
@@ -59,13 +71,13 @@ export async function sendAll(
   onSaved: OnSaved,
 ): Promise<BrandResult | null> {
   let last: BrandResult | null = null;
-  for (const { of, send } of parts) {
+  for (const part of parts) {
     // A call that never left throws; the person needs the same words as for no answer.
-    last = await send().catch((): BrandResult => ({ kind: 'unreachable' }));
+    last = await part.send().catch((): BrandResult => ({ kind: 'unreachable' }));
     if (last.kind !== 'done') {
       return last;
     }
-    onSaved(of, last.brand);
+    onSaved(part, last.brand);
   }
   return last;
 }

@@ -1,0 +1,189 @@
+import { act, cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import type { BrandView } from '../../../../../_api/brand';
+import { STANDARD_LOOK } from '../../../../../_brand/palette';
+import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
+import { BrandScreen } from '../BrandScreen';
+import type { BrandResult } from '../change';
+import { COPY, resetNameOf } from '../copy';
+import { shrinkFor } from '../shrink';
+
+vi.mock('../actions', () => ({
+  changeLookAction: vi.fn(),
+  changePictureAction: vi.fn(),
+  changeThemeAction: vi.fn(),
+}));
+vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
+vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
+
+const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
+const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
+const WITH_A: BrandView = { ...NONE, logo: '/logo?v=a' };
+const THEMES = [
+  { id: 'atlas', name: 'Atlas', picture: null },
+  { id: 'paper', name: 'Paper', picture: null },
+  { id: 'studio', name: 'Room', picture: null },
+] as const;
+const A = { contentType: 'image/webp', data: 'AAAA' } as const;
+const B = { contentType: 'image/webp', data: 'BBBB' } as const;
+const LOGO_WAITS = `1 change is not live yet: ${COPY.logo}`;
+
+/** An answer that comes when the test says so. */
+function later<T>() {
+  let give: (value: T) => void = () => undefined;
+  const answer = new Promise<T>((resolve) => {
+    give = resolve;
+  });
+  return { answer, give: (value: T) => act(async () => give(value)) };
+}
+
+const show = (current: BrandView = NONE) =>
+  renderInTheme(
+    <BrandScreen current={current} themes={THEMES} fallback="atlas" logo="/original.svg" />,
+  );
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
+const waits = () => screen.getByRole('status', { name: COPY.state }).textContent;
+const marks = () => screen.queryAllByText(COPY.notLive).length;
+const canPublish = () => screen.queryByRole('button', { name: COPY.publish }) !== null;
+const logo = () =>
+  screen.getByText(COPY.yourLogo).closest('[data-over]')?.querySelector('img')?.getAttribute('src');
+const chosen = ({ data }: { data: string }) => `data:image/webp;base64,${data}`;
+const choose = () =>
+  userEvent.upload(
+    screen.getByLabelText(`Change ${COPY.yourLogo}`, { selector: 'input' }),
+    new File(['x'], 'logo.png', { type: 'image/png' }),
+  );
+const sent = () => vi.mocked(changePictureAction).mock.calls;
+
+/** Logo A is chosen and on its way, and its answer comes later. */
+async function publishingA(current?: BrandView) {
+  const answer = later<BrandResult>();
+  vi.mocked(changePictureAction).mockReturnValueOnce(answer.answer);
+  vi.mocked(shrinkFor).mockResolvedValueOnce(A);
+  show(current);
+  await choose();
+  await waitFor(() => expect(logo()).toBe(chosen(A)));
+  await press(COPY.publish);
+  await waitFor(() => expect(sent()).toEqual([['logo', A]]));
+  return answer;
+}
+
+/** Another Publish sends exactly this, and then all is live. */
+async function publishesNext(body: typeof B | null, brand: BrandView) {
+  vi.mocked(changePictureAction).mockClear();
+  vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'done', brand });
+  await press(COPY.publish);
+  await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
+  expect(sent()).toEqual([['logo', body]]);
+  expect([canPublish(), marks()]).toEqual([false, 0]);
+}
+
+beforeEach(() => vi.resetAllMocks());
+afterEach(cleanup);
+
+it('keeps a logo that was chosen while another was published', async () => {
+  const answer = await publishingA();
+  vi.mocked(shrinkFor).mockResolvedValueOnce(B);
+  await choose();
+  await waitFor(() => expect(logo()).toBe(chosen(B)));
+  await answer.give({ kind: 'done', brand: WITH_A });
+  expect(logo()).toBe(chosen(B));
+  expect([waits(), marks()]).toEqual([LOGO_WAITS, 1]);
+  expect(screen.queryByText(COPY.published)).toBeNull();
+  await publishesNext(B, { ...NONE, logo: '/logo?v=b' });
+  expect(logo()).toBe('/logo?v=b');
+});
+
+it('keeps a logo that is still being read when the other is published', async () => {
+  const answer = await publishingA();
+  const read = later<typeof B>();
+  vi.mocked(shrinkFor).mockReturnValueOnce(read.answer);
+  await choose();
+  await answer.give({ kind: 'done', brand: WITH_A });
+  expect([logo(), waits()]).toEqual(['/logo?v=a', '']);
+  await read.give(B);
+  expect([logo(), waits(), marks()]).toEqual([chosen(B), LOGO_WAITS, 1]);
+  await publishesNext(B, { ...NONE, logo: '/logo?v=b' });
+});
+
+it.each([
+  ['none was in use', NONE],
+  ['another was in use', { ...NONE, logo: '/logo?v=0' }],
+])('goes back to no logo when Reset was pressed meanwhile and %s', async (_when, current) => {
+  const answer = await publishingA(current);
+  await press(resetNameOf('logo'));
+  expect([logo(), waits()]).toEqual(['/original.svg', LOGO_WAITS]);
+  await answer.give({ kind: 'done', brand: WITH_A });
+  expect([logo(), waits(), marks()]).toEqual(['/original.svg', LOGO_WAITS, 1]);
+  await publishesNext(null, NONE);
+  expect(logo()).toBe('/original.svg');
+});
+
+it('has nothing left to publish when Reset was pressed and the logo was not saved', async () => {
+  const answer = await publishingA();
+  await press(resetNameOf('logo'));
+  await answer.give({ kind: 'failed' });
+  expect([logo(), waits(), marks()]).toEqual(['/original.svg', '', 0]);
+  expect(canPublish()).toBe(false);
+});
+
+it('has the later logo when the first could not be published', async () => {
+  const answer = await publishingA();
+  vi.mocked(shrinkFor).mockResolvedValueOnce(B);
+  await choose();
+  await waitFor(() => expect(logo()).toBe(chosen(B)));
+  await answer.give({ kind: 'failed' });
+  expect([logo(), waits(), marks()]).toEqual([chosen(B), LOGO_WAITS, 1]);
+  await publishesNext(B, { ...NONE, logo: '/logo?v=b' });
+});
+
+const BLACK = { ...STANDARD_LOOK, mainColor: '#1D2424' };
+
+it.each([
+  ['another color', 'Gold', '#E0A63A'],
+  ['the color that was in use', 'Teal', STANDARD_LOOK.mainColor],
+])('keeps %s that was chosen while one was published', async (_which, name, mainColor) => {
+  const answer = later<BrandResult>();
+  vi.mocked(changeLookAction).mockReturnValueOnce(answer.answer);
+  show();
+  await userEvent.click(radio('Black'));
+  await press(COPY.publish);
+  await userEvent.click(radio(name));
+  const words = `1 change is not live yet: ${COPY.color}`;
+  expect(waits()).toBe(words);
+  await answer.give({ kind: 'done', brand: { ...NONE, look: BLACK } });
+  expect([radio(name).checked, waits(), marks()]).toEqual([true, words, 1]);
+
+  const look = { ...STANDARD_LOOK, mainColor };
+  vi.mocked(changeLookAction).mockResolvedValueOnce({ kind: 'done', brand: { ...NONE, look } });
+  await press(COPY.publish);
+  expect(vi.mocked(changeLookAction).mock.calls).toEqual([
+    [BLACK],
+    [expect.objectContaining({ mainColor })],
+  ]);
+  await waitFor(() => expect(canPublish()).toBe(false));
+});
+
+it.each([
+  ['another theme', 'Paper', 'paper'],
+  ['the theme that was in use', 'Atlas', 'atlas'],
+] as const)('keeps %s that was chosen while one was published', async (_which, name, theme) => {
+  const answer = later<BrandResult>();
+  vi.mocked(changeThemeAction).mockReturnValueOnce(answer.answer);
+  show();
+  await userEvent.click(radio('Room'));
+  await press(COPY.publish);
+  await userEvent.click(radio(name));
+  const words = `1 change is not live yet: ${COPY.theme}`;
+  expect(waits()).toBe(words);
+  await answer.give({ kind: 'done', brand: { ...NONE, theme: 'studio' } });
+  expect([radio(name).checked, waits()]).toEqual([true, words]);
+
+  vi.mocked(changeThemeAction).mockResolvedValueOnce({ kind: 'done', brand: { ...NONE, theme } });
+  await press(COPY.publish);
+  expect(vi.mocked(changeThemeAction).mock.calls).toEqual([['studio'], [theme]]);
+  await waitFor(() => expect(canPublish()).toBe(false));
+});
