@@ -13,9 +13,9 @@ function Ring({ percent }: { percent: number }): JSX.Element {
   return (
     <div className={styles.ring}>
       <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r="54" />
+        <circle cx="60" cy="60" r="56" />
         {percent === 0 ? null : (
-          <circle cx="60" cy="60" r="54" pathLength="100" strokeDasharray={`${percent} 100`} />
+          <circle cx="60" cy="60" r="56" pathLength="100" strokeDasharray={`${percent} 100`} />
         )}
       </svg>
       <p>

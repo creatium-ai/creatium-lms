@@ -4,6 +4,8 @@ import { coachViewOf, readAiCoach } from '../../_api/ai-coach';
 import { ownHost } from '../../_auth/settings';
 import { isPictureAddress } from './brand';
 import type { Coach } from './model';
+import { SAMPLE_HOME } from './sample';
+import { usesSample } from './uses-sample';
 
 const setting = (value: string | undefined): string | undefined => value?.trim() || undefined;
 
@@ -31,9 +33,13 @@ export const isOwnSite = (address: string): boolean => new URL(address).host ===
 /**
  * The coach of the person's organisation: what its admins set, and the install's where they set
  * nothing. Null when they switched it off, and when the API cannot answer: it may be off, or another
- * one, so the install's must not stand in for it.
+ * one, so the install's must not stand in for it. The sample has one of its own.
  */
 export const loadCoach = cache(async (): Promise<Coach | null> => {
+  const install = coachFromSettings();
+  if (usesSample()) {
+    return install.href === null ? SAMPLE_HOME.coach : install;
+  }
   const answer = await readAiCoach();
   if (!answer.ok) {
     return null;
@@ -42,7 +48,6 @@ export const loadCoach = cache(async (): Promise<Coach | null> => {
   if (!isOn) {
     return null;
   }
-  const install = coachFromSettings();
   return {
     name: name ?? install.name,
     image: picture ?? install.image,

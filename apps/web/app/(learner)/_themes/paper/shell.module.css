@@ -25,6 +25,8 @@
     rgb(255 249 238 / 58%)
   );
   --glass-solid: #fffaf2;
+  /* A card that fades from top to bottom. */
+  --sheet: linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 28%));
   --warm: color-mix(in srgb, var(--gold-soft) 26%, var(--glass-solid));
   --glass-edge: rgb(234 217 186 / 60%);
   --hover: rgb(255 252 245 / 80%);

@@ -5,7 +5,7 @@ import type { MyCourse } from '../../_api/my-course';
 import { loadCourses, loadProfile, loadTotals } from '../_learning/load';
 import { skillsOf } from '../_learning/totals';
 import { findCourse, homeCourseOf } from './active-course';
-import { coachFromSettings, loadCoach } from './coach';
+import { loadCoach } from './coach';
 import { courseCards, firstOf, isAllFinished } from './course-cards';
 import type { HomeCourses, LearnerHome, Skill } from './model';
 import { SAMPLE_HOME } from './sample';
@@ -61,13 +61,12 @@ async function homeCourses(asked: string | undefined): Promise<HomeCourses> {
 /** Everything the home needs. `asked` is the course in the address, if any. */
 export async function loadLearnerHome(asked?: string): Promise<ApiResult<LearnerHome>> {
   if (usesSample()) {
-    const coach = coachFromSettings();
-    const shown = coach.href === null ? SAMPLE_HOME.coach : coach;
+    const coach = await loadCoach();
     const courses = await homeCourses(asked);
     const totals = await loadTotals();
     return {
       ok: true,
-      data: { ...SAMPLE_HOME, coach: shown, ...courses, totals: totals.ok ? totals.data : null },
+      data: { ...SAMPLE_HOME, coach, ...courses, totals: totals.ok ? totals.data : null },
     };
   }
   const [coach, profile, courses, totals] = await Promise.all([

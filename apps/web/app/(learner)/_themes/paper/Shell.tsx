@@ -74,11 +74,9 @@ export function Shell({
             <Logo brand={brand} />
             {person === null ? null : <Navigation />}
           </div>
-          {coach === null ? null : (
-            <div className={isHome ? styles.onHome : styles.coach}>
-              <AskCoach />
-            </div>
-          )}
+          <div className={isHome ? styles.onHome : styles.coach}>
+            <AskCoach />
+          </div>
           {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
         </header>
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>

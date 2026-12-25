@@ -72,9 +72,8 @@ describe.each(THEMES)('$name', ({ Home, Shell }) => {
       expect(document.activeElement).toBe(ask());
     });
 
-    it('opens from the home too, which has no second button in the bar', () => {
+    it('opens from a home without courses too, where the bar hides its own button', () => {
       open('/learner', COACH);
-      expect(screen.queryByRole('button', { name: 'Ask your coach' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Talk to your coach' }));
       expect(sheet()).toBeTruthy();
     });

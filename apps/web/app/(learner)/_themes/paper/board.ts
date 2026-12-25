@@ -21,14 +21,16 @@ function placeOf({ state, due }: Sorted): number {
   return due === undefined ? 3 : 2;
 }
 
+const dateOf = ({ state, due, completedAt }: Sorted): string =>
+  (state === 'completed' ? completedAt : due?.at) ?? '';
+
 /** Within the late and the dated ones the soonest comes first; of the finished, the latest. */
 function byDate(one: Sorted, other: Sorted): number {
-  if (one.state === 'completed') {
-    return (other.completedAt ?? '').localeCompare(one.completedAt ?? '');
+  if (one.state === 'in_progress' && !one.due?.overdue) {
+    return 0;
   }
-  return one.state === 'in_progress' && !one.due?.overdue
-    ? 0
-    : (one.due?.at ?? '').localeCompare(other.due?.at ?? '');
+  const order = dateOf(one).localeCompare(dateOf(other));
+  return one.state === 'completed' ? -order : order;
 }
 
 /** The courses a choice shows, in the order of the board. */

@@ -1,4 +1,4 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { myCourse } from '../../../../../test/learning';
 import { resetNavigation } from '../../../../../test/next-navigation';

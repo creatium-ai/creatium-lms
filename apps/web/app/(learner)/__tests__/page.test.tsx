@@ -172,7 +172,7 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it.each([
-    ['/learner', () => HomePage({}), 'Home', /^Your first course will/],
+    ['/learner', () => HomePage({}), 'Home', /^Your courses will/],
     [
       '/settings',
       () => SettingsPage({ searchParams: NO_QUERY }),
@@ -293,7 +293,7 @@ describe("the person's own skills and progress", () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: false, failure: DOWN });
     await open('/learner', await HomePage({}));
     expect(screen.getByText('We could not reach the server')).toBeTruthy();
-    expect(screen.queryByText(/^Your first course will/)).toBeNull();
+    expect(screen.queryByText(/^Your courses will/)).toBeNull();
   });
 
   it('opens a skill of the profile, by name and level, with nothing invented under it', async () => {
