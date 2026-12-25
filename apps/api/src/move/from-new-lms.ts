@@ -1,4 +1,4 @@
-import { type MoveKey } from '@open-lms/db';
+import { type MoveKey, type NotSent } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { attemptCap } from '../invites/attempts.js';
 import { hashOf } from '../invites/link.js';
@@ -21,6 +21,17 @@ export const keyOf = ({ key }: { key: string }): MoveKey => ({
 });
 
 export const noMove = () => new ApiError('not_found', 'This move has ended. Start it again.');
+
+/** What the old LMS answers, or the words for why it does not. */
+export function sentOr<Sent>(sent: Sent | NotSent): Sent {
+  if (sent === 'unknown') {
+    throw noMove();
+  }
+  if (sent === 'not_paused') {
+    throw new ApiError('conflict', 'Pause the old LMS first, so nothing changes during the copy.');
+  }
+  return sent as Sent;
+}
 
 export type SlowDown = (address: string) => void;
 

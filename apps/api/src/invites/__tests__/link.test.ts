@@ -38,4 +38,12 @@ describe('inviteUrl', () => {
 
     expect(inviteUrl('https://lms.test', secret)).toBe(`https://lms.test/invite/${secret.value}`);
   });
+
+  it('starts at the address of a company that has one', () => {
+    const secret = newLinkSecret();
+
+    expect(inviteUrl('https://lms.test', secret, 'harbour')).toBe(
+      `https://lms.test/harbour/invite/${secret.value}`,
+    );
+  });
 });

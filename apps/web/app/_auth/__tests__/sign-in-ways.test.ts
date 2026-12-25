@@ -125,6 +125,14 @@ describe('asking for the sign-in page', () => {
     expect(ways.kind === 'known' && ways.signInPass).toBe(wanted);
   });
 
+  it('knows a server that opens its password page without mailing a code', async () => {
+    const headers = { 'X-LMS-Use-Password': '1' };
+    ask.mockResolvedValue(new Response(page(PASSWORD), { headers }));
+    expect(await fetchSignInWays()).toMatchObject({ passwordFirst: true });
+    ask.mockResolvedValue(new Response(page(PASSWORD)));
+    expect(await fetchSignInWays()).not.toHaveProperty('passwordFirst');
+  });
+
   it.each([
     ['an error page', () => Promise.resolve(new Response(page(PASSWORD), { status: 400 }))],
     [

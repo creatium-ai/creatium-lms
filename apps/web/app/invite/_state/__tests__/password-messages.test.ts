@@ -12,8 +12,8 @@ describe('what is said under each field', () => {
     expect(errorsOf({ password: problem })).toEqual({ password: C.PASSWORD_PROBLEMS[problem] });
   });
 
-  it.each(['empty', 'mismatch'] as const)('has words for a second one that is %s', (problem) => {
-    expect(errorsOf({ confirm: problem })).toEqual({ confirm: C.CONFIRM_PROBLEMS[problem] });
+  it.each(['empty', 'unusable'] as const)('has words for a name that is %s', (problem) => {
+    expect(errorsOf({ name: problem })).toEqual({ name: C.NAME_PROBLEMS[problem] });
   });
 
   it('says the shortest length in numbers', () => {
@@ -23,8 +23,17 @@ describe('what is said under each field', () => {
 });
 
 describe('what an answer about a first password means for the page', () => {
-  it('goes on to sign-in once the password is created', () => {
+  it('goes on once they joined, with the pass if there is one', () => {
     expect(outcomeOf({ kind: 'set' })).toEqual({ kind: 'ended', ending: 'created' });
+    const signInPass = ['one', 'use'].join('-');
+    expect(outcomeOf({ kind: 'set', signInPass })).toMatchObject({ signInPass });
+  });
+
+  it('puts a refused name under the name', () => {
+    expect(outcomeOf({ kind: 'refused_name' })).toEqual({
+      kind: 'fields',
+      errors: { name: C.NAME_PROBLEMS.unusable },
+    });
   });
 
   it.each(['link_gone', 'joined', 'has_password', 'no_account'] as const)(

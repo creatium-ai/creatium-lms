@@ -161,6 +161,7 @@ function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: O
       setMessage({
         tone: 'failed',
         text: wordsFor(result),
+        reload: result.kind === 'company_changed',
       });
     }
     return result === null || result.kind === 'done';
