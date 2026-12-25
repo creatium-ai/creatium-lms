@@ -178,9 +178,6 @@ export const Words = styled('div')(({ theme }) => ({
   },
 }));
 
-/** Under a chosen picture or video. */
-export const Chosen = styled('div')({ display: 'flex', gap: 8, marginTop: 10 });
-
 export const Center = styled('div')({
   display: 'grid',
   placeContent: 'center',
