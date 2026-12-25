@@ -1,0 +1,200 @@
+import { type CreatiumCourseProblem } from '@open-lms/contracts';
+import {
+  claimCreatiumCourse,
+  creatiumCourseActor,
+  creatiumMadeLesson,
+  deleteCourse,
+  draftForCreatiumCourse,
+  emptyCreatiumDraft,
+  finishCreatiumCourse,
+  lookAgainAtCreatiumCourse,
+  requireNoMoveFinishing,
+  requireOpenCompany,
+  type CreatiumCourseRow,
+  type Database,
+} from '@open-lms/db';
+import { z } from 'zod';
+import { ApiError, reasonOf } from '../../errors.js';
+import { type Log } from '../../http/request-context.js';
+import { takeIn } from '../../routes/package-import.js';
+import { SCORM_UPLOAD } from '../../routes/scorm-packages.js';
+import { type ObjectStore } from '../../storage/object-store.js';
+import { CreatiumError, fetchFromCreatium, readCreatium, type CreatiumCall } from './call.js';
+import {
+  creatiumCall,
+  CreatiumId,
+  finalProblem,
+  giveUp,
+  LOOK_AGAIN_SECONDS,
+  sendCourse,
+} from './courses.js';
+import { type Creatium } from './settings.js';
+
+const LOOK_EVERY_MS = 15_000;
+const READ_MS = 15_000;
+// Ends well before the lease does, so two servers never bring in the same course.
+const FETCH_MS = 10 * 60_000;
+const RETRY_SECONDS = 120;
+const HOUR_MS = 3_600_000;
+const MOST_MS = 11 * HOUR_MS;
+/** Creatium knows a request for an hour after it is done. Sent again later, it would be made twice. */
+const SEND_AGAIN_MS = HOUR_MS;
+
+export interface CourseWork {
+  creatium: Creatium;
+  /** Where packages are kept. */
+  store: ObjectStore;
+  log: Log;
+}
+
+const Job = z.discriminatedUnion('status', [
+  z.object({ status: z.enum(['queued', 'running', 'failed']) }),
+  z.object({ status: z.literal('succeeded'), result: z.object({ lessonId: CreatiumId }) }),
+]);
+
+const REFUSED_HERE: Partial<Record<string, CreatiumCourseProblem>> = {
+  package_refused: 'package_refused',
+  payload_too_large: 'package_refused',
+  company_storage_limit: 'no_room',
+};
+
+/** A step says why it stopped for good; whatever else goes wrong is tried again. */
+class Stopped extends Error {
+  constructor(readonly problem: CreatiumCourseProblem) {
+    super(problem);
+  }
+}
+
+const isStatus = (err: unknown, ...statuses: number[]): boolean =>
+  err instanceof CreatiumError && err.status !== undefined && statuses.includes(err.status);
+
+/** The finished lesson's id, or undefined while Creatium is still at work. */
+async function madeLesson(jobId: string, call: CreatiumCall): Promise<string | undefined> {
+  const answer = await readCreatium(`/jobs/${jobId}`, call).catch((err: unknown) => {
+    throw isStatus(err, 404) ? new Stopped('lost') : err;
+  });
+  const job = Job.parse(answer);
+  if (job.status === 'failed') {
+    throw new Stopped('not_made');
+  }
+  return job.status === 'succeeded' ? job.result.lessonId : undefined;
+}
+
+async function bringIn(
+  db: Database,
+  course: CreatiumCourseRow,
+  lessonId: string,
+  { store, log }: CourseWork,
+  call: CreatiumCall,
+): Promise<void> {
+  const title = new URLSearchParams({ title: course.title });
+  const path = `/delivery/scorm/lesson/${lessonId}?${title}`;
+  const body = await fetchFromCreatium(path, { ...call, timeoutMs: FETCH_MS }).catch(
+    (err: unknown) => {
+      throw isStatus(err, 404, 409) ? new Stopped('not_made') : err;
+    },
+  );
+  const courseId = await draftForCreatiumCourse(db, course);
+  if (courseId === undefined) {
+    return;
+  }
+  const target = { courseId, store, log, actor: creatiumCourseActor(course) };
+  try {
+    await takeIn(SCORM_UPLOAD, db, target, body);
+  } catch (err) {
+    const problem = err instanceof ApiError ? REFUSED_HERE[err.code] : undefined;
+    throw problem ? new Stopped(problem) : err;
+  }
+  await finishCreatiumCourse(db, course);
+  log({ level: 'info', msg: 'creatium course ready', creatiumCourseId: course.id, courseId });
+}
+
+async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): Promise<void> {
+  const { creatium, log } = work;
+  if (Date.now() - course.createdAt.getTime() > (course.jobId ? MOST_MS : SEND_AGAIN_MS)) {
+    throw new Stopped('timed_out');
+  }
+  if (!course.jobId) {
+    await sendCourse(db, creatium, course, log);
+    return;
+  }
+  const call = await creatiumCall(db, creatium, course.organisationId, READ_MS);
+  if (!call) {
+    throw new Stopped('key_missing');
+  }
+  const lessonId = course.lessonId ?? (await madeLesson(course.jobId, call));
+  if (!lessonId) {
+    await lookAgainAtCreatiumCourse(db, course, LOOK_AGAIN_SECONDS);
+    return;
+  }
+  await creatiumMadeLesson(db, course, lessonId);
+  await requireOpenCompany(db, course.organisationId);
+  await requireNoMoveFinishing(db, course.organisationId);
+  await bringIn(db, course, lessonId, work, call);
+}
+
+/** Gives up, and takes away the draft when nothing came into it. */
+async function stop(
+  db: Database,
+  course: CreatiumCourseRow,
+  problem: CreatiumCourseProblem,
+  log: Log,
+): Promise<void> {
+  const emptyDraft = await emptyCreatiumDraft(db, course);
+  await giveUp(db, course, problem, log);
+  if (emptyDraft) {
+    await deleteCourse(db, creatiumCourseActor(course), emptyDraft);
+  }
+}
+
+async function workOn(db: Database, course: CreatiumCourseRow, work: CourseWork): Promise<void> {
+  try {
+    await step(db, course, work);
+  } catch (err) {
+    const problem = err instanceof Stopped ? err.problem : finalProblem(err);
+    if (problem) {
+      await stop(db, course, problem, work.log);
+      return;
+    }
+    const about = { creatiumCourseId: course.id, reason: reasonOf(err) };
+    work.log({ level: 'warn', msg: 'creatium course tried again later', ...about });
+    await lookAgainAtCreatiumCourse(db, course, RETRY_SECONDS);
+  }
+}
+
+/** Sends, follows and brings in every course that is due, one after the other. */
+export async function workOnCreatiumCourses(db: Database, work: CourseWork): Promise<void> {
+  for (
+    let course = await claimCreatiumCourse(db);
+    course !== undefined;
+    course = await claimCreatiumCourse(db)
+  ) {
+    await workOn(db, course, work);
+  }
+}
+
+/** Looks for courses that are due. Any number of servers may run it at once. */
+export function startCreatiumCourses(
+  db: Database,
+  work: CourseWork,
+  everyMs = LOOK_EVERY_MS,
+): () => void {
+  let running = false;
+  const look = async () => {
+    if (running) {
+      return;
+    }
+    running = true;
+    try {
+      await workOnCreatiumCourses(db, work);
+    } catch (err) {
+      const msg = 'creatium courses could not be looked at';
+      work.log({ level: 'error', msg, reason: reasonOf(err) });
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(() => void look(), everyMs);
+  timer.unref();
+  return () => clearInterval(timer);
+}

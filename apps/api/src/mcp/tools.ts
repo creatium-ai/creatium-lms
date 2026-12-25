@@ -35,9 +35,13 @@ export function prepareTools(routes: readonly RouteTool[]): PreparedTool[] {
   });
 }
 
+/** It writes, or is of use only next to one that does. */
+export const needsWriting = ({ writes, forWriting }: RouteTool['mcp']): boolean =>
+  writes === true || forWriting === true;
+
 /**
  * Whether a tool is there for this person: by the route's own access rule, and its group is on.
- * One that writes also needs the assistant to be allowed to.
+ * One for writing also needs the assistant to be allowed to.
  */
 export function isOffered(
   principal: Principal,
@@ -46,7 +50,7 @@ export function isOffered(
 ): boolean {
   const group = groupOf(mcp.name);
   const isOff = group !== undefined && principal.toolsOff?.includes(group) === true;
-  return !isOff && (!mcp.writes || mayWrite) && allows(access, principal);
+  return !isOff && (!needsWriting(mcp) || mayWrite) && allows(access, principal);
 }
 
 /** The tools this person may call. */

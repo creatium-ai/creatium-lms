@@ -1,5 +1,8 @@
 import { type CreatiumCheckResult } from '@open-lms/contracts';
+import { PassThrough, pipeline, Readable } from 'node:stream';
+import { type ReadableStream as WebStream } from 'node:stream/web';
 import { z } from 'zod';
+import { type RawBody } from '../../http/raw-body.js';
 
 export type CreatiumProblem = Exclude<CreatiumCheckResult['result'], 'ok'>;
 
@@ -30,15 +33,24 @@ export interface CreatiumCall {
   fetch?: typeof fetch;
 }
 
-/** One read from Creatium: no retry, no redirect, and an end to the wait. */
-export async function readCreatium(
+interface Sent {
+  body: object;
+  /** Creatium answers a second request with the same one from the first, and makes nothing. */
+  idempotencyKey: string;
+}
+
+/** One request to Creatium: no retry, no redirect, and an end to the wait. */
+async function request(
   path: string,
   { address, key, timeoutMs, fetch: send = fetch }: CreatiumCall,
-): Promise<unknown> {
+  headers: Record<string, string>,
+  body?: object,
+): Promise<Response> {
   let response: Response;
   try {
     response = await send(`${address}${path}`, {
-      headers: { 'x-api-key': key, accept: 'application/json' },
+      ...(body && { method: 'POST', body: JSON.stringify(body) }),
+      headers: { 'x-api-key': key, ...headers },
       // A redirect would carry the key to an address nobody chose.
       redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
@@ -49,10 +61,50 @@ export async function readCreatium(
   if (!response.ok) {
     throw new CreatiumError(REASONS[response.status] ?? 'unreachable', response.status);
   }
+  return response;
+}
+
+async function dataOf(response: Response): Promise<unknown> {
   // Something between here and Creatium, such as a proxy's sign-in page, can also answer 200.
   const answer = Answer.safeParse(await response.json().catch(() => undefined));
   if (!answer.success) {
     throw new CreatiumError('unreachable', response.status);
   }
   return answer.data.data;
+}
+
+const JSON_TYPE = 'application/json';
+
+export const readCreatium = async (path: string, call: CreatiumCall): Promise<unknown> =>
+  dataOf(await request(path, call, { accept: JSON_TYPE }));
+
+/** Asks Creatium to make something. */
+export async function sendToCreatium(
+  path: string,
+  { body, idempotencyKey }: Sent,
+  call: CreatiumCall,
+): Promise<unknown> {
+  const headers = {
+    accept: JSON_TYPE,
+    'content-type': JSON_TYPE,
+    'idempotency-key': idempotencyKey,
+  };
+  return dataOf(await request(path, call, headers, body));
+}
+
+/** A file from Creatium, read as an upload is: never held in memory as a whole. */
+export async function fetchFromCreatium(path: string, call: CreatiumCall): Promise<RawBody> {
+  const { body, headers } = await request(path, call, { accept: 'application/zip' });
+  if (!body) {
+    throw new CreatiumError('unreachable');
+  }
+  const length = Number(headers.get('content-length') ?? undefined);
+  return {
+    length: Number.isSafeInteger(length) ? length : undefined,
+    open: (via = new PassThrough()) => {
+      // Ends `via` with the error when the file stops arriving, which whoever reads it then sees.
+      pipeline(Readable.fromWeb(body as WebStream), via, () => undefined);
+      return via;
+    },
+  };
 }

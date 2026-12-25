@@ -149,11 +149,14 @@ auditors, and the manager of a team for that team and those below it.
 | `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
 | `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
 
-One more adds something. It is in the group `courses`, and listed only when [all four sides agree](#letting-assistants-write):
+The others are for writing. They are in the group `courses` too, and listed only when [all four sides agree](#letting-assistants-write):
 
-| Tool                  | Route                  | What it does                                                             |
-| --------------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `create_draft_course` | `POST /courses/drafts` | Adds an empty, unpublished course: a title, a description and objectives |
+| Tool                     | Route                    | What it does                                                                        |
+| ------------------------ | ------------------------ | ----------------------------------------------------------------------------------- |
+| `create_draft_course`    | `POST /courses/drafts`   | Adds an empty, unpublished course: a title, a description and objectives            |
+| `get_creatium_options`   | `GET /creatium/options`  | The themes and presenters at Creatium.                                              |
+| `create_creatium_course` | `POST /creatium/courses` | Asks [Creatium](../creatium.md) for a course, which arrives as an unpublished draft |
+| `list_creatium_courses`  | `GET /creatium/courses`  | How the caller's own requests are coming along.                                     |
 
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have

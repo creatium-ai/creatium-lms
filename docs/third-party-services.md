@@ -25,4 +25,4 @@ provider's terms.
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md))                          |
 | The company's own website                 | An admin asks for the brand of that address; its pages, style sheets and pictures are read once, and nothing is saved |
-| Creatium                                  | An admin saved a key for it, and checks it ([Creatium](creatium.md))                                                  |
+| Creatium                                  | An admin saved a key for it, and checks it or an author asks for a course ([Creatium](creatium.md))                   |
