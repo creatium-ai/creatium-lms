@@ -17,6 +17,7 @@ export const COPY = {
   twoStep: 'Two-step sign-in',
   on: 'On',
   off: 'Off',
+  notAsked: 'Set up, but not asked for',
   turnOn: 'Turn on',
   turnOff: 'Turn off',
   offTitle: 'Turn off two-step sign-in?',

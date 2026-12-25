@@ -146,7 +146,10 @@ it('offers nothing that someone else decides', async () => {
 it('drops the row once an authenticator is off where the install asks nobody for one', async () => {
   const none: MySignIn = { password: ON.password, fresh: true };
   vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: none });
-  await open(ON);
+  const twoStep = { on: true, canTurnOn: false, canTurnOff: true, asked: false } as const;
+  await open({ ...ON, twoStep });
+  expect(screen.getByText('Set up, but not asked for')).toBeTruthy();
+  expect(screen.queryByText('On')).toBeNull();
   await click('Turn off');
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
