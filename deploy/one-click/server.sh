@@ -127,19 +127,35 @@ YAML
     chmod 600 .env # some versions of sed give the new file the usual permissions
     printf '%s=%s\n' "$1" "$2" >>.env
   }
-  if [[ ! -e secrets-made ]]; then
+  has() { grep -qs "^$1=." .env; }
+  # secrets-made lists the secrets that were made. An empty one is from before it did, when there were
+  # only the first seven. One that a newer compose file asks for goes in `later`.
+  local first='SERVICE_PASSWORD_DB SERVICE_PASSWORD_FILES SERVICE_PASSWORD_KEYCLOAK SERVICE_PASSWORD_FIRSTADMIN
+    SERVICE_PASSWORD_INVITES SERVICE_REALBASE64_INSTALLKEY LTI_KEY_ENCRYPTION_KEY'
+  local later='' name made=''
+  if [[ -e secrets-made ]]; then
+    made=$(<secrets-made)
+    made=${made:-$first}
+  else
     (umask 077 && : >.env)
-    local name
-    for name in DB FILES KEYCLOAK FIRSTADMIN INVITES; do
-      put "SERVICE_PASSWORD_$name" "$(openssl rand -hex 24)"
-    done
-    put SERVICE_REALBASE64_INSTALLKEY "$(openssl rand -base64 32)"
-    put LTI_KEY_ENCRYPTION_KEY "$(openssl rand -base64 32)"
-    put BOOTSTRAP_ADMIN_EMAIL made-in-the-browser
-    put OPEN_LMS_VERSION "${OPEN_LMS_VERSION:-main}"
-    put COMPOSE_PROJECT_NAME open-lms
-    touch secrets-made
   fi
+  for name in $first $later; do
+    if has "$name"; then continue; fi
+    # The data is locked with the old one, so another would only hide what is wrong.
+    if grep -qw "$name" <<<"$made"; then
+      fail "The settings of this LMS have lost $name, and its data cannot be used without it. Go back to a backup."
+    fi
+    case "$name" in
+      SERVICE_PASSWORD_*) put "$name" "$(openssl rand -hex 24)" ;;
+      *) put "$name" "$(openssl rand -base64 32)" ;;
+    esac
+  done
+  has BOOTSTRAP_ADMIN_EMAIL || put BOOTSTRAP_ADMIN_EMAIL made-in-the-browser
+  has OPEN_LMS_VERSION || put OPEN_LMS_VERSION "${OPEN_LMS_VERSION:-main}"
+  has COMPOSE_PROJECT_NAME || put COMPOSE_PROJECT_NAME open-lms
+  sync .env # before the list, or a power cut could look like a lost secret
+  printf '%s\n' $first $later >secrets-made.new
+  mv secrets-made.new secrets-made
   # The files above are of one commit, so on the disk of an older LMS the images must follow too.
   if [[ -n "${OPEN_LMS_VERSION:-}" ]]; then put OPEN_LMS_VERSION "$OPEN_LMS_VERSION"; fi
   put SETUP_CODE "$code"

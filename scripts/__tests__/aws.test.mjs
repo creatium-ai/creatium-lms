@@ -101,7 +101,7 @@ function folder(name) {
 }
 
 /** A server with a data disk, as the template makes them. Both can be exchanged. */
-function lab({ address = '203.0.113.7', copy = '' } = {}) {
+function lab({ address = '203.0.113.7', copy = '', edit = (data) => data } = {}) {
   const work = folder('aws-');
   const at = (...parts) => path.join(work, ...parts);
   for (const part of ['tools', 'disk/files']) {
@@ -125,7 +125,7 @@ function lab({ address = '203.0.113.7', copy = '' } = {}) {
     Copy: copy,
     ...more,
   });
-  const userData = () => evaluate(template, made.LmsServer.Properties.UserData, names());
+  const userData = () => edit(evaluate(template, made.LmsServer.Properties.UserData, names()));
   const run = (args, more) => {
     const r = spawnSync('bash', args, {
       encoding: 'utf8',
@@ -156,12 +156,12 @@ function lab({ address = '203.0.113.7', copy = '' } = {}) {
     has: (file) => text(path.join(root, file)),
     env: (key) => new RegExp(`^${key}=(.*)$`, 'm').exec(text(at('disk/files/app/.env')))?.[1],
     /** The first start of a new server. */
-    first() {
+    first(more) {
       mkdirSync(path.dirname(boot), { recursive: true });
       mkdirSync(path.join(root, 'etc'));
       writeFileSync(path.join(root, 'etc/fstab'), 'LABEL=cloudimg-rootfs / ext4 defaults 0 1\n');
       writeFileSync(at('user-data'), userData().replaceAll('/var/lib/', `${root}/var/lib/`));
-      return run([at('user-data')]);
+      return run([at('user-data')], more);
     },
     /** Every later start. The mounts are made again, as from /etc/fstab. */
     again: () => run([boot]),
@@ -478,18 +478,145 @@ const COPY = 'snap-0123456789abcdef0';
 test('a copy without an LMS is said to be one, and nothing on it changes', async (t) => {
   await t.test('an empty one', () => {
     const server = lab({ copy: COPY });
-    failsWith(server, /^The copy snap-0123456789abcdef0 holds no LMS\./);
+    failsWith(server, /^The copy snap-0123456789abcdef0 holds no finished LMS\./);
     assert.equal(statSync(server.at('disk/device')).blocks, 0);
     assert.deepEqual(readdirSync(server.at('disk/files')), []);
+  });
+  await t.test('one of an install that failed late', () => {
+    const server = lab();
+    server.set(
+      'no-certificate',
+      'https://learn.203-0-113-7.sslip.io\nhttps://learn.203-0-113-7.nip.io\n',
+    );
+    failsWith(server, /^No certificate arrived/);
+    rmSync(server.at('no-certificate'));
+    server.replace('198.51.100.9', COPY);
+    failsWith(server, /^The copy snap-0123456789abcdef0 holds no finished LMS\./);
   });
   await t.test('one of an install that failed early', () => {
     const server = lab({ copy: COPY });
     spawnSync('mkfs.ext4', ['-q', server.at('disk/device')], {
       env: { PATH: `${process.env.PATH}:/usr/sbin:/sbin` },
     });
-    failsWith(server, /^The copy snap-0123456789abcdef0 holds no LMS\./);
+    failsWith(server, /^The copy snap-0123456789abcdef0 holds no finished LMS\./);
     assert.deepEqual(readdirSync(server.at('disk/files')), []);
   });
+});
+
+test('a copy made at any moment after the first success counts as an LMS', () => {
+  for (const address of ['203.0.113.7', '198.51.100.9']) {
+    const server = lab();
+    server.first();
+    server.replace(address);
+    // Before every command of start.sh and server.sh, a look at what a copy would have.
+    server.set(
+      'look',
+      `case "\${0##*/}" in start.sh | server.sh)
+  look() {
+    echo x >>"$W/looks"
+    [[ -e "$W/disk/files/app/ready" || -s "$W/disk/files/names" ]] || echo "$1" >>"$W/unproven"
+  }
+  set -T
+  trap 'look "$BASH_COMMAND"' DEBUG ;;
+esac
+`,
+    );
+    const r = server.first({ BASH_ENV: server.at('look') });
+    assert.equal(r.status, 0, r.log);
+    assert.ok(server.lines('looks').length > 200);
+    assert.deepEqual(server.lines('unproven'), []);
+  }
+});
+
+test('a power cut does not leave the disk with half of what it needs', () => {
+  const server = lab();
+  writeFileSync(server.at('tools/sync'), '#!/bin/bash\necho "${*##*/}" >>"$W/synced"\n');
+  chmodSync(server.at('tools/sync'), 0o755);
+  server.first();
+  assert.deepEqual(server.lines('synced'), ['.env', 'ready']);
+  server.replace();
+  server.first();
+  assert.deepEqual(server.lines('synced').slice(2), ['names.new', '.env', 'ready']);
+});
+
+const settingsOf = (server) =>
+  Object.fromEntries(
+    text(server.at('disk/files/app/.env'))
+      .trim()
+      .split('\n')
+      .map((line) => /^([^=]+)=(.*)$/.exec(line).slice(1)),
+  );
+const SECRETS = [
+  'SERVICE_PASSWORD_DB',
+  'SERVICE_PASSWORD_FILES',
+  'SERVICE_PASSWORD_KEYCLOAK',
+  'SERVICE_PASSWORD_FIRSTADMIN',
+  'SERVICE_PASSWORD_INVITES',
+  'SERVICE_REALBASE64_INSTALLKEY',
+  'LTI_KEY_ENCRYPTION_KEY',
+];
+
+test('a secret that is newer than the LMS on the disk is made, and the others stay', () => {
+  for (const left of ['', 'LTI_KEY_ENCRYPTION_KEY=\n']) {
+    const server = lab();
+    server.first();
+    const before = settingsOf(server);
+    const settings = server.at('disk/files/app/.env');
+    writeFileSync(settings, text(settings).replace(/^LTI_KEY_ENCRYPTION_KEY=.*\n/m, left));
+    server.set('disk/files/app/secrets-made', SECRETS.slice(0, -1).join('\n'));
+    server.replace();
+    const r = server.first();
+    assert.equal(r.status, 0, r.log);
+    const now = settingsOf(server);
+    assert.match(now.LTI_KEY_ENCRYPTION_KEY, /^.{40,}$/);
+    assert.deepEqual({ ...now, LTI_KEY_ENCRYPTION_KEY: before.LTI_KEY_ENCRYPTION_KEY }, before);
+    // From now on it is one that must not get lost.
+    assert.deepEqual(text(server.at('disk/files/app/secrets-made')).trim().split('\n'), SECRETS);
+    writeFileSync(settings, text(settings).replace(/^LTI_KEY_ENCRYPTION_KEY=.*\n/m, ''));
+    server.replace();
+    failsWith(server, /have lost LTI_KEY_ENCRYPTION_KEY/);
+  }
+});
+
+test('a lost secret is never made again, because the data needs the old one', () => {
+  for (const name of SECRETS) {
+    const server = lab();
+    server.first();
+    const settings = server.at('disk/files/app/.env');
+    const damaged = text(settings).replace(new RegExp(`^${name}=.*\n`, 'm'), '');
+    writeFileSync(settings, damaged);
+    server.set('disk/files/app/secrets-made', ''); // as it was before it had a list
+    server.replace();
+    failsWith(server, new RegExp(`have lost ${name},`));
+    assert.equal(text(settings), damaged);
+  }
+  const server = lab();
+  server.first();
+  rmSync(server.at('disk/files/app/.env'));
+  server.replace();
+  failsWith(server, /have lost SERVICE_PASSWORD_DB,/);
+});
+
+test('server.sh makes every secret that the compose file asks for', () => {
+  const asked = text('deploy/one-click/docker-compose.yml').matchAll(
+    /SERVICE_(?:PASSWORD|REALBASE64|BASE64|HEX|USER)_\w+/g,
+  );
+  const server = lab();
+  server.first();
+  const have = settingsOf(server);
+  assert.deepEqual(
+    [...asked].map(([name]) => name).filter((name) => !have[name]),
+    [],
+  );
+});
+
+test('a test on AWS can take the images of another commit, by hand', () => {
+  const server = lab({
+    edit: (data) => data.replace('export ', "export OPEN_LMS_VERSION='other' "),
+  });
+  const r = server.first();
+  assert.equal(r.status, 0, r.log);
+  assert.equal(server.env('OPEN_LMS_VERSION'), 'other');
 });
 
 test('a copy with an LMS goes on with it, at every start', () => {

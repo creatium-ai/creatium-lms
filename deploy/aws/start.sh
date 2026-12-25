@@ -58,7 +58,7 @@ main() {
       cmp -s -i "$at:0" -n 65536 "$device" /dev/zero || return 1
     done
   }
-  no_lms() { fail "The copy $COPY holds no LMS. Choose another one at Start from a copy."; }
+  no_lms() { fail "The copy $COPY holds no finished LMS. Choose another one at Start from a copy."; }
   # Only a new disk is formatted, and only when it is empty.
   local kind status=0
   kind=$(blkid -p -s TYPE -o value "$device") || status=$?
@@ -84,7 +84,8 @@ RequiresMountsFor=/opt/open-lms /var/lib/docker/volumes
 CONF
   systemctl daemon-reload
   mounted "$data"
-  [[ -z "${COPY:-}" || -e "$data/app/secrets-made" ]] || no_lms
+  # From its first success on, an LMS always has one of these two. A failed install has neither.
+  [[ -z "${COPY:-}" || -e "$data/app/ready" || -e "$data/names" ]] || no_lms
   mkdir -p "$data/app"
   mkdir -p -m 701 "$data/volumes"
   mounted "$app"
@@ -100,13 +101,14 @@ CONF
     mv "$data/setup-code.new" "$data/setup-code"
   fi
 
-  value() { sed -n "s/^$1=//p" "$app/.env"; }
+  value() { sed -n "s/^$1=//p" "$app/.env" 2>/dev/null || true; } # server.sh says what is missing
   if [[ ! -e "$here/finished" ]]; then
     if [[ -e "$app/ready" ]]; then
       # The LMS on this disk was installed by another server. Without the mark server.sh installs what
       # this one lacks, and keeps the data and the passwords. The names people know it by stay on the
       # disk until a server has finished, because this one may fail as well.
       printf '%s\n' "$(value SERVICE_URL_WEB)" "$(value SERVICE_URL_AUTH)" "$(value SCORM_CONTENT_ORIGIN)" >"$data/names.new"
+      sync "$data/names.new" # a copy can be made at any moment
       mv "$data/names.new" "$data/names"
       rm "$app/ready"
     fi
@@ -127,8 +129,10 @@ CONF
     mv "$here/server.sh.new" "$here/server.sh"
   fi
   SETUP_CODE=$(<"$data/setup-code")
-  # The images have the full commit as their tag, and pin.sh makes sure that they are there.
-  export SETUP_CODE PUBLIC_IP OPEN_LMS_DIR=$app REPORT_FILE=$here/status OPEN_LMS_VERSION=${OPEN_LMS_REF:-main}
+  # The images have the full commit as their tag, and pin.sh makes sure that they are there. Only a
+  # template edited by hand, for a test of a commit without images, names another version.
+  export SETUP_CODE PUBLIC_IP OPEN_LMS_DIR=$app REPORT_FILE=$here/status
+  export OPEN_LMS_VERSION=${OPEN_LMS_VERSION:-${OPEN_LMS_REF:-main}}
   : >"$REPORT_FILE"
   # Shorter than the stack waits, so that a step that hangs still gets its name into the events.
   timeout -k 30 45m bash "$here/server.sh" || true
@@ -139,6 +143,7 @@ CONF
     'failed '*) fail "${said#failed }" ;;
     *) fail "The install stopped, or took longer than 45 minutes. Its last step was: ${said#working }." ;;
   esac
+  sync "$app/ready"
   touch "$here/finished"
   rm -f "$data/names"
 

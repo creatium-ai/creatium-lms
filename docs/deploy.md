@@ -412,6 +412,23 @@ refuses one without images. Stacks that are there keep their own template, so a 
 the same version of the LMS. Before the first time,
 put the real address in place of `TEMPLATE-BUCKET` in the guide.
 
+**To move a stack to a newer LMS,** give it a newer template. **Not tested on a live account yet,** so it
+is not in the guide for customers.
+
+1. In EC2, make a snapshot of the data disk by hand and wait until it is **Completed**. The new version
+   changes the database, and only a copy leads back.
+2. Update the stack with **Replace existing template** and the S3 address of the new one. Set
+   **Server** to **Removed** and leave the rest, also **Start from a copy**.
+3. Wait for `UPDATE_COMPLETE`. Update once more with **Use existing template** and set **Server** to
+   **Running**. The stack is complete once the new version answers. If it fails, the reason is in the
+   events.
+
+Don't do it in one step. A server keeps the `start.sh` and `server.sh` of its first start, so one that
+stays gets a restart at most: AWS says `UPDATE_COMPLETE`, and the LMS is still the old one.
+
+To go back, use the old template and the snapshot in the same two steps, but with **Removed with its
+disk** in the first. The snapshot stays until you delete it.
+
 **The images** of Ubuntu in the template are fixed, one for each region, because a changed image makes
 AWS replace the server. Renew them now and then from
 [Ubuntu's list](https://cloud-images.ubuntu.com/locator/ec2/). A stack that is there takes a new image
