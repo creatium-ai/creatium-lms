@@ -10,6 +10,15 @@ const KEY_FIRST =
 export const NEEDS_KEY = `Email can’t be set up here yet. ${KEY_FIRST}`;
 export const PASSWORD_LOST = 'The saved password can no longer be read. Enter it again.';
 
+/** Grey example text in an empty box. The password's is plain words, never a made-up password. */
+export const EXAMPLES: Readonly<Record<Exclude<MailField, 'password'>, string>> = {
+  host: 'smtp.company.com',
+  port: '587',
+  username: 'you@company.com',
+  fromName: 'Your company',
+  fromAddress: 'you@company.com',
+};
+
 export const FIELD_ERRORS: Readonly<Record<MailField, string>> = {
   host: 'Enter the mail server name your provider gave you.',
   port: 'Enter a port number from 1 to 65535.',

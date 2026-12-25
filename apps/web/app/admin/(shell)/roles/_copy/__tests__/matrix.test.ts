@@ -1,7 +1,6 @@
 import { PERMISSIONS, ROLE_PERMISSIONS, ROLES } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { MATRIX } from '../matrix';
-import { learnerCount, learnerText } from '../screen';
 
 describe('who can do what', () => {
   it('has the rows of the design, learning first', () => {
@@ -38,12 +37,5 @@ describe('who can do what', () => {
       manager: 'read',
       auditor: 'read',
     });
-  });
-});
-
-describe('how many can learn, in words', () => {
-  it('is a number, or Everyone when it is not known', () => {
-    expect([learnerCount(1284), learnerCount(null)]).toEqual(['1,284', 'Everyone']);
-    expect([learnerText(1), learnerText(null)]).toEqual(['1 person', 'Everyone']);
   });
 });

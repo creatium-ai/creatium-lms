@@ -242,6 +242,19 @@ describe('adding an item', () => {
     );
   });
 
+  it('takes a pasted YouTube link as a video that plays on the course page', async () => {
+    actions.addItemAction.mockResolvedValue({ kind: 'added', title: 'Talk' });
+    show(rows());
+    await openForm();
+    await userEvent.click(dialog().getByRole('textbox', { name: /^Link/ }));
+    await userEvent.paste('https://www.youtube.com/watch?v=abcDEF123_-');
+    await type(/^Title/, 'Talk');
+    await send();
+    expect(actions.addItemAction).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'link', activity: 'video', openIn: 'frame' }),
+    );
+  });
+
   it('clears a search that could hide the new item', async () => {
     actions.addItemAction.mockResolvedValue({ kind: 'added', title: 'Price talk' });
     show(rows({ state: { ...FIRST, q: 'coach' } }));

@@ -38,12 +38,27 @@ const Tokens = z.object({
 const Refusal = z
   .object({ error: z.string().optional(), code: z.string().optional() })
   .transform(({ error, code }) => error ?? code);
-// The same refusal in GitHub's own words.
-const NOT_THEIRS: ReadonlySet<string | undefined> = new Set([
+// The sign-in is refused, not the app. Not every provider says so with `invalid_grant`.
+const NOT_THEIRS: ReadonlySet<unknown> = new Set([
   'invalid_grant',
+  // GitHub
   'bad_refresh_token',
   'bad_verification_code',
+  // HubSpot, in `status`. Its `error` is `invalid_request`.
+  'BAD_REFRESH_TOKEN',
+  'BAD_AUTH_CODE',
+  // Atlassian, in `error_description`. Its `error` can be the one for a refused app.
+  'refresh_token is invalid',
+  'authorization_code is invalid',
 ]);
+const Said = z.object({
+  error: z.unknown().optional(),
+  code: z.unknown().optional(),
+  status: z.unknown().optional(),
+  error_description: z.unknown().optional(),
+});
+const isSignInRefused = (json: unknown) =>
+  Object.values(Said.safeParse(json).data ?? {}).some((word) => NOT_THEIRS.has(word));
 
 export function signInUrl(
   { authorizeUrl, scopes, extra }: OAuthSettings,
@@ -109,13 +124,12 @@ async function post<T>(
   }
 }
 
-// `invalid_grant` is about the person's own sign-in; the other refusals are about the app.
+// A refusal that is not about the person's own sign-in is about the app.
 function failureOf(status: number, json: unknown): ConnectorError {
   if (status >= 500 || status === 429) {
     return new ConnectorError('unavailable');
   }
-  const said = Refusal.safeParse(json).data;
-  return new ConnectorError(NOT_THEIRS.has(said) ? 'key_refused' : 'app_refused');
+  return new ConnectorError(isSignInRefused(json) ? 'key_refused' : 'app_refused');
 }
 
 async function askTokens(
