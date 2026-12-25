@@ -50,3 +50,13 @@ export const Sign = styled('button')(({ theme }) => ({
   ...ring(theme),
   [COARSE]: { width: TOUCH, height: TOUCH },
 }));
+
+export const Preview = styled('div')(({ theme }) => ({
+  flex: '1 0 100%',
+  padding: '10px 12px',
+  overflowX: 'auto',
+  borderTop: `1px solid ${theme.maker.border.default}`,
+  fontSize: 20,
+  textAlign: 'center',
+  color: theme.maker.text.primary,
+}));

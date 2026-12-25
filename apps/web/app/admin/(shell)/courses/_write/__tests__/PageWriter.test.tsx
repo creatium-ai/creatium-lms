@@ -63,6 +63,19 @@ describe('the writing screen', () => {
     expect((await body()).textContent).toBe('As it is');
   });
 
+  it('puts an equation among the words', async () => {
+    show();
+    const page = await body();
+    await add(C.math);
+    await userEvent.type(screen.getByRole('textbox', { name: C.mathTyped }), 'a+b');
+    await press(C.add);
+    const typed = () => calls.add.mock.lastCall?.[0].content[0].content;
+    await waitFor(() => expect(typed()).toEqual([{ type: 'math', attrs: { tex: 'a+b' } }]), {
+      timeout: 5000,
+    });
+    expect(page.querySelector('[data-part]')).toBeTruthy();
+  });
+
   it('makes nothing when nothing was written', async () => {
     show();
     const line = (await body()).querySelector('p');

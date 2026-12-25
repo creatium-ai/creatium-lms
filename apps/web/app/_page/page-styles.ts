@@ -49,6 +49,7 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...lists,
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
+  '& math': { fontSize: '1.15em' },
   '& strong': { fontWeight: 600 },
   ...wordMarks(theme),
   ...lineLooks(theme),

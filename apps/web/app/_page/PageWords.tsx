@@ -3,14 +3,26 @@
 import type { PageCheckItem, PageInline, PageList, PageParagraph } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
 import { placed } from './line-look';
+import { PageMath } from './PageMath';
 import { marked } from './word-mark';
+
+function Part({ part }: { part: PageInline }): ReactNode {
+  switch (part.type) {
+    case 'text':
+      return (part.marks ?? []).reduce<ReactNode>(marked, part.text);
+    case 'math':
+      return <PageMath tex={part.attrs.tex} />;
+    default:
+      return <br />;
+  }
+}
 
 /** A page never changes while it is read, so a part's place in it is its key. */
 export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JSX.Element => (
   <>
     {content.map((part, at) => (
       <Fragment key={at}>
-        {part.type === 'text' ? (part.marks ?? []).reduce<ReactNode>(marked, part.text) : <br />}
+        <Part part={part} />
       </Fragment>
     ))}
   </>
