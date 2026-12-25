@@ -16,6 +16,10 @@ test('an admin unpublishes a course after being asked', async ({ page, signInAs 
   await signInAs('admin');
   await courses.openCourse(COURSES.link);
   await courses.openTab('Details');
+  // The place for a message is always there, and takes no room until it has one.
+  const place = courses.details.locator('> :last-child');
+  await expect(place).toHaveCSS('height', '0px');
+  await expect(place).toHaveCSS('margin-bottom', '0px');
   await courses.button('Unpublish').click();
   await expectSound(page);
   await courses.confirm('Unpublish').click();

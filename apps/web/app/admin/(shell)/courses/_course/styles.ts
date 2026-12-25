@@ -39,18 +39,20 @@ export const Standing = styled('div')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-/**
- * What is in the way and what came of a change, with the same space under it as above it. An empty
- * message takes no room.
- */
-export const Messages = styled('div')(({ theme }) => {
+/** What is in the way and what came of a change. An empty message takes no room. */
+export const Messages = styled('div')(({ theme }) => ({
+  minWidth: 0,
+  '& > :not(:empty)': { marginTop: theme.maker.space.md },
+}));
+
+/** The messages above the page's own parts, with the same space under them as above them. */
+export const TopMessages = styled(Messages)(({ theme }) => {
   const { lg, md } = theme.maker.space;
+  const says = '&:has(> :not(:empty))';
   return {
-    minWidth: 0,
-    '& > :not(:empty)': { marginTop: md },
-    '&:not(:empty)': { marginBottom: `calc(${md}px - var(--maker-page-gap, ${lg}px))` },
+    [says]: { marginBottom: `calc(${md}px - var(--maker-page-gap, ${lg}px))` },
     [theme.breakpoints.down('sm')]: {
-      '&:not(:empty)': { marginBottom: md - PHONE.gap + PHONE.closer },
+      [says]: { marginBottom: md - PHONE.gap + PHONE.closer },
     },
   };
 });
