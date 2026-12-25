@@ -127,6 +127,12 @@ and an ETag matching `meta.version`. Send that ETag in `If-Match` on `PUT`, `PAT
 to avoid overwriting a newer change. A stale version returns `412`. Read the resource again
 before retrying. Bulk operations, sorting and password changes are unsupported.
 
+Each token can send 3000 requests a minute, twice what Microsoft Entra ID asks for. After 60 wrong
+tokens in a minute from one address, other tokens from there have to wait too, except those that
+have worked since the API started. The answer is `429` in the SCIM error format, and `Retry-After`
+says how many seconds to wait. Nothing was changed, so the directory can send the request again.
+Each API instance counts for itself.
+
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.
 
