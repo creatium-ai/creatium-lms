@@ -36,15 +36,15 @@ describe('the greeting', () => {
   it('keeps the learner address and copy action inside the welcome banner', () => {
     open({ learnersLink: 'https://learn.example.org/acme' });
     const banner = screen.getByRole('heading', { level: 1 }).closest('header')!;
-    const link = within(banner).getByRole('region', { name: 'Link for learners' });
+    const link = within(banner).getByRole('region', { name: 'Learners’ dashboard' });
     expect(within(link).getByRole('link', { name: 'learn.example.org/acme' })).toBeTruthy();
     expect(within(link).getByRole('button', { name: 'Copy link' })).toBeTruthy();
-    expect(screen.getAllByRole('region', { name: 'Link for learners' })).toHaveLength(1);
+    expect(screen.getAllByRole('region', { name: 'Learners’ dashboard' })).toHaveLength(1);
   });
 
   it('leaves the link out when no shareable address is available', () => {
     open({ learnersLink: null });
-    expect(region('Link for learners')).toBeNull();
+    expect(region('Learners’ dashboard')).toBeNull();
   });
 
   it('greets the person by first name, under the date', () => {
