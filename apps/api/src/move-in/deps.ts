@@ -13,6 +13,8 @@ export interface MoveInDeps {
   log: Log;
   /** For tests: how long the first wait is when the old LMS does not answer. */
   firstWaitMs?: number;
+  /** For tests: how long the last step waits before it says so. */
+  sayAfterMs?: number;
   /** For tests: how often a server says that it still copies. */
   keepEveryMs?: number;
 }

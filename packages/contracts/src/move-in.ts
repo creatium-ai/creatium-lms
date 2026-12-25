@@ -8,6 +8,8 @@ export type MoveInBody = z.infer<typeof MoveInBody>;
 /** Why a copy stopped. `broken` is anything that went wrong here: the log says what. */
 export const MoveInTrouble = z.enum([
   'gone',
+  /** In the last step, the old LMS has not answered for a while. It is still asked. */
+  'later',
   'not_an_lms',
   'not_allowed',
   'not_paused',

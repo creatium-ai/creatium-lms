@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { databaseUrl, type Operator } from '../operator.js';
 import { reasonOf } from '../sample-data/reason.js';
+import { openWithoutOldLms } from '../move/open-alone.js';
 import { type Database } from '../sign-in.js';
 import { listCompanies, setCompanyClosed } from './changes.js';
 import { parseAccounts, runAccounts, type AccountCommand } from './accounts.js';
@@ -13,7 +14,7 @@ export interface CompanyCli extends Operator {
 }
 
 interface CloseCommand {
-  name: 'close' | 'open';
+  name: 'close' | 'open' | 'move-open';
   slug: string;
   yes: boolean;
 }
@@ -29,7 +30,8 @@ function parseClose(args: readonly string[], yes: boolean): CloseCommand | undef
   if (args.length !== 2 || !validAddress(slug)) {
     return undefined;
   }
-  return name === 'close' || (name === 'open' && !yes) ? { name, slug, yes } : undefined;
+  const known = name === 'close' || name === 'move-open' || (name === 'open' && !yes);
+  return known ? { name, slug, yes } : undefined;
 }
 
 function parseCommand(args: readonly string[]): Command | undefined {
@@ -94,6 +96,23 @@ async function setClosed(db: Database, command: CloseCommand, { out }: Operator)
   return 0;
 }
 
+async function openMoved(db: Database, { slug }: CloseCommand, { out }: Operator): Promise<number> {
+  if (!(await openWithoutOldLms(db, slug))) {
+    out(`No move of ${slug} is waiting for its old LMS. Nothing was changed.`);
+    return 1;
+  }
+  out(`${slug} opens here in a few seconds, as long as the API runs.`);
+  return 0;
+}
+
+/** What the operator has to know first. Opening again needs no question. */
+const warningOf = ({ name, slug }: CloseCommand): string | undefined =>
+  ({
+    close: `Everyone at ${slug} will lose access.`,
+    'move-open': `This opens ${slug} without a yes from its old LMS. If the old LMS still runs, close ${slug} there first. Otherwise people work in both.`,
+    open: undefined,
+  })[name];
+
 function run(db: Database, command: Command, operator: CompanyCli): Promise<number> {
   switch (command.name) {
     case 'list':
@@ -101,6 +120,8 @@ function run(db: Database, command: Command, operator: CompanyCli): Promise<numb
     case 'close':
     case 'open':
       return setClosed(db, command, operator);
+    case 'move-open':
+      return openMoved(db, command, operator);
     case 'accounts-keep':
     case 'account':
     case 'account-release':
@@ -110,11 +131,19 @@ function run(db: Database, command: Command, operator: CompanyCli): Promise<numb
   }
 }
 
+async function isConfirmed(command: Command, { confirm }: CompanyCli): Promise<boolean> {
+  if (!('yes' in command) || command.yes) {
+    return true;
+  }
+  const warning = warningOf(command);
+  return !warning || (await confirm(command.slug, warning)) === command.slug;
+}
+
 export async function runCompanies(args: readonly string[], deps: CompanyCli): Promise<number> {
   const command = parseCommand(args);
   if (!command) {
     deps.out(
-      'Usage: list | close ADDRESS [--yes] | open ADDRESS | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS | accounts-keep < LIST | account ID | account-release ID',
+      'Usage: list | close ADDRESS [--yes] | open ADDRESS | move-open ADDRESS [--yes] | services [ALIAS...] | sign-in ADDRESS ALIAS | sign-in-remove ALIAS | accounts-keep < LIST | account ID | account-release ID',
     );
     return 2;
   }
@@ -124,12 +153,7 @@ export async function runCompanies(args: readonly string[], deps: CompanyCli): P
       deps.out('DATABASE_URL is not set.');
       return 1;
     }
-    if (
-      command.name === 'close' &&
-      !command.yes &&
-      (await deps.confirm(command.slug, `Everyone at ${command.slug} will lose access.`)) !==
-        command.slug
-    ) {
+    if (!(await isConfirmed(command, deps))) {
       deps.out('The address did not match. Nothing was changed.');
       return 1;
     }

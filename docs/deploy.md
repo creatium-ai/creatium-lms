@@ -570,7 +570,7 @@ Compose the command can finish inside the container after you press Ctrl+C.
 Step 4 is only for an install that [requires a one-time code](#require-it-of-every-admin).
 
 1. Open `<web URL>/admin`, select **Sign in** and use the email address and temporary password.
-2. Enter your first and last names. The LMS takes your name from here at the first sign-in.
+2. Enter your name. The LMS takes your name from here at the first sign-in.
 3. Choose your own password.
 4. If you are shown a QR code, scan it in an authenticator app and enter the code it shows.
    Setting up the app does not open the admin pages yet, so the LMS sends you back for a code. Wait for a **fresh code** in the app and enter it. If you are not asked, sign out and sign in
