@@ -5,8 +5,8 @@ import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
-import { LONG_NAME } from '../../../mock-api/scored-class';
 import { FIXTURES } from '../../../mock-api/people-data';
+import { LONG_NAME, MANY_SCORES } from '../../../mock-api/scored-class';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 import { PeoplePage } from '../../../pages/people-page';
 
@@ -25,57 +25,63 @@ test('an admin reads how people did in a test, for a course and for a person', a
   page,
   request,
   signInAs,
-  isMobile,
 }) => {
   test.slow();
   const courses = new CoursesPage(page);
   const people = new PeoplePage(page);
   await controlCourses(request, await signInAs('admin'), { op: 'score' });
 
-  /** What the page says of one learner: a line of the table, or of the list on a phone. */
-  const learner = (name: string) =>
-    courses.main.getByRole(isMobile ? 'listitem' : 'row').filter({ hasText: name });
-  const dialog = page.getByRole('dialog', { name: 'Scores of Grace Mbeki' });
-
-  await test.step('one score is in the list, with its verdict in words', async () => {
+  await test.step('a failed test is what the list says, and the person says which', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.packaged}`);
-    const said = isMobile ? 'Score: 85%, passed' : 'Passed';
-    await expect(learner('Grace Mbeki')).toContainText(said);
-    await expect(courses.main.getByText(/17 points so far/).filter({ visible: true })).toHaveCount(
-      1,
-    );
-    await expect(courses.main.getByText(/failed/i).filter({ visible: true })).toHaveCount(2);
+    await expect(courses.learnerNames).toHaveCount(6);
+    await expect(courses.learners.getByText('Failed')).toHaveCount(2);
     await fitsEverySize(page, async () => {
-      await expect(courses.main.getByText('6 learners on this page')).toBeVisible();
+      await expect(courses.learnerNames).toHaveCount(6);
     });
+    const about = await courses.openLearner(LONG_NAME);
+    await expect(about).toContainText('55%, failed so far');
+    await expectSound(page);
+    await courses.dialogButton('Close').click();
   });
 
   await test.step('one score of a course of lessons names its lesson', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.manyModules}`);
-    await expect(learner(LONG_NAME)).toContainText(
-      isMobile ? 'Score in Safety quiz: 85%, passed' : '85% Passed Safety quiz',
-    );
+    const about = await courses.openLearner(LONG_NAME);
+    await expect(about.getByText('Safety quiz')).toBeVisible();
+    await expect(about.getByText('85%, passed')).toBeVisible();
+    await courses.dialogButton('Close').click();
   });
 
-  await test.step('several scores open as a list of lessons', async () => {
+  await test.step('several scores are a line for each lesson', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.manyModules}`);
-    await learner('Grace Mbeki')
-      .getByRole('button', { name: /^3 scores/ })
-      .click();
-    await expect(dialog.getByRole('row')).toHaveCount(4);
-    await expect(dialog.getByRole('row', { name: /Ladder check/ })).toContainText('-25% Failed');
-    await expect(dialog.getByRole('row', { name: /Final essay/ })).toContainText('105% so far');
+    const about = await courses.openLearner('Grace Mbeki');
+    await expect(about.getByText('-25%, failed')).toBeVisible();
+    await expect(about.getByText('105% so far')).toBeVisible();
     await fitsEverySize(page, async () => {
-      await expect(dialog.getByText('Safety quiz')).toBeVisible();
+      await expect(about.getByText('Safety quiz')).toBeVisible();
     });
-    await dialog.getByRole('button', { name: 'Close' }).click();
-    await expect(dialog).toHaveCount(0);
+    await courses.dialogButton('Close').click();
+    await expect(about).toHaveCount(0);
+  });
+
+  await test.step('many scores start with a few, and all of them can be reached', async () => {
+    await courses.learnerNames.last().click();
+    await expect(courses.dialog.getByText(/^Lesson \d+$/)).toHaveCount(3);
+    await courses.dialogButton(`Show all ${MANY_SCORES}`).click();
+    await expect(courses.dialog.getByText(/^Lesson \d+$/)).toHaveCount(MANY_SCORES);
+    await fitsEverySize(page, async () => {
+      const last = courses.dialog.getByText(`Lesson ${MANY_SCORES}`);
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+    });
+    await courses.dialogButton('Close').click();
   });
 
   await test.step('a course nobody was tested in says nothing of scores', async () => {
     await courses.open(`${REPORT_PATH}/${COURSES.link}`);
-    await expect(learner('Grace Mbeki')).toBeVisible();
-    await expect(courses.main.getByText('Score', { exact: false })).toHaveCount(0);
+    const about = await courses.openLearner('Grace Mbeki');
+    await expect(about.getByText('Score', { exact: false })).toHaveCount(0);
+    await courses.dialogButton('Close').click();
   });
 
   await test.step('the person’s own page has them beside each course', async () => {

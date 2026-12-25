@@ -39,6 +39,8 @@ const SHOWN: CourseScreenProps = {
   abilities: ADMIN,
   mark: null,
 };
+/** The first page of a list that goes on. */
+const MORE = { kind: 'learners', rows, after: null, next: 'later' } as const;
 const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
 const showWith = (...objectives: string[]) =>
@@ -75,7 +77,7 @@ describe('one course', () => {
     openTab(/^People/);
     const table = within(screen.getByRole('table', { name: 'Learners of this course' }));
     expect(table.getByText('Grace Mbeki')).toBeTruthy();
-    expect(table.getByText('34% done')).toBeTruthy();
+    expect(table.getByText('34%')).toBeTruthy();
   });
 
   it('shows an author the course but not who is enrolled', () => {
@@ -120,7 +122,7 @@ describe('the parts of the page', () => {
     show();
     expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual([
       'Course',
-      'People',
+      'People 1',
       'Details',
     ]);
     expect(openPanel()).toBe(tab(/^Course/).id);
@@ -130,14 +132,21 @@ describe('the parts of the page', () => {
   });
 
   it('say how many people have the course only where that is known', () => {
-    show({ counts: { learners: 24, completed: 3 } });
+    show({ learners: MORE, counts: { learners: 24, completed: 3 } });
     expect(tab(/^People/).textContent).toBe('People 24');
     cleanup();
-    show({ counts: null });
+    show({ learners: MORE, counts: null });
     expect(tab(/^People/).textContent).toBe('People');
     cleanup();
-    show({ counts: { learners: 0, completed: 0 } });
+    show({ learners: { ...MORE, rows: [], next: null }, counts: { learners: 0, completed: 0 } });
     expect(tab(/^People/).textContent).toBe('People');
+  });
+
+  it('say as many people as the list shows, with those who left', () => {
+    const left = toRow(aLearner({ removedAt: '2026-12-01T10:00:00.000Z' }));
+    const all = { ...MORE, rows: [...rows, left], next: null };
+    show({ learners: all, counts: { learners: 1, completed: 0 } });
+    expect(tab(/^People/).textContent).toBe('People 2');
   });
 
   it.each([
@@ -353,13 +362,13 @@ describe('publishing', () => {
 
 describe('what the page does not wait for', () => {
   it('says how many learners there are once that is known', async () => {
-    show({ learnerCount: Promise.resolve(24) });
+    show({ learners: MORE, learnerCount: Promise.resolve(24) });
     expect(tab(/^People/).textContent).toBe('People');
     await waitFor(() => expect(tab(/^People/).textContent).toContain('24'));
   });
 
   it('goes without the number when it could not be read', async () => {
-    show({ learnerCount: Promise.reject(new Error('down')) });
+    show({ learners: MORE, learnerCount: Promise.reject(new Error('down')) });
     await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
   });
 
@@ -406,10 +415,8 @@ describe('the link for learners', () => {
 describe('removing a learner', () => {
   const askToRemove = () => {
     openTab(/^People/);
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Actions for Grace Mbeki' })[0] as HTMLElement,
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Grace Mbeki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from course' }));
   };
   it('asks first, then says what was kept', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });
