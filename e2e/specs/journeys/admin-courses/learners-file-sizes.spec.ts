@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
+import { linesOf } from '../../../helpers/one-line';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { COURSES } from '../../../mock-api/courses-data';
 import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
@@ -9,6 +10,8 @@ import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 const PHONE = 600;
+/** Where the row is this wide, the line about the list stands beside the filter. */
+const ROOMY = 720;
 const REPORT = `${REPORT_PATH}/${COURSES.crowded}?course=Data+privacy`;
 
 const boxOf = async (part: Locator) => {
@@ -44,6 +47,19 @@ async function expectOneRow(filter: Locator, file: Locator, width: number): Prom
   }
 }
 
+/** Who the list is of: on the filter's line and centered on it, or whole and under the row. */
+async function expectLead(lead: Locator, filter: Locator, list: Locator): Promise<void> {
+  const [words, menu, { width }] = [await boxOf(lead), await boxOf(filter), await boxOf(list)];
+  expect(await linesOf(lead), 'on one line').toEqual([1]);
+  if (width < ROOMY) {
+    expect(words.y, 'under the row').toBeGreaterThanOrEqual(menu.y + menu.height);
+    return;
+  }
+  const middle = (box: typeof words) => box.y + box.height / 2;
+  expect(Math.abs(middle(words) - middle(menu)), 'off the middle').toBeLessThan(1.5);
+  expect(words.x - (menu.x + menu.width), 'gap after the filter').toBeCloseTo(12, 0);
+}
+
 for (const [name, open] of [
   ['the People tab', (courses: CoursesPage) => courses.openCourse(COURSES.crowded)],
   ['Analytics', (courses: CoursesPage) => courses.open(REPORT)],
@@ -61,9 +77,12 @@ for (const [name, open] of [
     }
     await expect(courses.learnerNames.first()).toBeVisible();
     const file = courses.button('Export CSV');
-    await atEverySize(page, () =>
-      expectOneRow(courses.learnerFilter, file, page.viewportSize()!.width),
-    );
+    const section = courses.main.getByRole('region', { name: 'Learners' });
+    const lead = courses.main.getByText('Everyone enrolled, now or before.');
+    await atEverySize(page, async () => {
+      await expectOneRow(courses.learnerFilter, file, page.viewportSize()!.width);
+      await expectLead(lead, courses.learnerFilter, section);
+    });
   });
 }
 

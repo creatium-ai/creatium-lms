@@ -29,23 +29,25 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
     onSelect: () => onFilter(one),
   }));
   return (
-    <S.Head>
-      <S.Filter>
-        <FilterMenu words={STATUS_WORDS[status]} items={items} />
-      </S.Filter>
-      {status === 'all' && !nobody ? <S.Lead>{LEARNERS_COPY.everyone}</S.Lead> : null}
-      <S.Export>
-        <Button
-          variant="secondary"
-          onClick={file.run}
-          loading={file.busy}
-          busyLabel={C.busy}
-          disabled={nobody}
-        >
-          {C.label}
-        </Button>
-      </S.Export>
-      {children}
-    </S.Head>
+    <S.Bar>
+      <S.Head>
+        <S.Filter>
+          <FilterMenu words={STATUS_WORDS[status]} items={items} />
+        </S.Filter>
+        {status === 'all' && !nobody ? <S.Lead>{LEARNERS_COPY.everyone}</S.Lead> : null}
+        <S.Export>
+          <Button
+            variant="secondary"
+            onClick={file.run}
+            loading={file.busy}
+            busyLabel={C.busy}
+            disabled={nobody}
+          >
+            {C.label}
+          </Button>
+        </S.Export>
+        {children}
+      </S.Head>
+    </S.Bar>
   );
 }

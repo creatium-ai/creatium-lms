@@ -17,6 +17,9 @@ export const Section = styled('section')(({ theme }) => ({
   '& > :not(:empty) + *': { marginTop: theme.maker.space.md },
 }));
 
+/** The parts of the row ask how wide it is. */
+export const Bar = styled('div')({ container: 'page / inline-size', minWidth: 0 });
+
 /** Whom the list shows, the file, and enrolling where the page has no picture to offer it on. */
 export const Head = styled('div')(({ theme }) => ({
   display: 'flex',
