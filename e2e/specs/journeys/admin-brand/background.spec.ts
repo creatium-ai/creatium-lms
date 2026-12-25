@@ -24,6 +24,14 @@ async function photo(page: Page): Promise<Buffer> {
   return Buffer.from(address.split(',')[1] ?? '', 'base64');
 }
 
+/** The start of a PNG, where its size is. A browser opens no more than this of one so large. */
+function pngStart(width: number, height: number): Buffer {
+  const start = Buffer.from('89504e470d0a1a0a0000000d494844520000000000000000', 'hex');
+  start.writeUInt32BE(width, 16);
+  start.writeUInt32BE(height, 20);
+  return start;
+}
+
 /** The picture the learner's screens are drawn on, as the browser worked it out. */
 const behind = (page: Page) =>
   page
@@ -50,6 +58,16 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
       text,
       page.getByText('This file could not be used'),
     );
+  });
+
+  await test.step('a picture with more pixels than a browser can open is refused for that', async () => {
+    const huge = { name: 'plan.png', mimeType: 'image/png', buffer: pngStart(30_000, 20_000) };
+    await pickFile(
+      fileOf(page, 'Learner home'),
+      huge,
+      page.getByText('This picture is too large to open here'),
+    );
+    await expectNoA11yViolations(page);
   });
 
   await test.step('a picture is shown in its row, then saved', async () => {

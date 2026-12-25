@@ -1,4 +1,5 @@
-import type { Standing } from '../_learning/model';
+import type { PathDue } from '../_courses/path-groups';
+import type { CourseItem, CourseTotals, Standing } from '../_learning/model';
 
 /** What the learner's home shows. Themes decide how it looks, never what it holds. */
 export interface Skill {
@@ -34,6 +35,10 @@ export interface CourseCard {
   added?: number;
   /** The home, open on this course. */
   href: string;
+  /** By when it has to be done. Left out: there is no date, or it is done. */
+  due?: PathDue;
+  /** The moment it was completed. Left out while there is something to do in it. */
+  completedAt?: string;
 }
 
 /** One card beside the course. Only one of them is `current`: where Continue leads. */
@@ -66,6 +71,10 @@ export interface HomeCourse {
   unit: 'Modules' | 'Lessons';
   /** Empty for a course of one item. Null when they could not be read. */
   modules: readonly HomeModule[] | null;
+  /** What it is, or how many of its lessons are done. Left out when nobody can say. */
+  about?: string;
+  /** The lesson to go on with. Left out: it is done, holds one thing, or could not be read. */
+  next?: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'>;
 }
 
 export interface HomeCourses {
@@ -79,7 +88,15 @@ export interface HomeCourses {
   active: HomeCourse | null;
 }
 
+/** What all their courses add up to, also those the home does not list. */
+export type HomeTotals = Pick<
+  CourseTotals,
+  'inProgress' | 'finished' | 'notStarted' | 'dueSoon' | 'timeSpentSeconds'
+>;
+
 export interface LearnerHome extends HomeCourses {
+  /** Only for a theme that shows them. Null when they could not be read. */
+  totals?: HomeTotals | null;
   /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
   /** The skills of their profile. Empty for most people. */

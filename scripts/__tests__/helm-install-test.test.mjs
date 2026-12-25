@@ -105,6 +105,8 @@ function run(t, failure = '') {
       logs*) echo recent-logs; cat "$D/api.env" "$D/fixtures.env"
         if [[ -f "$D/password" ]]; then echo "$TOKEN"; cat "$D/password"; echo; fi ;;
       *" printenv LOG_LEVEL") cat "$D/level" ;;
+      *" printenv LMS_SAMPLE_COURSE_FILE") echo /courses.json ;;
+      *" cat /courses.json") [[ "$FAIL" == courses ]] || jq -r .sampleCourses "$D/values" ;;
       *" psql "*)
         if [[ "$*" == *INSERT* ]]; then touch "$D/row"; echo row-id
         elif [[ -f "$D/row" && "$FAIL" != lost ]]; then echo row-id; fi ;;
@@ -229,6 +231,7 @@ for (const failure of [
   'storage',
   'refused',
   'web',
+  'courses',
   'anonymous',
   'authenticated',
   'allowed',

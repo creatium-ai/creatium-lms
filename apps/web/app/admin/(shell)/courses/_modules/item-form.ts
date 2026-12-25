@@ -21,6 +21,7 @@ import {
   ruleOf,
   type LinkValues,
 } from '../_form/link-shown';
+import { pageError } from '../_form/video-page';
 import { changedTo, oneLine, type DraftItem } from './draft';
 import { ITEM_ERRORS } from './editor-copy';
 
@@ -58,8 +59,9 @@ function titleOf({ title, url }: FormValues, isFixed: boolean): string {
 }
 
 /** What is wrong with it, said about an item instead of a course. */
-function errorsOf(checked: FormCheck, values: ItemValues, description: string): FieldErrors {
+function errorsOf(checked: FormCheck, values: ItemValues, was: DraftItem | null): FieldErrors {
   const found = checked.ok ? {} : checked.errors;
+  const description = oneLine(values.description);
   return {
     ...found,
     ...(found.title ? { title: ITEM_ERRORS.title } : {}),
@@ -67,6 +69,7 @@ function errorsOf(checked: FormCheck, values: ItemValues, description: string): 
     ...(description.length > MAX_ITEM_DESCRIPTION_LENGTH
       ? { description: ITEM_ERRORS.description }
       : {}),
+    ...pageError(values, was?.content, was?.started),
   };
 }
 
@@ -88,7 +91,7 @@ export function checkItem(values: ItemValues, was: DraftItem | null, key: string
   const { activity: _activity, openIn: _openIn, mayRecord: _mayRecord, ...form } = values;
   const course = { ...form, title, description: '', objectives: '', category: '' };
   const checked = checkForm(course, { contentFixed: isFixed });
-  const errors = errorsOf(checked, values, description);
+  const errors = errorsOf(checked, values, was);
   const content = checked.ok ? (typedIn(checked.body, values) ?? was?.content) : null;
   if (!content || Object.keys(errors).length > 0) {
     return { ok: false, errors };

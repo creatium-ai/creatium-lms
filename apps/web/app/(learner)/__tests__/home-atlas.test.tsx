@@ -1,0 +1,99 @@
+import { cleanup, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { LearnerThemeId } from '@open-lms/contracts';
+import { learningSummary, myCourse } from '../../../test/learning';
+import { signedInAs } from '../../../test/me';
+import { ITEMS, outline } from '../../../test/outline';
+import { renderInTheme } from '../../../test/render';
+import { loadBrand } from '../../_api/brand';
+import { listMyCourses, readMyOutline, readMyProfile, readMySummary } from '../../_api/learning';
+import { loadMe } from '../../_api/me';
+import HomePage from '../learner/page';
+
+vi.mock('server-only', () => ({}));
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../test/next-navigation')).navigationMock,
+);
+vi.mock('next/headers', async () => (await import('../../../test/next-headers')).headersMock);
+vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../_api/brand', () => ({ loadBrand: vi.fn() }));
+vi.mock('../../_api/learning', () => ({
+  listMyCourses: vi.fn(),
+  readMyCourse: vi.fn(),
+  readMyOutline: vi.fn(),
+  readMyProfile: vi.fn(),
+  readMySummary: vi.fn(),
+}));
+
+const DOWN = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
+const PLAIN = {
+  name: null,
+  look: null,
+  logo: null,
+  background: null,
+  signIn: null,
+  adminHome: null,
+};
+const PROFILE = {
+  userId: '5f0c2a52-8f0e-4d5e-9a57-2f1f8f0c0a11',
+  teams: [],
+  skills: [],
+  weaknesses: [],
+  updatedAt: '2026-12-21T16:48:31.392Z',
+};
+const BEGUN = myCourse({
+  course: { ...myCourse().course, id: 'begun', title: 'Begun' },
+  state: 'in_progress',
+  itemCounts: { total: 4, completed: 1 },
+});
+
+async function show(theme: LearnerThemeId) {
+  vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme });
+  renderInTheme(await HomePage({}));
+}
+
+async function open(theme: LearnerThemeId) {
+  await show(theme);
+  return within(screen.getByRole('region', { name: 'Active course' }));
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(loadMe).mockResolvedValue(signedInAs());
+  vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: PROFILE });
+  vi.mocked(readMySummary).mockResolvedValue({ ok: true, data: learningSummary() });
+  vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: outline() });
+  vi.mocked(listMyCourses).mockResolvedValue({
+    ok: true,
+    data: { items: [BEGUN], nextCursor: null },
+  });
+});
+afterEach(cleanup);
+
+it('opens on the started course, with the lesson that comes next', async () => {
+  const active = await open('atlas');
+  expect(active.getByText('1 of 4 lessons')).toBeTruthy();
+  const next = active.getByRole('link', { name: /^Next: Price objections/ });
+  expect(next.getAttribute('href')).toContain(`/items/${ITEMS.objections}`);
+});
+
+it('leads to the page of the course when its lessons could not load', async () => {
+  vi.mocked(readMyOutline).mockResolvedValue(DOWN);
+  const active = await open('atlas');
+  const next = active.getByRole('link', { name: 'Continue Begun' });
+  expect(next.getAttribute('href')).toBe('/courses/begun');
+});
+
+it('stays without its numbers when only these could not load', async () => {
+  vi.mocked(readMySummary).mockResolvedValue(DOWN);
+  const active = await open('atlas');
+  expect(screen.getAllByRole('img', { name: 'Could not load' })).toHaveLength(4);
+  expect(active.getByRole('link', { name: 'Continue Begun' })).toBeTruthy();
+});
+
+it.each(['paper', 'studio'] as const)('%s asks for no numbers, as it shows none', async (theme) => {
+  await show(theme);
+  expect(listMyCourses).toHaveBeenCalled();
+  expect(readMySummary).not.toHaveBeenCalled();
+});

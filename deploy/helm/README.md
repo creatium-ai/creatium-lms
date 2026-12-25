@@ -384,3 +384,36 @@ Set `learner` for the name, logo, theme and coach of the learner pages (`LMS_NAM
 **Development only.** With `devSecret.create=true`, leave `existingSecret` empty and
 put the API settings in `devSecret.stringData`. Helm stores them in release history.
 After a failed development install, check for a leftover `open-lms-migrate-db` Secret.
+
+### Ready-made courses
+
+To give every company courses of your own, write them in a JSON file as in
+[docs/deploy.md](../../docs/deploy.md#ready-made-courses-for-every-company). Then add this to
+`helm install` and to every `helm upgrade`:
+
+```bash
+--set-file sampleCourses="$HOME/.config/open-lms/sample-courses.json"
+```
+
+Or put the text of the file in your values file:
+
+```yaml
+sampleCourses: |
+  {
+    "courses": [
+      {
+        "title": "Fire safety",
+        "modules": [
+          {
+            "title": "Lessons",
+            "items": [{ "type": "video", "title": "The alarm", "url": "https://example.org/fire/alarm" }]
+          }
+        ]
+      }
+    ]
+  }
+```
+
+The chart keeps it in a ConfigMap, mounts it into the API and sets `LMS_SAMPLE_COURSE_FILE`. A change to the
+file restarts the API. Kubernetes takes up to 1 MiB. Anyone who can read ConfigMaps in the namespace can
+read the links in it.

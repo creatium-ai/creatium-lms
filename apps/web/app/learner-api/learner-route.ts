@@ -128,13 +128,23 @@ export function learnerRoute<T, P = object>(run: Run<T, P>, options: RouteOption
 // Even a versioned link has to check again in case the organisation closed.
 const PICTURE_CACHE = 'private, no-store';
 
+const ANY_SITE = { 'cross-origin-resource-policy': 'cross-origin' };
+
+export interface PictureOptions {
+  /** For a picture anyone can see without signing in: Keycloak's pages, at another address, show it. */
+  anySite?: boolean;
+}
+
 /** Declares a learner route that answers a picture's own bytes. */
-export function learnerPicture<P = object>(read: (params: P) => Promise<ApiResult<BrandPicture>>) {
+export function learnerPicture<P = object>(
+  read: (params: P) => Promise<ApiResult<BrandPicture>>,
+  { anySite = false }: PictureOptions = {},
+) {
   return async function handler(
     request: Request,
     context: { params: Promise<P> },
   ): Promise<Response> {
-    if (!isSameOrigin(request)) {
+    if (!anySite && !isSameOrigin(request)) {
       return refuse(403, 'forbidden');
     }
     try {
@@ -144,7 +154,12 @@ export function learnerPicture<P = object>(read: (params: P) => Promise<ApiResul
       }
       const { contentType, data } = result.data;
       return new Response(Buffer.from(data, 'base64'), {
-        headers: { ...ANSWER_HEADERS, 'cache-control': PICTURE_CACHE, 'content-type': contentType },
+        headers: {
+          ...ANSWER_HEADERS,
+          ...(anySite ? ANY_SITE : {}),
+          'cache-control': PICTURE_CACHE,
+          'content-type': contentType,
+        },
       });
     } catch (error) {
       logCrash(error);

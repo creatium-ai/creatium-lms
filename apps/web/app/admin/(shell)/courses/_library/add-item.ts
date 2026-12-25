@@ -1,8 +1,8 @@
 import 'server-only';
-import { LibraryKind, LinkActivity, LinkOpening } from '@open-lms/contracts';
+import { LibraryKind, LinkActivity, LinkOpening, MAX_TITLE_LENGTH } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { addLibraryItem } from '../../../../_api/library';
+import { addLibraryItem, changeLibraryItem } from '../../../../_api/library';
 import { failureOf, type Failure } from '../_actions/outcome';
 import { checkItem, errorsOfPaths, type ItemErrors } from './item-form';
 import { LIBRARY_PATH } from './library-state';
@@ -13,7 +13,7 @@ export type AddItemResult =
 const Text = z.string().max(20_000);
 // A server action can be called with anything, so what arrives is read like any other input.
 const Values = z.strictObject({
-  kind: LibraryKind,
+  kind: LibraryKind.exclude(['page']),
   url: Text,
   targetId: Text,
   minutes: Text,
@@ -24,6 +24,34 @@ const Values = z.strictObject({
   openIn: LinkOpening,
   mayRecord: z.boolean(),
 });
+
+const WrittenPage = z.strictObject({
+  /** Null adds it. With an id, that item is called so from now on. */
+  id: z.guid().nullable(),
+  title: z.string().max(MAX_TITLE_LENGTH),
+  pageId: z.guid(),
+});
+export type LibraryPageItem = z.infer<typeof WrittenPage>;
+export type KeepPageResult = { kind: 'kept'; id: string } | Failure;
+
+/** Keeps a page someone wrote as an item of the library. Its words are kept by themselves. */
+export async function keepPage(input: unknown): Promise<KeepPageResult> {
+  const written = WrittenPage.safeParse(input);
+  if (!written.success) {
+    return { kind: 'failed', requestId: null };
+  }
+  const { id, title, pageId } = written.data;
+  const content = { kind: 'page', pageId } as const;
+  const answer =
+    id === null
+      ? await addLibraryItem({ title, description: null, content, thumbnailUrl: null })
+      : await changeLibraryItem(id, { title, content });
+  if (!answer.ok) {
+    return failureOf(answer);
+  }
+  revalidatePath(LIBRARY_PATH);
+  return { kind: 'kept', id: answer.data.id };
+}
 
 /** Adds an item to the library from the form. */
 export async function addItem(input: unknown): Promise<AddItemResult> {

@@ -2,7 +2,7 @@
 // top bar runs through. Anything else that is too small has to keep failing.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cutByBar } from '../../helpers/under-bar.ts';
+import { cutByBar, isBehindBar } from '../../helpers/under-bar.ts';
 
 // The phone's bar: stuck to the top of the window, 56px tall.
 const BAR = { top: 0, bottom: 56 };
@@ -32,6 +32,14 @@ test('a control wholly below the bar is still a finding, small or not', () => {
 test('a control wholly under the bar is not set aside: none of it shows, so the bar did not cut it', () => {
   assert.equal(cutByBar(box(10, 24), BAR), false);
   assert.equal(cutByBar(box(32, 24), BAR), false);
+});
+
+test('a control wholly behind the bar is told apart from one that shows or was scrolled away', () => {
+  assert.equal(isBehindBar(box(10, 24), BAR), true);
+  assert.equal(isBehindBar(box(0, 56), BAR), true);
+  assert.equal(isBehindBar(box(33, 24), BAR), false);
+  assert.equal(isBehindBar(box(-24, 24), BAR), false);
+  assert.equal(isBehindBar(box(56, 24), BAR), false);
 });
 
 test('with no bar stuck to the top, nothing is set aside', () => {

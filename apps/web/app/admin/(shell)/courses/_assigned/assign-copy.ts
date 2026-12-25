@@ -13,6 +13,13 @@ export const ASSIGN_COPY = {
   empty: 'No group or team has this course yet.',
   open: 'Assign',
   heading: 'Assign to a group or team',
+  fromEnrol: 'Assign to a group or team',
+  give: 'Give a course',
+  courseField: 'Course',
+  chooseCourse: 'Choose a course',
+  searchCourses: 'Search courses',
+  coursesFailed: 'Courses could not be searched just now. Try again.',
+  draft: 'Draft',
   field: 'Group or team',
   choose: 'Choose a group or team',
   search: 'Search groups and teams',
@@ -34,9 +41,19 @@ export const ASSIGN_COPY = {
 } as const;
 
 const MANY_CHANGES = 'Another change was being made at that moment. Try again.';
-// The API gives one code for both.
-const NOT_ASSIGNED =
-  'Another change was being made, or they have this course already with another due date. Check the list, then try again.';
+// The API gives one code for another change at the same moment and for another due date.
+const otherDueText = (who: string, how: string): string =>
+  `Another change was being made, or ${who} has this course already with another due date. To change that date, ${how}. Otherwise try again.`;
+export const OTHER_DUE = {
+  inList: otherDueText(
+    'this group or team',
+    'open the Details tab and choose “Change due date” next to its name under “Assigned to”',
+  ),
+  fromGroup: otherDueText(
+    'this group',
+    'open the course, go to Details, and choose “Change due date” next to the group under “Assigned to”',
+  ),
+};
 
 /** The line under a choice: what it is and how big, or where it sits. */
 export function describe(audience: Audience): string {
@@ -69,6 +86,10 @@ export const showAllText = (count: number): string => `Show all ${count}`;
 export const assignedText = (name: string, created: boolean): string =>
   created ? `${name} now has this course.` : `${name} had this course already, so nothing changed.`;
 
+export const giveHeading = (group: string): string => `Give a course to ${group}`;
+export const givenText = (group: string, course: string, created: boolean): string =>
+  created ? `${group} now has ${course}.` : `${group} had ${course} already, so nothing changed.`;
+
 export const removeTitle = (name: string): string => `Take this course from ${name}?`;
 export const removeBody = (name: string): string =>
   `People who have it only through ${name} can no longer open it. What they did so far is kept.`;
@@ -85,7 +106,10 @@ export function countFailed(failure: Failure): string {
     : failureText(failure, MANY_CHANGES);
 }
 
-export function assignFailed(failure: Exclude<AssignResult, { kind: 'assigned' }>): string {
+export function assignFailed(
+  failure: Exclude<AssignResult, { kind: 'assigned' }>,
+  otherDue: string = OTHER_DUE.inList,
+): string {
   if (failure.kind === 'past') {
     return DUE_COPY.dateWrong;
   }
@@ -95,7 +119,7 @@ export function assignFailed(failure: Exclude<AssignResult, { kind: 'assigned' }
   // A large group can take longer than the wait for an answer. Asking twice makes no second rule.
   return failure.kind === 'unreachable'
     ? 'No answer came, so this may or may not be saved. It is safe to try again.'
-    : failureText(failure, NOT_ASSIGNED);
+    : failureText(failure, otherDue);
 }
 
 export const removeFailed = (failure: Failure): string =>

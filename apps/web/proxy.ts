@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 import { renewSession } from './app/_auth/renew';
 import { markPageLms } from './app/_lms/page-param';
+import { inSmallLetters } from './app/_lms/small-letters';
 import { hideFromSearch } from './app/_site/indexing';
 import { markAdminHome } from './app/admin/_guard/admin-home-request';
 
@@ -8,7 +9,7 @@ import { markAdminHome } from './app/admin/_guard/admin-home-request';
 export async function proxy(request: NextRequest) {
   markAdminHome(request);
   markPageLms(request);
-  return hideFromSearch(request, await renewSession(request));
+  return hideFromSearch(request, inSmallLetters(request) ?? (await renewSession(request)));
 }
 
 // Not for static files, the health check, or the sign-in routes, which set the cookies themselves.

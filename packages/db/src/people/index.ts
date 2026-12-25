@@ -4,6 +4,7 @@ export { changeOwnName, findOwnName, type OwnName } from './own-name.js';
 export { changeOwnSignIn, noteTwoStepOn } from './own-sign-in.js';
 export { findPerson, listPeople, signInIdOf } from './read.js';
 export { giveRole, removeRole } from './roles.js';
+export { rolesOverUnits, type RoleOverUnits } from './roles-over-units.js';
 export { listUnitRolesOf, type UnitRoleOfPerson, type UnitRolesOfPerson } from './unit-roles.js';
 export { giveUnitRoleAs, removeUnitRoleAs, type PersonRefused } from './unit-role-changes.js';
 export { deactivatePerson, reactivatePerson } from './status.js';

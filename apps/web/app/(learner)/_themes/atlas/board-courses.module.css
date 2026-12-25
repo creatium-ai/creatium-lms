@@ -1,0 +1,268 @@
+/* All the courses on the home, as cards with a picture and a state. Phone first. */
+.courses {
+  margin: 22px -4px 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+
+/* On a phone the tabs say enough. The words stay for a screen reader. */
+.head h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.tabs {
+  display: flex;
+  gap: 2px;
+}
+
+.tabs button {
+  position: relative;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  border-radius: 8px;
+}
+
+/* Slim to look at, but 44px tall to press. */
+.tabs button::after {
+  position: absolute;
+  inset: -6px 0;
+  content: '';
+}
+
+.tabs button:hover {
+  color: var(--teal);
+}
+
+.tabs button[aria-pressed='true'] {
+  font-weight: 500;
+  color: var(--on-teal);
+  background: var(--teal);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 8px 14px;
+  background: var(--sheet);
+  border: 1px solid #fff;
+  border-radius: 20px;
+}
+
+.card:hover {
+  background: rgb(255 255 255 / 80%);
+}
+
+.card > [data-cover] {
+  flex: none;
+  height: 88px;
+  margin-bottom: 12px;
+  object-position: 50% 18%;
+  border-radius: 13px;
+}
+
+.card h3 {
+  margin: 0 0 9px;
+  padding: 0 4px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 19px;
+  letter-spacing: -0.015em;
+  color: var(--teal);
+}
+
+/* The longest names end in dots: all of one is on the page the card opens. */
+.card h3 a {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* The whole card is the link. */
+.card h3 a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+}
+
+.card h3 a:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.card:has(a:focus-visible) {
+  outline: 3px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.low {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  margin-top: auto;
+}
+
+.state {
+  display: inline-flex;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--teal);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--teal-mid) 12%, transparent);
+  border: 1px solid transparent;
+  border-radius: 99px;
+}
+
+.state[data-state='late'] {
+  color: var(--on-gold);
+  background: var(--gold-soft);
+}
+
+.state[data-state='not_started'] {
+  color: var(--ink-soft);
+  background: none;
+  border-color: color-mix(in srgb, var(--teal) 22%, transparent);
+}
+
+.state[data-state='completed'] {
+  color: var(--on-teal);
+  background: var(--teal);
+}
+
+.state svg {
+  margin-left: -3px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fact {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-soft);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.all {
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 44px;
+  color: var(--teal-mid);
+  white-space: nowrap;
+}
+
+.all:hover {
+  text-decoration: underline;
+}
+
+@media (width >= 700px) {
+  .courses {
+    width: min(100%, 1200px);
+    margin: 42px auto 0;
+  }
+
+  .head {
+    flex-wrap: nowrap;
+    gap: 20px;
+    margin-bottom: 14px;
+  }
+
+  .head h2 {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-right: auto;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 24px;
+    letter-spacing: -0.02em;
+    color: var(--teal);
+    clip-path: none;
+  }
+
+  .tabs {
+    gap: 4px;
+  }
+
+  .tabs button {
+    padding: 0 14px;
+  }
+
+  .cards {
+    gap: 24px;
+  }
+
+  .card {
+    padding: 10px 10px 18px;
+  }
+
+  .card > [data-cover] {
+    height: 128px;
+    margin-bottom: 16px;
+  }
+
+  .card h3 {
+    margin-bottom: 12px;
+    padding: 0 8px;
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  .low {
+    padding: 0 8px;
+  }
+
+  .fact {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+}
+
+@media (width >= 1000px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
