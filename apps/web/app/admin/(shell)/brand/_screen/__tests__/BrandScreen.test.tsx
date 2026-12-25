@@ -21,6 +21,7 @@ const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const THEMES = [
   { id: 'paper', name: 'Paper', picture: '/standard.webp' },
   { id: 'studio', name: 'Room', picture: '/room.webp' },
+  { id: 'atlas', name: 'Atlas', picture: '/standard.webp' },
 ] as const;
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const PICKED = 'data:image/webp;base64,UklGRg==';

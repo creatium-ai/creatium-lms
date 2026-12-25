@@ -29,8 +29,11 @@ export const MyLearningSummary = z.object({
     inProgress: count,
     completed: count,
   }),
-  /** Courses still to complete that are due soon. One whose date has passed is late, not due soon. */
-  dueSoon: count,
+  /**
+   * Courses still to complete that are due soon. One whose date has passed is late, not due soon.
+   * An API from before this number leaves it out while both are updated: then it is 0.
+   */
+  dueSoon: count.default(0),
   /** Recorded by videos and packages only. A link or a tool records none. */
   timeSpentSeconds: z.number().min(0),
   /** Oldest first, this month last. Months are counted in UTC. */
