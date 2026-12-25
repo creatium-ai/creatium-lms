@@ -30,7 +30,6 @@ import org.keycloak.sessions.AuthenticationSessionModel;
  */
 final class EmailCodeForm extends UsernamePasswordForm {
   private static final Logger LOG = Logger.getLogger(EmailCodeForm.class);
-  private static final String BY_PASSWORD = "lms.email-code.by-password";
   private static final String RESET_ADDRESS = "lms.email-code.reset-address";
   private static final int LONGEST_ADDRESS = 254;
   private final boolean byEmail;
@@ -51,6 +50,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
       return;
     }
     CodeAccount.advertise(context);
+    ByPassword.advertise(context);
     if (afterPasswordReset(context)) {
       context.challenge(emailPage(context, null));
       return;
@@ -157,7 +157,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     MultivaluedMap<String, String> form = context.getHttpRequest().getDecodedFormParameters();
     AuthenticationSessionModel attempt = context.getAuthenticationSession();
     if (form.containsKey("useCode") && codeIsOffered(context)) {
-      attempt.removeAuthNote(BY_PASSWORD);
+      ByPassword.undo(attempt);
       startWithCode(context);
       return;
     }
@@ -168,7 +168,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     }
     SentCode sent = SentCode.in(attempt);
     if (form.containsKey("usePassword")) {
-      attempt.setAuthNote(BY_PASSWORD, "true");
+      ByPassword.choose(attempt);
       passwordPage(context);
       super.authenticate(context);
     } else if (context.getUser() != null && (sent == null || form.containsKey("resend"))) {
@@ -206,8 +206,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
   }
 
   private boolean byCode(AuthenticationFlowContext context) {
-    return codeIsOffered(context)
-        && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null;
+    return codeIsOffered(context) && !ByPassword.chosen(context.getAuthenticationSession());
   }
 
   /**

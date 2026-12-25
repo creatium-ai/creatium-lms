@@ -1,5 +1,6 @@
 'use client';
 
+import { CompanySlug } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { leaveForGood } from '../../_lms/leave';
 import { openLmsPath } from '../../_lms/paths';
@@ -19,8 +20,11 @@ function useTriedAddress(name: string, editing: boolean, first?: string) {
   const { slug, edit, alternative } = useAddress(name, editing, first);
   const [tried, setTried] = useState<readonly string[]>([]);
   const keep = (): void => {
+    // No LMS can be at an address that is not allowed, so there is nothing to look for.
+    if (CompanySlug.safeParse(slug).success) {
+      setTried((before) => [...new Set([...before, slug])]);
+    }
     // Checked again, it would be taken by the LMS that was just made.
-    setTried((before) => [...new Set([...before, slug])]);
     edit(slug);
   };
   return { slug, edit, alternative: tried.includes(slug) ? undefined : alternative, tried, keep };

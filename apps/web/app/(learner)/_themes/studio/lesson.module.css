@@ -204,6 +204,13 @@
   }
 }
 
+/* Size the grid row that contains the interactive window. */
+@media (height >= 800px) {
+  .lesson:has(> .window[data-talks]) {
+    --tall: min(960px, 100svh - 120px);
+  }
+}
+
 /* A phone on its side: all the height there is, less the line under the panel. */
 @media (height < 500px) {
   .lesson {

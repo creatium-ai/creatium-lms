@@ -15,7 +15,8 @@ function answering(status: number, body: unknown) {
 const refusing = (status: number, code: string, details?: unknown) =>
   answering(status, { error: { code, message: 'not for the page', details } });
 const through = (send: unknown) => ({ baseUrl: API, fetch: send as typeof fetch });
-const ask = (send: unknown, token = LINK_PART) => sendInvitePassword(token, TYPED, through(send));
+const ask = (send: unknown, token = LINK_PART) =>
+  sendInvitePassword(token, { password: TYPED }, through(send));
 const logs = (['error', 'warn', 'info', 'log'] as const).map((level) =>
   vi.spyOn(console, level).mockImplementation(() => undefined),
 );
@@ -35,6 +36,19 @@ describe('sending a first password to the API', () => {
     expect(headers.get('content-type')).toBe('application/json');
     expect(headers.has('authorization')).toBe(false);
     expect(init.cache).toBe('no-store');
+  });
+
+  it('hands on the pass that signs them in, and never logs it', async () => {
+    const signInPass = ['one', 'use', 'pass'].join('-');
+    expect(await ask(answering(200, { ...SET, signInPass }))).toEqual({ kind: 'set', signInPass });
+    expect(logs.flatMap((log) => log.mock.calls)).toEqual([]);
+  });
+
+  it('says so when it is the name that is refused', async () => {
+    const details = [{ path: 'body.name', message: 'Invisible characters are not allowed' }];
+    expect(await ask(refusing(400, 'validation_failed', details))).toEqual({
+      kind: 'refused_name',
+    });
   });
 
   it('keeps a link from reaching into another path', async () => {
@@ -121,7 +135,7 @@ describe('what the API said about a first password', () => {
   });
 
   it('says nothing is known when the API address is not set', async () => {
-    expect(await sendInvitePassword(LINK_PART, TYPED, { baseUrl: null })).toEqual({
+    expect(await sendInvitePassword(LINK_PART, { password: TYPED }, { baseUrl: null })).toEqual({
       kind: 'unavailable',
     });
   });
@@ -130,7 +144,7 @@ describe('what the API said about a first password', () => {
     await ask(answering(200, SET));
     await ask(refusing(500, 'internal'));
     await ask(refusing(400, 'validation_failed', [{ path: 'body.password', message: TYPED }]));
-    await sendInvitePassword(LINK_PART, TYPED, { baseUrl: null });
+    await sendInvitePassword(LINK_PART, { password: TYPED }, { baseUrl: null });
     const said = JSON.stringify(logs.map((log) => log.mock.calls));
     expect(said).not.toContain(TYPED);
     expect(said).not.toContain(LINK_PART);

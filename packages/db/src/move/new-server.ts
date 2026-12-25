@@ -5,7 +5,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { byKey, byWorkingKey, companyOfKey, type MoveKey } from './key.js';
+import { byWorkingKey, companyOfKey, type MoveKey } from './key.js';
 import {
   endMove,
   goingOn,
@@ -14,6 +14,7 @@ import {
   recordMove,
   type Move,
 } from './move-out.js';
+import { type NotSent } from './send.js';
 
 // What the new LMS may ask of the old one. It has no person here, only the code and then the key.
 
@@ -118,24 +119,79 @@ export async function pauseForMove(
   });
 }
 
-/** The new LMS gives up. The company opens again, with everything as it was. */
+/**
+ * Finished, and the company is closed since that very moment. Once the operator opened it again,
+ * the copy in the new LMS may be outdated, so a later closing or another move counts for nothing.
+ * An API from before `finished_at` may have marked the move as canceled afterwards. That changes
+ * nothing: the new LMS is still the one in use.
+ */
+async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
+  const [found] = await tx
+    .select({ id: moves.id })
+    .from(moves)
+    .innerJoin(organisations, eq(organisations.id, moves.organisationId))
+    .where(and(eq(moves.keyHash, keyHash), eq(organisations.closedAt, moves.finishedAt)));
+  return found !== undefined;
+}
+
+/**
+ * Closes the company for good. The new LMS asks this first and opens only after the yes, so
+ * people never work in both. From then on nothing but the operator opens it again. Asking again
+ * changes nothing. A key whose time is over can no longer finish: the company may be open.
+ */
+export async function finishMoveOut(
+  db: Database,
+  key: MoveKey,
+  from: FromNewLms,
+): Promise<'finished' | NotSent> {
+  return db.transaction(async (tx) => {
+    const held = await heldMove(tx, byWorkingKey(key), from);
+    if (!held) {
+      return (await closedForGood(tx, key.keyHash)) ? 'finished' : 'unknown';
+    }
+    const { move, maker, paused } = held;
+    if (!paused) {
+      return 'not_paused';
+    }
+    // No longer the moment of the pause. An API from before `finished_at` takes this move for one
+    // that goes on, and it opens only a company that was closed at that moment. One statement
+    // gives both the same moment.
+    await tx.execute(sql`with closed as (
+        update organisations set closed_at = clock_timestamp()
+        where id = ${move.organisationId} returning closed_at
+      )
+      update company_moves set finished_at = (select closed_at from closed) where id = ${move.id}`);
+    await recordMove(tx, maker, 'move_finished');
+    return 'finished';
+  });
+}
+
+/**
+ * The new LMS gives up. The company opens again, with everything as it was. Only `canceled` says
+ * that the move can never finish, so only then may the new LMS throw its copy away. Asking again
+ * says the same, whoever ended the move.
+ */
 export function cancelMoveByKey(
   db: Database,
   keyHash: string,
   requestId: string,
-): Promise<'canceled' | 'unknown'> {
+): Promise<'canceled' | 'finished' | 'unknown'> {
+  const its = eq(moves.keyHash, keyHash);
   return db.transaction(async (tx) => {
-    const [seen] = await tx
-      .select({ organisationId: moves.organisationId })
-      .from(moves)
-      .where(byKey(keyHash));
+    const [seen] = await tx.select({ organisationId: moves.organisationId }).from(moves).where(its);
     if (!seen) {
       return 'unknown';
     }
     await holdCompany(tx, seen.organisationId);
-    const [move] = await tx.select().from(moves).where(byKey(keyHash)).for('update');
+    const [move] = await tx.select().from(moves).where(its).for('update');
     if (!move) {
       return 'unknown';
+    }
+    if (await closedForGood(tx, keyHash)) {
+      return 'finished';
+    }
+    if (move.canceledAt) {
+      return 'canceled';
     }
     await endMove(tx, move);
     await recordMove(tx, makerOf(move, requestId), 'move_canceled');

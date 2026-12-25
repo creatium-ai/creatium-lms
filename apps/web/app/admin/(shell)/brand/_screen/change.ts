@@ -22,6 +22,8 @@ export type ChangeFailure =
   | 'invalid'
   | 'refused'
   | 'signed_out'
+  /** Another LMS was opened in this browser, so the API refused the page of this one. */
+  | 'company_changed'
   | 'failed'
   /** No answer that can be read came, so it may or may not have been saved. */
   | 'unreachable';
@@ -50,6 +52,9 @@ const INVALID: BrandResult = { kind: 'invalid' };
 export function pictureFailure(answer: ApiFailure): PictureFailure {
   if (answer.kind === 'conflict' && answer.companyLimit) {
     return answer.companyLimit;
+  }
+  if (answer.kind === 'account' && answer.state === 'company_changed') {
+    return { kind: 'company_changed' };
   }
   // The API turns a caller away before doing anything when it cannot check who they are.
   const nothingDone = answer.kind === 'unavailable' && answer.reason === 'auth';

@@ -20,7 +20,11 @@ function open(email: string, account?: InviteAccount, meanwhile?: Meanwhile): Fo
 }
 
 const NEW_PERSON = 'mira.costa@example.org';
-const waiting = (meanwhile?: Meanwhile): FoundLink => open(NEW_PERSON, 'needs_password', meanwhile);
+const waiting = (meanwhile?: Meanwhile, changed: Partial<InviteOpenResponse> = {}): FoundLink => {
+  const link = open(NEW_PERSON, 'needs_password', meanwhile);
+  const asks = { asksName: true, passwordOptional: true, ...changed };
+  return link.kind === 'open' ? { ...link, invite: { ...link.invite, ...asks } } : link;
+};
 
 const FIXED: Readonly<Record<string, FoundLink>> = {
   [INVITE_TOKENS.learner]: open('noor.halim@example.org'),
@@ -29,6 +33,14 @@ const FIXED: Readonly<Record<string, FoundLink>> = {
   [INVITE_TOKENS.ready]: open(NEW_PERSON, 'ready'),
   [INVITE_TOKENS.none]: open(NEW_PERSON, 'none'),
   [INVITE_TOKENS.password]: waiting(),
+  [INVITE_TOKENS.passwordRequired]: waiting(undefined, {
+    asksName: false,
+    passwordOptional: false,
+  }),
+  [INVITE_TOKENS.company]: waiting(undefined, {
+    organisationName: 'North School',
+    company: 'north-school',
+  }),
   [INVITE_TOKENS.passwordSet]: waiting('has_password'),
   [INVITE_TOKENS.passwordNone]: waiting('no_account'),
   [INVITE_TOKENS.passwordExpired]: waiting('expired'),

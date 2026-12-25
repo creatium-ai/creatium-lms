@@ -177,7 +177,7 @@ describe('the plain-text part', () => {
         'Hi there,',
         'Priya Shah invited you to join the Harbour School learning platform.',
         "You're joining as a learner. Your courses and your progress will be in one place.",
-        'Create a password, add your name, and you can start.',
+        'Add your name and you can start.',
         `Accept invitation:\n${URL}`,
         'Sign in with ada@example.com.\nThis link expires in 7 days.',
         "This is an automated message. Please do not reply. You're receiving this because you were invited to join Harbour School. If you weren't expecting it, you can ignore this email.",

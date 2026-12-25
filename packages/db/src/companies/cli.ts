@@ -51,6 +51,13 @@ function parseCommand(args: readonly string[]): Command | undefined {
   }
 }
 
+const statusOf = ({ closedAt, moved }: { closedAt: Date | null; moved: boolean }): string => {
+  if (!closedAt) {
+    return 'open';
+  }
+  return moved ? 'closed (moved to another LMS)' : 'closed';
+};
+
 async function list(db: Database, { out }: Operator): Promise<number> {
   out('Name\tAddress\tPeople\tStorage (bytes)\tCreated (UTC)\tStatus');
   for (const row of await listCompanies(db)) {
@@ -62,7 +69,7 @@ async function list(db: Database, { out }: Operator): Promise<number> {
         row.people,
         row.storage,
         row.createdAt.toISOString(),
-        row.closedAt ? 'closed' : 'open',
+        statusOf(row),
       ].join('\t'),
     );
   }
@@ -79,6 +86,11 @@ async function setClosed(db: Database, command: CloseCommand, { out }: Operator)
   out(
     `${command.slug} is ${result === 'unchanged' ? 'already' : 'now'} ${closed ? 'closed' : 'open'}.`,
   );
+  if (result === 'had_moved') {
+    out(
+      'It had moved to another LMS. People may work there already, so tell them which one to use.',
+    );
+  }
   return 0;
 }
 
