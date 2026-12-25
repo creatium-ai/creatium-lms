@@ -295,9 +295,10 @@ body {
   height: 36px;
 }
 #site .hosts .few img {
-  width: 25px !important;
-  height: 25px !important;
-  padding: 4px;
+  box-sizing: border-box;
+  width: 23px !important;
+  height: 23px !important;
+  padding: 3px;
   border-radius: 7px;
   background: #fff;
 }
