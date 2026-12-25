@@ -15,6 +15,7 @@ import { greetingFor, HOME_COPY, leadFor } from './home-copy';
 import { courseLine } from './home-courses';
 import { HomeBanner } from './HomeBanner';
 import { RowsCard, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
+import { LearnersLink } from './LearnersLink';
 import { Card, PageStack } from './parts';
 import { SetupNotice, type HomeSetup } from './SetupNotice';
 import { useShellMenu } from './shell-menu';
@@ -119,6 +120,8 @@ function Changes({ audit, now }: { audit: AuditActivity; now: Date | null }): JS
 export interface HomeProps {
   name: string;
   setup?: HomeSetup | null;
+  /** The address of the learner pages, for a person who invites people or makes courses. */
+  learnersLink?: string | null;
   /** Where Courses lives, when the person may open it. */
   coursesPath: string | null;
   /** The first few courses; null when they could not be read, undefined when the person may not see them. */
@@ -171,6 +174,7 @@ export function Home(props: HomeProps): JSX.Element {
           <SetupNotice {...props.setup} />
         </Suspense>
       ) : null}
+      {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
       <CourseSection {...{ coursesPath, analyticsPath, courses }} ofTeams={props.ofTeams} />
       {audit ? <Changes audit={audit} now={now} /> : null}
     </PageStack>
@@ -181,6 +185,7 @@ export function Home(props: HomeProps): JSX.Element {
 export function HomeInShell(props: {
   name: string;
   setup?: HomeProps['setup'];
+  learnersLink?: HomeProps['learnersLink'];
   courses: HomeProps['courses'];
   ofTeams?: boolean;
   activity: Promise<ActivityResult> | null;
@@ -197,6 +202,7 @@ export function HomeInShell(props: {
     <Home
       name={name}
       setup={props.setup}
+      learnersLink={props.learnersLink}
       coursesPath={pathOf(COURSES_KEY)}
       courses={courses}
       ofTeams={props.ofTeams}
