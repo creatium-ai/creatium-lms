@@ -48,5 +48,5 @@ export const BOXES = [
   TableCell.extend({ content: 'paragraph+' }),
   Fold,
   DetailsSummary.extend({ marks: '' }),
-  DetailsContent.extend({ content: '(paragraph | bulletList | orderedList)+' }),
+  DetailsContent.extend({ content: '(paragraph | bulletList | orderedList | taskList)+' }),
 ];

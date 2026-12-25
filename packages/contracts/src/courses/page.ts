@@ -3,6 +3,20 @@ import { ContentUrl } from './content.js';
 import { blockWith, type PageBlock } from './page-blocks.js';
 
 export * from './page-blocks.js';
+export {
+  LINE_SIDES,
+  LINE_SPACINGS,
+  MAX_INDENT,
+  MAX_LIST_DEPTH,
+  type LineLook,
+  type LineSide,
+  type LineSpacing,
+  type PageCheckItem,
+  type PageInline,
+  type PageList,
+  type PageListItem,
+  type PageParagraph,
+} from './page-lines.js';
 export * from './page-marks.js';
 
 /** As JSON. A page of text is a few thousand characters; pictures are only named in it. */

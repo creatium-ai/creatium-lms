@@ -1,12 +1,21 @@
 import { z } from 'zod';
-import { marksWith, type PageMark } from './page-marks.js';
+import {
+  lineLook,
+  listOf,
+  MAX_LIST_DEPTH,
+  PageText,
+  paragraphWith,
+  type LineLook,
+  type PageInline,
+  type PageList,
+  type PageParagraph,
+  type Paragraph,
+} from './page-lines.js';
 
 export const MAX_PICTURE_TEXT_LENGTH = 300;
 export const MAX_BUTTON_LENGTH = 80;
 export const MAX_TABLE_ROWS = 100;
 export const MAX_TABLE_COLUMNS = 12;
-/** A list in a list in a list. What is deeper is refused, so no page can nest without end. */
-export const MAX_LIST_DEPTH = 5;
 /** The title of the lesson is the first heading of its page, so these come under it. */
 export const PAGE_HEADING_LEVELS = [2, 3] as const;
 /** How much of the page a picture takes. One without a size is as large as it can be. */
@@ -18,19 +27,6 @@ export const MAX_EMBED_TITLE_LENGTH = 200;
 export const EMBED_HEIGHTS = ['small', 'medium', 'tall'] as const;
 export type EmbedHeight = (typeof EMBED_HEIGHTS)[number];
 
-export type PageInline = { type: 'text'; text: string; marks?: PageMark[] } | { type: 'hardBreak' };
-export interface PageParagraph {
-  type: 'paragraph';
-  content?: PageInline[];
-}
-export interface PageListItem {
-  type: 'listItem';
-  content: (PageParagraph | PageList)[];
-}
-export interface PageList {
-  type: 'bulletList' | 'orderedList';
-  content: PageListItem[];
-}
 export interface PagePicture {
   type: 'image';
   attrs: { pictureId: string; alt: string; size?: PictureSize; caption?: string };
@@ -70,7 +66,7 @@ export type PageBlock =
   | PageList
   | {
       type: 'heading';
-      attrs: { level: (typeof PAGE_HEADING_LEVELS)[number] };
+      attrs: LineLook & { level: (typeof PAGE_HEADING_LEVELS)[number] };
       content?: PageInline[];
     }
   | { type: 'blockquote'; content: PageParagraph[] }
@@ -82,43 +78,6 @@ export type PageBlock =
   | PageFold
   | PageEmbed
   | { type: 'video'; attrs: { url: string } };
-/** Neither a NUL nor half a character: the database keeps neither. */
-const PageText = z
-  .string()
-  .min(1)
-  .refine((text) => !/[\0\p{Cs}]/u.test(text), 'Some characters cannot be kept');
-
-const paragraphWith = (href: z.ZodType<string, string>) => {
-  const inline = z.discriminatedUnion('type', [
-    z.strictObject({
-      type: z.literal('text'),
-      text: PageText,
-      marks: marksWith(href).optional(),
-    }),
-    z.strictObject({ type: z.literal('hardBreak') }),
-  ]);
-  return {
-    inline,
-    paragraph: z.strictObject({
-      type: z.literal('paragraph'),
-      content: z.array(inline).optional(),
-    }),
-  };
-};
-
-type Paragraph = ReturnType<typeof paragraphWith>['paragraph'];
-
-function listOf(paragraph: Paragraph, depth: number): z.ZodType<PageList, PageList> {
-  const part: z.ZodType<PageParagraph | PageList, PageParagraph | PageList> =
-    depth > 1 ? z.union([paragraph, listOf(paragraph, depth - 1)]) : paragraph;
-  return z.strictObject({
-    type: z.enum(['bulletList', 'orderedList']),
-    content: z
-      .array(z.strictObject({ type: z.literal('listItem'), content: z.array(part).min(1) }))
-      .min(1),
-  });
-}
-
 const picture = z.strictObject({
   type: z.literal('image'),
   attrs: z.strictObject({
@@ -189,7 +148,7 @@ export function blockWith(href: z.ZodType<string, string>, framed: z.ZodType<str
     paragraph,
     z.strictObject({
       type: z.literal('heading'),
-      attrs: z.strictObject({ level: z.literal(PAGE_HEADING_LEVELS) }),
+      attrs: z.strictObject({ level: z.literal(PAGE_HEADING_LEVELS), ...lineLook }),
       content: z.array(inline).optional(),
     }),
     z.strictObject({ type: z.literal('blockquote'), content: z.array(paragraph).min(1) }),
