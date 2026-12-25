@@ -86,4 +86,8 @@ Two people can have the same item open. The page sends `seenUpdatedAt`, the item
 was read, and the API answers 409 `conflict` and saves nothing when the item has changed since. The
 field is optional: without it the change is applied as before.
 
+After such a refusal the page reads the item with `GET /library-items/{id}` and puts it in the form:
+what the person changed stays, the rest is as the other one saved it, and a field both changed is
+named with the other value. Nothing is saved until the person presses Save again.
+
 The audit log records each item that is added, changed, archived or restored.
