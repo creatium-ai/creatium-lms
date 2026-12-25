@@ -151,7 +151,10 @@ describe('the sign-in account GET /invites/open/:token tells the page', () => {
     expect(asked.map((person) => person.personId)).toEqual([first.personId, first.personId]);
   });
 
-  it.each(['needs_password', 'ready'] as const)('is %s when the accounts say so', async (state) => {
+  it.each([
+    ['needs_password', { asksName: true, passwordOptional: false }],
+    ['ready', {}],
+  ] as const)('is %s when the accounts say so', async (state, fields) => {
     const first = await invited(w);
     const { asked, openWith } = accountsThatSay(state);
 
@@ -163,6 +166,7 @@ describe('the sign-in account GET /invites/open/:token tells the page', () => {
       email: first.email,
       landing: '/',
       account: state,
+      ...fields,
     });
     expect(asked).toEqual([
       {

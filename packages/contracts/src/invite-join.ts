@@ -8,7 +8,9 @@ import { MyNameBody } from './people.js';
  * makes one from their address.
  */
 export const InviteJoinBody = z.strictObject({
-  name: MyNameBody.shape.displayName.optional(),
+  name: MyNameBody.shape.displayName
+    .regex(/^[^\p{Zl}\p{Zp}]*$/u, 'Line breaks are not allowed')
+    .optional(),
   password: InvitePasswordBody.shape.password.optional(),
 });
 export type InviteJoinBody = z.infer<typeof InviteJoinBody>;

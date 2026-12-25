@@ -100,12 +100,13 @@ describe('the invite page', () => {
       );
     const invite = { organisationName: 'Harbour', email: 'ana@example.com', landing: '/' } as const;
 
-    beforeEach(() =>
+    // In braces: Vitest calls whatever this returns after the test.
+    beforeEach(() => {
       company.mockReset().mockImplementation(async (slug) => ({
         ok: true,
         data: { name: slug.toUpperCase(), look: null, logo: null, signIn: null },
-      })),
-    );
+      }));
+    });
 
     it("shows the look of the company the invite is from, not the address's", async () => {
       open.mockResolvedValue({ kind: 'open', invite: { ...invite, company: 'harbour' } });

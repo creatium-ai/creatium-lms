@@ -51,8 +51,12 @@ describe('the two fields together', () => {
     expect(problemsOf({ name: NAME, password: 'abc' }, optional)).toEqual({ password: 'short' });
   });
 
-  it('says a name with characters nobody can see is not usable', () => {
-    const name = `Ana${String.fromCodePoint(0x200b)}Silva`;
+  it.each([
+    ['nobody can see', 0x200b],
+    ['that break a line', 0x2028],
+    ['that break a paragraph', 0x2029],
+  ])('says a name with characters %s is not usable', (_what, character) => {
+    const name = `Ana${String.fromCodePoint(character)}Silva`;
     expect(problemsOf({ name, password: GOOD }, ALL)).toEqual({ name: 'unusable' });
   });
 
