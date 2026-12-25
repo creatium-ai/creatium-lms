@@ -496,6 +496,15 @@ describe('starting from a course that Creatium made', () => {
     expect(sent('/lessons/lesson-1/remix')).toHaveLength(1);
   });
 
+  it('says so when the lesson to start from is not in the Creatium account', async () => {
+    const { answers, remix, rows } = await withCourse();
+    answers['/lessons/lesson-1/remix'] = refused(404);
+    const { isError, text } = await remix();
+    expect(isError).toBe(true);
+    expect(text).toMatch(/could not find the lesson to start from/);
+    expect(await rows()).toContainEqual(expect.objectContaining({ problem: 'lesson_gone' }));
+  });
+
   it('refuses a course Creatium did not make, and one of another organization', async () => {
     const { org, remix, send } = await withCourse();
     const theirs = await withCourse();
@@ -579,7 +588,7 @@ describe('when Creatium refuses a question', () => {
 describe('who can use it', () => {
   it('tells the assistant which tools send what the author wrote to another service', async () => {
     const { reachingOut } = await world();
-    expect(await reachingOut()).toEqual(['create_creatium_course']);
+    expect(await reachingOut()).toEqual(['create_creatium_course', 'remix_creatium_course']);
   });
 
   const TOOLS = [
