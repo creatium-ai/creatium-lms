@@ -8,12 +8,7 @@ import {
   type UnitScope,
 } from '@open-lms/db';
 import { encodeCursor } from '../cursor.js';
-import {
-  iso,
-  isoOrNull,
-  noSuchCourse,
-  toAttemptProgressOrNull,
-} from '../routes/course-shapes.js';
+import { iso, isoOrNull, noSuchCourse, toAttemptProgressOrNull } from '../routes/course-shapes.js';
 import { withScores } from '../routes/reported-scores.js';
 
 const toProgress = <T extends EnrolmentProgress>(item: T) => ({
