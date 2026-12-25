@@ -174,6 +174,30 @@ describe('a pasted table', () => {
     expect(pasted(table(inner))).toEqual(pasted(inner));
   });
 
+  it('keeps lists, headings and links as paragraphs inside their own cell', () => {
+    const cell =
+      '<h3>Heading</h3><ul><li>First</li><li><a href="https://example.org/">Next</a></li></ul>';
+    const html = `<table><tr><th>${cell}</th><th>B</th></tr><tr><td>C</td><td>D</td></tr></table>`;
+    const blocks = pasted(html);
+    expect(blocks).toHaveLength(1);
+    expect(rowsOf(html)).toEqual([
+      ['Heading', 'B'],
+      ['C', 'D'],
+    ]);
+    expect(JSON.stringify(blocks)).toContain('First');
+    expect(JSON.stringify(blocks)).toContain('https://example.org/');
+  });
+
+  it('keeps captions when flattening nested or oversized tables', () => {
+    const caption = '<caption><a href="https://example.org/">Totals</a></caption>';
+    const large = '<table>' + caption + '<tr>' + '<td>X</td>'.repeat(13) + '</tr></table>';
+    for (const table of [large, '<table><tr><td>' + large + '</td></tr></table>']) {
+      const kept = JSON.stringify(pasted(table));
+      expect(kept).toContain('Totals');
+      expect(kept).toContain('https://example.org/');
+    }
+  });
+
   it('retains rich links beyond either table limit', () => {
     const link = '<td><a href="https://example.org/">Next</a></td>';
     const wide = '<tr>' + link.repeat(13) + '</tr>';

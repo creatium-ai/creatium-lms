@@ -50,10 +50,44 @@ function appendRow(body: DocumentFragment, row: HTMLTableRowElement): void {
 /** Keep existing blocks and inline marks when removing a layout or oversized table. */
 function unwrap(table: HTMLTableElement): void {
   const body = table.ownerDocument.createDocumentFragment();
+  if (table.caption) {
+    const caption = table.ownerDocument.createElement('p');
+    caption.append(...table.caption.childNodes);
+    body.append(caption);
+  }
   for (const row of table.rows) {
     appendRow(body, row);
   }
   table.replaceWith(body);
+}
+
+/** The page model allows paragraphs in cells. Keep inline marks and links in each line. */
+function paragraphsIn(cell: Element): void {
+  if (!cell.querySelector(BLOCKS)) {
+    return;
+  }
+  const body = cell.ownerDocument.createDocumentFragment();
+  let line = cell.ownerDocument.createElement('p');
+  function flush() {
+    if (line.textContent.trim() || line.querySelector('br')) {
+      body.append(line);
+      line = cell.ownerDocument.createElement('p');
+    }
+  }
+  function collect(parent: Element) {
+    for (const part of [...parent.childNodes]) {
+      if (part instanceof Element && part.matches(BLOCKS + ', li')) {
+        flush();
+        collect(part);
+        flush();
+      } else {
+        line.append(part);
+      }
+    }
+  }
+  collect(cell);
+  flush();
+  cell.replaceChildren(body);
 }
 
 function evenOut(table: HTMLTableElement): boolean {
@@ -70,6 +104,7 @@ function evenOut(table: HTMLTableElement): boolean {
   grid.forEach((line, at) => {
     const places = Array.from({ length: width }, (_, place) => {
       const cell = line[place] ?? table.ownerDocument.createElement('td');
+      paragraphsIn(cell);
       cell.removeAttribute('colspan');
       cell.removeAttribute('rowspan');
       return cell;
