@@ -86,27 +86,25 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
   const next = useNextFocus(canFinish);
   return (
-    <>
-      <Under>
-        <Row>
-          {canFinish ? (
-            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-              I have finished
-            </Button>
-          ) : null}
-          {/* For a site that refuses to be framed: nothing tells this page that one did. */}
-          <span>
-            Nothing showing?{' '}
-            <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
-              Open it in a new tab.
-            </NewTabLink>
-          </span>
-        </Row>
-      </Under>
+    <Under>
+      <Row>
+        {canFinish ? (
+          <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+            I have finished
+          </Button>
+        ) : null}
+        {/* For a site that refuses to be framed: nothing tells this page that one did. */}
+        <span>
+          Nothing showing?{' '}
+          <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
+            Open it in a new tab.
+          </NewTabLink>
+        </span>
+      </Row>
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>
       ) : null}
-    </>
+    </Under>
   );
 }
 

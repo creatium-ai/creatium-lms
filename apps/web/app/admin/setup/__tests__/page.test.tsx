@@ -27,6 +27,13 @@ vi.mock('../actions', () => ({
   inviteTeamAction: vi.fn(),
 }));
 vi.mock('../../(shell)/brand/_screen/actions', () => ({}));
+vi.mock('../../_ui/maker-ground.webp', () => ({ default: { src: '/paper.webp' } }));
+vi.mock('../../(shell)/courses/_cover/photos/desk-sunset.webp', () => ({
+  default: { src: '/photo.webp' },
+}));
+vi.mock('../../../(learner)/_themes/studio/room.webp', () => ({
+  default: { src: '/room.webp' },
+}));
 
 beforeEach(() => {
   resetNavigation('/admin/setup');
@@ -51,6 +58,30 @@ it.each<[MeResult, string]>([
   const title = heading.includes('this page') ? 'No access' : heading;
   expect(await generateMetadata()).toEqual({ title: `${title} · Your LMS admin` });
   expect(fetchSetup).not.toHaveBeenCalled();
+});
+
+const OTHER = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const setupOf = (id: string) =>
+  Setup({ searchParams: Promise.resolve({ step: 'brand', new: id }) });
+
+it.each<MeResult>([signedInAs('it_admin'), signedInAs()])(
+  'opens the new LMS it was for again when another one is open meanwhile',
+  async (me) => {
+    vi.mocked(loadMe).mockResolvedValue(me);
+    await expect(setupOf(OTHER)).rejects.toThrow();
+    expect(navigation.redirect).toHaveBeenCalledExactlyOnceWith(
+      `/account/lms/open?id=${OTHER}&setup=new`,
+    );
+    expect(fetchSetup).not.toHaveBeenCalled();
+  },
+);
+
+it('stays when the LMS it is for is the one that is open', async () => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  const me = signedInAs('it_admin');
+  vi.mocked(loadMe).mockResolvedValue(me);
+  renderInTheme(await setupOf(me.kind === 'ok' ? me.me.organisationId : ''));
+  expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 
 it('is the sign-in page for a signed-out person, and comes back to setup', async () => {
@@ -110,4 +141,15 @@ it.each([
   vi.mocked(loadMailSettings).mockResolvedValue({ ok: true, data });
   renderInTheme(await Setup());
   expect(screen.getByRole('list', { name: 'Setup steps' }).children).toHaveLength(count);
+});
+
+it.each([
+  ['paper', '/photo.webp'],
+  ['studio', '/room.webp'],
+] as const)('shows a photo in the preview of the %s theme, not its paper', async (theme, src) => {
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme });
+  const { container } = renderInTheme(await Setup());
+  expect(container.innerHTML).toContain(src);
+  expect(container.innerHTML).not.toContain('/paper.webp');
 });

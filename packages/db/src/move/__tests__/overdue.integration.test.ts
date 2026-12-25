@@ -1,0 +1,129 @@
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { anyone, tokenFor } from '../../__tests__/every-table-seeds.js';
+import {
+  openTestDb,
+  seedOrganisation,
+  seedPerson,
+  type OpenTestDb,
+} from '../../__tests__/test-db.js';
+import { setCompanyClosed } from '../../companies/changes.js';
+import * as schema from '../../schema.js';
+import { makeMoveCode } from '../leave.js';
+import { cancelMoveByKey, connectMove, pauseForMove } from '../new-server.js';
+import { companiesWithOverdueMove, endOverdueMove } from '../overdue.js';
+import { sendMovedPage, sizeOfMove } from '../send.js';
+
+const { auditEvents, companyMoves, organisations } = schema;
+const HOURS = 12;
+const FROM = { requestId: 'new-lms', policy: anyone };
+const PEOPLE = { table: 'users', after: null };
+
+let t: OpenTestDb;
+let oak: string;
+let slug: string;
+let key: { keyHash: string; pauseHours: number };
+let codeHash: string;
+let serial = 0;
+
+beforeAll(async () => {
+  t = await openTestDb();
+});
+afterAll(() => t.close());
+
+/** A company with a code that a new LMS has used. */
+beforeEach(async () => {
+  serial += 1;
+  slug = `oak-${serial}`;
+  oak = await seedOrganisation(t.db);
+  await t.db.update(organisations).set({ slug }).where(eq(organisations.id, oak));
+  const id = await seedPerson(t.db, oak, { status: 'active' });
+  codeHash = tokenFor(`code ${serial}`).tokenHash;
+  key = { keyHash: tokenFor(`key ${serial}`).tokenHash, pauseHours: HOURS };
+  const admin = { id, organisationId: oak, requestId: 'admin' };
+  await makeMoveCode(t.db, admin, anyone, { codeHash, lifetimeMinutes: 60 });
+  await connectMove(t.db, { codeHash, keyHash: key.keyHash }, FROM);
+});
+
+/** As if everything so far had happened that much earlier. */
+async function wait(minutes: number) {
+  const earlier = sql`make_interval(mins => ${minutes}::int)`;
+  await t.db.execute(sql`update company_moves set connected_at = connected_at - ${earlier},
+    paused_at = paused_at - ${earlier} where organisation_id = ${oak}`);
+  await t.db.execute(
+    sql`update organisations set closed_at = closed_at - ${earlier} where id = ${oak}`,
+  );
+}
+const LIMIT = HOURS * 60;
+const pause = () => pauseForMove(t.db, key, FROM);
+const end = () => endOverdueMove(t.db, oak, HOURS);
+const isOverdue = async () => (await companiesWithOverdueMove(t.db, HOURS)).includes(oak);
+const isClosed = async () => {
+  const [row] = await t.db.select().from(organisations).where(eq(organisations.id, oak));
+  return row.closedAt !== null;
+};
+
+describe('a new LMS that takes too long', () => {
+  it('has its time from the pause, and not a minute less', async () => {
+    await wait(LIMIT - 5);
+    await pause();
+    await wait(LIMIT - 5);
+    expect(await isOverdue()).toBe(false);
+    expect(await end()).toBe(false);
+    expect(await isClosed()).toBe(true);
+    expect(await sendMovedPage(t.db, key, PEOPLE)).toHaveProperty('rows');
+  });
+
+  it('loses the company, which opens again once and is on record without a person', async () => {
+    await pause();
+    await wait(LIMIT + 1);
+    expect(await isOverdue()).toBe(true);
+    expect(await end()).toBe(true);
+    expect(await isClosed()).toBe(false);
+    expect(await isOverdue()).toBe(false);
+    expect(await end()).toBe(false);
+    const events = await t.db.select().from(auditEvents).where(eq(auditEvents.organisationId, oak));
+    const canceled = events.filter(({ action }) => action === 'organisation.move_canceled');
+    expect(canceled.map(({ actorId }) => actorId)).toEqual([null]);
+  });
+
+  it('gets nothing for its late answers, before the company is open again and after', async () => {
+    await pause();
+    await wait(LIMIT + 1);
+    const late = async () => {
+      expect(await sendMovedPage(t.db, key, PEOPLE)).toBe('unknown');
+      expect(await sizeOfMove(t.db, key)).toBeUndefined();
+      expect(await pause()).toBe('unknown');
+      const again = { codeHash, keyHash: tokenFor(`late ${serial}`).tokenHash };
+      expect(await connectMove(t.db, again, FROM)).toBeUndefined();
+    };
+    await late();
+    await end();
+    await late();
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('unknown');
+    expect(await isClosed()).toBe(false);
+  });
+
+  it('cannot pause the company long after it got its key', async () => {
+    await wait(LIMIT + 1);
+    expect(await pause()).toBe('unknown');
+    expect(await end()).toBe(true);
+    expect(await isClosed()).toBe(false);
+  });
+
+  it('does not open a company that the operator closed', async () => {
+    await pause();
+    await setCompanyClosed(t.db, slug, true);
+    await wait(LIMIT + 1);
+    expect(await end()).toBe(false);
+    expect(await isClosed()).toBe(true);
+  });
+
+  it('does not end a move whose code nobody used', async () => {
+    await t.db
+      .update(companyMoves)
+      .set({ keyHash: null, connectedAt: null })
+      .where(eq(companyMoves.organisationId, oak));
+    expect(await isOverdue()).toBe(false);
+  });
+});
