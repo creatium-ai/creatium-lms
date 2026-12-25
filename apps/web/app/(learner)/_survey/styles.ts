@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { FILL, GLASS_EDGE, TEAL } from '../_course/tones';
+import { FILL, GLASS_EDGE, ON_FILL, TEAL } from '../_course/tones';
 
 const STAR = 44;
 
@@ -19,6 +19,15 @@ export const Root = styled('section')(({ theme }) => ({
   background: 'var(--survey-glass, var(--glass))',
   border: `var(--survey-edge, ${GLASS_EDGE})`,
   borderRadius: 'var(--corner, 18px)',
+  '& [role="radio"]:not([aria-disabled="true"]) > [aria-hidden="true"]': {
+    background: 'transparent',
+    boxShadow: `inset 0 0 0 1px ${TEAL}`,
+  },
+  '& [role="radio"][aria-checked="true"]:not([aria-disabled="true"]) > [aria-hidden="true"]': {
+    background: FILL,
+    boxShadow: 'none',
+    '&::after': { background: ON_FILL },
+  },
   [theme.breakpoints.down('sm')]: { padding: theme.maker.space.md },
 }));
 
