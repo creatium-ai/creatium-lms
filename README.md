@@ -1,6 +1,6 @@
-# The LMS your company owns
+# Creatium LMS
 
-Build courses, invite your team and see who has finished. It's free and open source, and your
+**The LMS your company owns.** Build courses, invite your team and see who has finished. It's free and open source, and your
 people's data stays with you.
 
 **[Try it free](https://lms.creatium.com/sign-up)** ·
@@ -72,8 +72,9 @@ servers, packages are coming.
 says what works today and what is coming.
 
 **Something is wrong. Where do I say so?** [Open an issue](https://github.com/creatium-ai/creatium-lms/issues).
-Please keep
-security problems out of public issues: see [Security](SECURITY.md).
+For a
+security problem, [report it privately](https://github.com/creatium-ai/creatium-lms/security/advisories/new)
+instead.
 
 ## For developers
 
