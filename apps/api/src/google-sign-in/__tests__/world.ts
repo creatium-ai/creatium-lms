@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { vi } from 'vitest';
 import {
   CompanySignInPass,
@@ -133,6 +133,19 @@ export const kitOf = (w: GoogleWorld) => ({
   },
   links: (sub: string) =>
     w.t.db.select().from(schema.googleAccounts).where(eq(schema.googleAccounts.googleId, sub)),
+  /** What the activity log says of tying a Google account to somebody with this address. */
+  linkedIn: (email: string) =>
+    w.t.db
+      .select({
+        actorId: schema.auditEvents.actorId,
+        organisationId: schema.auditEvents.organisationId,
+        details: schema.auditEvents.details,
+      })
+      .from(schema.auditEvents)
+      .innerJoin(schema.users, eq(schema.users.id, schema.auditEvents.targetId))
+      .where(
+        and(eq(schema.users.email, email), eq(schema.auditEvents.action, 'person.google_linked')),
+      ),
   peopleWith: (email: string) =>
     w.t.db.select().from(schema.users).where(eq(schema.users.email, email)),
   /** The id of the account a pass opens. */

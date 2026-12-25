@@ -17,9 +17,11 @@ import { MINUTE_MS } from '../company-sign-up/limits.js';
 import { companiesFull, taken } from '../company-sign-up/refusals.js';
 import { confirm, type SignUp } from '../company-sign-up/service.js';
 import { ApiError } from '../errors.js';
+import { type Standing } from '../invites/accounts.js';
 import { type Log } from '../http/request-context.js';
 import { linkedAccount, openAccount, REFUSED, type GoogleDeps, type Ready } from './account.js';
 import { type GooglePerson } from './provider.js';
+import { type Ticket } from './ticket.js';
 
 export interface SignUpDeps extends GoogleDeps {
   signUp: SignUp;
@@ -66,6 +68,11 @@ export async function nextOnSignUp(deps: SignUpDeps, google: GooglePerson): Prom
   return linked ? nextFor(deps, google, linked) : nextWithoutLink(deps, google);
 }
 
+const startAgain = (): ApiError =>
+  new ApiError('validation_failed', 'Start again with Google.', [
+    { path: 'body.ticket', message: 'It was used, it is too old, or the account has changed.' },
+  ]);
+
 type Company = Pick<GoogleCompanyBody, 'name' | 'slug'>;
 
 /** Goes through the same steps as a sign-up by code, with a code nobody ever sees. */
@@ -79,7 +86,11 @@ async function makeForNew({ db, signUp, log }: SignUpDeps, email: string, compan
     codeHash: await codeHash(id, proof),
     lifetimeMs: signUp.limits.minutes * MINUTE_MS,
   });
-  await confirm(db, signUp, { id, proof }, log);
+  await confirm(db, signUp, { id, proof }, log).catch((err: unknown) => {
+    // Nobody typed a code. The same press, sent twice, made the company a moment ago.
+    const isUsed = err instanceof ApiError && err.details?.some(({ path }) => path === 'body.code');
+    throw isUsed ? startAgain() : err;
+  });
 }
 
 async function makeForAccount({ db, signUp, log }: SignUpDeps, account: Ready, company: Company) {
@@ -91,38 +102,52 @@ async function makeForAccount({ db, signUp, log }: SignUpDeps, account: Ready, c
   if (made === 'full') {
     throw companiesFull();
   }
-}
-
-const startAgain = (): ApiError =>
-  new ApiError('validation_failed', 'Start again with Google.', [
-    { path: 'body.ticket', message: 'This took too long, or the account has changed.' },
-  ]);
-
-/** Makes the company, with the person as its admin, and signs them in. */
-export async function makeCompany(
-  deps: SignUpDeps,
-  google: GooglePerson | undefined,
-  { name, slug }: Company,
-): Promise<GoogleCompanyResponse> {
-  if (!google) {
+  if (made !== 'made') {
     throw startAgain();
   }
+}
+
+/** What a ticket for this company says about its account. */
+export const accountOf = (make: Ready | 'account'): string | undefined =>
+  make === 'account' ? undefined : make.signInId;
+
+/** The account the company was made for, as it stands afterwards. */
+async function makeFor(
+  deps: SignUpDeps,
+  { email }: GooglePerson,
+  make: Ready | 'account',
+  company: Company,
+): Promise<Standing> {
+  if (make === 'account') {
+    await makeForNew(deps, email, company);
+    return deps.proven.byEmail(email);
+  }
+  await makeForAccount(deps, make, company);
+  const now = await deps.proven.byId(make.signInId);
+  return now.state === 'ready' && now.email !== make.email ? { state: 'closed' } : now;
+}
+
+/**
+ * Makes the company, with the person as its admin, and signs them in. A ticket works once: whoever
+ * has a company already gets nothing for it. One that made nothing, since the company's address was
+ * taken, works again with another address.
+ */
+export async function makeCompany(
+  deps: SignUpDeps,
+  ticket: Ticket | undefined,
+  company: Company,
+): Promise<GoogleCompanyResponse> {
+  if (!ticket) {
+    throw startAgain();
+  }
+  const google = ticket.person;
   // Asked again: much can have happened while the person thought of a name.
   const next = await nextOnSignUp(deps, google);
-  if ('make' in next) {
-    const { make } = next;
-    await (make === 'account'
-      ? makeForNew(deps, google.email, { name, slug })
-      : makeForAccount(deps, make, { name, slug }));
+  if ('answer' in next || accountOf(next.make) !== ticket.account) {
+    throw startAgain();
   }
-  const account =
-    'make' in next && next.make !== 'account'
-      ? await deps.proven.byId(next.make.signInId)
-      : await deps.proven.byEmail(google.email);
-  const answer =
-    'answer' in next
-      ? next.answer
-      : account.state === 'ready' && (await openAccount(deps, google, account));
+  const account = await makeFor(deps, google, next.make, company);
+  const answer = account.state === 'ready' && (await openAccount(deps, google, account));
   if (!answer || answer.kind !== 'sign_in') {
     throw startAgain();
   }
