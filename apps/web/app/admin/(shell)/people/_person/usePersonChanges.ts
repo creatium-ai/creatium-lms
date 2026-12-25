@@ -44,8 +44,11 @@ async function send(id: string, action: PersonAction): Promise<SentResult> {
   }
 }
 
-/** Sends one change at a time for one person and keeps how it ended. */
-export function usePersonChanges(person: Person): PersonChanges {
+/**
+ * Sends one change at a time for one person and keeps how it ended. `onStart` runs as each one goes
+ * out, for what the page says that the change can make untrue.
+ */
+export function usePersonChanges(person: Person, onStart?: () => void): PersonChanges {
   const router = useRouter();
   const busy = useRef(false);
   const [pending, setPending] = useState<PersonAction | null>(null);
@@ -60,6 +63,7 @@ export function usePersonChanges(person: Person): PersonChanges {
       busy.current = true;
       setPending(action);
       setOutcome(null);
+      onStart?.();
       const result = await send(person.id, action);
       busy.current = false;
       setPending(null);
@@ -70,7 +74,7 @@ export function usePersonChanges(person: Person): PersonChanges {
       }
       return result;
     },
-    [person, router],
+    [person, router, onStart],
   );
   const clear = useCallback(() => setOutcome(null), []);
   return { pending, outcome, stale, run, clear };
