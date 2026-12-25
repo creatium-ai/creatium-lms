@@ -4,6 +4,7 @@ export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';
 export * from './delete.js';
 export * from './categories.js';
+export * from './rename-category.js';
 export * from './cmi5/index.js';
 export { type ContentResult } from './content-result.js';
 export * from './course-list.js';
