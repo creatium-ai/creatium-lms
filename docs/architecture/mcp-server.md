@@ -110,13 +110,14 @@ The install administrator registers each client once. Every learner grants acces
 
 The rest are for authors. They are listed only when [all four sides agree](#letting-assistants-write):
 
-| Tool                       | Route                    | What it does                                                                        |
-| -------------------------- | ------------------------ | ----------------------------------------------------------------------------------- |
-| `create_draft_course`      | `POST /courses/drafts`   | Adds an empty, unpublished course: a title, a description and objectives            |
-| `get_creatium_options`     | `GET /creatium/options`  | The themes and presenters at Creatium.                                              |
-| `estimate_creatium_course` | `GET /creatium/cost`     | What a course would cost in Creatium tokens, and how many are left                  |
-| `create_creatium_course`   | `POST /creatium/courses` | Asks [Creatium](../creatium.md) for a course, which arrives as an unpublished draft |
-| `list_creatium_courses`    | `GET /creatium/courses`  | How the caller's own requests are coming along.                                     |
+| Tool                       | Route                          | What it does                                                                          |
+| -------------------------- | ------------------------------ | ------------------------------------------------------------------------------------- |
+| `create_draft_course`      | `POST /courses/drafts`         | Adds an empty, unpublished course: a title, a description and objectives              |
+| `get_creatium_options`     | `GET /creatium/options`        | The themes and presenters at Creatium.                                                |
+| `estimate_creatium_course` | `GET /creatium/cost`           | What a course would cost in Creatium tokens, and how many are left                    |
+| `create_creatium_course`   | `POST /creatium/courses`       | Asks [Creatium](../creatium.md) for a course, which arrives as an unpublished draft   |
+| `remix_creatium_course`    | `POST /creatium/courses/remix` | Asks for a changed version of a course that Creatium made, as a new unpublished draft |
+| `list_creatium_courses`    | `GET /creatium/courses`        | How the caller's own requests are coming along.                                       |
 
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have

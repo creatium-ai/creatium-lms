@@ -12,6 +12,7 @@ const PROBLEMS = [
   'no_access',
   'out_of_tokens',
   'not_accepted',
+  'lesson_gone',
   'not_made',
   'lost',
   'package_refused',
@@ -31,6 +32,8 @@ export const creatiumCourses = pgTable(
       .references(() => organisations.id, { onDelete: 'cascade' }),
     askedBy: uuid('asked_by').references(() => users.id, { onDelete: 'set null' }),
     via: text('via', { enum: ['claude', 'chatgpt'] }),
+    /** The lesson at Creatium it is made from. Empty for one made from nothing. */
+    fromLessonId: text('from_lesson_id'),
     title: text('title').notNull(),
     description: text('description'),
     /** What Creatium is sent. Emptied once Creatium has it: it can hold the company's own papers. */

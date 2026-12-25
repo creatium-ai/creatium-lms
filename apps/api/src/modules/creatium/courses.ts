@@ -1,4 +1,8 @@
-import { type CreatiumCourseBody, type CreatiumCourseProblem } from '@open-lms/contracts';
+import {
+  type CreatiumCourseBody,
+  type CreatiumCourseProblem,
+  type CreatiumRemixBody,
+} from '@open-lms/contracts';
 import {
   creatiumTookCourse,
   failCreatiumCourse,
@@ -37,6 +41,15 @@ export const creatiumRequest = (body: CreatiumCourseBody): Record<string, unknow
   accessType: 'anyone',
 });
 
+/** What Creatium is asked for when a course starts from a lesson it has. That lesson stays as it is. */
+export const remixRequest = ({ title, changes }: CreatiumRemixBody): Record<string, unknown> => ({
+  name: title,
+  instruction: changes,
+  ...ALL_STEPS,
+  publish: true,
+  accessType: 'anyone',
+});
+
 /** An id of Creatium's goes into an address, so only what looks like one is taken. */
 export const CreatiumId = z.string().regex(/^[\w-]{1,100}$/);
 const Accepted = z.object({ jobId: CreatiumId });
@@ -59,11 +72,16 @@ const ABOUT_THE_REQUEST = [400, 422];
  * already be making a course that is sent again, so a key or an account that is refused by then
  * says nothing about that course.
  */
-const finalProblem = (err: unknown, again: boolean): CreatiumCourseProblem | undefined => {
+const finalProblem = (
+  err: unknown,
+  again: boolean,
+  { fromLessonId }: CreatiumCourseRow,
+): CreatiumCourseProblem | undefined => {
   const status = err instanceof CreatiumError ? err.status : undefined;
-  return status === undefined || (again && !ABOUT_THE_REQUEST.includes(status))
-    ? undefined
-    : FINAL[status];
+  if (status === undefined || (again && !ABOUT_THE_REQUEST.includes(status))) {
+    return undefined;
+  }
+  return status === 404 && fromLessonId !== null ? 'lesson_gone' : FINAL[status];
 };
 
 export async function creatiumCall(
@@ -88,6 +106,9 @@ export async function giveUp(
   return failed ?? course;
 }
 
+const pathFor = ({ fromLessonId }: CreatiumCourseRow): string =>
+  fromLessonId === null ? '/lessons' : `/lessons/${CreatiumId.parse(fromLessonId)}/remix`;
+
 /**
  * Sends a course to Creatium. It goes under its own id, so when no answer comes it can be sent
  * again without being made, or paid for, twice.
@@ -105,11 +126,11 @@ export async function sendCourse(
   }
   try {
     const sent = { body: course.request, idempotencyKey: course.id };
-    const { jobId } = Accepted.parse(await sendToCreatium('/lessons', sent, call));
+    const { jobId } = Accepted.parse(await sendToCreatium(pathFor(course), sent, call));
     log({ level: 'info', msg: 'creatium course sent', creatiumCourseId: course.id });
     return (await creatiumTookCourse(db, course, jobId, LOOK_AGAIN_SECONDS)) ?? course;
   } catch (err) {
-    const problem = finalProblem(err, again);
+    const problem = finalProblem(err, again, course);
     if (problem) {
       return giveUp(db, course, problem, log);
     }

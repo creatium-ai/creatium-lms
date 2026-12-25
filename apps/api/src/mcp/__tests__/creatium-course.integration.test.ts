@@ -49,6 +49,9 @@ const refused = (status: number): Answer => {
 function fakeCreatium() {
   const answers: Record<string, Answer> = {
     '/lessons': data({ jobId: 'job_1' }, 202),
+    '/lessons/lesson-1/remix': data({ jobId: 'job_2' }, 202),
+    '/jobs/job_2': data({ status: 'succeeded', result: { lessonId: 'lesson-2' } }),
+    '/delivery/scorm/lesson/lesson-2': () => new Response(new Uint8Array(PACKAGE)),
     '/jobs/job_1': data({ status: 'succeeded', result: { lessonId: 'lesson-1' } }),
     '/delivery/scorm/lesson/lesson-1': () => new Response(new Uint8Array(PACKAGE)),
     '/lessons/estimate': data({ estimate: 125.2, balance: 2000, fits: true }),
@@ -450,6 +453,85 @@ describe('following a course', () => {
   });
 });
 
+describe('starting from a course that Creatium made', () => {
+  const CHANGES = { title: 'Scaffolding', changes: 'Make it about scaffolding' };
+  async function withCourse() {
+    const w = await world();
+    await w.use('create_creatium_course', ASKED);
+    await w.work();
+    const [first] = await w.drafts();
+    const remix = (courseId = first.id) => w.use('remix_creatium_course', { courseId, ...CHANGES });
+    return { ...w, first, remix };
+  }
+
+  it('brings in a new draft made from its lesson, and leaves the first as it was', async () => {
+    const { first, remix, sent, work, drafts, rows } = await withCourse();
+    expect((await remix()).isError).toBe(false);
+    const [[, request]] = sent('/lessons/lesson-1/remix');
+    expect(JSON.parse(String(request?.body))).toEqual({
+      name: 'Scaffolding',
+      instruction: 'Make it about scaffolding',
+      generateNarrationAudio: true,
+      generateVideo: true,
+      publish: true,
+      accessType: 'anyone',
+    });
+    await work();
+    const [before, made] = (await drafts()).sort((a, b) => +a.createdAt - +b.createdAt);
+    expect(before).toEqual(first);
+    expect(made).toMatchObject({ title: 'Scaffolding', kind: 'scorm', published: false });
+    const lessons = (await rows()).map(({ lessonId, fromLessonId }) => [lessonId, fromLessonId]);
+    expect(lessons).toEqual(
+      expect.arrayContaining([
+        ['lesson-1', null],
+        ['lesson-2', 'lesson-1'],
+      ]),
+    );
+  });
+
+  it('is one course when the chat asks for the same twice', async () => {
+    const { remix, sent } = await withCourse();
+    await remix();
+    await remix();
+    expect(sent('/lessons/lesson-1/remix')).toHaveLength(1);
+  });
+
+  it('says so when the lesson to start from is not in the Creatium account', async () => {
+    const { answers, remix, rows } = await withCourse();
+    answers['/lessons/lesson-1/remix'] = refused(404);
+    const { isError, text } = await remix();
+    expect(isError).toBe(true);
+    expect(text).toMatch(/could not find the lesson to start from/);
+    expect(await rows()).toContainEqual(expect.objectContaining({ problem: 'lesson_gone' }));
+  });
+
+  it('refuses a course Creatium did not make, and one of another organization', async () => {
+    const { org, remix, send } = await withCourse();
+    const theirs = await withCourse();
+    const [other] = await t.db
+      .insert(courses)
+      .values({ organisationId: org, title: 'By hand' })
+      .returning();
+    send.mockClear();
+    for (const id of [other.id, theirs.first.id, crypto.randomUUID()]) {
+      expect(await remix(id)).toMatchObject({
+        isError: true,
+        text: expect.stringMatching(/Only a course that Creatium made here/),
+      });
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('can start from what a colleague made, and never lists another organization', async () => {
+    const { first, use } = await withCourse();
+    await withCourse();
+    await t.db.update(creatiumCourses).set({ askedBy: null });
+    expect(JSON.parse((await use('list_creatium_courses')).text).items).toEqual([]);
+    const { items } = JSON.parse((await use('list_creatium_courses', { whose: 'everyone' })).text);
+    expect(items).toMatchObject([{ courseId: first.id }]);
+  });
+});
+
 describe('the cost', () => {
   const cost = async (use: (name: string, args?: object) => Promise<{ text: string }>) =>
     JSON.parse((await use('estimate_creatium_course', { slideCount: 12 })).text);
@@ -506,7 +588,7 @@ describe('when Creatium refuses a question', () => {
 describe('who can use it', () => {
   it('tells the assistant which tools send what the author wrote to another service', async () => {
     const { reachingOut } = await world();
-    expect(await reachingOut()).toEqual(['create_creatium_course']);
+    expect(await reachingOut()).toEqual(['create_creatium_course', 'remix_creatium_course']);
   });
 
   const TOOLS = [

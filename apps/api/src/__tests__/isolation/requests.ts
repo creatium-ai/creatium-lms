@@ -551,6 +551,10 @@ const requests: Record<string, With | With[]> = {
     () => '/creatium/courses',
     () => ({ title: 'New', topic: 'Ladders', themeId: 't1' }),
   ),
+  'POST /creatium/courses/remix': at(
+    () => '/creatium/courses/remix',
+    (a) => ({ courseId: a.course, title: 'New', changes: 'Shorter' }),
+  ),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,
