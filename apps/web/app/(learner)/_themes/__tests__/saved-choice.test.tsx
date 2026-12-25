@@ -59,7 +59,7 @@ describe.each([
     renderInTheme(<Courses first={FIRST} />);
     pickSecond();
     const said = await screen.findByText(DOUBT);
-    expect(said.closest('[role="status"]')).toBeTruthy();
+    expect(said.closest('[aria-live="polite"]')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Make active: Second' })).toBeNull();
     expect(window.location.search).toBe(`?course=${id(2)}`);
   });

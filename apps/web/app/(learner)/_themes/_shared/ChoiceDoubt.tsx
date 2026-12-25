@@ -8,7 +8,7 @@ interface ChoiceDoubtProps {
 
 /** Says that the active course may be another one next time. Empty, it takes no room. */
 export const ChoiceDoubt = ({ isUnsure, className }: ChoiceDoubtProps): JSX.Element => (
-  <div role="status" className={styles.doubt}>
+  <div aria-live="polite" className={styles.doubt}>
     {isUnsure ? (
       <p className={className}>Your choice may not be saved. It counts for this visit.</p>
     ) : null}
