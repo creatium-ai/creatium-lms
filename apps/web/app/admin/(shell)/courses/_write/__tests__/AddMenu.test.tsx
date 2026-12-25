@@ -1,5 +1,5 @@
 import type { PageBlock } from '@open-lms/contracts';
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -15,7 +15,9 @@ vi.mock('../pages-client', async () => ({
 
 const body = () => screen.getByRole('textbox', { name: C.body });
 const menu = () => screen.queryByRole('listbox', { name: C.plus });
-const chosen = () => screen.getByRole('option', { selected: true }).textContent;
+// The list of text styles in the toolbar has a chosen one too.
+const chosen = () =>
+  within(screen.getByRole('listbox', { name: C.plus })).getByRole('option', { selected: true });
 const line = (text: string): PageBlock => ({
   type: 'paragraph',
   content: [{ type: 'text', text }],
@@ -63,9 +65,9 @@ describe('the add menu', () => {
     const onClose = await openWith('/di');
     fireEvent.focus(body());
     expect(await screen.findByRole('listbox', { name: C.plus })).toBeTruthy();
-    expect(chosen()).toBe(C.line);
+    expect(chosen().textContent).toBe(C.line);
     expect(document.getElementById(body().getAttribute('aria-activedescendant') ?? '')).toBe(
-      screen.getByRole('option', { selected: true }),
+      chosen(),
     );
     fireEvent.keyDown(body(), { key: 'Enter' });
     expect(menu()).toBeNull();

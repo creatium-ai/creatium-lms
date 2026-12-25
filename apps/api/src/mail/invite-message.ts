@@ -50,7 +50,7 @@ function wordsOf(input: InviteMessageInput): InviteWords {
       after: `${platform}.`,
     },
     details: joiningLines(input.joining),
-    button: 'Accept invitation',
+    button: input.joining.hasAccount ? 'Open the LMS' : 'Accept invitation',
     signIn: `Sign in with ${oneLine(input.recipientEmail)}.`,
     expires: expiryLine(input.expiresInDays),
     fallback: { question: 'Button not working?', link: 'Open this link' },

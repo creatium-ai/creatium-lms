@@ -50,8 +50,9 @@ const Shape = z.object({ owner: Text, courseId: Text, edit: KeptEdit });
 /** One course at a time: changing another one starts afresh. The number changes with the shape. */
 const KEY = 'open-lms.course-content.v1';
 
-export const keepEdit = (owner: string, courseId: string, edit: Edit): void =>
+export const keepEdit = (owner: string, courseId: string, edit: Edit): void => {
   keep(KEY, { owner, courseId, edit } as z.infer<typeof Shape>);
+};
 
 export const forgetEdit = (): void => forgetKept(KEY);
 

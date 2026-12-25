@@ -148,6 +148,15 @@ address stops the start, naming the setting and not its value. Compose passes th
 - **The mark for emailed codes counts as a way in.** An account that a company sign-up made without a
   password holds the realm role `lms-signs-in-by-code`. The invite link answers `ready` for it and sets
   nothing, so it cannot give that account a password its owner never chose.
+- **An emailed code before the invite is opened.** The account gets the role `lms-invited` with the invite,
+  and with it the sign-in page mails the person a code. The code goes to the address the invite went to.
+  When it is right, the sign-in server puts `lms-signs-in-by-code` in its place, so the invite link sets no
+  password on an account its owner has used. An admin's account gets it only with `lms-admin` on it, and a
+  company with its own sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
+  person, and the LMS refuses them however they signed in. A wrong code changes nothing. The first sign-in
+  by code asks for their name on the sign-in server's own page.
+- **The mail to someone who can sign in already** says who invited them and to which LMS, and names no
+  account to make. Only that person's mailbox hears it: the answer to whoever invited is the same for everyone.
 - **The pass goes only to someone who could sign in anyway.** Whoever holds a working link can set
   the first password and sign in with it. The pass saves that step and gives nothing more. It is
   made for the account that was given its first way in a moment before, by its id, and works once,
@@ -181,10 +190,9 @@ address stops the start, naming the setting and not its value. Compose passes th
   trust as handing over a temporary password by hand.
 - **Never matched to someone else.** The lookup asks for an exact email and then compares the
   address itself. Two accounts with one address is treated as a fault, not a match.
-- **At the same moment.** Only one password is taken at a time per invite in one API process. Two
-  API instances could both read "no password" and both set one: the later stays, and both are
-  told it worked. Both need the same working link. The sign-in server has no "set only if there
-  is none", so this is left as it is.
+- **At the same moment.** One person is let in at a time for an address, also with several API
+  servers: a lock in the database holds it, and a second request is answered 429 meanwhile.
+- **Turned off.** An account that was disabled on the sign-in server stays as it is.
 - **Attempt cap.** Five tries per invite in fifteen minutes and one at a time, counted after
   the link is known to work and the body is valid. A wrong link never reaches the sign-in
   server. The count is kept in the API process, so several instances each count their own.
@@ -208,7 +216,7 @@ address stops the start, naming the setting and not its value. Compose passes th
   `invite account created`, `invite account exists`, `invite account failed`,
   `invite account made on open`,
   `invite account request failed` (with the step and status), `invite account check failed`,
-  `invite account role given`, `invite account role skipped`, `invite account role failed`,
+  `invite account may use a code`, `invite account code failed`, `invite account role given`, `invite account role skipped`, `invite account role failed`,
   `invite password set`, `invite joined by code`, `invite joined without its name or pass` and `invite password refused` (with the reason), and for a role given
   later `sign-in code turned on`, `sign-in code request failed` (with the step and status) and
   `sign-in code left to do by hand` (with the state).

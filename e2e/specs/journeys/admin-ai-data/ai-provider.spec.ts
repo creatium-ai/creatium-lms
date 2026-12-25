@@ -83,10 +83,12 @@ test('an IT admin adds AI provider keys and chooses one', async ({
     await expect(main(page).getByText(/^In use/)).toHaveCount(0);
   });
 
-  await test.step('an install without its key says what IT has to set', async () => {
+  await test.step('an install without its key says whom to ask, and names no server setting', async () => {
     await controlAiProviders(request, token, { status: 'no_install_key' });
     await open(page);
-    await expect(main(page).getByText(/set CONNECTOR_SECRETS_KEY/)).toBeVisible();
+    await expect(main(page).getByText(/Whoever runs your server can set that up/)).toBeVisible();
+    await expect(main(page).getByText(/use your own account/)).toBeVisible();
+    await expect(main(page)).not.toContainText(/[A-Z]+_[A-Z]+/);
     await expect(button(page, 'Save')).toHaveCount(0);
     // The OpenAI key saved above can still be taken away.
     await main(page).getByRole('radio', { name: 'OpenAI', exact: true }).click();

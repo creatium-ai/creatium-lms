@@ -130,7 +130,7 @@ export const CANCEL_MESSAGE =
 
 export const resentCopy = (email: string): string => `Invite sent again to ${email}.`;
 export const firstSentCopy = (email: string): string => `Invite sent to ${email}.`;
-export const cancelledCopy = (email: string): string => `Invite for ${email} cancelled.`;
+export const cancelledCopy = (email: string): string => `Invite for ${email} canceled.`;
 export const LINK_TITLE = 'Invite link';
 /** `first`: they held no link before this one, so there is none to say has stopped working. */
 export const linkAbout = (email: string, first: boolean): string =>
@@ -173,7 +173,7 @@ export const SEND_REFUSED: Readonly<Record<InviteReason, string>> = {
 export const INVITE_REFUSED: Readonly<Record<InviteReason, string>> = {
   not_allowed: 'You do not have permission to change this invite.',
   team_gone: NOT_CHANGED,
-  not_invited: 'This person no longer has an invite. They may have signed in, or it was cancelled.',
+  not_invited: 'This person no longer has an invite. They may have signed in, or it was canceled.',
   gone: 'This person is no longer in your organization.',
   no_web_address: NO_WEB_ADDRESS,
   unreachable:
