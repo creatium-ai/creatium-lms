@@ -61,6 +61,10 @@ Linear and GitHub open with the form filled in, so nothing else is needed there.
 **Copy address** and paste it as the return address. GitHub's form is for your own GitHub account:
 install the app in the company's organization afterwards, and transfer it there if it should own it.
 
+When an app is saved, the LMS asks the service whether it knows it. Google, Linear, Notion, GitHub and
+Salesforce say when it does not, and then nothing is saved. Jira, HubSpot and Microsoft do not say, and
+no service tells whether the return address is right. So connect your own account once to check.
+
 Learners see only the connectors that were added there, and the API refuses every other one.
 Removing one, from the menu on its card, disconnects everyone who used it and deletes their tokens
 and what was read, along with the client ID and secret. Adding it again brings none of that back, so

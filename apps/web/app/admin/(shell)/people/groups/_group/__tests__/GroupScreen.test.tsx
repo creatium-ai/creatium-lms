@@ -33,15 +33,16 @@ const TOMAS: MemberRow = {
   sources: ['scim'],
 };
 const NOBODY = { kind: 'missing' } as const;
-const view = (group = {}, members: MemberRow[] = [LENA, TOMAS]): GroupView => ({
+const view = (group = {}, members: MemberRow[] = [LENA, TOMAS], page = {}): GroupView => ({
   kind: 'group',
   group: aGroup(group),
   members: {
     kind: 'rows',
-    state: { q: null, after: null },
+    state: { q: null, after: null, page: null, size: 50 },
     rows: members,
     next: null,
     recovered: false,
+    ...page,
   },
 });
 const screenOf = (props: Partial<GroupScreenProps> = {}) => (
@@ -387,7 +388,7 @@ describe('when there is no group to show', () => {
     cleanup();
     const members = {
       kind: 'problem',
-      state: { q: 'len', after: null },
+      state: { q: 'len', after: null, page: null, size: 50 },
       problem: { kind: 'unavailable', reason: 'network' },
     } as const;
     show({ view: { kind: 'group', group: aGroup(), members } });
@@ -397,6 +398,26 @@ describe('when there is no group to show', () => {
     const search = screen.getByRole('searchbox', { name: 'Search members by name or email' });
     expect((search as HTMLInputElement).value).toBe('len');
     expect(button('Edit group')).toBeTruthy();
+  });
+});
+
+describe('the pages of its people', () => {
+  const pages = () => screen.getByRole('navigation', { name: 'Pages of members' });
+
+  it('say which people these are, of how many, and lead on', async () => {
+    show({ view: view({}, [LENA, TOMAS], { next: 'c2', total: 120 }) });
+    expect(pages().textContent).toContain('of 120');
+    expect(pages().textContent).toContain('Page 1 of 3');
+    await click('Next page');
+    const next = `/admin/people/groups/${GROUP_ID}?after=c2&page=2`;
+    expect(router.push).toHaveBeenCalledWith(next, { scroll: false });
+  });
+
+  it('work when the people were not counted', async () => {
+    show({ view: view({}, [LENA, TOMAS], { next: 'c2' }) });
+    expect(pages().textContent).toMatch(/Showing 1\u20132(?! of)/);
+    await click('Next page');
+    expect(router.push).toHaveBeenCalled();
   });
 });
 

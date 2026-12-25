@@ -5,14 +5,15 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ListSearch } from '../../../../_list/ListSearch';
 import { useListNavigation, type Navigate } from '../../../../_list/navigation';
+import { withSearch, type NumberedSearch } from '../../../../_list/numbered-search';
+import { NumberedPager } from '../../../../_list/NumberedPager';
 import { usePaging } from '../../../../_list/paging';
 import { ProblemCard } from '../../../../_list/ProblemCard';
-import { SearchPager } from '../../../../_list/SearchPager';
-import { searchable, type SearchState } from '../../../../_list/search-state';
+import { searchable } from '../../../../_list/search-state';
 import * as L from '../../../../_list/styles';
 import { Card, VisuallyHidden } from '../../../../_ui/parts';
 import { memberCount, removeText } from '../_copy/groups';
-import { groupHref, membersHref, membersTrail } from '../_list/list-state';
+import { membersHref, membersTrail } from '../_list/list-state';
 import { SmallSearch } from '../_list/styles';
 import { ChangeMessage } from './ChangeMessage';
 import type { MemberRow, MembersView } from './load';
@@ -53,7 +54,7 @@ function RemoveDialog({ removal, busy, canAddBack }: RemoveDialogProps): JSX.Ele
 
 interface MemberSearchProps {
   query: string | null;
-  change: Navigate<SearchState>;
+  change: Navigate<NumberedSearch>;
 }
 
 function MemberSearch({ query, change }: MemberSearchProps): JSX.Element {
@@ -61,7 +62,7 @@ function MemberSearch({ query, change }: MemberSearchProps): JSX.Element {
     <SmallSearch role="search" aria-label="Members">
       <ListSearch
         query={query}
-        onQuery={(q) => change((asked) => ({ ...asked, q, after: null }), 'replace')}
+        onQuery={(q) => change((asked) => withSearch(asked, q), 'replace')}
         label="Search members by name or email"
         placeholder="Search members"
         maxLength={GROUP_LIMITS.search}
@@ -81,7 +82,11 @@ function Shown({ group, view, ...rest }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
-        <ProblemCard problem={view.problem} rows="members" clearHref={groupHref(group.id)} />
+        <ProblemCard
+          problem={view.problem}
+          rows="members"
+          clearHref={membersHref(group.id, withSearch(view.state, null))}
+        />
       </div>
     );
   }
@@ -102,7 +107,7 @@ export function MembersList(props: MembersListProps): JSX.Element {
   const { group, view, abilities, changes, refusedSearch } = props;
   const { state } = view;
   const listed = view.kind === 'rows' ? view : null;
-  const hrefOf = (asked: SearchState): string => membersHref(group.id, asked);
+  const hrefOf = (asked: NumberedSearch): string => membersHref(group.id, asked);
   const { pending, go } = useListNavigation(state, hrefOf);
   const paging = usePaging(view, go, pending);
   const removal = useRemoveMember({ group, changes, list: paging.results, shown: view });
@@ -115,11 +120,12 @@ export function MembersList(props: MembersListProps): JSX.Element {
         <Shown {...{ group, view, abilities }} busy={pending} onRemove={removal.ask} />
       </L.Results>
       {listed?.rows.length ? (
-        <SearchPager
+        <NumberedPager
           label="Pages of members"
           countText={`${memberCount(listed.rows.length)} on this page`}
           trail={membersTrail(group.id)}
-          {...{ state, hrefOf, next: listed.next, pending, paging }}
+          rows={listed.rows.length}
+          {...{ state, hrefOf, next: listed.next, total: listed.total, pending, paging }}
         />
       ) : null}
       <VisuallyHidden role="status">

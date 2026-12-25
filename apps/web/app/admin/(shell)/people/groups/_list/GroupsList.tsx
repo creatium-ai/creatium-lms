@@ -5,14 +5,16 @@ import { EmptyState, Notice, SearchIcon, UsersIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { ListSearch } from '../../../../_list/ListSearch';
 import { useListNavigation, type Navigate } from '../../../../_list/navigation';
+import { withSearch, type NumberedSearch } from '../../../../_list/numbered-search';
+import { NumberedPager } from '../../../../_list/NumberedPager';
+import { firstPage } from '../../../../_list/page-numbers';
 import { useCleanAddress, usePaging } from '../../../../_list/paging';
 import { ProblemCard } from '../../../../_list/ProblemCard';
-import { SearchPager } from '../../../../_list/SearchPager';
-import { searchable, type SearchState } from '../../../../_list/search-state';
+import { searchable } from '../../../../_list/search-state';
 import * as S from '../../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
 import { GroupResults } from './GroupResults';
-import { GROUPS_PATH, GROUPS_TRAIL, groupsHref } from './list-state';
+import { GROUPS_TRAIL, groupsHref } from './list-state';
 import type { GroupsView } from './load';
 import { SmallSearch } from './styles';
 
@@ -29,16 +31,14 @@ const DELETED = 'The group was deleted. Its people were not.';
 
 const groupsText = (count: number): string => (count === 1 ? '1 group' : `${count} groups`);
 
-function Empty({ state }: { state: SearchState }): JSX.Element {
+function Empty({ state }: { state: NumberedSearch }): JSX.Element {
   if (state.after !== null) {
     return (
       <EmptyState
         icon={<UsersIcon />}
         title="No more groups"
         body="This page is past the end of the list."
-        action={
-          <ActionLink href={groupsHref({ ...state, after: null })}>Go to the first page</ActionLink>
-        }
+        action={<ActionLink href={groupsHref(firstPage(state))}>Go to the first page</ActionLink>}
       />
     );
   }
@@ -48,7 +48,7 @@ function Empty({ state }: { state: SearchState }): JSX.Element {
         icon={<SearchIcon />}
         title="No groups match that search"
         body={`Nothing was found for \u201c${state.q}\u201d. Try a different name.`}
-        action={<ActionLink href={GROUPS_PATH}>Clear search</ActionLink>}
+        action={<ActionLink href={groupsHref(withSearch(state, null))}>Clear search</ActionLink>}
       />
     );
   }
@@ -80,12 +80,12 @@ function AddressNotice({ view, refusedSearch, deleted }: GroupsListProps) {
   );
 }
 
-function GroupSearch({ state, go }: { state: SearchState; go: Navigate<SearchState> }) {
+function GroupSearch({ state, go }: { state: NumberedSearch; go: Navigate<NumberedSearch> }) {
   return (
     <SmallSearch role="search" aria-label="Groups">
       <ListSearch
         query={state.q}
-        onQuery={(q) => go((asked) => ({ ...asked, q, after: null }), 'replace')}
+        onQuery={(q) => go((asked) => withSearch(asked, q), 'replace')}
         label="Search groups by name"
         placeholder="Search groups"
         maxLength={GROUP_LIMITS.search}
@@ -100,7 +100,11 @@ function Shown({ view, busy }: { view: GroupsView; busy: boolean }): JSX.Element
   if (view.kind === 'problem') {
     return (
       <div role="alert">
-        <ProblemCard problem={view.problem} rows="groups" clearHref={GROUPS_PATH} />
+        <ProblemCard
+          problem={view.problem}
+          rows="groups"
+          clearHref={groupsHref(withSearch(view.state, null))}
+        />
       </div>
     );
   }
@@ -135,12 +139,13 @@ export function GroupsList(props: GroupsListProps): JSX.Element {
         <Shown view={view} busy={pending} />
       </S.Results>
       {listed?.rows.length ? (
-        <SearchPager
+        <NumberedPager
           label="Pages of groups"
           countText={`${groupsText(listed.rows.length)} on this page`}
           trail={GROUPS_TRAIL}
           hrefOf={groupsHref}
-          {...{ state, next: listed.next, pending, paging }}
+          rows={listed.rows.length}
+          {...{ state, next: listed.next, total: listed.total, pending, paging }}
         />
       ) : null}
       <VisuallyHidden role="status">
