@@ -38,6 +38,8 @@ assigning (`enrolments.manage`), and the audit log keeps each change.
 `due` is `{ "kind": "none" }`, `{ "kind": "fixed", "at": "2027-01-12T23:59:59Z" }` or, for a rule,
 `{ "kind": "relative", "days": 14 }`.
 
+`GET /me/courses` lists the late courses first, then the others, each part newest first.
+
 Due dates of learning paths are separate: `dueAt` never holds one. `pathDueAt` is the soonest day a
 learning path of the person asks for the course. It is left out when there is none, once the course
 is completed, and in the list of courses. A course's own page shows the sooner of the two.
