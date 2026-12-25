@@ -63,19 +63,30 @@ export function showsMyLms(principal: Principal, making: Making | undefined): bo
   return mayMake && provenBy(principal, making) !== undefined;
 }
 
-async function mayMake(
+/** `not_offered` is every reason that is not about the person: they are not told which. */
+type WhyNot = NonNullable<MyLmsList['whyNot']> | 'not_offered';
+
+async function whyNotMake(
   db: Database,
   making: Making | undefined,
   principal: Principal,
-  mine: readonly AccountLms[],
-): Promise<boolean> {
+  mine: () => Promise<readonly AccountLms[]>,
+): Promise<WhyNot | undefined> {
   const proven = provenBy(principal, making);
   if (!making || !proven) {
-    return false;
+    return 'not_offered';
   }
   const { who, maxPerAccount } = making.more;
-  const admin = adminCounts(proven) && mine.some(({ roles }) => isAdmin(roles));
-  return (who === 'anyone' || admin) && (await lmsMadeBy(db, proven.subject)) < maxPerAccount;
+  if ((await lmsMadeBy(db, proven.subject)) >= maxPerAccount) {
+    return 'limit';
+  }
+  if (who === 'anyone') {
+    return undefined;
+  }
+  if (!(await mine()).some(({ roles }) => isAdmin(roles))) {
+    return 'not_admin';
+  }
+  return adminCounts(proven) ? undefined : 'not_offered';
 }
 
 /** The caller's own LMSs, by their sign-in account. The one they are in is always there. */
@@ -89,9 +100,11 @@ export async function listMyLms(
   const mine = moment === undefined ? [] : await lmsOfAccount(db, moment.subject);
   // One company's own sign-in service opens that company only, so the others are not named.
   const shown = moment?.every ? mine : mine.filter(({ id }) => id === organisationId);
+  const whyNot = await whyNotMake(db, making, principal, () => Promise.resolve(mine));
   return {
     items: shown.map((lms) => ({ ...lms, open: lms.id === organisationId })),
-    canCreate: await mayMake(db, making, principal, mine),
+    canCreate: whyNot === undefined,
+    ...(whyNot === undefined || whyNot === 'not_offered' ? {} : { whyNot }),
     ...(accountsShareLms(process.env) ? {} : { oneEach: true as const }),
   };
 }
@@ -116,15 +129,14 @@ async function checkMayMake(
   making: Making | undefined,
   principal: Principal,
 ): Promise<Making> {
-  const proven = provenBy(principal, making);
-  if (!making || !proven) {
-    throw notAllowed();
+  const subject = provenBy(principal, making)?.subject;
+  const whyNot = await whyNotMake(db, making, principal, async () =>
+    subject === undefined ? [] : lmsOfAccount(db, subject),
+  );
+  if (making && whyNot === 'limit') {
+    throw tooManyMade(making.more.maxPerAccount);
   }
-  const { maxPerAccount } = making.more;
-  if ((await lmsMadeBy(db, proven.subject)) >= maxPerAccount) {
-    throw tooManyMade(maxPerAccount);
-  }
-  if (!(await mayMake(db, making, principal, await lmsOfAccount(db, proven.subject)))) {
+  if (!making || whyNot !== undefined) {
     throw notAllowed();
   }
   return making;

@@ -36,6 +36,8 @@ export const MyLmsList = z.object({
   items: z.array(MyLms),
   /** Whether this account may make another one here. */
   canCreate: z.boolean(),
+  /** Why not, where the person can be told: only admins may, or they made as many as they can. */
+  whyNot: z.enum(['not_admin', 'limit']).optional(),
   /** Set when every account here has one LMS only, so there is never another to make or open. */
   oneEach: z.literal(true).optional(),
 });

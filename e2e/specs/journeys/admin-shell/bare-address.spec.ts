@@ -4,9 +4,9 @@ import { ADMIN_SIGN_IN, HOME_HEADING } from '../../../pages/admin-shell-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
-test('the bare address opens the admin sign-in for someone signed out', async ({ page }) => {
+test('the bare address opens the sign-in for someone signed out', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole('heading', { name: ADMIN_SIGN_IN })).toBeVisible();
 });
 

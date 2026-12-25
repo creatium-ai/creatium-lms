@@ -22,7 +22,6 @@ beforeEach(() => resetNavigation('/'));
 afterEach(() => vi.unstubAllEnvs());
 
 it.each<[string, MeResult]>([
-  ['nobody signed in', { kind: 'signed_out' }],
   ['an admin', signedInAs('admin')],
   ['a manager', signedInAs('manager')],
   [
@@ -32,6 +31,10 @@ it.each<[string, MeResult]>([
   ['an API that does not answer', { kind: 'unavailable', reason: 'network' }],
 ])('opens the admin area for %s', async (_who, me) => {
   expect(await sentTo(me)).toBe('/admin');
+});
+
+it('opens the sign-in of the whole site for a visitor, which leads each to their own home', async () => {
+  expect(await sentTo({ kind: 'signed_out' })).toBe('/sign-in');
 });
 
 it("opens the learner's home for someone with no admin access", async () => {
@@ -62,6 +65,6 @@ it.each([undefined, '', 'false', '1'])(
   'keeps the front page off for the setting %s',
   async (on) => {
     vi.stubEnv('LMS_FRONT_PAGE', on);
-    expect(await sentTo({ kind: 'signed_out' })).toBe('/admin');
+    expect(await sentTo({ kind: 'signed_out' })).toBe('/sign-in');
   },
 );

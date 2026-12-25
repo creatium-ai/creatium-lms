@@ -17,4 +17,14 @@ export function runsText(items: readonly LmsRow[]): string | null {
   return count === 0 ? null : `Admin of ${count}`;
 }
 
+const plain = (name: string): string => name.trim().toLowerCase();
+
+/** Two LMSs can have the same name. Then only the address tells them apart. */
+export const sharesName = ({ id, name }: LmsRow, items: readonly LmsRow[]): boolean =>
+  items.some((other) => other.id !== id && plain(other.name) === plain(name));
+
+/** For a short list: the address only where the name does not say which LMS it is. */
+export const addressIfNeeded = (lms: LmsRow, items: readonly LmsRow[]): string | null =>
+  sharesName(lms, items) ? lms.address : null;
+
 export const initialOf = (name: string): string => name.trim().charAt(0).toUpperCase();

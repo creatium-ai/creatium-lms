@@ -2,7 +2,7 @@ import 'server-only';
 import { COMPANY_HEADERS } from '@open-lms/contracts';
 import { cookies, headers } from 'next/headers';
 import { cookieOptions, type CookieWriter } from '../_auth/token-cookies';
-import { LMS_ID, OPEN_LMS_COOKIE } from './open-cookie';
+import { LMS_ID, OPEN_LMS_COOKIE, openLmsIn } from './open-cookie';
 
 const YEAR_SECONDS = 31_536_000;
 
@@ -12,6 +12,15 @@ export function rememberLms(jar: CookieWriter, id: string): void {
 
 export function forgetLms(jar: CookieWriter): void {
   jar.set(OPEN_LMS_COOKIE, '', cookieOptions('/', 0));
+}
+
+/**
+ * Whether this browser had another LMS open than the one the API answers for. That one was left,
+ * closed or is out of reach, and the person must be told before they see this one.
+ */
+export async function lostOpenLms(answered: string): Promise<boolean> {
+  const last = openLmsIn(await cookies());
+  return last !== undefined && last.toLowerCase() !== answered.toLowerCase();
 }
 
 /** A page that names no real LMS is still a page that named one: refused, not ignored. */

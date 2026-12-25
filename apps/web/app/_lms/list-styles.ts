@@ -47,9 +47,10 @@ export const Words = styled('span')(({ theme }) => ({
   display: 'grid',
   gap: 2,
   minWidth: 0,
+  overflowWrap: 'anywhere',
   '& > strong': { ...theme.typography.cardTitle, color: theme.maker.scale.teal['700'] },
   '& > span': { ...theme.typography.bodySm, color: theme.maker.text.secondary },
-  [theme.breakpoints.down('sm')]: { '& > [data-address]': { display: 'none' } },
+  [theme.breakpoints.down('sm')]: { '& > [data-address="wide"]': { display: 'none' } },
 }));
 
 export const Head = styled('div')(({ theme }) => ({

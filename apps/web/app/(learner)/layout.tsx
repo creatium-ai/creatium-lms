@@ -4,7 +4,9 @@ import { loadBrand } from '../_api/brand';
 import type { Me } from '../_api/me';
 import { OrganizationIcon } from '../_brand/TabIcon';
 import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../_auth/session';
+import { LmsGone } from '../_lms/LmsGone';
 import { LmsTab } from '../_lms/LmsTab';
+import { lostOpenLms } from '../_lms/open-lms';
 import { signInPage } from '../admin/_entry/state-screen';
 import { StateScreen } from '../admin/_ui/StateCard';
 import { nameOf } from '../admin/_guard/shell-data';
@@ -73,10 +75,12 @@ export default async function LearnerLayout({ children }: { children: ReactNode 
   }
   const { me } = decision;
   const brand = brandOf(ground, name);
+  const lost = await lostOpenLms(me.organisationId);
   // Before the frame, so that it is there before anything in the page asks the server.
   return (
     <>
       <LmsTab id={me.organisationId} />
+      {lost ? <LmsGone name={name} /> : null}
       <Shell
         {...frame}
         person={personOf(me)}
