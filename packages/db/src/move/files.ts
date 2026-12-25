@@ -88,6 +88,23 @@ export async function findMovedFile(
   return found && fileOf(found);
 }
 
+/** What a person calls a file: the name of the video they uploaded, or the package it is in. */
+export async function titleOfMovedFile(
+  db: Database,
+  organisationId: string,
+  { of, id, path }: MovedFileName,
+): Promise<string> {
+  const source =
+    of === 'video'
+      ? sql`select file_name as title from videos`
+      : sql`select title from ${sql.identifier(`${of}_packages`)}`;
+  const [found] = await rowsOf<{ title: string }>(
+    db,
+    sql`${source} where organisation_id = ${organisationId} and id = ${id}::uuid`,
+  );
+  return [found?.title ?? id, path].filter((part) => part).join(': ');
+}
+
 /** What there is to copy: the new LMS checks that it has the room before anything is paused. */
 export async function sizeOfMovedFiles(
   db: Database,
