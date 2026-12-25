@@ -1,4 +1,5 @@
 import {
+  ActiveCourse,
   AttemptProgress,
   ConnectorSignIn,
   ContextLaunchResponse,
@@ -212,6 +213,16 @@ export const letCoachesUse = (provider: string, allowed: boolean): Promise<Clien
     path: `/me/connectors/${encodeURIComponent(provider)}/coaches`,
     body: { allowed },
     shape: z.null(),
+  });
+
+/** The course the person made the active one. It still arrives when the page is being left. */
+export const saveActiveCourse = (courseId: string): Promise<ClientResult<ActiveCourse>> =>
+  callLearnerApi({
+    method: 'POST',
+    path: '/me/active-course',
+    body: { courseId },
+    shape: ActiveCourse,
+    keepalive: true,
   });
 
 export const saveMyName = (displayName: string): Promise<ClientResult<MyName>> =>

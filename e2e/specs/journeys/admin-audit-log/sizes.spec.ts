@@ -68,12 +68,9 @@ test.describe('the audit log at every size', () => {
     test.slow();
     await signInAs('it-admin');
     await open(page);
-    const removed = page
-      .getByRole('main')
-      .getByText('removed by directory')
-      .filter({ visible: true });
+    const stands = page.getByRole('main').getByText('deactivated').filter({ visible: true });
     await atEverySize(page, async () => {
-      await expect(removed).toHaveCount(1);
+      await expect(stands).toHaveCount(1);
     });
   });
 

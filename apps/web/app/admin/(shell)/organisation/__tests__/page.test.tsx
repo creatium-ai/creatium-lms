@@ -133,7 +133,7 @@ describe('the way from a unit to changing who manages it', () => {
     async (viewer) => {
       await open(viewer);
       expect(toRoles()?.getAttribute('href')).toBe(
-        `/admin/roles?unit=${TEAM.id}#managers-over-a-unit`,
+        `/admin/roles?role=manager&unit=${TEAM.id}#managers-over-a-unit`,
       );
     },
   );

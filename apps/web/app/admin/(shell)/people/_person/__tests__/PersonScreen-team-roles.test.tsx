@@ -58,7 +58,7 @@ describe('a person\u2019s page, for the roles they hold over teams', () => {
     expect(screen.queryByRole('link', { name: /Roles/ })).toBeNull();
     fireEvent.click(roles().getByRole('button', { name: 'Change roles' }));
     const link = screen.getByRole('link', { name: 'Change roles over teams' });
-    expect(link.getAttribute('href')).toBe('/admin/roles');
+    expect(link.getAttribute('href')).toBe('/admin/roles?role=manager#managers-over-a-unit');
   });
 
   it('shows nothing of them to a viewer the page was given none for', () => {

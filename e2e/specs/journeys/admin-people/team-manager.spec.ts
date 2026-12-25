@@ -127,7 +127,7 @@ test('an admin reads the teams a person manages, and where to change them', asyn
   await people.openRoles();
   await expect(
     people.rolesDialog.getByRole('link', { name: 'Change roles over teams' }),
-  ).toHaveAttribute('href', '/admin/roles');
+  ).toHaveAttribute('href', '/admin/roles?role=manager#managers-over-a-unit');
   await expectNoA11yViolations(page);
 
   await people.openPerson(FIXTURES.invited);
