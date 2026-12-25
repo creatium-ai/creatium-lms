@@ -10,16 +10,20 @@ import { targetOf } from './model';
 
 const UNREACHABLE = { kind: 'unreachable' } as const;
 
+/** One course for one group or team. One side is where the dialog was opened, one is chosen. */
 export interface Choice {
+  courseId: string;
   audience: Audience;
   includeBelow: boolean;
+  /** The name of the side that was chosen, for the dialog and the message. */
+  picked: string;
 }
 
 /** `count` is null while people are being counted. Only the answer for the latest choice is kept. */
-function useCount(courseId: string) {
+function useCount() {
   const [count, setCount] = useState<CountResult | null>(null);
   const turn = useRef(0);
-  const ask = async ({ audience, includeBelow }: Choice): Promise<void> => {
+  const ask = async ({ courseId, audience, includeBelow }: Choice): Promise<void> => {
     turn.current += 1;
     const mine = turn.current;
     setCount(null);
@@ -36,13 +40,13 @@ type Refused = Exclude<AssignResult, { kind: 'assigned' }>;
 
 export type OnAssigned = (name: string, created: boolean) => void;
 
-const send = (courseId: string, { audience, includeBelow }: Choice, due: DueDate) =>
+const send = ({ courseId, audience, includeBelow }: Choice, due: DueDate) =>
   assignCourseAction(courseId, targetOf(audience, includeBelow), due).catch(() => UNREACHABLE);
 
-/** Choosing who gets the course: every choice is counted first, and can be saved only then. */
-export function useAssign(courseId: string, onAssigned: OnAssigned) {
+/** Choosing who gets which course: every choice is counted first, and can be saved only then. */
+export function useAssign(onAssigned: OnAssigned) {
   const router = useRouter();
-  const { count, ask } = useCount(courseId);
+  const { count, ask } = useCount();
   const [choice, setChoice] = useState<Choice | null>(null);
   const due = useDue();
   const [failure, setFailure] = useState<Refused | null>(null);
@@ -64,12 +68,12 @@ export function useAssign(courseId: string, onAssigned: OnAssigned) {
     sending.current = true;
     setSaving(true);
     setFailure(null);
-    const result = await send(courseId, choice, by);
+    const result = await send(choice, by);
     sending.current = false;
     setSaving(false);
     if (result.kind === 'assigned') {
       router.refresh();
-      onAssigned(choice.audience.name, result.created);
+      onAssigned(choice.picked, result.created);
     } else {
       unsure.current ||= result.kind === 'unreachable';
       setFailure(result);

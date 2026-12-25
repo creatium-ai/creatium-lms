@@ -2,6 +2,7 @@
 
 import { Lozenge, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX, Ref } from 'react';
+import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { ShellLink } from '../../../_ui/parts';
 import type { CourseCard } from '../_course/model';
 import { LIST_COPY, metaText, STATE_COPY, typeLabel } from '../_copy/courses';
@@ -44,7 +45,11 @@ const columnsFor = (hrefOf: CourseTableProps['hrefOf']): TableColumn<CourseCard>
 
 const LIBRARY_COLUMNS: readonly TableColumn<CourseCard>[] = [
   { key: 'type', header: 'Type', cell: typeLabel },
-  { key: 'changed', header: 'Changed', cell: (course) => course.changed },
+  {
+    key: 'changed',
+    header: 'Changed',
+    cell: ({ changed }) => (changed === null ? null : <LocalDate iso={changed} />),
+  },
 ];
 
 /** The same courses as rows: a table where there is room, a list on a phone. */

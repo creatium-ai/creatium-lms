@@ -1,6 +1,7 @@
 import {
   ADMIN_ROLES,
   ANY_ADMIN,
+  ANY_MANAGER,
   NewPersonBody,
   NO_ROLE,
   PeoplePage,
@@ -28,13 +29,19 @@ const MANAGE_PEOPLE = 'people.manage';
 // Someone who holds it over a unit reads the people in it and below it, and nobody else.
 const READ_PEOPLE = overUnits('people.read');
 
-// Two values of the filter are not a role anyone holds: no role at all, and any of the admin roles.
-function roleFilter(role: PeopleQuery['role']): {
+interface RoleFilter {
   role?: Role | readonly Role[];
+  overUnits?: boolean;
   noRole?: boolean;
-} {
+}
+
+// Three values of the filter are not a role anyone holds.
+function roleFilter(role: PeopleQuery['role']): RoleFilter {
   if (role === NO_ROLE) {
     return { noRole: true };
+  }
+  if (role === ANY_MANAGER) {
+    return { role: 'manager', overUnits: true };
   }
   return { role: role === ANY_ADMIN ? ADMIN_ROLES : role };
 }

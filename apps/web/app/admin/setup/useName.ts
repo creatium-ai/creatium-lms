@@ -1,7 +1,9 @@
 import { CompleteSetup, UNNAMED_ORGANISATION, type Setup } from '@open-lms/contracts';
-import { useRef, useState, type RefObject } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
+import { z } from 'zod';
 import { saveSetup, type SaveProblem } from './actions';
 import { BRAND, COPY } from './copy';
+import { useKeptDraft } from './useKeptDraft';
 
 export interface NameDraft {
   field: RefObject<HTMLInputElement | null>;
@@ -30,10 +32,29 @@ const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? 
 const rename = (company: string, { version }: Setup, name: string) =>
   saveSetup(company, { name, version, finish: false }).catch(() => FAILED);
 
+const Kept = z.object({ owner: z.string(), typed: z.string() });
+
+/** What is typed and not saved yet also stays through a reload. */
+function useKeptName(owner: string, saved: string) {
+  const [typed, setTyped] = useState(saved);
+  const drafts = useMemo(() => (typed.trim() === saved ? [] : [{ typed }]), [typed, saved]);
+  const putBack = (kept: z.infer<typeof Kept>) => setTyped(kept.typed);
+  useKeptDraft({ key: 'open-lms.setup-name.v1', shape: Kept, owner, drafts, putBack });
+  return [typed, setTyped] as const;
+}
+
+interface Named {
+  company: string;
+  /** This person in this company. */
+  owner: string;
+  setup: Setup;
+  onSaved: (setup: Setup) => void;
+}
+
 /** The company's name on an install of its own. Saving it leaves setup open. */
-export function useName(company: string, setup: Setup, onSaved: (setup: Setup) => void): NameDraft {
+export function useName({ company, owner, setup, onSaved }: Named): NameDraft {
   const field = useRef<HTMLInputElement>(null);
-  const [typed, setTyped] = useState(typedFrom(setup));
+  const [typed, setTyped] = useKeptName(owner, typedFrom(setup));
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
