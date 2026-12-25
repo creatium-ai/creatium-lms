@@ -27,6 +27,8 @@ export const MODULE_COURSES = {
   linked: course('6'),
   /** A page, then two lessons of one outside tool. */
   withTool: course('7'),
+  /** Not of modules: the whole course is the tool. */
+  wholeTool: course('8'),
 } as const;
 
 const NUMBER = {
@@ -37,6 +39,7 @@ const NUMBER = {
   onSite: 5,
   linked: 6,
   withTool: 7,
+  wholeTool: 8,
 } as const;
 /** The id of an item by its place in the course, counted from 1 over all modules. */
 export const itemId = (key: keyof typeof NUMBER, place: number): string =>
@@ -266,7 +269,12 @@ const withTool = (): MockEnrolment =>
     },
   ]);
 
-export const linkedCourses = (): MockEnrolment[] => [linked(), withTool()];
+const wholeTool = (): MockEnrolment => {
+  const about = { title: 'Hard conversations', description: null, content: call('whole') };
+  return enrolled({ id: MODULE_COURSES.wholeTool, published: true, ...about }, null);
+};
+
+export const linkedCourses = (): MockEnrolment[] => [linked(), withTool(), wholeTool()];
 
 export const pathModuleCourses = (): MockEnrolment[] => [single(), onSite()];
 

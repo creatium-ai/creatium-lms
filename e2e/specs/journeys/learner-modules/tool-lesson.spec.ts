@@ -56,6 +56,23 @@ test.describe('a lesson in an outside tool', () => {
     await expect(learner.inOutline(SECOND)).not.toContainText('Done');
   });
 
+  test('says the same of a course that is a tool as a whole', async ({
+    page,
+    context,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await signInAs('linked-learner');
+    await learner.open(`/courses/${MODULE_COURSES.wholeTool}`);
+    await expect(
+      learner.main.getByText('This course is done when the tool sends your result.'),
+    ).toBeVisible();
+    await learner.button('Start the course').click();
+    await sendResult(learner, context, 'Finish the call');
+    await expect(learner.main.getByText('Course completed')).toBeVisible();
+    await expect(learner.main.getByText(WAITS)).toHaveCount(0);
+  });
+
   test('fits every screen', async ({ page, signInAs }) => {
     const learner = new LearnerModulesPage(page);
     await signInAs('linked-learner');
