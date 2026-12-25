@@ -14,6 +14,7 @@ import {
 import { createPerson, findPerson, listPeople, updatePerson, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { overUnits, type Api } from '../http/route.js';
+import { learningFor } from '../people/learning.js';
 import { listedPeople } from '../people/listed.js';
 import { inviteSetup } from '../invites/setup.js';
 import { shownPeople, shownPerson } from '../invites/shown.js';
@@ -83,7 +84,8 @@ function registerReading(api: Api, db: () => Database): void {
         throw new ApiError('not_found', NO_SUCH_PERSON);
       }
       const [shown] = await shownPeople(db(), principal.organisationId, [person]);
-      return shown;
+      const learningBy = await learningFor(db(), principal, [person.id]);
+      return { ...shown, learning: learningBy(person.id) };
     },
   });
 }

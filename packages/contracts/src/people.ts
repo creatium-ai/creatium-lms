@@ -95,6 +95,21 @@ export type PeopleQuery = z.infer<typeof PeopleQuery>;
 export const PersonRole = z.object({ role: z.string(), sources: z.array(z.string()) });
 export type PersonRole = z.infer<typeof PersonRole>;
 
+export const PersonLearning = z.object({
+  /** Published courses the person is enrolled in now. */
+  given: z.number().int().min(0),
+  /** How many of those they completed. */
+  done: z.number().int().min(0),
+  /** How many of them they opened and have not completed. An older API leaves it out. */
+  inProgress: z.number().int().min(0).optional(),
+  /**
+   * When they last opened a course, made progress or confirmed they were done; up to an hour
+   * behind. Null when they never have. Signing in does not count.
+   */
+  lastActiveAt: z.iso.datetime().nullable(),
+});
+export type PersonLearning = z.infer<typeof PersonLearning>;
+
 export const Person = z.object({
   id: z.guid(),
   email: z.string(),
@@ -108,6 +123,11 @@ export const Person = z.object({
   deactivatedAt: z.iso.datetime().nullable(),
   /** Null for everyone who is not waiting on an invite link. */
   invite: PersonInvite.nullable(),
+  /**
+   * How this person is doing, where one person is read. Null when the caller may not see it; left
+   * out of the answer to a change, and by an older API.
+   */
+  learning: PersonLearning.nullable().optional(),
 });
 export type Person = z.infer<typeof Person>;
 
@@ -158,19 +178,6 @@ export type PersonTeams = z.infer<typeof PersonTeams>;
 /** A role a person holds over units, with those units as `PersonTeams` gives them. */
 export const RoleOverTeams = PersonTeams.extend({ role: z.string() });
 export type RoleOverTeams = z.infer<typeof RoleOverTeams>;
-
-export const PersonLearning = z.object({
-  /** Published courses the person is enrolled in now. */
-  given: z.number().int().min(0),
-  /** How many of those they completed. */
-  done: z.number().int().min(0),
-  /**
-   * When they last opened a course, made progress or confirmed they were done; up to an hour
-   * behind. Null when they never have. Signing in does not count.
-   */
-  lastActiveAt: z.iso.datetime().nullable(),
-});
-export type PersonLearning = z.infer<typeof PersonLearning>;
 
 /** A person as the list shows them. */
 export const ListedPerson = Person.extend({

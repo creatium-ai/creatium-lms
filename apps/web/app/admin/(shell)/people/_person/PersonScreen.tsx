@@ -18,6 +18,7 @@ import type { PersonView } from './load';
 import type { PersonCoursesView } from './person-courses';
 import type { PersonGroupsView } from './person-groups';
 import { abilitiesFor, canChangeInvite, isWaiting, type Abilities, type Viewer } from './rules';
+import { PersonNumbers } from './PersonNumbers';
 import { SideCard } from './SideCard';
 import type { TeamRolesView } from './team-roles';
 import { useAddedMark } from './useAddedMark';
@@ -103,6 +104,7 @@ function OnePerson(props: OnePersonProps): JSX.Element {
         back={BACK}
         notes={<Notes added={added} stale={changes.stale} note={note} />}
       />
+      {person.learning ? <PersonNumbers learning={person.learning} /> : null}
       <L.Columns data-single={(!courses && !waiting) || undefined}>
         <L.Main>
           {courses ? <CoursesSection view={courses} /> : null}

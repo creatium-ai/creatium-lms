@@ -126,6 +126,13 @@ test.describe('one person', () => {
     await signInAs('it-admin');
     await people.openPerson(FIXTURES.plain);
 
+    await test.step('turning the account off has a box that says what it does', async () => {
+      const box = people.section('Turn off this account');
+      await expect(box.getByText('Their progress is kept.', { exact: false })).toBeVisible();
+      await expect(box.getByRole('button', { name: 'Deactivate' })).toBeVisible();
+      await expect(people.section('Status').getByRole('button')).toHaveCount(0);
+    });
+
     await test.step('the question says what deactivating means', async () => {
       await people.button('Deactivate').click();
       await expect(people.dialog.getByText('Deactivate Grace Mbeki?')).toBeVisible();
@@ -151,7 +158,9 @@ test.describe('one person', () => {
         people.main.getByText('Grace Mbeki is deactivated and cannot sign in.'),
       ).toBeVisible();
       await expect(people.section('Status').getByText(/Cannot sign in/)).toBeVisible();
-      await expect(people.button('Reactivate')).toBeVisible();
+      await expect(
+        people.section('Turn this account on again').getByRole('button', { name: 'Reactivate' }),
+      ).toBeVisible();
       await expectSound(people, page);
     });
 
@@ -259,7 +268,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await people.openPerson(PEOPLE['it-admin'].id);
     await expect(people.button('Deactivate')).toBeDisabled();
     await expect(
-      people.section('Status').getByText('You cannot deactivate your own account.'),
+      people.section('Turn off this account').getByText('You cannot deactivate your own account.'),
     ).toBeVisible();
     await expectSound(people, page);
   });

@@ -1,5 +1,5 @@
 {
-  "id": "cbde92bf-8226-4b17-8d36-40e466e78d92",
+  "id": "2f635805-1b7a-4ab5-9dbd-be415de50d5c",
   "prevId": "19c626c9-1ca1-4e23-8a9b-401c6def411e",
   "version": "7",
   "dialect": "postgresql",
@@ -206,13 +206,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "groups_off": {
-          "name": "groups_off",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"people\",\"progress\"}'"
         },
         "version": {
           "name": "version",
@@ -1594,6 +1587,52 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.google_accounts": {
+      "name": "google_accounts",
+      "schema": "",
+      "columns": {
+        "google_id": {
+          "name": "google_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_hash": {
+          "name": "email_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "google_accounts_subject_unique": {
+          "name": "google_accounts_subject_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "subject"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

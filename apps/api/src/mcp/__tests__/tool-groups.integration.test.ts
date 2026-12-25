@@ -57,14 +57,17 @@ async function company() {
   const author = await w.actor(['author'], id);
   const learner = await w.actor([], id);
   const settings = async () => McpSettings.parse((await admin.call('get', SETTINGS)).body);
-  const turnOff = async (...groupsOff: McpToolGroup[]) => {
-    const { enabled, claude, chatgpt, version } = await settings();
-    const body = { enabled, claude, chatgpt, version, groupsOff };
-    const answer = await admin.call('patch', SETTINGS, body);
-    expect(answer.status).toBe(200);
-    return McpSettings.parse(answer.body);
-  };
-  return { id, admin, author, learner, settings, turnOff };
+  const turn =
+    (on: boolean) =>
+    async (...ids: McpToolGroup[]) => {
+      const { enabled, claude, chatgpt, version } = await settings();
+      const groups = ids.map((group) => ({ id: group, on }));
+      const body = { enabled, claude, chatgpt, version, groups };
+      const answer = await admin.call('patch', SETTINGS, body);
+      expect(answer.status).toBe(200);
+      return McpSettings.parse(answer.body);
+    };
+  return { id, admin, author, learner, settings, turnOff: turn(false), turnOn: turn(true) };
 }
 
 const connection = async (person: Actor) =>
@@ -78,7 +81,8 @@ describe('a group of tools the company turned off', () => {
     const { author, learner, settings } = await company();
     expect(await (await assistantOf(author)).tools()).toEqual(sorted(ALL));
     expect(await (await assistantOf(learner)).tools()).toEqual(sorted(LEARNING));
-    expect((await settings()).groups?.every(({ on }) => on)).toBe(true);
+    const on = (await settings()).groups?.filter((group) => group.on);
+    expect(idsOf(on)).toEqual(['learning', 'courses']);
   });
 
   it('is not listed, and a call by name is the same as for a tool there is not', async () => {
@@ -97,11 +101,11 @@ describe('a group of tools the company turned off', () => {
   });
 
   it('comes back with the next request once it is on again', async () => {
-    const { author, turnOff } = await company();
+    const { author, turnOff, turnOn } = await company();
     const assistant = await assistantOf(author);
     await turnOff('learning', 'courses');
     expect(await assistant.tools()).toEqual([]);
-    await turnOff();
+    await turnOn('learning', 'courses');
     expect(await assistant.tools()).toEqual(sorted(ALL));
   });
 
@@ -127,7 +131,7 @@ describe('the settings of the groups', () => {
     expect(groups?.map(({ id, on }) => [id, on])).toEqual([
       ['learning', true],
       ['courses', false],
-      ['people', true],
+      ['people', false],
     ]);
     expect(namesOf(groups?.slice(0, 2))).toEqual(ALL);
     expect(groups?.[1].tools[2]).toEqual({
@@ -137,16 +141,15 @@ describe('the settings of the groups', () => {
     });
   });
 
-  // The page can't name a group it wasn't shown, so a save would else read as "turn it on".
-  it('leave a group without a tool out, and a save does not turn it on', async () => {
-    const { id, admin, settings, turnOff } = await company();
+  it('leave a group without a tool out, and a save of the others does not turn it on', async () => {
+    const { id, admin, settings, turnOff, turnOn } = await company();
     const startsOff = ['people', 'progress'];
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(startsOff);
-    expect(idsOf((await settings()).groups)).toEqual(['learning', 'courses']);
+    expect(idsOf((await settings()).groups)).toEqual(['learning', 'courses', 'people']);
 
     await turnOff('courses');
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(['courses', ...startsOff]);
-    await turnOff();
+    await turnOn('courses');
     expect((await getMcpSettings(w.db, id)).groupsOff).toEqual(startsOff);
 
     const said = await w.db.query.auditEvents.findMany({
@@ -160,13 +163,23 @@ describe('the settings of the groups', () => {
     );
   });
 
+  it('leave people off when a page from before their tools saves another group', async () => {
+    const { admin, turnOff, turnOn, settings } = await company();
+    const assistant = await assistantOf(admin);
+    await turnOff('courses');
+    expect(idsOf((await settings()).groups?.filter(({ on }) => on))).toEqual(['learning']);
+    expect(await assistant.tools()).toEqual(sorted(LEARNING));
+    await turnOn('people');
+    expect(await assistant.tools()).toContain('find_people');
+  });
+
   it('stay as they are when an older page saves without them', async () => {
     const { admin, turnOff, settings } = await company();
     const { version } = await turnOff('courses');
     const older = { enabled: true, chatgpt: true, claude: false, version };
     expect((await admin.call('patch', SETTINGS, older)).status).toBe(200);
     const off = (await settings()).groups?.filter(({ on }) => !on);
-    expect(idsOf(off)).toEqual(['courses']);
+    expect(idsOf(off)).toEqual(['courses', 'people']);
   });
 
   it('are kept in the log by their ids alone', async () => {
@@ -177,10 +190,16 @@ describe('the settings of the groups', () => {
     expect(JSON.stringify(line)).not.toContain('Read a written lesson');
   });
 
-  it('refuse a group that does not exist', async () => {
-    const { admin } = await company();
-    const body = { enabled: true, chatgpt: true, claude: true, version: 0, groupsOff: ['other'] };
-    expect((await admin.call('patch', SETTINGS, body)).status).toBe(400);
+  it.each([
+    ['a group that does not exist', [{ id: 'other', on: true }]],
+    ['a group without a tool here, so no page could show it', [{ id: 'progress', on: true }]],
+    ['the same group twice', ['on', 'off'].map((to) => ({ id: 'courses', on: to === 'on' }))],
+  ])('refuse %s, and change nothing', async (_what, groups) => {
+    const { id, admin } = await company();
+    const body = { enabled: true, chatgpt: true, claude: false, version: 0, groups };
+    const answer = await admin.call('patch', SETTINGS, body);
+    expect([answer.status, answer.body.error.code]).toEqual([400, 'validation_failed']);
+    expect(await getMcpSettings(w.db, id)).toMatchObject({ claude: true, version: 0 });
   });
 });
 

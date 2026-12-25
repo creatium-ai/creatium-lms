@@ -3,8 +3,8 @@
 Learners can use their LMS from AI assistants such as Claude and ChatGPT. The API serves the
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
-People who make courses can also have it read the courses of their company, drafts too. Admins and
-managers can have it find people, groups and teams.
+People who make courses can also have it read the courses of their company, drafts too. Once an
+admin turns that on, admins and managers can have it find people, groups and teams.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -123,8 +123,8 @@ and a call by name is "not found".
 | `get_course_content`    | `GET /courses/:courseId/content`     | Details, modules and lessons in order, and the revision of the course and pages |
 | `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
 
-Six more read people, groups and teams. Admins and managers of the whole company have all six. The
-manager of a team has the four that know about teams, and sees only their own teams and the people
+Six more read people, groups and teams. They are the group `people`, which is off until an admin turns
+it on. Then admins and managers of the whole company have all six. The manager of a team has the four that know about teams, and sees only their own teams and the people
 in them.
 
 | Tool                 | Route                        | Who             | What the assistant gets                                                 |
@@ -294,7 +294,7 @@ the server is off or its configuration is invalid, no organization can enable th
 | Route                    | Caller             | Behavior                                                                                                                                                |
 | ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, the saved organization and client switches and version, and `groups`: each with its tools and whether it is on. |
-| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groupsOff` and the current `version`. A stale write returns 409. An unavailable server returns 403.       |
+| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groups` and the current `version`. A stale write returns 409. An unavailable server returns 403.          |
 | `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled, with the groups and tools this person is offered now.             |
 
 Only the signed-in admin's organization is editable. The database rechecks permission
@@ -308,12 +308,14 @@ organisation, also for one that had assistants on before there were groups: they
 other people's names and results, so an admin turns them on. `MCP_GROUPS_OFF_AT_FIRST` in
 `packages/db/src/schema/mcp-settings.ts` is the one place that says so.
 
-`groupsOff` names every group that is off. Left out, as an older web app does, the groups stay as
-they are. A group that has no tool on this server isn't in the answer, so a save can't name it: it
-keeps the state it had, and is never turned on unseen. A tool of a group that is off isn't listed, and a call by name is "not found",
-the same as for a tool that doesn't exist. It works from the next request, with the token the assistant
-already has. The pages of the LMS don't change. The audit event names the groups turned off and on, and
-the line `mcp settings saved` in the log has the ids of those that are off.
+`PATCH /admin/mcp` takes `groups: [{ id, on }]`, with only the groups to move. One that isn't named
+keeps the state it has, so a page that was opened before an update can't turn on a group it never
+showed. The same group twice, or a group that has no tool on this server, is refused with 400.
+
+A tool of a group that is off isn't listed, and a call by name is "not found", the same as for a tool
+that doesn't exist. It works from the next request, with the token the assistant already has. The
+pages of the LMS don't change. The audit event names the groups turned off and on, and the line
+`mcp settings saved` in the log has the ids of those that are off.
 
 Every assistant request checks the verified client and current policy, including requests
 using a previously issued token. A denied request cannot link a first-time account.
@@ -327,9 +329,9 @@ data already shared. Discovery remains public on an enabled installation.
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
-  published or not. For admins and managers it is also names, emails, roles, groups and teams of the
-  people they may see. An admin can turn each of these off on its own, as each group of tools has a
-  switch. Turn MCP on only where the rest may leave the install for the assistants people use.
+  published or not. Once an admin turns on the
+  tools for people, it is also names, emails, roles, groups and teams of the people that admins and
+  managers may see. Each group of tools has a switch of its own. Turn MCP on only where the rest may leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
