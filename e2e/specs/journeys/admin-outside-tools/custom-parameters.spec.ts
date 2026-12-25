@@ -20,13 +20,24 @@ async function edit(page: Page): Promise<void> {
   await page.getByRole('menuitem', { name: 'Edit' }).click();
 }
 
+/** Saves a change, and opens the form again on a new page. */
+async function saveAndReopen(page: Page): Promise<void> {
+  // The page reads itself again after the change. A reload before that would cancel the request.
+  const isRead = page.waitForEvent('requestfinished', (request) => /[?&]_rsc=/.test(request.url()));
+  await save(page);
+  const said = page.getByRole('main').getByRole('status').getByText('The tool was changed.');
+  await expect(said).toBeVisible();
+  await isRead;
+  await page.reload();
+  await edit(page);
+}
+
 test('the custom parameters of a tool are typed, corrected, kept and removed', async ({
   page,
   signInAs,
 }) => {
   await signInAs('it-admin');
   await new AdminShellPage(page).openShell('/admin/settings/outside-tools');
-  const said = page.getByRole('main').getByText('The tool was changed.');
 
   await edit(page);
   await box(page).fill('level=beginner\ncourse Id=7');
@@ -36,17 +47,11 @@ test('the custom parameters of a tool are typed, corrected, kept and removed', a
   await expectSound(page);
 
   await box(page).fill('level=beginner\ncourseId=7\nnote=');
-  await save(page);
-  await expect(said).toBeVisible();
-  await page.reload();
-  await edit(page);
+  await saveAndReopen(page);
   await expect(box(page)).toHaveValue('level=beginner\ncourseId=7\nnote=');
 
   await box(page).fill('');
-  await save(page);
-  await expect(said).toBeVisible();
-  await page.reload();
-  await edit(page);
+  await saveAndReopen(page);
   await expect(box(page)).toHaveValue('');
 });
 
