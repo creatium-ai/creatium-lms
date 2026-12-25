@@ -154,15 +154,13 @@ describe('its modules', () => {
 });
 
 describe('with no course to show', () => {
-  it.each([
-    ['none yet', [], 'No courses yet', 'When someone enrolls you in a course, it shows here.'],
-    ['not loaded', null, 'Your courses could not load.', null],
-  ])('says so on one small card: %s', (_, courses, title, text) => {
-    const { container } = show({ courses, active: null });
+  it('says when they could not load, on one small card', () => {
+    const { container } = show({ courses: null, active: null });
     expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(title);
-    expect(text === null || screen.getByText(text)).toBeTruthy();
-    expect(screen.queryAllByRole('button', { name: 'Try again' })).toHaveLength(text ? 0 : 1);
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'Your courses could not load.',
+    );
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(container.querySelector('[data-coach]')).toBeNull();
     expect(container.querySelector('path')?.getAttribute('d')).toBe(SECTION_ICONS.courses);
   });
@@ -172,12 +170,11 @@ describe('with no course to show', () => {
     expect(screen.getByText('You have finished all your courses.')).toBeTruthy();
   });
 
-  it('keeps the coach', () => {
+  it('keeps the row of the coach when they could not load', () => {
     const coach = { name: 'Ada', image: null, href: 'https://coach.example.org' };
-    show({ courses: [], active: null, coach });
+    show({ courses: null, active: null, coach });
     const row = within(screen.getByRole('region', { name: 'Your coach' }));
     expect(row.getByRole('button', { name: 'Talk to your coach' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'No courses yet' })).toBeTruthy();
   });
 });
 

@@ -68,7 +68,7 @@ describe('the space below each part', () => {
     ['the greeting', 'Hi there,', 'margin:0 0 16px'],
     ['the message', 'invited to join', 'margin:0 0 24px'],
     ['a line before the last one about joining', 'joining as', 'margin:0 0 16px'],
-    ['the last line about joining', 'Create a password', 'margin:0 0 24px'],
+    ['the last line about joining', 'Add your name', 'margin:0 0 24px'],
     ['the first helper line', 'Sign in with', 'margin:0'],
   ])('is right for %s', (_what, text, margin) => {
     const [style] = stylesAround(htmlOf(), text);

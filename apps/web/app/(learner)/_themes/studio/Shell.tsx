@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import type { CSSProperties, JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
+import { useNotedPresses } from '../../_course/opened-by-press';
 import { SkipLink, useFocusMainOnNavigate } from '../../_ui/main-focus';
 import { useKeptCourse } from '../../_courses/use-kept-course';
 import { LEARNER_HOME, MAIN_ID } from '../../_ui/routes';
@@ -58,6 +59,7 @@ export function Shell({
   children,
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
+  useNotedPresses();
   // The home has the coach in the page itself.
   const isHome = usePathname() === LEARNER_HOME;
   return (

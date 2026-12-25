@@ -16,6 +16,7 @@ import { clientAddress } from '../http/client-address.js';
 import { authenticateScim, claimedScimToken } from './auth.js';
 import { registerDiscovery } from './discovery.js';
 import { registerGroups } from './groups.js';
+import { invalidValues } from './invalid-values.js';
 import { scimLimits, ScimTooMany, type ScimLimits } from './limits.js';
 import { registerUsers } from './users.js';
 import { ScimError, type ScimApi } from './protocol.js';
@@ -30,7 +31,7 @@ function failure(err: unknown, log: Log): ScimError {
     return err;
   }
   if (err instanceof ZodError) {
-    return new ScimError(400, 'invalidValue', 'One or more attribute values are not valid');
+    return invalidValues(err);
   }
   const known = toApiError(err);
   // Not the 409 people get: to a directory that means a duplicate, which it does not send again.
@@ -139,6 +140,7 @@ export function mountScim(
           params: req.params as Record<string, string>,
           query: req.query,
           body,
+          log: requestLog(log, res),
         });
         answer(res, status, result);
       });

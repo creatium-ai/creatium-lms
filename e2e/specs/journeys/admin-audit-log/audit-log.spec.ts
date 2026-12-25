@@ -60,7 +60,7 @@ test.describe('the audit log', () => {
     await test.step('a team or division is named, also once it is deleted', async () => {
       await expect(rows.nth(10)).toContainText('Where: Sales');
       await expect(rows.nth(11)).toContainText('Where: a deleted team or division');
-      await expect(rows.nth(12)).toContainText('Changed: name, place in the organisation');
+      await expect(rows.nth(12)).toContainText('Changed: name, place in the organization');
     });
   });
 

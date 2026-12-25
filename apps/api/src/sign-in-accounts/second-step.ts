@@ -27,6 +27,22 @@ export function logFault(log: Log, msg: string, personId: string, fault: Account
   });
 }
 
+/** Runs one job for one person. A fault is logged by ids, step and status, and thrown on. */
+export async function logged<T>(
+  log: Log,
+  { personId }: Pick<InvitedPerson, 'personId'>,
+  job: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await job();
+  } catch (err) {
+    if (err instanceof AccountsFault) {
+      logFault(log, 'invite account request failed', personId, err);
+    }
+    throw err;
+  }
+}
+
 const ROLE_FAILED = 'invite account role failed';
 
 async function give({ call, log, role }: RoleGiver, personId: string, account: Account) {
