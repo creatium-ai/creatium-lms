@@ -46,10 +46,16 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
   reads the setting, and `assemble-context-packet.ts` puts them together.
 - **Records:** a launch sends the learner's own, from the accounts they connected themselves
   (`latestOwnRecords` in `@open-lms/db`). An account counts only while its last read worked and is
-  under a day old, and only while the learner lets coaches use it. Nothing is read for a field that the admin or the learner does not allow.
-- **Which records:** the latest of each kind, in the order the connector read them, and several
-  accounts take turns. `launch-records.ts` sends at most five of a kind, cuts a long title, and
-  stops at 2,400 bytes of titles: a coach refuses a whole packet whose context is over 4 KB.
+  under a day old, and only while the learner lets coaches use it. Nothing is read for a field that
+  the admin or the learner does not allow.
+- **Which records:** the latest of each kind, counted per kind, and several accounts take turns. That
+  is the order the connector read them in. GitHub and Jira read several lists, so theirs are put in
+  one order by when each record last changed. `launch-records.ts` sends at most five of a kind,
+  cuts a long title, and stops at 2,400 bytes of titles.
+- **What a coach accepts:** it refuses a whole packet for one address over 2,048 characters, a list
+  of over 100, or a context over 4,096 bytes. So a longer link is left out, and `packet-size.ts`
+  measures the finished packet. What is too much goes in this order: skills after the fifth
+  (smallest gap first), teams after the fifth, then the oldest records.
 - **Meetings** from a calendar have no field in the packet, so they are never sent.
 - **A failed read** is logged as `context records failed`, and the packet goes without records.
 - The launch route (7.4) is its caller: see [context launch](context-launch.md#the-launch-route).

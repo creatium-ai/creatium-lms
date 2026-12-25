@@ -1,8 +1,10 @@
 import { latestOwnRecords, type Database, type LatestRecord } from '@open-lms/db';
 import { RECORD_RULES, type ContextRecords, type RecordField } from './packet-rules.js';
+import { LONGEST_LINK } from './packet-size.js';
 
 // A coach reads the first five of each kind, and refuses a whole packet whose context is over
-// 4 KB. These leave room in it for the job role, the teams and the skills.
+// 4 KB. These leave room in it for the job role, the teams and the skills. `fitForCoach` measures
+// the finished packet.
 export const MOST_OF_A_KIND = 5;
 export const TITLE_LENGTH = 120;
 export const ROOM_FOR_TITLES = 2400;
@@ -35,7 +37,11 @@ export function fitted(fetched: ReadonlyMap<RecordField, readonly LatestRecord[]
       }
       room -= sizeOf(title);
       const { id, url } = record;
-      (chosen[field] ??= []).push({ id, title, ...(url ? { url } : {}) });
+      (chosen[field] ??= []).push({
+        id,
+        title,
+        ...(url && url.length <= LONGEST_LINK ? { url } : {}),
+      });
     }
   }
   return chosen;

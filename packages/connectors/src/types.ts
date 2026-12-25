@@ -27,6 +27,8 @@ export interface SourceRecord extends Pick<SourceDocument, 'id' | 'title' | 'all
   kind: RecordKind;
   /** Left out when the source does not say where the record opens. */
   url?: string;
+  /** Given by a connector that reads several lists one after another, to put them in one order. */
+  changedAt?: Date;
 }
 
 /** Recheck access before each provider request, including pages and retries within a sync. */

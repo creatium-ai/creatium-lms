@@ -13,6 +13,7 @@ import {
   weakSkillsOf,
   type ContextRecords,
 } from './packet-rules.js';
+import { fitForCoach } from './packet-size.js';
 
 /** `internal-only` installs keep every learner detail inside the network. */
 export type InstallMode = 'connected' | 'internal-only';
@@ -72,5 +73,5 @@ export function buildContextPacket(input: ContextPacketInput): ContextPacketResu
     issuedAt: input.now.toISOString(),
     expiresAt: new Date(input.now.getTime() + MAX_PACKET_LIFETIME_MS).toISOString(),
   });
-  return { ok: true, packet };
+  return { ok: true, packet: fitForCoach(packet) };
 }
