@@ -42,6 +42,8 @@ const DEFAULTS = {
   answer: 'ok',
   /** Shows a page with a button first, as Google does, for tests with two tabs or "back". */
   ask: false,
+  /** Shows the answer as a link, so that a test can take it somewhere else or wait with it. */
+  hold: false,
   /** Claims of the ID token to replace. `null` leaves one out. */
   claims: {},
   /** The same for the userinfo answer, when it should not agree with the ID token. */
@@ -138,6 +140,12 @@ export async function startFakeGoogle({
       back.searchParams.set('scope', 'openid email profile');
     } else {
       back.searchParams.set('error', who.answer === 'cancel' ? 'access_denied' : who.answer);
+    }
+    if (who.hold) {
+      response
+        .writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        .end(`<!doctype html><title>Invented Google</title><a href="${escaped(back.href)}">Go</a>`);
+      return;
     }
     response.writeHead(302, { location: back.href, 'cache-control': 'no-store' }).end();
   }

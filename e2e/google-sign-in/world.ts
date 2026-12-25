@@ -21,6 +21,7 @@ export interface GooglePerson {
   hd?: string;
   answer?: string;
   ask?: boolean;
+  hold?: boolean;
   claims?: Record<string, unknown>;
   userinfo?: Record<string, unknown>;
   wrongKey?: boolean;
@@ -137,7 +138,8 @@ export async function keycloak(
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  expect(answer.ok, `Keycloak ${method} ${path}: ${answer.status}`).toBe(true);
+  const said = answer.ok ? '' : await answer.clone().text();
+  expect(answer.ok, `Keycloak ${method} ${path}: ${answer.status} ${said}`).toBe(true);
   return answer;
 }
 export interface Account {
@@ -177,6 +179,7 @@ interface NewAccount {
   twoStep?: boolean;
   password?: boolean;
   byCode?: boolean;
+  admin?: boolean;
   verified?: boolean;
   enabled?: boolean;
 }
@@ -196,8 +199,11 @@ export async function account(email: string, given: NewAccount = {}): Promise<st
   });
   const [made] = await accountsWith(email);
   const id = made?.id ?? '';
-  if (byCode) {
-    const role: unknown = await (await keycloak('/roles/lms-signs-in-by-code')).json();
+  for (const name of [
+    ...(byCode ? ['lms-signs-in-by-code'] : []),
+    ...(given.admin ? ['lms-admin'] : []),
+  ]) {
+    const role: unknown = await (await keycloak(`/roles/${name}`)).json();
     await keycloak(`/users/${id}/role-mappings/realm`, [role]);
   }
   return id;
@@ -228,8 +234,14 @@ export async function codeFor(email: string, before = 0): Promise<string> {
 export const googleButton = (page: Page): Locator =>
   page.getByRole('button', { name: /google/i }).or(page.getByRole('link', { name: /google/i }));
 
+/** Opens a page, also while the last one is still on its way somewhere. */
+export const open = (page: Page, path: string): Promise<void> =>
+  expect(async () => {
+    await page.goto(path);
+  }).toPass({ timeout: 15_000 });
+
 export async function throughGoogle(page: Page, from = '/sign-in'): Promise<void> {
-  await page.goto(from);
+  await open(page, from);
   await googleButton(page).click();
 }
 /** The same, and waits for what our own server makes of Google's answer. */
@@ -257,6 +269,8 @@ export async function accountOf(page: Page): Promise<string> {
 }
 /** As the menu's own form sends it. */
 export async function signOut(page: Page): Promise<void> {
+  await open(page, '/learner');
+  await page.waitForLoadState('networkidle');
   await page.evaluate(() => {
     const form = document.createElement('form');
     form.method = 'post';
@@ -267,7 +281,7 @@ export async function signOut(page: Page): Promise<void> {
   await expect.poll(() => isSignedIn(page)).toBe(false);
 }
 export async function askForCode(page: Page, email: string, from = '/sign-in'): Promise<void> {
-  await page.goto(from);
+  await open(page, from);
   await page.locator('input[name=email]').fill(email);
   await page.locator('input[name=email]').press('Enter');
 }
@@ -278,7 +292,7 @@ export async function byCode(page: Page, email: string, from = '/sign-in'): Prom
   await page.locator('input[name=code]').press('Enter');
 }
 export async function byPassword(page: Page, email: string): Promise<void> {
-  await page.goto('/sign-in');
+  await open(page, '/sign-in');
   await page.locator('input[name=email]').fill(email);
   await page.getByRole('button', { name: /use your password/i }).click();
   await page.locator('input[name=password]').fill(PASSWORD);

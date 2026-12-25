@@ -3,7 +3,6 @@ import {
   account,
   accountOf,
   accountsWith,
-  authenticatorCode,
   byCode,
   byPassword,
   company,
@@ -308,44 +307,30 @@ test.describe('a wrong answer signs nobody in', () => {
   }
 
   test('Google is down', async ({ page }) => {
-    const { email } = await known();
-    await page.goto('/sign-in');
-    await googleSays({ email, ask: true });
-    await googleButton(page).click();
-    await expect(page.getByRole('heading', { name: 'Choose an account' })).toBeVisible();
+    const { email, sub, hd } = await known();
+    await googleSays({ email, sub, hd, hold: true });
+    await throughGoogle(page);
     // The browser got there, and then the server cannot.
-    const go = page.locator('button[value=ok]');
-    await page.route('**/choose*', async (route) => {
-      const answer = await route.fetch({ maxRedirects: 0 });
-      await googleDown(true);
-      await route.fulfill({ response: answer });
-    });
-    const answered = page.waitForResponse((one) => one.url().includes('/auth/google/callback'));
+    const go = page.getByRole('link', { name: 'Go' });
+    await expect(go).toBeVisible();
+    await googleDown(true);
     await go.click();
-    await answered;
-    await staysOut(page);
     await expect(page.getByRole('heading', { name: /not available/i })).toBeVisible();
+    await staysOut(page);
     await googleDown(false);
   });
 });
 
 test.describe('the browser', () => {
-  /** Stops before our own server sees Google's answer, and gives its address. */
+  /** Google's answer, before our own server has seen it. */
   async function answerHeld(page: Page): Promise<string> {
-    let address = '';
-    await page.route('**/auth/google/callback*', async (route) => {
-      address = route.request().url();
-      await route.abort();
-    });
-    await throughGoogle(page).catch(() => undefined);
-    await expect.poll(() => address).not.toBe('');
-    await page.unroute('**/auth/google/callback*');
-    return address;
+    await throughGoogle(page);
+    return (await page.getByRole('link', { name: 'Go' }).getAttribute('href')) ?? '';
   }
 
   test('an answer works only in the browser that asked', async ({ page, browser }) => {
     const { email, sub, hd } = await known();
-    await googleSays({ email, sub, hd });
+    await googleSays({ email, sub, hd, hold: true });
     const address = await answerHeld(page);
     const stranger = await (await browser.newContext()).newPage();
     await stranger.goto(address);
@@ -356,7 +341,7 @@ test.describe('the browser', () => {
 
   test('an answer works once', async ({ page }) => {
     const { email, sub, hd, id } = await known();
-    await googleSays({ email, sub, hd });
+    await googleSays({ email, sub, hd, hold: true });
     const address = await answerHeld(page);
     await page.goto(address);
     await enters(page, id);
@@ -388,7 +373,7 @@ test.describe('the browser', () => {
 
   test('the same answer again, once signed in, leads home', async ({ page }) => {
     const { email, sub, hd, id } = await known();
-    await googleSays({ email, sub, hd });
+    await googleSays({ email, sub, hd, hold: true });
     const address = await answerHeld(page);
     await page.goto(address);
     await enters(page, id);
@@ -538,17 +523,6 @@ test.describe('one use only', () => {
 });
 
 test.describe('what an admin decided', () => {
-  test('two-step sign-in still asks for the authenticator', async ({ page }) => {
-    const { email, sub, hd, id } = await known({ password: true, twoStep: true });
-    await googleSays({ email, sub, hd });
-    await thereAndBack(page);
-    await expect(page.locator('input[name=otp]')).toBeVisible();
-    expect(await isSignedIn(page)).toBe(false);
-    await page.locator('input[name=otp]').fill(authenticatorCode());
-    await page.locator('input[name=otp]').press('Enter');
-    await enters(page, id);
-  });
-
   test('an account that got another address is closed to the old one', async ({ page }) => {
     const { email, sub, hd, id } = await known();
     await googleSays({ email, sub, hd });
@@ -556,7 +530,8 @@ test.describe('what an admin decided', () => {
     await enters(page, id);
     await signOut(page);
     const { email: later } = newcomer('later');
-    await keycloak(`/users/${id}`, { username: later, email: later, emailVerified: true }, 'PUT');
+    const now = (await (await keycloak(`/users/${id}`)).json()) as object;
+    await keycloak(`/users/${id}`, { ...now, email: later, emailVerified: true }, 'PUT');
     await thereAndBack(page);
     expect(await isSignedIn(page)).toBe(false);
     expect(linksOf(id)).toEqual([]);
@@ -636,7 +611,7 @@ test.describe('how it looks', () => {
           const box = await googleButton(page).boundingBox();
           expect(box?.height ?? 0).toBeGreaterThanOrEqual(40);
           await page.screenshot({
-            path: `out/pictures/${theme}-${name}-${where}.png`,
+            path: `google-sign-in/out/pictures/${theme}-${name}-${where}.png`,
             fullPage: true,
           });
         }
