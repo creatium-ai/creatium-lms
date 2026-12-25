@@ -27,6 +27,7 @@ export const GROUP_LIMITS = {
 
 export interface GroupsFilter {
   q?: string;
+  source?: string;
   limit: number;
   after?: Position;
   /** The caller also asks how many rows all pages have. */
@@ -68,7 +69,9 @@ function pageOf<T>(
 
 export function listGroups(groups: readonly MockGroup[], filter: GroupsFilter): GroupsPage {
   const term = filter.q?.toLowerCase() ?? '';
-  const matching = groups.filter((group) => group.name.toLowerCase().includes(term));
+  const matching = groups.filter(
+    ({ name, source }) => name.toLowerCase().includes(term) && (filter.source ?? source) === source,
+  );
   const { items, ...page } = pageOf(matching, filter, groupPosition);
   return { items: items.map(toGroup), ...page };
 }
