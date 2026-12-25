@@ -37,6 +37,9 @@ export async function findPendingLtiLaunch(
 export interface AuthenticatedLaunch {
   launchId: string;
   organisationId: string;
+  toolId: string;
+  userId: string;
+  attemptId: string;
   clientId: string;
   deploymentId: string;
   subject: string;
@@ -78,6 +81,8 @@ export async function spendLtiAuth(
           and e.course_id = c.id and e.user_id = u.id and e.removed_at is null
           and li.tool_id = l.tool_id and li.course_id = c.id
         returning l.id::text as "launchId", l.organisation_id::text as "organisationId",
+          l.tool_id::text as "toolId", l.user_id::text as "userId",
+          l.attempt_id::text as "attemptId",
           t.client_id::text as "clientId", t.deployment_id::text as "deploymentId",
           s.subject::text as "subject", l.target_link_uri as "targetLinkUri", t.custom as "custom",
           t.allowed_fields as "allowedFields", c.id::text as "courseId",

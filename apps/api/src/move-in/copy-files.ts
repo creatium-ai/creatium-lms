@@ -10,6 +10,8 @@ const MIB = 1024 * 1024;
 const MOST_PARTS = 10_000;
 /** The other storage or this one may be restarting. After this, somebody has to look. */
 const STUCK_MS = 15 * 60_000;
+/** For a small file or one part. A connection that is slower than this would take days. */
+const SLOW_MS = 10 * 60_000;
 
 /**
  * One file keeps the whole move from going on, and which one. `file_missing`: the old LMS says
@@ -33,11 +35,12 @@ export interface FilesCopy {
   organisationId: string;
   store: MediaStore;
   patience: Patience;
-  /** Called after each page of files. A restart goes on from there. */
-  reached: (after: MovedFileName | null) => Promise<void>;
+  /** Called after each file. A restart goes on after it. */
+  reached: (after: MovedFileName) => Promise<void>;
   partBytes?: number;
   /** For tests. */
   stuckMs?: number;
+  slowMs?: number;
 }
 
 /**
@@ -71,10 +74,25 @@ async function open(copy: FilesCopy, { of, id, path, size }: MovedFile, from = 0
   return file;
 }
 
+/** Breaks off a file that only drips in, so that it is asked for again and then given up. */
+async function inTime<T>(
+  { slowMs = SLOW_MS }: FilesCopy,
+  body: Readable,
+  work: () => Promise<T>,
+): Promise<T> {
+  const timer = setTimeout(() => body.destroy(new Error('a file came too slowly')), slowMs);
+  try {
+    return await work();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function copySmall(copy: FilesCopy, file: MovedFile): Promise<void> {
   const { body } = await open(copy, file);
   const { key, size: length, contentType } = file;
-  await copy.store.put(key, body, { length, contentType }).finally(() => body.destroy());
+  const put = () => copy.store.put(key, body, { length, contentType });
+  await inTime(copy, body, put).finally(() => body.destroy());
 }
 
 interface Upload {
@@ -90,7 +108,8 @@ async function sendParts(copy: FilesCopy, file: MovedFile, upload: Upload, { bod
     while (upload.done * upload.partBytes < file.size) {
       const length = Math.min(upload.partBytes, file.size - upload.done * upload.partBytes);
       const part = { body: Readable.from(parts.next(), { objectMode: false }), length };
-      await copy.store.putPart(file.key, upload.id, upload.done + 1, part);
+      const put = () => copy.store.putPart(file.key, upload.id, upload.done + 1, part);
+      await inTime(copy, body, put);
       upload.done += 1;
     }
   } finally {
@@ -164,8 +183,8 @@ export async function copyFiles(copy: FilesCopy, from: MovedFileName | null): Pr
     const page = await readMovedFiles(copy.db, copy.organisationId, after);
     for (const file of page.files) {
       await copyFile(copy, file);
+      await copy.reached({ of: file.of, id: file.id, path: file.path });
     }
     after = page.next;
-    await copy.reached(after);
   } while (after);
 }

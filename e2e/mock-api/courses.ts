@@ -29,6 +29,8 @@ export interface MockAttempt extends AttemptProgress {
   claimedSeconds: number | null;
   /** The parts of the video that were seen; left out until a player tells of them. */
   seen?: Stretch[];
+  /** The time spent before its file was replaced, which counts nothing in the new one. */
+  spentBefore?: number;
   /** The latest launch: a report from any other changes nothing. */
   launchId: string | null;
   /** The uploaded file the place belongs to; null before one has played. */

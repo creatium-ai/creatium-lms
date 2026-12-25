@@ -63,8 +63,11 @@ function appWith(own = true) {
 }
 
 /** Someone who signed in `ago` seconds ago, with an account at the sign-in server. */
-async function someone(facts: Partial<FakeUser> = {}, { ago = 10, amr = ['pwd'] } = {}) {
-  const { userId } = await signIn.caller(org, 'it_admin');
+async function someone(
+  facts: Partial<FakeUser> = {},
+  { ago = 10, amr = ['pwd'], role = 'it_admin' } = {},
+) {
+  const { userId } = await signIn.caller(org, role);
   const id = `subject-${userId}`;
   const account: FakeUser = {
     id,
@@ -206,15 +209,62 @@ describe('a person’s own password', () => {
   it('offers nothing where accounts are kept elsewhere', async () => {
     world = appWith(false);
     const me = await someone();
-    expect(await read(me.token)).toMatchObject({
-      password: { set: null, canChange: false },
-      twoStep: { on: null, canTurnOn: false, canTurnOff: false },
+    expect((await read(me.token)).password).toEqual({ set: null, canChange: false });
+    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+    expect((await read(me.token)).twoStep).toEqual({
+      on: null,
+      canTurnOn: false,
+      canTurnOff: false,
     });
     expect((await save(me.token)).status).toBe(409);
   });
 });
 
-describe('two-step sign-in', () => {
+describe('an install that asks nobody for a code', () => {
+  const NOTHING_ON = { password: { set: true, canChange: true }, fresh: true };
+
+  it.each([undefined, '', 'false'])('offers no authenticator with %j', async (value) => {
+    vi.stubEnv('REQUIRE_ADMIN_MFA', value);
+    const me = await someone({ roles: ['lms-admin'] });
+    expect(await read(me.token)).toEqual(NOTHING_ON);
+    expect((await turnOff(me.token)).status).toBe(409);
+    expect((await ask('put', '/me/two-step', me.token)).status).toBe(409);
+  });
+
+  it('lets an admin take one from before off, and says nothing until then', async () => {
+    const credentials = [OLD, otp(Date.now() - 60_000)];
+    const me = await someone({ credentials, roles: ['lms-admin'] });
+    expect((await read(me.token)).twoStep).toEqual({
+      on: true,
+      canTurnOn: false,
+      canTurnOff: true,
+    });
+    expect((await ask('put', '/me/two-step', me.token)).status).toBe(409);
+    expect(me.account).toMatchObject({ credentials, roles: ['lms-admin'] });
+    expect(mailer.sent).toEqual([]);
+
+    const res = await turnOff(me.token);
+
+    expect([res.status, res.body]).toEqual([200, NOTHING_ON]);
+    expect(me.account).toMatchObject({ credentials: [OLD], roles: [] });
+    expect(await actions(me.userId)).toEqual(['person.two_step_off']);
+    expect(subjects()).toEqual(['Two-step sign-in is off']);
+  });
+
+  it('asks for a fresh sign-in first, and leaves an account kept elsewhere alone', async () => {
+    const credentials = [OLD, otp()];
+    const late = await someone({ credentials }, { ago: 600 });
+    expect(codeOf((await turnOff(late.token)).body)).toBe('sign_in_again');
+    const school = await someone({ credentials, links: [{ identityProvider: 'school' }] });
+    expect(await read(school.token)).not.toHaveProperty('twoStep');
+    expect((await turnOff(school.token)).status).toBe(409);
+    expect(school.account.credentials).toHaveLength(2);
+  });
+});
+
+describe('two-step sign-in, where the install requires it of every admin', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_ADMIN_MFA', 'true'));
+
   it('is off, and can be turned on, until the person sets it up', async () => {
     const me = await someone();
     expect((await read(me.token)).twoStep).toEqual({
@@ -228,7 +278,7 @@ describe('two-step sign-in', () => {
   it('is recorded and mailed once when a new authenticator is first seen', async () => {
     const me = await someone({ credentials: [OLD, otp(Date.now() - 60_000)] });
     const all = await Promise.all([read(me.token), read(me.token), read(me.token)]);
-    expect(all.map((state) => state.twoStep.on)).toEqual([true, true, true]);
+    expect(all.map((state) => state.twoStep?.on)).toEqual([true, true, true]);
     await read(me.token);
     expect(await actions(me.userId)).toEqual(['person.two_step_on']);
     expect(subjects()).toEqual(['Two-step sign-in is on']);
@@ -236,13 +286,16 @@ describe('two-step sign-in', () => {
 
   it('says nothing about one that was there long before', async () => {
     const me = await someone({ credentials: [OLD, otp()] });
-    expect((await read(me.token)).twoStep.on).toBe(true);
+    expect((await read(me.token)).twoStep?.on).toBe(true);
     expect(await actions(me.userId)).toEqual([]);
     expect(mailer.sent).toEqual([]);
   });
 
   it('is turned off by its owner soon after signing in, with a record and a mail', async () => {
-    const me = await someone({ credentials: [OLD, otp()], roles: ['lms-admin'] });
+    const me = await someone(
+      { credentials: [OLD, otp()], roles: ['lms-admin'] },
+      { role: 'manager' },
+    );
     const res = await turnOff(me.token);
     expect(res.status).toBe(200);
     expect(res.body.twoStep).toEqual({ on: false, canTurnOn: true, canTurnOff: false });
@@ -252,13 +305,12 @@ describe('two-step sign-in', () => {
   });
 
   it('stays on with an old sign-in', async () => {
-    const me = await someone({ credentials: [OLD, otp()] }, { ago: 600 });
+    const me = await someone({ credentials: [OLD, otp()] }, { ago: 600, role: 'manager' });
     expect(codeOf((await turnOff(me.token)).body)).toBe('sign_in_again');
     expect(me.account.credentials).toHaveLength(2);
   });
 
-  it('cannot be turned off by an admin where the install requires it', async () => {
-    vi.stubEnv('REQUIRE_ADMIN_MFA', 'true');
+  it('cannot be turned off by an admin', async () => {
     const facts = { credentials: [OLD, otp()], roles: ['lms-admin'] };
     const withCode = await someone(facts, { amr: ['pwd', 'otp'] });
     expect((await read(withCode.token)).twoStep).toMatchObject({ on: true, canTurnOff: false });

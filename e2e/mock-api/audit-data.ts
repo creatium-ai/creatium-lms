@@ -9,7 +9,7 @@ import { UNNAMED_TOKENS } from './sign-in-data.ts';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const FILLER = 70;
+const FILLER = 69;
 
 export const PARTIES = {
   removed: '55555555-5555-4555-8555-000000000001',
@@ -20,6 +20,7 @@ export const PARTIES = {
   oldToken: '55555555-5555-4555-8555-000000000005',
   mapping: '55555555-5555-4555-8555-000000000006',
   coach: '55555555-5555-4555-8555-000000000007',
+  tool: '55555555-5555-4555-8555-000000000008',
 } as const;
 
 const signedIn = (key: PersonKey): AuditParty => ({
@@ -132,6 +133,12 @@ const NOTABLE: Seed[] = [
   },
   { ago: 10 * DAY, action: 'scim_token.revoked', actor: ASHA, subject: UNNAMED },
   { ago: 11 * DAY, action: 'person.created', actor: ALSO_UNNAMED, subject: DANIEL },
+  {
+    ago: 12 * DAY,
+    action: 'lti_tool.removed',
+    actor: ASHA,
+    subject: party('lti_tool', PARTIES.tool, 'Practice coach', 'removed'),
+  },
   {
     ago: 40 * DAY,
     action: 'role.given',
