@@ -71,6 +71,11 @@ describe('who a record names', () => {
     ]);
   });
 
+  it('blames the directory for people only: a tool is removed by an admin', () => {
+    const tool = party({ type: 'lti_tool', name: 'Practice coach', status: 'removed' });
+    expect(partyStatus(tool)).toEqual({ label: 'Removed', tone: 'neutral' });
+  });
+
   it('links only to people who still have a page', () => {
     expect(hasPage(party({ status: 'deactivated' }))).toBe(true);
     expect(hasPage(party({ status: 'removed' }))).toBe(false);

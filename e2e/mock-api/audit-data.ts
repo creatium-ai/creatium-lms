@@ -8,7 +8,7 @@ import { PEOPLE, type PersonKey } from './personas.ts';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const FILLER = 70;
+const FILLER = 69;
 
 export const PARTIES = {
   removed: '55555555-5555-4555-8555-000000000001',
@@ -19,6 +19,7 @@ export const PARTIES = {
   oldToken: '55555555-5555-4555-8555-000000000005',
   mapping: '55555555-5555-4555-8555-000000000006',
   coach: '55555555-5555-4555-8555-000000000007',
+  tool: '55555555-5555-4555-8555-000000000008',
 } as const;
 
 const signedIn = (key: PersonKey): AuditParty => ({
@@ -126,6 +127,12 @@ const NOTABLE: Seed[] = [
     actor: MARIA,
     subject: party('course', PARTIES.coach, 'Discovery call coach', 'active'),
     details: { allowedFields: ['role', 'team', 'skills'], previousAllowedFields: ['role'] },
+  },
+  {
+    ago: 10 * DAY,
+    action: 'lti_tool.removed',
+    actor: ASHA,
+    subject: party('lti_tool', PARTIES.tool, 'Practice coach', 'removed'),
   },
   {
     ago: 40 * DAY,
