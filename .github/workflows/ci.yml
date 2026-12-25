@@ -39,7 +39,7 @@ jobs:
       TEST_S3_ENDPOINT: http://localhost:8333
       NEXT_TELEMETRY_DISABLED: 1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # --affected diffs the PR head against its base, and gitleaks reads the commits, so both
         # need the full history.
         with: { fetch-depth: 0, persist-credentials: false }

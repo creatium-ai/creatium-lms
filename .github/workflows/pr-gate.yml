@@ -72,7 +72,7 @@ jobs:
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
       # The merge commit that the suites test. Its parents are main and the pull request. The history
       # comes without the old files, because only their names count.
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, filter: 'blob:none', persist-credentials: false }
       # Runs the pull request's own code, so it gets no token.
       - name: Choose the suites
