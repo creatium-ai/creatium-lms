@@ -70,6 +70,22 @@ export type ConnectorAppState = z.infer<typeof ConnectorAppState>;
 export const ConnectorAppList = z.object({ items: z.array(ConnectorAppState) });
 export type ConnectorAppList = z.infer<typeof ConnectorAppList>;
 
+/**
+ * The version of the line beside Connect that says coaches and roleplays may use the names and
+ * links of what is read. Raise it when that line changes its meaning.
+ */
+export const COACHES_NOTICE = 'v1';
+
+/** Sent by a page that showed the line. Without the current version, connecting is not a yes. */
+export const ConnectorSignInQuery = z.strictObject({
+  coachesNotice: z.string().max(20).optional(),
+});
+export type ConnectorSignInQuery = z.infer<typeof ConnectorSignInQuery>;
+
+/** The person's own yes or no for one connection. */
+export const CoachesMayUseBody = z.strictObject({ allowed: z.boolean() });
+export type CoachesMayUseBody = z.infer<typeof CoachesMayUseBody>;
+
 /** Where to send the browser so that the person can sign in. */
 export const ConnectorSignIn = z.object({ url: z.url() });
 export type ConnectorSignIn = z.infer<typeof ConnectorSignIn>;
@@ -109,6 +125,8 @@ export const ConnectorState = z.object({
   lastSyncedAt: z.iso.datetime().nullable(),
   /** How many titles and links are held. */
   records: z.number().int(),
+  /** Whether coaches and roleplays may use them; null for one they get nothing from. */
+  coachesMayUse: z.boolean().nullable(),
 });
 export type ConnectorState = z.infer<typeof ConnectorState>;
 

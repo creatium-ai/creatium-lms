@@ -52,6 +52,7 @@ export const notionProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'notion',
     name: 'Notion',
+    kinds: ['doc'],
     package: notion({}),
     // Notion has no scopes: what an app may do is set on the app, and the person picks the pages.
     oauth: { scopes: [], tokenBody: 'json', appInHeader: true, extra: { owner: 'user' } },

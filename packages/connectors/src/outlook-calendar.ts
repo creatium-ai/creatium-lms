@@ -52,6 +52,7 @@ export const outlookCalendarProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'outlook_calendar',
     name: 'Outlook Calendar',
+    kinds: ['meeting'],
     package: outlook({}),
     oauth: { scopes: ['offline_access', 'Calendars.ReadBasic'], unnamedScopes: ['offline_access'] },
     records,
