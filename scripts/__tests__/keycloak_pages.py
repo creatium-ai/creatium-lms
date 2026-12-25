@@ -45,6 +45,9 @@ class Page(Form):
         if self._forms <= 1:
             # A second form is "Try another way", which is not what the page asks for.
             super().handle_starttag(tag, attrs)
+            if found.get("type") == "checkbox" and "checked" in found:
+                # A browser sends a box that is already ticked.
+                self.fields[found["name"]] = found.get("value") or "on"
         if tag == "a" and found.get("href"):
             self.links.append(found["href"])
         if self._place is None:

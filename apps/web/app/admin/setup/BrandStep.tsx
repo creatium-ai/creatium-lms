@@ -2,6 +2,7 @@
 
 import { TextField } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
+import { Failure } from '../(shell)/brand/_screen/Outcome';
 import { ChooseButton, useDrop } from '../(shell)/brand/_screen/PictureButtons';
 import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
 import { BookMark } from '../../_brand/BookMark';
@@ -130,7 +131,9 @@ export function BrandStep(props: BrandStepProps): JSX.Element {
       onNext();
     }
   };
-  const problem = name?.problem ?? (brand.message?.tone === 'failed' ? brand.message.text : null);
+  const problem =
+    name?.problem ??
+    (brand.message?.tone === 'failed' ? <Failure message={brand.message} /> : null);
   return (
     <StepFrame
       {...frame}

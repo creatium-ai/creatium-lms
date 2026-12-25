@@ -25,7 +25,6 @@ export const CoachTalk = withLook(LOOK, coach.CoachTalk);
 export const TalkButton = withLook(LOOK, coach.TalkButton);
 export const Connectors = withLook(LOOK, connectors.Connectors);
 export const EmptyCard = withLook(LOOK, empty.EmptyCard);
-export const NoCourses = withLook(LOOK, empty.NoCourses);
 export const MoreCourses = withLook(LOOK, more.MoreCourses);
 export const MyLms = withLook(LOOK, lms.MyLms);
 export const NameForm = withLook(LOOK, name.NameForm);

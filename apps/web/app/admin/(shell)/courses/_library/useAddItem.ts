@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
+import { useLinkDefaults } from '../_form/use-link-defaults';
 import { addItemAction } from './actions';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
@@ -19,24 +20,30 @@ function focusFirst(errors: ItemErrors): void {
   }
 }
 
-function useValues(initial: ItemValues) {
+function useValues(initial: ItemValues, isNew: boolean) {
   const [filled, setFilled] = useState<Filled<ItemValues>>({ values: initial });
   const [errors, setErrors] = useState<ItemErrors>({});
-  const set = (change: Partial<ItemValues>) => setFilled((now) => filledIn(now, change));
-  return { values: filled.values, set, errors, setErrors };
+  const link = useLinkDefaults(isNew);
+  const set = (change: Partial<ItemValues>) => {
+    link.note(change);
+    setFilled((now) => filledIn(now, change));
+  };
+  return { values: link.shown(filled.values), set, errors, setErrors };
 }
 
 type Sent = AddItemResult | ChangeItemResult;
 
 export interface ItemFormOptions {
   initial: ItemValues;
+  /** Left out for an item that is there already: it stays what it is. */
+  isNew?: boolean;
   send: (values: ItemValues) => Promise<Sent>;
   onSaved: (title: string) => void;
 }
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
-export function useItemForm({ initial, send, onSaved }: ItemFormOptions) {
-  const { values, set, errors, setErrors } = useValues(initial);
+export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormOptions) {
+  const { values, set, errors, setErrors } = useValues(initial, isNew);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -79,4 +86,9 @@ export function useItemForm({ initial, send, onSaved }: ItemFormOptions) {
 export type ItemForm = ReturnType<typeof useItemForm>;
 
 export const useAddItem = (kind: LinkedKind, onAdded: (title: string) => void): ItemForm =>
-  useItemForm({ initial: { ...EMPTY_ITEM, kind }, send: addItemAction, onSaved: onAdded });
+  useItemForm({
+    initial: { ...EMPTY_ITEM, kind },
+    isNew: true,
+    send: addItemAction,
+    onSaved: onAdded,
+  });

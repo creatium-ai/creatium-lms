@@ -30,6 +30,8 @@ export interface CourseCard {
   state: CourseState;
   /** How far, 0 to 100, or null before the start. */
   percent: number | null;
+  /** Lessons added after they finished it, still to do. Left out: none. */
+  added?: number;
   /** The home, open on this course. */
   href: string;
 }
@@ -53,6 +55,8 @@ export interface HomeCourse {
   cover: string;
   state: CourseState;
   percent: number | null;
+  /** Lessons added after they finished it, still to do. Left out: none. */
+  added?: number;
   action: 'Start' | 'Continue' | 'Open';
   /** Where the action leads: the next lesson, or the course where it has no lessons to choose. */
   href: string;
