@@ -23,6 +23,7 @@ const ALL = [
   'roles',
   'brand',
   'account',
+  'help',
   'general',
   'audit',
   'sign-in',

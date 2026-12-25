@@ -113,5 +113,7 @@ export const MeResponse = z.object({
   adminNeedsCode: AdminNeedsCode.optional(),
   /** Set when the account has, or may make, more than this one LMS. The menu then shows them. */
   manyLms: z.literal(true).optional(),
+  /** Set for an admin of an install with a help address. The menu then shows "Get help". */
+  support: z.literal(true).optional(),
 });
 export type MeResponse = z.infer<typeof MeResponse>;

@@ -29,6 +29,8 @@ export interface Me {
   adminNeedsCode?: AdminNeedsCode;
   /** Set when the account has, or may make, more than this one LMS. */
   manyLms?: true;
+  /** Set for an admin of an install with a help address. */
+  support?: true;
 }
 
 /** A role over one unit, with only the permissions this build knows a unit role can give. */
@@ -85,6 +87,7 @@ const MeBody = z.object({
     .optional(),
   adminNeedsCode: z.string().optional(),
   manyLms: z.boolean().optional(),
+  support: z.boolean().optional(),
 });
 
 const FailureBody = z.object({
@@ -126,6 +129,7 @@ function toMe(body: z.infer<typeof MeBody>): Me {
       ? { adminNeedsCode: body.adminNeedsCode === 'school' ? 'school' : 'local' }
       : {}),
     ...(body.manyLms ? { manyLms: true as const } : {}),
+    ...(body.support ? { support: true as const } : {}),
   };
 }
 

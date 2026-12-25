@@ -18,6 +18,8 @@ export interface ShellPerson {
   roles: readonly string[];
   /** Set when their account has, or may make, more than this one LMS. */
   manyLms?: true;
+  /** Set when there is somebody to ask for help. */
+  support?: true;
 }
 
 export interface ShellEntry {

@@ -1652,6 +1652,18 @@ optional, as in `Example School <no-reply@example.org>`; in `.env`, put that for
 quotes. SPF and DKIM records for the domain are yours to set up with your mail and DNS providers.
 Without them, invites often land in spam.
 
+### Questions from admins
+
+Set `SUPPORT_EMAIL` on the API to one address, such as `help@example.com`, and restart it. Admins of
+every LMS on the install then see **Get help** in their account menu. What they send is saved, then
+emailed to that address. A reply goes to the admin who asked.
+
+- Leave it empty and nobody sees **Get help**.
+- Without a mail server, the page shows the address so admins can write to it themselves.
+- One admin can send 5 questions in 15 minutes, and one LMS 20 in a day.
+- If the email does not go out, the question stays in the list, marked "Not sent".
+- A value that is not one address stops the API at start.
+
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays

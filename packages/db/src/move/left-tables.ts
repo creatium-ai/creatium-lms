@@ -27,6 +27,11 @@ export const LEFT_TABLES: readonly LeftTable[] = [
     why: 'names files to remove from the old storage',
   },
   { table: schema.personInvites, is: 'stays', why: OPENS },
+  {
+    table: schema.supportRequests,
+    is: 'stays',
+    why: 'were sent to the help address of the old server',
+  },
   { table: schema.companyMoves, is: 'stays', why: OPENS },
   { table: schema.companyArrivals, is: 'stays', why: SEALED },
   { table: schema.companySignUps, is: 'stays', why: OPENS },

@@ -535,6 +535,11 @@ const requests: Record<string, With | With[]> = {
   ),
   'DELETE /admin/ai-provider/:provider': at(() => PROVIDER),
   'POST /admin/ai-provider/:provider/use': at(() => PROVIDER + '/use'),
+  'GET /admin/support': at(() => '/admin/support'),
+  'POST /admin/support/requests': at(
+    () => '/admin/support/requests',
+    () => ({ subject: 'A question', message: 'How does this work?' }),
+  ),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,

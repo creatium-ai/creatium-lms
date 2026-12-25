@@ -218,6 +218,7 @@ describe('on a phone', () => {
     ['/admin/people/42', 'People'],
     [AUDIT.path, 'Settings'],
     ['/admin/settings/account', 'Your account'],
+    ['/admin/help/ask', 'Get help'],
     ['/admin/nothing-here', 'Admin'],
   ])('the bar on %s says "%s"', (pathname, name) => {
     renderShell(IT_ADMIN, pathname);
@@ -266,6 +267,22 @@ describe('the account menu', () => {
     const list = await openAccountMenu(/Daniel Okafor/);
     fireEvent.click(within(list).getByRole('menuitem', { name: 'My learning' }));
     expect(navigation.push).toHaveBeenCalledWith('/learner');
+  });
+
+  it('leads to help where there is somebody to ask, in the menu and on a phone', async () => {
+    renderShell({ ...MANAGER, person: { ...MANAGER.person, support: true } });
+    const list = await openAccountMenu(/Daniel Okafor/);
+    fireEvent.click(within(list).getByRole('menuitem', { name: 'Get help' }));
+    expect(navigation.push).toHaveBeenCalledWith('/admin/help');
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    const link = within(screen.getByRole('dialog')).getByRole('link', { name: 'Get help' });
+    expect(link.getAttribute('href')).toBe('/admin/help');
+  });
+
+  it('does not name help where there is nobody to ask', async () => {
+    renderShell(MANAGER);
+    const list = await openAccountMenu(/Daniel Okafor/);
+    expect(within(list).queryByRole('menuitem', { name: 'Get help' })).toBeNull();
   });
 
   it('has no sign-out item while sign-out is not wired', async () => {

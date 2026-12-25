@@ -41,6 +41,7 @@ import { videoLimits } from './videos/settings.js';
 import { startPageSweep } from './lesson-pages/sweep.js';
 import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
+import { supportSettings } from './support/settings.js';
 
 const issuer = issuerSetting(process.env);
 if (issuer) {
@@ -71,6 +72,7 @@ const tiedTo = askTiedTo(invites.accounts.own);
 
 // A wrong value stops the start before anything is written.
 const pauseHours = movePauseHours(process.env);
+const support = supportSettings(process.env);
 const db = createDb(process.env.DATABASE_URL, (reason) =>
   logger.warn({ reason: reasonOf(reason) }, 'a database connection was lost'),
 );
@@ -138,6 +140,7 @@ const app = createApp({
   scorm,
   invites,
   mail,
+  support,
   sampleCourses,
   firstAdminPage: startFirstAdminPage(process.env, invites.accounts, logTo(logger)),
 });

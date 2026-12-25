@@ -75,6 +75,7 @@ config:
   # SMTP_USER: lms-mailer # Optional login. Its password goes in the API Secret, never here.
   # SMTP_SECURE: 'false' # Optional. 'true' or 'false' overrides what the port says.
   # MAIL_FROM: 'Example School <no-reply@example.org>' # Sender of every email. See docs/deploy.md.
+  # SUPPORT_EMAIL: help@example.com # Where admins' questions go. Turns "Get help" on for them.
   # LMS_PUBLIC_URL: https://lms.example.com # Where tools reach /lti. Its key goes in the API Secret.
   # LTI_FRAME_ANCESTORS: https://lms.example.com # The web app's origin, if LMS_PUBLIC_URL has another.
   # MCP_ENABLED: 'true' # Quoted. Lets AI assistants read a learner's own data. See docs/deploy.md.

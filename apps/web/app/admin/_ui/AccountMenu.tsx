@@ -11,7 +11,7 @@ import {
 import { styled } from '@mui/material/styles';
 import { useRouter } from 'next/navigation';
 import { useRef, type JSX } from 'react';
-import { ACCOUNT_PATH } from '../_menu/settings-entries';
+import { ACCOUNT_PATH, HELP_PATH } from '../_menu/settings-entries';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { MY_LMS_PATH, MY_LMS_TITLE } from '../../_lms/paths';
 import type { AdminIconName } from '../_menu/menu';
@@ -33,6 +33,7 @@ interface Handlers {
   openAccount: () => void;
   openLearning: () => void;
   openMyLms: () => void;
+  openHelp: () => void;
   signOut: (() => void) | null;
 }
 
@@ -45,6 +46,9 @@ function accountItems(person: ShellPerson, go: Handlers): MenuEntry[] {
   ];
   if (person.manyLms) {
     items.push({ id: 'lms', label: MY_LMS_TITLE, icon: icon('bookOpen'), onSelect: go.openMyLms });
+  }
+  if (person.support) {
+    items.push({ id: 'help', label: 'Get help', icon: icon('help'), onSelect: go.openHelp });
   }
   if (go.signOut) {
     items.push({ id: 'sign-out', label: 'Sign out', icon: icon('signOut'), onSelect: go.signOut });
@@ -62,6 +66,7 @@ export function AccountMenu({ person, signOutPath }: AccountMenuProps): JSX.Elem
     openAccount: () => router.push(ACCOUNT_PATH),
     openLearning: () => router.push(LEARNER_HOME),
     openMyLms: () => router.push(MY_LMS_PATH),
+    openHelp: () => router.push(HELP_PATH),
     signOut: signOutPath === null ? null : () => signOutForm.current?.requestSubmit(),
   });
   return (

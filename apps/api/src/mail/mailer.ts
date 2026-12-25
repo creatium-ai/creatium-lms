@@ -2,6 +2,8 @@ import { type MailOutcome } from '@open-lms/contracts';
 
 export interface MailMessage {
   to: string;
+  /** Where a reply goes, when not to the sender. */
+  replyTo?: string;
   subject: string;
   html: string;
   text: string;

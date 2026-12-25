@@ -296,6 +296,8 @@ describe('the routes', () => {
       'put /admin/mail': 'platform.manage',
       'delete /admin/mail': 'platform.manage',
       'post /admin/mail/test': 'platform.manage',
+      'get /admin/support': 'platform.manage',
+      'post /admin/support/requests': 'platform.manage',
       'get /admin/ai-provider': 'platform.manage',
       'put /admin/ai-provider/:provider': 'platform.manage',
       'delete /admin/ai-provider/:provider': 'platform.manage',

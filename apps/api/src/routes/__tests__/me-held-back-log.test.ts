@@ -25,7 +25,7 @@ function meApp(clock: { now: number } = { now: 0 }) {
     (entry) => logged.push(entry),
   );
   const told = shortCache<void>({ keepMs: HOUR_MS, maxEntries: 10, now: () => clock.now });
-  registerMeRoutes(api, () => false, told);
+  registerMeRoutes(api, {}, told);
   const me = (as: Principal) => {
     principal = as;
     return request(app).get('/me');

@@ -7,9 +7,15 @@ import { shortCache, type ShortCache } from '../overview/cache.js';
 const QUIET_MS = 10 * 60 * 60 * 1000;
 const MAX_PEOPLE = 1000;
 
+/** What the menu shows besides what the person's permissions open. */
+export interface MenuExtras {
+  myLms?: (principal: Principal) => boolean;
+  support?: (principal: Principal) => boolean;
+}
+
 export function registerMeRoutes(
   api: Api,
-  showsMyLms: (principal: Principal) => boolean = () => false,
+  shows: MenuExtras = {},
   told: ShortCache<void> = shortCache({ keepMs: QUIET_MS, maxEntries: MAX_PEOPLE }),
 ): void {
   /** Who is signed in and what they may do; the web app reads it to decide what to show. */
@@ -34,7 +40,11 @@ export function registerMeRoutes(
           ),
         );
       }
-      return showsMyLms(principal) ? { ...principal, manyLms: true as const } : principal;
+      return {
+        ...principal,
+        ...(shows.myLms?.(principal) && { manyLms: true as const }),
+        ...(shows.support?.(principal) && { support: true as const }),
+      };
     },
   });
 }
