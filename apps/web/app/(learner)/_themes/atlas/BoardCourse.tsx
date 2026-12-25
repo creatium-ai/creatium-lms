@@ -2,8 +2,8 @@ import type { JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
 import type { HomeCourse } from '../../_home/model';
 import styles from './board.module.css';
-import { LessonIcon } from './LessonIcon';
-import ui from './ui.module.css';
+import { LessonIcon } from '../paper/LessonIcon';
+import ui from '../paper/ui.module.css';
 
 /** A longer name is set smaller, so all of it fits. */
 const LONG_NAME = 36;
@@ -51,7 +51,7 @@ export function BoardCourse(props: { course: HomeCourse; hasFinishedAll: boolean
   return (
     <section className={styles.course} aria-label="Active course">
       <h2 data-long={title.length > LONG_NAME || undefined}>{title}</h2>
-      {words === null ? null : <p className={styles.about}>{words}</p>}
+      {words === undefined ? null : <p className={styles.about}>{words}</p>}
       <ShellLink
         className={`${ui.button} ${styles.go}`}
         href={href}
@@ -60,7 +60,7 @@ export function BoardCourse(props: { course: HomeCourse; hasFinishedAll: boolean
         {action}
       </ShellLink>
       <Ring percent={percent ?? 0} />
-      {next === null ? null : <Next lesson={next} />}
+      {next === undefined ? null : <Next lesson={next} />}
     </section>
   );
 }

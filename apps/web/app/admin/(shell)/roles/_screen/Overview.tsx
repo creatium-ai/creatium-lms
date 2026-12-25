@@ -43,7 +43,7 @@ const columnsFor = ({ counts, learners }: RoleCardsProps): TableColumn<MatrixRow
     key: 'learner',
     header: (
       <S.RoleHead>
-        {C.LEARNER} <S.Count>{C.learnerCount(learners)}</S.Count>
+        {C.LEARNER} <Count count={C.tabCount(learners)} />
       </S.RoleHead>
     ),
     align: 'center',

@@ -58,7 +58,7 @@ describe('the learner theme', () => {
 
   it('is one that is known, or none', () => {
     const chosen = (theme: unknown) => LearnerThemeChoice.safeParse({ theme }).success;
-    expect(['paper', 'studio', null].map(chosen)).toEqual([true, true, true]);
+    expect(['paper', 'studio', 'atlas', null].map(chosen)).toEqual([true, true, true, true]);
     expect(['neon', '', undefined].map(chosen)).toEqual([false, false, false]);
   });
 

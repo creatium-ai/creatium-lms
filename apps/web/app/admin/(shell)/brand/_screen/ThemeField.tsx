@@ -4,12 +4,17 @@ import type { LearnerThemeId } from '@open-lms/contracts';
 import { CheckIcon, SectionCard } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { COPY } from './copy';
+import atlas from './previews/atlas.webp';
 import paper from './previews/paper.webp';
 import studio from './previews/studio.webp';
 import * as S from './theme-styles';
 
 /** Each theme's own home, with sample courses. */
-const PREVIEWS: Readonly<Record<LearnerThemeId, string>> = { paper: paper.src, studio: studio.src };
+const PREVIEWS: Readonly<Record<LearnerThemeId, string>> = {
+  paper: paper.src,
+  studio: studio.src,
+  atlas: atlas.src,
+};
 const CHECK = 16;
 
 export interface ThemeChoice {

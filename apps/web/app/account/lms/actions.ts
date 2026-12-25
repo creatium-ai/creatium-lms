@@ -26,8 +26,12 @@ async function make(body: NewLmsBody, tried: readonly string[]): Promise<Created
   }
   const why = problemOf(made.failure);
   // It may have been made all the same, by this request or by the one before it.
-  const maybe = why === 'unknown' || (why === 'taken' && tried.includes(body.slug));
-  return (maybe && (await ownAt([body.slug]))) || { ok: false, why };
+  if (why === 'unknown' || (why === 'taken' && tried.includes(body.slug))) {
+    return (await ownAt([body.slug])) ?? { ok: false, why };
+  }
+  // A page that was read again does not know what it asked for before.
+  const theirs = why === 'taken' && (await ownAt([body.slug]))?.ok;
+  return { ok: false, why: theirs ? 'yours' : why };
 }
 
 /** What to say about something typed that cannot be used. */

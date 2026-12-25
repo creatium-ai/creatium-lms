@@ -31,12 +31,25 @@ export interface CourseCard {
   state: CourseState;
   /** How far, 0 to 100, or null before the start. */
   percent: number | null;
+  /** Lessons added after they finished it, still to do. Left out: none. */
+  added?: number;
   /** The home, open on this course. */
   href: string;
   /** By when it has to be done. Left out: there is no date, or it is done. */
   due?: PathDue;
-  /** The moment it was completed. Left out while it is not. */
+  /** The moment it was completed. Left out while there is something to do in it. */
   completedAt?: string;
+}
+
+/** One card beside the course. Only one of them is `current`: where Continue leads. */
+export interface HomeModule {
+  id: string;
+  title: string;
+  state: 'done' | 'current' | 'started' | 'not_started';
+  /** How far, 0 to 100. */
+  percent: number;
+  /** Its next lesson, or its first one once it is done. */
+  href: string;
 }
 
 /** The course the home is open on. */
@@ -47,13 +60,21 @@ export interface HomeCourse {
   cover: string;
   state: CourseState;
   percent: number | null;
+  /** Lessons added after they finished it, still to do. Left out: none. */
+  added?: number;
   action: 'Start' | 'Continue' | 'Open';
   /** Where the action leads: the next lesson, or the course where it has no lessons to choose. */
   href: string;
-  /** What it is, or how many of its lessons are done. Null when nobody can say. */
-  about: string | null;
-  /** The lesson to go on with. Null when it is done, holds one thing, or could not be read. */
-  next: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'> | null;
+  /** Everything in the course by type. */
+  upskillHref: string;
+  /** A course that was never divided into modules has its lessons as cards. */
+  unit: 'Modules' | 'Lessons';
+  /** Empty for a course of one item. Null when they could not be read. */
+  modules: readonly HomeModule[] | null;
+  /** What it is, or how many of its lessons are done. Left out when nobody can say. */
+  about?: string;
+  /** The lesson to go on with. Left out: it is done, holds one thing, or could not be read. */
+  next?: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'>;
 }
 
 export interface HomeCourses {
@@ -74,8 +95,8 @@ export type HomeTotals = Pick<
 >;
 
 export interface LearnerHome extends HomeCourses {
-  /** Null when they could not be read. */
-  totals: HomeTotals | null;
+  /** Only for a theme that shows them. Null when they could not be read. */
+  totals?: HomeTotals | null;
   /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
   /** The skills of their profile. Empty for most people. */

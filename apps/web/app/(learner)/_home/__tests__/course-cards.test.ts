@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { myCourse } from '../../../../test/learning';
 import type { MyCourse } from '../../../_api/my-course';
-import { courseCards, firstOf } from '../course-cards';
+import { courseCards, firstOf, isAllFinished } from '../course-cards';
 
 function course(title: string, over: Partial<MyCourse> = {}): MyCourse {
   const base = myCourse();
@@ -38,13 +38,29 @@ it('leaves out a finished course that was taken offline, as it cannot open', () 
   expect(courseCards([course('gone', { state: 'completed', available: false })])).toEqual([]);
 });
 
-it('has the date of a course still to do, and the day of a finished one', () => {
-  const dueAt = '2020-01-02T12:00:00.000Z';
-  const completedAt = '2020-01-01T12:00:00.000Z';
-  const [open, done] = courseCards([
-    course('open', { dueAt }),
-    course('done', { dueAt, completedAt, state: 'completed' }),
+it('says that lessons were added to a finished course, after the courses never finished', () => {
+  const grown = course('grown', { state: 'completed', itemCounts: { total: 3, completed: 2 } });
+  const done = course('done', { state: 'completed', itemCounts: { total: 2, completed: 2 } });
+  const cards = courseCards([done, grown, course('new')]);
+  expect(cards.map(({ title, state, percent, added }) => [title, state, percent, added])).toEqual([
+    ['new', 'not_started', null, 0],
+    ['grown', 'in_progress', 66, 1],
+    ['done', 'completed', 100, 0],
   ]);
-  expect(open).toMatchObject({ due: { at: dueAt, overdue: true }, completedAt: undefined });
-  expect(done).toMatchObject({ due: undefined, completedAt });
+  expect(firstOf([done, grown])?.enrolmentId).toBe('grown');
+  expect([isAllFinished([done]), isAllFinished([done, grown])]).toEqual([true, false]);
+
+  it('has the date of a course still to do, and the day of a finished one', () => {
+    const dueAt = '2020-01-02T12:00:00.000Z';
+    const completedAt = '2020-01-01T12:00:00.000Z';
+    const finished = { dueAt, completedAt, state: 'completed' } as const;
+    const [open, grown, done] = courseCards([
+      course('open', { dueAt }),
+      course('grown', { ...finished, itemCounts: { total: 3, completed: 2 } }),
+      course('done', finished),
+    ]);
+    expect(open).toMatchObject({ due: { at: dueAt, overdue: true }, completedAt: undefined });
+    expect(grown).toMatchObject({ added: 1, due: undefined, completedAt: undefined });
+    expect(done).toMatchObject({ due: undefined, completedAt });
+  });
 });

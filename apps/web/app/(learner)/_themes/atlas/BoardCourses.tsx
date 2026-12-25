@@ -2,12 +2,12 @@
 
 import { useState, type JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
-import type { LearnerHome } from '../../_home/model';
+import type { HomeTotals, LearnerHome } from '../../_home/model';
 import { MY_COURSES_PATH } from '../../_ui/routes';
 import { boardOf, MOST_CARDS, type BoardFilter } from './board';
 import { BoardCard } from './BoardCard';
 import styles from './board-courses.module.css';
-import ui from './ui.module.css';
+import ui from '../paper/ui.module.css';
 
 const CHOICES: readonly (readonly [BoardFilter, string])[] = [
   ['all', 'All'],
@@ -40,10 +40,11 @@ const Tabs = ({ shown, onShow }: TabsProps): JSX.Element => (
   </div>
 );
 
-type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore' | 'totals'>;
+type TotalsProps = { totals: HomeTotals | null };
+type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore'> & TotalsProps;
 
 /** The way to all of them, with how many there are when that is known. */
-function SeeAll({ totals }: Pick<LearnerHome, 'totals'>): JSX.Element {
+function SeeAll({ totals }: TotalsProps): JSX.Element {
   const count = totals === null ? 0 : totals.inProgress + totals.finished + totals.notStarted;
   return (
     <ShellLink className={styles.all} href={MY_COURSES_PATH}>

@@ -1,11 +1,11 @@
-import { cleanup } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { myCourse } from '../../../../../test/learning';
 import { resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { defaultPictureOf } from '../../../../admin/(shell)/courses/_cover/picture';
 import { courseCards } from '../../../_home/course-cards';
-import { BoardCourses } from '../BoardCourses';
+import { ChangeCourse } from '../ChangeCourse';
 import { CourseAbout } from '../CourseAbout';
 import { Courses } from '../Courses';
 import { Cover } from '../Cover';
@@ -44,12 +44,11 @@ describe('the picture of a course', () => {
     expect(new Set(pictures(container))).toEqual(new Set([address]));
   });
 
-  it.each(CASES)('is the %s one on the home', (_, cover, address) => {
+  it.each(CASES)('is the %s one where the course is changed', (_, cover, address) => {
     const courses = courseCards([courseWith(cover)]);
-    const { container } = renderInTheme(
-      <BoardCourses courses={courses} hasMore={false} totals={null} />,
-    );
-    expect(pictures(container)).toEqual([address]);
+    const { container } = renderInTheme(<ChangeCourse courses={courses} hasMore activeId={ID} />);
+    screen.getByRole('button', { name: 'Change course' }).click();
+    return vi.waitFor(() => expect(pictures(container)).toEqual([address]));
   });
 
   it('is the one the course page is given', () => {

@@ -32,6 +32,12 @@ const isHere = ({ href }: Connected): boolean => href.startsWith('/');
 /** The coach the frame knows, for a page that is not told of one. Null outside the frame. */
 export const useCoach = (): Coach | null => useContext(TalkContext).coach;
 
+/** Whether the frame has a coach that opens, for a page that has no answer of its own yet. */
+export function useHasOpenCoach(): boolean {
+  const coach = useCoach();
+  return coach !== null && isConnected(coach);
+}
+
 export function CoachPicture({ coach }: { coach: Coach }): JSX.Element {
   const { coachTalk: styles } = useLook();
   return (
@@ -133,7 +139,7 @@ export function TalkButton({
   );
 }
 
-/** The way to the coach in the bar. Only once one is connected. */
+/** In the bar of every page but the home, which has the coach itself. Only once one is connected. */
 export function AskCoach(): JSX.Element | null {
   const { coachTalk: styles } = useLook();
   const { coach, isOpen, toggle } = useContext(TalkContext);

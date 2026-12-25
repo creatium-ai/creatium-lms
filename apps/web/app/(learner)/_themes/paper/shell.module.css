@@ -148,7 +148,6 @@
 }
 
 /* The way to the coach has no box of its own. The welcome on the home has a button for it. */
-.coach,
 .onHome {
   display: contents;
 }

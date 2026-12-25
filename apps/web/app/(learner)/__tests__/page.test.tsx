@@ -110,7 +110,8 @@ describe('with sample data', () => {
 
   it('shows the coach and every skill with its score', async () => {
     await open('/learner', await HomePage({}));
-    expect(screen.getByRole('link', { name: 'Ask your coach' })).toBeTruthy();
+    const coach = screen.getByRole('region', { name: 'Your coach' });
+    expect(within(coach).getByRole('link', { name: 'Talk to your coach' })).toBeTruthy();
     const cards = within(screen.getByRole('list', { name: 'Your skills' })).getAllByRole(
       'listitem',
     );
@@ -172,7 +173,7 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it.each([
-    ['/learner', () => HomePage({}), 'Home', /^Your courses will/],
+    ['/learner', () => HomePage({}), 'Home', /^Your first course will/],
     [
       '/settings',
       () => SettingsPage({ searchParams: NO_QUERY }),
@@ -190,7 +191,7 @@ describe('in production, even with the sample setting on', () => {
     expect(screen.queryByText(/Your logo|Your company/)).toBeNull();
   });
 
-  it('shows the course, with the coach from the settings in the bar', async () => {
+  it('shows the course with the coach from the settings below it', async () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: { ...PROFILE, skills: [] } });
     vi.stubEnv('LMS_COACH_URL', 'https://coach.example.org/i/1');
     vi.stubEnv('LMS_COACH_NAME', 'Ada');
@@ -199,8 +200,10 @@ describe('in production, even with the sample setting on', () => {
       data: { items: [myCourse()], nextCursor: null },
     });
     await open('/learner', await HomePage({}));
-    expect(screen.getByRole('button', { name: 'Ask your coach' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Talk to your coach' })).toBeNull();
+    const coach = within(screen.getByRole('region', { name: 'Your coach' }));
+    const talk = coach.getByRole('button', { name: 'Talk to your coach' });
+    expect(talk).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ask your coach' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Start Fire safety at work' })).toBeTruthy();
   });
 
@@ -231,13 +234,16 @@ describe('in production, even with the sample setting on', () => {
     expect(listMyCourses).toHaveBeenCalledTimes(50);
   });
 
-  it('offers no coach on Home or anywhere else before one is connected', async () => {
+  it('shows the coach on Home before it is connected, and offers nothing that would not open', async () => {
     vi.mocked(listMyCourses).mockResolvedValue({
       ok: true,
       data: { items: [myCourse()], nextCursor: null },
     });
     await open('/learner', await HomePage({}));
-    expect(screen.queryByText(/your coach|Not connected yet/)).toBeNull();
+    const coach = within(screen.getByRole('region', { name: 'Your coach' }));
+    expect(coach.getByText('Not connected yet')).toBeTruthy();
+    expect(coach.queryByRole('link')).toBeNull();
+    expect(coach.queryByRole('button')).toBeNull();
     cleanup();
     vi.mocked(listMyCourses).mockResolvedValue({
       ok: true,
@@ -261,7 +267,7 @@ describe('in production, even with the sample setting on', () => {
     vi.stubEnv('LMS_COACH_URL', 'https://coach.example.org/i/1');
     vi.mocked(listMyCourses).mockResolvedValue({ ok: false, reason: 'unavailable' } as never);
     await open('/learner', await HomePage({}));
-    expect(screen.getByRole('button', { name: 'Ask your coach' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Your coach' })).toBeTruthy();
     expect(screen.getByText('Your courses could not load.')).toBeTruthy();
   });
 });
@@ -293,7 +299,7 @@ describe("the person's own skills and progress", () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: false, failure: DOWN });
     await open('/learner', await HomePage({}));
     expect(screen.getByText('We could not reach the server')).toBeTruthy();
-    expect(screen.queryByText(/^Your courses will/)).toBeNull();
+    expect(screen.queryByText(/^Your first course will/)).toBeNull();
   });
 
   it('opens a skill of the profile, by name and level, with nothing invented under it', async () => {

@@ -4,7 +4,7 @@ import { LocalDate } from '../../_courses/LocalDate';
 import type { CourseCard } from '../../_home/model';
 import { coursePath } from '../../_ui/routes';
 import styles from './board-courses.module.css';
-import { Cover } from './Cover';
+import { Cover } from '../paper/Cover';
 
 type Tone = 'late' | CourseCard['state'];
 

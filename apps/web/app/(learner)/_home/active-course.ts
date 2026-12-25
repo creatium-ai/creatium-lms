@@ -5,8 +5,9 @@ import { toCourseRow } from '../_courses/course-row';
 import { toCourse } from '../_learning/from-outline';
 import { sampleCourse } from '../_learning/load';
 import { nextItemOf, type Course } from '../_learning/model';
-import { coursePath } from '../_ui/routes';
+import { coursePath, upskillPath } from '../_ui/routes';
 import { shownPercent } from './course-cards';
+import { homeModules } from './home-modules';
 import type { HomeCourse } from './model';
 import { usesSample } from './uses-sample';
 
@@ -41,22 +42,34 @@ async function contentOf({ course, itemCounts }: MyCourse): Promise<Course | nul
   return outline.ok ? toCourse(outline.data, course.description) : null;
 }
 
-/** The course the home opens on, with the lesson to go on with. */
+function partsOf(content: Course | null | undefined): Pick<HomeCourse, 'unit' | 'modules'> {
+  if (content) {
+    return homeModules(content);
+  }
+  return { unit: 'Modules', modules: content === null ? null : [] };
+}
+
+/** The course the home opens on, with its modules and the lesson to go on with. */
 export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   const { id, title } = mine.course;
   const row = toCourseRow(mine);
   const content = await contentOf(mine);
-  // A finished course opens whole.
-  const next = content && mine.state !== 'completed' ? nextItemOf(content) : undefined;
+  const parts = partsOf(content);
+  // A finished course opens whole, and one of a single item opens as that item on its own page.
+  const next =
+    content && row.state !== 'completed' && parts.modules?.length ? nextItemOf(content) : undefined;
   return {
     id,
     title,
     cover: row.cover,
-    state: mine.state,
+    state: row.state,
     percent: shownPercent(row),
-    action: ACTION[mine.state],
+    added: row.added,
+    action: ACTION[row.state],
     href: next?.href ?? coursePath(id),
-    about: row.kind,
-    next: next ?? null,
+    upskillHref: upskillPath(id),
+    ...parts,
+    about: row.kind ?? undefined,
+    next,
   };
 }

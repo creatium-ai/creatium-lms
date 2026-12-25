@@ -1,6 +1,6 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import { visibleModules } from '../_course/outline-model';
-import { percentSoFar, shareSoFar } from '../../admin/_ui/percent';
+import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
@@ -35,9 +35,18 @@ function totalOf(items: readonly MyItem[]): string | null {
   return lengths.includes(0) ? null : durationText(lengths.reduce((sum, one) => sum + one, 0));
 }
 
+/** How far. A finished course counts its lessons, as some can have been added since. */
+function percentOf({ state, itemCounts, attempt }: MyOutline): number {
+  if (state !== 'completed') {
+    return percentSoFar(attempt?.progress ?? 0);
+  }
+  const { completed, total } = itemCounts;
+  return total === 0 ? FULL : percentOfAll(completed, total);
+}
+
 /** A course made of modules, as the API tells it, for the theme's course screen. */
 export function toCourse(outline: MyOutline, summary: string | null): Course {
-  const { courseId, title, state, completedAt, dueAt, attempt, modules } = outline;
+  const { courseId, title, completedAt, dueAt, modules } = outline;
   return {
     id: courseId,
     title,
@@ -48,7 +57,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     due: dueAt,
     certificateAt: null,
     finishedOn: completedAt,
-    percent: state === 'completed' ? FULL : percentSoFar(attempt?.progress ?? 0),
+    percent: percentOf(outline),
     // Items open in any order, so no module waits for another.
     modules: visibleModules(modules).map(({ id, title: name, items }) => ({
       id,

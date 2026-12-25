@@ -4,6 +4,7 @@ import { signedInAs } from '../../../../test/me';
 import { resetRequest } from '../../../../test/next-headers';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
+import { loadBrand } from '../../../_api/brand';
 import { loadMe, type MeResult } from '../../../_api/me';
 import HomePage from '../../(shell)/page';
 import { AdminShell } from '../../_ui/AdminShell';
@@ -16,8 +17,10 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
 
 const SECRET = 'the page body';
+const named = (name: string | null) => vi.mocked(loadBrand).mockResolvedValue({ name } as never);
 const answer = (result: MeResult) => vi.mocked(loadMe).mockResolvedValue(result);
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
@@ -30,6 +33,7 @@ beforeEach(() => {
   resetNavigation();
   resetRequest();
   vi.mocked(loadMe).mockReset();
+  named(null);
 });
 afterEach(cleanup);
 
@@ -184,6 +188,14 @@ describe('the browser-tab title', () => {
   it('is the page name for a person who may open the page', async () => {
     answer(signedInAs('it_admin'));
     expect(await title('audit')).toBe('Audit log');
+  });
+
+  it('has the name of the company, but not for a person who is signed out', async () => {
+    named('Harbor Tools');
+    answer(signedInAs('it_admin'));
+    expect(await adminTitle('audit')()).toEqual({ title: 'Audit log · Harbor Tools admin' });
+    answer({ kind: 'signed_out' });
+    expect(await title('audit')).toBe('You are signed out');
   });
 
   it('does not name a page the person may not open', async () => {

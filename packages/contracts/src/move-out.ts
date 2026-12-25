@@ -48,6 +48,8 @@ const Count = z.number().int().nonnegative();
 
 /** How much there is to copy. It can be asked before the pause. */
 export const MoveSize = z.object({
+  /** Names the tables and columns that move. Two LMSs of the same version have the same one. */
+  layout: z.string().max(64),
   /** How many rows each table has, by its name. */
   rows: z.record(z.string(), Count),
   files: Count,

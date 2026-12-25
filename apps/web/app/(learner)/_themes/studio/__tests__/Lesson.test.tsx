@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../../test/learning';
 import { resetNavigation } from '../../../../../test/next-navigation';
@@ -7,6 +7,8 @@ import { renderInTheme } from '../../../../../test/render';
 import { launchItem } from '../../../_client/learner-api';
 import { ItemView } from '../../../_course/ItemView';
 import { LessonsIn } from '../../../_course/look';
+import { useNotedPresses } from '../../../_course/opened-by-press';
+import { itemPath } from '../../../_ui/routes';
 import { Lesson } from '../Lesson';
 
 vi.mock('next/navigation', async () => {
@@ -29,11 +31,27 @@ const show = (itemId: string, source = outline()) =>
       </LessonsIn>,
     ),
   );
-const pressed = (hasBeenActive: boolean) =>
-  Object.defineProperty(navigator, 'userActivation', {
-    configurable: true,
-    value: { hasBeenActive },
-  });
+/** The page the learner comes from, with a link to each lesson. */
+function Before() {
+  useNotedPresses();
+  return [ITEMS.objections, ITEMS.pricing].map((id) => (
+    <a key={id} href={itemPath(COURSE_ID, id)} onClick={(event) => event.preventDefault()}>
+      {id}
+    </a>
+  ));
+}
+const press = (id: string) => {
+  render(<Before />);
+  fireEvent.click(screen.getByText(id));
+  cleanup();
+  window.history.pushState(null, '', itemPath(COURSE_ID, id));
+};
+const comeBackTo = (id: string) => {
+  render(<Before />);
+  window.history.replaceState(null, '', itemPath(COURSE_ID, id));
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  cleanup();
+};
 
 beforeEach(() => {
   vi.stubGlobal('matchMedia', () => new EventTarget());
@@ -45,7 +63,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  Reflect.deleteProperty(navigator, 'userActivation');
   vi.unstubAllGlobals();
 });
 
@@ -61,14 +78,42 @@ describe('a lesson in the Room', () => {
   });
 
   it('plays its video at once for a learner who opened it', async () => {
-    pressed(true);
+    press(ITEMS.objections);
     await show(ITEMS.objections);
     expect(launchItem).toHaveBeenCalledTimes(1);
     expect(document.querySelector('video')).not.toBeNull();
   });
 
+  it('plays the next lesson of the course too, and one that is already finished', async () => {
+    const [, video] = outline().modules.flatMap(({ items }) => items);
+    const two = changed(outline(), (item) =>
+      item.id === ITEMS.pricing ? done({ ...video!, id: item.id }) : item,
+    );
+    press(ITEMS.objections);
+    await show(ITEMS.objections, two);
+    cleanup();
+    press(ITEMS.pricing);
+    await show(ITEMS.pricing, two);
+    expect(launchItem).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(launchItem).mock.lastCall).toContain(ITEMS.pricing);
+  });
+
+  it('waits for a press after Back or Forward, although the learner pressed before', async () => {
+    // What a browser says for the rest of a visit, once anything was pressed.
+    vi.stubGlobal('navigator', { ...navigator, userActivation: { hasBeenActive: true } });
+    press(ITEMS.objections);
+    await show(ITEMS.objections);
+    cleanup();
+    vi.mocked(launchItem).mockClear();
+    comeBackTo(ITEMS.objections);
+    await show(ITEMS.objections);
+    expect(launchItem).not.toHaveBeenCalled();
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Play video' })));
+    expect(launchItem).toHaveBeenCalledTimes(1);
+  });
+
   it('waits for a press where the page was loaded anew', async () => {
-    pressed(false);
+    window.history.replaceState(null, '', itemPath(COURSE_ID, ITEMS.objections));
     await show(ITEMS.objections);
     expect(launchItem).not.toHaveBeenCalled();
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Play video' })));

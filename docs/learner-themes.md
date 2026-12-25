@@ -1,7 +1,7 @@
 # Learner themes
 
 A theme is a whole look for the learner app, not only its colors. It brings its own components, so
-two themes can place the same things in different ways. Everything lives in
+themes can place the same things in different ways. Everything lives in
 `apps/web/app/(learner)`.
 
 | Part                    | What it does                                                         |
@@ -14,9 +14,10 @@ two themes can place the same things in different ways. Everything lives in
 | `_learning/`            | What the other screens hold: skills, courses, scores and connectors. |
 | `_themes/types.ts`      | What every theme must provide: the frame and each screen.            |
 | `_themes/navigation.ts` | The menu items. A theme can show fewer.                              |
-| `_themes/_shared/`      | Parts that are the same in both themes. Each colors them itself.     |
+| `_themes/_shared/`      | Parts that are the same in every theme. Each colors them itself.    |
 | `_themes/paper/`        | "Paper", the default: ink on warm paper, a course and its modules.   |
 | `_themes/studio/`       | "Room": dark glass over a picture of a room, the coach beside it.    |
+| `_themes/atlas/`        | "Atlas": Paper with another home: a board of all their courses.      |
 
 ## Add a theme
 
@@ -59,7 +60,7 @@ An admin picks one theme on **Admin > Brand**, and every learner of the organisa
 Learners have no choice of their own. The API gives the choice with the rest of the brand, so a page
 and its loading screen are drawn in the right theme from the start.
 
-Until an admin has picked one, the install decides: set `LEARNER_THEME` to `paper` or `studio`. Empty,
+Until an admin has picked one, the install decides: set `LEARNER_THEME` to `paper`, `studio` or `atlas`. Empty,
 or an unknown id, is `paper`. A saved theme that no longer exists counts as none picked, so
 the install decides again. When the brand cannot be read, a learner keeps the theme they last saw.
 
@@ -82,7 +83,7 @@ Compose and the one-container image pass the name on. On Render, Railway and Cap
 [own Keycloak](../deploy/helm/README.md#4-set-up-keycloak) the same name as `learner.name`.
 
 Set `LMS_LOGO` to show a logo beside the menu in place of the name. Give the https address of a
-picture that reads well on dark glass for the Room theme, or on light paper for the Paper theme, or a path on this
+picture that reads well on dark glass for the Room theme, or on light paper for Paper and Atlas, or a path on this
 site, such as `/logo.png`. The name is still read out by screen readers. Any other address, such as
 `http://` or `//example.com/logo.png`, is ignored and the name is shown.
 
@@ -104,7 +105,8 @@ an administrator wrote in Keycloak, under **Realm settings > Localization**, is 
 
 The home always shows a coach. Set `LMS_COACH_URL` to connect it: "Talk to your coach" then opens that
 https address beside the page, and every other page has "Ask your coach". Without an https address the
-home says that the coach is not connected yet, and the other pages leave it out. `LMS_COACH_NAME` is
+home says that the coach is not connected yet, and the other pages leave it out. The Room theme leaves it
+out of the home too, so the courses get the whole page. Atlas has "Ask your coach" in the bar on every page. `LMS_COACH_NAME` is
 its name and `LMS_COACH_IMAGE` the https address of its picture; without a picture the first letter of
 the name shows. The coach is the same for everyone.
 
@@ -147,7 +149,7 @@ see it from the next page they open. Every change is in the audit log.
 | Choice        | In the admin                        | On the learner screens              |
 | ------------- | ----------------------------------- | ----------------------------------- |
 | Learner theme | Not shown                           | All of them                         |
-| Color         | The menu, headings and buttons      | Paper: buttons. Room: the glass     |
+| Color         | The menu, headings and buttons      | Paper, Atlas: buttons. Room: glass  |
 | Logo          | In the menu                         | In the menu, in place of `LMS_LOGO` |
 | Learner home  | Not shown                           | The picture behind every screen     |
 | Admin home    | Behind the greeting on Home         | Not shown                           |
@@ -170,7 +172,8 @@ An admin who may change the brand can also change the picture on admin Home righ
 
 A theme gives the address of its own picture as `picture`, and draws the organisation's when its frame
 gets a `background`. The colors come as `look`, and a theme turns them into its own CSS variables: Paper
-with `learnerStyle`, Room with `studio/room-style.ts`.
+with `learnerStyle`, Room with `studio/room-style.ts`. Atlas uses the frame and the other screens of Paper.
+It sets `showsTotals`, so its home also gets the numbers of all their courses.
 
 ## Add a screen
 

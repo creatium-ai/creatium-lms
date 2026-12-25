@@ -14,7 +14,6 @@ const COACH: Coach = { name: 'Ada', image: null, href: 'https://coach.example.or
 const HOME: LearnerHome = {
   coach: null,
   skills: [],
-  totals: null,
   courses: [],
   hasMore: false,
   hasFinishedAll: false,
@@ -52,7 +51,7 @@ describe.each(['/learner', '/courses'] as const)('%s with no courses', (path) =>
   it('says welcome and what will show here, and offers nothing that is not there', () => {
     show();
     expect(title()).toBe('Welcome, Li');
-    expect(screen.getByText('Your courses will show up here.')).toBeTruthy();
+    expect(screen.getByText('Your first course will show up here.')).toBeTruthy();
     expect([talk(), toAdmin()]).toEqual([null, null]);
   });
 

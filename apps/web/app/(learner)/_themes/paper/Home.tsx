@@ -1,42 +1,49 @@
 import type { JSX } from 'react';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import type { LearnerHome } from '../../_home/model';
-import board from './board.module.css';
-import { BoardCourse } from './BoardCourse';
-import { BoardCourses } from './BoardCourses';
-import { BoardNumbers } from './BoardNumbers';
+import { EmptyCard } from './parts';
 import styles from './home.module.css';
+import { HomeCoach } from './HomeCoach';
+import { HomeCourse } from './HomeCourse';
+import { HomeFrame } from './HomeFrame';
+import { HomeModules } from './HomeModules';
 import { HomeSkills } from './HomeSkills';
 import { NoCourses } from './NoCourses';
-import { EmptyCard } from './parts';
 
-/** The course to go on with and the numbers beside it, then all the courses. */
+/** The coach still has its row: only the courses are missing. */
+function Unread({ talk }: { talk: JSX.Element | null }): JSX.Element {
+  const card = (
+    <div className={styles.none}>
+      <EmptyCard icon="courses" title="Your courses could not load.">
+        <RetryButton />
+      </EmptyCard>
+    </div>
+  );
+  return talk === null ? card : <HomeFrame course={card} modules={null} coach={talk} />;
+}
+
+/** The course with its modules beside it, and the coach below. */
 function Main({ home }: { home: LearnerHome }): JSX.Element {
-  const { active, coach, courses, hasFinishedAll, hasMore, totals } = home;
-  if (courses === null) {
-    return (
-      <div className={styles.none}>
-        <EmptyCard icon="courses" title="Your courses could not load.">
-          <RetryButton />
-        </EmptyCard>
-      </div>
+  const { active, coach, hasFinishedAll } = home;
+  const talk = coach === null ? null : <HomeCoach coach={coach} />;
+  if (active === null) {
+    return home.courses === null ? (
+      <Unread talk={talk} />
+    ) : (
+      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} />
     );
   }
-  if (active === null) {
-    return <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} />;
-  }
+  const hasModules = active.modules === null || active.modules.length > 0;
   return (
-    <>
-      <div className={board.top}>
-        <BoardCourse course={active} hasFinishedAll={hasFinishedAll} />
-        <BoardNumbers totals={totals} />
-      </div>
-      <BoardCourses courses={courses} hasMore={hasMore} totals={totals} />
-    </>
+    <HomeFrame
+      course={<HomeCourse home={home} course={active} />}
+      modules={hasModules ? <HomeModules key={active.id} course={active} /> : null}
+      coach={talk}
+    />
   );
 }
 
-/** The skills of the profile come last, for the people who have them. */
+/** One course at a time. The skills of the profile come after it, for the people who have them. */
 export function Home({ home }: { home: LearnerHome }): JSX.Element {
   return (
     <>
