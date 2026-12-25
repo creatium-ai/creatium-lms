@@ -35,7 +35,7 @@ export function ToolLessonFields(props: ToolLessonFieldsProps): JSX.Element {
         isMissing={errors.tool === true}
         disabled={isStarted}
         hint={isStarted ? C.kindFixed : undefined}
-        onChange={(toolId) => set({ toolId })}
+        onChange={lesson.choose}
       />
       <S.Two>
         <TextField

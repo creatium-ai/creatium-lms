@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { fieldId } from '../_form/useCourseForm';
 import type { LessonTools } from '../_tool/load';
 import { TOOL_FIELD_ID } from '../_tool/ToolField';
+import { linkFor } from '../_tool/tool-link';
 import { useLessonTools } from '../_tool/useLessonTools';
 import type { DraftItem } from './draft';
 import {
@@ -47,6 +48,8 @@ export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
     setErrors({});
     setTyped((now) => ({ ...now, ...change }));
   };
+  const choose = (toolId: string) =>
+    set({ toolId, url: linkFor(toolId, values, was ? toolValuesOf(was) : undefined) });
   /** The lesson, or null after saying what is wrong and going to it. */
   const check = (key: string): DraftItem | null => {
     const checked = checkTool({ values, tool, was, key });
@@ -64,6 +67,7 @@ export function useToolLesson({ was, isWanted }: ToolLessonOptions) {
     values,
     errors,
     set,
+    choose,
     check,
     name: nameOfTool(values, tool),
     isTyped: typed.title.trim() !== '' || typed.url.trim() !== '',

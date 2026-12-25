@@ -9,6 +9,7 @@ import { ModulesPage } from '../../../pages/modules-page';
 
 const TOOL = 'Practice coach';
 const QUIZ = 'Quiz tool';
+const START = 'https://coach.example.org/lti/launch';
 const LESSON = 'First practice call';
 
 const toolField = (page: Page) =>
@@ -38,12 +39,40 @@ test.describe('an outside tool as a lesson', () => {
     await modules.open(COURSES.divided);
     await modules.choose(modules.itemMenu(LESSON), 'Change');
     await expect(toolField(page)).toContainText(TOOL);
-    await expect(courses.dialogField('Link in the tool')).toHaveValue(
-      'https://coach.example.org/lti/launch',
-    );
+    await expect(courses.dialogField('Link in the tool')).toHaveValue(START);
     await courses.dialogField('Name').fill('Second practice call');
     await courses.dialogButton('Save').click();
     await expect(modules.item('Second practice call')).toContainText('Outside tool');
+  });
+
+  test('starts at the page of another tool once that is chosen', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const api = toolCourses(request, await signInAs('admin'));
+    await api.addTool(QUIZ);
+    const modules = await openStep(page);
+    const { courses } = modules;
+    const choose = async (name: string) => {
+      await toolField(page).click();
+      await page.getByRole('option', { name }).click();
+    };
+    await choose(TOOL);
+    await courses.dialogField('Name').fill(LESSON);
+    await courses.dialogButton('Add tool').click();
+    await courses.dialogButton('Done').click();
+    await modules.next.click();
+    await expect(courses.heading('Review and publish')).toBeVisible();
+
+    await modules.open(COURSES.divided);
+    await modules.choose(modules.itemMenu(LESSON), 'Change');
+    const link = courses.dialogField('Link in the tool');
+    await expect(link).toHaveValue(START);
+    await choose(QUIZ);
+    await expect(link).toHaveValue('');
+    await choose(TOOL);
+    await expect(link).toHaveValue(START);
   });
 
   test('that was removed meanwhile is named, and nothing is lost', async ({

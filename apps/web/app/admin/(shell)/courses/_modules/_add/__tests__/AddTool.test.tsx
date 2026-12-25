@@ -22,6 +22,7 @@ vi.mock('../../../_cover/defaults', () => ({
 const COACH = { id: '44444444-4444-4444-8444-444444444401', name: 'Practice coach' };
 const QUIZ = { id: '44444444-4444-4444-8444-444444444402', name: 'Quiz tool' };
 const LINK = 'https://coach.example.org/call';
+const OTHER_LINK = 'https://quiz.example.org/prices';
 const SETTINGS = '/admin/settings/outside-tools';
 const packages = { note: null, ready: vi.fn(), take: vi.fn(), read: vi.fn() };
 let latest: Draft = [];
@@ -45,6 +46,8 @@ const choose = async (name: string) => {
 };
 const told = () => screen.getByRole('dialog').textContent;
 const lessons = () => latest.flatMap(({ items }) => items);
+/** What a save sends of every lesson. */
+const sent = () => savedOf(latest, FIRST_DRAFT).flatMap(({ items }) => items.map((i) => i.content));
 const answers = (view: LessonTools) => api.lessonToolsAction.mockResolvedValue(view);
 
 async function openTool(): Promise<void> {
@@ -94,8 +97,7 @@ describe('adding a lesson in an outside tool', () => {
     type(C.name, 'Second quiz');
     await press(EDITOR_COPY.added);
     expect(lessons().map(({ title }) => title)).toEqual([QUIZ.name, 'Second quiz']);
-    const [{ items }] = savedOf(latest, FIRST_DRAFT) as [ReturnType<typeof savedOf>[0]];
-    expect(items.map(({ content }) => content)).toEqual([
+    expect(sent()).toEqual([
       { kind: 'lti', toolId: QUIZ.id },
       { kind: 'lti', toolId: QUIZ.id },
     ]);
@@ -112,6 +114,27 @@ describe('adding a lesson in an outside tool', () => {
     answers({ kind: 'list', tools: [COACH] });
     await openTool();
     expect((await chosen()).textContent).toContain(COACH.name);
+  });
+
+  it('keeps a link that was typed before the first tool was chosen', async () => {
+    await openTool();
+    await chosen();
+    type(T.link, LINK);
+    await choose(QUIZ.name);
+    await press(ADD_TOOL);
+    expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id, url: LINK }]);
+  });
+
+  it('forgets a link typed for one tool when another is chosen', async () => {
+    await openTool();
+    await choose(COACH.name);
+    type(T.link, 'the call');
+    await press(ADD_TOOL);
+    await choose(QUIZ.name);
+    expect(box(T.link).value).toBe('');
+    expect(told()).not.toContain('starts with https://');
+    await press(ADD_TOOL);
+    expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id }]);
   });
 
   it('says what is wrong with a link', async () => {
@@ -180,11 +203,29 @@ describe('changing a lesson in an outside tool', () => {
     expect((await change(false)).textContent).toContain(COACH.name);
     await choose(QUIZ.name);
     type(C.name, 'Second call');
-    type(T.link, '');
+    type(T.link, OTHER_LINK);
     await press(EDITOR_COPY.save);
     expect(lessons()).toMatchObject([
-      { title: 'Second call', content: { kind: 'lti', toolId: QUIZ.id, url: '' } },
+      { title: 'Second call', content: { kind: 'lti', toolId: QUIZ.id, url: OTHER_LINK } },
     ]);
+  });
+
+  it('does not take the link of one tool to another', async () => {
+    await change(false);
+    await choose(QUIZ.name);
+    expect(box(T.link).value).toBe('');
+    await press(EDITOR_COPY.save);
+    expect(sent()).toEqual([{ kind: 'lti', toolId: QUIZ.id }]);
+  });
+
+  it('gives the first tool its link back', async () => {
+    await change(false);
+    await choose(QUIZ.name);
+    type(T.link, OTHER_LINK);
+    await choose(COACH.name);
+    expect(box(T.link).value).toBe(LINK);
+    await press(EDITOR_COPY.save);
+    expect(sent()).toEqual([content]);
   });
 
   it('keeps the tool once people have opened it', async () => {
