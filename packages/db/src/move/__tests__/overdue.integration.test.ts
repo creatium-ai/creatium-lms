@@ -172,6 +172,12 @@ describe('a move that is finished', () => {
     expect(await isClosed()).toBe(false);
     expect(await finish()).toBe('unknown');
     expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
+    // Closed once more, for a reason that has nothing to do with the move.
+    expect(await setCompanyClosed(t.db, slug, true)).toBe('changed');
+    expect(await finish()).toBe('unknown');
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
+    const shown = (await listCompanies(t.db)).find((company) => company.slug === slug);
+    expect(shown?.moved).toBe(false);
   });
 
   it('stays closed under an API from before `finished_at`, which takes it for one going on', async () => {
@@ -191,9 +197,10 @@ describe('a move that is finished', () => {
       expect(await isClosed()).toBe(true);
     }
     // It has marked the move as canceled. The new LMS still learns that it is the one in use.
+    const [{ closedAt }] = await t.db.select().from(organisations).where(eq(organisations.id, oak));
     await t.db
       .update(companyMoves)
-      .set({ finishedAt: new Date(), canceledAt: new Date() })
+      .set({ finishedAt: closedAt, canceledAt: new Date() })
       .where(eq(companyMoves.organisationId, oak));
     expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('finished');
     expect(await finish()).toBe('finished');

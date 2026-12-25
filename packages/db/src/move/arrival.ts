@@ -2,7 +2,7 @@ import { and, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyArrivals as arrivals, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { newLms } from './arrive.js';
+import { newLms } from './new-lms.js';
 
 // How far a company is on its way here. One server at a time copies, and another one takes over
 // when it went down. Each step is kept in the same transaction as the rows it wrote.

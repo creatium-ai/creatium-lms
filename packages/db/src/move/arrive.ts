@@ -1,96 +1,12 @@
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { recordAudit, type Transaction } from '../audit.js';
 import { BY_HAND, insertRole } from '../people/roles.js';
-import { SAMPLE_ORGANISATION_ID } from '../sample-data/ids.js';
-import * as schema from '../schema.js';
+import { organisations, roleAssignments, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { countMovedRows, countRows, type MovedCounts } from './count.js';
-import { LEFT_TABLES } from './left-tables.js';
+import { countMovedRows, type MovedCounts } from './count.js';
+import { addedTo, holdAdmin, newLms, type Admin } from './new-lms.js';
 import { type MovedRow } from './read.js';
-import { onlyReadyMade, READY_MADE_TABLES } from './ready-made.js';
-import { MOVED_TABLES } from './tables.js';
-import { type MovedTable } from './types.js';
 import { writeArrivingCompany } from './write.js';
-
-const { organisations, roleAssignments, users } = schema;
-
-/**
- * What a new LMS has once its first admin has signed in, answered the questions of the setup and
- * asked for the company of another LMS.
- */
-const OF_A_NEW_LMS: readonly PgTable[] = [
-  organisations,
-  schema.organisationSetups,
-  users,
-  roleAssignments,
-  schema.learnerActivity,
-  schema.auditEvents,
-  schema.companyArrivals,
-];
-
-const ofCompany = (table: PgTable): boolean =>
-  getTableConfig(table).columns.some(({ name }) => name === 'organisation_id');
-
-/** The tables that are empty in an LMS nobody has put anything in, apart from ready-made courses. */
-const TO_BE_EMPTY: readonly MovedTable[] = [
-  ...MOVED_TABLES.filter(
-    ({ table }) => !OF_A_NEW_LMS.includes(table) && !READY_MADE_TABLES.includes(table),
-  ),
-  ...LEFT_TABLES.filter(
-    ({ is, table }) => is === 'stays' && ofCompany(table) && !OF_A_NEW_LMS.includes(table),
-  ).map(({ table }) => ({ table, moves: [] })),
-];
-
-interface Admin {
-  organisationId: string;
-  email: string;
-  subject: string | null;
-}
-
-async function holdAdmin(tx: Transaction, adminId: string) {
-  const [admin] = await tx
-    .select({
-      closedAt: organisations.closedAt,
-      organisationId: users.organisationId,
-      email: users.email,
-      subject: users.externalId,
-    })
-    .from(users)
-    .innerJoin(organisations, eq(organisations.id, users.organisationId))
-    .where(eq(users.id, adminId))
-    // Until the transaction ends nothing can be added to the company: that needs a key on it.
-    .for('update');
-  return admin;
-}
-
-/** The admin, if they are alone in a company nobody has put anything in. */
-async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefined> {
-  const admin = await holdAdmin(tx, adminId);
-  if (!admin || admin.closedAt) {
-    return undefined;
-  }
-  const { organisationId } = admin;
-  const people = await tx.$count(users, eq(users.organisationId, organisationId));
-  const rows = Object.values(await countRows(tx, TO_BE_EMPTY, organisationId));
-  const empty = people === 1 && rows.every((count) => count === 0);
-  return empty && (await onlyReadyMade(tx, organisationId)) ? admin : undefined;
-}
-
-/** The admin of a new LMS, and which companies there are beside their own empty one. */
-export async function newLms(tx: Transaction, adminId: string) {
-  const admin = await aloneIn(tx, adminId);
-  if (!admin) {
-    return undefined;
-  }
-  const others = await tx
-    .select({ id: organisations.id })
-    .from(organisations)
-    .where(
-      and(ne(organisations.id, admin.organisationId), ne(organisations.id, SAMPLE_ORGANISATION_ID)),
-    );
-  return { admin, others: others.map(({ id }) => id) };
-}
 
 export type MoveInStarted = 'started' | 'not_empty' | 'address_taken';
 
@@ -151,7 +67,11 @@ export interface MoveInEnd {
  * `not_arriving`: the company is not here, as after a cancel, or it is open already.
  */
 export type MoveInFinished =
-  | { status: 'finished' }
+  | {
+      status: 'finished';
+      /** What was put in the admin's own company after the check, and went with it. */
+      lost?: MovedCounts;
+    }
   | { status: 'not_empty' | 'not_the_admin' | 'not_arriving' }
   | { status: 'incomplete'; tables: string[] };
 
@@ -193,10 +113,14 @@ async function open(tx: Transaction, { admin, personId }: Ready, end: MoveInEnd)
 }
 
 /** The old LMS is closed for good, so whatever happened here since the check is no reason to stop. */
-async function closedThere(tx: Transaction, end: MoveInEnd, personId: string) {
+async function closedThere(
+  tx: Transaction,
+  end: MoveInEnd,
+  personId: string,
+): Promise<Ready | NotReady> {
   const admin = await holdAdmin(tx, end.adminId);
   const arriving = await isArriving(tx, end.organisationId);
-  return admin && arriving ? { admin, personId } : ({ status: 'not_arriving' } as const);
+  return admin && arriving ? { admin, personId } : { status: 'not_arriving' };
 }
 
 async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | NotReady> {
@@ -220,7 +144,8 @@ async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | Not
 
 /**
  * Opens the company once every row is there. In one step the admin becomes the person they were
- * on the old LMS, and the company they began in goes, with whatever was put in it since the check.
+ * on the old LMS, and the company they began in goes. Nobody can add anything to that one since the
+ * check, but what was on its way at that very moment goes with it, and the answer says so.
  */
 export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
   return db.transaction(async (tx) => {
@@ -229,8 +154,9 @@ export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinish
     if ('status' in ready) {
       return ready;
     }
+    const lost = await addedTo(tx, ready.admin.organisationId);
     await open(tx, ready, end);
-    return { status: 'finished' };
+    return { status: 'finished', ...(Object.keys(lost).length > 0 && { lost }) };
   });
 }
 
