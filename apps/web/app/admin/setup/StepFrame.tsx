@@ -13,16 +13,18 @@ import type { Step } from './steps';
 
 /** What every step gets from the page around it. */
 export interface StepBase {
+  /** Every step of this setup, for the bar at the top. */
+  steps: readonly Step[];
   product: EntryBrand;
   heading: RefObject<HTMLHeadingElement | null>;
-  /** The steps of this setup, in order. */
-  steps: readonly Step[];
   onBack: () => void;
   onSkip: () => void;
   onNext: () => void;
 }
 
-export interface StepFrameProps extends Omit<StepBase, 'onNext'> {
+export interface StepFrameProps extends Omit<StepBase, 'onNext' | 'onSkip'> {
+  /** Left out where the step cannot be passed over. */
+  onSkip?: () => void;
   step: Step;
   title: string;
   lead: string;
@@ -35,7 +37,7 @@ export interface StepFrameProps extends Omit<StepBase, 'onNext'> {
   onSubmit: () => void;
 }
 
-function Steps({ steps, step }: Pick<StepFrameProps, 'steps' | 'step'>): JSX.Element {
+function Steps({ step, steps }: Pick<StepFrameProps, 'step' | 'steps'>): JSX.Element {
   const current = steps.indexOf(step);
   return (
     <T.Steps aria-label={C.steps}>
@@ -58,21 +60,23 @@ function Steps({ steps, step }: Pick<StepFrameProps, 'steps' | 'step'>): JSX.Ele
   );
 }
 
-function Header({ product, steps, step, busy, onSkip }: HeaderProps): JSX.Element {
+function Header({ product, step, steps, busy, onSkip }: HeaderProps): JSX.Element {
   return (
     <S.Top>
       <T.Product>
         <BrandName {...product} markSize={25} />
       </T.Product>
-      <Steps steps={steps} step={step} />
-      <TouchButton variant="secondary" size="sm" disabled={busy} onClick={onSkip}>
-        {C.skip}
-      </TouchButton>
+      <Steps step={step} steps={steps} />
+      {onSkip ? (
+        <TouchButton variant="secondary" size="sm" disabled={busy} onClick={onSkip}>
+          {C.skip}
+        </TouchButton>
+      ) : null}
     </S.Top>
   );
 }
 
-type HeaderProps = Pick<StepFrameProps, 'product' | 'steps' | 'step' | 'busy' | 'onSkip'>;
+type HeaderProps = Pick<StepFrameProps, 'product' | 'step' | 'steps' | 'busy' | 'onSkip'>;
 
 function Ways({ busy, busyLabel, next, onBack }: StepFrameProps): JSX.Element {
   return (
