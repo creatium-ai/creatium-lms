@@ -65,6 +65,12 @@ describe('a lesson that got locked while its page stood open', () => {
 });
 
 describe('the list beside the player', () => {
+  it('has no link for the locked lesson that is on screen either', () => {
+    show(ITEMS.pricing, inOrder());
+    expect(list().queryByRole('link', { name: /Our pricing page/ })).toBeNull();
+    expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Locked.');
+  });
+
   it('shows a locked lesson with what it waits for, and no link', async () => {
     show(ITEMS.objections, inOrder());
     await act(async () =>

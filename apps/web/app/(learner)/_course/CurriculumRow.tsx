@@ -54,16 +54,16 @@ interface CurriculumRowProps {
 }
 
 /** A lesson still locked: no link, and what it waits for, said as well as drawn. */
-function LockedRow({ lesson, after }: { lesson: Lesson; after: string }): JSX.Element {
+function LockedRow({ lesson, isCurrent }: Omit<CurriculumRowProps, 'href'>): JSX.Element {
   return (
     <li>
-      <Waiting>
+      <Waiting aria-current={isCurrent ? 'true' : undefined}>
         <KindBox aria-hidden="true">
           <LockIcon size={ICON} />
         </KindBox>
         <Words>
           <Name>{lesson.title}</Name> <VisuallyHidden>Locked.</VisuallyHidden>{' '}
-          <Facts>Opens after {after}</Facts>
+          <Facts>Opens after {lesson.opensAfter?.title}</Facts>
         </Words>
       </Waiting>
     </li>
@@ -74,8 +74,8 @@ function LockedRow({ lesson, after }: { lesson: Lesson; after: string }): JSX.El
 export function CurriculumRow(props: CurriculumRowProps): JSX.Element {
   const { lesson, href, isCurrent, isOnly = false } = props;
   const Icon = iconOf(lesson);
-  if (lesson.opensAfter && !isCurrent) {
-    return <LockedRow lesson={lesson} after={lesson.opensAfter.title} />;
+  if (lesson.opensAfter) {
+    return <LockedRow lesson={lesson} isCurrent={isCurrent} />;
   }
   return (
     <li>

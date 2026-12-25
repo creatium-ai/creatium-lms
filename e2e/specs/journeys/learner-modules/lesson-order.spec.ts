@@ -26,7 +26,7 @@ test.describe('a course whose lessons open in order', () => {
     await learner.open(lesson(3));
 
     await test.step('the locked lesson starts nothing', async () => {
-      await expect(learner.message('This lesson is not open yet')).toBeVisible();
+      await expect(learner.main.getByText('This lesson is not open yet')).toBeVisible();
       await expect(learner.main).toContainText(AFTER);
       await learner.showItems();
       await expect(learner.inOutline('Our pricing page')).toHaveCount(0);
