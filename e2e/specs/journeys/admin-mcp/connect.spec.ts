@@ -42,7 +42,7 @@ test('a creator connects an assistant from their picture', async ({
     await expect(connect.steps).toHaveText([
       /Copy the link.*ChatGPT or Claude account/,
       /Sign in.*your own account/,
-      /Ask.*still drafts/,
+      /Ask.*Which courses are still drafts/,
     ]);
     await page.getByRole('button', { name: 'Copy link' }).click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LINK);
@@ -50,7 +50,7 @@ test('a creator connects an assistant from their picture', async ({
 
   await test.step('only what a creator has, and nothing to switch', async () => {
     await expect(connect.group('Own learning')).toHaveText('5 tools');
-    await expect(connect.group('Courses')).toHaveText('10 tools');
+    await expect(connect.group('Courses')).toHaveText('3 tools');
     await expect(connect.group('People and teams')).toHaveCount(0);
     await expect(connect.group('Progress and reports')).toHaveCount(0);
     await expect(page.getByRole('switch')).toHaveCount(0);
@@ -62,9 +62,11 @@ test('a creator connects an assistant from their picture', async ({
     }
     await expect(connect.toolsOf('Courses')).toHaveCount(0);
     await connect.group('Courses').press('Enter');
-    await expect(connect.toolsOf('Courses')).toHaveCount(10);
-    await expect(connect.toolsOf('Courses').first()).toHaveText(/List courses.*Reads/);
-    await expect(connect.toolsOf('Courses').last()).toHaveText(/Rename or move.*Changes/);
+    await expect(connect.toolsOf('Courses')).toHaveText([
+      /Find a course, drafts too.*Reads/,
+      /Read the modules and lessons of a course.*Reads/,
+      /Read a written lesson.*Reads/,
+    ]);
     await expectSound(page);
   });
 });
@@ -188,7 +190,7 @@ test('the card and an open group fit every window', async ({
   await connect.group('Courses').click();
   await atEverySize(page, async () => {
     await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
-    await expect(connect.toolsOf('Courses')).toHaveCount(10);
+    await expect(connect.toolsOf('Courses')).toHaveCount(3);
   });
 });
 

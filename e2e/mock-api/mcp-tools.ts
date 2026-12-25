@@ -11,22 +11,11 @@ const MCP_TOOLS: Readonly<Record<McpToolGroup, McpTool[]>> = {
     get_my_course: 'One of your courses',
     get_my_progress: 'Your progress',
   }),
-  courses: [
-    ...toolsOf('reads', {
-      list_courses: 'List courses',
-      get_course: 'Read a course',
-      get_page_lesson: 'Read a lesson page',
-    }),
-    ...toolsOf('changes', {
-      create_draft_course: 'Create a draft course',
-      update_course_details: 'Change course details',
-      add_module: 'Add a module',
-      add_page_lesson: 'Add a page lesson',
-      update_page_lesson: 'Change a page lesson',
-      add_link_lesson: 'Add a link lesson',
-      rename_or_move_lesson: 'Rename or move a lesson',
-    }),
-  ],
+  courses: toolsOf('reads', {
+    list_courses_i_manage: 'Find a course, drafts too',
+    get_course_content: 'Read the modules and lessons of a course',
+    get_lesson_page: 'Read a written lesson',
+  }),
   people: toolsOf('reads', {
     find_people: 'Find people',
     get_person: 'One person',

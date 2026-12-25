@@ -97,7 +97,7 @@ it('suggests a question for the groups that are on', () => {
     { id: 'progress' as const, tools: [], on: false },
   ];
   renderInTheme(<Controls settings={{ ...initial, groups }} />);
-  expect(screen.getByText('“Which of my courses are still drafts?”')).toBeTruthy();
+  expect(screen.getByText('“Which courses are still drafts?”')).toBeTruthy();
 });
 it('has no link while neither assistant is on, as nobody can connect one', () => {
   renderInTheme(<Controls settings={{ ...initial, chatgpt: false }} />);

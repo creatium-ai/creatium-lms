@@ -19,7 +19,7 @@ export const CARD_WORDS: Readonly<Record<ToolGroupsView, CardWords>> = {
 const EXAMPLES: readonly (readonly [McpToolGroup, string])[] = [
   ['progress', 'Who is late in my team?'],
   ['people', 'Who is in my team?'],
-  ['courses', 'Which of my courses are still drafts?'],
+  ['courses', 'Which courses are still drafts?'],
 ];
 const FOR_EVERYONE = 'Which of my courses are unfinished?';
 
