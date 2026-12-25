@@ -1,0 +1,83 @@
+# AWS
+
+One page of settings installs the LMS on one server in your own AWS account, with HTTPS. Best for a trial.
+
+## Before you start
+
+- An AWS account in which you may create a server and a role. The account you sign up with can
+- Know which plan you chose at AWS, the free plan or the paid plan
+- Money or credit for the server, until you delete it
+
+| At AWS you have | Server           | A month in US East (N. Virginia) |
+| --------------- | ---------------- | -------------------------------- |
+| **Free plan**   | `c7i-flex.large` | About 69 US dollars              |
+| **Paid plan**   | `t3.medium`      | About 37 US dollars              |
+
+These are the prices of 24 December 2026, before tax, with the disks and the address. The daily copies cost 5 cents a month for each GB they take. A `t3.medium` that is busy for hours on end costs a little more. So do most other regions.
+
+**The free plan of AWS ends** when its credit is used up, and after six months at the latest. The 100 US dollars you get at the start last about six weeks for this server. AWS then closes the account, and the LMS with it, unless you [upgrade to the paid plan](https://console.aws.amazon.com/billing/home?#/freetier/upgrade). AWS deletes everything 90 days later.
+
+## Install
+
+1. Sign in to AWS and open the [filled-in page](https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https://TEMPLATE-BUCKET.s3.us-east-1.amazonaws.com/open-lms.yaml&stackName=open-lms).
+2. To have the LMS closer to your learners, choose another region at the top right. It cannot move later. A few regions, such as Osaka, Melbourne and Calgary, do not have the server for the free plan and do not work.
+3. Choose **Free plan** or **Paid plan**, as in your AWS account. Leave the rest as it is.
+4. Tick the box about IAM resources at the bottom. It is for the role that makes the daily copies. The server gets no rights in your account.
+5. Press **Create stack**, and wait about 10 minutes until the stack says `CREATE_COMPLETE`.
+
+## Create your admin account
+
+Open the **Outputs** tab and then the link next to `SetupLink`. Enter your name, your email address and a password of your own. The [setup wizard](after-install.md#finish-the-setup) opens.
+
+Only someone with that link can create the account. Everyone who may look at stacks in your AWS account can see it, so do this right away. After that the link has no use. The page is open for four hours. To open it again, choose the server in EC2, then **Instance state** and **Reboot instance**.
+
+## If it fails
+
+The stack says `ROLLBACK_COMPLETE`, and what it made is gone again. Open the **Events** tab and look for the first line with `CREATE_FAILED`. It says why.
+
+- **Not supported in your requested Availability Zone:** delete the stack and start again. Type one of the zones that the message names in the field **Availability Zone**.
+- **You have requested more vCPU capacity:** your account may not have more servers in this region. Choose another region, or ask AWS for more under **Service Quotas**.
+- **An install step did not work:** delete the stack and start again. Choose **Preserve successfully provisioned resources** under **Stack failure options**. When it fails, choose the server in EC2, then **Actions**, **Monitor and troubleshoot** and **Get system log**.
+
+A failed install can leave an empty copy of the data disk. Look under **Snapshots** in EC2 and [delete it](#delete-it).
+
+## Send email
+
+Invites work at once: pass on the link the LMS shows you. To send them by email, [set up email](email.md) with the mail account you have.
+
+AWS blocks port 25, so use port 587. That works with Google Workspace, Microsoft 365 and most others.
+
+You can also send with Amazon SES. Verify your sender address there and create SMTP credentials. In the LMS choose **Another provider** and enter `email-smtp.us-east-1.amazonaws.com`, with your own region, and port 587. A new SES account is in a sandbox: it only sends to addresses you have verified, and 200 emails a day. Ask AWS for production access before you invite people.
+
+## Backups
+
+A copy of all data is made every day by itself and kept for 14 days: courses, people, files, settings and keys. The copies are under **Snapshots** in EC2, with the name of your stack.
+
+To go back to one, note its **Snapshot ID**. Then change the stack twice. The LMS is closed for about 15 minutes and keeps its address.
+
+1. In CloudFormation, choose the stack, then **Update** and **Use existing template**. Set **Server** to **Removed with its disk**, leave the rest, go on to the end and tick the box about IAM again. AWS makes a last copy of how it is now, so you can come back to it. That one stays until you delete it.
+2. Wait for `UPDATE_COMPLETE`. Update the stack again: set **Server** to **Running** and paste the ID in **Start from a copy**.
+3. Wait for `UPDATE_COMPLETE` once more and open your LMS.
+
+If the stack is gone, install the LMS again in the same region and paste the ID in **Start from a copy**. It gets a new address, so old links to it stop working. If you had made the disk bigger, enter that size too.
+
+## Change the server
+
+Each of these is an **Update** of the stack with **Use existing template**.
+
+- **You upgraded to the paid plan at AWS:** choose **Paid plan** here too. The server costs about half as much then. The LMS is closed for a few minutes.
+- **More room:** enter a higher number at **Space for courses, files and people, in GB**, then reboot the server in EC2.
+- **A new server, with the same data and address:** set **Server** to **Removed**, wait, then set it to **Running**. It also gets the newest version of the LMS. While the server is removed you only pay for the disk and the address.
+- **A terminal on the server:** set **Open a terminal on the server from AWS** to **Yes** and reboot the server. You then find it under **Connect** and **Session Manager** in EC2. The server gets the right to talk to that service, and whoever may use it in your account can do anything on the server.
+
+## Delete it
+
+1. In CloudFormation, choose the stack and then **Delete**. The server, its disk and its address are gone after a few minutes.
+2. **The daily copies stay,** and so does a last one that is made now. They cost a little every month. To delete them, open **Snapshots** in EC2, select those with the name of your stack, then choose **Actions** and **Delete snapshot**. After that nothing is left, and it cannot be undone.
+
+## Good to know
+
+- **SCORM and cmi5 courses** work without more settings.
+- **The web address** comes from sslip.io, a free service that turns the server's number into a name. It is fine for a trial, but the LMS stops opening if that service stops.
+
+Next: [After the install](after-install.md).

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installs Open LMS from ready images on a new Ubuntu or Debian server, with HTTPS. For trials.
-# deploy/google-cloud/install.sh runs it as the server's startup script. On another cloud, paste
-# this into the "user data" or "startup script" box when you create the server:
+# deploy/google-cloud/install.sh runs it as the server's startup script, and deploy/aws/start.sh runs
+# it on AWS. On another cloud, paste this into the "user data" or "startup script" box when you
+# create the server:
 #
 #   #!/bin/bash
 #   export SETUP_CODE=<16 or more letters and digits that nobody can guess>
@@ -23,9 +24,14 @@ main() {
   local dir=${OPEN_LMS_DIR:-/opt/open-lms}
   local source=${OPEN_LMS_SOURCE:-https://raw.githubusercontent.com/creatium-ai/creatium-lms/${OPEN_LMS_REF:-main}}
 
-  # Google Cloud passes these on to the installer that waits. Elsewhere nothing answers there.
+  # Whoever runs this can name a file for how far it is, as AWS does. Google Cloud passes it on to
+  # the installer that waits. Elsewhere nothing answers there.
   report() {
     echo "$(date -u +%T) $1: $2"
+    if [[ -n "${REPORT_FILE:-}" ]]; then
+      echo "$1 $2" >"$REPORT_FILE"
+      return
+    fi
     curl -fsS -m 3 -X PUT -H 'Metadata-Flavor: Google' --data "$1 $2" -o /dev/null \
       http://metadata.google.internal/computeMetadata/v1/instance/guest-attributes/open-lms/status 2>/dev/null || true
   }

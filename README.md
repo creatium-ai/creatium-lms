@@ -21,8 +21,10 @@ The first button sets up a trial on Render, the second one on Google Cloud. Read
   [render.yaml](render.yaml), [Railway](docs/deploy.md#railway) uses a dashboard template,
   [CapRover](docs/deploy.md#caprover) uses a one-click app, and
   [Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) take one file with ready images.
-  [Google Cloud](docs/deploy.md#google-cloud) uses a guide that opens in your browser.
-  Render, Railway and Google Cloud ask for nothing. The others need only the first admin's email.
+  [Google Cloud](docs/deploy.md#google-cloud) uses a guide that opens in your browser, and
+  [AWS](docs/deploy.md#aws) a filled-in page in your own account.
+  Render, Railway, Google Cloud and AWS ask for nothing you have to look up. The others need only
+  the first admin's email.
 
 ## Run it on one server (development setup)
 

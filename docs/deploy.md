@@ -7,6 +7,7 @@
 | [Render](#render)                           | Trial stack from `render.yaml`                                                         |
 | [Railway](#railway)                         | Trial stack from a dashboard template or in an existing project                        |
 | [Google Cloud](#google-cloud)               | Trial stack on one server in your own project                                          |
+| [AWS](#aws)                                 | Trial stack on one server in your own account                                          |
 | [CapRover](#caprover)                       | Trial stack from a one-click app                                                       |
 | [Coolify and Dokploy](#coolify-and-dokploy) | Trial stack from one file with ready images                                            |
 | [One container](#one-container)             | Trial on DigitalOcean App Platform, Heroku, Koyeb or Fly.io                            |
@@ -15,8 +16,8 @@
 **All one-click installs are for trials only.** For production, use infrastructure you control.
 Render, Railway, Coolify, Dokploy and [DigitalOcean App Platform](#digitalocean-app-platform)
 were each installed on a live account or server on 23 and 24 December 2026, and the first admin
-signed in. So was Google Cloud on 25 December. CapRover, Heroku, Koyeb and Fly.io have not been
-tested live yet.
+signed in. So was Google Cloud on 25 December. AWS, CapRover, Heroku, Koyeb and Fly.io have not
+been tested live yet.
 Run local commands from the repository root.
 
 Keycloak handles sign-in. Its `lms` **realm** holds the LMS users, roles and sign-in rules.
@@ -383,6 +384,37 @@ itself.
 Ubuntu or Debian server with 4 GB of memory. Its first lines say what to paste where. It makes no
 backups there: turn on your provider's daily backups or snapshots of the whole server.
 
+## AWS
+
+[The guide](../apps/web/app/_site/docs/guides/aws.md) has the link that opens a filled-in page in the
+customer's own AWS account, and says what it costs, how to go back to a daily copy and how to delete
+everything. The page is made from [template.yaml](../deploy/aws/template.yaml).
+
+**What it makes.** A network with one subnet that is open on ports 80 and 443 only, a fixed address,
+and one Ubuntu server with two encrypted disks. The data disk holds the database, files, settings and
+encryption keys, and is copied every day. The server has no rights in the account. The one role is for
+the daily copies, and may only copy that disk and delete those copies.
+
+**The stack is complete once the setup page answers over HTTPS.** Until then the server runs
+[start.sh](../deploy/aws/start.sh), which prepares the data disk and starts the same
+[server script](../deploy/one-click/server.sh) as Google Cloud. If a step fails, its reason is in the
+stack's events.
+
+**The setup link** ends in a code that the server makes itself. It is in the stack's outputs, where
+everyone with `cloudformation:DescribeStacks` in the account can read it, and in no parameter or
+user data. It has no use once the admin account is there. See
+[Create it in the browser](#create-it-in-the-browser).
+
+**To publish the template,** AWS needs it at an S3 address that everyone can read. After a merge to
+main, run `bash deploy/aws/pin.sh >open-lms.yaml` there and upload the file. It names the commit whose
+files a new server downloads. Stacks that are there keep their own template. Before the first time,
+put the real address in place of `TEMPLATE-BUCKET` in the guide.
+
+**The images** of Ubuntu in the template are fixed, one for each region, because a changed image makes
+AWS replace the server. Renew them now and then from
+[Ubuntu's list](https://cloud-images.ubuntu.com/locator/ec2/). A stack that is there takes a new image
+only while its **Server** is set to **Removed**. An update in one step fails and changes nothing.
+
 ## CapRover
 
 Use a Linux amd64 server with pull access to the four Open LMS images. Open
@@ -523,7 +555,7 @@ from a log or to remove afterwards.
 **Anyone who can reach the address can be first,** so open it as soon as the install is live. To close
 it to everyone else, set `FIRST_ADMIN_CODE` on the API to 16 or more characters that nobody can guess,
 and open `<web URL>/admin#setup=<the code>`. The page then makes no account without that link. The
-[Google Cloud](#google-cloud) install does this for you.
+[Google Cloud](#google-cloud) and [AWS](#aws) installs do this for you.
 
 The page is there only while all of this is true:
 

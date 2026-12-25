@@ -91,4 +91,15 @@ open=$(docker ps --filter label=com.docker.compose.project=open-lms --format '{{
 [ "$open" = ':443-> :80-> ' ] || fail "open ports: $open"
 secrets=$(stat -c '%a %U' "$dir" "$dir/.env" | tr '\n' ' ')
 [ "$secrets" = '700 root 600 root ' ] || fail "others can read the secrets: $secrets"
+
+echo "== Another server with the same data, as on AWS, keeps the LMS, its addresses and its passwords"
+settings() { grep '^SERVICE_' "$dir/.env" | sort; }
+before=$(settings)
+(cd "$dir" && docker compose down >/dev/null 2>&1) # the volumes stay
+rm "$dir/ready"
+LMS_WEB_URL="https://$web" KC_HOSTNAME="https://$auth" SCORM_CONTENT_ORIGIN="https://$content" \
+  REPORT_FILE="$work/report" bash deploy/one-click/server.sh >"$work/said"
+[ "$(cat "$work/report")" = "ready https://$web" ] || fail "the report file does not say ready"
+[ "$(settings)" = "$before" ] || fail "the addresses or passwords changed"
+[ "$(get "https://$auth/realms/lms" | jq -r .realm)" = lms ] || fail "sign-in does not answer on the new server"
 echo "Server install test passed."

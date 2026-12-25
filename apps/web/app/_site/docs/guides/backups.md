@@ -1,6 +1,6 @@
 # Backups
 
-One command saves the database, the sign-in accounts and the files. On Google Cloud, use [its own daily backup](google-cloud.md#backups) instead.
+One command saves the database, the sign-in accounts and the files. On Google Cloud, use [its own daily backup](google-cloud.md#backups) instead, and [the same on AWS](aws.md#backups).
 
 ## Take a backup
 
