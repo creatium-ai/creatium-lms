@@ -73,9 +73,17 @@ export async function startArrival(db: Database, organisationId: string): Promis
 }
 
 /**
- * Gives this server a copy that nobody works on, if there is one. One with trouble waits for the
- * admin, but not when only the opening is left: both LMSs are closed then, so it is tried again.
- * The files of a canceled one are tried again too.
+ * What goes on by itself with trouble: both LMSs may be closed when the old one does not answer in
+ * the last step, and when only the opening is left. The files of a canceled move have to go too.
+ */
+const goesOnByItself = or(
+  inArray(arrivals.step, ['opening', 'canceling']),
+  and(eq(arrivals.step, 'finishing'), eq(arrivals.trouble, 'later')),
+);
+
+/**
+ * Gives this server a copy that nobody works on, if there is one. Any other with trouble waits for
+ * the admin.
  */
 export async function claimArrival(db: Database, worker: string): Promise<Arrival | undefined> {
   const [claimed] = await db
@@ -84,7 +92,7 @@ export async function claimArrival(db: Database, worker: string): Promise<Arriva
     .where(
       and(
         ne(arrivals.step, 'connected'),
-        or(isNull(arrivals.trouble), inArray(arrivals.step, ['opening', 'canceling'])),
+        or(isNull(arrivals.trouble), goesOnByItself),
         or(isNull(arrivals.workerUntil), lt(arrivals.workerUntil, sql`clock_timestamp()`)),
       ),
     )
@@ -130,6 +138,7 @@ export async function keepArrival(
     .update(arrivals)
     .set({
       ...changes,
+      ...(changes.step && { trouble: null, troubleFile: null }),
       copiedRows: sql`${arrivals.copiedRows} + ${rows}`,
       copiedFiles: sql`${arrivals.copiedFiles} + ${copied}`,
       workerUntil: LEASE,

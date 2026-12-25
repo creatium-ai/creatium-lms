@@ -125,6 +125,11 @@ function add({ items }: State, body: AddLibraryItemBody): Answer {
 const isStale = (item: LibraryItem, seen: string | undefined): boolean =>
   seen !== undefined && seen !== item.updatedAt;
 
+function read({ items }: State, pathname: string): Answer {
+  const item = items.find(({ id }) => id === ONE.exec(pathname)?.[1]);
+  return item ? { status: 200, body: item } : failure('not_found');
+}
+
 /** Changes one item in place: its fields, or whether it is offered. */
 async function change(state: State, req: IncomingMessage, pathname: string): Promise<Answer> {
   const [, id, action] = ONE.exec(pathname) ?? [];
@@ -164,6 +169,9 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
     return failure('forbidden');
   }
   if (url.pathname !== PATH) {
+    if (req.method === 'GET') {
+      return read(state, url.pathname);
+    }
     return change(state, req, url.pathname);
   }
   return req.method === 'POST'

@@ -320,6 +320,7 @@ const requests: Record<string, With | With[]> = {
     () => '/library-items',
     () => NEW_ITEM,
   ),
+  'GET /library-items/:libraryItemId': at((a) => `/library-items/${a.libraryItem}`),
   'PATCH /library-items/:libraryItemId': [
     at(
       (a) => `/library-items/${a.libraryItem}`,
