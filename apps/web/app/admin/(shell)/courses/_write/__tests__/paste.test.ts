@@ -7,7 +7,13 @@ import { cleanPaste, losesPictures } from '../paste';
 
 /** What is kept of something that was pasted, by the real editor. */
 function pasted(html: string) {
-  const editor = new Editor({ extensions: EXTENSIONS, content: cleanPaste(html) });
+  const editor = new Editor({
+    element: document.createElement('div'),
+    extensions: EXTENSIONS,
+    editorProps: { transformPastedHTML: cleanPaste },
+  });
+  // A paste, not "content": the editor treats white space in the two in different ways.
+  editor.view.pasteHTML(html, new Event('paste') as ClipboardEvent);
   const doc = cleanDoc(editor.getJSON());
   editor.destroy();
   // Whatever comes out is something the API takes.
@@ -100,10 +106,44 @@ describe('a paste of a table', () => {
     ]);
   });
 
+  it('puts no empty line between the rows, with everything Excel writes around them', () => {
+    const html = `<html xmlns:x="urn:schemas-microsoft-com:office:excel">
+<head><meta name=Generator content="Microsoft Excel 15"></head>
+<body link=blue>
+<table border=0 cellpadding=0 width=128>
+<!--StartFragment-->
+ <col width=64 span=2 style='width:48pt'>
+ <tr height=20>
+  <td class=xl65>One</td>
+  <td>Two</td>
+ </tr>
+ <tr height=20>
+  <td>Three</td>
+  <td>Four</td>
+ </tr>
+ <tr height=20>
+  <td>Five</td>
+  <td>Six</td>
+ </tr>
+<!--EndFragment-->
+</table>
+</body></html>`;
+    expect(pasted(html)).toEqual(
+      ['One | Two', 'Three | Four', 'Five | Six'].map((row) => line(words(row))),
+    );
+  });
+
   it('keeps the lines that cells have of their own', () => {
     const cell = (text: string) => `<td><p class="MsoNormal">${text}</p></td>`;
     const html = `<table><tr>${cell('One')}${cell('Two')}</tr></table>`;
     expect(pasted(html)).toEqual([line(words('One')), line(words('Two'))]);
+  });
+
+  it('puts no empty line between the lines of cells either, as Word writes them', () => {
+    const cell = (text: string) => `\n  <td>\n  <p class=MsoNormal>${text}</p>\n  </td>`;
+    const row = (a: string, b: string) => `\n <tr>${cell(a)}${cell(b)}\n </tr>`;
+    const html = `<table>${row('One', 'Two')}${row('Three', 'Four')}\n</table>`;
+    expect(pasted(html)).toEqual(['One', 'Two', 'Three', 'Four'].map((text) => line(words(text))));
   });
 });
 
