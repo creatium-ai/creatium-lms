@@ -31,6 +31,8 @@ export interface DetailsPanelProps {
   onLeaving: (leaving: boolean) => void;
   /** What the course may read about a learner. */
   mayRead?: ReactNode;
+  /** What the course asks once it is finished. */
+  feedback?: ReactNode;
   /** What a course that opens an outside tool can open instead. */
   tools?: ToolChoicesView;
   learners?: Learners;
@@ -63,7 +65,7 @@ function Facts({
 
 /** The facts about a course with the ways to change them, and who gets it. */
 export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
-  const { course, state, content, publishing, mayRead, assigned } = props;
+  const { course, state, content, publishing, mayRead, feedback, assigned } = props;
   const copying = useCopyCourse(course);
   const deleting = useDeleteCourse(course, props.onLeaving);
   const changing = useChangeTool(course, props.learners);
@@ -94,6 +96,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
             <DeleteMessage refused={deleting.refused} />
           </Messages>
         </S.PanelCard>
+        {feedback}
         {mayRead}
       </S.Stack>
       {assigned}

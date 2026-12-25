@@ -2,6 +2,8 @@
 .lesson {
   --glass: transparent;
   --glass-edge: transparent;
+  --survey-glass: rgb(var(--tint, 10 8 7) / 48%);
+  --survey-edge: 1px solid rgb(255 255 255 / 10%);
   --tall: min(678px, 100dvh - 120px);
 
   position: fixed;

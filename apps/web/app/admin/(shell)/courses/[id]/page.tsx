@@ -7,6 +7,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
+import { loadFeedback } from '../_feedback/load';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
@@ -57,14 +58,16 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     return <CourseScreen {...shared} assigned={null} learners={null} />;
   }
   const { course } = view;
-  const [[assigned, learners], content, numbers, mayRead, address, tools] = await Promise.all([
-    loadPeople(view.course.id, abilities, query?.after),
-    loadModules(view.course),
-    loadNumbers(course, abilities),
-    loadMayRead(view.course, me.permissions),
-    openAddress(),
-    loadOtherTools(course),
-  ]);
+  const [[assigned, learners], content, numbers, mayRead, address, tools, feedback] =
+    await Promise.all([
+      loadPeople(view.course.id, abilities, query?.after),
+      loadModules(view.course),
+      loadNumbers(course, abilities),
+      loadMayRead(view.course, me.permissions),
+      openAddress(),
+      loadOtherTools(course),
+      loadFeedback(course.id),
+    ]);
   return (
     <CourseScreen
       {...shared}
@@ -78,6 +81,7 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
       mayRead={mayRead}
       address={address}
       tools={tools}
+      feedback={feedback}
     />
   );
 });

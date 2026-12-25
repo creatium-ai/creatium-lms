@@ -9,6 +9,8 @@ import type { AssignedView } from '../_assigned/load';
 import { COPY_COURSE } from '../_copy/copy';
 import { MARK_COPY, MISSING_COPY } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
+import { FeedbackSection } from '../_feedback/FeedbackSection';
+import type { FeedbackView } from '../_feedback/load';
 import { LEARNERS_COPY } from '../_learners/learners-copy';
 import { LearnersSection } from '../_learners/LearnersSection';
 import type { LearnersView } from '../_learners/load';
@@ -72,6 +74,8 @@ export interface CourseScreenProps {
   content?: ModulesView;
   /** Null where there is nothing to decide, or not by this person. */
   mayRead?: MayReadView | null;
+  /** What it asks once it is finished, and what came of it. */
+  feedback?: FeedbackView;
   /** Read only for a course that opens an outside tool. */
   tools?: ToolChoicesView;
   /** Left out for someone who may not change who gets the course. */
@@ -142,7 +146,7 @@ function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
 }
 
 function Details(
-  props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'assigned' | 'learners'>,
+  props: OneCourseProps & Omit<DetailsPanelProps, 'mayRead' | 'feedback' | 'assigned' | 'learners'>,
 ) {
   const { course, state, content, publishing, onLeaving, abilities, assigned } = props;
   const isKnown = assigned && assigned.kind !== 'missing';
@@ -150,6 +154,7 @@ function Details(
     <DetailsPanel
       {...{ course, state, content, publishing, onLeaving, tools: props.tools }}
       learners={numberOf(props)}
+      feedback={<FeedbackSection courseId={course.id} view={props.feedback} />}
       mayRead={<MayReadSection courseId={course.id} view={props.mayRead} />}
       assigned={
         isKnown ? (

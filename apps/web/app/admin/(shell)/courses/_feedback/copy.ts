@@ -1,0 +1,79 @@
+import {
+  MAX_SURVEY_OPTIONS,
+  MAX_SURVEY_OPTION_LENGTH,
+  MIN_SURVEY_OPTIONS,
+  SURVEY_GROUP,
+  type CourseSurvey,
+  type SurveyQuestionKind,
+} from '@open-lms/contracts';
+
+export const FEEDBACK_COPY = {
+  title: 'Feedback',
+  /** On the course's page: the way to the questions, and why there is nothing to say yet. */
+  change: 'Change',
+  unread: 'This could not be read. Reload to try again.',
+  off: 'Off',
+  ask: 'Ask for feedback',
+  askHint: 'Learners see this once, after they finish the course.',
+  questions: 'Questions',
+  questionExample: 'What would you change?',
+  kind: 'Answer',
+  options: 'Options',
+  optionsHint: 'One on each line.',
+  optionsExample: 'Too short\nJust right\nToo long',
+  add: 'Add a question',
+  names: 'Show names with the answers',
+  named: 'Learners are told. Answers given before this stay without a name.',
+  unnamed: `Learners are told. Answers appear in groups of ${SURVEY_GROUP}, so nobody can be picked out.`,
+  save: 'Save',
+  results: 'Answers',
+  more: 'Show more',
+  noTexts: 'Nothing written yet.',
+  textsFailed: 'These could not be read. Try again.',
+  first: 'How useful was this course?',
+} as const;
+
+export const KIND_COPY: Readonly<Record<SurveyQuestionKind, string>> = {
+  stars: 'Stars, 1 to 5',
+  choice: 'One choice',
+  text: 'Short text',
+};
+
+export const MISSING = {
+  title: 'This course is not here',
+  body: 'It may have been deleted, or the link may be mistyped.',
+  back: 'Back to courses',
+} as const;
+
+export const FIELD_ERRORS = {
+  question: 'Write a question.',
+  few: `Write at least ${MIN_SURVEY_OPTIONS} options.`,
+  many: `Keep it to ${MAX_SURVEY_OPTIONS} options.`,
+  long: `Keep each option to ${MAX_SURVEY_OPTION_LENGTH} characters.`,
+  same: 'Two options are the same.',
+} as const;
+
+export const REMOVE_COPY = {
+  title: 'Remove this question?',
+  confirm: 'Remove',
+  body: (answered: number): string =>
+    `Its ${answersText(answered)} will no longer be shown once you save.`,
+};
+
+export const numbered = (index: number): string => `Question ${index + 1}`;
+
+export function answersText(count: number): string {
+  return count === 1 ? '1 answer' : `${count} answers`;
+}
+
+const questionsText = (count: number): string =>
+  count === 1 ? '1 question' : `${count} questions`;
+
+/** One line on what is asked, such as "4 questions, no names". */
+export const askedText = ({ enabled, questions, withNames }: CourseSurvey): string =>
+  enabled
+    ? `${questionsText(questions.length)}, ${withNames ? 'with names' : 'no names'}`
+    : FEEDBACK_COPY.off;
+
+/** An average as people say it: one decimal, and none where it is a whole number. */
+export const averageText = (average: number): string => `${Number(average.toFixed(1))} of 5`;

@@ -81,7 +81,7 @@ function send(call: ClientCall<unknown>): Promise<Response> {
   });
 }
 
-async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
+export async function callLearnerApi<T>(call: ClientCall<T>): Promise<ClientResult<T>> {
   let response: Response;
   try {
     response = await send(call);

@@ -9,6 +9,7 @@ import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse, type PathDue } from '../_courses/path-groups';
+import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
@@ -75,10 +76,11 @@ interface PageProps {
   objectives: readonly string[] | undefined;
   /** The player. */
   children: ReactNode;
+  survey: ReactNode;
 }
 
 /** The player with its title and what it came to, and how far it is beside them. */
-function Page({ course, due, objectives, children }: PageProps): JSX.Element {
+function Page({ course, due, objectives, children, survey }: PageProps): JSX.Element {
   return (
     <Split>
       <Column>
@@ -94,6 +96,7 @@ function Page({ course, due, objectives, children }: PageProps): JSX.Element {
           </Title>
         </TitleRow>
         <Completed course={course} />
+        {survey}
         {course.course.description ? <Description>{course.course.description}</Description> : null}
         <Outcomes objectives={objectives} />
       </Column>
@@ -124,12 +127,13 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
       )}
     </>
   );
+  const survey = <SurveyCard courseId={course.course.id} isDone={course.state === 'completed'} />;
   return Frame === null ? (
-    <Page course={course} due={due} objectives={source.course.objectives}>
+    <Page {...{ course, due, survey }} objectives={source.course.objectives}>
       {player}
     </Page>
   ) : (
-    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES}>
+    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES} after={survey}>
       {player}
     </Frame>
   );

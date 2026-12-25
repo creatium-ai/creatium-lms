@@ -15,7 +15,8 @@ interface AfterItemProps {
   place: Place;
 }
 
-const allDone = (outline: MyOutline): boolean => {
+/** Every item, also one that was added after the course was completed. */
+export const allDone = (outline: MyOutline): boolean => {
   const items = itemsOf(outline);
   return outline.state === 'completed' && doneIn(items) === items.length;
 };

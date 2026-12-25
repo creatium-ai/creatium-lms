@@ -7,8 +7,9 @@ import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { AndDueDay } from '../_courses/DueDay';
 import { dueOfCourse } from '../_courses/path-groups';
+import { SurveyCard } from '../_survey/SurveyCard';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AfterItem, Steps } from './AfterItem';
+import { AfterItem, allDone, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, Title, TitleRow } from './CourseView.styles';
 import { useLessonFrame } from './look';
@@ -78,6 +79,14 @@ const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JS
   </Title>
 );
 
+/** What the course asks, on the page of a lesson that is done, once all of them are. */
+const Survey = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
+  <SurveyCard
+    courseId={outline.courseId}
+    isDone={place.item.state === 'completed' && allDone(outline)}
+  />
+);
+
 interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
   live: Live<MyOutline>;
   place: Place;
@@ -116,6 +125,7 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
       lesson={played.course}
       due={single ? dueOf(outline, place) : null}
       back={single ? TO_COURSES : linkTo(outline)}
+      after={<Survey outline={outline} place={place} />}
     >
       {player}
     </Frame>
@@ -141,6 +151,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
+      <Survey outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>
