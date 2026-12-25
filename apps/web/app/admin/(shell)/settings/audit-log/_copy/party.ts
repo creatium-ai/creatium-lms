@@ -7,7 +7,7 @@ type Status = AuditParty['status'];
 
 /** Said when the API gives no name. */
 const NAMELESS: Readonly<Record<string, string>> = {
-  organisation: 'This organisation',
+  organisation: 'This organization',
   person: 'A deleted person',
   group: 'A deleted group',
   scim_token: 'A deleted directory connection',
@@ -47,7 +47,7 @@ const KINDS: Readonly<Record<string, string>> = {
   video: 'Video',
   library_item: 'Library item',
   group_role_mapping: 'Sign-in group',
-  organisation: 'Organisation',
+  organisation: 'Organization',
   unit: 'Team or division',
   connector: 'Connector',
   connector_app: 'Connector',
