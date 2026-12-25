@@ -88,6 +88,13 @@ describe('filterOptions', () => {
   ])('"%s" keeps %i options', (query, count) => {
     expect(filterOptions(OPTIONS, query)).toHaveLength(count);
   });
+
+  it('finds a name whatever its accents, and by its first letters too', () => {
+    const people = ['Zoë', 'Łukasz', 'Jose'].map((label) => ({ value: label, label }));
+    const found = (query: string) => filterOptions(people, query).map(({ label }) => label);
+    expect([found('zoe'), found('lukasz'), found('José')]).toEqual([['Zoë'], ['Łukasz'], ['Jose']]);
+    expect(typeaheadIndex(people, 'lu', 0)).toBe(1);
+  });
 });
 
 describe('review hardening', () => {

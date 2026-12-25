@@ -13,9 +13,13 @@ it.each([
   ['cafe', ['Café basics']],
   ['CAFÉ', ['Café basics']],
   ['résumé', ['Resume writing']],
+  ['lukasz', ['Coffee with Łukasz']],
   ['tea', []],
 ])('finds the courses for "%s", whatever the accents', (query, found) => {
-  const { singles } = groupCourses([titled('Café basics'), titled('Resume writing')], []);
+  const { singles } = groupCourses(
+    [titled('Café basics'), titled('Resume writing'), titled('Coffee with Łukasz')],
+    [],
+  );
   const shown = filterRows(singles, { shown: 'all', query });
   expect(shown.map(({ title }) => title)).toEqual(found);
 });

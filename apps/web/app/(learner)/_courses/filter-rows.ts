@@ -1,3 +1,4 @@
+import { looseText } from '@open-lms/maker-ui';
 import type { CourseRow, CourseState } from './course-row';
 import type { PathGroup, PathStep } from './path-groups';
 
@@ -11,12 +12,7 @@ export interface CourseFilter {
 }
 
 // "cafe" finds Café, as every search of the API does.
-const plain = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/gu, '')
-    .trim()
-    .toLowerCase();
+const plain = (text: string): string => looseText(text.trim());
 
 const matches = (
   { shown, query }: CourseFilter,
