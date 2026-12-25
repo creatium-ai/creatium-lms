@@ -5,6 +5,7 @@ import { type ScormContent } from '../scorm/launch.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
 import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
+import { registerRemovedItems } from './removed-items.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
 import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
@@ -33,6 +34,7 @@ export function registerContentRoutes(
   registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db);
+  registerRemovedItems(api, db);
   registerCourseForAssistants(api, db, sample.webOrigin);
   registerLessonPageRoutes(api, db);
   registerLessonPageMarkdown(api, db);

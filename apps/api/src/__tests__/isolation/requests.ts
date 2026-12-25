@@ -230,6 +230,10 @@ const requests: Record<string, With | With[]> = {
   'POST /courses/:courseId/publish': at((a) => `/courses/${a.course}/publish`),
   'POST /courses/:courseId/unpublish': at((a) => `/courses/${a.course}/unpublish`),
   'DELETE /courses/:courseId': at((a) => `/courses/${a.course}`),
+  'GET /courses/:courseId/removed-items': at((a) => `/courses/${a.dividedCourse}/removed-items`),
+  'POST /courses/:courseId/removed-items/:itemId/restore': at(
+    (a) => `/courses/${a.dividedCourse}/removed-items/${a.removedItem}/restore`,
+  ),
   'GET /deleted-courses': [
     at(() => '/deleted-courses'),
     at(() => '/deleted-courses?search=course'),

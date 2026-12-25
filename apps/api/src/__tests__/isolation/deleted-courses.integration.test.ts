@@ -20,7 +20,11 @@ const FREE_ID = /context-policy$/;
 
 let two: TwoOrganisations;
 let deleted: DeletedThings;
+let removedItem: string;
 const before = new Map<string, Reply>();
+/** Any id will do to see which things it names. */
+const namesOf = (one: (typeof asks)[number]) =>
+  namesIn(one, new Proxy({} as never, { get: () => 'id' }));
 const reads = asks.filter((one) => isRead(one) && !TELLS.test(one.route));
 
 beforeAll(async () => {
@@ -29,6 +33,7 @@ beforeAll(async () => {
       before.set(one.label, await ask(one));
     }
     deleted = await seedDeletedThings(db, org, mine);
+    ({ removedItem } = mine);
   });
 });
 afterAll(() => two.close());
@@ -36,6 +41,18 @@ afterAll(() => two.close());
 it.each(reads)('reads the same as before there were any: $label', async (one) => {
   const { reply } = await two.ask(one);
   expect(reply).toEqual(before.get(one.label));
+});
+
+describe('a request that names a lesson taken out of its course', () => {
+  const named = asks.filter((one) => !FREE_ID.test(one.route) && namesOf(one).includes('item'));
+
+  it.each(named)('answers $label as for an id nobody has', async (one) => {
+    const [gone, missing] = [
+      await two.askNaming(one, { item: removedItem }),
+      await two.askNaming(one, { item: randomUUID() }),
+    ];
+    expect(gone.reply).toEqual(missing.reply);
+  });
 });
 
 describe('a request that names a deleted course, or something in it', () => {
@@ -55,8 +72,7 @@ describe('a request that names a deleted course, or something in it', () => {
   const named = asks
     .filter(({ route }) => !FREE_ID.test(route))
     .flatMap((one) =>
-      // Any id will do to see which names it reads.
-      namesIn(one, new Proxy({} as never, { get: () => 'id' }))
+      namesOf(one)
         .filter(isDeleted)
         .map((name) => ({ ...one, name })),
     );
