@@ -20,13 +20,13 @@ async function read(call: AdminCall, id: string) {
   if (!isObject(body) || body.id !== id) {
     throw new AccountsFault('unreadable', { step: 'lookup' });
   }
-  const { federationLink, attributes } = body;
+  const { federationLink, attributes, enabled } = body;
   if (typeof federationLink === 'string' && federationLink) {
-    return { id, directory: federationLink };
+    return { id, directory: federationLink, enabled };
   }
   // Once from a directory that is not connected any more.
   const left = isObject(attributes) && attributes.LDAP_ID !== undefined;
-  return { id, directory: left ? 'unknown' : undefined };
+  return { id, directory: left ? 'unknown' : undefined, enabled };
 }
 
 async function tiedTo(call: AdminCall, id: string): Promise<string[] | undefined> {
@@ -70,6 +70,7 @@ async function look(call: AdminCall, id: string): Promise<OwnAccount | undefined
     password,
     // Someone else, such as a school or a directory, may decide how the person signs in.
     managedHere:
+      account.enabled !== false &&
       account.directory === undefined &&
       !(await isLinked(call, account)) &&
       (password || (await signsInByCode(call, id))),
