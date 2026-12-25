@@ -5,8 +5,9 @@ const words = (text: string): string => text.trim().replaceAll(/\s*\n\s*/g, ' ')
 export const CREATE = words(`
   Makes a complete course with Creatium: slides, narration and a video. It spends the organization's
   Creatium tokens, so first agree the title, topic, theme and number of slides with the person, tell
-  them the cost from estimate_creatium_course, and get a clear yes. Creatium also publishes the lesson at a link that anyone who has it can open, so
-  tell them not to include anything confidential. It takes a while: this answers at once, and the
+  them the cost from estimate_creatium_course, and get a clear yes. If the cost is not known, say so,
+  and get a clear yes all the same. Creatium also publishes the lesson at a link that anyone who has
+  it can open, so tell them not to include anything confidential. It takes a while: this answers at once, and the
   course then appears in the LMS under Courses as an unpublished draft. You cannot publish or assign
   it; a person checks it and does that. Use list_creatium_courses to see how it is coming along.`);
 export const OPTIONS = words(`
