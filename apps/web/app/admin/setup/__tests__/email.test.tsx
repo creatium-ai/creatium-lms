@@ -56,7 +56,7 @@ it('is a step between content and people, and Skip leaves email off', async () =
   expect(names()).toEqual(['Brand', 'Content', 'Email', 'People']);
   press('Skip');
   await waitFor(() => expect(heading().textContent).toBe(EMAIL));
-  expect(heading()).toBe(document.activeElement);
+  await waitFor(() => expect(heading()).toBe(document.activeElement));
   press('Skip');
   await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
   expect(mailAction).not.toHaveBeenCalled();

@@ -1,0 +1,61 @@
+import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes } from 'parse5';
+
+export type Node = DefaultTreeAdapterTypes.Node;
+export type Element = DefaultTreeAdapterTypes.Element;
+
+/** No browser goes deeper than 512, and the time to read a page grows with the square of it. */
+const DEEPEST = 256;
+const MOST_ELEMENTS = 20_000;
+
+class Enough extends Error {}
+
+/** A page as a tree. One that is far too deep or too long is read up to there. */
+export function treeOf(html: string): Node {
+  let tree = defaultTreeAdapter.createDocument();
+  let depth = 0;
+  let elements = 0;
+  try {
+    return parse(html, {
+      treeAdapter: {
+        ...defaultTreeAdapter,
+        createDocument: () => (tree = defaultTreeAdapter.createDocument()),
+        onItemPush: () => {
+          depth += 1;
+          elements += 1;
+          if (depth > DEEPEST || elements > MOST_ELEMENTS) {
+            throw new Enough();
+          }
+        },
+        onItemPop: () => {
+          depth -= 1;
+        },
+      },
+    });
+  } catch (error) {
+    if (error instanceof Enough) {
+      return tree;
+    }
+    throw error;
+  }
+}
+
+export const attributeOf = ({ attrs }: Element, name: string): string | undefined =>
+  attrs.find((one) => one.name === name)?.value;
+
+export const wordsOf = ({ childNodes }: Element): string =>
+  childNodes.map((node) => ('value' in node ? node.value : '')).join('');
+
+/** Every element in the order of the page. A list, not a recursion: a page can be very deep. */
+export function* elementsOf(root: Node): Generator<Element> {
+  const waiting: Node[] = [root];
+  for (let node = waiting.pop(); node; node = waiting.pop()) {
+    if ('tagName' in node) {
+      yield node;
+    }
+    if ('childNodes' in node) {
+      for (let at = node.childNodes.length - 1; at >= 0; at -= 1) {
+        waiting.push(node.childNodes[at]);
+      }
+    }
+  }
+}

@@ -71,6 +71,9 @@ export function saidOf(stage: Stage, said: string): string {
     case 'saving':
       return C.saving;
     case 'sending': {
+      if (stage.isStalled) {
+        return C.stalled;
+      }
       const percent = percentOf(stage.sent);
       return `${percent - (percent % TENTH)}% sent`;
     }
