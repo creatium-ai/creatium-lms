@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { LEVEL_LABELS, levelOf, type Coach, type LearnerHome, type Skill } from '../../_home/model';
 import { TOP_LEVEL } from '../../_learning/model';
+import { useCardTitle } from '../../_ui/useCardTitle';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { CardPages } from './CardPages';
 import { TalkButton } from './parts';
@@ -49,9 +50,10 @@ function PulseIcon(): JSX.Element {
 
 function SkillCard({ skill }: { skill: Skill }): JSX.Element {
   const level = levelOf(skill);
+  const name = useCardTitle<HTMLHeadingElement>(skill.title);
   return (
     <li className={styles.card}>
-      <h2>{skill.title}</h2>
+      {name.onTitle(<h2 {...name.title}>{skill.title}</h2>)}
       {level === null ? null : (
         <span
           className={styles.dot}
@@ -62,20 +64,24 @@ function SkillCard({ skill }: { skill: Skill }): JSX.Element {
       )}
       <SkillScore score={skill.score} standing={skill.standing} />
       <div className={styles.actions}>
-        <ShellLink
-          className={styles.upskill}
-          href={skill.href}
-          aria-label={`Upskill in ${skill.title}`}
-        >
-          Upskill
-        </ShellLink>
-        <ShellLink
-          className={styles.analytics}
-          href={`/analytics?skill=${skill.id}`}
-          aria-label={`Analytics for ${skill.title}`}
-        >
-          <PulseIcon />
-        </ShellLink>
+        {name.onLink(
+          <ShellLink
+            className={styles.upskill}
+            href={skill.href}
+            aria-label={`Upskill in ${skill.title}`}
+          >
+            Upskill
+          </ShellLink>,
+        )}
+        {name.onLink(
+          <ShellLink
+            className={styles.analytics}
+            href={`/analytics?skill=${skill.id}`}
+            aria-label={`Analytics for ${skill.title}`}
+          >
+            <PulseIcon />
+          </ShellLink>,
+        )}
       </div>
     </li>
   );

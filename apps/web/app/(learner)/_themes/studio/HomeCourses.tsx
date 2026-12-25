@@ -4,6 +4,7 @@ import { RetryButton } from '../../../admin/_ui/StateActions';
 import { addedText } from '../../_courses/course-row';
 import type { CourseCard } from '../../_home/model';
 import { coursePath, upskillPath } from '../../_ui/routes';
+import { useCardTitle } from '../../_ui/useCardTitle';
 import { CardPages } from './CardPages';
 import { EmptyCard, NoCourses } from './parts';
 import styles from './home.module.css';
@@ -23,9 +24,10 @@ const ACTION: Readonly<Record<CourseCard['state'], string>> = {
 
 function Card({ course }: { course: CourseCard }): JSX.Element {
   const action = ACTION[course.state];
+  const name = useCardTitle<HTMLHeadingElement>(course.title);
   return (
     <li className={styles.card}>
-      <h2>{course.title}</h2>
+      {name.onTitle(<h2 {...name.title}>{course.title}</h2>)}
       <span
         className={styles.dot}
         data-level={course.state}
@@ -34,20 +36,24 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
       />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>
-        <ShellLink
-          className={styles.upskill}
-          href={coursePath(course.id)}
-          aria-label={`${action} ${course.title}`}
-        >
-          {action}
-        </ShellLink>
-        <ShellLink
-          className={styles.upskill}
-          href={upskillPath(course.id)}
-          aria-label={`Upskill in ${course.title}`}
-        >
-          Upskill
-        </ShellLink>
+        {name.onLink(
+          <ShellLink
+            className={styles.upskill}
+            href={coursePath(course.id)}
+            aria-label={`${action} ${course.title}`}
+          >
+            {action}
+          </ShellLink>,
+        )}
+        {name.onLink(
+          <ShellLink
+            className={styles.upskill}
+            href={upskillPath(course.id)}
+            aria-label={`Upskill in ${course.title}`}
+          >
+            Upskill
+          </ShellLink>,
+        )}
       </div>
     </li>
   );
