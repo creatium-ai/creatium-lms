@@ -22,12 +22,22 @@ function useOpen(editor: Editor) {
     setClosedAt(null);
   }
   const names = isSlash && !isPressed ? choicesFor(line.typed ?? '') : [...ADD_NAMES];
-  const way: Way | null = isPressed ? 'button' : isSlash && names.length > 0 ? 'slash' : null;
+  const slash = isSlash && names.length > 0 ? 'slash' : null;
+  const way: Way | null = isPressed ? 'button' : slash;
   const close = () => {
     setPressed(false);
     setClosedAt(line.typed === null ? null : line.at);
   };
   return { line, names, way, setPressed, close };
+}
+
+/** A key alone, that is not part of a letter still being made, and that the menu had a use for. */
+function takeKey(event: KeyboardEvent, onKey: (key: string) => boolean): void {
+  const hasModifier = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
+  if (!event.nativeEvent.isComposing && !hasModifier && onKey(event.key)) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
 }
 
 /** The menu that puts something on the page, by its button or by a slash on an empty line. */
@@ -58,14 +68,7 @@ export function useAddMenu(editor: Editor, put: (name: AddName) => void) {
     }
     return next !== null || key === 'Enter' || key === 'Escape';
   };
-  const take = (event: KeyboardEvent) => {
-    const { isComposing } = event.nativeEvent;
-    const hasModifier = event.ctrlKey || event.metaKey || event.altKey || event.shiftKey;
-    if (!isComposing && !hasModifier && onKey(event.key)) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
+  const take = (event: KeyboardEvent) => takeKey(event, onKey);
   const toggle = () => {
     setChosen(null);
     if (way === null) {
