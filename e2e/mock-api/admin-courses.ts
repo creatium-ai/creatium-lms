@@ -310,6 +310,10 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
 
+/** As the API says it: nothing changes for who was enrolled by hand with this due date already. */
+const changes = (call: Call, row: Enrolled, dueAt: Enrolled['ownDueAt']): boolean =>
+  row.removedAt !== null || call.state.byRule.has(row.enrolmentId) || dueAt !== row.ownDueAt;
+
 function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   const { due } = call.body;
   const person = peopleNow(call.token).find((candidate) => candidate.id === userId);
@@ -328,10 +332,12 @@ function enrol(call: Call, course: Course, userId: string | undefined): Answer {
   if (!known) {
     call.state.enrolments.push(row);
   }
+  const dueAt = due ? ownDueOf(due) : row.ownDueAt;
+  const changed = !known || changes(call, row, dueAt);
   row.removedAt = null;
-  row.ownDueAt = due ? ownDueOf(due) : row.ownDueAt;
+  row.ownDueAt = dueAt;
   call.state.byRule.delete(row.enrolmentId);
-  return ok(enrolmentOf(shown(call, row)));
+  return ok({ ...enrolmentOf(shown(call, row)), changed });
 }
 
 function remove(call: Call, course: Course, userId: string | undefined): Answer {
