@@ -1,18 +1,11 @@
 'use client';
 
 import type { Person, Role } from '@open-lms/contracts';
-import { ArrowRightIcon, Button, ConfirmDialog, Dialog, Switch } from '@open-lms/maker-ui';
+import { ArrowRightIcon, Button, Dialog, Switch } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { nameOf } from '../_copy/people';
 import { ROLE_BLOCK_COPY } from '../_copy/reasons';
-import {
-  andTheirInvite,
-  describeRole,
-  giveRoleMessage,
-  roleLabel,
-  rolesShown,
-  sourcesNote,
-} from '../_copy/roles';
+import { describeRole, roleLabel, rolesShown, sourcesNote } from '../_copy/roles';
 import { ActionLink } from '../../../_ui/parts';
 import { unitManagersHref } from '../../roles/_state/address';
 import { ActionMessage } from './ActionMessage';
