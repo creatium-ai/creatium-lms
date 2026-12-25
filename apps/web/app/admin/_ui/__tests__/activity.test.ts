@@ -174,8 +174,8 @@ describe('an audit record as a sentence', () => {
   });
 
   it.each([
-    ['Safety basics', 'Asha Rao added an enrolment rule to Safety basics'],
-    [null, 'Asha Rao added an enrolment rule to a course (deleted since)'],
+    ['Safety basics', 'Asha Rao added an enrollment rule to Safety basics'],
+    [null, 'Asha Rao added an enrollment rule to a course (deleted since)'],
   ])('names the course an enrolment rule is for (%s)', (name, expected) => {
     const status = name === null ? 'deleted' : 'active';
     const subject = { ...PERSON, type: 'course', name, status } as const;

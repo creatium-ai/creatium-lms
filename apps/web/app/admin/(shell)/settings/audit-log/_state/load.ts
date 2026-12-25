@@ -6,7 +6,9 @@ import { loadPerson } from '../../../../../_api/people';
 import { nameOf } from '../../../people/_copy/people';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../../_list/problem';
 import type { UnitNames } from '../_copy/details';
+import type { ConnectionTimes } from '../_copy/party';
 import { DIRECTORY, toApiQuery, type AuditState } from './address';
+import { connectionTimesOf } from './connections';
 import { unitNamesOf } from './units';
 
 export type AuditProblem = ListProblem | { kind: 'too_broad' };
@@ -22,6 +24,7 @@ export type AuditView = { state: AuditState; names: FilterNames } & (
       kind: 'records';
       records: AuditEvent[];
       units: UnitNames;
+      connections: ConnectionTimes;
       next: string | null;
       recovered: boolean;
     }
@@ -73,11 +76,15 @@ async function nameFor(id: string | null, answer: Answer): Promise<string | null
 /** One page of the log for the state in the address, or the reason there is none. */
 export async function loadAudit(asked: AuditState): Promise<AuditView> {
   const answer = await read(asked, false);
-  const [who, about, units] = await Promise.all([
+  const records = answer.kind === 'records' ? answer.records : [];
+  const [who, about, units, connections] = await Promise.all([
     nameFor(asked.who, answer),
     nameFor(asked.about, answer),
-    unitNamesOf(answer.kind === 'records' ? answer.records : []),
+    unitNamesOf(records),
+    connectionTimesOf(records),
   ]);
   const names = { who, about };
-  return answer.kind === 'records' ? { ...answer, units, names } : { ...answer, names };
+  return answer.kind === 'records'
+    ? { ...answer, units, connections, names }
+    : { ...answer, names };
 }

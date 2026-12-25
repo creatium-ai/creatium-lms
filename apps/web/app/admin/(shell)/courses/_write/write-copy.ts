@@ -1,0 +1,62 @@
+/** Every word on the writing screen. */
+export const WRITE_COPY = {
+  screen: 'Write a page',
+  write: 'Write a page',
+  title: 'Title',
+  body: 'Page',
+  placeholder: 'Write your lesson, or paste it here',
+  untitled: 'New page',
+  tools: 'Text tools',
+  more: 'More tools',
+  done: 'Done',
+  loading: 'Opening the page',
+  notOpened: 'The page could not be opened.',
+  again: 'Try again',
+  close: 'Close',
+  notKept: 'Not saved yet. Choose Done again.',
+  leave: 'Leave without saving',
+  style: 'Text style',
+  text: 'Text',
+  heading: 'Heading',
+  small: 'Small heading',
+  bold: 'Bold',
+  italic: 'Italic',
+  underline: 'Underline',
+  bullets: 'List',
+  numbers: 'Numbered list',
+  quote: 'Quote',
+  link: 'Link',
+  picture: 'Picture',
+  video: 'Video',
+  line: 'Divider',
+  undo: 'Undo',
+  redo: 'Redo',
+  linkAddress: 'Link address',
+  linkBad: 'Give a web address, such as https://example.com.',
+  videoAddress: 'Video link',
+  videoHint: 'YouTube, Vimeo or any video link',
+  videoBad: 'Give a link that starts with https://.',
+  add: 'Add',
+  cancel: 'Cancel',
+  removeLink: 'Remove link',
+  remove: 'Remove',
+  describe: 'Describe the picture',
+  adding: 'Adding the picture',
+  notPicture: 'That file is not a picture that can be used.',
+  notAdded: 'The picture could not be added. Try again.',
+} as const;
+
+export type SaveState =
+  'quiet' | 'waiting' | 'saved' | 'failed' | 'changed' | 'too_long' | 'refused';
+
+export const STATE_TEXT: Readonly<Record<SaveState, string>> = {
+  quiet: '',
+  waiting: 'Saving…',
+  saved: 'Saved',
+  failed: 'Not saved yet. Trying again.',
+  changed: 'Someone else changed this page.',
+  too_long: 'This page is too long to save.',
+  refused: 'Not saved. Check the pictures and videos.',
+};
+
+export const CHANGED_COPY = { theirs: 'Show theirs', mine: 'Keep mine' } as const;

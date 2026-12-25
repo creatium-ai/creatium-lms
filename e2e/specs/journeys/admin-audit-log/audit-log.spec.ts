@@ -7,7 +7,7 @@ import { expectTouchTarget } from '../../../helpers/targets';
 const AUDIT_PATH = '/admin/settings/audit-log';
 const HEADING = 'Audit log';
 const PAGE_SIZE = 50;
-const ALL_RECORDS = 85;
+const ALL_RECORDS = 87;
 // The mock API puts this in every error message; the page must never show an API's words.
 const RAW_API_TEXT = 'must never reach the page';
 
@@ -55,6 +55,11 @@ test.describe('the audit log', () => {
 
     await test.step('a record this version does not know is still shown', async () => {
       await expect(rows.nth(8)).toContainText('certificate issued');
+    });
+
+    await test.step('directory connections with no name are told apart by their time', async () => {
+      await expect(rows.nth(14)).toContainText(/Directory connection made 14 Oct.*Disconnected/);
+      await expect(rows.nth(15)).toContainText(/^Directory connection made 3 Nov/);
     });
 
     await test.step('a team or division is named, also once it is deleted', async () => {

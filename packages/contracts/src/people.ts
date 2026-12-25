@@ -61,11 +61,13 @@ export const MyName = z.object({
 });
 export type MyName = z.infer<typeof MyName>;
 
-/** In a people list's role filter: the people nobody gave a role, across the organisation or over a unit. */
+/** In a people list's role filter: people without a role, across the organisation or over a unit the caller may see. */
 export const NO_ROLE = 'none';
 /** The same filter's value for everyone who holds one of `ADMIN_ROLES`. */
 export const ANY_ADMIN = 'any_admin';
-export const PEOPLE_ROLE_FILTERS = [...ROLES, ANY_ADMIN, NO_ROLE] as const;
+/** The same filter's value for managers of everything and of any unit the caller may see. */
+export const ANY_MANAGER = 'any_manager';
+export const PEOPLE_ROLE_FILTERS = [...ROLES, ANY_ADMIN, ANY_MANAGER, NO_ROLE] as const;
 export const PeopleRoleFilter = z.enum(PEOPLE_ROLE_FILTERS);
 export type PeopleRoleFilter = z.infer<typeof PeopleRoleFilter>;
 
@@ -146,6 +148,10 @@ export const PersonTeams = z.object({
 });
 export type PersonTeams = z.infer<typeof PersonTeams>;
 
+/** A role a person holds over units, with those units as `PersonTeams` gives them. */
+export const RoleOverTeams = PersonTeams.extend({ role: z.string() });
+export type RoleOverTeams = z.infer<typeof RoleOverTeams>;
+
 export const PersonLearning = z.object({
   /** Published courses the person is enrolled in now. */
   given: z.number().int().min(0),
@@ -162,6 +168,8 @@ export type PersonLearning = z.infer<typeof PersonLearning>;
 /** A person as the list shows them. */
 export const ListedPerson = Person.extend({
   teams: PersonTeams,
+  /** Roles over units, which `roles` leaves out. A role over units the caller may not see is not told. */
+  unitRoles: z.array(RoleOverTeams),
   /** Null when the caller may not see how this person is doing. */
   learning: PersonLearning.nullable(),
 });
