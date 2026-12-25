@@ -1,10 +1,9 @@
-import { and, asc, count, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, lte, sql } from 'drizzle-orm';
 import { type PgUpdateSetSource } from 'drizzle-orm/pg-core';
-import { type AuditActor, recordAudit, type Transaction } from './audit.js';
+import { recordAudit, type Transaction } from './audit.js';
 import { openOrganisation } from './company-access.js';
-import { createCourse } from './courses/authoring.js';
 import { type PeopleActor } from './people/types.js';
-import { type CreatiumCourseFault, courses, creatiumCourses, organisations } from './schema.js';
+import { creatiumCourses, organisations } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export type CreatiumCourseRow = typeof creatiumCourses.$inferSelect;
@@ -133,7 +132,7 @@ const held = ({ id, claim }: CreatiumCourseRow) =>
   );
 
 /** Undefined when another server took it over meanwhile. */
-async function change(
+export async function changeCreatiumCourse(
   db: Database | Transaction,
   course: CreatiumCourseRow,
   values: Values,
@@ -148,75 +147,23 @@ export const creatiumTookCourse = (
   course: CreatiumCourseRow,
   jobId: string,
   seconds: number,
-) => change(db, course, { jobId, request: null, claim: null, nextLookAt: inSeconds(seconds) });
+) =>
+  changeCreatiumCourse(db, course, {
+    jobId,
+    request: null,
+    claim: null,
+    nextLookAt: inSeconds(seconds),
+  });
 
 /** Creatium finished the lesson. It is kept, so a lost answer does not lose the lesson. */
 export const creatiumMadeLesson = (db: Database, course: CreatiumCourseRow, lessonId: string) =>
-  change(db, course, { lessonId });
+  changeCreatiumCourse(db, course, { lessonId });
 
 export const lookAgainAtCreatiumCourse = (
   db: Database,
   course: CreatiumCourseRow,
   seconds: number,
-) => change(db, course, { claim: null, nextLookAt: inSeconds(seconds) });
-
-export const failCreatiumCourse = (
-  db: Database,
-  course: CreatiumCourseRow,
-  problem: CreatiumCourseFault,
-) => change(db, course, { status: 'failed', problem, request: null, claim: null, courseId: null });
-
-export const finishCreatiumCourse = (db: Database, course: CreatiumCourseRow) =>
-  change(db, course, { status: 'ready', claim: null });
-
-/** Whoever asked, through the assistant they asked, long after the request itself ended. */
-export const creatiumCourseActor = (course: CreatiumCourseRow): AuditActor => ({
-  id: course.askedBy,
-  organisationId: course.organisationId,
-  requestId: null,
-  ...(course.via && { via: course.via }),
-});
-
-/** The draft the lesson goes into, made once. Undefined when another server took this over. */
-export function draftForCreatiumCourse(
-  db: Database,
-  course: CreatiumCourseRow,
-): Promise<string | undefined> {
-  return db.transaction(async (tx) => {
-    const now = await change(tx, course, { claim: course.claim });
-    if (!now || now.courseId) {
-      return now?.courseId ?? undefined;
-    }
-    const { title, description } = course;
-    const draft = await createCourse(tx, creatiumCourseActor(course), {
-      title,
-      description,
-      content: null,
-    });
-    await change(tx, course, { courseId: draft?.id });
-    return draft?.id;
-  });
-}
-
-/** The draft made for it, while it is still held and nothing is in the draft. */
-export async function emptyCreatiumDraft(
-  db: Database,
-  course: CreatiumCourseRow,
-): Promise<string | undefined> {
-  const [draft] = await db
-    .select({ id: courses.id })
-    .from(creatiumCourses)
-    .innerJoin(courses, eq(courses.id, creatiumCourses.courseId))
-    .where(
-      and(
-        held(course),
-        isNull(courses.kind),
-        eq(courses.hasModules, false),
-        eq(courses.published, false),
-      ),
-    );
-  return draft?.id;
-}
+) => changeCreatiumCourse(db, course, { claim: null, nextLookAt: inSeconds(seconds) });
 
 /** What one person asked for, newest first. */
 export const listCreatiumCourses = (

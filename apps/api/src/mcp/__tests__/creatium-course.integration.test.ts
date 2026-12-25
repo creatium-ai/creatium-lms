@@ -110,7 +110,7 @@ async function world({ role = 'admin', writes = true, connected = true, playable
   const rows = () =>
     t.db.select().from(creatiumCourses).where(eq(creatiumCourses.organisationId, org));
   const status = async () => JSON.parse((await use('list_creatium_courses')).text).items[0];
-  return { org, id, answers, sent, send, use, tools, log, work, age, drafts, rows, status };
+  return { org, id, store, answers, sent, send, use, tools, log, work, age, drafts, rows, status };
 }
 
 describe('asking for a course', () => {
@@ -194,6 +194,35 @@ describe('asking for a course', () => {
     expect(await rows()).toMatchObject([{ status: 'making', jobId: 'job_1' }]);
   });
 
+  it.each([401, 402, 403, 404, 409])(
+    'does not take a %i for the end of a course Creatium may be making',
+    async (code) => {
+      const { answers, use, work, rows } = await world();
+      const taken = answers['/lessons'];
+      answers['/lessons'] = refused(503);
+      await use('create_creatium_course', ASKED);
+      answers['/lessons'] = refused(code);
+      await work();
+      expect(await rows()).toMatchObject([{ status: 'making', jobId: null }]);
+      answers['/lessons'] = taken;
+      await work();
+      expect(await rows()).toMatchObject([{ status: 'making', jobId: 'job_1' }]);
+    },
+  );
+
+  it('is not sent again with another key, which would pay for it once more', async () => {
+    const { org, answers, use, sent, work, rows } = await world();
+    answers['/lessons'] = refused(503);
+    await use('create_creatium_course', ASKED);
+    await t.db
+      .update(schema.creatiumKeys)
+      .set({ changedAt: new Date(Date.now() + 1000) })
+      .where(eq(schema.creatiumKeys.organisationId, org));
+    await work();
+    expect(sent('/lessons')).toHaveLength(1);
+    expect(await rows()).toMatchObject([{ status: 'failed', problem: 'lost' }]);
+  });
+
   it('is not sent again once Creatium may have forgotten it', async () => {
     const { answers, use, sent, work, age, rows } = await world();
     answers['/lessons'] = refused(503);
@@ -219,7 +248,6 @@ describe('following a course', () => {
   it.each<[string, string, string, Answer]>([
     ['Creatium could not make it', 'not_made', '/jobs/job_1', data({ status: 'failed' })],
     ['Creatium no longer knows it', 'lost', '/jobs/job_1', refused(404)],
-    ['the key stopped working', 'key_refused', '/jobs/job_1', refused(401)],
     [
       'the package is damaged',
       'package_refused',
@@ -233,6 +261,33 @@ describe('following a course', () => {
     await work();
     expect(await rows()).toMatchObject([{ status: 'failed', problem, courseId: null }]);
     expect(await drafts()).toEqual([]);
+  });
+
+  it.each([401, 402, 403])(
+    'waits for a key that works when it is refused with a %i',
+    async (code) => {
+      const { answers, use, work, rows } = await world();
+      const done = answers['/jobs/job_1'];
+      answers['/jobs/job_1'] = refused(code);
+      await use('create_creatium_course', ASKED);
+      await work();
+      expect(await rows()).toMatchObject([{ status: 'making', jobId: 'job_1' }]);
+      answers['/jobs/job_1'] = done;
+      await work();
+      expect(await rows()).toMatchObject([{ status: 'ready' }]);
+    },
+  );
+
+  it('waits when the key is removed, and goes on when it is back', async () => {
+    const { org, use, work, rows } = await world();
+    await use('create_creatium_course', ASKED);
+    const mine = eq(schema.creatiumKeys.organisationId, org);
+    const [key] = await t.db.delete(schema.creatiumKeys).where(mine).returning();
+    await work();
+    expect(await rows()).toMatchObject([{ status: 'making' }]);
+    await t.db.insert(schema.creatiumKeys).values(key);
+    await work();
+    expect(await rows()).toMatchObject([{ status: 'ready' }]);
   });
 
   it('waits while Creatium is at work, and gives up after eleven hours', async () => {
@@ -265,6 +320,75 @@ describe('following a course', () => {
     await work();
     expect(await rows()).toMatchObject([{ status: 'ready' }]);
     expect(await drafts()).toHaveLength(1);
+  });
+
+  describe('when somebody got to the draft first', () => {
+    /** The first try leaves the draft empty, because the files cannot be stored. */
+    async function waiting() {
+      const made = await world();
+      const { store, use, work, drafts } = made;
+      const put = vi.spyOn(store, 'put').mockRejectedValue(new Error('storage is away'));
+      await use('create_creatium_course', ASKED);
+      await work();
+      put.mockRestore();
+      const [draft] = await drafts();
+      const edit = (values: Partial<typeof courses.$inferInsert>) =>
+        t.db.update(courses).set(values).where(eq(courses.id, draft.id));
+      return { ...made, draft, edit };
+    }
+    const LINK = {
+      kind: 'link',
+      contentUrl: 'https://example.test/',
+      completionRule: 'on_open',
+    } as const;
+
+    it('leaves what they put in it, and brings the lesson in as a new draft', async () => {
+      const { work, drafts, rows, draft, edit } = await waiting();
+      await edit({ ...LINK, published: true });
+      await work();
+      const [row] = await rows();
+      expect(row.status).toBe('ready');
+      expect(row.courseId).not.toBe(draft.id);
+      const all = await drafts();
+      expect(all).toHaveLength(2);
+      expect(all.find(({ id }) => id === draft.id)).toMatchObject({ ...LINK, published: true });
+      expect(all.find(({ id }) => id === row.courseId)).toMatchObject({ kind: 'scorm' });
+    });
+
+    it('keeps the title they gave it when the lesson arrives', async () => {
+      const { work, drafts, edit } = await waiting();
+      await edit({ title: 'Ladders at work' });
+      await work();
+      expect(await drafts()).toMatchObject([{ title: 'Ladders at work', kind: 'scorm' }]);
+    });
+
+    it('deletes the draft on giving up only when nobody touched it', async () => {
+      const { answers, work, drafts, rows, edit } = await waiting();
+      await edit({ title: 'Ladders at work' });
+      answers['/delivery/scorm/lesson/lesson-1'] = refused(404);
+      await work();
+      expect(await rows()).toMatchObject([{ status: 'failed', courseId: null }]);
+      expect(await drafts()).toMatchObject([{ title: 'Ladders at work', kind: null }]);
+    });
+
+    it('deletes an untouched draft on giving up', async () => {
+      const { answers, work, drafts } = await waiting();
+      answers['/delivery/scorm/lesson/lesson-1'] = refused(404);
+      await work();
+      expect(await drafts()).toEqual([]);
+    });
+
+    it('does not put the lesson in when it is filled during the download', async () => {
+      const { store, work, drafts, edit, rows } = await waiting();
+      const real = store.put.bind(store);
+      vi.spyOn(store, 'put').mockImplementation(async (...args) => {
+        await edit(LINK);
+        return real(...args);
+      });
+      await work();
+      expect(await drafts()).toMatchObject([LINK]);
+      expect(await rows()).toMatchObject([{ status: 'making' }]);
+    });
   });
 
   it('never uses an id from Creatium that is not one', async () => {

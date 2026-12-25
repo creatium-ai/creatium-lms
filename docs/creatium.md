@@ -42,6 +42,8 @@ chat can be closed meanwhile. A person checks the draft, and publishes and assig
   package only of a published lesson. Do not put confidential material in one.
 - **Learners play it from Creatium.** The package opens the lesson there, so their browser has to
   reach Creatium.
+- **Change the key when no course is being made.** A course that is being made waits for a key of the
+  same Creatium user. With another user's key it cannot be fetched, but its lesson stays in Creatium.
 - Creatium has 11 hours to finish. If a course fails, the author can ask the assistant why. A lesson
   that Creatium did finish stays in your Creatium account.
 

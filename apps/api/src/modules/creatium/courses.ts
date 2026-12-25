@@ -49,9 +49,20 @@ const FINAL: Readonly<Record<number, CreatiumCourseProblem>> = {
   422: 'not_accepted',
 };
 
-/** Why it cannot work however often it is tried. Undefined when it may, a little later. */
-export const finalProblem = (err: unknown): CreatiumCourseProblem | undefined =>
-  err instanceof CreatiumError && err.status !== undefined ? FINAL[err.status] : undefined;
+/** What is wrong with the request itself, whoever sends it and however full the account is. */
+const ABOUT_THE_REQUEST = [400, 422];
+
+/**
+ * Why it cannot work however often it is sent. Undefined when it may, a little later. Creatium may
+ * already be making a course that is sent again, so a key or an account that is refused by then
+ * says nothing about that course.
+ */
+const finalProblem = (err: unknown, again: boolean): CreatiumCourseProblem | undefined => {
+  const status = err instanceof CreatiumError ? err.status : undefined;
+  return status === undefined || (again && !ABOUT_THE_REQUEST.includes(status))
+    ? undefined
+    : FINAL[status];
+};
 
 export async function creatiumCall(
   db: Database,
@@ -84,6 +95,7 @@ export async function sendCourse(
   creatium: Creatium,
   course: CreatiumCourseRow,
   log: Log,
+  again = false,
 ): Promise<CreatiumCourseRow> {
   const call = await creatiumCall(db, creatium, course.organisationId, SEND_MS);
   if (!call || !course.request) {
@@ -95,7 +107,7 @@ export async function sendCourse(
     log({ level: 'info', msg: 'creatium course sent', creatiumCourseId: course.id });
     return (await creatiumTookCourse(db, course, jobId, LOOK_AGAIN_SECONDS)) ?? course;
   } catch (err) {
-    const problem = finalProblem(err);
+    const problem = finalProblem(err, again);
     if (problem) {
       return giveUp(db, course, problem, log);
     }
