@@ -113,6 +113,9 @@ checks() {
   done
   get "https://$web/lti/jwks" | jq -e '.keys | type == "array"' >/dev/null ||
     fail "a learning tool cannot fetch the LMS's keys"
+  # Moving is off, so it is the API that does not know this address.
+  get "https://$web/move/size" | jq -e '.error.code == "not_found"' >/dev/null ||
+    fail "The new server of an LMS that moves cannot reach the API"
   for path in /ready /me /admin/scim/tokens /scim/v2/../../me /lti/..%2fme; do
     if get --path-as-is "https://$web$path" | jq -e 'has("ready") or has("error")' >/dev/null 2>&1; then
       fail "the API answered $path"

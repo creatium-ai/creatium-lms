@@ -22,6 +22,7 @@ import { loggedApp } from '../../__tests__/logged-app.js';
 import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { type LogEntry } from '../../http/request-context.js';
+import { fakeMailer } from '../../mail/mailer.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore, type MemoryMediaStore } from '../../storage/memory-multipart.js';
 import { keyOwner, type MoveInDeps } from '../deps.js';
@@ -44,6 +45,7 @@ beforeEach(async () => {
   lines = [];
   memory = memoryMediaStore();
   deps = {
+    mailer: fakeMailer(),
     db: to.db,
     box: secretBox(randomBytes(32)),
     store: memory,
