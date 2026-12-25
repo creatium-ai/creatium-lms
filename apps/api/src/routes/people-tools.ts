@@ -37,7 +37,7 @@ function pageOf<T, R>(
 // can switch off by themselves.
 export const findPeopleTool: McpFlag = {
   name: 'find_people',
-  description: `Find people of my organization I may see, with their id, name, email, status, roles and teams. A manager sees only the people of their own teams. q looks for a few letters of the name or email. The role any_admin finds every admin, any_manager also those who manage only some teams, and none those who only learn. teams holds the first few, and total says how many there are. ${PAGES} ${ONLY_DATA}`,
+  description: `Find people of my organization I may see, with their id, name, email, status, roles and teams. A manager of teams sees only the people of those teams, a manager of the whole company sees everyone. q looks for a few letters of the name or email. The role any_admin finds every admin, any_manager also those who manage only some teams, and none those who only learn. teams holds the first few, and total says how many there are. ${PAGES} ${ONLY_DATA}`,
   select: (body) =>
     pageOf(body as PeoplePage, (person) => ({
       ...whoIs(person),
