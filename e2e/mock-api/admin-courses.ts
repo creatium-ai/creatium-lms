@@ -42,6 +42,7 @@ import {
 } from './courses-data.ts';
 import { dueProblem, ownDueOf } from './due-body.ts';
 import { createRule, deleteRule, dryRun, type RuleBook } from './enrolment-rules.ts';
+import { fileOf, standing } from './learner-file.ts';
 import { readUploadsWith } from './library.ts';
 import { findUnit } from './org-tree-read.ts';
 import { countUses, treeNow } from './org-tree.ts';
@@ -65,6 +66,8 @@ import { teamClasses } from './team-classes.ts';
 export type CoursesControl =
   | { op: 'fail'; mode: 'down' | 'broken' | 'forbidden' | null }
   | { op: 'delete'; id: string }
+  /** More people are in every course than one file holds. */
+  | { op: 'too_many' }
   /** Someone else adds a module to a course. */
   | { op: 'add_module'; id: string; title: string }
   /** Someone else makes a draft with nothing in it. */
@@ -83,6 +86,7 @@ interface State {
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
+  tooMany?: true;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
   /** The uploaded pictures, by course. */
   pictures: Map<string, CoursePicture>;
@@ -466,15 +470,28 @@ const reportable = (call: Call): Course[] =>
 const seesUnit = ({ token }: Call, unit: string | null): boolean =>
   unit === null || findUnit(treeNow(token), progressReach(token) ?? [], unit) !== null;
 
-function learnersOf(call: Call, course: Course): Answer {
+type Give = (rows: Enrolled[]) => Answer;
+
+/** The learners of a course the caller may see and the filter leaves, as `give` has them. */
+function learnersOf(call: Call, course: Course, give: Give): Answer {
   const rows = seen(call).filter((row) => row.courseId === course.id);
-  return call.mine !== null && rows.length === 0
-    ? failure('not_found')
-    : pageOf(
-        rows.map((row) => shown(call, row)).map(({ courseId: _courseId, ...row }) => row),
-        call.query,
-      );
+  if (call.mine !== null && rows.length === 0) {
+    return failure('not_found');
+  }
+  const left = standing(
+    rows.map((row) => shown(call, row)),
+    call.query,
+  );
+  return Array.isArray(left) ? give(left) : left;
 }
+
+const onePage =
+  (call: Call): Give =>
+  (rows) =>
+    pageOf(
+      rows.map(({ courseId: _courseId, ...row }) => row),
+      call.query,
+    );
 
 /** A course as the report lists it: who is enrolled now, without deactivated people. */
 function reported(call: Call, course: Course): ReportCourse {
@@ -648,7 +665,17 @@ const ROUTES: readonly Route[] = [
     pattern: at(`\\/progress${ONE}\\/learners`),
     access: REPORT,
     overUnits: true,
-    run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course)),
+    run: (call, [id]) => withCourse(call, id, (course) => learnersOf(call, course, onePage(call))),
+  },
+  {
+    method: 'GET',
+    pattern: at(`\\/progress${ONE}\\/learners\\/export`),
+    access: REPORT,
+    overUnits: true,
+    run: (call, [id]) =>
+      call.state.tooMany
+        ? failure('query_too_broad')
+        : withCourse(call, id, (course) => learnersOf(call, course, fileOf)),
   },
 ];
 
@@ -723,6 +750,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const command = (await readJson(req)) as CoursesControl;
   if (command.op === 'fail') {
     state.failure = command.mode;
+  } else if (command.op === 'too_many') {
+    state.tooMany = true;
   } else if (command.op === 'file') {
     fileCourses(state.courses);
   } else if (command.op === 'draft') {

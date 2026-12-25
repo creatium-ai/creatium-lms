@@ -1,0 +1,114 @@
+import type { Locator } from '@playwright/test';
+import { expect, test } from '../../../fixtures/test';
+import { atEverySize } from '../../../helpers/every-size';
+import { noMockApi } from '../../../helpers/mock-api';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { COURSES } from '../../../mock-api/courses-data';
+import { CoursesPage, REPORT_PATH } from '../../../pages/courses-page';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+const PHONE = 600;
+const REPORT = `${REPORT_PATH}/${COURSES.crowded}?course=Data+privacy`;
+
+const boxOf = async (part: Locator) => {
+  const box = await part.boundingBox();
+  expect(box).not.toBeNull();
+  return box!;
+};
+/** Whether the words are cut short, or stand past the button's edges. */
+const isCut = (control: Locator): Promise<boolean> =>
+  control.evaluate((button) => {
+    const edges = button.getBoundingClientRect();
+    return [...button.querySelectorAll('span')]
+      .filter((part) => part.childElementCount === 0 && part.textContent !== '')
+      .some((words) => {
+        const { left, right } = words.getBoundingClientRect();
+        return (
+          words.scrollWidth > words.clientWidth || left < edges.left + 8 || right > edges.right - 8
+        );
+      });
+  });
+
+/** The filter and the button stand on one line, equally high, with their words whole. */
+async function expectOneRow(filter: Locator, file: Locator, width: number): Promise<void> {
+  const [left, right] = [await boxOf(filter), await boxOf(file)];
+  expect(Math.abs(left.y - right.y), 'tops').toBeLessThan(1);
+  expect(Math.abs(left.height - right.height), 'heights').toBeLessThan(1);
+  expect(right.x - (left.x + left.width), 'room between them').toBeGreaterThanOrEqual(8);
+  expect([await isCut(filter), await isCut(file)], 'words cut').toEqual([false, false]);
+  if (width < PHONE) {
+    expect(Math.abs(left.width - right.width), 'half of the row each').toBeLessThan(2);
+    await expectTouchTarget(filter, 'filter');
+    await expectTouchTarget(file, 'Export CSV');
+  }
+}
+
+for (const [name, open] of [
+  ['the People tab', (courses: CoursesPage) => courses.openCourse(COURSES.crowded)],
+  ['Analytics', (courses: CoursesPage) => courses.open(REPORT)],
+] as const) {
+  test(`the filter and the file share one row at every size: ${name}`, async ({
+    page,
+    signInAs,
+  }) => {
+    test.slow();
+    const courses = new CoursesPage(page);
+    await signInAs('admin');
+    await open(courses);
+    if (name === 'the People tab') {
+      await courses.openTab('People');
+    }
+    await expect(courses.learnerNames.first()).toBeVisible();
+    const file = courses.button('Export CSV');
+    await atEverySize(page, () =>
+      expectOneRow(courses.learnerFilter, file, page.viewportSize()!.width),
+    );
+  });
+}
+
+test('every choice of the filter is read whole on the narrowest phone', async ({
+  page,
+  signInAs,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(REPORT);
+  for (const which of ['Done', 'Overdue', 'Not done', 'All learners']) {
+    await courses.showLearners(which);
+    expect(await isCut(courses.learnerFilter), which).toBe(false);
+  }
+});
+
+for (const width of [320, 1280]) {
+  test(`the button says a file is being made, and keeps its width at ${width}`, async ({
+    page,
+    signInAs,
+  }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const courses = new CoursesPage(page);
+    await signInAs('admin');
+    await courses.open(REPORT);
+    let give = (): void => undefined;
+    const held = new Promise<void>((resolve) => (give = resolve));
+    let asked = 0;
+    await page.route('**/export?*', async (route) => {
+      asked += 1;
+      await held;
+      await route.continue();
+    });
+    const { width: before } = await boxOf(courses.button('Export CSV'));
+    await courses.button('Export CSV').click();
+    const busy = courses.button('Exporting');
+    await expect(busy).toBeVisible();
+    expect((await boxOf(busy)).width).toBeCloseTo(before, 0);
+    expect(await isCut(busy)).toBe(false);
+    await busy.click();
+    const saved = page.waitForEvent('download');
+    give();
+    await saved;
+    await expect(courses.button('Export CSV')).toBeVisible();
+    expect(asked, 'asked for once').toBe(1);
+  });
+}
