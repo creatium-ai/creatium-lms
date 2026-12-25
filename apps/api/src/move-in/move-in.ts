@@ -6,7 +6,6 @@ import {
   startMoveIn,
   type Arrival,
   type ArrivalChanges,
-  type Database,
   type MovedFileName,
   type MoveInEnd,
   type MoveInFinished,
@@ -95,10 +94,14 @@ const endOf = ({ adminId, arrivingId, counts, personId }: Arrival): MoveInEnd =>
 });
 
 /** This takes the arrival away too, in the same moment as the company opens. */
-async function open(db: Database, arrival: Arrival): Promise<void> {
-  const { status } = await finishMoveIn(db, endOf(arrival));
-  if (status !== 'finished') {
-    throw new MoveStopped(status);
+async function open({ db, log }: MoveInDeps, arrival: Arrival): Promise<void> {
+  const ended = await finishMoveIn(db, endOf(arrival));
+  if (ended.status !== 'finished') {
+    throw new MoveStopped(ended.status);
+  }
+  if (ended.lost) {
+    const msg = 'something was added while a move finished, and went with the empty company';
+    log({ level: 'warn', msg, organisationId: arrival.organisationId, lost: ended.lost });
   }
 }
 
@@ -111,11 +114,14 @@ async function takeStep(going: Going, arrival: Arrival): Promise<void> {
     await begin(going);
   } else if (arrival.step === 'copying') {
     await copy(going, arrival);
-    const checked = await checkMoveIn(deps.db, endOf(arrival));
-    if (checked.status !== 'ready') {
-      throw new MoveStopped(checked.status);
-    }
-    await keep({ step: 'finishing', personId: checked.personId });
+    // In one step, so nothing can be added between the check and the refusal to add anything.
+    await deps.db.transaction(async (tx) => {
+      const checked = await checkMoveIn(tx, endOf(arrival));
+      if (checked.status !== 'ready') {
+        throw new MoveStopped(checked.status);
+      }
+      await keep({ step: 'finishing', personId: checked.personId }, tx);
+    });
   } else {
     // The old LMS closes for good first. People can never work in both.
     await patiently(() => old.finish(key), patience);
@@ -152,7 +158,7 @@ export async function moveIn(run: MoveInRun): Promise<void> {
     run.signal.throwIfAborted();
     // The old LMS is not needed for the last step, and neither is its key.
     await (now.step === 'opening'
-      ? open(run.deps.db, now)
+      ? open(run.deps, now)
       : takeStep(goingOn({ ...run, arrival: now }), now));
   }
 }

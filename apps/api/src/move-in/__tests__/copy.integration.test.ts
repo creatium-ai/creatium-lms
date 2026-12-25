@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -119,6 +120,30 @@ describe('copying a company from one LMS to another', () => {
     const starts = asked.mock.calls.filter(([, { id: of }]) => of === file.id).map((c) => c[2]);
     expect(starts).toEqual([0, PART * 2]);
     expect(waits).toHaveLength(1);
+  });
+
+  it.each(['small', 'large'])('gives up on a %s file that only drips in', async (which) => {
+    const partBytes = which === 'large' ? PART : Number.MAX_SAFE_INTEGER;
+    const file = files.find(({ of }) => of === 'video') as MovedFile;
+    const real = old.file.bind(old);
+    vi.spyOn(old, 'file').mockImplementation(async (sent, name, start) => {
+      const answer = await real(sent, name, start);
+      if (name.id !== file.id) {
+        return answer;
+      }
+      answer.body.destroy();
+      const drip = async function* () {
+        for (;;) {
+          await sleep(5);
+          yield Buffer.from('x');
+        }
+      };
+      return { ...answer, body: Readable.from(drip()) as typeof answer.body };
+    });
+    const copying = copyAll({ partBytes, slowMs: 30, stuckMs: 20 });
+    await expect(copying).rejects.toMatchObject({ trouble: 'file_stuck', file: { id: file.id } });
+    expect(await store.sizeOf(file.key)).toBeUndefined();
+    expect(store.uploads.size).toBe(0);
   });
 
   it('refuses a file that would go outside the place of the company', async () => {

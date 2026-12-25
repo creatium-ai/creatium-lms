@@ -18,7 +18,7 @@ export function listCompanies(db: Database) {
           Number,
         ),
       storage: companyStorageBytes,
-      moved: sql<boolean>`exists (select 1 from company_moves where organisation_id = organisations.id and finished_at is not null and canceled_at is null)`,
+      moved: sql<boolean>`exists (select 1 from company_moves where organisation_id = organisations.id and finished_at = organisations.closed_at)`,
     })
     .from(organisations)
     .orderBy(asc(name), asc(organisations.id));

@@ -35,7 +35,7 @@ async function fileOf(db: Database, organisationId: string, err: unknown): Promi
 }
 
 async function work(deps: MoveInDeps, arrival: Arrival, worker: string, stop: AbortSignal) {
-  const { db, log } = deps;
+  const { db, log, keepEveryMs = KEEP_EVERY_MS } = deps;
   const { organisationId } = arrival;
   const who = { organisationId, worker };
   const lost = new AbortController();
@@ -47,7 +47,7 @@ async function work(deps: MoveInDeps, arrival: Arrival, worker: string, stop: Ab
         lost.abort();
       }
     });
-  }, KEEP_EVERY_MS);
+  }, keepEveryMs);
   const read = () => readArrival(db, organisationId);
   try {
     await moveIn({ deps, arrival, worker, signal, read });

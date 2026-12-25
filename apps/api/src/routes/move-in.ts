@@ -49,6 +49,7 @@ function registerConnect(api: Api, deps: MoveInDeps): void {
     method: 'post',
     path: `${PATH}/connect`,
     access: ACCESS,
+    whileMoveFinishes: true,
     body: MoveInBody,
     response: MoveInStatus,
     cacheControl: 'no-store',
@@ -72,6 +73,7 @@ function registerStart(api: Api, deps: MoveInDeps): void {
     method: 'post',
     path: `${PATH}/start`,
     access: ACCESS,
+    whileMoveFinishes: true,
     response: z.null(),
     status: 204,
     errors: ['not_found'],
@@ -103,6 +105,7 @@ export function registerMoveInRoutes(api: Api, deps: MoveInDeps | undefined): vo
     method: 'delete',
     path: PATH,
     access: ACCESS,
+    whileMoveFinishes: true,
     response: MoveInCanceled,
     errors: ['not_found', 'conflict'],
     handler: async ({ principal }) => {

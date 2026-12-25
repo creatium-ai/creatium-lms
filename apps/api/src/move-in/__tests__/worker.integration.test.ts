@@ -1,8 +1,11 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { eq } from 'drizzle-orm';
+import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  claimArrival,
   countMovedRows,
   readArrival,
   saveArrival,
@@ -12,6 +15,10 @@ import {
   type MovedFile,
 } from '@open-lms/db';
 import { seedOrganisation, seedPerson } from '@open-lms/db/testing';
+import { MOVE_FINISHING_MESSAGE } from '@open-lms/contracts';
+import { loggedApp } from '../../__tests__/logged-app.js';
+import { PERSON, signedInAs } from '../../__tests__/test-app.js';
+import { type Principal } from '../../auth/principal.js';
 import { type LogEntry } from '../../http/request-context.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
@@ -137,6 +144,72 @@ describe('a whole move from one LMS to another', () => {
     expect(await lmses.isClosed()).toBe(true);
     expect(await isOpenHere()).toBe(true);
     expect(await to.db.$count(organisations, eq(organisations.id, ownId))).toBe(0);
+    // Nothing goes without a word.
+    expect(lines).toContainEqual(expect.objectContaining({ level: 'warn', lost: { users: 1 } }));
+  });
+
+  it('lets nobody be added while the old LMS closes, and says why', async () => {
+    const { to, ownId: organisationId, adminId: id } = lmses;
+    const admin: Principal = {
+      ...PERSON,
+      id,
+      organisationId,
+      roles: [ROLE],
+      permissions: ['people.read', 'people.manage'],
+    };
+    const { app } = loggedApp({ db: to.db, authenticate: signedInAs(admin) });
+    const person = { displayName: 'Late', email: 'late@example.test' };
+    const answers: unknown[] = [];
+    beforeAnswer('/move/finish', async () => {
+      const added = await request(app).post('/people').send(person);
+      answers.push(added.status, added.body.error?.message);
+      answers.push((await request(app).get('/people')).status);
+    });
+    await look();
+    expect(answers).toEqual([409, MOVE_FINISHING_MESSAGE, 200]);
+    expect(await isOpenHere()).toBe(true);
+    expect(lines.map(({ msg }) => msg)).toEqual(['a company moved in']);
+  });
+
+  /** Holds this server in the middle of a file until the test lets go. */
+  const heldInAFile = async () => {
+    const letGo = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const { put } = deps.store;
+    vi.spyOn(deps.store, 'put').mockImplementation(async (...args) => {
+      reached.resolve();
+      await letGo.promise;
+      await put(...args);
+    });
+    const working = lookForArrival({ ...deps, keepEveryMs: 20 }, signal);
+    await reached.promise;
+    return { working, letGo: letGo.resolve };
+  };
+  const setWorker = (changes: Partial<Arrival>) =>
+    lmses.to.db.update(schema.companyArrivals).set(changes);
+
+  it('keeps the copy while one file takes longer than the minute', async () => {
+    const { working, letGo } = await heldInAFile();
+    await setWorker({ workerUntil: new Date(0) });
+    await vi.waitFor(async () => {
+      expect((await arrival())?.workerUntil?.getTime()).toBeGreaterThan(Date.now());
+    });
+    expect(await claimArrival(lmses.to.db, randomUUID())).toBeUndefined();
+    letGo();
+    await working;
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('stops without a word once another server has the copy', async () => {
+    const { working, letGo } = await heldInAFile();
+    const worker = randomUUID();
+    await setWorker({ worker });
+    const before = await arrival();
+    await sleep(100);
+    letGo();
+    await working;
+    expect(await arrival()).toEqual(before);
+    expect(lines).toEqual([]);
   });
 
   it('keeps the admin an admin when a sign-in group had made them one', async () => {

@@ -1,8 +1,8 @@
+export { isNewLms } from './new-lms.js';
 export {
   cancelMoveIn,
   checkMoveIn,
   finishMoveIn,
-  isNewLms,
   startMoveIn,
   type MoveInChecked,
   type MoveInEnd,

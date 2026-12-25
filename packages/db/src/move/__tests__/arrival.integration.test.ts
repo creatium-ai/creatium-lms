@@ -6,6 +6,8 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
+import { MoveFinishingError } from '../../company-access.js';
+import { checkPeopleAdded } from '../../people/capacity.js';
 import * as schema from '../../schema.js';
 import {
   cancelArrival,
@@ -98,6 +100,16 @@ describe('a company on its way from another LMS', () => {
     expect(await claimArrival(t.db, ONE)).toBeUndefined();
     expect(await startArrival(t.db, mine)).toBe(true);
     expect((await claimArrival(t.db, ONE))?.trouble).toBeNull();
+  });
+
+  it.each(['finishing', 'opening'] as const)('lets nobody be added while %s', async (step) => {
+    const add = () => t.db.transaction((tx) => checkPeopleAdded(tx, mine));
+    await add();
+    await t.db.update(companyArrivals).set({ step });
+    await expect(add()).rejects.toThrow(MoveFinishingError);
+    // Not kept from it by a move that is only copying, nor after a cancel.
+    await t.db.update(companyArrivals).set({ step: 'copying' });
+    await add();
   });
 
   it('is tried again without the admin when only the opening is left', async () => {

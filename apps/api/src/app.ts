@@ -2,7 +2,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { type Database, type UploadLimits } from '@open-lms/db';
 import { httpLogger, type Logger } from '@open-lms/logger';
-import { checkCompany, signInNotWired } from './auth/authenticate.js';
+import { checkCompany, checkNoMoveFinishing, signInNotWired } from './auth/authenticate.js';
 import { ApiError } from './errors.js';
 import { type FirstAdminPage } from './first-admin-page.js';
 import { errorHandler, notFound } from './http/error-handler.js';
@@ -207,7 +207,7 @@ export function createApp(given: AppOptions = {}): Express {
 
   const authenticate = checkCompany(options.db, options.authenticate ?? signInNotWired);
   const log = logger ? logTo(logger) : silentLog;
-  const api = createApi(app, authenticate, log);
+  const api = createApi(app, authenticate, log, checkNoMoveFinishing(options.db));
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
   registerManyLms(api, databaseOf(options), options, log);
