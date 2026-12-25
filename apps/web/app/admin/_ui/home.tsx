@@ -15,7 +15,6 @@ import { greetingFor, HOME_COPY, leadFor } from './home-copy';
 import { homeCardText } from './home-courses';
 import { HomeBanner } from './HomeBanner';
 import { RowsCard, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
-import { LearnersLink } from './LearnersLink';
 import { Card, PageStack } from './parts';
 import { SetupNotice, type HomeSetup } from './SetupNotice';
 import { useShellMenu } from './shell-menu';
@@ -166,6 +165,7 @@ export function Home(props: HomeProps): JSX.Element {
         title={greeting}
         lead={leadFor(coursesPath !== null, analyticsPath !== null)}
         action={coursesPath ? <NewCourse coursesPath={coursesPath} /> : null}
+        learnersLink={props.learnersLink}
         photo={props.photo}
         canChange={props.canChangePhoto}
       />
@@ -174,7 +174,6 @@ export function Home(props: HomeProps): JSX.Element {
           <SetupNotice {...props.setup} />
         </Suspense>
       ) : null}
-      {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
       <CourseSection {...{ coursesPath, analyticsPath, courses }} ofTeams={props.ofTeams} />
       {audit ? <Changes audit={audit} now={now} /> : null}
     </PageStack>

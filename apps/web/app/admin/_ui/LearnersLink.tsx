@@ -6,19 +6,23 @@ import { useState, type JSX } from 'react';
 import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { HOME_COPY, linkNotCopied } from './home-copy';
 
-const Strip = styled('section')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  gap: `${theme.maker.space.sm}px ${theme.maker.space.md}px`,
-  minWidth: 0,
-  padding: '14px 16px 14px 22px',
-  border: `1px solid ${theme.maker.additive.card.edge}`,
-  borderRadius: theme.maker.additive.card.corner,
-  background: theme.maker.surface.card,
+const LinkArea = styled('section')(({ theme }) => ({
+  width: 'min(100%, 400px)',
+  marginTop: 14,
+  paddingTop: 14,
+  borderTop: `1px solid ${theme.maker.border.default}`,
+  [theme.breakpoints.down('md')]: { marginTop: 8, paddingTop: 10 },
 }));
 
-const Words = styled('div')({ flex: '1 1 220px', minWidth: 0 });
+const Strip = styled('div')({
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+  flexWrap: 'wrap',
+  '& > button': { minHeight: 44, flexShrink: 0 },
+});
+
+const Words = styled('div')({ flex: '1 1 126px', minWidth: 0 });
 
 const Label = styled('h2')(({ theme }) => ({
   ...theme.typography.bodySm,
@@ -27,12 +31,14 @@ const Label = styled('h2')(({ theme }) => ({
 }));
 
 const Address = styled('a')(({ theme }) => ({
-  ...theme.typography.body,
+  ...theme.typography.bodySm,
   overflowWrap: 'anywhere',
   color: theme.maker.scale.teal['700'],
   fontWeight: theme.typography.fontWeightMedium,
-  textDecoration: 'none',
-  '&:hover': { textDecoration: 'underline' },
+  textDecoration: 'underline',
+  textUnderlineOffset: '3px',
+  textDecorationColor: 'color-mix(in srgb, currentColor 35%, transparent)',
+  '&:hover': { textDecorationColor: 'currentColor' },
 }));
 
 /**
@@ -42,8 +48,8 @@ const Address = styled('a')(({ theme }) => ({
 export function LearnersLink({ link }: { link: string }): JSX.Element {
   const [refused, setRefused] = useState(false);
   return (
-    <div>
-      <Strip aria-label={HOME_COPY.learnersLink}>
+    <LinkArea aria-label={HOME_COPY.learnersLink}>
+      <Strip>
         <Words>
           <Label>{HOME_COPY.learnersLink}</Label>
           <Address
@@ -56,6 +62,8 @@ export function LearnersLink({ link }: { link: string }): JSX.Element {
           </Address>
         </Words>
         <CopyButton
+          variant="tertiary"
+          edge="end"
           text={link}
           label={HOME_COPY.copyLink}
           onCopied={() => setRefused(false)}
@@ -65,6 +73,6 @@ export function LearnersLink({ link }: { link: string }): JSX.Element {
       <div role="alert">
         {refused ? <Notice tone="warning">{linkNotCopied(link)}</Notice> : null}
       </div>
-    </div>
+    </LinkArea>
   );
 }

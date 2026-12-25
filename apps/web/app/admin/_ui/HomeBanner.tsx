@@ -7,6 +7,7 @@ import { useState, type CSSProperties, type JSX, type ReactNode } from 'react';
 import { ChangePicture } from '../_brand/ChangePicture';
 import { useSavePicture } from '../_brand/use-save-picture';
 import { HOME_COPY } from './home-copy';
+import { LearnersLink } from './LearnersLink';
 import picture from './photos/home.webp';
 
 const STANDARD = (picture as StaticImageData).src;
@@ -21,6 +22,7 @@ const Band = styled('header')(({ theme }) => {
     display: 'grid',
     alignContent: 'center',
     justifyItems: 'start',
+    gridTemplateColumns: 'minmax(0, 1fr)',
     gap: 8,
     minHeight: 256,
     padding: '32px 44px',
@@ -28,6 +30,9 @@ const Band = styled('header')(({ theme }) => {
     backgroundImage: `linear-gradient(90deg, ${paper(page, 95)}, ${paper(page, 74)} 38%, ${paper(page, 0)} 68%), var(--home-photo)`,
     backgroundPosition: '0 0, 60% 47%',
     backgroundSize: 'cover',
+    '&[data-link]': {
+      backgroundImage: `linear-gradient(90deg, ${paper(page, 97)}, ${paper(page, 86)} 40%, ${paper(page, 0)} 72%), var(--home-photo)`,
+    },
     [theme.breakpoints.down('md')]: {
       alignContent: 'start',
       minHeight: 296,
@@ -37,6 +42,12 @@ const Band = styled('header')(({ theme }) => {
       backgroundPosition: '0 0, 84% 100%',
       backgroundRepeat: 'no-repeat',
       backgroundSize: 'cover, auto 66%',
+      // Keep the photo and its control below the link, even when a long address wraps.
+      '&[data-link]': {
+        paddingBottom: 148,
+        backgroundImage: `linear-gradient(${page} calc(100% - 162px), ${paper(page, 0)} calc(100% - 72px)), var(--home-photo)`,
+        backgroundSize: 'cover, auto 195px',
+      },
       // A picture of their own may be upright, and still fills the banner.
       '&[data-own]': { backgroundSize: 'cover, cover' },
     },
@@ -72,6 +83,7 @@ export interface HomeBannerProps {
   title: string;
   lead: string;
   action: ReactNode;
+  learnersLink?: string | null;
   /** The organisation's own picture. Null: the standard one. */
   photo?: string | null;
   /** Whether this person may change it. */
@@ -87,17 +99,23 @@ function usePhoto(photo: string | null) {
   return { ...saving, own: saved?.over === photo ? saved.own : photo };
 }
 
-/** The top of Home: a greeting over a picture, and the one thing people come here to do. */
+/** The top of Home: a greeting, course creation and the learner link over one picture. */
 export function HomeBanner(props: HomeBannerProps): JSX.Element {
   const { title, lead, action, photo = null, canChange = false } = props;
   const { own, busy, problem, save } = usePhoto(photo);
   const style = { '--home-photo': `url("${own ?? STANDARD}")` } as CSSProperties;
   return (
     <div>
-      <Band style={style} data-home-banner data-own={own !== null || undefined}>
+      <Band
+        style={style}
+        data-home-banner
+        data-link={props.learnersLink ? '' : undefined}
+        data-own={own !== null || undefined}
+      >
         <Greeting data-page-title="">{title}</Greeting>
         <Lead>{lead}</Lead>
         {action}
+        {props.learnersLink ? <LearnersLink link={props.learnersLink} /> : null}
         {canChange ? (
           <Corner>
             <ChangePicture label={HOME_COPY.changePicture} busy={busy} onFile={save} />
