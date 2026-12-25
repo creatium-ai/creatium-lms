@@ -5,6 +5,7 @@ import { type Database } from '../sign-in.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from './attempt-state.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { type CourseItemRow } from './modules/values.js';
+import { playsAnother, STARTED_OVER } from './played-file.js';
 import { rowsOf } from './raw.js';
 
 const { courses } = schema;
@@ -147,10 +148,8 @@ export const mayStart = ({ organisationId, userId, courseId }: LaunchRequest): S
 export const LAUNCHED_AGAIN: SQL = sql`
   last_activity_at = greatest(attempts.last_activity_at, now()),
   -- A new player counts from the credited time, and an older player's reports stop counting.
-  -- Another file than the one watched: a place or a part of the old file means nothing here.
-  state = case when attempts.state->>'videoId' is distinct from excluded.state->>'videoId'
-    then attempts.state - 'watchedSeconds' - 'positionSeconds' - 'seen' - 'videoId'
-    else attempts.state - 'watchedSeconds' end || excluded.state,
+  state = case when ${playsAnother(sql`excluded.state->>'videoId'`)} then ${STARTED_OVER}
+    else attempts.state end - 'watchedSeconds' || excluded.state,
   progress = greatest(attempts.progress, excluded.progress),
   completed_at = coalesce(attempts.completed_at, excluded.completed_at)`;
 

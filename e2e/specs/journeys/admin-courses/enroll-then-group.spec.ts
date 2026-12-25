@@ -59,7 +59,12 @@ test('people who were ticked are still ticked after the dialog of groups', async
     await courses.chooseAudience('Book club');
     await expect(courses.dialog.getByText(/people will get this course/)).toBeVisible();
     await courses.dialogButton('Assign').click();
-    await expect(courses.main.getByText('Book club now has this course.')).toBeVisible();
+    const said = courses.main
+      .getByRole('status')
+      .filter({ hasText: 'Book club now has this course.' });
+    await expect(said).toBeVisible();
+    const [message, button] = [await said.boundingBox(), await open.boundingBox()];
+    expect(message!.y - (button!.y + button!.height), 'room over the message').toBeGreaterThan(11);
     await expectStillTicked();
   });
 });

@@ -33,6 +33,7 @@ class Session implements VideoSession {
     this.loader = new VideoLoader(video, launch, {
       flag: (flags) => this.hooks.flag(flags),
       leaving: () => this.meter.rest(this.sample()),
+      replaced: () => this.meter.anotherVideo(),
       saved: () => this.lastSend,
     });
     this.listen();

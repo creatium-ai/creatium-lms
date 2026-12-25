@@ -42,6 +42,7 @@ import { registerInviteRoutes } from './routes/invites.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
+import { registerMoveInRoutes } from './routes/move-in.js';
 import { registerMoveOutRoutes } from './routes/move-out.js';
 import { registerPausedMoveRoutes } from './routes/paused-move.js';
 import { registerMyAccountRoutes } from './routes/my-account.js';
@@ -57,6 +58,7 @@ import { registerStatusRoutes } from './routes/status.js';
 import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
+import { type MoveInDeps } from './move-in/deps.js';
 import { type MediaStore } from './storage/media-store.js';
 
 export interface AppOptions {
@@ -88,6 +90,8 @@ export interface AppOptions {
   aiProviders?: AiProviders;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */
   media?: MediaStore;
+  /** Brings a company here from another LMS. Without it the routes do not exist. */
+  moveIn?: MoveInDeps;
   /** The largest video taken and how many uploads may be open; see `videoLimits`. */
   videoLimits?: UploadLimits;
   /** Where SCORM and cmi5 packages are kept and played from. Without it their routes answer 503. */
@@ -214,6 +218,7 @@ export function createApp(given: AppOptions = {}): Express {
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
+  registerMoveInRoutes(api, options.moveIn);
   registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
   registerVideoRoutes(api, databaseOf(options), options);
