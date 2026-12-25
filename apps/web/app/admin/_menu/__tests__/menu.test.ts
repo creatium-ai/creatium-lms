@@ -19,7 +19,7 @@ const GUARDED_SECTION_TITLE = /^export const generateMetadata = adminSectionTitl
 const GUARDED_DATA = /^export const GET = adminData\('([^']+)'/m;
 // A page below an entry's own may add its own name and rule; the key still has to match.
 const GUARDED_TITLE =
-  /^export const generateMetadata = adminTitle\(('([^']+)'|null)(, \{ name: .+, mayOpen: \w+ \})?\);$/m;
+  /^export const generateMetadata = adminTitle\(('([^']+)'|null)(, \{ name: (?:'[^']+'|\w+)(, mayOpen: \w+)? \})?\);$/m;
 
 function servedFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
