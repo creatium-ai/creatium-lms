@@ -64,7 +64,8 @@ it('knows whose sign-in a company decides', async () => {
   expect(await companySignsIn(t.db, { subject, email })).toBe(false);
   await seedPerson(t.db, open, { email, externalId: subject });
   expect(await companySignsIn(t.db, { subject, email })).toBe(false);
-  await seedPerson(t.db, own, { email: `work-${email}`, externalId: subject });
+  const there = { email: `work-${email}`, externalId: subject, status: 'active' } as const;
+  await seedPerson(t.db, own, there);
   expect(await companySignsIn(t.db, { subject, email })).toBe(true);
   const others = { subject: 'another', email: `WORK-${email}` };
   expect(await companySignsIn(t.db, others)).toBe(true);
