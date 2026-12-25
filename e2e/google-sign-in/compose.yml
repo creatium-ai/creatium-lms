@@ -1,0 +1,51 @@
+# Test only: a real install whose Google is the invented one beside it (fake-google.mjs). Google's
+# host names lead there inside this network, and the servers trust the certificate made for the
+# run. So the LMS runs as in production, with Google's own addresses.
+services:
+  keycloak:
+    image: open-lms-google-keycloak
+    build: { context: ../.., dockerfile: deploy/docker/keycloak.Dockerfile }
+    pull_policy: build
+    environment:
+      LMS_EMAIL_CODE: 'true'
+    volumes:
+      - ${GOOGLE_TEST_CERTS:?}/ca.pem:/opt/keycloak/conf/truststores/ca.pem:ro
+
+  api:
+    environment:
+      NODE_EXTRA_CA_CERTS: /certs/ca.pem
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+    volumes: ['${GOOGLE_TEST_CERTS:?}/ca.pem:/certs/ca.pem:ro']
+
+  mail:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_SMTP_AUTH: ${SMTP_USER:?}:${SMTP_PASSWORD:?}
+      MP_SMTP_REQUIRE_STARTTLS: 'true'
+      MP_SMTP_TLS_CERT: /certs/server.pem
+      MP_SMTP_TLS_KEY: /certs/server.key
+    volumes: ['${GOOGLE_TEST_CERTS:?}:/certs:ro']
+    ports: ['127.0.0.1:8025:8025']
+
+  google:
+    image: node:26-alpine
+    command: ['node', '/app/fake-google.mjs']
+    environment:
+      TLS_KEY: /certs/server.key
+      TLS_CERT: /certs/server.pem
+      FAKE_CLIENT_ID: ${FAKE_CLIENT_ID:?}
+      FAKE_CLIENT_SECRET: ${FAKE_CLIENT_SECRET:?}
+      # The LMS itself, and a company's own sign-in service connected to Keycloak.
+      FAKE_REDIRECTS: http://localhost:3000/auth/google/callback,http://localhost:8080/realms/lms/broker/north-sso/endpoint
+    volumes:
+      - ./fake-google.mjs:/app/fake-google.mjs:ro
+      - ${GOOGLE_TEST_CERTS:?}:/certs:ro
+    ports: ['127.0.0.1:8443:443', '127.0.0.1:9443:9443']
+    networks:
+      default:
+        aliases:
+          - accounts.google.com
+          - oauth2.googleapis.com
+          - openidconnect.googleapis.com
+          - www.googleapis.com

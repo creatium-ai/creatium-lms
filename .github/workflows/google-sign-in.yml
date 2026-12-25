@@ -1,0 +1,110 @@
+name: Google sign-in on a real install
+# A Compose install with an invented Google beside it. Nothing here reaches the real one.
+on:
+  push:
+    branches: [test/google-sign-in]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: google-sign-in-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  google:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      COMPOSE_PROJECT_NAME: open-lms-google
+      COMPOSE_FILE: deploy/compose/docker-compose.yml:e2e/google-sign-in/compose.yml
+      COMPOSE_ENV_FILES: /dev/null
+      KEYCLOAK_DB: postgres
+      COMPANY_ADDRESSES: 'true'
+      COMPANY_SIGN_UP: 'true'
+      COMPANY_SHARED_ACCOUNTS: 'true'
+      SIGN_IN_ACCOUNTS_URL: http://keycloak:8080
+      SIGN_IN_ACCOUNTS_CLIENT_ID: lms-accounts
+      SMTP_HOST: mail
+      SMTP_PORT: '1025'
+      SMTP_USER: lms-mail
+      MAIL_FROM: no-reply@example.com
+      FAKE_CLIENT_ID: invented.apps.example.com
+      GOOGLE_CLIENT_ID: invented.apps.example.com
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - name: Make passwords and a certificate for this run only
+        run: |
+          for name in POSTGRES_PASSWORD KEYCLOAK_ADMIN_PASSWORD PERSON_PASSWORD SIGN_IN_ACCOUNTS_CLIENT_SECRET SMTP_PASSWORD GOOGLE_CLIENT_SECRET; do
+            value=$(openssl rand -hex 16)
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+            if [[ $name == GOOGLE_CLIENT_SECRET ]]; then echo "FAKE_CLIENT_SECRET=$value" >> "$GITHUB_ENV"; fi
+          done
+          certs=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=Invented CA' \
+            -keyout "$certs/ca.key" -out "$certs/ca.pem" 2>/dev/null
+          names=DNS:mail,DNS:accounts.google.com,DNS:oauth2.googleapis.com,DNS:openidconnect.googleapis.com,DNS:www.googleapis.com
+          openssl req -newkey rsa:2048 -nodes -subj /CN=mail -keyout "$certs/server.key" 2>/dev/null |
+            openssl x509 -req -days 2 -CA "$certs/ca.pem" -CAkey "$certs/ca.key" -CAcreateserial \
+              -extfile <(echo "subjectAltName=$names") -out "$certs/server.pem" 2>/dev/null
+          rm "$certs/ca.key"
+          chmod -R a+rX "$certs"
+          echo "GOOGLE_TEST_CERTS=$certs" >> "$GITHUB_ENV"
+      - run: node --test scripts/__tests__/fake-google.test.mjs
+      - name: Install the LMS
+        run: docker compose up -d --build --wait --wait-timeout 900
+      - name: Get the realm ready for several LMSs, and connect one company's own sign-in
+        run: |
+          base=http://localhost:8080
+          token() {
+            curl -sS --data-urlencode "password=$KEYCLOAK_ADMIN_PASSWORD" -d grant_type=password \
+              -d client_id=admin-cli -d username=admin \
+              "$base/realms/master/protocol/openid-connect/token" | jq -er .access_token
+          }
+          # The start-up work on the realm goes on for a while after Keycloak is healthy.
+          for _ in {1..90}; do
+            if docker compose logs --no-color keycloak | grep -q 'LMS password reset'; then break; fi
+            sleep 4
+          done
+          KEYCLOAK_ADMIN_TOKEN=$(token) OIDC_ISSUER=$base/realms/lms node scripts/sign-in-services.mjs
+          curl -fsS -H "Authorization: Bearer $(token)" -H 'Content-Type: application/json' \
+            -d '{"alias":"north-sso","providerId":"oidc","enabled":true,"config":{"clientId":"x","clientSecret":"x","authorizationUrl":"https://north.example.com/a","tokenUrl":"https://north.example.com/t"}}' \
+            "$base/admin/realms/lms/identity-provider/instances"
+      - run: pnpm install --frozen-lockfile --filter @open-lms/e2e...
+      - run: pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
+      - name: The cases
+        run: pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts ready.spec google.spec
+      - name: Without the settings
+        if: '!cancelled()'
+        run: |
+          GOOGLE_CLIENT_ID='' GOOGLE_CLIENT_SECRET='' docker compose up -d --wait api web
+          # The web server may keep what it was told for a minute.
+          sleep 65
+          pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts off.spec
+      - name: No log holds the secret, a code or an address
+        if: '!cancelled()'
+        run: |
+          mkdir -p e2e/google-sign-in/out
+          docker compose logs --no-color api web keycloak > servers.log
+          status=0
+          if grep -qF "$GOOGLE_CLIENT_SECRET" servers.log; then echo 'The secret is in a log.'; status=1; fi
+          if grep -qE 'ya29\.|[?&]code=4(/|%2F)' servers.log; then echo 'A token or code is in a log.'; status=1; fi
+          if docker compose logs --no-color api web | grep -qE '[a-z]+\.[0-9]{13,}@example\.com'; then echo 'An address is in a log.'; status=1; fi
+          exit $status
+      - name: Keep the server logs, without what is private
+        if: always()
+        run: |
+          mkdir -p e2e/google-sign-in/out
+          docker compose logs --no-color --timestamps api web keycloak google mail 2>&1 |
+            sed -E -e 's#https?://[^ "]+#[link]#g' -e 's#[^ "=,<>]+(@|%40)[^ "=,<>]+#[address]#g' \
+              -e 's#[A-Za-z0-9_.-]{40,}#[removed]#g' > e2e/google-sign-in/out/servers.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: google-sign-in
+          path: e2e/google-sign-in/out
+          retention-days: 7
