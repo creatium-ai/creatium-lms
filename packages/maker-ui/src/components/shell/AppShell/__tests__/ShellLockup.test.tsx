@@ -12,6 +12,16 @@ describe('ShellLockup', () => {
     expect(screen.getByText('Admin')).toHaveAttribute('aria-hidden', 'true');
   });
 
+  it('can put a mark that is dark itself on a light tile', () => {
+    const tile = (): string => getComputedStyle(screen.getByText('◆')).backgroundColor;
+    const mark = { href: '/', label: 'Home', word: 'Admin', mark: '◆' };
+    const { rerender } = renderMaker(<ShellLockup {...mark} />);
+    const usual = tile();
+    rerender(<ShellLockup {...mark} isOnLight />);
+    expect(tile()).toBe('rgb(253, 251, 247)');
+    expect(usual).not.toBe(tile());
+  });
+
   it('renders through a router link component', () => {
     const RouterLink = (props: AnchorHTMLAttributes<HTMLAnchorElement>): JSX.Element => (
       <a data-router="" {...props} />

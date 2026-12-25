@@ -157,6 +157,19 @@ describe('the Brand page', () => {
     expect(changePictureAction).toHaveBeenCalledWith(kind, null);
   });
 
+  it('shows a logo of its own on the tile it has in the menu, and the original as it was', () => {
+    const groundOf = () => {
+      const picture = screen.getByText(COPY.yourLogo).parentElement?.querySelector('img');
+      return getComputedStyle(picture?.parentElement as HTMLElement).backgroundColor;
+    };
+    const { unmount } = show({ logo: '/logo' });
+    const own = groundOf();
+    expect(own).toBe('rgb(253, 251, 247)');
+    unmount();
+    show();
+    expect(groundOf()).not.toBe(own);
+  });
+
   it('forgets a logo taken back before it was published', async () => {
     show();
     await choose(COPY.yourLogo);
