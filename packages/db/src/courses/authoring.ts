@@ -28,6 +28,7 @@ export interface NewCourse {
   content: CourseContentValues | null;
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
@@ -74,6 +75,7 @@ export interface CourseChanges {
   /** Null takes the picture away. Setting this or the photo replaces any other picture. */
   thumbnailUrl?: string | null;
   coverPhoto?: string | null;
+  inOrder?: boolean;
 }
 
 /**

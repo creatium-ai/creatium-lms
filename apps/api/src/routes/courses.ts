@@ -28,7 +28,7 @@ import { type Api } from '../http/route.js';
 import { logPublished } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { describeCategories, describeCourse } from './course-answers.js';
-import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
+import { changesOf, logLessonOrder, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
 import { askedBy, coursePage } from './course-page.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
 
@@ -81,12 +81,16 @@ function registerCreateAndList(api: Api, db: () => Database, lti: () => LtiConte
         content: body.content ? await valuesOf(db, principal, body.content, lti) : null,
         thumbnailUrl: body.thumbnailUrl,
         coverPhoto: body.coverPhoto,
+        inOrder: body.inOrder,
       });
       if (!course) {
         throw noSuchTool();
       }
       if (course.thumbnailUrl !== null) {
         logThumbnail(log, course);
+      }
+      if (course.inOrder) {
+        logLessonOrder(log, course);
       }
       return describeCourse(db(), course);
     },
@@ -152,6 +156,9 @@ function registerChange(api: Api, db: () => Database, lti: () => LtiContext): vo
       const course = changed(await updateCourse(db(), actor, params.courseId, changes));
       if (body.thumbnailUrl !== undefined) {
         logThumbnail(log, course);
+      }
+      if (body.inOrder !== undefined) {
+        logLessonOrder(log, course);
       }
       return describeCourse(db(), course);
     },

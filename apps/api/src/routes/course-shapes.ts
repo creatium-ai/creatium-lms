@@ -145,6 +145,7 @@ export function toCourse(
     published: course.published,
     content: toContent(course, file),
     ...(moduleCounts ? { moduleCounts } : {}),
+    inOrder: course.inOrder,
     thumbnailUrl: course.thumbnailUrl,
     coverPhoto: course.coverPhoto,
     coverVersion: course.coverVersion,

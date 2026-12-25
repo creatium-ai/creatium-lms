@@ -66,6 +66,8 @@ export const CreateCourseBody = z
     thumbnailUrl: ThumbnailUrl.optional(),
     /** One of the photos that come with the LMS. */
     coverPhoto: CoverPhoto.nullable().optional(),
+    /** Its lessons open one after another. Says nothing about a course that is one thing. */
+    inOrder: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER);
 export type CreateCourseBody = z.infer<typeof CreateCourseBody>;
@@ -82,6 +84,7 @@ export const UpdateCourseBody = z
     /** Setting this or `coverPhoto` takes the place of any other picture, an uploaded one too. */
     thumbnailUrl: ThumbnailUrl.optional(),
     coverPhoto: CoverPhoto.nullable().optional(),
+    inOrder: z.boolean().optional(),
   })
   .refine(oneCover, ONE_COVER)
   .refine((body) => Object.values(body).some((value) => value !== undefined), 'Nothing to change');
@@ -104,6 +107,8 @@ export const Course = z.object({
   ...CourseCover.shape,
   /** Left out unless the course is made of modules. Its `content` is then null. */
   moduleCounts: ModuleCounts.optional(),
+  /** Whether its lessons open in order. Missing from an API that does not know of it. */
+  inOrder: z.boolean().optional(),
   createdAt: Timestamp,
   updatedAt: Timestamp,
 });
