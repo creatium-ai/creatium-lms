@@ -10,15 +10,17 @@ import { PackagesStatus } from './courses/_package/PackagesStatus';
 
 export const generateMetadata = adminTitle('overview');
 
+const READ_PROGRESS = 'progress.read';
+
 const readsTeams = ({ unitRoles = [] }: Me): boolean =>
-  unitRoles.some((held) => held.permissions.includes('progress.read'));
+  unitRoles.some((held) => held.permissions.includes(READ_PROGRESS));
 
 /**
  * Courses to manage, or only their results; undefined for a person who may see neither. A manager
  * of some teams gets the courses their people have, with how far those people are.
  */
 async function coursesFor(me: Me): Promise<HomeCourse[] | null | undefined> {
-  const readsProgress = me.permissions.includes('progress.read');
+  const readsProgress = me.permissions.includes(READ_PROGRESS);
   if (me.permissions.includes('courses.manage')) {
     return loadHomeCourses(readsProgress);
   }
@@ -41,7 +43,7 @@ export default adminPage('overview', async ({ me, name }) => {
       <HomeInShell
         name={name}
         courses={courses}
-        ofTeams={!me.permissions.includes('progress.read')}
+        ofTeams={!me.permissions.includes(READ_PROGRESS)}
         activity={activity}
         setup={setup}
         photo={adminHome}
