@@ -60,3 +60,16 @@ export const Preview = styled('div')(({ theme }) => ({
   textAlign: 'center',
   color: theme.maker.text.primary,
 }));
+
+/** Under the empty line, where its menu opens over it. */
+export const Starts = styled('div')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  position: 'absolute',
+  insetInline: 0,
+  top: 64,
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '4px 8px',
+  color: theme.maker.text.secondary,
+}));

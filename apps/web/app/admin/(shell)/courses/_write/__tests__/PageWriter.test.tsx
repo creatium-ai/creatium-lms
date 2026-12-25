@@ -92,6 +92,15 @@ describe('the writing screen', () => {
     expect(await screen.findByRole('link', { name: 'Why', hidden: true })).toBeTruthy();
   });
 
+  it('starts an empty page from a template, and offers none on a page with words', async () => {
+    show();
+    const page = await body();
+    await press('Step by step');
+    expect(page.textContent).toContain('Before you start');
+    expect(screen.queryByRole('group', { name: C.startFrom })).toBeNull();
+    await waitFor(() => expect(calls.add).toHaveBeenCalled(), { timeout: 5000 });
+  });
+
   it('makes nothing when nothing was written', async () => {
     show();
     const line = (await body()).querySelector('p');
