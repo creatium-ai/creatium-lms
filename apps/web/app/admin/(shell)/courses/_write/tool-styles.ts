@@ -8,6 +8,7 @@ const NARROW = '@media (max-width: 799.95px)';
 
 export const Toolbar = styled('div')(({ theme }) => ({
   ...glass(theme),
+  position: 'relative',
   display: 'flex',
   alignItems: 'center',
   gap: 6,
@@ -50,7 +51,7 @@ export const Tools = styled('div')(({ theme }) => ({
 export const More = styled('div')({
   marginInlineStart: 'auto',
   // Beside the everyday tools, and what it opens under them.
-  [NARROW]: { order: -1 },
+  [NARROW]: { order: -1, marginInlineStart: 0 },
 });
 
 export const Tool = styled('button')(({ theme }) => ({
