@@ -1,14 +1,11 @@
 import { AUDIT_ACTIONS, AUDIT_LIMITS } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
-import { ACTION_GROUPS, actionLabel, GROUP_KEYS, GROUP_LABELS } from '../actions';
+import { ACTION_GROUPS, GROUP_KEYS, GROUP_LABELS, newAction } from '../actions';
 
 describe('what the log calls each change', () => {
-  it.each(AUDIT_ACTIONS)('has plain words for %s', (action) => {
-    expect(actionLabel(action)).toMatch(/^[A-Z](?:[a-z -]|SCORM|cmi5|MCP|AI)+$/);
-  });
-
-  it('spells out the name of an action this build does not know', () => {
-    expect(actionLabel('certificate.issued')).toBe('Certificate issued');
+  it('spells out the name of an action this build does not know, and no other', () => {
+    expect(newAction('certificate.issued')).toBe('Certificate issued');
+    expect(AUDIT_ACTIONS.filter((action) => newAction(action) !== null)).toEqual([]);
   });
 
   it('lets the log be filtered by what was done to courses', () => {
@@ -61,7 +58,6 @@ describe('what the log calls each change', () => {
   });
 
   it('lets the log be filtered by what AI may read and whose AI is used', () => {
-    expect(actionLabel('context_policy.updated')).toBe('Changed what a coach or roleplay may read');
     expect(ACTION_GROUPS.ai).toEqual([
       'context_policy.updated',
       'ai_provider.saved',
@@ -77,7 +73,6 @@ describe('what the log calls each change', () => {
   });
 
   it('lists setup under Organization', () => {
-    expect(actionLabel('organisation.setup_completed')).toBe('Completed organization setup');
     expect(GROUP_LABELS.organisation).toBe('Organization');
     expect(ACTION_GROUPS.organisation).toContain('organisation.setup_completed');
   });

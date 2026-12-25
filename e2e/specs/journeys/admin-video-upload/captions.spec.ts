@@ -25,7 +25,7 @@ test('an author adds captions to an uploaded video, and removes them', async ({
   await expect(courses.main.getByText('No captions yet')).toBeVisible();
   await expectSound(page);
   const add = async (chosen: typeof SRT) => {
-    await courses.main.getByRole('combobox', { name: 'Language' }).click();
+    await courses.button(/^Language/).click();
     await page.getByRole('option', { name: 'German', exact: true }).click();
     await courses.main.locator('form input[type="file"]').setInputFiles(chosen);
     await courses.button('Add captions').click();

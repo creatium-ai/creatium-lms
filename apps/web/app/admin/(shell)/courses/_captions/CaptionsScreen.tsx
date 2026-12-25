@@ -22,8 +22,8 @@ export function VideoCaptions(props: {
   return (
     <>
       <ChangeMessage message={desk.message} />
-      <CaptionsRows desk={desk} />
       <AddCaptions desk={desk} />
+      <CaptionsRows desk={desk} />
     </>
   );
 }

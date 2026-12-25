@@ -11,6 +11,7 @@ export const CAPTIONS_COPY = {
   title: 'Captions',
   none: 'No captions yet',
   add: 'Add captions',
+  languages: 'Languages',
   language: 'Language',
   choose: 'Choose a language',
   search: 'Search languages',

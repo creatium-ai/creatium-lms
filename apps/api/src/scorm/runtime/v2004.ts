@@ -77,9 +77,12 @@ export const scorm2004: Runtime<State> = {
   },
   outcome(state, launchSettings, { finished, elapsedSeconds, given }): Outcome {
     const settings = scorm2004Settings(launchSettings, NOBODY);
-    const counted = finished ? state : scorm.finishScorm2004Attempt(state);
+    // An open session is counted as if it ended now, but only a real end completes a silent lesson.
+    const counted = finished
+      ? state
+      : { ...scorm.finishScorm2004Attempt(state), terminated: false };
     const result = scorm.summariseScorm2004Attempt(counted, settings);
-    const said = ownWords(counted, given);
+    const said = { ...ownWords(counted, given), terminated: false };
     const own = scorm.summariseScorm2004Attempt(said, settings);
     return {
       completed: result.completed,

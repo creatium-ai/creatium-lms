@@ -49,8 +49,11 @@ course yet.
 
 SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
 package with several lessons goes into a module: each lesson is added on its own, and each folder at
-the top of the package becomes a module. Uploading the course again adds new lessons and leaves the
-old ones as they are.
+the top of the package becomes a module. Lessons the package marks as hidden are left out, and you are
+told so. Uploading the course again adds new lessons and leaves the old ones as they are.
+
+A link in a lesson can open another site in place of the lesson, if that site allows it. Many do not,
+so a link that opens a new tab is the safer choice.
 
 ## Use an item in a course
 

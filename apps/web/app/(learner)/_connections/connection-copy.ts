@@ -114,6 +114,16 @@ export const COACHES_FAILURE = 'That was not saved. Try again.';
 export const removeFailure = (name: string): string =>
   `${name} could not be disconnected. Try again.`;
 
+/** Said to someone who came back without having finished at the provider. */
+export const notFinished = (name: string): string =>
+  `${name} was not connected. If ${name} showed an error, tell your admin: the app at ${name} needs a fix.`;
+
+/** Said when the provider itself sent them back with an error. */
+export const refusedBy = (name: string | null): string =>
+  name === null
+    ? 'The sign-in was refused, so nothing was connected. Tell your admin: the app there needs a fix.'
+    : `${name} refused the sign-in, so nothing was connected. Tell your admin: the app at ${name} needs a fix.`;
+
 export function finishFailure({ code }: ClientFailure): string {
   switch (code) {
     case 'validation_failed':

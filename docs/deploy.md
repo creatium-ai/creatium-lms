@@ -1,4 +1,15 @@
-# Install Open LMS
+# Install the LMS
+
+This page has every way to install and every setting. For the short version of one of them, see
+[all guides](README.md).
+
+**On this page**
+
+- **Install:** [Compose](#compose), [Render](#render), [One container](#one-container), [Railway](#railway), [Google Cloud](#google-cloud), [CapRover](#caprover), [Coolify and Dokploy](#coolify-and-dokploy), [Vercel](#vercel)
+- **Right after:** [Check the installation](#check-the-installation), [Create the first admin](#create-the-first-admin), [Web sign-in](#web-sign-in), [Email (invites)](#email-invites)
+- **Sign-in:** [Sign in with an emailed code](#sign-in-with-an-emailed-code), [Forgotten passwords](#forgotten-passwords), [Two-step sign-in for admins](#two-step-sign-in-for-admins), [Sign-in settings](#sign-in-settings), [Session length](#session-length)
+- **Courses:** [Uploaded videos](#uploaded-videos), [SCORM and cmi5 courses](#scorm-and-cmi5-courses), [Learning tools (LTI)](#learning-tools-lti)
+- **Also:** [AI assistants (MCP)](#ai-assistants-mcp), [Encryption keys](#encryption-keys), [Install time](#install-time)
 
 | Platform                                    | What you install                                                                       |
 | ------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -28,7 +39,7 @@ instead. The issuer is then that address plus `/realms/lms`.
 
 ## Compose
 
-Follow the [new install steps](../README.md#run-it-on-one-server-development-setup) through
+Follow the [new install steps](development.md#run-it-on-one-server-development-setup) through
 [creating the first admin](#create-the-first-admin). For an existing install, keep `.env`
 and [upgrade first](upgrade.md). Never add `KEYCLOAK_DB` by hand during an upgrade.
 
@@ -82,7 +93,7 @@ one for the LMS and one for sign-in.
    The last two keep the plain HTTP ports on the server itself. Leave them in: Docker opens
    published ports even when a firewall such as `ufw` blocks them.
 
-4. Run the start command from the [install steps](../README.md#run-it-on-one-server-development-setup)
+4. Run the start command from the [install steps](development.md#run-it-on-one-server-development-setup)
    again. On a new install it is the only time you run it.
 5. Open `https://learn.example.org`. The first certificate can take a minute.
 
@@ -584,7 +595,7 @@ Step 4 is only for an install that [requires a one-time code](#require-it-of-eve
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear
      `SERVICE_PASSWORD_FIRSTADMIN` and `BOOTSTRAP_ADMIN_EMAIL` in the project and redeploy.
-   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](../README.md#run-it-on-one-server-development-setup).
+   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](development.md#run-it-on-one-server-development-setup).
    - For one container, [turn off the first login](#first-sign-in-on-all-four-platforms).
    - For Helm, [update the Secret and restart the API](../deploy/helm/README.md#remove-the-bootstrap-email).
 7. [Replace the temporary Keycloak administrator](#replace-the-temporary-administrator)
@@ -1500,7 +1511,6 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
 
    **To save people typing a client ID,** send the API two more addresses. HTTPS on one server does
    this too:
-
    - `/mcp/register`, on the same host.
    - `/.well-known/oauth-authorization-server/realms/lms`, on the sign-in host. If your realm isn't
      `lms`, end it with your realm's path. Send only this one there, and leave the rest to Keycloak.
@@ -1762,7 +1772,7 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
 | One container             | Set the mail settings once on the app for both the API and Keycloak, then redeploy                                                |
 
 1. Restart Keycloak with the new settings. On Compose, run the
-   [start command](../README.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
+   [start command](development.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
    redeploy the Compose project. On Render, Railway and CapRover, redeploy `auth`.
    Wait for `LMS password reset turned on.` in the Keycloak log. Keycloak adds the steps one by
    one. The first start takes a minute or more, longer on a small server. People can sign in
@@ -2079,7 +2089,7 @@ and enables the offline maximum. Include every override you want to keep. Unset 
 use the defaults above.
 
 - **Compose** reads the root `.env` when creating `keycloak`. [Upgrade older installs](upgrade.md)
-  first. Rerun the [start command](../README.md#run-it-on-one-server-development-setup) after edits.
+  first. Rerun the [start command](development.md#run-it-on-one-server-development-setup) after edits.
 - **Render, Railway and CapRover** use the settings on `auth`. Redeploy after editing them.
 - **Helm** uses external Keycloak. After editing `keycloakSession`, [run `helm upgrade`](../deploy/helm/README.md#upgrade-and-migrate)
   **before** `helm get notes open-lms -n lms`. Run the command in the new notes from

@@ -111,7 +111,7 @@ export function CaptionsRows({ desk }: { desk: CaptionsDesk }): JSX.Element {
   return (
     <S.Body>
       <S.Title ref={title} tabIndex={-1}>
-        {C.title}
+        {C.languages}
       </S.Title>
       {desk.languages.length === 0 ? (
         <EmptyState title={C.none} />

@@ -195,6 +195,58 @@ describe('editing a tool', () => {
   });
 });
 
+describe('the custom parameters of a tool', () => {
+  const box = () => field('Custom parameters');
+
+  it('are sent as names and values', async () => {
+    vi.mocked(addToolAction).mockResolvedValue({ kind: 'added', tool: aTool() });
+    list([]);
+    await fill();
+    await actor.type(box(), 'level=beginner{Enter}courseId=7');
+    await press('Add tool');
+    expect(addToolAction).toHaveBeenCalledWith(
+      expect.objectContaining({ custom: { level: 'beginner', courseId: '7' } }),
+    );
+  });
+
+  it.each([
+    ['level', 'Line 1 has no =. Write it like level=beginner.'],
+    [
+      'level=1{Enter}my-unit=3',
+      'Line 2: a name can have letters from A to Z, digits and _, up to 64 in all.',
+    ],
+    ['level=1{Enter}level=2', 'Line 2 has a name that is there already.'],
+  ])('are not sent when a line is wrong, which is named: %s', async (typed, said) => {
+    list([]);
+    await fill();
+    await actor.type(box(), typed);
+    await press('Add tool');
+    expect(dialog().getByText(said)).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(addToolAction).not.toHaveBeenCalled();
+  });
+
+  it('say that a value with a variable is sent as it is written', async () => {
+    list([aTool({ custom: { level: 'one' } })]);
+    await choose('Edit');
+    const said = () => dialog().getByRole('status').textContent;
+    expect(box().value).toBe('level=one');
+    expect(said()).toBe('');
+    await actor.type(box(), '{Enter}who=$Person.name.full');
+    expect(said()).toMatch(/^A value that starts with \$ is sent as it is written/);
+  });
+
+  it('are kept, and not shown, when they do not fit on lines', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    list([aTool({ custom: { note: 'one\ntwo' } })]);
+    await choose('Edit');
+    expect(dialog().queryByRole('textbox', { name: 'Custom parameters' })).toBeNull();
+    expect(dialog().getByText(/set through the API.*are kept/)).toBeTruthy();
+    await press('Save');
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('custom');
+  });
+});
+
 describe('testing a tool', () => {
   it('calls it only when asked, and says what each address did', async () => {
     const check = { login: 'answers', key: 'no_usable_key' } as const;
