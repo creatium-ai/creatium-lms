@@ -92,6 +92,12 @@ describe('the active course', () => {
     expect(course().getAllByRole('link')).toHaveLength(1);
   });
 
+  it('says that lessons were added since they finished it', () => {
+    show({ active: { ...ACTIVE, percent: 66, added: 1 } });
+    expect(course().getByText('1 new lesson')).toBeTruthy();
+    expect(course().queryByText('3 of 8 lessons')).toBeNull();
+  });
+
   it('is an empty circle before the start', () => {
     const active = { ...ACTIVE, state: 'not_started' as const, percent: null, about: undefined };
     const { container } = show({ active });
@@ -146,6 +152,17 @@ describe('the courses', () => {
       'Data privacyCompletedon Jan 3, 2020',
     ]);
     expect(hrefOf('Ladders')).toBe('/courses/c');
+  });
+
+  it('say what was added to a finished one, in place of how far it is', () => {
+    show({ courses: [{ ...FIRE, percent: 66, added: 2 }] });
+    expect(cards()).toEqual(['Fire safety2 new lessons']);
+  });
+
+  it('show the day to be on time for on every screen', () => {
+    const { container } = show();
+    const shown = [...container.querySelectorAll('[data-due]')].map((fact) => fact.textContent);
+    expect(shown).toEqual(['due Jan 2, 2020', 'due Jan 4, 2020']);
   });
 
   it('can be narrowed to those in progress or completed', () => {

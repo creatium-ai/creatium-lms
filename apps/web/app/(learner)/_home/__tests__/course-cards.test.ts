@@ -64,3 +64,13 @@ it('has the date of a course still to do, and the day of a finished one', () => 
   expect(grown).toMatchObject({ added: 1, due: undefined, completedAt: undefined });
   expect(done).toMatchObject({ due: undefined, completedAt });
 });
+
+it('starts a new learner with the course due soonest, where the theme asks for it', () => {
+  const undated = course('undated');
+  const later = course('later', { dueAt: '2027-01-04T12:00:00.000Z' });
+  const sooner = course('sooner', { dueAt: '2026-12-30T12:00:00.000Z' });
+  const begun = course('begun', { state: 'in_progress' });
+  expect(firstOf([undated, later, sooner], true)?.enrolmentId).toBe('sooner');
+  expect(firstOf([undated, later, sooner])?.enrolmentId).toBe('undated');
+  expect(firstOf([undated, sooner, begun], true)?.enrolmentId).toBe('begun');
+});
