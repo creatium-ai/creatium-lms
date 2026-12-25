@@ -86,6 +86,8 @@ export const CREATIUM_COURSE_PROBLEMS = [
   'out_of_tokens',
   /** Creatium did not take the request as it was. */
   'not_accepted',
+  /** The lesson to start from is not in the Creatium account. */
+  'lesson_gone',
   /** Creatium began and could not finish. */
   'not_made',
   /** Creatium no longer knows the job. */

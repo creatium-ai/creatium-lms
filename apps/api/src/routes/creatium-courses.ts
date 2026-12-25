@@ -75,7 +75,7 @@ function registerRemix(api: Api, db: GetDb, creatium: Creatium, playable: boolea
     path: '/creatium/courses/remix',
     body: CreatiumRemixBody,
     errors: ['conflict', 'not_found', 'too_many_requests', 'content_unavailable'],
-    mcp: { name: 'remix_creatium_course', description: REMIX, writes: true },
+    mcp: { name: 'remix_creatium_course', description: REMIX, writes: true, openWorld: true },
     handler: async ({ principal, requestId, body, log }) => {
       const actor = actorOf(principal, requestId);
       const asking = { db: db(), creatium, playable, actor, log };

@@ -12,6 +12,7 @@ const PROBLEMS = [
   'no_access',
   'out_of_tokens',
   'not_accepted',
+  'lesson_gone',
   'not_made',
   'lost',
   'package_refused',
