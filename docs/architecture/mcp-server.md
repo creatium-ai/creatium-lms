@@ -413,15 +413,16 @@ not host a sign-in page, accept passwords or issue tokens.
 ### Update the consent text
 
 The consent screen names what an assistant can read. For people who manage courses that includes
-their organization's courses, with other authors' unpublished drafts. An `mcp:read` scope that was
-registered before this says only "Read my LMS account, skills, courses and progress". The script
-never changes a scope that exists, so do this once, before you turn on the new version:
+their organization's courses, with other authors' unpublished drafts. For admins and managers it
+includes the people they may see and how those do in their courses. An `mcp:read` scope that was
+registered by an earlier version says less. The script never changes a scope that exists, so do this
+once, before you turn on the new version:
 
 1. In the Keycloak console, choose the realm, then **Client scopes**, then **mcp:read**.
 2. Put this in **Consent screen text**, exactly, and choose **Save**:
 
    ```text
-   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts.
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts. If I manage people, also read their names, emails, roles, groups, teams, progress and scores.
    ```
 
 3. Run the registration command again for each assistant. It ends without an error when the scope

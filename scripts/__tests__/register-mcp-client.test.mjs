@@ -1,5 +1,6 @@
 import { URL } from 'node:url';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { registerClient } from '../register-mcp-client.mjs';
 import { serviceMappers } from '../sign-in-service-mappers.mjs';
@@ -63,13 +64,27 @@ for (const [client, redirect, name] of [
     assert.equal(clients[0].name, name);
   });
 }
-test('the consent screen says what an assistant reads, also for who manages courses', async () => {
+test('the consent screen says what an assistant reads, also for who manages courses or people', async () => {
   const { scopes, send } = realm();
   await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
   const text = scopes[0].attributes['consent.screen.text'];
   assert.match(text, /my LMS account, skills, courses and progress/);
   assert.match(text, /If I manage courses/);
   assert.match(text, /my organization's courses, including other authors' unpublished drafts/);
+  assert.match(text, /If I manage people/);
+  assert.match(text, /names, emails, roles, groups, teams, progress and scores/);
+});
+// An admin pastes it by hand, and the script refuses a scope that says anything else.
+test('the guide gives the text of the consent screen word for word', async () => {
+  const { scopes, send } = realm();
+  await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
+  const guide = await readFile(
+    new URL('../../docs/architecture/mcp-server.md', import.meta.url),
+    'utf8',
+  );
+  const [, steps] = guide.split('### Update the consent text');
+  const [, pasted] = /```text\r?\n(.+?)\r?\n *```/s.exec(steps);
+  assert.equal(pasted.trim(), scopes[0].attributes['consent.screen.text']);
 });
 test('refuses a scope whose consent screen still says less, and changes nothing', async () => {
   const { scopes, clients, send } = realm();

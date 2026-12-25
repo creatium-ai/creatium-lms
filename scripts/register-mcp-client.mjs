@@ -15,7 +15,8 @@ const OPTIONAL_SCOPES = ['offline_access', 'profile'];
 const CONSENT =
   'Read my LMS account, skills, courses and progress. ' +
   "If I manage courses, also read my organization's courses, " +
-  "including other authors' unpublished drafts.";
+  "including other authors' unpublished drafts. " +
+  'If I manage people, also read their names, emails, roles, groups, teams, progress and scores.';
 // The name is what the learner reads on the consent screen.
 const assistants = new Map([
   ['lms-claude', { name: 'Claude', callback: /^https:\/\/claude\.ai\/api\/mcp\/auth_callback$/ }],
