@@ -37,7 +37,8 @@ function usePicked() {
 
 /** Which files are being read, for each picture only the one chosen last. */
 function useReading() {
-  const newest = useRef(new Map<PictureKind, Promise<boolean>>());
+  const newest = useRef(new Map<PictureKind, Promise<void>>());
+  const failures = useRef(0);
   /** Moved on whenever a picture is chosen or taken away, so an older read knows it is late. */
   const turns = useRef<Partial<Record<PictureKind, number>>>({});
   const moveOn = (kind: PictureKind): (() => boolean) => {
@@ -46,40 +47,44 @@ function useReading() {
     newest.current.delete(kind);
     return () => turns.current[kind] === turn;
   };
-  const keep = async (kind: PictureKind, isNewest: () => boolean, job: Promise<boolean>) => {
+  const keep = async (kind: PictureKind, isNewest: () => boolean, job: Promise<void>) => {
     newest.current.set(kind, job);
     await job;
     if (isNewest()) {
       newest.current.delete(kind);
     }
   };
-  const settled = async (): Promise<boolean> => {
-    let isRead = true;
-    // Another file can be chosen while these are read.
-    while (newest.current.size > 0) {
-      const all = await Promise.all(newest.current.values());
-      isRead = isRead && all.every(Boolean);
-    }
-    return isRead;
+  const fail = () => {
+    failures.current += 1;
   };
-  return { moveOn, keep, settled };
+  const watchReads = () => {
+    const before = failures.current;
+    return async (): Promise<boolean> => {
+      // Another file can be chosen while these are read.
+      while (newest.current.size > 0) {
+        await Promise.all(newest.current.values());
+      }
+      return failures.current === before;
+    };
+  };
+  return { moveOn, keep, fail, watchReads };
 }
 
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
   const { change, put, ...chosen } = usePicked();
-  const { moveOn, keep, settled } = useReading();
+  const { moveOn, keep, fail, watchReads } = useReading();
   const read = async (kind: PictureKind, file: File, isNewest: () => boolean) => {
     const { body, problem } = await readFile(kind, file);
     if (!isNewest()) {
-      return true;
+      return;
     }
     if (problem) {
+      fail();
       say({ tone: 'failed', text: COPY[problem] });
     } else {
       put(kind, body);
     }
-    return !problem;
   };
   const pick = (kind: PictureKind, file: File): Promise<void> => {
     say(null);
@@ -95,5 +100,5 @@ export function usePictures(say: Say) {
     BRAND_PICTURE_KINDS.forEach(moveOn);
     change(pictures);
   };
-  return { ...chosen, pick, settled, remove, putBack, clear: () => putBack({}) };
+  return { ...chosen, pick, watchReads, remove, putBack, clear: () => putBack({}) };
 }

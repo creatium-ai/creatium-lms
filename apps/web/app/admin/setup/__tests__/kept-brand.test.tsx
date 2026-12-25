@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import type { BrandResult } from '../../(shell)/brand/_screen/change';
+import { COPY } from '../../(shell)/brand/_screen/copy';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
+import { whyNot } from '../../(shell)/brand/_screen/why-not';
 import {
   COMPANY,
   followHistory,
@@ -28,7 +30,9 @@ vi.mock('../../(shell)/brand/_screen/actions', () => ({
   changePictureAction: vi.fn(),
 }));
 vi.mock('../../(shell)/brand/_screen/shrink', () => ({ shrinkFor: vi.fn() }));
+vi.mock('../../(shell)/brand/_screen/why-not', () => ({ whyNot: vi.fn() }));
 
+const BRAND_STEP = 'Make it yours';
 const CONTENT = 'Start with a course';
 const LOGO = 'UklGRg==';
 const PHOTO = 'UklGRh==';
@@ -106,33 +110,76 @@ it('saves what was put back, and keeps none of it then', async () => {
   expect(radio('Black').checked).toBe(true);
 });
 
-it('stays with a logo that was dropped while another was saved, and saves that next', async () => {
-  const answers: ((result: BrandResult) => void)[] = [];
-  vi.mocked(changePictureAction).mockImplementation(
-    () => new Promise((resolve) => answers.push(resolve)),
-  );
-  openWizard();
-  await choose('logo', LOGO);
-  press('Continue');
-  await waitFor(() => expect(answers).toHaveLength(1));
-  vi.mocked(shrinkFor).mockResolvedValueOnce({ contentType: 'image/webp', data: PHOTO });
-  fireEvent.drop(screen.getByRole('button', { name: FIELDS.logo }), {
-    dataTransfer: { files: [new File(['x'], 'other.png', { type: 'image/png' })] },
-  });
-  await waitFor(() => expect(shows(PHOTO)).toBe(true));
-  await act(async () => answers[0]?.({ kind: 'done', brand: { ...PLAIN, logo: '/logo?v=1' } }));
-  expect(heading().textContent).not.toBe(CONTENT);
-  expect(shows(PHOTO)).toBe(true);
-  expect(inTab()).toContain(PHOTO);
-  expect(inTab()).not.toContain(LOGO);
+describe('a logo dropped while another is saved', () => {
+  type Read = Awaited<ReturnType<typeof shrinkFor>>;
+  const LATER = { contentType: 'image/webp', data: PHOTO } as const;
+  const sent = () => vi.mocked(changePictureAction).mock.calls;
+  const isLive = (logo: string): BrandResult => ({ kind: 'done', brand: { ...PLAIN, logo } });
 
-  press('Continue');
-  await waitFor(() => expect(answers).toHaveLength(2));
-  const body = { contentType: 'image/webp', data: PHOTO };
-  expect(changePictureAction).toHaveBeenLastCalledWith('logo', body);
-  await act(async () => answers[1]?.({ kind: 'done', brand: { ...PLAIN, logo: '/logo?v=2' } }));
-  await waitFor(() => expect(heading().textContent).toBe(CONTENT));
-  expect(inTab()).toBe('');
+  /** The first logo is on its way and the second is being read; the test ends each. */
+  async function dropDuringSave() {
+    const answers: ((result: BrandResult) => void)[] = [];
+    vi.mocked(changePictureAction).mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    openWizard();
+    await choose('logo', LOGO);
+    press('Continue');
+    await waitFor(() => expect(answers).toHaveLength(1));
+    let read: (body: Read) => void = () => undefined;
+    vi.mocked(shrinkFor).mockReturnValueOnce(new Promise((resolve) => (read = resolve)));
+    fireEvent.drop(screen.getByRole('button', { name: FIELDS.logo }), {
+      dataTransfer: { files: [new File(['x'], 'other.png', { type: 'image/png' })] },
+    });
+    return {
+      answer: (result: BrandResult) => act(async () => answers.shift()?.(result)),
+      read: (body: Read) => act(async () => read(body)),
+    };
+  }
+
+  /** Continue sends the second, once, and goes on. */
+  async function savesTheSecond(answer: (result: BrandResult) => Promise<void>) {
+    expect(heading().textContent).toBe(BRAND_STEP);
+    expect(shows(PHOTO)).toBe(true);
+    expect([inTab().includes(PHOTO), inTab().includes(LOGO)]).toEqual([true, false]);
+    press('Continue');
+    await waitFor(() => expect(sent()).toHaveLength(2));
+    expect(sent()[1]).toEqual(['logo', LATER]);
+    await answer(isLive('/logo?v=2'));
+    await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+    expect(sent()).toHaveLength(2);
+    expect(inTab()).toBe('');
+  }
+
+  it('is the next to be saved when it was read before the answer came', async () => {
+    const { read, answer } = await dropDuringSave();
+    await read(LATER);
+    await answer(isLive('/logo?v=1'));
+    await savesTheSecond(answer);
+  });
+
+  it('is waited for when the answer came first, and is the next to be saved', async () => {
+    const { read, answer } = await dropDuringSave();
+    await answer(isLive('/logo?v=1'));
+    expect(heading().textContent).toBe(BRAND_STEP);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Skip' }).disabled).toBe(true);
+    await read(LATER);
+    await savesTheSecond(answer);
+  });
+
+  it.each(['before', 'after'])('is said to be unreadable %s the answer came', async (when) => {
+    vi.mocked(whyNot).mockResolvedValue('unreadable');
+    const { read, answer } = await dropDuringSave();
+    const steps = [() => read(null), () => answer(isLive('/logo?v=1'))];
+    for (const step of when === 'before' ? steps : steps.reverse()) {
+      await step();
+    }
+    expect(heading().textContent).toBe(BRAND_STEP);
+    expect(said()).toContain(COPY.unreadable);
+    press('Continue');
+    await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+    expect(sent()).toHaveLength(1);
+  });
 });
 
 it('keeps nothing once the step is skipped or the color is as it was', async () => {

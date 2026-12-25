@@ -9,6 +9,7 @@ import { BrandScreen } from '../BrandScreen';
 import type { BrandResult } from '../change';
 import { COPY, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
+import { whyNot } from '../why-not';
 
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
@@ -103,10 +104,23 @@ it('keeps a logo that is still being read when the other is published', async ()
   vi.mocked(shrinkFor).mockReturnValueOnce(read.answer);
   await choose();
   await answer.give({ kind: 'done', brand: WITH_A });
+  // What is live is said at once. The next one counts when it is read.
   expect([logo(), waits()]).toEqual(['/logo?v=a', '']);
+  expect(screen.getByText(COPY.published)).toBeTruthy();
   await read.give(B);
   expect([logo(), waits(), marks()]).toEqual([chosen(B), LOGO_WAITS, 1]);
   await publishesNext(B, { ...NONE, logo: '/logo?v=b' });
+});
+
+it('still says why a file could not be read once the logo before it is published', async () => {
+  const answer = await publishingA();
+  vi.mocked(shrinkFor).mockResolvedValueOnce(null);
+  vi.mocked(whyNot).mockResolvedValueOnce('unreadable');
+  await choose();
+  await waitFor(() => expect(screen.getByText(COPY.unreadable)).toBeTruthy());
+  await answer.give({ kind: 'done', brand: WITH_A });
+  expect(screen.getByText(COPY.unreadable)).toBeTruthy();
+  expect([logo(), waits(), canPublish()]).toEqual(['/logo?v=a', '', false]);
 });
 
 it.each([

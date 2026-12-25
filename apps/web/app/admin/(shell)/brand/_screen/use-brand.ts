@@ -1,7 +1,7 @@
 'use client';
 
 import type { BrandLook, LearnerThemeId, PictureBody } from '@open-lms/contracts';
-import { useRef, useState } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { BrandView, PictureKind } from '../../../../_api/brand';
 import { sameLook } from '../../../../_brand/palette';
 import {
@@ -44,11 +44,19 @@ export interface BrandDraft {
   setColor: (mainColor: string) => void;
   setTheme: (theme: LearnerThemeId) => void;
   pick: (kind: PictureKind, file: File) => Promise<void>;
-  /** Once every picture chosen is read. False when one could not be. */
-  settled: () => Promise<boolean>;
+  /**
+   * Watches the files that are read from now on. What it gives waits for them, also for those that
+   * are chosen meanwhile, and says false when one could not be read.
+   */
+  watchReads: () => () => Promise<boolean>;
   remove: (kind: PictureKind) => void;
-  /** True once nothing is left to save. */
+  /**
+   * True once nothing that was read is left to save. It does not wait for a file that is still
+   * being read: what is live is said at once.
+   */
   publish: () => Promise<boolean>;
+  /** As of now, also for a function that began before the last change. */
+  isAllLive: () => boolean;
   /** Forgets what was changed here and not saved. */
   reset: () => void;
   /** The same, and says so. */
@@ -88,15 +96,19 @@ function useChoice(first: Choice, say: Say) {
   return { choice, now, change, edit };
 }
 
-type PartsNow = (saved: BrandView) => readonly Part[];
+type PartsNow = () => readonly Part[];
 
 /** Sends the changes and tells what came of it. */
-function usePublish(setMessage: Say, partsNow: PartsNow, onSaved: OnSaved) {
+function usePublish(
+  setMessage: Dispatch<SetStateAction<Message>>,
+  partsNow: PartsNow,
+  onSaved: OnSaved,
+) {
   const [busy, setBusy] = useState(false);
   /** Sent, and the answer is not here: not live yet, whatever was chosen since. */
   const [onWay, setOnWay] = useState<readonly PartOf[]>([]);
-  const publish = async (saved: BrandView): Promise<boolean> => {
-    const parts = partsNow(saved);
+  const publish = async (): Promise<boolean> => {
+    const parts = partsNow();
     setBusy(true);
     setOnWay(parts.map(({ of }) => of));
     setMessage(null);
@@ -109,8 +121,9 @@ function usePublish(setMessage: Say, partsNow: PartsNow, onSaved: OnSaved) {
     setBusy(false);
     setOnWay([]);
     if (result?.kind === 'done') {
-      setMessage({ tone: 'done', text: COPY.published });
-      return partsNow(result.brand).length === 0;
+      // Why another file could not be read, said meanwhile, is not lost.
+      setMessage((before) => before ?? { tone: 'done', text: COPY.published });
+      return partsNow().length === 0;
     }
     if (result) {
       setMessage({
@@ -150,17 +163,19 @@ function stateOf(
 /** The brand in use, and what was chosen here since. */
 function useChosen(current: BrandView, fallback: LearnerThemeId, say: Say) {
   const [saved, setSaved] = useState(current);
+  const live = useRef(current);
   const chosen = useChoice(choiceOf(current, fallback), say);
   const pictures = usePictures(say);
-  const partsIn = (choice: Choice, picked: Picked, live: BrandView) =>
-    partsOf(choice, choiceOf(live, fallback), changedPictures(picked, live));
+  const partsIn = (choice: Choice, picked: Picked, inUse: BrandView) =>
+    partsOf(choice, choiceOf(inUse, fallback), changedPictures(picked, inUse));
   const onSaved: OnSaved = ({ picture }, brand) => {
+    live.current = brand;
     setSaved(brand);
     if (picture) {
       pictures.published(picture.kind, picture.body);
     }
   };
-  const partsNow: PartsNow = (live) => partsIn(chosen.now.current, pictures.now.current, live);
+  const partsNow: PartsNow = () => partsIn(chosen.now.current, pictures.now.current, live.current);
   const waiting = partsIn(chosen.choice, pictures.picked, saved);
   return { saved, chosen, pictures, waiting, partsNow, onSaved };
 }
@@ -193,12 +208,13 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
     setTheme: (theme) => edit({ theme }),
     pick: pictures.pick,
-    settled: pictures.settled,
+    watchReads: pictures.watchReads,
     remove: (kind) => {
       setMessage(null);
       pictures.remove(kind);
     },
-    publish: () => publish(saved),
+    publish,
+    isAllLive: () => partsNow().length === 0,
     reset: () => goBack(null),
     undo: () => goBack({ tone: 'done', text: COPY.undone }),
     putBack: (unsaved) => {
