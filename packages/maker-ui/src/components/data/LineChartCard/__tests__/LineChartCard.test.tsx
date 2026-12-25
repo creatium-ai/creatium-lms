@@ -48,10 +48,13 @@ describe('LineChartCard', () => {
       { ...first!, color: NEAR_GOLDS[0] },
       { ...second!, color: NEAR_GOLDS[1] },
     ];
-    const { container } = renderMaker(card({ series }));
+    // While a line is being drawn its dashes are those of the motion, so there is none here.
+    const { container } = renderMaker(
+      <MotionPreference reducedMotion>{card({ series })}</MotionPreference>,
+    );
     const lines = [...container.querySelectorAll('.recharts-line-curve')];
     expect(lines[0]!.getAttribute('stroke-dasharray')).toBeNull();
-    expect(lines[1]!.getAttribute('stroke-dasharray')).toBeTruthy();
+    expect(lines[1]!.getAttribute('stroke-dasharray')).toBe('6 4');
     const marks = [...container.querySelectorAll<HTMLElement>('[data-chart-legend] [aria-hidden]')];
     expect(marks.map((mark) => mark.style.background !== '')).toEqual([true, false]);
   });
