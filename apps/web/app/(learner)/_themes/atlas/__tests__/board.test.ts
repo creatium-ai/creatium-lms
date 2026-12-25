@@ -36,6 +36,13 @@ describe('the order of the board', () => {
     ]);
   });
 
+  it('has a finished one with new lessons after those never finished', () => {
+    const grown = card('grown', { state: 'in_progress', added: 1 });
+    const done = card('done', { state: 'completed' });
+    const order = boardOf([done, grown, card('waits')], 'all').map(({ id }) => id);
+    expect(order).toEqual(['waits', 'grown', 'done']);
+  });
+
   it('shows what is in progress, late or not, or what is completed', () => {
     expect(ids('in_progress')).toEqual(['late', 'begun']);
     expect(ids('completed')).toEqual(['done last', 'done early']);

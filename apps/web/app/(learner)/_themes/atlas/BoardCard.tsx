@@ -24,9 +24,7 @@ const labelOf = (course: CourseCard): string =>
 
 /** The day to finish it by, until it is well on its way. */
 const dueOf = (course: CourseCard): string | undefined =>
-  course.completedAt === undefined && toneOf(course) !== 'in_progress'
-    ? course.due?.at
-    : undefined;
+  course.completedAt === undefined && toneOf(course) !== 'in_progress' ? course.due?.at : undefined;
 
 function Day({ word, iso }: { word: string; iso: string }): JSX.Element {
   return (

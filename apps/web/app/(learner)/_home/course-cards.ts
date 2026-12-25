@@ -35,8 +35,7 @@ export function firstOf(courses: readonly MyCourse[], bySoonest = false): MyCour
     .map((course) => ({ course, row: toCourseRow(course) }))
     .sort(
       ({ row: a }, { row: b }) =>
-        placeOf(a) - placeOf(b) ||
-        (bySoonest ? waitsUntil(a) - waitsUntil(b) : 0),
+        placeOf(a) - placeOf(b) || (bySoonest ? waitsUntil(a) - waitsUntil(b) : 0),
     )[0]?.course;
 }
 
