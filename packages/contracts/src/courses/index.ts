@@ -4,6 +4,7 @@ export * from './cmi5.js';
 export * from './content.js';
 export * from './course.js';
 export * from './cover.js';
+export * from './deleted.js';
 export * from './embed.js';
 export * from './enrolment.js';
 export * from './for-assistants.js';
