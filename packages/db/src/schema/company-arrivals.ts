@@ -33,9 +33,10 @@ export const companyArrivals = pgTable(
     sealedWith: text('sealed_with').notNull(),
     /**
      * `finishing`: the old LMS is asked to close for good. `opening`: it said yes, so from here on
-     * the move can only go forward.
+     * the move can only go forward. `canceling`: the rows are gone, and the files go next. No other
+     * move can begin before that, because its files would have the same places.
      */
-    step: text('step', { enum: ['connected', 'copying', 'finishing', 'opening'] })
+    step: text('step', { enum: ['connected', 'copying', 'finishing', 'opening', 'canceling'] })
       .notNull()
       .default('connected'),
     /** The company that arrives, once its own row is here. */
@@ -70,7 +71,7 @@ export const companyArrivals = pgTable(
     }).onDelete('cascade'),
     check(
       'company_arrivals_known_step',
-      sql`${t.step} in ('connected', 'copying', 'finishing', 'opening')`,
+      sql`${t.step} in ('connected', 'copying', 'finishing', 'opening', 'canceling')`,
     ),
     check(
       'company_arrivals_worker_for_a_while',

@@ -11,6 +11,7 @@ export {
 export {
   cancelArrival,
   claimArrival,
+  forgetArrival,
   keepArrival,
   letGoOfArrival,
   LostArrival,
@@ -20,6 +21,7 @@ export {
   type Arrival,
   type ArrivalChanges,
   type ArrivalEnded,
+  type Worker,
   type NewArrival,
 } from './arrival.js';
 export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';

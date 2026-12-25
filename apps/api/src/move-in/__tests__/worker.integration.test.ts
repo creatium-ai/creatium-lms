@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  cancelArrival,
   claimArrival,
   countMovedRows,
   readArrival,
@@ -21,7 +22,7 @@ import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { type LogEntry } from '../../http/request-context.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
-import { memoryMediaStore } from '../../storage/memory-multipart.js';
+import { memoryMediaStore, type MemoryMediaStore } from '../../storage/memory-multipart.js';
 import { keyOwner, type MoveInDeps } from '../deps.js';
 import { lookForArrival, startMovingIn } from '../worker.js';
 import { bytesOf, otherVersion, ROLE, twoLmses, type TwoLmses } from './two-lmses.js';
@@ -30,6 +31,7 @@ const { brandLogos, companyMoves, organisations, roleAssignments, users, videos 
 
 let lmses: TwoLmses;
 let deps: MoveInDeps;
+let memory: MemoryMediaStore;
 let lines: LogEntry[];
 const { signal } = new AbortController();
 
@@ -39,10 +41,11 @@ beforeEach(async () => {
   lmses = await twoLmses();
   const { to, ownId: organisationId, origin, adminId } = lmses;
   lines = [];
+  memory = memoryMediaStore();
   deps = {
     db: to.db,
     box: secretBox(randomBytes(32)),
-    store: memoryMediaStore(),
+    store: memory,
     rules: { allowThisMachine: true },
     log: (entry) => lines.push(entry),
     firstWaitMs: 1,
@@ -198,6 +201,52 @@ describe('a whole move from one LMS to another', () => {
     letGo();
     await working;
     expect(await isOpenHere()).toBe(true);
+  });
+
+  const put = (key: string) => {
+    const options = { length: 1, contentType: 'video/mp4' };
+    return deps.store.put(key, Readable.from(['x']), options);
+  };
+
+  it('clears up after a cancel, once the server that copies writes nothing any more', async () => {
+    const { to, ownId, id } = lmses;
+    const others = ['videos/of-somebody-else/a', `videos/${ownId}/a`];
+    const its = ['videos', 'scorm', 'cmi5'].map((kind) => `${kind}/${id}/early`);
+    for (const key of [...others, ...its]) {
+      await put(key);
+    }
+    const { working, letGo } = await heldInAFile();
+    expect(await cancelArrival(to.db, ownId)).toMatchObject({ step: 'copying' });
+    // Another server sees the cancel, but the first one is still in the middle of a file.
+    await look();
+    expect((await arrival())?.step).toBe('canceling');
+    letGo();
+    await working;
+    expect(await deps.store.sizeOf(its[0])).toBe(1);
+    await look();
+    expect(await arrival()).toBeUndefined();
+    expect(memory.keys().sort()).toEqual([...others].sort());
+    expect(lines).toEqual([]);
+  });
+
+  it('keeps a canceled move until storage has let go of its files', async () => {
+    await cancelArrival(lmses.to.db, lmses.ownId);
+    await setWorker({ arrivingId: lmses.id });
+    vi.spyOn(deps.store, 'deletePrefix').mockRejectedValueOnce(new Error('storage is down'));
+    await look();
+    expect(await arrival()).toMatchObject({ step: 'canceling', trouble: 'broken' });
+    await setWorker({ workerUntil: new Date(0) });
+    await look();
+    expect(await arrival()).toBeUndefined();
+  });
+
+  it('leaves no file of the empty company behind when the other one opens', async () => {
+    const { ownId, id } = lmses;
+    await put(`videos/${ownId}/late`);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    expect(memory.keys().filter((key) => key.includes(ownId))).toEqual([]);
+    expect(lines).toEqual([expect.objectContaining({ organisationId: id })]);
   });
 
   it('stops without a word once another server has the copy', async () => {

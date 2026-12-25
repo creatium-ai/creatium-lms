@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { companyArrivals as arrivals, organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -61,7 +61,13 @@ export async function startArrival(db: Database, organisationId: string): Promis
       troubleFile: null,
       step: sql`case when ${arrivals.step} = 'connected' then 'copying' else ${arrivals.step} end`,
     })
-    .where(and(of(organisationId), or(eq(arrivals.step, 'connected'), isNotNull(arrivals.trouble))))
+    .where(
+      and(
+        of(organisationId),
+        ne(arrivals.step, 'canceling'),
+        or(eq(arrivals.step, 'connected'), isNotNull(arrivals.trouble)),
+      ),
+    )
     .returning({ id: arrivals.organisationId });
   return started.length === 1;
 }
@@ -69,6 +75,7 @@ export async function startArrival(db: Database, organisationId: string): Promis
 /**
  * Gives this server a copy that nobody works on, if there is one. One with trouble waits for the
  * admin, but not when only the opening is left: both LMSs are closed then, so it is tried again.
+ * The files of a canceled one are tried again too.
  */
 export async function claimArrival(db: Database, worker: string): Promise<Arrival | undefined> {
   const [claimed] = await db
@@ -77,7 +84,7 @@ export async function claimArrival(db: Database, worker: string): Promise<Arriva
     .where(
       and(
         ne(arrivals.step, 'connected'),
-        or(isNull(arrivals.trouble), eq(arrivals.step, 'opening')),
+        or(isNull(arrivals.trouble), inArray(arrivals.step, ['opening', 'canceling'])),
         or(isNull(arrivals.workerUntil), lt(arrivals.workerUntil, sql`clock_timestamp()`)),
       ),
     )
@@ -104,10 +111,14 @@ export type ArrivalChanges = Partial<
 export interface Worker {
   organisationId: string;
   worker: string;
+  /** This server clears up after a cancel. Without it, a cancel takes the copy from the server. */
+  clearing?: boolean;
 }
 
 const mine = ({ organisationId, worker }: Worker) =>
   and(of(organisationId), eq(arrivals.worker, worker));
+
+const clearing = eq(arrivals.step, 'canceling');
 
 /** Keeps how far this server got, and the copy for another minute. */
 export async function keepArrival(
@@ -123,25 +134,39 @@ export async function keepArrival(
       copiedFiles: sql`${arrivals.copiedFiles} + ${copied}`,
       workerUntil: LEASE,
     })
-    .where(mine(who))
+    .where(and(mine(who), who.clearing ? clearing : ne(arrivals.step, 'canceling')))
     .returning({ id: arrivals.organisationId });
   if (kept.length === 0) {
     throw new LostArrival();
   }
 }
 
-/** This server stops. With a reason nobody goes on until an admin says so. */
+/**
+ * This server stops. With a reason nobody goes on until an admin says so. What goes on by itself
+ * all the same waits until the minute of this server is over, so it is not tried all the time.
+ */
 export async function letGoOfArrival(
   db: Database,
   who: Worker,
   trouble: string | null = null,
   troubleFile: string | null = null,
 ): Promise<void> {
-  const free = { worker: null, workerUntil: null };
+  const again = who.clearing ? sql`true` : eq(arrivals.step, 'opening');
+  const free = trouble
+    ? {
+        worker: sql`case when ${again} then ${arrivals.worker} end`,
+        workerUntil: sql`case when ${again} then ${arrivals.workerUntil} end`,
+      }
+    : { worker: null, workerUntil: null };
   await db
     .update(arrivals)
     .set({ ...free, trouble, troubleFile })
     .where(mine(who));
+}
+
+/** Every file of a canceled move is gone, so another move can begin. */
+export async function forgetArrival(db: Database, who: Worker): Promise<void> {
+  await db.delete(arrivals).where(and(mine(who), clearing));
 }
 
 /** `too_late`: the old LMS may have closed for good, so this could be the only copy in use. */
@@ -167,8 +192,16 @@ async function holdArrival(tx: Transaction, organisationId: string): Promise<Arr
   return found;
 }
 
+/** False: the company is open, so neither it nor its files are touched. */
+async function takeAway(tx: Transaction, arrivingId: string): Promise<boolean> {
+  const arriving = eq(organisations.id, arrivingId);
+  await tx.delete(organisations).where(and(arriving, isNotNull(organisations.closedAt)));
+  return (await tx.$count(organisations, arriving)) === 0;
+}
+
 /**
- * Takes away what has arrived so far. Until the old LMS was asked to close for good, it is told
+ * Takes away the rows that have arrived so far. The files follow as soon as the server that copies
+ * has let go, see `forgetArrival`. Until the old LMS was asked to close for good, it is told
  * afterwards, with what this returns. From then on it has to say first that the move is canceled
  * there: that it does not know the move is not enough, for it may have closed all the same.
  */
@@ -182,15 +215,16 @@ export function cancelArrival(
     if (!found) {
       return 'nothing';
     }
-    const early = found.step === 'connected' || found.step === 'copying';
-    if (!early && !(canceledThere && found.step === 'finishing')) {
+    const late = found.step === 'finishing' || found.step === 'opening';
+    if (late && !(canceledThere && found.step === 'finishing')) {
       return 'too_late';
     }
-    await tx.delete(arrivals).where(of(organisationId));
-    if (found.arrivingId) {
-      const arriving = eq(organisations.id, found.arrivingId);
-      await tx.delete(organisations).where(and(arriving, isNotNull(organisations.closedAt)));
-    }
+    const cleared = { step: 'canceling', trouble: null, troubleFile: null } as const;
+    const isOpen = !!found.arrivingId && !(await takeAway(tx, found.arrivingId));
+    await tx
+      .update(arrivals)
+      .set({ ...cleared, ...(isOpen && { arrivingId: null }) })
+      .where(of(organisationId));
     return found;
   });
 }

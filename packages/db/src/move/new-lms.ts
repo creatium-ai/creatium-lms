@@ -23,6 +23,8 @@ const OF_A_NEW_LMS: readonly PgTable[] = [
   schema.learnerActivity,
   schema.auditEvents,
   schema.companyArrivals,
+  // What is left of a trial package that was deleted. It is cleaned up a little later.
+  schema.packageLeftovers,
 ];
 
 const ofCompany = (table: PgTable): boolean =>
