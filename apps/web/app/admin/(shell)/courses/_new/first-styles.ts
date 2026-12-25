@@ -2,15 +2,25 @@
 
 import { styled } from '@mui/material/styles';
 import { SHORT_SCREEN } from '@open-lms/maker-ui';
-import { Lead } from './new-styles';
+import { Lead, Title } from './new-styles';
 
 export const Head = styled('div')(({ theme }) => ({
+  margin: '14px 0 -7px',
   textAlign: 'center',
-  [theme.breakpoints.down('sm')]: { textAlign: 'left' },
+  [theme.breakpoints.down('sm')]: { margin: '-3px 0 -17px', textAlign: 'left' },
+  [SHORT_SCREEN]: { marginTop: 0 },
+}));
+
+export const Question = styled(Title)(({ theme }) => ({
+  fontSize: 32,
+  letterSpacing: '-0.05em',
+  [theme.breakpoints.down('sm')]: { fontSize: 21, letterSpacing: '-0.03em' },
 }));
 
 /** A phone asks with the title alone. */
 export const Line = styled(Lead)(({ theme }) => ({
+  marginTop: 13,
+  fontWeight: 400,
   [theme.breakpoints.down('sm')]: { display: 'none' },
   [SHORT_SCREEN]: { display: 'none' },
 }));
@@ -26,6 +36,7 @@ export const First = styled('div')(({ theme }) => ({
     gap: 16,
     '& > button': { width: '100%', height: 44 },
   },
+  [SHORT_SCREEN]: { gap: 16, '& > button': { height: 44 } },
 }));
 
 export const Choices = styled('div')(({ theme }) => ({
@@ -37,12 +48,15 @@ export const Choices = styled('div')(({ theme }) => ({
   [SHORT_SCREEN]: { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
 }));
 
+/** The picture and the name say it on a phone. */
+const SMALL = { '& > span': { display: 'none' } } as const;
+
 /** Clear white glass: a line around it, and a bright edge inside that line. */
 export const Choice = styled('button')(({ theme: { maker, typography, breakpoints } }) => ({
   display: 'flex',
   flexDirection: 'column',
   minWidth: 0,
-  padding: '10px 10px 18px',
+  padding: '10px 10px 17px',
   border: `1px solid ${maker.border.default}`,
   borderRadius: 22,
   background: `color-mix(in srgb, ${maker.scale.paper.white} 55%, transparent)`,
@@ -63,20 +77,16 @@ export const Choice = styled('button')(({ theme: { maker, typography, breakpoint
   '& > b': {
     ...typography.sectionHeader,
     margin: '14px 9px 0',
+    fontSize: 16,
     fontWeight: 500,
     color: maker.scale.teal['700'],
   },
-  '& > span': { ...typography.body2, margin: '3px 9px 0' },
-  // The picture and the name say it on a phone.
+  '& > span': { ...typography.body2, margin: '5px 9px 0', fontSize: 12.5, fontWeight: 400 },
   [breakpoints.down('sm')]: {
-    padding: '8px 8px 16px',
+    ...SMALL,
+    padding: '8px 8px 13px',
     '& > img': { aspectRatio: '149 / 129' },
-    '& > b': { margin: '12px 6px 0', fontSize: 14 },
-    '& > span': { display: 'none' },
+    '& > b': { margin: '11px 6px 0', fontSize: 13 },
   },
-  [SHORT_SCREEN]: {
-    padding: '8px 8px 12px',
-    '& > img': { aspectRatio: '16 / 9' },
-    '& > span': { display: 'none' },
-  },
+  [SHORT_SCREEN]: { ...SMALL, '& > img': { aspectRatio: '16 / 9' } },
 }));

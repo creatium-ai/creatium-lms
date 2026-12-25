@@ -1,13 +1,12 @@
 'use client';
 
-import type { CoverPhoto } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import { useId, type JSX, type RefObject } from 'react';
-import { photoNamed } from '../_cover/picture';
+import plans from '../_cover/photos/two-people-plans.webp';
+import sunset from '../_cover/photos/desk-sunset.webp';
 import type { LinkValues } from '../_form/link-shown';
 import * as S from './first-styles';
 import { FIRST_COPY as C } from './new-copy';
-import { Title } from './new-styles';
 
 type Kind = LinkValues['activity'];
 
@@ -15,22 +14,22 @@ interface Choice {
   kind: Kind;
   title: string;
   about: string;
-  photo: CoverPhoto;
+  picture: string;
 }
 
 const CHOICES: readonly Choice[] = [
-  { kind: 'video', ...C.video, photo: 'desk-forest' },
-  { kind: 'coach', ...C.coach, photo: 'notebook-window' },
-  { kind: 'roleplay', ...C.roleplay, photo: 'two-people-plans' },
-  { kind: 'page', ...C.page, photo: 'desk-sunset' },
+  { kind: 'video', ...C.video, picture: '/assets/site/img/gaze.webp' },
+  { kind: 'coach', ...C.coach, picture: '/assets/site/img/terrace.webp' },
+  { kind: 'roleplay', ...C.roleplay, picture: plans.src },
+  { kind: 'page', ...C.page, picture: sunset.src },
 ];
 
 /** What is asked while nothing is in the course. */
 export const FirstHead = ({ at }: { at: RefObject<HTMLHeadingElement | null> }): JSX.Element => (
   <S.Head>
-    <Title ref={at} tabIndex={-1}>
+    <S.Question ref={at} tabIndex={-1}>
       {C.title}
-    </Title>
+    </S.Question>
     <S.Line>{C.lead}</S.Line>
   </S.Head>
 );
@@ -43,7 +42,7 @@ export interface FirstLessonProps {
 
 function ChoiceCard({ choice, busy, onAdd }: FirstLessonProps & { choice: Choice }): JSX.Element {
   const id = useId();
-  const { kind, title, about, photo } = choice;
+  const { kind, title, about, picture } = choice;
   return (
     <S.Choice
       type="button"
@@ -52,7 +51,7 @@ function ChoiceCard({ choice, busy, onAdd }: FirstLessonProps & { choice: Choice
       aria-describedby={`${id}-about`}
       onClick={() => onAdd(kind)}
     >
-      <img src={photoNamed(photo)?.src} alt="" />
+      <img src={picture} alt="" />
       <b id={`${id}-title`}>{title}</b>
       <span id={`${id}-about`}>{about}</span>
     </S.Choice>
