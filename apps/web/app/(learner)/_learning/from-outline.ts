@@ -1,4 +1,5 @@
 import type { MyItem, MyOutline } from '../../_api/my-outline';
+import { visibleModules } from '../_course/outline-model';
 import { percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
@@ -38,13 +39,11 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     finishedOn: completedAt,
     percent: state === 'completed' ? FULL : percentSoFar(attempt?.progress ?? 0),
     // Items open in any order, so no module waits for another.
-    modules: modules
-      .filter(({ items }) => items.length > 0)
-      .map(({ id, title: name, items }) => ({
-        id,
-        title: name ?? title,
-        opensAfter: null,
-        items: items.map((item) => toItem(courseId, item)),
-      })),
+    modules: visibleModules(modules).map(({ id, title: name, items }) => ({
+      id,
+      title: name ?? title,
+      opensAfter: null,
+      items: items.map((item) => toItem(courseId, item)),
+    })),
   };
 }
