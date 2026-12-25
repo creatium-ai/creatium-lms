@@ -1,19 +1,5 @@
 name: SAML sign-in
 on:
-  pull_request:
-    paths:
-      - 'deploy/keycloak/**'
-      - 'deploy/compose/docker-compose.yml'
-      - 'scripts/__tests__/authenticator_step.py'
-      - 'scripts/*saml*'
-      - 'scripts/__tests__/*saml*'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'apps/api/src/auth/group-claims.ts'
-      - 'apps/api/src/auth/token.ts'
-      - 'packages/contracts/src/group-role-mappings.ts'
-      - 'docs/sign-in-saml.md'
-      - 'docs/group-role-mappings.md'
-      - '.github/workflows/saml.yml'
   workflow_call:
   workflow_dispatch:
 permissions:

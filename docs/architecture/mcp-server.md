@@ -75,7 +75,7 @@ flag in `apps/api/src/http/route.ts` and `http/mcp-flag.ts`.
 Choose [Claude (8.3)](../connect-claude.md) or [ChatGPT (8.4)](../connect-chatgpt.md).
 These guides require a release with assistant OAuth and `scripts/register-mcp-client.mjs`.
 The install administrator registers each client once. Every learner grants access individually.
-[Install Open LMS](../deploy.md#ai-assistants-mcp) has the same steps in short.
+[Install the LMS](../deploy.md#ai-assistants-mcp) has the same steps in short.
 
 1. Confirm that the assistant provider may receive the learner data listed below. Keep
    `MCP_ENABLED=false` on air-gapped installations or where external sharing is forbidden.
@@ -161,7 +161,7 @@ api.route({
 });
 ```
 
-- Use verb-first snake_case. Use `get_` for one resource and `list_` for a collection.
+- Use verb-first snake*case. Use `get*`for one resource and`list\_` for a collection.
   Make the caller's scope clear in the name when the result is personal.
 - The server advertises these LMS reads as read-only, non-destructive, idempotent and
   limited to LMS data. These hints do not grant access. Keep permission checks on the route.
