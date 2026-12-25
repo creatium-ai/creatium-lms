@@ -39,15 +39,47 @@ test('an admin reads the figures for a period and opens the learners of a course
   await signInAs('admin');
   await courses.open(REPORT_PATH);
   await expect(figure(page, 'Enrolled')).toContainText('on the 30 days before');
-  await expect(figure(page, 'Completion rate')).toContainText('current enrollments');
+  await expect(figure(page, 'Completion rate')).toContainText(/\d+ of \d+ enrollments/);
   await expect(courses.cards).toHaveCount(PREVIEW_SIZE);
-  // One line of explanation, which a phone has no room for.
-  const whatCounts = courses.main.getByText(/^Enrolled and Completed include/);
-  await expect(whatCounts).toBeVisible({ visible: !isMobile });
+
+  await test.step('what is counted is said when it is asked for, on a phone too', async () => {
+    const whatCounts = courses.main.getByText(/^Enrolled and Completed include/);
+    const fold = courses.main.getByText('What is counted', { exact: true });
+    await expect(whatCounts).toBeHidden();
+    if (isMobile) {
+      await expectTouchTarget(fold, 'What is counted');
+    }
+    const [figures, line] = await Promise.all([
+      courses.main.locator('dl').boundingBox(),
+      fold.boundingBox(),
+    ]);
+    expect(line!.y - (figures!.y + figures!.height), 'close under them').toBeLessThanOrEqual(12);
+    await fold.click();
+    await expect(whatCounts).toBeVisible();
+    await expectSound(page);
+  });
+
+  await test.step('Enrolled is told apart by its dashes, beside its name too', async () => {
+    const chart = courses.main.getByRole('region', { name: 'Learning activity' });
+    const [completed, enrolled] = [
+      chart.locator('.recharts-line-curve').nth(0),
+      chart.locator('.recharts-line-curve').nth(1),
+    ];
+    // The dashes come once the line is drawn.
+    await expect(enrolled).toHaveAttribute('stroke-dasharray', /^6(px)?,? 4/);
+    await expect(completed).not.toHaveAttribute('stroke-dasharray', /^6(px)?,? 4/);
+  });
 
   await test.step('it fits every size', () =>
     atEverySize(page, async () => {
       await expect(figure(page, 'Active learners')).toBeVisible();
+      // Two and two, or four in a row: no card ever has a line of its own.
+      const tops = await courses.main
+        .locator('dl > div')
+        .evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+      expect(new Set(tops).size, tops.join(' ')).toBe(tops[0] === tops[2] ? 1 : 2);
+      expect(tops[0]).toBe(tops[1]);
+      expect(tops[2]).toBe(tops[3]);
     }));
 
   await test.step('another period changes the figures and the address', async () => {
@@ -58,7 +90,7 @@ test('an admin reads the figures for a period and opens the learners of a course
     await quarter.click();
     await expect(page).toHaveURL(/\?days=90$/);
     await expect(figure(page, 'Enrolled')).toContainText('on the 90 days before');
-    await expect(figure(page, 'Active learners, last 30 days')).toBeVisible();
+    await expect(figure(page, 'Active learners')).toContainText('In the last 30 days');
   });
 
   await test.step('See all opens every course, for the same period', async () => {

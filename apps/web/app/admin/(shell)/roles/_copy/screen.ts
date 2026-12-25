@@ -1,15 +1,18 @@
-import type { Role } from '@open-lms/contracts';
+import { NO_ROLE, type Role } from '@open-lms/contracts';
 import { ROLE_BLOCK_COPY } from '../../people/_copy/reasons';
 import { roleLabel } from '../../people/_copy/roles';
 import type { HolderBlock } from '../_rules/holders';
+import type { RoleChoice } from '../_state/address';
 import type { RoleCount } from '../_state/load';
 
 export const EYEBROW = 'Roles';
 export const TITLE = 'Roles';
 export const DESCRIPTION = 'What each person can see and do.';
 export const TABLE_TITLE = 'Who can do what';
-export const HOLDERS_TITLE = 'Who holds each role';
-export const HOLDERS_DESCRIPTION = 'Roles that apply across the whole organization.';
+export const PICK_ROLE = 'Roles';
+export const GIVE_THIS = 'Give this role';
+export const WHO_HAS_IT = 'Who has it';
+export const WHAT_THEY_CAN = 'What they can do';
 export const UNITS_TITLE = 'Managers over a unit';
 export const UNITS_DESCRIPTION =
   'A manager over a unit sees the people of that unit and every unit below it, and how they are doing.';
@@ -42,28 +45,33 @@ export function tabCount(entry: Counted | undefined): number | string | undefine
   return entry.more ? `${entry.count}+` : entry.count;
 }
 
-/** How many hold a role, as words; empty when they could not be counted. */
+/** How many hold a role, on its card; empty when they could not be counted. */
 export function countText(entry: Counted | undefined): string {
   const count = tabCount(entry);
+  if (count === 0) {
+    return 'No one yet';
+  }
   return count === undefined ? '' : `${count} ${countUnit(count)}`;
 }
 
-/** What a role is for, in one line on its card. */
+/** What a role is for, in one line under its name. */
 const LINES: Readonly<Partial<Record<Role, string>>> = {
   admin: 'Runs the whole LMS: people, courses and settings.',
   author: 'Makes and publishes courses.',
   manager: 'Sees how their own teams are doing.',
   auditor: 'Reads people, progress and the audit log. Changes nothing.',
 };
-export const LEARNER_LINE = 'Takes the courses they are given.';
-export const roleLine = (role: Role): string => LINES[role] ?? '';
+const LEARNER_LINE = 'Takes the courses they are given.';
 
-export const canDo = (can: number, all: number): string => `can do ${can} of ${all}`;
-export const allowedLabel = (name: string): string => `What ${name} may do`;
-
-export const tabLabel = (role: Role): string => roleLabel(role);
-export const holdersCaption = (role: Role): string => `People with the ${roleLabel(role)} role`;
-export const noHolders = (role: Role): string => `No one has the ${roleLabel(role)} role yet.`;
+export const nameOfRole = (role: RoleChoice): string =>
+  role === NO_ROLE ? LEARNER : roleLabel(role);
+export const lineOfRole = (role: RoleChoice): string =>
+  role === NO_ROLE ? LEARNER_LINE : (LINES[role] ?? '');
+export const allowedLabel = (role: RoleChoice): string => `What ${nameOfRole(role)} may do`;
+export const holdersCaption = (role: RoleChoice): string =>
+  role === NO_ROLE ? 'People with no role' : `People with the ${roleLabel(role)} role`;
+export const noHolders = (role: RoleChoice): string =>
+  role === NO_ROLE ? 'Everyone has a role.' : `No one has the ${roleLabel(role)} role yet.`;
 export const giveLabel = (role: Role): string => `Give the ${roleLabel(role)} role`;
 export const removeLabel = (role: Role, name: string): string =>
   `Remove the ${roleLabel(role)} role from ${name}`;

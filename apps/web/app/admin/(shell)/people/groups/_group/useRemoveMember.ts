@@ -2,6 +2,7 @@
 
 import type { Group, GroupMembersRemoved } from '@open-lms/contracts';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { isFocusLost } from '../../../../_ui/focus-lost';
 import { nameOf } from '../../_copy/people';
 import { removeMembersAction } from '../_actions/actions';
 import { REMOVE_COPY } from '../_copy/groups';
@@ -35,7 +36,7 @@ export interface RemoveMember {
 function useFocusKept(list: RefObject<HTMLElement | null>, shown: unknown, open: boolean) {
   const removed = useRef(false);
   useEffect(() => {
-    if (removed.current && !open && document.activeElement === document.body) {
+    if (removed.current && !open && isFocusLost()) {
       removed.current = false;
       list.current?.focus();
     }

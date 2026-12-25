@@ -15,6 +15,15 @@ describe('dashAlike', () => {
     expect(dashes(...colours)).toEqual([undefined, undefined]);
   });
 
+  it('dashes a muted line, also one whose colour is apart from the others', () => {
+    const series = [
+      { key: 'done', label: 'Done', color: 'teal' },
+      { key: 'all', label: 'All', color: 'grey', muted: true },
+      { key: 'late', label: 'Late', color: 'gold' },
+    ];
+    expect(dashAlike(series).map(({ dash }) => dash)).toEqual([undefined, '6 4', undefined]);
+  });
+
   it('gives a third line of the same colour other dashes', () => {
     expect(dashes(...GOLD_TWICE, GOLD_TWICE[0])).toEqual([undefined, '6 4', '2 3']);
   });

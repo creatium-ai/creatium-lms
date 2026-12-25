@@ -6,35 +6,6 @@ on:
     - cron: '17 3 * * *'
   workflow_call:
   workflow_dispatch:
-  pull_request:
-    branches: [main, fix/keycloak-pin-and-data]
-    paths:
-      - 'packages/db/**'
-      # How the API starts.
-      - 'apps/api/src/index.ts'
-      - 'apps/api/src/instrument.ts'
-      - 'apps/api/src/config.ts'
-      - 'apps/api/src/migrate.ts'
-      - 'apps/api/src/first-admin.ts'
-      - 'apps/api/src/readiness.ts'
-      - 'apps/api/src/storage/**'
-      - 'apps/api/src/**/start.ts'
-      - 'apps/api/src/**/settings.ts'
-      # What the health checks ask.
-      - 'apps/api/src/routes/status.ts'
-      - 'deploy/compose/**'
-      - 'deploy/docker/**'
-      - 'deploy/keycloak/**'
-      - 'scripts/upgrade*'
-      - 'scripts/__tests__/upgrade*'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - 'scripts/__tests__/admin-otp-test.py'
-      - 'scripts/backup*'
-      - 'scripts/__tests__/backup*'
-      - 'scripts/restore.sh'
-      - '.github/workflows/upgrade.yml'
-      - '.env.example'
-      - '.dockerignore'
 permissions:
   contents: read
   actions: read

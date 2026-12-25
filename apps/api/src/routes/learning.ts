@@ -13,6 +13,7 @@ import {
 } from '@open-lms/contracts';
 import {
   confirmCompletion,
+  findActiveCourse,
   findMyCourse,
   listMyCourses,
   summariseMyCourses,
@@ -27,6 +28,7 @@ import { type Api } from '../http/route.js';
 import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
+import { registerActiveCourse } from './active-course.js';
 import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
@@ -55,13 +57,17 @@ function registerMyCourses(api: Api, db: () => Database): void {
     response: MyCourseList,
     mcp: listMyCoursesTool,
     handler: async ({ principal, query }) => {
-      const page = await listMyCourses(db(), {
-        organisationId: principal.organisationId,
-        userId: principal.id,
-        after: decodeCursor(MyCoursesListKey, query.cursor),
-        limit: query.limit,
-      });
-      return { items: page.items.map(toMyCourse), nextCursor: encodeCursor(page.next) };
+      const learner = { organisationId: principal.organisationId, userId: principal.id };
+      const after = decodeCursor(MyCoursesListKey, query.cursor);
+      const [page, activeCourseId] = await Promise.all([
+        listMyCourses(db(), { ...learner, after, limit: query.limit }),
+        after ? undefined : findActiveCourse(db(), learner),
+      ]);
+      return {
+        items: page.items.map(toMyCourse),
+        nextCursor: encodeCursor(page.next),
+        ...(activeCourseId === undefined ? {} : { activeCourseId }),
+      };
     },
   });
 
@@ -180,6 +186,7 @@ export function registerLearningRoutes(
   scorm?: ScormContent,
 ): void {
   registerMyCourses(api, db);
+  registerActiveCourse(api, db);
   registerMyProgress(api, db);
   registerMySummary(api, db);
   registerMyOutline(api, db);

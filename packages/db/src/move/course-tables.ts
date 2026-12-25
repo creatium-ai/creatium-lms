@@ -109,6 +109,7 @@ export const COURSE_TABLES: readonly MovedTable[] = [
       `id user_id course_id organisation_id completed_at removed_at by_hand due_at created_at`,
     ),
   },
+  { table: schema.activeCourses, moves: columns('user_id organisation_id course_id updated_at') },
   {
     table: schema.enrolmentRules,
     moves: columns(

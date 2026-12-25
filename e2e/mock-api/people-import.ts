@@ -185,6 +185,7 @@ function check(call: Call): Answer {
   const body: ImportCheckResponse = {
     counts: {
       new: of(rows, 'new').length,
+      changed: 0,
       existing: of(rows, 'existing').length,
       refused: refused.length,
     },
@@ -228,6 +229,7 @@ async function importAll(call: Call): Promise<Answer> {
   const { importCodes } = call.state;
   const body: ImportResponse = {
     added: added.length,
+    changed: 0,
     existing: of(judged.rows, 'existing').length,
     skipped,
     ...(importCodes ? { signInCode: codesForImport(added, importCodes) } : {}),
