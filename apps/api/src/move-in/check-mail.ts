@@ -15,7 +15,7 @@ export async function checkMail({ mailer, log }: MoveInDeps, to: string): Promis
   }
   const failed = sent.outcome === 'failed';
   if (failed) {
-    log({ reason: sent.reason }, 'the email before a move could not be sent');
+    log({ level: 'warn', msg: 'the email before a move was not sent', why: sent.reason });
   }
   const message = failed
     ? 'The mail server did not take an email. Check the email settings, then start again.'
