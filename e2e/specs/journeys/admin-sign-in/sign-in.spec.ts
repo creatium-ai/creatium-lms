@@ -84,6 +84,19 @@ test.describe('the sign-in settings', () => {
     });
   });
 
+  test('account sync says whom to ask for its address, and names no server setting', async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs('it-admin');
+    await open(page);
+    await unfold(page, SYNC);
+    await atEverySize(page, async () => {
+      await expect(main(page).getByText(/Whoever runs your server knows it/)).toBeVisible();
+      await expect(main(page)).not.toContainText(/[A-Z]+_[A-Z]+/);
+    });
+  });
+
   test('a token is shown once, then only named, then revoked', async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await open(page);

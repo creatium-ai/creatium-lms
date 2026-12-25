@@ -16,7 +16,9 @@ const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
-const CONTROLS = '& :is(a, button, input, select, textarea, [tabindex])';
+const BROUGHT_INTO_VIEW =
+  '& :is(a, button, input, select, textarea, [tabindex], [role="alert"], [role="status"])';
+const MESSAGE = '& :is([role="alert"], [role="status"])';
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
 /** The frame a page stands in: beside the rail, or between the two bars of a phone. */
@@ -24,9 +26,12 @@ const shellMain = (theme: Theme): CSSObject => {
   const { maker } = theme;
   const sides = `max(${maker.additive.shell.gutter}, (100% - ${PAGE_WIDTH}) / 2)`;
   return {
-    // The room a browser leaves around a focused control, so that neither bar lies over it.
+    // A message brought into view does not end at the very edge of the screen: it would look cut off.
+    [MESSAGE]: { scrollMarginBlock: maker.space.xl },
+    // The room a browser leaves around what it brings into view, a focused control or a message, so
+    // that neither bar lies over it.
     [BESIDE_BARS]: {
-      [CONTROLS]: {
+      [BROUGHT_INTO_VIEW]: {
         scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
         scrollMarginBottom: TABS_ROOM,
       },

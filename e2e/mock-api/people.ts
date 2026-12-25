@@ -48,7 +48,7 @@ export type PeopleControl =
   | { op: 'editGroup'; id: string; patch: Partial<MockGroup> }
   | { op: 'removeGroup'; id: string }
   /** How every invite mail goes from now on. `not_configured` also turns `/mail/status` off. */
-  | { op: 'mail'; mode: MailOutcome }
+  | { op: 'mail'; mode: MailOutcome; needsKey?: true }
   /** Whether the install was told its web address. Without it no invite link can be made. */
   | { op: 'web'; known: boolean }
   /** Whether invites make each person's sign-in account, as the answers to an invite say. */
@@ -70,6 +70,8 @@ export interface State {
   nobodyListed: boolean;
   mail: MailOutcome;
   mailSettings?: MailSettings['settings'];
+  /** The install has no key to seal a mail password with. */
+  mailNeedsKey?: MailSettings['needsKey'];
   webKnown: boolean;
   /** As an install whose invites make each person's sign-in account. */
   makesAccounts: boolean;
@@ -286,6 +288,7 @@ function setAnswering(state: State, command: PeopleControl): boolean {
     state.failure = command.mode;
   } else if (command.op === 'mail') {
     state.mail = command.mode;
+    state.mailNeedsKey = command.needsKey;
   } else if (command.op === 'web') {
     state.webKnown = command.known;
   } else if (command.op === 'accounts') {
