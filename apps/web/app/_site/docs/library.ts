@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { siteBrand } from '../settings';
 import { slug } from './markdown';
-import { GUIDE_GROUPS, type Guide } from './menu';
+import { GUIDE_GROUPS, pathOf, type Guide } from './menu';
 
 /** A guide with its text, and where it stands in the menu. */
 export interface GuidePage extends Guide {
@@ -34,8 +34,7 @@ export const allGuides = (): Promise<GuidePage[]> =>
     GUIDE_GROUPS.flatMap(({ title, pages }) => pages.map((page) => readGuide(page, title))),
   ));
 
-export const pathOf = (file: string): string =>
-  file === GUIDE_GROUPS[0]?.pages[0]?.file ? '/docs' : `/docs/${file}`;
+export { pathOf };
 
 /** All guides as one text, for an assistant. */
 export const allMarkdown = async (): Promise<string> =>

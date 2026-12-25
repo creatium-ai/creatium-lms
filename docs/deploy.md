@@ -1154,6 +1154,10 @@ at each start from 80% on: `companies near the limit` or `company limit reached,
 be made`, with both numbers. If you lower the limit below the present number, existing companies stay
 and new ones are refused.
 
+### Count visits to the website
+
+Set `SITE_ANALYTICS_GOOGLE_ID` on the web app to your Google Analytics 4 ID, as in `G-XXXXXXX`, to count visits to the [front page](learner-themes.md#show-a-front-page), its docs and the root `/sign-up` page. Helm takes it as `learner.frontPage.googleAnalyticsId`. It is empty by default: then nothing is sent to Google. A value that is not such an ID is not used, and the web app logs that. The app supplies the measurement ID, the configured public origin and a known public path, a fixed title (Home, Documentation or Sign up), an empty referrer and a single `sign_up_started` event after the first successful code request. It omits query strings, fragments, browser page titles, referring sites and form values. A sandboxed frame loads the Google tag only for that public origin. The app denies consent for storage, personalization and advertising, and disables Google signals. Google receives the visitor's IP address and browser request headers and its tag may collect device and browser measurements. Company pages, sign-in, admin and learner pages are excluded.
+
 ### An LMS that moves to its own server
 
 This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing

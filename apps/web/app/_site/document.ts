@@ -1,6 +1,7 @@
 import 'server-only';
 import { COMPANY_SIGN_UP_PATH, SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { DEFAULT_ICON } from '../_brand/default-icon';
+import { googleAnalyticsId } from './analytics';
 import { siteBrand, siteOrigin, type SiteBrand } from './settings';
 
 export const FILES = '/assets/site/';
@@ -42,6 +43,10 @@ function addresses(path: string): string {
 <link rel="canonical" href="${origin}${path}">`;
 }
 
+/** Not for an address that has no page: whatever was typed there would be sent. */
+const countsVisit = (page: SitePage): boolean =>
+  page.status !== 404 && googleAnalyticsId() !== null;
+
 function head(page: SitePage, brand: SiteBrand): string {
   const title = escape(page.title);
   const description = escape(page.description);
@@ -62,7 +67,9 @@ ${page.status === 404 ? '' : addresses(page.path)}
 <link rel="stylesheet" href="${FILES}styles.css">
 ${markdown}
 <script src="${FILES}site.js" defer></script>
-<script src="${FILES}alive.js" type="module"></script>`;
+<script src="${FILES}alive.js" type="module"></script>${
+    countsVisit(page) ? `\n<script src="${FILES}visit.js" defer></script>` : ''
+  }`;
 }
 
 /** The logos may come from another site. Nothing else on the page may. */
