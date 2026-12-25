@@ -28,8 +28,8 @@ export interface ItemDialogProps {
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
   onInto: (moduleKey: string) => void;
-  /** A package was uploaded, and is stored as this item. */
-  onUploaded: (item: DraftItem, module: DraftModule) => void;
+  /** A package was uploaded, and is stored as this item, or as so many of which this is the first. */
+  onUploaded: (item: DraftItem, module: DraftModule, count: number) => void;
   /** A page is written on a screen of its own. Only for a new item. */
   onWrite?: () => void;
   onClose: () => void;
@@ -118,11 +118,11 @@ function useNewPackage(props: ItemDialogProps): PackageUpload {
     has: 'nothing',
     place: inModule(draft, module),
     onPlaced: onInto,
-    onAdded: (itemId, stored) => {
+    onAdded: ({ itemId, itemIds = [itemId], course: stored }) => {
       const home = draftOf(stored).find(({ items }) => items.some(({ id }) => id === itemId));
       const item = home?.items.find(({ id }) => id === itemId);
       if (item && home) {
-        onUploaded(item, home);
+        onUploaded(item, home, itemIds.length);
       }
     },
     onClose,
@@ -146,7 +146,7 @@ function Typed(props: BodyProps): JSX.Element {
       {isAsking ? <ItemFields form={form} item={item} /> : null}
       {isAsking && item === null ? <NewItem {...props} /> : null}
       {form.what === 'package' && hasRoom ? (
-        <PackagePart upload={upload} lead={P.itemAdd} note={packages.note} />
+        <PackagePart upload={upload} lead={P.itemAdd} note={packages.note} hint={P.moduleHint} />
       ) : null}
     </>
   );

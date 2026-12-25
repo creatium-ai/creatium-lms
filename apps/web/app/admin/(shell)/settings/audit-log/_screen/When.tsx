@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useIsClient } from './useIsClient';
+import { useIsClient } from '../../../../../_ui/useIsClient';
 
 const TIME = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
 const DAY = { ...TIME, day: 'numeric', month: 'short' } as const;

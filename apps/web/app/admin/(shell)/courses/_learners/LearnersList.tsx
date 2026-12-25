@@ -51,6 +51,7 @@ const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   </S.Name>
 );
 
+const hasDue = ({ due }: LearnerRow): boolean => due !== null;
 const hasScore = ({ scores }: LearnerRow): boolean => scores.length > 0;
 
 const progressOf = ({ progress, completedAt }: LearnerRow): ReactNode =>
@@ -71,13 +72,16 @@ const captionOf = (row: LearnerRow): JSX.Element => (
         • <Scores scores={row.scores} title={scoresOf(row.name)} inLine />
       </>
     ) : null}
-    {row.due === null ? null : ` • ${row.due}`} • Time spent: {row.watched} • Enrolled{' '}
+    {row.due === null ? null : ` • ${row.due}`}
+    {row.watched === null ? null : ` • Time spent: ${row.watched}`} • Enrolled{' '}
     <LocalDate iso={row.enrolledAt} />
   </>
 );
 
 /** For the menu; a row with a longer button makes the column wider. */
 const MENU_WIDTH = 76;
+
+const NOTHING_YET = 'None';
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
@@ -92,23 +96,24 @@ const COLUMNS: TableColumn<LearnerRow>[] = [
     cell: (row) => <Scores scores={row.scores} title={scoresOf(row.name)} />,
   },
   { key: 'due', header: 'Due date', cell: (row) => row.due },
-  { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
+  { key: 'watched', header: 'Time spent', cell: (row) => row.watched ?? NOTHING_YET },
   {
     key: 'active',
     header: 'Last active',
-    cell: (row) => (row.lastActiveAt === null ? 'None' : <LocalDate iso={row.lastActiveAt} />),
+    cell: (row) => (row.lastActiveAt === null ? NOTHING_YET : <LocalDate iso={row.lastActiveAt} />),
   },
   { key: 'enrolled', header: 'Enrolled', cell: (row) => <LocalDate iso={row.enrolledAt} /> },
 ];
 
 /** Not everyone has these: there is no column while nobody shown does. */
 const SOME_HAVE: Readonly<Record<string, (row: LearnerRow) => boolean>> = {
-  due: (row) => row.due !== null,
+  due: hasDue,
   score: hasScore,
+  watched: (row) => row.watched !== null,
 };
 
 const isCrowded = (rows: readonly LearnerRow[]): boolean =>
-  Object.values(SOME_HAVE).every((has) => rows.some(has));
+  rows.some(hasDue) && rows.some(hasScore);
 
 const factsFor = (rows: readonly LearnerRow[]): TableColumn<LearnerRow>[] =>
   COLUMNS.filter(({ key }) => {

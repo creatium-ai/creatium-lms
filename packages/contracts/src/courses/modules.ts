@@ -141,7 +141,14 @@ const uploadedTo = <Package extends z.ZodType>(uploaded: Package) =>
     course: CourseModules,
   });
 
-export const UploadedScormItem = uploadedTo(ScormPackage);
+/** A package with several lessons, sent to a module, becomes an item for each of them. */
+export const UploadedScormItem = uploadedTo(ScormPackage).extend({
+  /**
+   * Only for a package with several lessons: the items it became, in its order. `itemId` and
+   * `package` are those of the first. They can be in new modules after the one it was sent to.
+   */
+  itemIds: z.array(z.guid()).optional(),
+});
 export type UploadedScormItem = z.infer<typeof UploadedScormItem>;
 
 export const UploadedCmi5Item = uploadedTo(Cmi5Package);

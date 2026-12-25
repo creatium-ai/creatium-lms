@@ -242,3 +242,37 @@ export function putPackage(
   keep(token, course, { revision: revision + 1, modules });
   return { itemId, course: readModules(token, course, false) };
 }
+
+/** Lessons of one package. Without a title they go in the module it was sent to. */
+export interface PackedGroup {
+  title: string | null;
+  lessons: string[];
+}
+
+/** Puts every lesson of a package in: folders become modules after the one it was sent to. */
+export function putLessons(
+  token: string,
+  course: Course,
+  moduleId: string,
+  groups: readonly PackedGroup[],
+): { itemId: string; itemIds: string[]; course: CourseModules } {
+  const { revision, modules } = readModules(token, course, false);
+  const at = modules.findIndex(({ id }) => id === moduleId);
+  const packed = groups.map(({ title, lessons }) => ({
+    id: randomUUID(),
+    title,
+    items: lessons.map((name): CourseItem => ({
+      id: randomUUID(),
+      title: name,
+      description: null,
+      content: { kind: 'scorm' },
+      started: false,
+    })),
+  }));
+  const loose = packed.filter(({ title }) => title === null);
+  modules[at]?.items.push(...itemsOf(loose));
+  modules.splice(at + 1, 0, ...packed.filter(({ title }) => title !== null));
+  keep(token, course, { revision: revision + 1, modules });
+  const itemIds = itemsOf(packed).map(({ id }) => id);
+  return { itemId: itemIds[0] ?? '', itemIds, course: readModules(token, course, false) };
+}
