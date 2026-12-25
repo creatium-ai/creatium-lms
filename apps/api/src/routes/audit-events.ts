@@ -77,10 +77,12 @@ export function registerAuditEventRoutes(api: Api, db: () => Database): void {
     cacheControl: 'no-store',
     handler: async ({ principal, query, log }) => {
       const filter = { ...filterOf(query), ...pageOf(query) };
-      const [outcome, total] = await Promise.all([
-        listAuditEvents(db(), principal.organisationId, filter),
-        query.total ? countAuditEvents(db(), principal.organisationId, filter) : undefined,
-      ]);
+      const outcome = await listAuditEvents(db(), principal.organisationId, filter);
+      // After the list, not beside it: a page holds one connection of the pool, never two.
+      const isCounted = query.total && !('refused' in outcome);
+      const total = isCounted
+        ? await countAuditEvents(db(), principal.organisationId, filter)
+        : undefined;
       log({
         level: 'info',
         msg: 'audit log read',

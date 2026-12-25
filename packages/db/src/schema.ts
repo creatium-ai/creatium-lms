@@ -16,6 +16,7 @@ export * from './schema/roles.js';
 export * from './schema/group-role-mappings.js';
 export * from './schema/audit.js';
 export * from './schema/courses.js';
+export * from './schema/active-courses.js';
 export * from './schema/lesson-pages.js';
 export * from './schema/library-items.js';
 export * from './schema/course-modules.js';

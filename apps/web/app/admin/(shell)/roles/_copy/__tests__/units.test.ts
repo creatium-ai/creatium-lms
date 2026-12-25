@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UnitRoleResult } from '../../_actions/unit-role';
-import { unitResultCopy } from '../units';
+import { takeManager, unitResultCopy } from '../units';
 
 describe('what a change of a unit manager says', () => {
   it('names the person once it is done', () => {
@@ -30,5 +30,19 @@ describe('what a change of a unit manager says', () => {
     const text = unitResultCopy({ kind, still: [], requestId: null } as UnitRoleResult, 'Farid');
     expect(text.length).toBeGreaterThan(0);
     expect(text).not.toContain('\u2014');
+  });
+});
+
+describe('the question before a manager is taken off a unit', () => {
+  it('says what managing it gave them, and that it can be undone', () => {
+    const { title, message } = takeManager('Grace Mbeki', 'Sales', ['manual']);
+    expect(title).toBe('Remove Grace Mbeki as a manager of Sales?');
+    expect(message).toMatch(/lets them see its people.*you can make them a manager again\.$/);
+  });
+
+  it('says that a sync which also gives it keeps it', () => {
+    expect(takeManager('Grace Mbeki', 'Sales', ['manual', 'scim']).message).toBe(
+      'Also given by your directory sync. Removing it here will not take it away.',
+    );
   });
 });

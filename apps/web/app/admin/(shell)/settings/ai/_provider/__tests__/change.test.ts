@@ -1,4 +1,4 @@
-import type { AiCheckResult, AiProviderSettings } from '@open-lms/contracts';
+import type { AiCheckResult, AiProviderSettings, SavedAiKey } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as api from '../../../../../../_api/ai-provider';
 import { runAiProvider } from '../change';
@@ -119,6 +119,47 @@ describe('an action of the section', () => {
     vi.mocked(api.checkAiProvider).mockResolvedValue(lost);
     const answer = await runAiProvider({ do: 'check', provider: 'openai', body });
     expect(answer).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('removing a key that is gone already, as after an answer that was lost', () => {
+  const notFound = { ok: false, kind: 'not_found' } as const;
+  const remove = { do: 'remove', provider: 'openai' };
+  const stored = (key: SavedAiKey | null): AiProviderSettings => ({
+    ...settings,
+    providers: [{ provider: 'openai', model: 'm1', endpoint: null, key }],
+  });
+  const KEY: SavedAiKey = {
+    lastFour: '0001',
+    changedAt: '2026-12-19T20:00:00.000Z',
+    changedBy: null,
+    unreadable: false,
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.removeAiProvider).mockResolvedValue(notFound);
+  });
+
+  it('says that it is removed, with the settings as they are now', async () => {
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: stored(null) });
+    expect(await runAiProvider(remove)).toEqual({ kind: 'saved', settings: stored(null) });
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not say so when a key is there again, or when nobody can tell', async () => {
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: stored(KEY) });
+    expect(await runAiProvider(remove)).toEqual({ kind: 'stale' });
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: false, kind: 'forbidden' });
+    expect(await runAiProvider(remove)).toEqual({ kind: 'stale' });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('looks only for a key that was to be removed', async () => {
+    vi.mocked(api.chooseAiProvider).mockResolvedValue(notFound);
+    vi.mocked(api.fetchAiProviders).mockResolvedValue({ ok: true, data: stored(null) });
+    const use = { do: 'use', provider: 'openai' };
+    expect(await runAiProvider(use)).toEqual({ kind: 'stale' });
+    expect(api.fetchAiProviders).not.toHaveBeenCalled();
   });
 });
 
