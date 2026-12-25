@@ -40,15 +40,17 @@ function Header({ course, at }: HeaderProps): JSX.Element {
     { label: C.title },
   ];
   return (
-    <PageHeader
-      title={
-        <S.Title ref={at} tabIndex={-1}>
-          {C.title}
-        </S.Title>
-      }
-      description={C.lead}
-      breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
-    />
+    <S.Head>
+      <PageHeader
+        title={
+          <S.Title ref={at} tabIndex={-1}>
+            {C.title}
+          </S.Title>
+        }
+        description={C.lead}
+        breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
+      />
+    </S.Head>
   );
 }
 

@@ -6,7 +6,6 @@ import { fetchUnit } from '../../../../../_api/org-units';
 import { fetchUnitRoleHolders } from '../../../../../_api/unit-roles';
 import { fetchPeople } from '../../../../../_api/people';
 import type { RolesState } from '../address';
-import { countLearners } from '../learners';
 import { loadRoles } from '../load';
 
 vi.mock('../../../../../_api/people', () => ({ fetchPeople: vi.fn() }));
@@ -15,8 +14,6 @@ vi.mock('../../../../../_api/org-units', () => ({
   fetchUnits: vi.fn(async () => ({ ok: false, kind: 'not_found' })),
 }));
 vi.mock('../../../../../_api/unit-roles', () => ({ fetchUnitRoleHolders: vi.fn() }));
-
-vi.mock('../learners', () => ({ countLearners: vi.fn(async () => 1284) }));
 
 const people = vi.mocked(fetchPeople);
 const unit = vi.mocked(fetchUnit);
@@ -72,8 +69,12 @@ describe('loading the roles page', () => {
     ]);
     expect(view.holders).toMatchObject({ kind: 'people', next: 'next', recovered: false });
     expect(view.unit).toBeNull();
-    expect(countLearners).toHaveBeenCalledTimes(1);
-    expect(view.learners).toBe(1284);
+  });
+
+  it('counts as learners the people with no role, as the people list does', async () => {
+    people.mockImplementation(async (query) => page(query.includes('role=none') ? 3 : 1));
+    expect((await loadRoles(state())).learners).toMatchObject({ count: 3, more: false });
+    expect(people).toHaveBeenCalledWith('role=none&limit=100');
   });
 
   it('says a count is more than one page when the API has more', async () => {

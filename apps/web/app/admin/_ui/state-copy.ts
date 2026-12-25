@@ -33,6 +33,8 @@ export const COMPANY_STATES = {
 } as const;
 export const CLOSED_MESSAGE = `${COMPANY_STATES.company_closed.title} ${COMPANY_STATES.company_closed.body}`;
 export const CHANGED_MESSAGE = `${COMPANY_STATES.company_changed.title}. Reload this page. Nothing was changed.`;
+export const DEACTIVATED_MESSAGE =
+  'Your account is turned off. Ask an administrator to turn it back on.';
 
 export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   signed_out: {
@@ -44,7 +46,7 @@ export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   not_registered: {
     icon: 'person',
     title: 'You are not on the list yet',
-    body: 'You signed in, but nobody has added you to this organisation. Ask an administrator to add you, then sign in again.',
+    body: 'You signed in, but nobody has added you to this organization. Ask an administrator to add you, then sign in again.',
     actions: ['sign_out'],
   },
   email_not_verified: {

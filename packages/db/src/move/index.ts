@@ -25,6 +25,7 @@ export {
   type MovedFileName,
   type MovedFiles,
 } from './files.js';
+export { movedLayout } from './layout.js';
 export { NoSuchPlace, readMovedPage, type MovedPage, type MovedRow } from './read.js';
 export {
   sendMovedFile,

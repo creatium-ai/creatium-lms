@@ -1097,6 +1097,11 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
+at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
+be made`, with both numbers. If you lower the limit below the present number, existing companies stay
+and new ones are refused.
+
 ### An LMS that moves to its own server
 
 This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
@@ -1647,7 +1652,8 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away, and the password page has **Email me a code instead**. This is off by default.
+one click away: **Use your password** opens the password page and sends no code. That page has **Email me a
+code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1675,6 +1681,8 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **To change their password or authenticator** people sign in again first. That code goes only to the
   address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
+- **Use your password** stands on the LMS's own sign-in page for everyone, whether they have one or not. It needs
+  our Keycloak image from the same version or later. With an older one it stands only on Keycloak's page.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
@@ -1757,6 +1765,10 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 | Was invited and has no password yet                      | Refused. They use the link in their invite                  |
 
 If a one-time code was lost too, see [recover a lost authenticator](#recover-a-lost-authenticator).
+
+**Other devices are signed out** when the new password is saved, and a connected AI assistant has to
+be connected again. A person who unticks **Sign out on my other devices** keeps both. It is the same
+wherever Keycloak asks for a new password.
 
 **The new password** has at least 8 characters. Turning the reset on adds that rule only to a realm
 with no password policy, and a policy of your own stays as it is. The rule holds for every password

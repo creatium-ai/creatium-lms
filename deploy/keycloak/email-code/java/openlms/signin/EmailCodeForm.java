@@ -7,6 +7,7 @@ import org.jboss.logging.Logger;
 import org.keycloak.Config;
 import org.keycloak.authentication.AuthenticationFlowContext;
 import org.keycloak.authentication.AuthenticationFlowError;
+import org.keycloak.authentication.AuthenticatorUtil;
 import org.keycloak.authentication.authenticators.browser.UsernamePasswordForm;
 import org.keycloak.cookie.CookieProvider;
 import org.keycloak.events.Details;
@@ -18,6 +19,7 @@ import org.keycloak.models.SingleUseObjectProvider;
 import org.keycloak.models.UserModel;
 import org.keycloak.models.utils.FormMessage;
 import org.keycloak.protocol.oidc.OIDCLoginProtocol;
+import org.keycloak.services.messages.Messages;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
 /**
@@ -28,7 +30,7 @@ import org.keycloak.sessions.AuthenticationSessionModel;
  */
 final class EmailCodeForm extends UsernamePasswordForm {
   private static final Logger LOG = Logger.getLogger(EmailCodeForm.class);
-  private static final String BY_PASSWORD = "lms.email-code.by-password";
+  private static final String RESET_ADDRESS = "lms.email-code.reset-address";
   private static final int LONGEST_ADDRESS = 254;
   private final boolean byEmail;
 
@@ -48,7 +50,29 @@ final class EmailCodeForm extends UsernamePasswordForm {
       return;
     }
     CodeAccount.advertise(context);
+    ByPassword.advertise(context);
+    if (afterPasswordReset(context)) {
+      context.challenge(emailPage(context, null));
+      return;
+    }
     startWithCode(context);
+  }
+
+  /** The reset fork inherits the login hint. Show the address form until a code is asked for. */
+  private static boolean afterPasswordReset(AuthenticationFlowContext context) {
+    AuthenticationSessionModel attempt = context.getAuthenticationSession();
+    if (!AuthenticatorUtil.isForkedFlow(attempt)) {
+      return false;
+    }
+    // form() displays and consumes the forwarded message, so remember the page for reloads.
+    FormMessage success = context.getForwardedSuccessMessage();
+    if (success != null && Messages.EMAIL_SENT.equals(success.getMessage())) {
+      var request = context.getHttpRequest();
+      String typed = "POST".equals(request.getHttpMethod())
+          ? request.getDecodedFormParameters().getFirst("username") : null;
+      attempt.setAuthNote(RESET_ADDRESS, isAddress(typed) ? typed.trim() : "");
+    }
+    return attempt.getAuthNote(RESET_ADDRESS) != null;
   }
 
   /** The page to type a code in, or before it the one to type an address in. */
@@ -133,7 +157,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     MultivaluedMap<String, String> form = context.getHttpRequest().getDecodedFormParameters();
     AuthenticationSessionModel attempt = context.getAuthenticationSession();
     if (form.containsKey("useCode") && codeIsOffered(context)) {
-      attempt.removeAuthNote(BY_PASSWORD);
+      ByPassword.undo(attempt);
       startWithCode(context);
       return;
     }
@@ -144,7 +168,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
     }
     SentCode sent = SentCode.in(attempt);
     if (form.containsKey("usePassword")) {
-      attempt.setAuthNote(BY_PASSWORD, "true");
+      ByPassword.choose(attempt);
       passwordPage(context);
       super.authenticate(context);
     } else if (context.getUser() != null && (sent == null || form.containsKey("resend"))) {
@@ -182,8 +206,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
   }
 
   private boolean byCode(AuthenticationFlowContext context) {
-    return codeIsOffered(context)
-        && context.getAuthenticationSession().getAuthNote(BY_PASSWORD) == null;
+    return codeIsOffered(context) && !ByPassword.chosen(context.getAuthenticationSession());
   }
 
   /**
@@ -218,6 +241,7 @@ final class EmailCodeForm extends UsernamePasswordForm {
               : emailPage(context, "emailCodeTooMany"));
       return;
     }
+    context.getAuthenticationSession().removeAuthNote(RESET_ADDRESS);
     boolean again = SentCode.in(context.getAuthenticationSession()) != null;
     String code = SentCode.make(context.getAuthenticationSession(), address, person);
     if (CodeAccount.mayUseCode(context, person)) {
@@ -300,6 +324,8 @@ final class EmailCodeForm extends UsernamePasswordForm {
     LoginFormsProvider form = context.form();
     if (problem != null) {
       form.addError(new FormMessage("email", problem));
+    } else {
+      form.setAttribute("resetAddress", context.getAuthenticationSession().getAuthNote(RESET_ADDRESS));
     }
     return form.createForm("sign-in-email.ftl");
   }

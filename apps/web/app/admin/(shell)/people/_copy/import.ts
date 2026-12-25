@@ -77,7 +77,7 @@ export const notShown = (count: number): string => `${number(count)} more in the
 export const EMPTY_LINE = 'No email';
 
 export const REASONS: Readonly<Record<ImportReason, string>> = {
-  people_limit: 'This person would take the organisation over its people limit.',
+  people_limit: 'This person would take the organization over its people limit.',
   extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
   no_email: 'It has no email.',
   invalid_email: 'The email is not a valid address.',

@@ -92,6 +92,7 @@ it('tells a learner that a code is coming where Keycloak emails one', async () =
     kind: 'known',
     password: true,
     emailCode: true,
+    passwordFirst: true,
     providers: [],
   });
   const page = await LearnerLayout({ children: 'A course' });
@@ -100,4 +101,5 @@ it('tells a learner that a code is coming where Keycloak emails one', async () =
   });
   expect(screen.getByRole('button', { name: 'Send code' })).toBeTruthy();
   expect(screen.getByLabelText(/we’ll send a code/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Use your password' })).toBeTruthy();
 });

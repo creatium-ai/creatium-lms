@@ -12,6 +12,8 @@ cp -r "$here/resources" "$work/add-on"
 "${compile[@]}" -d "$work/add-on" -cp "$libs" "$here"/java/openlms/signin/*.java
 "${compile[@]}" -d "$work/tests" -cp "$work/add-on:$libs" "$here"/__tests__/*.java
 java -ea -cp "$work/tests:$work/add-on" openlms.signin.AccountRulesTest
+java -ea -cp "$work/tests:$work/add-on:$libs" openlms.signin.ByPasswordTest
+java -ea -cp "$work/tests:$work/add-on:$libs" openlms.signin.EmailCodeFormTest
 java -ea -cp "$work/tests:$work/add-on:$libs" openlms.signin.SignInPassTest "$here/sign-in-pass.properties"
 # The same files give the same jar, whenever and wherever it is built.
 jar --create --file "$output" --date=2026-01-01T00:00:00Z -C "$work/add-on" .

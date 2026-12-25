@@ -6,7 +6,7 @@
 <#if section = "header">
   ${msg("loginAccountTitle")}
 <#elseif section = "form">
-  <#assign box><@field.input name="email" label=msg("emailCodeAsk") autocomplete="email" autofocus=true /></#assign>
+  <#assign box><@field.input name="email" label=msg("emailCodeAsk") value=(resetAddress!"") autocomplete="email" autofocus=true /></#assign>
   <#-- Keycloak's field takes no placeholder of its own, so it is added to what the field drew. -->
   <#if box?is_markup_output>
     <#assign box = box?markup_string?replace("<input ", "<input placeholder='you@company.com' ", "f")?no_esc>
