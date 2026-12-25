@@ -1,8 +1,8 @@
 import 'server-only';
 import { FoundLessons, LessonSearchQuery } from '@open-lms/contracts';
-import { callApi, type ApiCallContext, type ApiResult } from './call';
+import { callApi, type ApiCallContext, type ApiFailure, type ApiResult } from './call';
 
-const NOT_VALID = { code: 'validation_failed', status: 400, requestId: null };
+const NOT_VALID: ApiFailure = { code: 'validation_failed', status: 400, requestId: null };
 
 /** Lessons of the signed-in person's courses with these words in them, best first. */
 export async function searchMyLessons(
