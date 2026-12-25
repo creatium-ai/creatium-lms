@@ -3,10 +3,21 @@ import { visibleModules } from '../_course/outline-model';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
+import { ownDue } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
 const FULL = 100;
+
+/** Only for what has a length. The share that is done counts the seconds that were seen. */
+function leftOf({ state, durationSeconds, attempt }: MyItem): string | undefined {
+  if (state === 'completed' || durationSeconds === null) {
+    return undefined;
+  }
+  const seen = attempt?.progress ?? 0;
+  const left = durationText(Math.ceil(durationSeconds * (1 - seen)));
+  return left !== null && seen > 0 ? `${left} left` : (left ?? undefined);
+}
 
 const toItem = (courseId: string, item: MyItem): CourseItem => ({
   id: item.id,
@@ -15,6 +26,7 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   done: item.state === 'completed',
   started: item.state === 'in_progress',
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
+  left: leftOf(item),
   href: itemPath(courseId, item.id),
 });
 
@@ -44,6 +56,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
     due: dueAt,
+    overdue: ownDue(dueAt, outline.state === 'completed')?.overdue,
     certificateAt: null,
     finishedOn: completedAt,
     percent: percentOf(outline),

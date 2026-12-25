@@ -1,0 +1,239 @@
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../test/render';
+import type { CourseCard, HomeCourse, LearnerHome } from '../../../_home/model';
+import { Home } from '../Home';
+import { SECTION_ICONS } from '../../_shared/section-icons';
+
+vi.mock(
+  'next/navigation',
+  async () => (await import('../../../../../test/next-navigation')).navigationMock,
+);
+
+const card = (id: string, title: string, over: Partial<CourseCard> = {}): CourseCard => ({
+  id,
+  title,
+  cover: `/${id}.webp`,
+  state: 'not_started',
+  percent: null,
+  href: `/learner?course=${id}`,
+  ...over,
+});
+const FIRE = card('a', 'Fire safety', { state: 'in_progress', percent: 40 });
+const AID = card('b', 'First aid', { due: { at: '2020-01-04T12:00:00.000Z', overdue: false } });
+const LADDERS = card('c', 'Ladders', { due: { at: '2020-01-02T12:00:00.000Z', overdue: true } });
+const PRIVACY = card('d', 'Data privacy', {
+  state: 'completed',
+  percent: 100,
+  completedAt: '2020-01-03T12:00:00.000Z',
+});
+const ACTIVE: HomeCourse = {
+  ...FIRE,
+  action: 'Continue',
+  href: '/courses/a/items/During',
+  upskillHref: '/upskill/a',
+  unit: 'Lessons',
+  modules: [],
+  about: '3 of 8 lessons',
+  next: {
+    title: 'During a fire',
+    kind: 'Video · 12 min',
+    left: '4 min left',
+    href: '/courses/a/items/During',
+  },
+};
+const TOTALS = { inProgress: 3, finished: 5, notStarted: 4, dueSoon: 2, timeSpentSeconds: 24_000 };
+const NOTHING: LearnerHome = {
+  coach: null,
+  skills: [],
+  totals: TOTALS,
+  courses: [],
+  hasMore: false,
+  hasFinishedAll: false,
+  active: null,
+};
+const homeOf = (over: Partial<LearnerHome> = {}): LearnerHome => ({
+  ...NOTHING,
+  courses: [FIRE, AID, LADDERS, PRIVACY],
+  active: ACTIVE,
+  ...over,
+});
+const show = (over?: Partial<LearnerHome>) => renderInTheme(<Home home={homeOf(over)} />);
+const course = () => within(screen.getByRole('region', { name: 'Active course' }));
+const hrefOf = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+const cards = () =>
+  within(screen.getByRole('list', { name: 'Your courses' }))
+    .getAllByRole('listitem')
+    .map(({ textContent }) => textContent);
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+
+afterEach(cleanup);
+
+describe('the active course', () => {
+  it('says how far it is, and goes on with the next lesson', () => {
+    show();
+    expect(course().getByRole('heading', { name: 'Fire safety' })).toBeTruthy();
+    expect(course().getByText('3 of 8 lessons')).toBeTruthy();
+    expect(course().getByText('40%').parentElement?.textContent).toBe('40% done');
+    expect(hrefOf('Continue Fire safety')).toBe('/courses/a/items/During');
+  });
+
+  it('names the lesson that comes next, with what is left of it, and opens it', () => {
+    show();
+    expect(hrefOf('Next: During a fire Video, 4 min left')).toBe('/courses/a/items/During');
+  });
+
+  it('says only what the next lesson is when it has no length', () => {
+    const next = { title: 'The plan', kind: 'Web page', href: '/courses/a/items/Plan' };
+    show({ active: { ...ACTIVE, next } });
+    expect(hrefOf('Next: The plan Web page')).toBe('/courses/a/items/Plan');
+    cleanup();
+    show({ active: { ...ACTIVE, next: undefined } });
+    expect(course().getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('says that lessons were added since they finished it', () => {
+    show({ active: { ...ACTIVE, percent: 66, added: 1 } });
+    expect(course().getByText('1 new lesson')).toBeTruthy();
+    expect(course().queryByText('3 of 8 lessons')).toBeNull();
+  });
+
+  it('is an empty circle before the start', () => {
+    const active = { ...ACTIVE, state: 'not_started' as const, percent: null, about: undefined };
+    const { container } = show({ active });
+    expect(course().getByText('0%')).toBeTruthy();
+    expect(container.querySelectorAll('circle')).toHaveLength(1);
+  });
+
+  it('says so when every course is finished, and still opens it', () => {
+    show({ hasFinishedAll: true, active: { ...ACTIVE, state: 'completed', action: 'Open' } });
+    expect(course().getByText('You have finished all your courses')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Fire safety' })).toBeTruthy();
+  });
+});
+
+describe('the numbers', () => {
+  const figures = () =>
+    screen.getAllByRole('definition').map(({ textContent, firstElementChild }) => {
+      return firstElementChild?.getAttribute('aria-label') ?? textContent;
+    });
+
+  it('are those of the server, for all their courses', () => {
+    show();
+    expect(screen.getAllByRole('term').map(({ textContent }) => textContent)).toEqual([
+      'In progress',
+      'Completed',
+      'Due soon',
+      'Time spent',
+    ]);
+    expect(figures()).toEqual(['3', '5', '2', '6h 40m']);
+  });
+
+  it('say what still waits when no time was recorded, and a zero only for a real zero', () => {
+    show({ totals: { ...TOTALS, dueSoon: 0, timeSpentSeconds: 0 } });
+    expect(screen.queryByText('Time spent')).toBeNull();
+    expect(screen.getByText('Not started', { selector: 'dt' })).toBeTruthy();
+    expect(figures()).toEqual(['3', '5', '0', '4']);
+  });
+
+  it('show a dash that says so when they could not load', () => {
+    show({ totals: null });
+    expect(figures()).toEqual(Array.from({ length: 4 }, () => 'Could not load'));
+  });
+});
+
+describe('the courses', () => {
+  it('each say their state with one fact, the late one first', () => {
+    show();
+    expect(cards()).toEqual([
+      'LaddersOverduedue Jan 2, 2020',
+      'Fire safetyIn progress40%',
+      'First aidNot starteddue Jan 4, 2020',
+      'Data privacyCompletedon Jan 3, 2020',
+    ]);
+    expect(hrefOf('Ladders')).toBe('/courses/c');
+  });
+
+  it('say what was added to a finished one, in place of how far it is', () => {
+    show({ courses: [{ ...FIRE, percent: 66, added: 2 }] });
+    expect(cards()).toEqual(['Fire safety2 new lessons']);
+  });
+
+  it('show the day to be on time for on every screen', () => {
+    const { container } = show();
+    const shown = [...container.querySelectorAll('[data-due]')].map((fact) => fact.textContent);
+    expect(shown).toEqual(['due Jan 2, 2020', 'due Jan 4, 2020']);
+  });
+
+  it('can be narrowed to those in progress or completed', () => {
+    show();
+    press('Completed');
+    expect(cards()).toEqual(['Data privacyCompletedon Jan 3, 2020']);
+    press('In progress');
+    expect(cards()).toEqual(['Fire safetyIn progress40%']);
+    expect(screen.getByRole('button', { name: 'In progress', pressed: true })).toBeTruthy();
+  });
+
+  it('say when a choice has none, and only as much as is known', () => {
+    show({ courses: [FIRE] });
+    press('Completed');
+    expect(screen.getByRole('status').textContent).toBe('Courses you finish show here.');
+    cleanup();
+    show({ courses: [FIRE], hasMore: true });
+    press('Completed');
+    expect(screen.getByRole('status').textContent).toBe('None among your latest courses.');
+    expect(hrefOf('See all 12')).toBe('/courses');
+  });
+
+  it('are four at most, with a way to the rest', () => {
+    const many = Array.from({ length: 5 }, (_, index) => card(`${index}`, `Course ${index}`));
+    show({ courses: many.slice(1) });
+    expect(cards()).toHaveLength(4);
+    expect(screen.queryByRole('link', { name: 'See all' })).toBeNull();
+    cleanup();
+    show({ courses: many });
+    expect(cards()).toHaveLength(4);
+    expect(hrefOf('See all 12')).toBe('/courses');
+    cleanup();
+    show({ courses: many, totals: null });
+    expect(hrefOf('See all')).toBe('/courses');
+  });
+
+  it('show the picture the admin area shows', () => {
+    const { container } = show({ courses: [FIRE] });
+    expect(container.querySelector('[data-cover]')?.getAttribute('src')).toBe('/a.webp');
+  });
+});
+
+describe('with no course to show', () => {
+  it('says when they could not load, on one small card', () => {
+    const { container } = show({ courses: null, active: null });
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe(
+      'Your courses could not load.',
+    );
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(container.querySelector('path')?.getAttribute('d')).toBe(SECTION_ICONS.courses);
+  });
+
+  it('says so when all are finished and none is left to open', () => {
+    show({ courses: [], active: null, hasFinishedAll: true });
+    expect(screen.getByText('You have finished all your courses.')).toBeTruthy();
+  });
+});
+
+describe('the skills', () => {
+  it('come after the course, each with its page and its figures', () => {
+    const skill = { id: 's1', title: 'Negotiation', score: 50, href: '/skills/s1' };
+    show({ skills: [skill] });
+    const list = within(screen.getByRole('list', { name: 'Your skills' }));
+    expect(list.getByRole('listitem').textContent).toBe('Negotiation50%On track');
+    expect(hrefOf('Negotiation')).toBe('/skills/s1');
+    expect(hrefOf('Analytics for Negotiation')).toBe('/analytics?skill=s1');
+  });
+
+  it('take no place for the people who have none', () => {
+    show();
+    expect(screen.queryByText('Your skills')).toBeNull();
+  });
+});

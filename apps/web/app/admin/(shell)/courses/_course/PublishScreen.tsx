@@ -99,7 +99,7 @@ export function PublishScreen({ course, content, failed }: PublishScreenProps): 
           <h1>{STEP_NAME.preview}</h1>
         </VisuallyHidden>
         {isStillFailed ? <Notice tone="warning">{MARK_COPY.kept}</Notice> : null}
-        <PublishMessage outcome={publishing.outcome} />
+        <PublishMessage outcome={publishing.outcome} state={state} />
         {isReady ? null : <Notice tone="info">{STATE_COPY[state].meaning}</Notice>}
         <SavedOutline course={course} content={content} />
       </F.Body>

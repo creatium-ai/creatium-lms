@@ -4,6 +4,7 @@ import { Button } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import plans from '../_cover/photos/two-people-plans.webp';
 import sunset from '../_cover/photos/desk-sunset.webp';
+import { framed } from '../_cover/picture';
 import type { LinkValues } from '../_form/link-shown';
 import * as S from './first-styles';
 import { FIRST_COPY as C } from './new-copy';
@@ -15,15 +16,13 @@ interface Choice {
   title: string;
   about: string;
   picture: string;
-  /** The part of the picture that stays in view when it is cut to fit; its middle when unset. */
-  look?: string;
 }
 
 const CHOICES: readonly Choice[] = [
   { kind: 'video', ...C.video, picture: '/assets/site/img/gaze.webp' },
   { kind: 'coach', ...C.coach, picture: '/assets/site/img/terrace.webp' },
   { kind: 'roleplay', ...C.roleplay, picture: plans.src },
-  { kind: 'page', ...C.page, picture: sunset.src, look: '85% 50%' },
+  { kind: 'page', ...C.page, picture: sunset.src },
 ];
 
 /** What is asked while nothing is in the course. */
@@ -43,10 +42,10 @@ export interface FirstLessonProps {
 }
 
 function ChoiceCard({ choice, busy, onAdd }: FirstLessonProps & { choice: Choice }): JSX.Element {
-  const { kind, title, about, picture, look } = choice;
+  const { kind, title, about, picture } = choice;
   return (
     <S.Choice type="button" disabled={busy} onClick={() => onAdd(kind)}>
-      <img src={picture} alt="" style={{ objectPosition: look }} />
+      <img {...framed(picture)} alt="" />
       <b>{title}</b> <span>{about}</span>
     </S.Choice>
   );

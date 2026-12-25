@@ -194,7 +194,7 @@ describe('who may call', () => {
     expect(get['x-permission']).toBe('people.read');
     expect(get['x-permission-over']).toBe('unit');
     expect(get.description).toBe(
-      'Needs sign-in and the `people.read` permission, held over the organisation or over one unit.',
+      'Needs sign-in and the `people.read` permission, held over the organization or over one unit.',
     );
     expect(get.responses['403']['x-error-codes']).toContain('forbidden');
     expect(problems).toEqual([]);
@@ -212,7 +212,7 @@ describe('who may call', () => {
     ]);
     expect(get).not.toHaveProperty('x-permission');
     expect(get.description).toBe(
-      'Needs sign-in and at least one of these permissions: `people.read`, held over the organisation or over one unit; `courses.manage`.',
+      'Needs sign-in and at least one of these permissions: `people.read`, held over the organization or over one unit; `courses.manage`.',
     );
     expect(get.responses['403']['x-error-codes']).toContain('forbidden');
     expect(problems).toEqual([]);

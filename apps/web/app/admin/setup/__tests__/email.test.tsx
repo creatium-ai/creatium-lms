@@ -113,7 +113,7 @@ it('stays here, with what was typed, when it cannot be saved', async () => {
   expect(mailAction).not.toHaveBeenCalled();
   fill();
   press('Continue');
-  expect(await screen.findByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+  expect(await screen.findByText(/whoever runs your server to finish setting it up/)).toBeTruthy();
   expect(heading().textContent).toBe(EMAIL);
   expect(screen.getByLabelText<HTMLInputElement>('App password').value).toBe('sixteen-letters');
   expect(button('Skip').disabled).toBe(false);

@@ -3,6 +3,7 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX } from 'react';
+import { BroughtIntoView } from '../../../../_ui/BroughtIntoView';
 import type { Refused } from '../_actions/outcome';
 import { reasonText } from '../_copy/groups';
 import type { GroupChanges, Message, Place } from './useGroupChanges';
@@ -31,19 +32,21 @@ export function ChangeMessage(props: { changes: GroupChanges; place: Place }): J
     router.refresh();
   };
   return (
-    <Notice
-      tone={message.tone === 'done' ? 'info' : 'warning'}
-      role={message.tone === 'done' ? 'status' : 'alert'}
-      action={
-        message.unsure ? (
-          <Button size="sm" variant="secondary" onClick={reload}>
-            Reload
-          </Button>
-        ) : undefined
-      }
-    >
-      {message.text}
-    </Notice>
+    <BroughtIntoView message={message}>
+      <Notice
+        tone={message.tone === 'done' ? 'info' : 'warning'}
+        role={message.tone === 'done' ? 'status' : 'alert'}
+        action={
+          message.unsure ? (
+            <Button size="sm" variant="secondary" onClick={reload}>
+              Reload
+            </Button>
+          ) : undefined
+        }
+      >
+        {message.text}
+      </Notice>
+    </BroughtIntoView>
   );
 }
 

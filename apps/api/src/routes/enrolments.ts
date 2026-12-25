@@ -23,7 +23,7 @@ const PATH = '/courses/:courseId/enrolments/:userId';
 
 const HELD_BY = {
   held_by_rule:
-    'An enrolment rule keeps this person enrolled. Change the rule, or the group or unit they are in.',
+    'An enrollment rule keeps this person enrolled. Change the rule, or the group or unit they are in.',
   held_by_path:
     'A learning path keeps this person enrolled. Change the path, or who it is given to.',
 };
@@ -57,7 +57,7 @@ function dueNotChanged(status: Exclude<OwnDueResult['status'], 'changed'>): ApiE
   return status === 'only_by_rule'
     ? new ApiError(
         'conflict',
-        'An enrolment rule or a learning path gives this person the course. Change its due date.',
+        'An enrollment rule or a learning path gives this person the course. Change its due date.',
       )
     : notRemoved(status);
 }

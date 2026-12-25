@@ -2,11 +2,15 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { AiCoachView } from '../../../../../../_api/ai-coach';
+import { shrink } from '../../../../brand/_screen/shrink';
+import { whyNot } from '../../../../brand/_screen/why-not';
 import { changeCoachAction, changeCoachPictureAction } from '../actions';
 import { AiCoachScreen } from '../AiCoachScreen';
 import type { InstallCoach } from '../AiCoachFields';
 import { COPY } from '../copy';
 
+vi.mock('../../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
+vi.mock('../../../../brand/_screen/why-not', () => ({ whyNot: vi.fn() }));
 vi.mock('../actions', () => ({ changeCoachAction: vi.fn(), changeCoachPictureAction: vi.fn() }));
 vi.mock(
   'next/navigation',
@@ -93,6 +97,19 @@ describe('the AI coach page', () => {
     fireEvent.click(button(COPY.tryIt));
     expect(window.open).toHaveBeenLastCalledWith(LINK, '_blank', 'noopener,noreferrer');
   });
+
+  it.each(['unreadable', 'tooLarge'] as const)(
+    'says why a file could not be used: %s',
+    async (why) => {
+      vi.mocked(shrink).mockResolvedValue(null);
+      vi.mocked(whyNot).mockResolvedValue(why);
+      show();
+      const file = new File(['x'], 'ada.png', { type: 'image/png' });
+      fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file] } });
+      expect(await screen.findByText(COPY[why])).toBeTruthy();
+      expect(button(COPY.save).disabled).toBe(true);
+    },
+  );
 
   it('takes the picture away', async () => {
     show({ picture: '/learner-api/me/coach-picture?v=1' });

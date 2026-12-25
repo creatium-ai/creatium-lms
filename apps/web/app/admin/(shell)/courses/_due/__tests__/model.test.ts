@@ -1,10 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { dueText } from '../due-copy';
 import { dueAtOf, dueOf, draftOf, NO_DUE } from '../model';
 
 const NOON = new Date('2027-01-12T12:00:00.000Z');
 const AT = '2027-01-12T23:59:59.000Z';
 const on = { ...NO_DUE, on: true };
+
+describe('the day something is due', () => {
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('is the one it was given in %s', (zone) => {
+    vi.stubEnv('TZ', zone);
+    expect(dueText(dueAtOf(AT))).toBe('Due 12 Jan 2027');
+    vi.unstubAllEnvs();
+  });
+});
 
 describe('a due date someone fills in', () => {
   it('is none until the box is ticked', () => {

@@ -89,7 +89,7 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
   return (
     <S.Editor aria-label={C.editor}>
       {first ? (
-        first((as) => editor.ask({ kind: 'add', moduleKey, as }))
+        <div data-menu={moduleKey}>{first((as) => editor.ask({ kind: 'add', moduleKey, as }))}</div>
       ) : (
         <List {...{ draft, editor, busy }} />
       )}

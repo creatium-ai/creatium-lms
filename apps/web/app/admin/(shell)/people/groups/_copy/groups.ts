@@ -70,7 +70,7 @@ export const FIND_COPY: Readonly<Record<FindProblem, string>> = {
 };
 
 // The API does not say which courses enrol through a group, so these hold for any group.
-export const ADD_HINT = 'They also get any courses that enrol this group.';
+export const ADD_HINT = 'They also get any courses that enroll this group.';
 const COURSES_LEFT =
   'If they leave the group, courses they have only through it are taken away. Their progress is kept.';
 

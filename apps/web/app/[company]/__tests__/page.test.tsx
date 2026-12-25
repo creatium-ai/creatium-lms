@@ -149,12 +149,14 @@ describe('a company sign-in address', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('shows the existing missing-page message for an unknown company', async () => {
+  it('says to check the address of an unknown company, and not to look in My courses', async () => {
     send.mockResolvedValue(Response.json({ error: { code: 'not_found' } }, { status: 404 }));
     await expect(page()).rejects.toThrow('NEXT_NOT_FOUND');
     renderInTheme(<Missing />);
-    expect(screen.getByRole('main')).toBeTruthy();
+    expect(screen.getByRole('main').textContent).toContain('Check the spelling');
     expect(screen.getByRole('heading').textContent).toBe('This page does not exist');
+    const links = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(links).toEqual(['/learner']);
   });
 
   it('keeps the learner frame for a signed-in visitor at an unknown address', async () => {

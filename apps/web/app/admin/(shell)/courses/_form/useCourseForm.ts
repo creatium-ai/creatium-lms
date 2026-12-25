@@ -13,6 +13,7 @@ import {
   type FormValues,
 } from './course-form';
 import { FIELDS, type Field } from './form-copy';
+import { pageError } from './video-page';
 
 export const fieldId = (field: Field): string => `course-${field}`;
 
@@ -70,9 +71,14 @@ function useLeaving(isChanged: boolean, { mark = 'changed', next }: CourseFormOp
   return { isUnsaved: isChanged && !isSaved, leave, goToCourse };
 }
 
-function useTyped(initial: FormValues, hasMore = false) {
+function useTyped({ initial, hasMore = false }: CourseFormOptions, onKind: () => void) {
   const [values, setValues] = useState(initial);
-  const set = (change: Partial<FormValues>) => setValues((now) => ({ ...now, ...change }));
+  const set = (change: Partial<FormValues>) => {
+    setValues((now) => ({ ...now, ...change }));
+    if (change.kind !== undefined) {
+      onKind();
+    }
+  };
   return { values, set, isChanged: hasMore || hasChanges(initial, values) };
 }
 
@@ -80,7 +86,9 @@ function useTyped(initial: FormValues, hasMore = false) {
 function useWrong() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<Problem | null>(null);
-  return { errors, setErrors, problem, setProblem };
+  // An address that is wrong for one type may be right for the other.
+  const clearAddress = () => setErrors(({ url: _url, ...others }) => others);
+  return { errors, setErrors, clearAddress, problem, setProblem };
 }
 
 const UNANSWERED: SaveResult = { kind: 'unreachable' };
@@ -88,9 +96,9 @@ const UNANSWERED: SaveResult = { kind: 'unreachable' };
 /** The state of the course form: what is typed, what is wrong, and sending it once. */
 export function useCourseForm(options: CourseFormOptions) {
   const { initial, rules, isIncomplete, save } = options;
-  const { values, set, isChanged } = useTyped(initial, options.hasMore);
+  const { errors, setErrors, clearAddress, problem, setProblem } = useWrong();
+  const { values, set, isChanged } = useTyped(options, clearAddress);
   const { goToCourse, ...leaving } = useLeaving(isChanged, options);
-  const { errors, setErrors, problem, setProblem } = useWrong();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
 
@@ -116,10 +124,10 @@ export function useCourseForm(options: CourseFormOptions) {
     }
     const checked = checkForm(values, rules);
     setProblem(null);
-    const wrong = checked.ok ? {} : checked.errors;
+    const wrong = { ...(checked.ok ? {} : checked.errors), ...pageError(values, initial) };
     setErrors(wrong);
     focusFirst(wrong);
-    if (!checked.ok || isIncomplete) {
+    if (Object.keys(wrong).length > 0 || isIncomplete) {
       return;
     }
     sending.current = true;

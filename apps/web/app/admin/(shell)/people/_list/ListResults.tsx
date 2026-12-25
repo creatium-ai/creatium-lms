@@ -7,7 +7,7 @@ import { InviteMenu } from '../_invite/InviteMenu';
 import type { InviteActions } from '../_invite/useInviteActions';
 import { PEOPLE_PATH } from './list-state';
 import type { PersonRow } from './load';
-import { RolePills, RowFacts, type PersonProps } from './PersonFacts';
+import { RolePills, RoleTeams, RowFacts, type PersonProps } from './PersonFacts';
 import * as S from './styles';
 
 const CAPTION = 'People';
@@ -56,11 +56,12 @@ export function ListResults({ people, busy, invites }: ListResultsProps): JSX.El
     <S.ListCard aria-busy={busy || undefined}>
       <S.Rows aria-label={CAPTION}>
         {people.map((person) => (
-          <S.PersonLine key={person.id}>
+          <S.PersonLine key={person.id} data-over={person.over.length > 0 || undefined}>
             <Avatar name={nameOf(person)} />
             <Who person={person} />
             <RowFacts person={person} />
             <RolePills person={person} />
+            <RoleTeams person={person} />
             {invites ? <InviteActionsOf person={person} invites={invites} /> : null}
           </S.PersonLine>
         ))}

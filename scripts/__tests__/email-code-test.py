@@ -221,6 +221,8 @@ def a_new_code_ends_the_old_one():
     browser, attempt = ask(email)
     old = code_for(email)
     browser.submit(resend="1")
+    assert 'id="lms-code-again"' in browser.page.text, "the new code is not told in the toast"
+    assert "aria-describedby='lms-code-again'" in browser.page.text, "the toast is not read out"
     new = code_for(email, 2)
     if new != old:
         browser.submit(code=old)
@@ -410,14 +412,19 @@ def a_pass_needs_a_local_account():
     require_fallback(email, sign_in_pass(user))
 
 
-def mark(user):
-    admin(f"/lms/users/{user}/role-mappings/realm", [admin("/lms/roles/lms-signs-in-by-code")])
+def mark(user, role="lms-signs-in-by-code"):
+    admin(f"/lms/users/{user}/role-mappings/realm", [admin(f"/lms/roles/{role}")])
 
 
-def without_password(name):
+def marks_of(user):
+    held = admin(f"/lms/users/{user}/role-mappings/realm")
+    return {role["name"] for role in held} & {"lms-signs-in-by-code", "lms-invited"}
+
+
+def without_password(name, role="lms-signs-in-by-code"):
     email, _, user = person(name)
     remove_password(user)
-    mark(user)
+    mark(user, role)
     return email, user
 
 
@@ -434,6 +441,26 @@ def a_marked_account_needs_no_password():
     # A new browser with nothing kept, as after a closed tab.
     browser, attempt = ask(email)
     require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
+def an_invited_person_gets_in_with_a_code():
+    """an invited person signs in with a code first, and the account is theirs from then on"""
+    email, user = without_password("invited", "lms-invited")
+    browser, attempt = ask(email)
+    code = code_for(email)
+    browser.submit(code=wrong(code))
+    assert marks_of(user) == {"lms-invited"}, "a wrong code took the account"
+    require_signed_in(attempt, browser.submit(code=code))
+    assert marks_of(user) == {"lms-signs-in-by-code"}, "an invite link could still open the account"
+    linked, user = without_password("invited-linked", "lms-invited")
+    link_google(linked, user)
+    ask(linked)
+    require_no_mail(linked)
+    admin_email, user = without_password("invited-admin", "lms-invited")
+    make_admin(user)
+    browser, _ = ask(admin_email)
+    page = browser.submit(code=code_for(admin_email))
+    assert "totp" in page.inputs, "an invited admin came in without a second step"
 
 
 def the_password_page_leads_back_to_a_code():
@@ -702,6 +729,7 @@ run(
         an_unproven_admin_gets_no_code,
         only_an_administrator_changes_an_email,
         a_marked_account_needs_no_password,
+        an_invited_person_gets_in_with_a_code,
         the_password_page_leads_back_to_a_code,
         the_mark_is_not_enough_on_its_own,
         someone_known_proves_it_again,

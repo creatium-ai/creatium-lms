@@ -45,6 +45,10 @@ function Held({ start, ...props }: { start: Draft } & Partial<ModulesEditorProps
 
 const show = (start = draftOf(theModules()), props: Partial<ModulesEditorProps> = {}) =>
   renderInTheme(<Held start={start} {...props} />);
+type SavedItem = ReturnType<typeof anItem>;
+/** One module with these lessons. */
+const opened = (...items: SavedItem[]) =>
+  draftOf({ modules: [{ id: moduleId(1), title: 'One', items }] });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const type = (name: RegExp, value: string) =>
@@ -78,6 +82,20 @@ describe('the modules', () => {
     await waitFor(() => expect(document.activeElement).toBe(name(3)));
     await userEvent.keyboard('Next steps');
     expect(outline().at(-1)).toBe('Next steps: ');
+  });
+
+  it('let the first name typed take the place of Untitled', async () => {
+    show(FIRST_DRAFT);
+    await userEvent.click(name(1));
+    await userEvent.keyboard('Next steps');
+    expect(outline()).toEqual(['Next steps: ']);
+  });
+
+  it('keep a name someone gave when its field is pressed', async () => {
+    show();
+    await userEvent.click(name(1));
+    await userEvent.keyboard(' again');
+    expect(outline().at(0)).toMatch(/^The basics again: /);
   });
 
   it('go back to Untitled when a name is left empty', () => {
@@ -263,6 +281,41 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Data safety'), C.remove);
     expect(screen.getByText(C.removePackage(true))).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
+  });
+
+  it('say first that progress can go down, once people have opened them', async () => {
+    show(opened(anItem(1, 'Opened', { started: true }), anItem(2, 'New')));
+    await fromMenu(C.itemActions('Opened'), C.remove);
+    expect(screen.getByRole('alertdialog').textContent).toContain(C.openedItem);
+    expect(outline()).toEqual(['One: Opened, New']);
+    await press(C.remove);
+    expect(outline()).toEqual(['One: New']);
+  });
+
+  it('say both of a package that people have opened', async () => {
+    show(opened(anItem(1, 'Game', { started: true, content: { kind: 'scorm' } })));
+    await fromMenu(C.itemActions('Game'), C.remove);
+    const question = screen.getByRole('alertdialog').textContent;
+    expect(question).toContain(`${C.openedItem} ${C.removePackage(true)}`);
+  });
+});
+
+describe('a module that is taken out', () => {
+  const askFor = async (...items: SavedItem[]) => {
+    show(opened(...items));
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    return screen.getByRole('alertdialog').textContent;
+  };
+
+  it('says that progress can go down when people have opened a lesson in it', async () => {
+    const question = await askFor(anItem(1, 'New'), anItem(2, 'Opened', { started: true }));
+    expect(question).toContain(`${C.removeModule(2)} ${C.openedModule}`);
+  });
+
+  it('says nothing of progress while nobody has', async () => {
+    const question = await askFor(anItem(1, 'New'));
+    expect(question).toContain(C.removeModule(1));
+    expect(question).not.toContain('progress');
   });
 });
 

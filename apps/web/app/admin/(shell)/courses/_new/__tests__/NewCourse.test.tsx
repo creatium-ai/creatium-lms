@@ -24,6 +24,7 @@ import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
+import { WRITE_COPY } from '../../_write/write-copy';
 import { FIRST_COPY, NEW_COPY, STEP_NAME } from '../new-copy';
 import { NewCourse } from '../NewCourse';
 
@@ -103,6 +104,10 @@ function tellThePage(): void {
 beforeEach(() => {
   vi.resetAllMocks();
   window.sessionStorage.clear();
+  // The editor asks where its words are on the screen, and this page has no layout.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  document.elementFromPoint = () => null;
   wait.ms = 0;
   tellThePage();
   go.replace.call(window.history, null, '', '/admin/courses/new');
@@ -282,6 +287,17 @@ describe('a new course with nothing in it', () => {
     expect(title()).toBe(FIRST_COPY.title);
     expect(document.activeElement).toBe(button(FIRST_COPY.library));
   });
+
+  it('has focus on its first card after a page that was left without a word', async () => {
+    await toContent();
+    await press(/^Web page/);
+    await press(WRITE_COPY.write);
+    await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
+    await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(document.activeElement).toBe(button(/^Video/));
+  }, 60_000);
 
   it('shows its modules once a lesson is in, with the dialog open for the next', async () => {
     await toContent();
@@ -550,6 +566,18 @@ describe('a new course that was left unfinished', () => {
     leaveAndReturn();
     expect(title()).toBe(FIRST_COPY.title);
     expect(notice()).not.toBeNull();
+  });
+
+  it('never opens a later step while the name is not filled in', async () => {
+    await toContent();
+    await press(NEW_COPY.back);
+    fill('Course name', '');
+    fill('Description', 'How to talk about price.');
+    cleanup();
+    go.replace.call(window.history, null, '', '/admin/courses/new?step=preview');
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(title()).toBe(NEW_COPY.detailsTitle);
+    expect(window.location.search).toBe('');
   });
 
   it('starts again from an empty form, with focus on the heading', async () => {

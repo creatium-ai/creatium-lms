@@ -14,6 +14,8 @@ export interface Photo {
   src: string;
   /** What is in it, for someone who cannot see it. */
   shows: string;
+  /** What stays in view where the frame is not as wide as the photo, when that is not its middle. */
+  at?: string;
 }
 
 const FILES: Readonly<Record<CoverPhoto, readonly [{ src: string }, shows: string]>> = {
@@ -27,8 +29,15 @@ const FILES: Readonly<Record<CoverPhoto, readonly [{ src: string }, shows: strin
   'laptop-window': [laptopWindow, 'A man at a laptop at sunset'],
 };
 
+/** The people in these are to one side: the middle of the photo would cut a face in half. */
+const AT: Readonly<Partial<Record<CoverPhoto, string>>> = {
+  'desk-sunset': '100% 40%',
+  'notebook-window': '80% 40%',
+  'laptop-window': '30% 40%',
+};
+
 /** What a course can be given, and what one without a picture of its own shows one of. */
 export const DEFAULT_PICTURES: readonly Photo[] = COVER_PHOTOS.map((name) => {
   const [{ src }, shows] = FILES[name];
-  return { name, src, shows };
+  return { name, src, shows, at: AT[name] };
 });

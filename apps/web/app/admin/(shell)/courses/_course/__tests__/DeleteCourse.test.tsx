@@ -7,6 +7,8 @@ import type { DeleteResult } from '../../_actions/delete';
 import { abilitiesOf } from '../abilities';
 import { CourseScreen, type CourseScreenProps } from '../CourseScreen';
 
+const ALERT = '[role="alert"]';
+const reveal = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
 vi.mock('../../_actions/actions', () => ({
@@ -36,6 +38,7 @@ beforeEach(() => {
   vi.mocked(deleteCourseAction).mockReset().mockResolvedValue({ kind: 'deleted' });
   vi.mocked(publishCourseAction).mockReset();
   router.push.mockReset();
+  Element.prototype.scrollIntoView = reveal.mockReset();
 });
 afterEach(cleanup);
 
@@ -98,6 +101,22 @@ describe('a course that cannot be deleted', () => {
     expect(refused()).toContain('enrolled');
     await closed();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('brings the reason into view each time', async () => {
+    show();
+    for (const times of [1, 2]) {
+      press('Delete course');
+      agree('Delete course');
+      await waitFor(() => expect(reveal).toHaveBeenCalledTimes(times));
+      expect(reveal.mock.contexts.at(-1)).toBe(
+        details()
+          .getByText(/cannot be/)
+          .closest(ALERT),
+      );
+      expect(reveal).toHaveBeenLastCalledWith({ block: 'nearest' });
+      await closed();
+    }
   });
 
   it('does not tell the person to unpublish what is not published', async () => {
