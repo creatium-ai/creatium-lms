@@ -21,6 +21,7 @@ export * from './courses/index.js';
 export * from './db-fault.js';
 export * from './enrolment-rules/index.js';
 export * from './learning-paths/index.js';
+export * from './lesson-search/index.js';
 export * from './videos/index.js';
 export * from './first-admin.js';
 export { nextCompanySlug } from './company-slug.js';

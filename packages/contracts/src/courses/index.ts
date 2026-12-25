@@ -5,6 +5,7 @@ export * from './course.js';
 export * from './cover.js';
 export * from './embed.js';
 export * from './enrolment.js';
+export * from './lesson-search.js';
 export * from './modules.js';
 export * from './my-outline.js';
 export * from './my-summary.js';

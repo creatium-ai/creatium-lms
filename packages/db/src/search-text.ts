@@ -9,7 +9,7 @@ const every = new RegExp(ACCENTS, 'gu');
 const whole = new RegExp(`[${WHOLE}]`, 'gu');
 
 /** `text` without its accents, as `withoutAccents` has the database write a column. */
-const plainText = (text: string): string =>
+export const plainText = (text: string): string =>
   text
     .normalize('NFD')
     .replace(every, '')
