@@ -6,7 +6,9 @@ import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
 import { SHOW_EVERYONE } from '../_copy/people';
 import { ChoiceBar, ChoiceEnd } from '../_choose/ChoiceBar';
+import * as Choosing from '../_choose/styles';
 import { useChoiceOn, type Choice, type May } from '../_choose/useChoice';
+import { useHeight } from '../_choose/useHeight';
 import { nobodyWords } from './filter-words';
 import { ListPager } from './ListPager';
 import { ProblemCard } from './ListProblem';
@@ -129,12 +131,15 @@ export function PeopleList(props: PeopleListProps): JSX.Element {
   const { results, paging, page, change } = usePaging(view, go, pending);
   const people = view.kind === 'people' ? view : null;
   const chosen = useChoiceOn(view, may);
+  const bar = useHeight();
   useCleanAddress(namesOther(view, refusedSearch), listHref(state));
   return (
     <S.ListStack>
-      {searchable(view) ? <ListToolbar state={state} go={change} /> : null}
+      <Choosing.Head>
+        {searchable(view) ? <ListToolbar state={state} go={change} /> : null}
+        <ChoiceBar {...chosen} onLeft={() => results.current?.focus()} height={bar.ref} />
+      </Choosing.Head>
       {people ? <AddressNotice view={people} refusedSearch={refusedSearch} /> : null}
-      <ChoiceBar {...chosen} />
       <S.Results ref={results} tabIndex={-1} role="region" aria-label="People list">
         <Shown view={view} busy={pending} choice={chosen.choice} />
       </S.Results>
@@ -148,7 +153,7 @@ export function PeopleList(props: PeopleListProps): JSX.Element {
           onPage={page}
         />
       ) : null}
-      <ChoiceEnd {...chosen} />
+      <ChoiceEnd {...chosen} room={bar.height} />
       <VisuallyHidden role="status">
         {pending ? 'Loading people.' : people && summaryOf(people)}
       </VisuallyHidden>

@@ -113,12 +113,47 @@ describe('choosing several people', () => {
     renderInTheme(listOf([MAYA, ARI]));
     await enrolThe(['Maya Ruiz', 'Ari Chen']);
     const dialog = within(await screen.findByRole('dialog'));
-    await dialog.findByText('1 enrolled, 1 could not be enrolled.');
+    await dialog.findByText('1 enrolled in Fire safety, 1 could not be enrolled.');
     expect(dialog.getByRole('list').textContent).toContain('Ari Chen');
     actions.enrol.mockResolvedValue([{ userId: 'ari', outcome: 'enrolled' }]);
     await userEvent.click(dialog.getByRole('button', { name: 'Try again' }));
-    await dialog.findByText('2 enrolled.');
+    await dialog.findByText('2 enrolled in Fire safety.');
     expect(actions.enrol.mock.calls[1]?.[1]).toEqual(['ari']);
+  });
+
+  const peopleList = () => screen.getByRole('region', { name: 'People list' });
+
+  it('puts the focus on the list after Clear, as the bar is gone', async () => {
+    renderInTheme(listOf([MAYA]));
+    await userEvent.click(tick('Maya Ruiz'));
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Clear' }));
+    expect(document.activeElement).toBe(peopleList());
+  });
+
+  it.each(['Done', 'Close', 'Escape'])(
+    'drops the choice on %s when nobody was left out, and focuses the list',
+    async (way) => {
+      renderInTheme(listOf([MAYA]));
+      await enrolThe(['Maya Ruiz']);
+      const dialog = within(await screen.findByRole('dialog'));
+      await dialog.findByText('1 enrolled in Fire safety.');
+      if (way === 'Escape') {
+        await userEvent.keyboard('{Escape}');
+      } else {
+        await userEvent.click(dialog.getByRole('button', { name: way }));
+      }
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(screen.queryByRole('region', { name: 'Chosen people' })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(peopleList()));
+    },
+  );
+
+  it('keeps the choice when somebody was left out, or nothing was sent', async () => {
+    renderInTheme(listOf([MAYA, ARI]));
+    await enrolThe(['Maya Ruiz', 'Ari Chen']);
+    await within(await screen.findByRole('dialog')).findByRole('list');
+    await userEvent.keyboard('{Escape}');
+    expect(bar().textContent).toContain('2 chosen');
   });
 
   it('sends once however often it is pressed', async () => {
@@ -138,6 +173,6 @@ describe('choosing several people', () => {
     await userEvent.dblClick(send);
     expect(actions.add).toHaveBeenCalledTimes(1);
     answer({ kind: 'added', outcome: { added: [], alreadyMembers: ['maya'], notAdded: [] } });
-    await waitFor(() => expect(screen.getByText('1 was already in.')).toBeDefined());
+    await waitFor(() => expect(screen.getByText('1 was already in Sales.')).toBeDefined());
   });
 });

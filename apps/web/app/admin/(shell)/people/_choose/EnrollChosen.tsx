@@ -40,6 +40,7 @@ export function EnrollChosen({ chosen, onClose }: ChosenDialogProps): JSX.Elemen
       chosen={chosen}
       sending={sending}
       words={due.draft.on ? ENROLLED_WITH_DUE : ENROLLED}
+      place={course?.title ?? ''}
       send={C.enrolSend}
       running="Enrolling"
       ready={course !== null}

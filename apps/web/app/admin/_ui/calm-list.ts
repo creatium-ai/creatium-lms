@@ -23,6 +23,10 @@ export const CalmTable = styled(Table)(({ theme }) => ({
   '& tbody tr:hover > td': {
     background: `color-mix(in srgb, ${theme.maker.scale.teal['700']} 3%, transparent)`,
   },
+  // One warm tint for a ticked row, under the pointer too.
+  '& tbody tr[data-selected="true"] > td, & tbody tr[data-selected="true"]:hover > td': {
+    background: theme.maker.surface.inset,
+  },
 })) as typeof Table;
 
 /** The name in a row. It is the row's one control, as large as the row. */

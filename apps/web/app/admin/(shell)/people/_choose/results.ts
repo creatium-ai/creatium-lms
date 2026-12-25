@@ -10,37 +10,52 @@ export interface Answer {
   again?: boolean;
 }
 
+/** The words for each count. `place` is the course or group, and is named once in a line. */
 export interface Words {
-  done: string;
-  already: (count: number) => string;
-  failed: string;
+  done: (place: string) => string;
+  already: (count: number, place: string) => string;
+  failed: (place: string) => string;
 }
 
-const alreadyIn = (count: number): string => (count === 1 ? 'was already in' : 'were already in');
+const after = (word: string, place: string): string => (place ? ` ${word} ${place}` : '');
+const alreadyIn = (count: number, place: string): string => {
+  const were = count === 1 ? 'was' : 'were';
+  return `${were} already in${place ? ` ${place}` : ''}`;
+};
+const notEnrolled = (place: string): string => `could not be enrolled${after('in', place)}`;
 
 export const ENROLLED: Words = {
-  done: 'enrolled',
+  done: (place) => `enrolled${after('in', place)}`,
   already: alreadyIn,
-  failed: 'could not be enrolled',
+  failed: notEnrolled,
 };
 /** With a due date, those who were in already get it too unless they had it. */
 export const ENROLLED_WITH_DUE: Words = {
-  done: 'enrolled or given this date',
-  already: () => 'already had it',
-  failed: 'could not be enrolled',
+  done: (place) => `enrolled or given this date${after('in', place)}`,
+  already: (_count, place) => (place ? `already had this date in ${place}` : 'already had it'),
+  failed: notEnrolled,
 };
-export const ADDED: Words = { done: 'added', already: alreadyIn, failed: 'could not be added' };
+export const ADDED: Words = {
+  done: (place) => `added${after('to', place)}`,
+  already: alreadyIn,
+  failed: (place) => `could not be added${after('to', place)}`,
+};
 
-export function summaryOf(answers: readonly Answer[], words: Words): string {
+export function summaryOf(answers: readonly Answer[], words: Words, place: string): string {
   const count = (kind: Answer['kind']): number =>
     answers.filter((answer) => answer.kind === kind).length;
+  const said: ((name: string) => string)[] = [];
   const [done, already, failed] = [count('done'), count('already'), count('failed')];
-  const parts = [
-    done > 0 && `${done} ${words.done}`,
-    already > 0 && `${already} ${words.already(already)}`,
-    failed > 0 && `${failed} ${words.failed}`,
-  ];
-  return `${parts.filter(Boolean).join(', ')}.`;
+  if (done > 0) {
+    said.push((name) => `${done} ${words.done(name)}`);
+  }
+  if (already > 0) {
+    said.push((name) => `${already} ${words.already(already, name)}`);
+  }
+  if (failed > 0) {
+    said.push((name) => `${failed} ${words.failed(name)}`);
+  }
+  return `${said.map((part, at) => part(at === 0 ? place : '')).join(', ')}.`;
 }
 
 function enrolledAnswer({ userId, outcome, already }: Enrolled): Answer {

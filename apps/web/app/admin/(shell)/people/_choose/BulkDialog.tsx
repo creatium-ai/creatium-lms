@@ -14,6 +14,7 @@ export interface BulkDialogProps {
   chosen: Chosen;
   sending: Sending;
   words: Words;
+  place: string;
   /** The word on the button that sends, and on the line that counts while it does. */
   send: string;
   running: string;
@@ -26,11 +27,14 @@ export interface BulkDialogProps {
   children: ReactNode;
 }
 
+/** Whether everyone was seen to, so the choice has served, however the window is closed. */
+const served = ({ step }: Sending): boolean =>
+  step.kind === 'finished' && step.answers.every(({ kind }) => kind !== 'failed');
+
 function Actions(props: BulkDialogProps): JSX.Element {
   const { sending, ready, send, onSend, onClose } = props;
   const { step } = sending;
   if (step.kind === 'finished') {
-    const allDone = step.answers.every(({ kind }) => kind !== 'failed');
     return (
       <>
         {retryIds(step.answers).length === 0 ? null : (
@@ -38,7 +42,7 @@ function Actions(props: BulkDialogProps): JSX.Element {
             {C.retry}
           </Button>
         )}
-        <Button onClick={() => onClose(allDone)}>{C.done}</Button>
+        <Button onClick={() => onClose(served(sending))}>{C.done}</Button>
       </>
     );
   }
@@ -55,10 +59,10 @@ function Actions(props: BulkDialogProps): JSX.Element {
   );
 }
 
-function Body({ sending, words, chosen, running, children }: BulkDialogProps) {
+function Body({ sending, words, place, chosen, running, children }: BulkDialogProps) {
   const { step } = sending;
   if (step.kind === 'finished') {
-    return <SendResult answers={step.answers} words={words} chosen={chosen} />;
+    return <SendResult answers={step.answers} words={words} place={place} chosen={chosen} />;
   }
   return step.kind === 'running' ? (
     <S.Text role="status">{sendingText(running, step.done, step.total)}</S.Text>
@@ -75,7 +79,7 @@ export function BulkDialog(props: BulkDialogProps): JSX.Element {
       open
       title={title}
       busy={sending.step.kind === 'running'}
-      onClose={() => onClose(false)}
+      onClose={() => onClose(served(sending))}
       actions={<Actions {...props} />}
     >
       <Body {...props} />

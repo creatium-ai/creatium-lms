@@ -9,13 +9,15 @@ import { summaryOf, type Answer, type Words } from './results';
 export interface SendResultProps {
   answers: readonly Answer[];
   words: Words;
+  /** The course or the group. */
+  place: string;
   chosen: Chosen;
 }
 
 /** The count of what happened, and by name who was not done. It takes focus, so it is read out. */
-export function SendResult({ answers, words, chosen }: SendResultProps): JSX.Element {
+export function SendResult({ answers, words, place, chosen }: SendResultProps): JSX.Element {
   const summary = useRef<HTMLParagraphElement>(null);
-  const text = summaryOf(answers, words);
+  const text = summaryOf(answers, words, place);
   useEffect(() => summary.current?.focus(), [text]);
   const failed = answers.filter(({ kind }) => kind === 'failed');
   return (

@@ -38,6 +38,7 @@ export function AddChosenToGroup({ chosen, onClose }: ChosenDialogProps): JSX.El
       chosen={chosen}
       sending={sending}
       words={ADDED}
+      place={typeof group?.label === 'string' ? group.label : ''}
       send={C.groupSend}
       running="Adding"
       ready={group !== null}

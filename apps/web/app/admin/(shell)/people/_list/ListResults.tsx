@@ -11,6 +11,7 @@ import {
 import type { JSX } from 'react';
 import { CalmTable, CompactOnly, LastFact, OpenerLink, RoomyOnly } from '../../../_ui/calm-list';
 import { ShellLink } from '../../../_ui/parts';
+import * as Choosing from '../_choose/styles';
 import type { Choice } from '../_choose/useChoice';
 import { LAST_LEARNED, NAME, ROLE, STATUS, TEAM, teamsLine } from '../_copy/people';
 import { PEOPLE_PATH } from './list-state';
@@ -103,17 +104,19 @@ export function ListResults(props: ListResultsProps): JSX.Element {
         />
       </RoomyOnly>
       <CompactOnly aria-busy={busy || undefined}>
-        <RowList
-          aria-label={CAPTION}
-          linkComponent={ShellLink}
-          items={people.map((person) => ({
-            key: person.id,
-            title: <Name person={person} />,
-            badge: <ShortWord person={person} picked={picked} />,
-            href: personHref(person.id),
-            select: choice ? tickOf(person, choice) : undefined,
-          }))}
-        />
+        <Choosing.Ticked>
+          <RowList
+            aria-label={CAPTION}
+            linkComponent={ShellLink}
+            items={people.map((person) => ({
+              key: person.id,
+              title: <Name person={person} />,
+              badge: <ShortWord person={person} picked={picked} />,
+              href: personHref(person.id),
+              select: choice ? tickOf(person, choice) : undefined,
+            }))}
+          />
+        </Choosing.Ticked>
       </CompactOnly>
     </>
   );
