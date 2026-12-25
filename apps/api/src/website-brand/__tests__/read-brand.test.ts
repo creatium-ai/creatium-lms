@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { JOBS, type RunJob } from '../jobs.js';
 import { readBrand } from '../read-brand.js';
 import { movedTo, websiteWith, type Answers } from './website.js';
 
 const HOME = 'https://plumfield.example/';
-const read = (answers: Answers) => readBrand(websiteWith(answers).fetch, new URL(HOME));
+/** Without a thread of its own for each: `in-worker.test.ts` is about those. */
+const here: RunJob = (job, given) => Promise.resolve(JOBS[job](given as never) as never);
+const read = (answers: Answers) => readBrand(websiteWith(answers).fetch, new URL(HOME), here);
 const withStyle = (css: string, head = '') =>
   read({ [HOME]: `<html><head>${head}<style>${css}</style></head><body></body></html>` });
 const colorsFrom = async (css: string, head?: string) => (await withStyle(css, head))?.colors;
@@ -50,6 +53,15 @@ describe('the main color', () => {
   ])('can be written as %s', async (_how, value) => {
     const colors = await colorsFrom(`:root { --deep: #6b2d6b; --primary: ${value} }`);
     expect(colors?.main).toBe('#6B2D6B');
+  });
+
+  it.each(['--brand-pink', '--primary-button', '--brand'])('can be named %s', async (name) => {
+    const colors = await colorsFrom(`:root { ${name}: #6b2d6b; --primary-hover: #0a7d55 }`);
+    expect(colors?.main).toBe('#6B2D6B');
+  });
+
+  it.each(['--brand-ink', '--primary-on', '--brand-hover'])('is not %s', async (name) => {
+    expect(await colorsFrom(`:root { ${name}: #6b2d6b }`)).toBeUndefined();
   });
 
   it('can be written in the oklch space', async () => {
@@ -171,7 +183,7 @@ describe('what is asked for', () => {
   it('follows a redirect to another website', async () => {
     const www = 'https://www.plumfield.example/';
     const { fetch } = websiteWith({ [HOME]: movedTo(www), [www]: `<style>${CSS}</style>` });
-    expect((await readBrand(fetch, new URL(HOME)))?.colors.main).toBe('#0A7D55');
+    expect((await readBrand(fetch, new URL(HOME), here))?.colors.main).toBe('#0A7D55');
   });
 
   it.each([
@@ -184,13 +196,13 @@ describe('what is asked for', () => {
     'file:///etc/passwd',
   ])('never follows one to %s', async (location) => {
     const { fetch, asked } = websiteWith({ [HOME]: movedTo(location), [location]: '<p>' });
-    await expect(readBrand(fetch, new URL(HOME))).resolves.toBeNull();
+    await expect(readBrand(fetch, new URL(HOME), here)).resolves.toBeNull();
     expect(asked).toEqual([HOME]);
   });
 
   it('stops after a few redirects', async () => {
     const { fetch, asked } = websiteWith({ [HOME]: movedTo(HOME) });
-    await expect(readBrand(fetch, new URL(HOME))).resolves.toBeNull();
+    await expect(readBrand(fetch, new URL(HOME), here)).resolves.toBeNull();
     expect(asked).toHaveLength(5);
   });
 
@@ -203,7 +215,7 @@ describe('what is asked for', () => {
     const { fetch, asked } = websiteWith({
       [HOME]: `${bad}${links.join('')}<style>${CSS}</style>`,
     });
-    await readBrand(fetch, new URL(HOME));
+    await readBrand(fetch, new URL(HOME), here);
     expect(asked).toHaveLength(8);
     expect(asked).not.toContain('http://10.0.0.1/a.css');
   });
@@ -212,6 +224,10 @@ describe('what is asked for', () => {
 describe('a page made to be hard to read', () => {
   it.each([
     ['very deep', '<div>'.repeat(200_000)],
+    [
+      'a variable that names itself',
+      `<style>:root{--z:${'var(--z)'.repeat(120)}}a{${'color:var(--z);'.repeat(60_000)}}</style>`,
+    ],
     ['open comments', `<style>${'/*'.repeat(500_000)}</style>`],
     ['open blocks', `<style>${'a{'.repeat(500_000)}</style>`],
     ['one long selector', `<style>${'@media '.repeat(140_000)}{}</style>`],

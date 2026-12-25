@@ -6,7 +6,7 @@ export const LIMITS = {
   /** For everything together. */
   totalMs: 15_000,
   redirects: 4,
-  pageBytes: 2 * 1024 * 1024,
+  pageBytes: 1024 * 1024,
   sheets: 8,
   sheetBytes: 1024 * 1024,
 } as const;

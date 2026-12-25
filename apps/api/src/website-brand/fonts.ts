@@ -1,5 +1,5 @@
 import { OPEN_FONTS, type FoundFont, type OpenFont } from '@open-lms/contracts';
-import { filled, isFor, type Rule } from './css.js';
+import { isFor, type Rule } from './css.js';
 import { type Styles } from './evidence.js';
 
 const HEADING = /^h[1-3]$/i;
@@ -62,9 +62,9 @@ const NAMES_AFTER_SIZE = /^\D*(?:\d{3}\s+)?[\d.]+(?:[a-z]+|%)(?:\s*\/\s*[\d.]+[a
 function listIn(rule: Rule, variables: Styles['variables']): string | undefined {
   const lists = rule.sets.map(([property, value]) => {
     if (property === 'font-family') {
-      return filled(value, variables);
+      return variables.filled(value);
     }
-    return property === 'font' ? NAMES_AFTER_SIZE.exec(filled(value, variables))?.[1] : undefined;
+    return property === 'font' ? NAMES_AFTER_SIZE.exec(variables.filled(value))?.[1] : undefined;
   });
   return lists.filter((list) => list !== undefined).at(-1);
 }

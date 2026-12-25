@@ -1,47 +1,22 @@
-import { parse, type DefaultTreeAdapterTypes } from 'parse5';
-import { type TextFile } from './website-files.js';
-
-type Node = DefaultTreeAdapterTypes.Node;
-type Element = DefaultTreeAdapterTypes.Element;
+import { attributeOf, elementsOf, treeOf, wordsOf, type Element } from './elements.js';
 
 export interface Page {
-  /** The style sheets it links, in order. */
-  sheets: URL[];
+  /** The addresses of the style sheets it links, in order. */
+  sheets: string[];
   /** Its own `<style>` blocks. */
   styles: string[];
   themeColor?: string;
 }
 
-const attributeOf = ({ attrs }: Element, name: string): string | undefined =>
-  attrs.find((one) => one.name === name)?.value;
-
-/** Every element in the order of the page. A list, not a recursion: a page can be very deep. */
-function* elementsOf(root: Node): Generator<Element> {
-  const waiting: Node[] = [root];
-  for (let node = waiting.pop(); node; node = waiting.pop()) {
-    if ('tagName' in node) {
-      yield node;
-    }
-    if ('childNodes' in node) {
-      for (let at = node.childNodes.length - 1; at >= 0; at -= 1) {
-        waiting.push(node.childNodes[at]);
-      }
-    }
-  }
-}
-
-const wordsOf = ({ childNodes }: Element): string =>
-  childNodes.map((node) => ('value' in node ? node.value : '')).join('');
-
 const isForPrint = (element: Element) => attributeOf(element, 'media')?.trim() === 'print';
 
-function sheetOf(link: Element, base: URL): URL | null {
+function sheetOf(link: Element, base: string): string | undefined {
   const kinds = (attributeOf(link, 'rel') ?? '').toLowerCase().split(/\s+/);
   const isUsed = kinds.includes('stylesheet') && !kinds.includes('alternate') && !isForPrint(link);
-  return isUsed ? URL.parse(attributeOf(link, 'href') ?? '', base) : null;
+  return isUsed ? URL.parse(attributeOf(link, 'href') ?? '', base)?.href : undefined;
 }
 
-type Read = (element: Element, page: Page, base: URL) => void;
+type Read = (element: Element, page: Page, base: string) => void;
 const READ = new Map<string, Read>([
   [
     'link',
@@ -72,9 +47,9 @@ const READ = new Map<string, Read>([
 ]);
 
 /** What a page says about its looks. It is only read: nothing in it runs. */
-export function pageOf({ url, text }: TextFile): Page {
+export function pageOf({ url, text }: { url: string; text: string }): Page {
   const page: Page = { sheets: [], styles: [] };
-  for (const element of elementsOf(parse(text))) {
+  for (const element of elementsOf(treeOf(text))) {
     READ.get(element.tagName)?.(element, page, url);
   }
   return page;

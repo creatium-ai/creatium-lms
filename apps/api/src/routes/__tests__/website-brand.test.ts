@@ -9,6 +9,9 @@ import { registerWebsiteBrandRoute } from '../website-brand.js';
 const PATH = '/admin/brand/website';
 const { fetch } = websiteWith({
   'https://plumfield.example/': '<style>:root { --brand: #6b2d6b }</style>',
+  // Read in the server's own thread, each of these kept everybody waiting for many seconds.
+  'https://deep.example/': '<div>'.repeat(200_000),
+  'https://circle.example/': `<style>:root{--z:${'var(--z)'.repeat(120)}}a{${'color:var(--z);'.repeat(60_000)}}</style>`,
 });
 const ADMIN: Principal = {
   id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6b01',
@@ -47,6 +50,27 @@ describe('reading a brand from a website', () => {
     }
   });
 
+  it.each(['deep.example', 'circle.example'])(
+    'goes on answering others while it reads %s',
+    { timeout: 60_000 },
+    async (address) => {
+      const ask = server();
+      let isRead = false;
+      const reading = ask(address).then(({ status, body }) => {
+        isRead = true;
+        return [status, body] as unknown[];
+      });
+      let longest = 0;
+      while (!isRead) {
+        const start = performance.now();
+        expect((await ask('no website')).status).toBe(400);
+        longest = Math.max(longest, performance.now() - start);
+      }
+      expect(await reading).toEqual([200, { brand: null }]);
+      expect(longest).toBeLessThan(1000);
+    },
+  );
+
   it('refuses what is no website', async () => {
     const { status, body } = await server()('https://127.0.0.1/admin');
     expect(status).toBe(400);
@@ -61,12 +85,12 @@ describe('reading a brand from a website', () => {
   it('is limited for each company on its own', async () => {
     const ask = server();
     for (let time = 0; time < 10; time += 1) {
-      expect((await ask('plumfield.example')).status).toBe(200);
+      expect((await ask('nobody.example')).status).toBe(200);
     }
-    const refused = await ask('plumfield.example');
+    const refused = await ask('nobody.example');
     expect(refused.status).toBe(429);
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
     const other = { ...ADMIN, organisationId: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6b03' };
-    expect((await ask('plumfield.example', other)).status).toBe(200);
+    expect((await ask('nobody.example', other)).status).toBe(200);
   });
 });

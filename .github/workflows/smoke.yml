@@ -252,6 +252,10 @@ jobs:
           curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:4000/health
           status() { curl -sS -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer invalid' http://127.0.0.1:4000/me; }
           test "$(status)" = 503
+          # The API starts this file on its own, so nothing else tells when an image lacks it.
+          docker exec api node -e "import('/app/dist/website-brand/in-worker.js')
+            .then(({ inWorker }) => inWorker('page', { url: 'https://a.example/', text: '<style>a{}</style>' }))
+            .then((page) => process.exit(page?.styles[0] === 'a{}' ? 0 : 1))"
 
           export KC_BOOTSTRAP_ADMIN_PASSWORD
           KC_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 16)

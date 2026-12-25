@@ -1,10 +1,11 @@
 import { colorOf } from './color.js';
-import { filled, isFor, type Rule } from './css.js';
+import { isFor, type Rule } from './css.js';
+import { type Variables } from './variables.js';
 
 /** Everything a website says about its looks, before anything is chosen. */
 export interface Styles {
   rules: readonly Rule[];
-  variables: ReadonlyMap<string, string>;
+  variables: Variables;
   themeColor?: string;
 }
 
@@ -33,7 +34,7 @@ const TOOLS =
   /^--(wp--preset|bs-|tw-|swiper|fa-|ot-|cc-|toastify|plyr|mdc|mat-|chakra|ant-|rs-|el-|v-)/;
 /** What stands on a color, a state of it or a tint of it is not that color. */
 const BESIDE =
-  /(text|foreground|fg|contrast|content|ink|on|hover|active|focus|disabled|light|lighter|lightest|dark|darker|darkest|soft|muted|subtle|tint|border|shadow|ring|rgb)$/;
+  /[-_](text|foreground|fg|contrast|content|ink|on|hover|active|focus|disabled|light|lighter|lightest|dark|darker|darkest|soft|muted|subtle|tint|border|shadow|ring|rgb)$/;
 /** The two ends of a scale are for words and grounds. The company's own color is in the middle. */
 const RAMP_END = /-(0|25|50|100|200|300|800|900|950|1000)$/;
 /** How something went, or a window about cookies: colored, but not the company's color. */
@@ -98,10 +99,10 @@ class Tally {
 export function candidatesOf({ rules, variables, themeColor }: Styles): Candidate[] {
   const tally = new Tally();
   tally.add(themeColor, 'themeColor');
-  for (const [name, value] of variables) {
+  for (const [name, value] of variables.said) {
     const kind = nameKind(name);
     if (kind) {
-      tally.add(filled(value, variables), kind);
+      tally.add(variables.filled(value), kind);
     }
   }
   for (const rule of rules) {
@@ -110,7 +111,7 @@ export function candidatesOf({ rules, variables, themeColor }: Styles): Candidat
     }
     for (const [property, value] of rule.sets) {
       if (PAINTS.has(property)) {
-        tally.add(filled(value, variables), paintKind(rule, property));
+        tally.add(variables.filled(value), paintKind(rule, property));
       }
     }
   }
@@ -127,7 +128,7 @@ export function paintOf(
   for (const rule of rules) {
     if (isFor(rule, selector)) {
       for (const [property, value] of rule.sets) {
-        found = (properties.includes(property) && colorOf(filled(value, variables))) || found;
+        found = (properties.includes(property) && colorOf(variables.filled(value))) || found;
       }
     }
   }
@@ -137,7 +138,7 @@ export function paintOf(
 /** A color by the name of a variable, the first of these names that has one. */
 export function namedColor({ variables }: Styles, names: readonly string[]): string | undefined {
   return names
-    .map((name) => colorOf(filled(variables.get(name) ?? '', variables)))
+    .map((name) => colorOf(variables.filled(variables.said.get(name) ?? '')))
     .find((color) => color !== undefined);
 }
 

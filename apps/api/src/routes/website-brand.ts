@@ -4,12 +4,20 @@ import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
 import { toolFetch, type Fetch } from '../lti/tool-fetch.js';
 import { websiteOf } from '../website-brand/address.js';
+import { TooBusy } from '../website-brand/in-worker.js';
 import { readBrand } from '../website-brand/read-brand.js';
 
 /** For one company. Each reading may ask another website for a good many files. */
 const READS = { most: 10, windowMs: 10 * 60_000 };
 
 const onTheInternet = toolFetch({ allowThisMachine: false, publicOnly: true });
+
+function askLater(error: unknown): never {
+  if (error instanceof TooBusy) {
+    throw new ApiError('too_many_requests', 'Too many websites are being read. Try again soon.');
+  }
+  throw error;
+}
 
 /** `fetch`: for tests. */
 export function registerWebsiteBrandRoute(api: Api, fetch: Fetch = onTheInternet): void {
@@ -35,7 +43,7 @@ export function registerWebsiteBrandRoute(api: Api, fetch: Fetch = onTheInternet
           retryAfterMs: reads.waitMs(principal.organisationId),
         });
       }
-      const brand = await readBrand(fetch, website);
+      const brand = await readBrand(fetch, website).catch(askLater);
       log({ level: 'info', msg: 'website read for a brand', found: brand !== null });
       return { brand };
     },

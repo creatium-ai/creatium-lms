@@ -1,3 +1,5 @@
+import { LONGEST, Variables } from './variables.js';
+
 export interface Rule {
   selector: string;
   /** Property and value, in order. Names are in lower case. */
@@ -7,8 +9,6 @@ export interface Rule {
 /** A page has a few thousand rules. Far more is no style sheet of a website. */
 const MOST_RULES = 60_000;
 const DEEPEST = 20;
-/** For a selector or a value. Every pattern here runs over no more than this. */
-const LONGEST = 1000;
 /** A style for paper, for another color scheme or for a moment in between is not how a page looks. */
 const NOT_NOW = /@media[^{]*\b(print|prefers-color-scheme:\s*dark)|@(-[a-z]+-)?keyframes/i;
 
@@ -117,7 +117,7 @@ export const isFor = ({ selector }: Rule, one: RegExp): boolean =>
 const ROOT = /^(:root|html|body|:host)$/i;
 
 /** The variables of a page. What the page as a whole says goes over what a part of it says. */
-export function variablesOf(rules: readonly Rule[]): Map<string, string> {
+export function variablesOf(rules: readonly Rule[]): Variables {
   const ofParts = new Map<string, string>();
   const ofPage = new Map<string, string>();
   for (const rule of rules) {
@@ -128,24 +128,5 @@ export function variablesOf(rules: readonly Rule[]): Map<string, string> {
       }
     }
   }
-  return new Map([...ofParts, ...ofPage]);
-}
-
-const HOPS = 8;
-const VARIABLE = /var\(\s*(--[\w-]+)\s*(?:,([^()]*(?:\([^()]*\)[^()]*)*))?\)/gi;
-
-/** A value with its variables filled in. */
-export function filled(value: string, variables: ReadonlyMap<string, string>): string {
-  let now = value;
-  for (let hop = 0; hop < HOPS && now.includes('var('); hop += 1) {
-    now = now
-      .replace(
-        VARIABLE,
-        (_all, name: string, other?: string) =>
-          variables.get(name.toLowerCase()) ?? other?.trim() ?? '',
-      )
-      // Variables that each name the one before twice would grow without end.
-      .slice(0, LONGEST);
-  }
-  return now;
+  return new Variables(new Map([...ofParts, ...ofPage]));
 }

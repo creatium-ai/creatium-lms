@@ -1,5 +1,5 @@
 import { type CornerShape } from '@open-lms/contracts';
-import { filled, isFor } from './css.js';
+import { isFor } from './css.js';
 import { type Styles } from './evidence.js';
 
 /** A button as such, not a part or a state of one. */
@@ -20,7 +20,7 @@ export function cornersOf({ rules, variables }: Styles): CornerShape | null {
   const sizes = rules
     .filter((rule) => isFor(rule, BUTTON))
     .flatMap(({ sets }) => sets.filter(([property]) => property === 'border-radius'))
-    .map(([, value]) => pixelsOf(filled(value, variables)))
+    .map(([, value]) => pixelsOf(variables.filled(value)))
     .filter((size) => size !== undefined)
     .sort((one, other) => one - other);
   if (sizes.length === 0) {
