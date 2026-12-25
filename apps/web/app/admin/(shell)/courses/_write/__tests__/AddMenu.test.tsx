@@ -120,6 +120,8 @@ describe('the add menu', () => {
     const onClose = await openWith('/bu');
     fireEvent.keyDown(body(), { key: 'Enter' });
     const field = (name: string) => screen.getByRole('textbox', { name });
+    await frames();
+    expect(document.activeElement).toBe(field(C.buttonLabel));
     await userEvent.type(field(C.linkAddress), 'example.org/practice');
     await userEvent.click(screen.getByRole('button', { name: C.add }));
     expect(screen.getByRole('alert').textContent).toBe(C.buttonBad);
