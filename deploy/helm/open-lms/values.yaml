@@ -101,6 +101,7 @@ learner:
     enabled: false # Off: the bare address leads to sign-in.
     mark: '' # The https address of a small logo, for the browser tab. Empty shows a book.
     link: '' # The https address of your own website, for the footer.
+    hostedPrice: '' # What you charge to run it, as in '$3 per learner per year'. Empty says no price.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
   coach: # The coach on the home, the same for every learner.

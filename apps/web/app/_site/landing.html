@@ -119,43 +119,11 @@
             text-wrap: pretty;
           "
         >
-          Build a course, add an AI coach, invite your team. It’s open source, and all of it is
-          yours.
+          {{offer}}
         </p>
-        <div style="display: flex; flex-wrap: wrap; gap: 14px; padding-top: 14px">
-          <a
-            class="b"
-            href="{{enter}}"
-            style="
-              display: inline-flex;
-              align-items: center;
-              min-height: 46px;
-              padding: 0 24px;
-              border-radius: 999px;
-              background: #10454b;
-              color: #ffffff;
-              text-decoration: none;
-              font-weight: 500;
-            "
-            >{{enterLabel}}</a
-          ><a
-            class="b"
-            href="#install"
-            style="
-              display: inline-flex;
-              align-items: center;
-              min-height: 46px;
-              padding: 0 24px;
-              border-radius: 999px;
-              background: rgba(255, 255, 255, 0.6);
-              border: 1px solid rgba(16, 69, 75, 0.35);
-              box-sizing: border-box;
-              color: #10454b;
-              text-decoration: none;
-              font-weight: 500;
-            "
-            >Install it yourself</a
-          >
+        <div class="go">
+          <a class="b main" href="#install">Install it free</a
+          ><a class="b" href="{{enter}}">{{enterLabel}}</a>
         </div>
       </div>
     </section>
@@ -181,306 +149,41 @@
       >
         Run it your way.
       </h2>
-      <div
-        class="ways"
-        style="
-          display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-          gap: clamp(28px, 2.9vw, 52px);
-        "
-      >
-        <article
-          class="card"
-          style="
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            box-sizing: border-box;
-            min-height: clamp(460px, 29vw, 540px);
-            padding: clamp(28px, 2.5vw, 46px);
-            border-radius: 32px;
-            background: #fffaf2;
-            border: 1px solid #f0e7d8;
-          "
-        >
-          <h3
-            style="
-              margin: 0;
-              font-weight: 500;
-              font-size: 22px;
-              line-height: 1.15;
-              letter-spacing: -0.03em;
-              color: #10454b;
-            "
-          >
-            Do it yourself
-          </h3>
-          <p style="margin: 0; font-size: 17px; color: #565f5e">
-            Free, open source, on any server.
-          </p>
-          <pre
-            style="
-              margin: auto 0;
-              padding: 18px 20px;
-              border-radius: 16px;
-              background: #0b363b;
-              color: #e6f1ef;
-              font:
-                14px/1.85 ui-monospace,
-                Consolas,
-                monospace;
-              overflow-x: auto;
-            "
-          >git clone …/creatium-lms.git
-cd creatium-lms
-cp .env.example .env<span class="cur" aria-hidden="true"></span></pre>
-          <a
-            class="b"
-            href="https://github.com/creatium-ai/creatium-lms"
-            style="
-              align-self: flex-start;
-              display: inline-flex;
-              align-items: center;
-              gap: 12px;
-              min-height: 52px;
-              padding: 0 26px;
-              border-radius: 999px;
-              background: #10454b;
-              color: #ffffff;
-              text-decoration: none;
-              font-weight: 500;
-            "
-            ><img
-              src="/connectors/github.svg"
-              alt=""
-              style="width: 24px; height: 24px; filter: brightness(0) invert(1)"
-            /><span>View on GitHub</span></a
-          >
-        </article>
-        <article
-          class="card"
-          style="
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            box-sizing: border-box;
-            min-height: clamp(460px, 29vw, 540px);
-            padding: clamp(28px, 2.5vw, 46px);
-            border-radius: 32px;
-            background: #fffaf2;
-            border: 1px solid #f0e7d8;
-          "
-        >
-          <h3
-            style="
-              margin: 0;
-              font-weight: 500;
-              font-size: 22px;
-              line-height: 1.15;
-              letter-spacing: -0.03em;
-              color: #10454b;
-            "
-          >
-            Use your cloud
-          </h3>
-          <p style="margin: 0; font-size: 17px; color: #565f5e">
-            Pick a host. It lives in your account.
-          </p>
-          <div
-            class="hosts"
-            style="
-              margin-top: auto;
-              display: grid;
-              grid-template-columns: repeat(2, minmax(0, 1fr));
-              gap: 14px;
-              font-size: 15px;
-              font-weight: 500;
-            "
-          >
+      <div class="ways">
+        <article class="card way">
+          <h3>On your own cloud</h3>
+          <p class="price">Free</p>
+          <p class="what">Pick a host and it’s ready in about 5 minutes.</p>
+          <div class="hosts">
             <a
               class="b"
               href="https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms"
-              style="
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                gap: 12px;
-                min-height: 116px;
-                border-radius: 22px;
-                background: #f7edde;
-                color: #1d2424;
-                text-decoration: none;
-              "
-              ><img
-                src="/assets/site/img/render.svg"
-                alt=""
-                style="width: 40px; height: 40px; object-fit: contain"
-              /><span>Render</span></a
+              ><img src="/assets/site/img/render.svg" alt="" /><span>Render</span></a
             >
             <a
               class="b"
               href="https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&amp;cloudshell_git_branch=main&amp;cloudshell_tutorial=deploy/google-cloud/tutorial.md&amp;show=terminal"
-              style="
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                gap: 12px;
-                min-height: 116px;
-                border-radius: 22px;
-                background: #f7edde;
-                color: #1d2424;
-                text-decoration: none;
-              "
-              ><img
-                src="/assets/site/img/google-cloud.svg"
-                alt=""
-                style="width: 40px; height: 40px; object-fit: contain"
-              /><span>Google Cloud</span></a
+              ><img src="/assets/site/img/google-cloud.svg" alt="" /><span>Google Cloud</span></a
             >
-            <a
-              class="b"
-              href="/docs/railway"
-              style="
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                gap: 12px;
-                min-height: 116px;
-                border-radius: 22px;
-                background: #f7edde;
-                color: #1d2424;
-                text-decoration: none;
-              "
-              ><img
-                src="/assets/site/img/railway.svg"
-                alt=""
-                style="width: 40px; height: 40px; object-fit: contain"
-              /><span>Railway</span></a
+            <a class="b" href="/docs/railway"
+              ><img src="/assets/site/img/railway.svg" alt="" /><span>Railway</span></a
             >
-            <a
-              class="b"
-              href="/docs/coolify-dokploy"
-              style="
-                display: flex;
-                flex-direction: column;
-                justify-content: center;
-                align-items: center;
-                gap: 12px;
-                min-height: 116px;
-                border-radius: 22px;
-                background: #f7edde;
-                color: #1d2424;
-                text-decoration: none;
-              "
-              ><img
-                src="/assets/site/img/docker.svg"
-                alt=""
-                style="width: 40px; height: 40px; object-fit: contain"
-              /><span>Coolify</span></a
+            <a class="b" href="/docs/coolify-dokploy"
+              ><img src="/assets/site/img/docker.svg" alt="" /><span>Coolify</span></a
             >
-            <a
-              class="b"
-              href="/docs/kubernetes"
-              style="
-                grid-column: 1 / -1;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                gap: 12px;
-                min-height: 72px;
-                border-radius: 22px;
-                background: #f7edde;
-                color: #1d2424;
-                text-decoration: none;
-              "
-              ><img
-                src="/assets/site/img/kubernetes.svg"
-                alt=""
-                style="width: 32px; height: 32px; object-fit: contain"
-              /><span>Kubernetes</span></a
+            <a class="b" href="/docs/kubernetes"
+              ><img src="/assets/site/img/kubernetes.svg" alt="" /><span>Kubernetes</span></a
             >
           </div>
+          <p class="hand"><a href="/docs/own-server">Install it on your own server</a></p>
         </article>
         <!--hosted-->
-        <article
-          class="card"
-          style="
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-            box-sizing: border-box;
-            min-height: clamp(460px, 29vw, 540px);
-            padding: clamp(28px, 2.5vw, 46px);
-            border-radius: 32px;
-            background: #10454b;
-            color: #ffffff;
-          "
-        >
-          <img
-            src="/assets/site/img/terrace.webp"
-            alt=""
-            loading="lazy"
-            style="
-              position: absolute;
-              inset: 0;
-              width: 100%;
-              height: 100%;
-              object-fit: cover;
-              object-position: 76% 50%;
-            "
-          />
-          <div
-            style="
-              position: absolute;
-              inset: 0;
-              background: linear-gradient(
-                180deg,
-                rgba(11, 47, 53, 0.94) 0%,
-                rgba(11, 47, 53, 0.86) 32%,
-                rgba(11, 47, 53, 0.12) 66%,
-                rgba(11, 47, 53, 0.5) 100%
-              );
-            "
-          ></div>
-          <h3
-            style="
-              position: relative;
-              margin: 0;
-              font-weight: 500;
-              font-size: 22px;
-              line-height: 1.15;
-              letter-spacing: -0.03em;
-            "
-          >
-            Let us run it
-          </h3>
-          <p style="position: relative; margin: 0; font-size: 17px; color: #e4efed">
-            You teach. We run the servers.
-          </p>
-          <a
-            class="b"
-            href="{{enter}}"
-            style="
-              position: relative;
-              margin-top: auto;
-              align-self: flex-start;
-              display: inline-flex;
-              align-items: center;
-              min-height: 46px;
-              padding: 0 24px;
-              border-radius: 999px;
-              background: #ffffff;
-              color: #10454b;
-              text-decoration: none;
-              font-weight: 500;
-            "
-            >{{enterLabel}}</a
-          >
+        <article class="card way ours">
+          <img class="photo" src="/assets/site/img/terrace.webp" alt="" loading="lazy" />
+          <h3>On our servers</h3>
+          <p class="price">{{price}}</p>
+          <p class="what">You teach. We run the servers.</p>
+          <a class="b" href="{{enter}}">{{enterLabel}}</a>
         </article>
         <!--/hosted-->
       </div>

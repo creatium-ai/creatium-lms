@@ -119,11 +119,12 @@
         "frontPage": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "mark", "link"],
+          "required": ["enabled", "mark", "link", "hostedPrice"],
           "properties": {
             "enabled": { "type": "boolean" },
             "mark": { "type": "string" },
-            "link": { "$ref": "#/definitions/optionalUrl" }
+            "link": { "$ref": "#/definitions/optionalUrl" },
+            "hostedPrice": { "type": "string" }
           }
         },
         "signInTitle": { "type": "string" },

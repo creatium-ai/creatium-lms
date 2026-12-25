@@ -37,7 +37,9 @@ describe('the buttons', () => {
     const { html } = await show();
     expect(html.match(/href="\/sign-up"[^>]*>Sign up</g)).toHaveLength(4);
     expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(2);
-    expect(html).toContain('Let us run it');
+    expect(html).toContain('On our servers');
+    expect(html).toContain('Or let us run it for you.');
+    expect(html).toContain('<p class="price">Let us run it</p>');
   });
 
   it('offers only sign-in where it cannot', async () => {
@@ -45,8 +47,8 @@ describe('the buttons', () => {
     expect(html).not.toContain('Sign up');
     expect(html).not.toContain('/sign-up');
     expect(html.match(/href="\/sign-in"[^>]*>Log in</g)).toHaveLength(3);
-    expect(html).toContain('Install it yourself');
-    expect(html).not.toContain('Let us run it');
+    expect(html).toContain('Install it free');
+    expect(html).not.toMatch(/on our servers|let us run it/i);
   });
 
   it('does not wait long for an API that does not answer', async () => {
@@ -82,10 +84,34 @@ describe('the buttons', () => {
   });
 });
 
+describe('the price', () => {
+  it('says free first, then what it costs on our servers', async () => {
+    vi.stubEnv('LMS_HOSTED_PRICE', '$3 per learner per year');
+    const { html } = await show();
+    expect(html).toMatch(/5 minutes\.<br\s?\/?>\$3 per learner per year on our servers\./);
+    expect(html).toContain('<p class="price">Free</p>');
+    expect(html).toContain('<p class="price">$3<small>per learner per year</small></p>');
+  });
+
+  it('says none where nobody can sign up', async () => {
+    vi.stubEnv('LMS_HOSTED_PRICE', '$3 per learner per year');
+    expect((await show(CLOSED)).html).not.toContain('$3');
+  });
+
+  it('writes a price as text, never as HTML', async () => {
+    vi.stubEnv('LMS_HOSTED_PRICE', '<b>3 a<i>year');
+    expect((await show()).html).not.toMatch(/<b>3|a<i>/);
+  });
+
+  it('shows no commands', async () => {
+    expect((await show()).html).not.toMatch(/<pre|git clone/);
+  });
+});
+
 describe('the name and logos', () => {
   it('shows a book and the name until there is a logo', async () => {
     const { html } = await show();
-    expect(html).toContain('<title>Example LMS, the open-source LMS you host yourself</title>');
+    expect(html).toContain('<title>Example LMS, the LMS your company owns</title>');
     expect(html.match(/src="\/maker-icon\.svg"[^>]*><span>Example LMS</g)).toHaveLength(2);
   });
 

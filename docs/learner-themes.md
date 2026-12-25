@@ -117,7 +117,7 @@ must start with `https://` and can't be a page of this LMS.
 Every change is in the audit log, by the name of the field and not its value.
 
 Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart takes them as
-`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark` and `.link`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark`, `.link` and `.hostedPrice`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
 
 ## Show a front page
 
@@ -132,6 +132,8 @@ It is off by default, and `/` then leads to sign-in. With it on:
   "LMS" beside it. Without a logo it shows a book and the name.
 - `LMS_FRONT_PAGE_MARK` is a small square logo for the browser tab and the round picture: an https
   address, or a path on this site. `LMS_FRONT_PAGE_LINK` is the https address of your own website, for the footer.
+- `LMS_HOSTED_PRICE` is what you charge to run the LMS for a company, as in `$3 per learner per year`.
+  The page says it only while companies can sign themselves up. It takes no payment. Empty says no price.
 - Its docs are at `/docs`. `/llms.txt`, `/llms-full.txt` and `/install-prompt.txt` hold them as text for AI assistants.
 - Search engines may list the front page and the docs, and nothing else: every other page answers with
   `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a

@@ -23,6 +23,8 @@ export interface SiteBrand {
   mark: string;
   /** The website of whoever runs this LMS, for the footer. */
   ownerUrl: URL | null;
+  /** What a company pays to be run here, as in "$3 per learner per year". Null: no price is said. */
+  hostedPrice: string | null;
 }
 
 function picture(setting: string): string | null {
@@ -44,5 +46,6 @@ export function siteBrand(): SiteBrand {
     logoOnDark: picture('LMS_LOGO'),
     mark: picture('LMS_FRONT_PAGE_MARK') ?? DEFAULT_ICON,
     ownerUrl: ownerUrl(),
+    hostedPrice: process.env.LMS_HOSTED_PRICE?.trim() || null,
   };
 }
