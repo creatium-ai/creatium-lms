@@ -1,10 +1,11 @@
 'use client';
 
 import { CopyButton } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useState, type JSX } from 'react';
 import type { Course } from '../../../../_api/course-shape';
 import { LIVE_COPY } from '../_copy/courses';
 import { useCoursePicture } from '../_cover/useCoursePicture';
+import { Said } from '../_assigned/Said';
 import { EnrolPeople } from '../_enrol/EnrolPeople';
 import * as S from './hero-styles';
 import type { CourseState } from './model';
@@ -25,7 +26,7 @@ export interface CourseHeroProps {
 }
 
 /** A published course goes to people; a draft leads to what it still needs, or to its last step. */
-function HeroActions(props: CourseHeroProps): JSX.Element {
+function HeroActions(props: CourseHeroProps & { onSaid: (text: string) => void }): JSX.Element {
   const { course, state, enrol, enrolNow, publishing, copying } = props;
   const next = nextWay(course, state);
   if (state !== 'published') {
@@ -37,7 +38,7 @@ function HeroActions(props: CourseHeroProps): JSX.Element {
   }
   return (
     <>
-      {enrol ? <EnrolPeople course={course} startOpen={enrolNow} /> : null}
+      {enrol ? <EnrolPeople course={course} startOpen={enrolNow} onSaid={props.onSaid} /> : null}
       <CopyButton {...copying} label={LIVE_COPY.copyLink} copiedLabel={LIVE_COPY.copied} />
     </>
   );
@@ -57,6 +58,7 @@ const sizeOf = (title: string): 'long' | 'longest' | undefined => {
 export function CourseHero(props: CourseHeroProps): JSX.Element {
   const { title, description } = props.course;
   const about = description?.trim();
+  const [said, setSaid] = useState<string | null>(null);
   return (
     <S.Hero>
       <S.Picture src={useCoursePicture(props.course)} alt="" />
@@ -64,8 +66,9 @@ export function CourseHero(props: CourseHeroProps): JSX.Element {
         <S.Name data-size={sizeOf(title)}>{title}</S.Name>
         {about ? <S.About>{about}</S.About> : null}
         <S.Actions>
-          <HeroActions {...props} />
+          <HeroActions {...props} onSaid={setSaid} />
         </S.Actions>
+        <Said text={said} />
       </S.Words>
     </S.Hero>
   );

@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { defaultPictureOf } from '../../../admin/(shell)/courses/_cover/picture';
+import { defaultPictureOf, framed } from '../../../admin/(shell)/courses/_cover/picture';
 import styles from './cover.module.css';
 
 interface CoverProps {
@@ -17,7 +17,7 @@ export function Cover({ title, picture }: CoverProps): JSX.Element {
     <img
       className={styles.cover}
       data-cover
-      src={picture ?? defaultPictureOf(title)}
+      {...framed(picture ?? defaultPictureOf(title))}
       alt=""
       decoding="async"
     />

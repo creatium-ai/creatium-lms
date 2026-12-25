@@ -425,8 +425,15 @@
     {
       "idx": 60,
       "version": "7",
-      "when": 1798170352610,
-      "tag": "0060_record_position",
+      "when": 1798160739866,
+      "tag": "0060_lesson_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798176996542,
+      "tag": "0061_record_position",
       "breakpoints": true
     }
   ]

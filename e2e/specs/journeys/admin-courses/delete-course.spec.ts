@@ -1,4 +1,5 @@
 import { expect, test } from '../../../fixtures/test';
+import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -95,6 +96,28 @@ test('a course people are enrolled in stays, and the page points to unpublishing
     await expect(refusal).not.toContainText('Unpublish');
   });
 });
+
+for (const [name, height] of Object.entries({ usual: 844, short: 640 })) {
+  test(`the reason a course stays is brought into view, clear of the bar: ${name} height`, async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    const courses = new CoursesPage(page);
+    await page.setViewportSize({ width: isMobile ? 390 : 1440, height });
+    await signInAs('admin');
+    await courses.openCourse(COURSES.link);
+    await courses.openTab('Details');
+    await courses.button(DELETE).click();
+    await courses.confirm(DELETE).click();
+
+    const reason = courses.details.getByRole('alert').filter({ hasText: 'cannot be deleted' });
+    await expect(courses.confirm(DELETE)).toHaveCount(0);
+    await expect(courses.button(DELETE)).toBeFocused();
+    await expectClearOfTabs(reason);
+    await expectSound(page);
+  });
+}
 
 test('the ways to change a course fit every size', async ({ page, signInAs, isMobile }) => {
   test.skip(isMobile, 'sets its own sizes');

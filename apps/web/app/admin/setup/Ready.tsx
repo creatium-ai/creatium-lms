@@ -3,17 +3,18 @@
 import { CopyButton } from '@open-lms/maker-ui';
 import type { JSX, RefObject } from 'react';
 import { ADD_PATH, COURSES_PATH } from '../(shell)/courses/_list/list-state';
-import type { BrandDraft } from '../(shell)/brand/_screen/use-brand';
 import { ADMIN_HOME } from '../_menu/menu';
 import { READY as C } from './copy';
 import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
+import { NotSaved } from './NotSaved';
 import * as R from './ready-styles';
 import { Title } from './setup-styles';
 import type { Kept } from './steps';
+import type { SetupBrand } from './useSetupBrand';
 
 export interface ReadyProps {
   heading: RefObject<HTMLHeadingElement | null>;
-  brand: BrandDraft;
+  brand: SetupBrand;
   preview: Pick<LmsPreviewProps, 'company' | 'person' | 'firstName'>;
   standard: string | null;
   address: string | null;
@@ -52,6 +53,7 @@ export function Ready(props: ReadyProps): JSX.Element {
         <Title ref={heading} tabIndex={-1}>
           {C.title}
         </Title>
+        <NotSaved brand={brand} heading={heading} />
         {address ? (
           <R.Address>
             <span>{address.replace(/^https?:\/\//, '')}</span>

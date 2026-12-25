@@ -84,6 +84,19 @@ test.describe('the sign-in settings', () => {
     });
   });
 
+  test('account sync says whom to ask for its address, and names no server setting', async ({
+    page,
+    signInAs,
+  }) => {
+    await signInAs('it-admin');
+    await open(page);
+    await unfold(page, SYNC);
+    await atEverySize(page, async () => {
+      await expect(main(page).getByText(/Whoever runs your server knows it/)).toBeVisible();
+      await expect(main(page)).not.toContainText(/[A-Z]+_[A-Z]+/);
+    });
+  });
+
   test('a token is shown once, then only named, then revoked', async ({ page, signInAs }) => {
     await signInAs('it-admin');
     await open(page);
@@ -149,7 +162,7 @@ test.describe('the sign-in settings', () => {
     const create = main(page).getByRole('button', { name: 'Create token' });
     await atEverySize(page, async () => {
       await expect(mappings(page)).toHaveCount(4);
-      await expect(tokens(page)).toHaveCount(2);
+      await expect(tokens(page)).toHaveCount(3);
       await create.scrollIntoViewIfNeeded();
       await expect(create).toBeInViewport({ ratio: 0.98 });
     });

@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
+import { dueOfEnrolment, toDue } from './due.js';
 import { currentAttempt, visibleTo, type Learner } from './my-course.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -9,10 +10,13 @@ export interface MySummaryRequest extends Learner {
   asOf: Date;
   months: number;
   recent: number;
+  /** How many days of 24 hours after `asOf` count as soon. */
+  dueSoonDays: number;
 }
 
 export interface MySummary {
   courses: { total: number; notStarted: number; inProgress: number; completed: number };
+  dueSoon: number;
   timeSpentSeconds: number;
   /** Oldest first, the month of `asOf` last. */
   months: { month: string; completed: number }[];
@@ -38,6 +42,7 @@ const mine = (db: Database, learner: Learner) =>
       progress: attempts.progress,
       timeSpentSeconds: attempts.timeSpentSeconds,
       lastActivityAt: attempts.lastActivityAt,
+      due: dueOfEnrolment,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -45,6 +50,18 @@ const mine = (db: Database, learner: Learner) =>
     .where(visibleTo(learner));
 
 type Row = Awaited<ReturnType<typeof mine>>[number];
+
+const DAY_MS = 86_400_000;
+
+/** Still to complete, with a date that has not passed at `asOf` and comes within the days asked. */
+function isDueSoon({ completedAt, due }: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
+  const { dueAt } = toDue(due);
+  if (completedAt || dueAt === null) {
+    return false;
+  }
+  const left = dueAt.getTime() - asOf.getTime();
+  return left >= 0 && left <= dueSoonDays * DAY_MS;
+}
 
 const monthOf = (at: Date): string => at.toISOString().slice(0, 'YYYY-MM'.length);
 
@@ -91,6 +108,7 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
       inProgress,
       completed,
     },
+    dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
     timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),
     months: monthsOf(rows, request),
     recent: rows.flatMap(recentlyIn).sort(latestFirst).slice(0, request.recent),

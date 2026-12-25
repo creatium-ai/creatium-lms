@@ -1,4 +1,5 @@
 export { type AttemptState } from './attempt-state.js';
+export { type LearningEvent, type OnLearned } from './events.js';
 export * from './authoring.js';
 export * from './delete.js';
 export * from './categories.js';
@@ -18,6 +19,7 @@ export * from './enrol-by-hand.js';
 export { launchItem, type ItemLaunchRequest } from './items/launch.js';
 export { findMyOutline, type MyItem, type MyModule, type MyOutline } from './items/outline.js';
 export { settleCourse } from './items/total.js';
+export { type PublishResult } from './modules/publish.js';
 export {
   launchCourse,
   type Alongside,

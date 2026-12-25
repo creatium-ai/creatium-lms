@@ -64,6 +64,12 @@ test('setting up the app takes plain words', () => {
   }
 });
 
+test('setting up the app names as many digits as the code has', () => {
+  const realm = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
+  const digits = say('loginTotpStep3').match(/(\d+)-digit/)?.[1];
+  assert.equal(Number(digits), realm.otpPolicyDigits);
+});
+
 says('a person who forgot the password can ask for a link', {
   doForgotPassword: 'Forgot password?',
   emailForgotTitle: 'Forgot your password?',

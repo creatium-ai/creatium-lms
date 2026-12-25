@@ -38,7 +38,7 @@ const PRICE: CourseCard = {
   title: 'Handling price objections',
   kind: 'link',
   state: 'published',
-  changed: '2 Nov 2026',
+  changed: '2026-11-01T20:00:00.000Z',
   thumbnailUrl: OWN_PICTURE,
   coverPhoto: null,
   coverVersion: null,
@@ -94,8 +94,15 @@ describe('the courses list', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/admin/courses?view=list', { scroll: false });
     rerender(<CoursesScreen view={view({ state: { ...FIRST, look: 'list' } })} />);
     const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
-    expect(row.getByText('2 Nov 2026')).toBeTruthy();
     expect(row.getByRole('link').getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
+  });
+
+  it('says in a row on which day of the reader’s own a course changed', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    show(view({ state: { ...FIRST, look: 'list' } }));
+    const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
+    expect(row.getByText('2 Nov 2026')).toBeTruthy();
+    vi.unstubAllEnvs();
   });
 
   it('says on a card and in a row that learners do not see a draft', () => {

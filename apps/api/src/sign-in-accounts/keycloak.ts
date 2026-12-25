@@ -10,6 +10,7 @@ import {
 } from '../invites/accounts.js';
 import { adminCalls } from './admin-api.js';
 import { openByCode } from './by-code.js';
+import { codeAtInvite } from './code-at-invite.js';
 import { codeIsOffered } from './code-page.js';
 import { passForExisting } from './existing.js';
 import { setFirst, waiting } from './first-password.js';
@@ -96,10 +97,12 @@ export function keycloakAccounts(settings: AccountSettings, deps: KeycloakDeps):
   return {
     ensureFor: async (person) => {
       const { found, location } = await logged(log, person, () => ensure(giver, person));
-      if (person.secondStep) {
-        await roleAtInvite(giver, person, found);
-      }
       const id = createdUserId(location, settings);
+      // Without the role for a one-time code, a code by email alone would be too little.
+      const safe = !person.secondStep || (await roleAtInvite(giver, person, found));
+      if (person.codeBeforeJoin && safe) {
+        await codeAtInvite(giver, person, id);
+      }
       if (id) {
         return firstPassword(giver, { id, issueSignInPass: () => signInPass(settings, id) });
       }
