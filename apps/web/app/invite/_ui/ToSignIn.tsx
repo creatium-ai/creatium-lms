@@ -11,6 +11,8 @@ export interface ToSignInProps {
   returnTo: string;
   /** Who is signing in, as a hint for the sign-in page. Left out when it is not known. */
   email?: string;
+  /** Whose look the sign-in pages keep, where the page to land on does not say it. */
+  company?: string;
   /** Only right after company sign-up or joining by invite. May travel with the email in a POST body only. */
   signInPass?: string;
   label: string;
@@ -28,6 +30,7 @@ export function ToSignIn({
   signInPath,
   returnTo,
   email,
+  company,
   signInPass,
   label,
   agrees,
@@ -50,6 +53,7 @@ export function ToSignIn({
       <input type="hidden" name="returnTo" value={returnTo} />
       {email === undefined ? null : <input type="hidden" name="email" value={email} />}
       {email && signInPass && <input type="hidden" name="signInPass" value={signInPass} />}
+      {company === undefined ? null : <input type="hidden" name="company" value={company} />}
       <Button type="submit" size="lg" endIcon={<ArrowRightIcon />}>
         {label}
       </Button>

@@ -1,0 +1,238 @@
+/* The progress page as the cards of the home. What is not here is Paper's. Phone first. */
+.analytics {
+  min-width: 0;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+}
+
+/* The figure first to look at, its name first to hear. */
+.stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: center;
+  min-width: 0;
+  min-height: 88px;
+  padding: 16px 18px;
+  background: var(--sheet);
+  border: 1px solid #fff;
+  border-radius: 18px;
+}
+
+/* Of three, the first one has a row of its own. */
+.stats[data-three] > div:first-child {
+  grid-column: 1 / -1;
+}
+
+.stats[data-lead] > div:first-child {
+  color: var(--on-teal);
+  background: linear-gradient(var(--teal-mid), var(--teal));
+  border-color: transparent;
+}
+
+.stats dt {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-soft);
+}
+
+.stats dd {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 32px;
+  letter-spacing: -0.04em;
+  color: var(--teal);
+}
+
+.stats[data-lead] > div:first-child > * {
+  color: inherit;
+}
+
+.stats small {
+  margin-left: 2px;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
+
+.dash {
+  display: inline-block;
+  width: 22px;
+  height: 2px;
+  vertical-align: middle;
+  background: currentcolor;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.panel,
+.sessions {
+  min-width: 0;
+  padding: 20px;
+  background: var(--sheet);
+  border: 1px solid #fff;
+  border-radius: 20px;
+}
+
+.panel h2,
+.sessions h2 {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.02em;
+  color: var(--teal);
+}
+
+.panel p,
+.sessions p {
+  margin-top: 14px;
+  color: var(--ink-soft);
+}
+
+.panel.none {
+  display: grid;
+  gap: 10px;
+  place-content: center;
+  justify-items: center;
+  min-height: 300px;
+  text-align: center;
+}
+
+.panel.none p {
+  margin: 0;
+}
+
+/* Bars need no scale: each has its number. */
+.panel [data-kind='bars'] > [aria-hidden] {
+  display: none;
+}
+
+.panel > [data-kind='bars'] > :last-child {
+  inset: 0;
+  border-bottom: 2px solid var(--track);
+}
+
+.panel > [data-kind='bars'] ol li i {
+  left: calc(50% - 12px);
+  width: 24px;
+  background: linear-gradient(var(--teal-mid), var(--teal));
+}
+
+/* The month that is still going on. */
+.panel > [data-kind='bars'] ol li:last-child i {
+  background: var(--gold);
+}
+
+/* A month without any has no bar. Its zero stays for a screen reader. */
+.panel.panel > [data-kind='bars'] ol li[data-none] b {
+  right: auto;
+  display: block;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.sessions ul {
+  margin-top: 6px;
+}
+
+.sessions li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 0;
+}
+
+.sessions li + li {
+  border-top: 1px solid var(--line);
+}
+
+.sessions li:last-child {
+  padding-bottom: 0;
+}
+
+.course {
+  display: grid;
+  min-width: 0;
+}
+
+.sessions b {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--teal);
+}
+
+.course small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-soft);
+}
+
+.sessions strong {
+  flex: none;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--teal);
+}
+
+@media (width >= 700px) {
+  .stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .stats[data-three] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stats[data-three] > div:first-child {
+    grid-column: auto;
+  }
+
+  .stats > div {
+    min-height: 124px;
+    padding: 12px 28px;
+    border-radius: 20px;
+  }
+
+  .stats dd {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .two {
+    gap: 24px;
+  }
+
+  .panel,
+  .sessions {
+    padding: 28px;
+  }
+
+  .panel > [data-kind='bars'] ol li i {
+    left: calc(50% - 18px);
+    width: 36px;
+  }
+}
+
+/* The recent courses are as wide as the numbers beside the course on the home. */
+@media (width >= 1000px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr) 384px;
+  }
+}

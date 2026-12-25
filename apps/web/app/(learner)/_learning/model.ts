@@ -96,6 +96,8 @@ export interface RecentCourse {
   at: string;
   /** How far, 0 to 100, or null once it is completed. */
   percent: number | null;
+  /** Lessons added since they completed it. */
+  added?: number;
 }
 
 /** What the person's own courses add up to. */
@@ -134,6 +136,8 @@ export interface Connector {
   reconnect: boolean;
   /** The first read is running, so the state changes by itself. */
   reading: boolean;
+  /** Whether coaches may use what is read; null when there is nothing to decide. */
+  coachesMayUse: boolean | null;
 }
 
 export interface UpskillItem {

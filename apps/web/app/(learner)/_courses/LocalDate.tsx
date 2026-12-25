@@ -31,6 +31,14 @@ function format(iso: string, { short, brief }: Look, timeZone: string | undefine
 }
 
 /**
+ * The day something is due, such as "Dec 28". It ends in UTC and is the same day for everyone, so
+ * unlike a moment that has passed it never moves to the reader's own time zone.
+ */
+export const DueDate = ({ iso }: { iso: string }): JSX.Element => (
+  <time dateTime={iso}>{format(iso, { short: true }, UTC)}</time>
+);
+
+/**
  * A day, such as "5 Dec 2026". The server draws it in UTC; once the page is live the browser
  * redraws it in the reader's own time zone, so every date on a page is formatted in one place.
  */

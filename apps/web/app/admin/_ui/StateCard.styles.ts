@@ -1,11 +1,15 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
+import { GROUND_SIZE } from '../_look/ground';
+import makerGround from './maker-ground.webp';
 
 const BORDER_BOX = 'border-box';
 
+/** A message on a page of its own, on the sketched ground the admin area stands on. */
 export const StateMain = styled('main')(({ theme }) => ({
   minHeight: '100dvh',
+  background: `${theme.maker.surface.page} url(${makerGround.src}) center top / ${GROUND_SIZE}`,
   display: 'grid',
   placeItems: 'center',
   padding: theme.maker.space.md,

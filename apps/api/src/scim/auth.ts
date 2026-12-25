@@ -13,6 +13,10 @@ export function newScimToken() {
   return { id, token, tokenHash: digest(token).toString('hex') };
 }
 
+/** The token a request claims to have. Nothing is checked yet. */
+export const claimedScimToken = (req: Request): string | undefined =>
+  BEARER.exec(req.headers.authorization ?? '')?.[2].toLowerCase();
+
 export async function authenticateScim(
   db: () => Database,
   req: Request,

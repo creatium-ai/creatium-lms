@@ -101,6 +101,7 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'organisation.move_paused': 'Paused the company for the move',
   'organisation.move_finished': 'Finished the move to another server',
   'organisation.move_canceled': 'Canceled the move to another server',
+  'organisation.moved_here': 'Moved the company to this server',
   'organisation.account_released': 'Released a sign-in account of the company',
 };
 

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -52,6 +53,15 @@ export const connectorConnections = pgTable(
     nextSyncAt: timestamp('next_sync_at', { withTimezone: true }).defaultNow(),
     /** The running sync. Only the sync that holds it may save. */
     syncClaim: uuid('sync_claim'),
+    /** The person's yes or no to coaches using what is read. Null when they were never asked. */
+    coachesMayUse: boolean('coaches_may_use'),
+    /**
+     * The client id of the ready-made app it was made through, whose token works with no other app.
+     * Null when it was the organisation's own.
+     */
+    readyMadeClientId: text('ready_made_client_id'),
+    /** Since when the server has no ready-made app for it. Null while it has one. */
+    appMissingSince: timestamp('app_missing_since', { withTimezone: true }),
   },
   (t) => [
     unique('connector_connections_one_each')
@@ -102,7 +112,11 @@ export const connectorRecords = pgTable(
   ],
 );
 
-/** The app an organisation registered at a provider. Having one is what lets its people connect. */
+/**
+ * The app an organisation uses at a provider. Having one is what lets its people connect. The three
+ * details are of an app it registered itself. Without them it uses the ready-made one of whoever
+ * runs the server, whose details are in the server's settings and never here.
+ */
 export const connectorApps = pgTable(
   'connector_apps',
   {
@@ -111,14 +125,18 @@ export const connectorApps = pgTable(
       .notNull()
       .references(() => organisations.id, { onDelete: 'cascade' }),
     provider: text('provider').notNull(),
-    clientId: text('client_id').notNull(),
-    sealedKey: text('sealed_key').notNull(),
-    sealedWith: text('sealed_with').notNull(),
+    clientId: text('client_id'),
+    sealedKey: text('sealed_key'),
+    sealedWith: text('sealed_with'),
     savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     unique('connector_apps_org_provider').on(t.organisationId, t.provider),
     check('connector_apps_provider_name', sql`${t.provider} ~ '^[a-z][a-z0-9_]{0,63}$'`),
+    check(
+      'connector_apps_own_or_ready_made',
+      sql`num_nulls(${t.clientId}, ${t.sealedKey}, ${t.sealedWith}) in (0, 3)`,
+    ),
   ],
 );
 
@@ -135,6 +153,10 @@ export const connectorSignIns = pgTable(
     sealedKey: text('sealed_key').notNull(),
     sealedWith: text('sealed_with').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** They pressed Connect beside the line that says coaches may use what is read. */
+    coachesMayUse: boolean('coaches_may_use').notNull().default(false),
+    /** The ready-made app they left through. Null for the organisation's own. */
+    readyMadeClientId: text('ready_made_client_id'),
   },
   (t) => [
     primaryKey({ name: 'connector_sign_ins_pk', columns: [t.userId, t.provider] }),

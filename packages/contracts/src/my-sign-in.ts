@@ -12,16 +12,24 @@ export const MySignIn = z.object({
     /** False when a school, a company or a directory looks after this account. */
     canChange: z.boolean(),
   }),
-  /** The code from an authenticator app, asked for after a password or an emailed code alike. */
-  twoStep: z.object({
-    /** Null: not known, as for the password. */
-    on: z.boolean().nullable(),
-    canTurnOn: z.boolean(),
-    /** False when it is off already, or when this install requires it for the person's role. */
-    canTurnOff: z.boolean(),
-    /** An admin whose role waits for a code can see to it themselves: this step is next. */
-    forAdmin: z.enum(['set_up', 'use']).optional(),
-  }),
+  /**
+   * The code from an authenticator app, asked for after a password or an emailed code alike.
+   * Where the install asks nobody for one (`REQUIRE_ADMIN_MFA` is off), it is there only while the
+   * account still has an authenticator, to turn that off.
+   */
+  twoStep: z
+    .object({
+      /** Null: not known, as for the password. */
+      on: z.boolean().nullable(),
+      canTurnOn: z.boolean(),
+      /** False where an authenticator is set up, but this install asks nobody for its code. */
+      asked: z.literal(false).optional(),
+      /** False when it is off already, or when this install requires it for the person's role. */
+      canTurnOff: z.boolean(),
+      /** An admin whose role waits for a code can see to it themselves: this step is next. */
+      forAdmin: z.enum(['set_up', 'use']).optional(),
+    })
+    .optional(),
   /** False: ask the person to sign in again before they change anything here. */
   fresh: z.boolean(),
 });

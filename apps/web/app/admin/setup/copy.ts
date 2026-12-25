@@ -99,6 +99,8 @@ export const PEOPLE = {
   bad: (email: string) => `${email} is not an email address. Remove it or type it again.`,
   added: (count: number) => (count === 1 ? '1 email added' : `${count} emails added`),
   refused: 'Your account may not invite people. Press Skip to go on.',
+  unclear:
+    'We did not get a clear answer from the server, so some invites may have been created. Look in People before you try again.',
 } as const;
 
 export const READY = {
@@ -109,8 +111,10 @@ export const READY = {
   sample: 'Open the sample course',
   create: 'Create my course',
   another: 'Create a course',
-  notSaved: (choices: Choices) =>
-    `Your ${naming(choices)} ${choices.length === 1 ? 'is' : 'are'} not saved yet.`,
+  notSaved: (choices: Choices, unsure: boolean) => {
+    const known = choices.length === 1 ? 'is not' : 'are not';
+    return `Your ${naming(choices)} ${unsure ? 'may not be' : known} saved yet.`;
+  },
   lost: (pictures: Choices) =>
     `Your ${naming(pictures)} could not be kept in this tab. Choose again on the Brand page.`,
   again: 'Save again',

@@ -89,6 +89,11 @@ export const MyCourse = z.object({
   completedAt: Timestamp.nullable(),
   /** The earliest due date of what gives them the course. Kept once completed; then never late. */
   dueAt: Timestamp.nullable(),
+  /**
+   * The soonest day a learning path that holds the course asks for, while it is not completed.
+   * Left out when none does, and in the list, where it is not looked up.
+   */
+  pathDueAt: Timestamp.optional(),
   state: z.enum(['not_started', 'in_progress', 'completed']),
   /** Whether it can be launched now. False once unpublished: it is shown because it was completed. */
   available: z.boolean(),
@@ -121,7 +126,9 @@ export type MyCourse = z.infer<typeof MyCourse>;
 const count = z.int().nonnegative();
 export const MyProgress = z.union([
   z.object({ total: count, notStarted: count, inProgress: count, completed: count }),
-  MyCourse.pick({ state: true, completedAt: true, attempt: true }).extend({ courseId: z.guid() }),
+  MyCourse.pick({ state: true, completedAt: true, attempt: true, itemCounts: true }).extend({
+    courseId: z.guid(),
+  }),
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 

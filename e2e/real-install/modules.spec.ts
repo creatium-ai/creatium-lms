@@ -92,8 +92,8 @@ for (const { name, engine, who, looks, prefs } of WAYS) {
     await C.openCourse(admin, SAFETY);
     await new CoursesPage(admin).openTab('People');
     const row = new CoursesPage(admin).learners.getByRole('row').filter({ hasText: P.nameOf(who) });
-    await expect(row).toContainText('75% done');
-    await expect(row).not.toContainText('Completed');
+    await expect(row).toContainText('75%');
+    await expect(row).not.toContainText('Done');
     await test.step('watches the video last', () => learner.watchesTheVideo());
     await test.step('is done', () => learner.isDone());
     await C.expectCompleted(admin, SAFETY, who);

@@ -2,6 +2,7 @@ import {
   type ContextField,
   type ContextPacket,
   type ContextRecord,
+  type ConsentSource,
   type ContextSource,
   type LearnerProfile,
 } from '@open-lms/contracts';
@@ -22,7 +23,7 @@ interface RecordRule {
   field: RecordField;
   /** What connectors call such a record. Meetings have no field, so they are never sent. */
   kind: RecordKind;
-  consent: ContextSource;
+  consent: ConsentSource;
 }
 
 // The LMS already holds these, so the admin's policy is enough; names only, never ids.

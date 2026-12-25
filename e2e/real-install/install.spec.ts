@@ -228,7 +228,7 @@ test('a manager reads how people are doing, and can change nothing', async () =>
   await readAnalytics(manager, C.READING);
   await courses.course(C.READING).first().click();
   await expect(courses.learners.getByText(P.nameOf(P.LEARNER))).toBeVisible();
-  await expect(courses.learners).toContainText('Completed');
+  await expect(courses.learners).toContainText('Done');
   await expect(courses.main.getByRole('button', { name: /Enrol|Remove/ })).toHaveCount(0);
   await bothSizes(manager, 'manager-progress');
   await people.openList();

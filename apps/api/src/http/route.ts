@@ -43,6 +43,8 @@ export interface RouteSpec<A extends Access, P, Q, B, R> extends ForTheDocument 
   body?: ZodType<B>;
   /** An authorised caller's upload can be refused before the JSON body is read. */
   beforeBody?: (principal: Principal) => Promise<void>;
+  /** For a route that adds nothing to the company, so it also works while a move finishes. */
+  whileMoveFinishes?: true;
   /** The media type of a body the handler reads itself, from `raw`. Not together with `body`. */
   rawBody?: string;
   /**
@@ -102,6 +104,9 @@ export interface Api {
   /** The routes flagged `mcp`. */
   readonly tools: readonly RouteTool[];
 }
+
+/** Throws when nothing in the company may change right now. Reading always works. */
+export type MayChange = (organisationId: string) => Promise<void>;
 
 interface Refusable extends Pick<RouteInfo, 'path' | 'access'> {
   params?: ZodType;
@@ -163,12 +168,16 @@ function routeRunner<A extends Access, P, Q, B, R>(
   spec: RouteSpec<A, P, Q, B, R>,
   authenticate: Authenticate,
   log: Log,
+  requireMayChange: MayChange,
 ) {
   // The HTTP route and its MCP tool run these same steps, so a tool cannot skip one.
   return async (req: Request, res: Response, sources: Sources, as = authenticate): Promise<R> => {
     const routeLog = requestLog(log, res);
     const refused = () => logRefusal(routeLog, spec, sources.params);
     const caller = await whoMayCall(spec.access, req, res, as, refused);
+    if (caller.principal && spec.method !== 'get' && !spec.whileMoveFinishes) {
+      await requireMayChange(caller.principal.organisationId);
+    }
     if (caller.principal && spec.beforeBody) {
       await spec.beforeBody(caller.principal);
     }
@@ -192,6 +201,7 @@ export function createApi(
   app: Pick<Express, Method>,
   authenticate: Authenticate,
   log: Log = silentLog,
+  requireMayChange: MayChange = () => Promise.resolve(),
 ): Api {
   const routes: RouteInfo[] = [];
   const tools: RouteTool[] = [];
@@ -203,7 +213,7 @@ export function createApi(
       const flags = checkMcpFlag(spec, routes);
       checkCacheControl(spec);
       routes.push(keepShapes({ method, path, access, ...(mcp && { mcp }) }, spec));
-      const run = routeRunner(spec, authenticate, log);
+      const run = routeRunner(spec, authenticate, log, requireMayChange);
       for (const mcp of flags) {
         tools.push({ method, path, access, mcp, params, query, run });
       }

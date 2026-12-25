@@ -20,10 +20,13 @@ import { useTypedEmails, type TypedEmail } from './useTypedEmails';
 const LOST = { kind: 'lost' } as const;
 type Refused = Exclude<TeamResult, SentInvites> | typeof LOST;
 
+// The words of the People page send the reader to its list, which setup does not have.
+const REFUSED: typeof W.SEND_REFUSED = { ...W.SEND_REFUSED, unreachable: C.unclear };
+
 function wordsFor(result: Refused): string {
   switch (result.kind) {
     case 'lost':
-      return W.SEND_REFUSED.unreachable;
+      return REFUSED.unreachable;
     case 'other_company':
       return COPY.refused;
     case 'company_limit':
@@ -33,7 +36,7 @@ function wordsFor(result: Refused): string {
     default:
       return result.reason === 'not_allowed'
         ? C.refused
-        : W.withReference(W.SEND_REFUSED[result.reason], result.requestId);
+        : W.withReference(REFUSED[result.reason], result.requestId);
   }
 }
 

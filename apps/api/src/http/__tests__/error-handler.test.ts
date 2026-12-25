@@ -44,6 +44,17 @@ describe('errors about the request', () => {
     });
   });
 
+  it('says when to try again only when the error does', async () => {
+    const refuse = (retryAfterMs?: number) =>
+      withEcho(undefined, () => {
+        throw new ApiError('too_many_requests', 'Later', undefined, { retryAfterMs });
+      }).app;
+    const told = await request(refuse(60_500)).get('/items/1');
+    const untold = await request(refuse()).get('/items/1');
+    expect([told.status, told.headers['retry-after']]).toEqual([429, '61']);
+    expect([untold.status, untold.headers['retry-after']]).toEqual([429, undefined]);
+  });
+
   it('answers 400 for a body that is not JSON', async () => {
     const res = await badJson(withEcho().app);
     expect(res.status).toBe(400);

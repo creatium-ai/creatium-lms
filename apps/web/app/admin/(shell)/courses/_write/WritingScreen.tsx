@@ -8,7 +8,7 @@ import { useRef, useState, type JSX, type KeyboardEvent } from 'react';
 import { AddressPanel } from './AddressPanel';
 import { cleanDoc } from './clean-doc';
 import { EXTENSIONS } from './extensions';
-import { cleanPaste, picturesIn } from './paste';
+import { cleanPaste, losesPictures, picturesIn } from './paste';
 import { SaveNote } from './SaveNote';
 import { Toolbar, type Panel } from './Toolbar';
 import { usePictures } from './usePictures';
@@ -23,8 +23,10 @@ function usePageEditor({ start, write }: Writing, pictures: Pictures): Editor | 
   const mine = useRef<Editor | null>(null);
   const take = (data: DataTransfer | null): boolean => {
     const files = picturesIn(data);
+    const html = data?.getData('text/html') ?? '';
+    pictures.leaveOut(losesPictures(html));
     // Word puts a picture of the words beside the words. Then the words are what is meant.
-    if (files.length === 0 || data?.getData('text/html') || mine.current === null) {
+    if (files.length === 0 || html || mine.current === null) {
       return false;
     }
     void pictures.add(mine.current, files);
@@ -37,6 +39,10 @@ function usePageEditor({ start, write }: Writing, pictures: Pictures): Editor | 
     editorProps: {
       attributes: { 'aria-label': C.body, role: 'textbox', 'aria-multiline': 'true' },
       transformPastedHTML: cleanPaste,
+      handleKeyDown: () => {
+        pictures.leaveOut(false);
+        return false;
+      },
       handlePaste: (_view, event) => take(event.clipboardData),
       handleDrop: (_view, event, _slice, isMoved) => !isMoved && take(event.dataTransfer),
     },
