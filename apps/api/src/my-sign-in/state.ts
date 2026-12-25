@@ -15,33 +15,48 @@ export interface CodeNeed {
  * was set up never proved it, and one that lacks a required code is not trusted with this at all.
  */
 function mayChange(
-  { required }: CodeNeed,
+  need: CodeNeed | undefined,
   moment: SignInMoment | undefined,
   account: OwnAccount | undefined,
 ): boolean {
   const provenAll = (moment?.at ?? 0) >= (account?.twoStepSince ?? 0);
-  return (!required || moment?.otp === true) && provenAll && isFresh(moment, Date.now());
+  return (!need?.required || moment?.otp === true) && provenAll && isFresh(moment, Date.now());
 }
+
+// What this sign-in server does not have, the one that looks after the account may.
+const known = (has: boolean, managedHere: boolean) => (has || managedHere ? has : null);
 
 const NO_ACCOUNT: OwnAccount = { managedHere: false, password: false };
 
-export function stateOf(
-  need: CodeNeed,
-  moment: SignInMoment | undefined,
-  account: OwnAccount = NO_ACCOUNT,
-): MySignIn {
-  const { managedHere, password } = account;
-  const on = account.twoStepSince !== undefined;
-  // What this sign-in server does not have, the one that looks after the account may.
-  const known = (has: boolean) => (has || managedHere ? has : null);
+/**
+ * `need` is undefined on an install that asks nobody for a code. Then nothing is offered, but an
+ * authenticator from before can still be taken off the account.
+ */
+function twoStepOf(need: CodeNeed | undefined, account: OwnAccount): Pick<MySignIn, 'twoStep'> {
+  const { managedHere, twoStepSince } = account;
+  const on = twoStepSince !== undefined;
+  if (!need) {
+    return managedHere && on ? { twoStep: { on, canTurnOn: false, canTurnOff: true } } : {};
+  }
   return {
-    password: { set: known(password), canChange: managedHere },
     twoStep: {
-      on: known(on),
+      on: known(on, managedHere),
       canTurnOn: managedHere && !on,
       canTurnOff: managedHere && on && !need.required,
       ...(managedHere && need.byThemselves ? { forAdmin: on ? 'use' : 'set_up' } : {}),
     },
+  };
+}
+
+export function stateOf(
+  need: CodeNeed | undefined,
+  moment: SignInMoment | undefined,
+  account: OwnAccount = NO_ACCOUNT,
+): MySignIn {
+  const { managedHere, password } = account;
+  return {
+    password: { set: known(password, managedHere), canChange: managedHere },
+    ...twoStepOf(need, account),
     fresh: mayChange(need, moment, account),
   };
 }
