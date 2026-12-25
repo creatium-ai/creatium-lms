@@ -84,7 +84,7 @@ it('can be skipped from start to end, saving nothing but that setup is done', as
   for (const next of [CONTENT, PEOPLE, READY]) {
     press('Skip');
     await waitFor(() => expect(heading().textContent).toBe(next));
-    expect(heading()).toBe(document.activeElement);
+    await waitFor(() => expect(heading()).toBe(document.activeElement));
   }
   nothingSaved();
   expect(finishSetup).toHaveBeenCalledExactlyOnceWith(COMPANY);
