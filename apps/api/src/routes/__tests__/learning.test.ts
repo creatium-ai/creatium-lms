@@ -71,7 +71,7 @@ describe('GET /me/courses', () => {
     expect(page.items[0].completedAt).not.toBeNull();
   });
 
-  it('pages with the cursor it hands out', async () => {
+  it('pages with the cursor it hands out, the late course first', async () => {
     const learner = await w.actor();
     const courseIds: string[] = [];
     for (let i = 0; i < 3; i += 1) {
@@ -82,8 +82,10 @@ describe('GET /me/courses', () => {
         userId: learner.id,
         courseId,
         createdAt: new Date(2026, 0, 1 + i),
+        dueAt: i === 0 ? new Date(2026, 0, 20) : null,
       });
     }
+    const [late, older, newer] = courseIds;
     const first = await learner.call('get', '/me/courses?limit=2');
     const second = await learner.call('get', `/me/courses?limit=2&cursor=${first.body.nextCursor}`);
     const listed = [
@@ -91,7 +93,7 @@ describe('GET /me/courses', () => {
       ...MyCourseList.parse(second.body).items,
     ];
     expect(first.body.items).toHaveLength(2);
-    expect(listed.map((item) => item.course.id)).toEqual([...courseIds].reverse());
+    expect(listed.map((item) => item.course.id)).toEqual([late, newer, older]);
     expect(second.body.nextCursor).toBeNull();
   });
 

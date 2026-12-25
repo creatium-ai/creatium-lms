@@ -11,11 +11,6 @@ export function toPage<Row, Key>(rows: Row[], limit: number, keyOf: (row: Row) =
   return { items, next: more ? keyOf(items[items.length - 1]) : null } satisfies Page<Row, Key>;
 }
 
-/** Makes `%`, `_` and `\` in a search mean themselves inside a LIKE pattern. */
-export function likePattern(search: string): string {
-  return `%${search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-}
-
 interface DriverError {
   code?: string;
   cause?: DriverError;

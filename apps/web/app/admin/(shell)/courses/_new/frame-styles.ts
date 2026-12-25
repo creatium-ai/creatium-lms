@@ -18,6 +18,8 @@ const GLOW = 8;
 const CLEAR_OF_BAR = 112;
 // At 400% zoom a bar that stays would leave no room to read.
 export const TINY = '@media (max-width: 559.95px) and (max-height: 499.95px)';
+/** A phone held upright, as one on its side has its buttons at the top. */
+const PHONE = '@media (max-width: 559.95px)';
 export const SMALLEST = '@media (max-width: 360px)';
 
 /** The padding the shell's page has on one side, which a bar takes back to reach the edge. */
@@ -141,6 +143,7 @@ export const Body = styled('div')(({ theme }) => {
     '& :is(a, button, input, textarea)': { scrollMarginBlock: CLEAR_OF_BAR },
     // A place for a message still takes a gap while it is empty.
     [desk(theme)]: { [`${PREVIEW} > & > :empty`]: { position: 'absolute' } },
+    '[data-first] > &': { alignContent: 'start' },
     [theme.breakpoints.down('md')]: { alignContent: 'start' },
     [SHORT_SCREEN]: {
       alignContent: 'start',
@@ -187,6 +190,10 @@ export const Exit = styled('button')(({ theme }) => ({
 }));
 
 export const BackCell = styled('div')(({ theme }) => ({
+  // Alone in its bar it is as wide as what is above it, and needs no arrow.
+  [PHONE]: {
+    '&:has(+ :empty)': { flex: 1, '& > button': { width: '100%' }, '& svg': { display: 'none' } },
+  },
   // On the narrowest phone its arrow leaves the room to the two buttons beside it.
   '@media (max-width: 339.95px)': { '& > button': { paddingInline: 14 } },
   [SHORT_SCREEN]: {
@@ -199,6 +206,7 @@ export const NextCell = styled('div')(({ theme }) => ({
   display: 'flex',
   gap: theme.maker.space.sm,
   [theme.breakpoints.down('sm')]: { flex: 1, '& > button': { flex: 1, paddingInline: 10 } },
+  [PHONE]: { '&:empty': { display: 'none' } },
   [SHORT_SCREEN]: {
     ...shortCell('next', theme.maker.surface.card),
     display: 'flex',

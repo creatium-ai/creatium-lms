@@ -55,7 +55,11 @@ For a company's own app, first set `CONNECTOR_RETURN_URL` to the return page of
 the web app, such as `https://lms.example.com/connections/return`, and restart the API. Then make
 the app at the provider, and add it as an admin of the LMS, in the admin area under
 **Settings > Connections > Connectors**: choose **Connect** on the provider's card, and enter the client ID and
-the client secret. The page shows the return address to enter at the provider.
+the client secret. On a server with ready-made apps, choose **Use your own apps** first.
+
+Linear and GitHub open with the form filled in, so nothing else is needed there. At the others, use
+**Copy address** and paste it as the return address. GitHub's form is for your own GitHub account:
+install the app in the company's organization afterwards, and transfer it there if it should own it.
 
 Learners see only the connectors that were added there, and the API refuses every other one.
 Removing one, from the menu on its card, disconnects everyone who used it and deletes their tokens

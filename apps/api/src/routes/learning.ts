@@ -29,7 +29,7 @@ import { logLearned } from '../learning/log-events.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerActiveCourse } from './active-course.js';
-import { EnrolmentListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
+import { MyCoursesListKey, noSuchCourse, toAttemptProgress, toMyCourse } from './course-shapes.js';
 import { courseTool, progressTool, listMyCoursesTool } from './course-tools.js';
 import { registerLaunch } from './learning-launch.js';
 import { REFUSED } from './learning-refusals.js';
@@ -57,7 +57,7 @@ function registerMyCourses(api: Api, db: () => Database): void {
     mcp: listMyCoursesTool,
     handler: async ({ principal, query }) => {
       const learner = { organisationId: principal.organisationId, userId: principal.id };
-      const after = decodeCursor(EnrolmentListKey, query.cursor);
+      const after = decodeCursor(MyCoursesListKey, query.cursor);
       const [page, activeCourseId] = await Promise.all([
         listMyCourses(db(), { ...learner, after, limit: query.limit }),
         after ? undefined : findActiveCourse(db(), learner),
