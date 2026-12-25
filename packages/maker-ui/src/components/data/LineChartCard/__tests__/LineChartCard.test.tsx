@@ -4,6 +4,7 @@ import { auditExampleSet } from '../../../../test/examples';
 import { renderMaker } from '../../../../test/render';
 import { stubResizeObserver } from '../../../../test/resizeObserver';
 import { computedColour } from '../../../../test/colour';
+import { NEAR_GOLDS } from '../../../../theme/__tests__/lineColours.data';
 import { makerTokens } from '../../../../theme/tokens';
 import { MotionPreference } from '../../../../motion/shared/MotionPreference';
 import { MakerProvider } from '../../../../theme/MakerProvider';
@@ -44,8 +45,8 @@ describe('LineChartCard', () => {
   it('dashes a line, and its legend, when its colour looks like the one before', () => {
     const [first, second] = MINUTES_SERIES;
     const series = [
-      { ...first!, color: '#855E15' },
-      { ...second!, color: '#7F5E19' },
+      { ...first!, color: NEAR_GOLDS[0] },
+      { ...second!, color: NEAR_GOLDS[1] },
     ];
     const { container } = renderMaker(card({ series }));
     const lines = [...container.querySelectorAll('.recharts-line-curve')];
