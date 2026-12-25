@@ -14,13 +14,19 @@ import type { CodeState } from './people-import-code.ts';
 import { treeNow } from './org-tree.ts';
 import { seedPeople } from './people-data.ts';
 import { readChanges, readNewPerson, readQuery, readRole } from './people-input.ts';
-import { holdsUnitRole, listed, peopleOverUnits, unitRolesOf, unitsOf } from './people-teams.ts';
+import {
+  letManage,
+  listed,
+  peopleOverUnits,
+  pickedByUnitRole,
+  unitRolesOf,
+  unitsOf,
+} from './people-teams.ts';
 import {
   createPerson,
   deactivatePerson,
   giveRole,
   listPeople,
-  NO_ROLE,
   permissionsOf,
   reactivatePerson,
   removeRole,
@@ -45,6 +51,8 @@ export type PeopleControl =
   | { op: 'slow'; q: string; ms: number }
   | { op: 'edit'; id: string; patch: Partial<Person> }
   | { op: 'remove'; id: string }
+  /** Someone of the organisation manages these units from now on. */
+  | { op: 'manages'; id: string; units: string[] }
   | { op: 'editGroup'; id: string; patch: Partial<MockGroup> }
   | { op: 'removeGroup'; id: string }
   /** How every invite mail goes from now on. `not_configured` also turns `/mail/status` off. */
@@ -171,14 +179,10 @@ async function list(call: Call): Promise<Answer> {
     await wait(call.state.slow.ms);
   }
   const people = call.state.nobodyListed ? [] : call.state.people.map(shown);
-  // A role over one unit counts: its holder is not only a learner.
-  const asked =
-    filter.value.role === NO_ROLE
-      ? people.filter((person) => !holdsUnitRole(treeNow(call.token), person.id))
-      : people;
-  const { items, nextCursor } = listPeople(asked, filter.value);
   const tree = treeNow(call.token);
   const units = unitsOf(callerOf(call.token));
+  const asked = pickedByUnitRole({ tree, units }, people, filter.value.role);
+  const { items, nextCursor } = listPeople(asked, filter.value);
   return {
     status: 200,
     body: { items: items.map((person) => listed(tree, units, person)), nextCursor },
@@ -324,11 +328,17 @@ function control(state: State, command: PeopleControl): void {
 }
 
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
-  const state = stateFor(url.searchParams.get('token') ?? '');
+  const token = url.searchParams.get('token') ?? '';
+  const state = stateFor(token);
   if (url.pathname === LOG_PATH) {
     return { status: 200, body: { log: state.log } };
   }
-  control(state, (await readJson(req)) as PeopleControl);
+  const command = (await readJson(req)) as PeopleControl;
+  if (command.op === 'manages') {
+    letManage(treeNow(token), state.people, command);
+  } else {
+    control(state, command);
+  }
   return { status: 200, body: { status: 'ok' } };
 }
 
