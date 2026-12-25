@@ -1,12 +1,13 @@
 'use client';
 
-import { SectionCard, Switch } from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
+import { SectionCard } from '@open-lms/maker-ui';
+import { useState, type JSX } from 'react';
 import { Fold, Folds, Lead } from '../../../_ui/Fold';
 import { ProviderLogo } from '../ai/_provider/ProviderLogo';
 import { Copyable } from '../../../../_ui/Copyable';
 import * as S from './AccessCards.styles';
-import { LABELS, type Preferences, type Setting } from './preferences';
+import { LABELS, type Preferences } from './preferences';
+import { Toggle } from './Toggle';
 
 // Each assistant under the mark of the company that makes it.
 const TOOLS = [
@@ -35,36 +36,14 @@ function ConnectionLink({ url }: { url: string }): JSX.Element {
   );
 }
 
-interface ToggleProps {
-  state: Preferences;
-  setting: Setting;
-  /** The line that says why the switch is blocked. */
-  reasonId?: string;
-}
-
-function Toggle({ state, setting, reasonId }: ToggleProps): JSX.Element {
-  const { current, busy, error, setAsked } = state;
-  const blocked = setting !== 'enabled' && !current.enabled;
-  return (
-    <Switch
-      aria-label={LABELS[setting]}
-      aria-describedby={blocked ? reasonId : undefined}
-      checked={current.enabled && current[setting]}
-      disabled={busy || !!error || blocked}
-      onChange={() => setAsked(setting)}
-    />
-  );
-}
-
 /** One switch for all assistants and one for each, then the link that connects them. */
 export function AccessCards(state: Preferences): JSX.Element {
-  const { current, error } = state;
-  const reasonId = useId();
+  const { current, error, reasonId } = state;
   return (
     <S.Access>
       <SectionCard
         title={LABELS.enabled}
-        actions={<Toggle state={state} setting="enabled" />}
+        actions={<Toggle state={state} of="enabled" />}
         description={
           current.enabled ? null : <span id={reasonId}>Turn this on to use ChatGPT or Claude.</span>
         }
@@ -76,7 +55,7 @@ export function AccessCards(state: Preferences): JSX.Element {
                 <ProviderLogo provider={maker} />
               </S.Tile>
               <S.Name>{LABELS[tool]}</S.Name>
-              <Toggle state={state} setting={tool} reasonId={reasonId} />
+              <Toggle state={state} of={tool} />
             </S.Tool>
           ))}
         </S.Tools>
