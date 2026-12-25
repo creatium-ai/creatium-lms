@@ -138,6 +138,7 @@ it.each([
     },
   ],
 ])('shows an example in every box for %s, and never sends one', async (provider, examples) => {
+  action.mockResolvedValue({ kind: 'invalid', fields: ['fromAddress'] });
   show();
   await pick(provider);
   const boxes = [...document.querySelectorAll('input:not([type="radio"])')];
