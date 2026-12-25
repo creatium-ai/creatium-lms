@@ -10,14 +10,14 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { contentChecks, linkShownColumns } from './content-checks.js';
+import { contentChecks, linkShownColumns, pageOfOrganisation } from './content-checks.js';
 import { httpAddress } from './course-rules.js';
 import { COMPLETION_RULES, courses } from './courses.js';
 import { libraryItems } from './library-items.js';
 import { organisations } from './organisations.js';
 
 /** What an item can be. An LTI tool is not one yet: what it reports goes to a whole course. */
-export const ITEM_KINDS = ['link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5'] as const;
+export const ITEM_KINDS = ['link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page'] as const;
 
 /** The same bounds as the API's shapes. A place is counted from 0, so it also holds the bound. */
 export const MAX_COURSE_MODULES = 50;
@@ -86,6 +86,8 @@ export const courseItems = pgTable(
     /** Its place in the module, from 0. */
     position: integer('position').notNull(),
     contentUrl: text('content_url'),
+    /** Only a page has one: what is written in it. */
+    pageId: uuid('page_id'),
     /** Entered by the author, as for a video course; empty until it is known. */
     durationSeconds: integer('duration_seconds'),
     completionRule: text('completion_rule', { enum: COMPLETION_RULES }).notNull(),
@@ -125,7 +127,7 @@ export const courseItems = pgTable(
     check('course_items_description_length', sql`char_length(${t.description}) <= 500`),
     check(
       'course_items_kind_known',
-      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5')`,
+      sql`${t.kind} in ('link', 'video', 'coach', 'roleplay', 'scorm', 'cmi5', 'page')`,
     ),
     check(
       'course_items_removed_leaves',
@@ -137,6 +139,7 @@ export const courseItems = pgTable(
     ),
     check('course_items_content_url_http', httpAddress(t.contentUrl)),
     check('course_items_duration_in_range', sql`${t.durationSeconds} between 1 and 86400`),
+    ...pageOfOrganisation('course_items', t),
     ...contentChecks('course_items', t),
   ],
 );

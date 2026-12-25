@@ -5,6 +5,7 @@ import { CoachPlayer, RoleplayPlayer } from '../_practice/PracticePlayer';
 import { LinkedPlayer } from './LinkedPlayer';
 import { NoPlayerYet } from './NoPlayerYet';
 import { PackagePlayer } from './PackagePlayer';
+import { PagePlayer } from './PagePlayer';
 import type { LivePlayable } from './use-course';
 import { VideoPlayer } from './VideoPlayer';
 
@@ -16,6 +17,7 @@ export interface PlayerProps {
 /** The player of each kind of course. A new kind adds its player here and nowhere else. */
 export const PLAYERS: Readonly<Record<MyCourseKind, ComponentType<PlayerProps>>> = {
   link: LinkedPlayer,
+  page: PagePlayer,
   video: VideoPlayer,
   coach: CoachPlayer,
   roleplay: RoleplayPlayer,
