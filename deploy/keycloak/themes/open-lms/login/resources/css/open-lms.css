@@ -231,7 +231,7 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
   min-height: 48px;
   align-items: center;
   border: 1px solid var(--lms-line-input);
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .pf-v5-c-form-control::before,
@@ -244,7 +244,7 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
 .pf-v5-c-form-control > :is(input, select, textarea) {
   min-height: 46px;
   padding-inline: 16px;
-  border-radius: 13px;
+  border-radius: 11px;
   color: var(--lms-ink);
   font-size: 16px;
   outline: 0;
@@ -267,7 +267,7 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
 /* The password and its eye read as one box: one border and one ring around both. */
 .pf-v5-c-input-group {
   gap: 0;
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 .pf-v5-c-input-group:has(input:focus) {
@@ -280,7 +280,7 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
 
 .pf-v5-c-input-group .pf-v5-c-form-control {
   border-right: 0;
-  border-radius: 14px 0 0 14px;
+  border-radius: 12px 0 0 12px;
 }
 
 .pf-v5-c-button.pf-m-control {
@@ -288,7 +288,7 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
   min-height: 48px;
   border: 1px solid var(--lms-line-input);
   border-left: 0;
-  border-radius: 0 14px 14px 0;
+  border-radius: 0 12px 12px 0;
   background: #fff;
   color: var(--lms-teal);
 }
@@ -347,7 +347,7 @@ a.pf-v5-c-button.pf-m-secondary {
 }
 
 .pf-v5-c-button.pf-m-control:focus-visible::after {
-  border-radius: 14px;
+  border-radius: 12px;
   outline: 2px solid var(--lms-teal);
   outline-offset: -5px;
 }
@@ -358,7 +358,7 @@ a.pf-v5-c-button.pf-m-secondary {
   --lms-note-line: 1.375rem;
   margin-bottom: 18px;
   border: 1px solid #1e7c8a;
-  border-radius: 14px;
+  border-radius: 12px;
   background: #edf3f2;
   box-shadow: none;
 }

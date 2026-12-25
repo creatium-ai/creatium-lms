@@ -136,7 +136,7 @@ export const Gap = styled('div')({
   // The one field that can be here is drawn like the logo box under it.
   '& > div:has(> label)': { gap: 8 },
   '& > div > label': { fontSize: 14, lineHeight: 1.55 },
-  '& [data-field-frame]': { height: 48, padding: '0 19px', borderRadius: 15 },
+  '& [data-field-frame]': { height: 48, padding: '0 19px', borderRadius: 12 },
   '& [data-field-frame]:not(:hover, :focus-within, [data-invalid="true"])': {
     boxShadow: `inset 0 0 0 1px ${SETUP.fieldLine}`,
   },
@@ -149,7 +149,7 @@ export const Gap = styled('div')({
     gap: 30,
     marginTop: 30,
     '& > div > label': { fontSize: 14 },
-    '& [data-field-frame]': { height: 51, borderRadius: 17 },
+    '& [data-field-frame]': { height: 51, borderRadius: 12 },
     '& [data-field-frame] input': { fontSize: 16 },
   },
 });

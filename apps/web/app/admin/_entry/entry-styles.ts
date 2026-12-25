@@ -80,7 +80,7 @@ export const Card = styled('section')(({ theme }) => {
     ...FIELDS,
     '& [data-field-frame]': {
       padding: '0 17px',
-      borderRadius: 14,
+      borderRadius: 12,
       '&:not(:hover, :focus-within, [data-invalid="true"])': {
         boxShadow: `inset 0 0 0 1px ${maker.border.input}`,
       },
