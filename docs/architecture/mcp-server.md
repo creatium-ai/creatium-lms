@@ -344,8 +344,9 @@ data already shared. Discovery remains public on an enabled installation.
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
   published or not. For admins and managers it is also names, emails, roles, groups and teams of the
-  people they may see, and how each of them does in their courses: progress, dates, time spent and scores. An admin can turn each group of tools off. Turn MCP on only where the rest may
-  leave the install for the assistants people use.
+  people they may see, and how each of them does in their courses: progress, dates, time spent and
+  scores. An admin can turn each of these off on its own, as each group of tools has a switch. Turn
+  MCP on only where the rest may leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
