@@ -4,7 +4,7 @@ import { ADMIN_LOOK } from '..';
 
 type Rules = Record<string, unknown>;
 const theme = createMakerTheme(ADMIN_LOOK as object);
-const partOf = (part: keyof MakerSkin, props: object = {}): Rules =>
+const partOf = (part: keyof MakerSkin, props: Rules = {}): Rules =>
   (theme.maker.skin?.[part]?.(theme, props) ?? {}) as Rules;
 
 describe('the shapes of the admin', () => {

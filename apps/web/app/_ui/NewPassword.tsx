@@ -27,6 +27,9 @@ const ShowButton = styled('button')(({ theme: { maker } }) => ({
 
 export interface NewPasswordProps {
   ref?: Ref<HTMLInputElement>;
+  label?: string;
+  /** Left out: the shortest length. Empty: nothing. */
+  hint?: string;
   value: string;
   error?: ReactNode;
   readOnly?: boolean;
@@ -36,13 +39,14 @@ export interface NewPasswordProps {
 /** One field with "Show", and no second one to type it again. */
 export function NewPassword(props: NewPasswordProps): JSX.Element {
   const { ref, value, error, readOnly, onChange } = props;
+  const { label = 'New password', hint = PASSWORD_HINT } = props;
   const [shown, setShown] = useState(false);
   const word = shown ? HIDE : SHOW;
   return (
     <TextField
       ref={ref}
       size="lg"
-      label="New password"
+      label={label}
       placeholder="Create a password"
       type={shown ? 'text' : 'password'}
       autoComplete="new-password"
@@ -50,7 +54,8 @@ export function NewPassword(props: NewPasswordProps): JSX.Element {
       autoCorrect="off"
       spellCheck={false}
       maxLength={INVITE_LIMITS.passwordMax}
-      hint={PASSWORD_HINT}
+      // Said once: a short password's error is the hint word for word.
+      hint={hint === '' || error === hint ? undefined : hint}
       value={value}
       readOnly={readOnly}
       error={error}

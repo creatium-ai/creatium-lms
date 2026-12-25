@@ -1,10 +1,9 @@
 'use client';
 
-import { ContentUrl } from '@open-lms/contracts';
 import { useEffect, useState } from 'react';
-import { playsInFrame } from '../../../../(learner)/_course/embed-address';
 import type { FieldErrors } from '../_form/course-form';
 import { askedKind, filledIn, type Filled } from '../_form/link-shown';
+import { useLinkDefaults } from '../_form/use-link-defaults';
 import { fieldId, focusFirst } from '../_form/useCourseForm';
 import { nextKey, type Draft, type DraftItem } from './draft';
 import { SAID } from './editor-copy';
@@ -67,33 +66,19 @@ const isRepeat = (isFresh: boolean, { url, title, description }: ItemValues): bo
 
 const focusAddress = () => document.getElementById(fieldId('url'))?.focus();
 
-/** Until the author chooses, a new link to a video that plays in a frame plays here. */
-function withDefaultOpening(values: ItemValues, chosen: boolean): ItemValues {
-  if (chosen || values.kind !== 'link' || values.activity !== 'video') {
-    return values;
-  }
-  const url = ContentUrl.safeParse(values.url.trim()).data;
-  if (!url?.startsWith('https:') || new URL(url).hostname === window.location.hostname) {
-    return values;
-  }
-  return playsInFrame(url) ? { ...values, openIn: 'frame' } : values;
-}
-
 function useTyped(item: DraftItem | null) {
   const [{ values }, setFilled] = useState(() => startOf(item));
-  const [openingChosen, setOpeningChosen] = useState(item !== null);
+  const link = useLinkDefaults(item === null);
   const set = (change: Partial<ItemValues>) => {
-    if (change.openIn !== undefined) {
-      setOpeningChosen(true);
-    }
+    link.note(change);
     setFilled((now) => changed(now, change, item?.started === true));
   };
   const startNext = () => {
     setFilled(nextAfter);
-    setOpeningChosen(false);
+    link.startAgain();
     focusAddress();
   };
-  return { values: withDefaultOpening(values, openingChosen), set, startNext };
+  return { values: link.shown(values), set, startNext };
 }
 
 /** What is typed about an item, what is wrong with it, and handing it over. */

@@ -153,14 +153,19 @@ function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: O
   const publish = async (): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
-    const result = await sendAll(partsNow(), onSaved);
+    let someSaved = false;
+    const result = await sendAll(partsNow(), (part, brand) => {
+      someSaved = true;
+      onSaved(part, brand);
+    });
     setBusy(false);
     if (result?.kind === 'done') {
       setMessage({ tone: 'done', text: COPY.published });
     } else if (result) {
       setMessage({
         tone: 'failed',
-        text: wordsFor(result),
+        text: wordsFor(result, someSaved),
+        reload: result.kind === 'company_changed',
       });
     }
     return result === null || result.kind === 'done';

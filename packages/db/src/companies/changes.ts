@@ -5,6 +5,9 @@ import { giveUpMove, isPausedForMove } from '../move/move-out.js';
 import { organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
+/** Closed by a move that finished, and not opened since. */
+const moved = sql<boolean>`exists (select 1 from company_moves where organisation_id = organisations.id and finished_at = organisations.closed_at)`;
+
 export function listCompanies(db: Database) {
   const { slug, name, createdAt, closedAt } = organisations;
   return db
@@ -18,6 +21,7 @@ export function listCompanies(db: Database) {
           Number,
         ),
       storage: companyStorageBytes,
+      moved,
     })
     .from(organisations)
     .orderBy(asc(name), asc(organisations.id));
@@ -25,12 +29,13 @@ export function listCompanies(db: Database) {
 
 /**
  * Repeat requests leave the original timestamp and audit record intact. A move of the company ends
- * with the operator's decision, so nothing the new LMS asks for later can undo it.
+ * with the operator's decision, so nothing the new LMS asks for later can undo it. `had_moved`: the
+ * company is open again although it works in another LMS.
  */
 export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
   return db.transaction(async (tx) => {
     const [company] = await tx
-      .select({ id: organisations.id, closedAt: organisations.closedAt })
+      .select({ id: organisations.id, closedAt: organisations.closedAt, moved })
       .from(organisations)
       .where(eq(organisations.slug, slug))
       .for('no key update');
@@ -56,6 +61,6 @@ export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
         details: {},
       },
     );
-    return 'changed';
+    return company.moved ? 'had_moved' : 'changed';
   });
 }

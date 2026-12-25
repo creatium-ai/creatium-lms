@@ -48,12 +48,16 @@ const noShadow = {
 };
 const notice = { bg: GLASS, bar: TEAL };
 
-const CORNER: Record<string, number> = { sm: 8, md: 10, lg: 12 };
+const CORNER = new Map<unknown, number>([
+  ['sm', 8],
+  ['md', 10],
+  ['lg', 12],
+]);
 
 /** Squarish buttons: teal for the main one, warm white for the others. */
 const skin: MakerSkin = {
   button: (_theme, { variant, size }) => ({
-    borderRadius: CORNER[String(size)] ?? CORNER.md,
+    borderRadius: CORNER.get(size) ?? 10,
     ...(variant === 'secondary'
       ? {
           color: TEAL,
