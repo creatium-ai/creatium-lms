@@ -6,6 +6,8 @@ import { Card } from '../../../_ui/parts';
 
 const WRAP = 'anywhere';
 
+/** Room for things side by side. */
+export const ROOMY = '@container page (min-width: 560px)';
 // Room for the table at its narrowest and the card around it.
 const TABLE_CONTENT = '@container page (min-width: 760px)';
 
@@ -37,7 +39,7 @@ export const TableOnly = styled(Card)(({ theme }) => ({
 export const Pair = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.lg,
-  '@container page (min-width: 560px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+  [ROOMY]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
 }));
 
 export const Chain = styled('ul')(({ theme }) => ({
@@ -82,8 +84,6 @@ export const Mark = styled('span')(({ theme }) => ({
   background: theme.maker.scale.teal['600'],
   color: theme.maker.surface.card,
 }));
-
-export const Muted = styled('span')(({ theme }) => ({ color: theme.maker.text.secondary }));
 
 export const NoMark = styled('span')(({ theme }) => ({ color: theme.maker.scale.stone['400'] }));
 

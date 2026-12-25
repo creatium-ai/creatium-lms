@@ -4,7 +4,7 @@ import { ArrowRightIcon } from '@open-lms/maker-ui';
 import type { PersonUnitRole } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { ActionLink } from '../../../_ui/parts';
-import { ROLES_PATH } from '../../roles/_state/address';
+import { unitManagersHref } from '../../roles/_state/address';
 import { roleOver } from '../_copy/roles';
 import * as S from './styles';
 import type { TeamRolesView } from './team-roles';
@@ -57,7 +57,7 @@ export function TeamRoles({ view }: { view: TeamRolesView }): JSX.Element {
         <S.Small role="status">{PROBLEM}</S.Small>
       )}
       <div>
-        <ActionLink href={ROLES_PATH}>
+        <ActionLink href={unitManagersHref(null)}>
           Change on Roles
           <ArrowRightIcon />
         </ActionLink>

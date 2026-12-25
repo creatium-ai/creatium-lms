@@ -8,8 +8,7 @@ import { renderInTheme } from '../../../../../../test/render';
 import { changePersonAction } from '../../../people/_actions/actions';
 import type { Viewer } from '../../../people/_person/rules';
 import { findPeopleAction } from '../../../people/_pick/actions';
-import { MATRIX } from '../../_copy/matrix';
-import type { RolesState } from '../../_state/address';
+import type { RoleChoice, RolesState } from '../../_state/address';
 import type { HoldersView, RolesView } from '../../_state/load';
 import { RolesScreen } from '../RolesScreen';
 
@@ -54,7 +53,7 @@ const people = (...list: Person[]): HoldersView => ({
   recovered: false,
 });
 function show(
-  role: Role,
+  role: RoleChoice,
   holders: HoldersView,
   viewer: Viewer = ADMIN,
   after: string | null = null,
@@ -147,29 +146,72 @@ describe('the roles page', () => {
     expect(said).toEqual(['People, teams and roles', '-No', 'Read', '-No', 'Yes', 'Read']);
   });
 
-  it('has a closed card per role: what it is for, how many hold it and how much it may do', () => {
+  it('offers each role once, with how many hold it, and marks the one that is picked', () => {
     show('author', people(AUTHOR));
-    const cards = within(screen.getByRole('list', { name: 'Who can do what' }));
-    expect(cards.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      `AdminRuns the whole LMS: people, courses and settings.1 person, can do ${MATRIX.length} of ${MATRIX.length}`,
-      `CreatorMakes and publishes courses.2 people, can do 2 of ${MATRIX.length}`,
-      `ManagerSees how their own teams are doing.1 person, can do 3 of ${MATRIX.length}`,
-      `LearnerTakes the courses they are given.100+ people, can do 1 of ${MATRIX.length}`,
-      `AuditorReads people, progress and the audit log. Changes nothing.1 person, can do 4 of ${MATRIX.length}`,
+    const cards = within(screen.getByRole('navigation', { name: 'Roles' })).getAllByRole('link');
+    expect(cards.map((card) => card.textContent)).toEqual([
+      'Admin1 person',
+      'Creator2 people',
+      'Manager1 person',
+      'Learner100+ people',
+      'Auditor1 person',
     ]);
-    expect(cards.queryByRole('list')).toBeNull();
+    expect(cards.map((card) => card.getAttribute('aria-current'))).toEqual(
+      cards.map((_, place) => (place === 1 ? 'true' : null)),
+    );
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  it('opens a card to every permission, saying Yes or No', async () => {
+  it('keeps the pick in the address', () => {
+    show('author', people(AUTHOR), ADMIN, 'c1');
+    const cards = within(screen.getByRole('navigation', { name: 'Roles' }));
+    expect(cards.getAllByRole('link').map((card) => card.getAttribute('href'))).toEqual([
+      '/admin/roles',
+      '/admin/roles?role=author',
+      '/admin/roles?role=manager',
+      '/admin/roles?role=none',
+      '/admin/roles?role=auditor',
+    ]);
+  });
+
+  it('says in one panel what the role is for, who has it and what they can do', () => {
     show('author', people(AUTHOR));
-    const toggle = screen.getByRole('button', { name: /^Creator/, expanded: false });
-    await click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    const allowed = within(screen.getByRole('list', { name: 'What Creator may do' }));
-    const said = allowed.getAllByRole('listitem').map((item) => item.textContent);
-    expect(said).toHaveLength(MATRIX.length);
-    expect(said).toContain('Add coursesYes');
-    expect(said).toContain('People, teams and rolesNo');
+    const panel = within(screen.getByRole('region', { name: 'Creator' }));
+    expect(panel.getByText('Makes and publishes courses.')).toBeTruthy();
+    const who = within(panel.getByRole('region', { name: 'Who has it' }));
+    expect(who.getByRole('link', { name: 'Farid Haddad' })).toBeTruthy();
+    const can = within(panel.getByRole('region', { name: 'What they can do' }));
+    expect(can.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
+      'Take courses',
+      'Add courses',
+    ]);
+  });
+
+  it('says Read for what a role only looks at', () => {
+    show('manager', people());
+    const can = within(screen.getByRole('region', { name: 'What they can do' }));
+    expect(can.getByText('People, teams and roles').closest('li')?.textContent).toBe(
+      'People, teams and rolesRead',
+    );
+  });
+
+  it('lists the learners with nothing to give or to take', () => {
+    show('none', people(NEWCOMER));
+    const panel = within(screen.getByRole('region', { name: 'Learner' }));
+    const list = within(panel.getByRole('list', { name: 'People with no role' }));
+    expect(list.getByRole('link', { name: 'Tomas Berg' })).toBeTruthy();
+    expect(panel.queryByRole('button')).toBeNull();
+    expect(
+      within(panel.getByRole('list', { name: 'What Learner may do' })).getAllByRole('listitem'),
+    ).toHaveLength(1);
+  });
+
+  it('has the managers over a unit only where the managers are', () => {
+    show('author', people(AUTHOR));
+    expect(screen.queryByRole('region', { name: 'Managers over a unit' })).toBeNull();
+    cleanup();
+    show('manager', people());
+    expect(screen.getByRole('region', { name: 'Managers over a unit' })).toBeTruthy();
   });
 });
 
@@ -184,13 +226,6 @@ describe('who holds a role', () => {
     expect(list.queryByRole('button', { name: /from Rosa Lind/ })).toBeNull();
     expect(getComputedStyle(list.getByText('rosa.lind@example.org')).whiteSpace).toBe('nowrap');
     expect(list.getByText(/Given by your directory sync/)).toBeTruthy();
-  });
-
-  it('changes the role shown through the address', async () => {
-    show('author', people(AUTHOR));
-    await click(screen.getByRole('tab', { name: /^Admin/ }));
-    await userEvent.keyboard('{Enter}');
-    expect(router.push).toHaveBeenCalledWith('/admin/roles', { scroll: false });
   });
 
   it('says so when no one holds the role', () => {
@@ -225,14 +260,14 @@ describe('who holds a role', () => {
 
   it('does not offer the admin role to someone who may do less', () => {
     show('admin', people(), LESSER);
-    expect(screen.queryByRole('button', { name: /^Give the Admin role/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Give this role' })).toBeNull();
     expect(screen.getByText(/This role allows more than your own roles do/)).toBeTruthy();
   });
 
   it('lists the auditors with Remove, and no way to give the role', () => {
     show('auditor', people(aPerson({ roles: [held('auditor')] })));
     expect(screen.getByRole('button', { name: /^Remove the Auditor role/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Give the Auditor role/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Give this role' })).toBeNull();
   });
 
   it.each([
@@ -279,12 +314,28 @@ describe('who holds a role', () => {
 });
 
 describe('giving a role', () => {
+  const giveThis = () => screen.getByRole('button', { name: 'Give this role' });
   async function pick(person: Person): Promise<void> {
+    if (giveThis().getAttribute('aria-expanded') === 'false') {
+      await click(giveThis());
+    }
     vi.mocked(findPeopleAction).mockResolvedValue({ kind: 'found', items: [person], next: null });
     await click(screen.getByRole('button', { name: /^Give the Creator role/ }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Find a person' }), 'tom');
     await click(await screen.findByRole('option', { name: /Tomas Berg|Farid Haddad/ }));
   }
+
+  it('opens the search for a person when asked, with the focus on it, and closes it again', async () => {
+    show('author', people(AUTHOR), ADMIN);
+    expect(screen.queryByRole('button', { name: /^Give the Creator role/ })).toBeNull();
+    await click(giveThis());
+    const field = screen.getByRole('button', { name: /^Give the Creator role/ });
+    expect(document.activeElement).toBe(field);
+    const search = document.getElementById(giveThis().getAttribute('aria-controls') ?? '');
+    expect(search?.contains(field)).toBe(true);
+    await click(giveThis());
+    expect(screen.queryByRole('button', { name: /^Give the Creator role/ })).toBeNull();
+  });
 
   it('asks first, then gives the role and says so', async () => {
     vi.mocked(changePersonAction).mockResolvedValue({
@@ -303,6 +354,7 @@ describe('giving a role', () => {
     expect((await answered('status', /now has/)).textContent).toBe(
       'Tomas Berg now has the Creator role.',
     );
+    expect(giveThis().getAttribute('aria-expanded')).toBe('false');
   });
 
   it.each([

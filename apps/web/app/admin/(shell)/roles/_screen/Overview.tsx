@@ -9,11 +9,12 @@ import { roleLabel } from '../../people/_copy/roles';
 import { MATRIX, type MatrixRow } from '../_copy/matrix';
 import * as C from '../_copy/screen';
 import { columnRoles } from '../_rules/shown';
-import type { RoleCount } from '../_state/load';
+import type { RoleCount, RolesView } from '../_state/load';
 import { Held } from './Held';
-import type { RoleCardsProps } from './RoleCards';
 import * as S from './styles';
 import { Tag } from './Tag';
+
+type WhoHas = Pick<RolesView, 'counts' | 'learners'>;
 
 // The narrowest content the table is drawn in, so it never scrolls sideways.
 const TABLE_MIN_WIDTH = 700;
@@ -32,7 +33,7 @@ function Count({ count }: { count: number | string | undefined }): JSX.Element |
   );
 }
 
-const columnsFor = ({ counts, learners }: RoleCardsProps): TableColumn<MatrixRow>[] => [
+const columnsFor = ({ counts, learners }: WhoHas): TableColumn<MatrixRow>[] => [
   {
     key: 'what',
     header: 'What they may do',
@@ -63,7 +64,7 @@ const columnsFor = ({ counts, learners }: RoleCardsProps): TableColumn<MatrixRow
 ];
 
 /** "Who can do what", straight from the contract's table of roles and permissions. */
-const PermissionTable = (props: RoleCardsProps): JSX.Element => (
+const PermissionTable = (props: WhoHas): JSX.Element => (
   <S.TableOnly>
     <Table
       caption={C.TABLE_TITLE}
@@ -109,7 +110,7 @@ function RoleFacts(): JSX.Element {
 }
 
 /** The roles side by side, where they apply and who gives them. Closed until it is asked for. */
-export const MoreAboutRoles = (props: RoleCardsProps): JSX.Element => (
+export const MoreAboutRoles = (props: WhoHas): JSX.Element => (
   <More title={C.MORE_TITLE}>
     <PermissionTable {...props} />
     <RoleFacts />

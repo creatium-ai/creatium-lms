@@ -24,6 +24,10 @@ const main = (page: Page): Locator => page.getByRole('main');
 const units = (page: Page): Locator =>
   main(page).getByRole('region', { name: 'Managers over a unit' });
 
+/** Opens the search for who gets the role that is picked. */
+const giveThis = (page: Page): Promise<void> =>
+  main(page).getByRole('button', { name: 'Give this role' }).click();
+
 async function pickPerson(page: Page, field: string, text: string, name: string): Promise<void> {
   await main(page)
     .getByRole('button', { name: new RegExp(`^${field}`) })
@@ -45,6 +49,7 @@ test.describe('a role across the organisation and a deactivated person', () => {
   test('the picker does not offer the role, and says why', async ({ page, signInAs }) => {
     await signInAs('admin');
     await open(page, '?role=author');
+    await giveThis(page);
     await pickPerson(page, 'Give the Creator role', 'lena tanaka', 'Lena Tanaka');
     await expectRefusedUpFront(page, DEACTIVATED);
   });
@@ -56,6 +61,7 @@ test.describe('a role across the organisation and a deactivated person', () => {
   }) => {
     const token = await signInAs('admin');
     await open(page, '?role=author');
+    await giveThis(page);
     await pickPerson(page, 'Give the Creator role', 'mbeki', 'Grace Mbeki');
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByText('Give Grace Mbeki the Creator role?')).toBeVisible();

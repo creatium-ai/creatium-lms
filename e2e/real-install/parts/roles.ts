@@ -51,6 +51,7 @@ const openRoles = (page: Page, query: string): Promise<void> =>
 export async function giveRoleOnRolesPage(page: Page, who: Someone): Promise<void> {
   const main = page.getByRole('main');
   await openRoles(page, 'manager');
+  await main.getByRole('button', { name: 'Give this role' }).click();
   await main.getByRole('button', { name: /^Give the Manager role/ }).click();
   await page.getByRole('combobox', { name: 'Find a person' }).fill(who.first);
   await page.getByRole('option', { name: new RegExp(nameOf(who)) }).click();

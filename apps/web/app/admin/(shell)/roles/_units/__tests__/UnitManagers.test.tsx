@@ -46,7 +46,7 @@ const holder = (id: string, name: string, ...sources: string[]): UnitRoleHolder 
 });
 const GRACE = holder('11111111-1111-4111-8111-111111111106', 'Grace Mbeki', 'manual');
 const FARID = holder('11111111-1111-4111-8111-111111111103', 'Farid Haddad', 'scim');
-const state = (unit: string | null): RolesState => ({ role: 'admin', after: null, unit });
+const state = (unit: string | null): RolesState => ({ role: 'manager', after: null, unit });
 const unitView = (...managers: UnitRoleHolder[]): UnitView => ({
   kind: 'unit',
   unit: SALES,
@@ -107,7 +107,9 @@ describe('managers over a unit', () => {
     await click(screen.getByRole('button', { name: /^Choose a unit/ }));
     await userEvent.type(screen.getByRole('combobox', { name: 'Choose a unit' }), 'sal');
     await click(await screen.findByRole('option', { name: /Sales/ }));
-    expect(router.push).toHaveBeenCalledWith(`/admin/roles?unit=${UNIT_ID}`, { scroll: false });
+    expect(router.push).toHaveBeenCalledWith(`/admin/roles?role=manager&unit=${UNIT_ID}`, {
+      scroll: false,
+    });
   });
 
   it('lists the managers, with Remove only for a role given by hand', () => {

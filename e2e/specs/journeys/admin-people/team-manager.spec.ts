@@ -123,7 +123,7 @@ test('an admin reads the teams a person manages, and where to change them', asyn
   ]);
   await expect(roles.getByRole('link', { name: 'Change on Roles' })).toHaveAttribute(
     'href',
-    '/admin/roles',
+    '/admin/roles?role=manager#managers-over-a-unit',
   );
   await atEverySize(page, async () => {
     await expect(roles.getByText('Manager over')).toBeVisible();
