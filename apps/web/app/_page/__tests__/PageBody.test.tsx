@@ -152,7 +152,7 @@ describe('another site in a page', () => {
     expect(frame.getAttribute('allow')).toBe('fullscreen');
     expect(frame.getAttribute('sandbox')).not.toContain('allow-top-navigation');
     expect(frame.dataset.height).toBe('tall');
-    const out = screen.getByRole('link', { name: 'Open in a new tab' });
+    const out = screen.getByRole('link', { name: 'Open in a new tab, Calls by month' });
     expect(out.getAttribute('href')).toBe('https://example.org/chart');
     expect(out.getAttribute('rel')).toBe('noopener noreferrer');
   });
