@@ -118,6 +118,26 @@ test.describe('a lesson in the Room', () => {
     await expect(page).toHaveURL(/\/courses$/);
   });
 
+  test('chosen offline waits for the connection, and says so', async ({
+    context,
+    pageExpecting,
+    signInAs,
+  }) => {
+    const page = await pageExpecting([/ERR_INTERNET_DISCONNECTED/, /request failed: /]);
+    const learner = new LearnerModulesPage(page);
+    const question = page.getByRole('alertdialog', { name: 'There is no connection' });
+    await signInAs('modules-learner');
+    await learner.openCourse(MODULE_COURSES.onboarding);
+    await context.setOffline(true);
+    await learner.main.getByRole('link', { name: /Why price objections happen/ }).click();
+    await expect(question).toBeVisible();
+    await expectNoA11yViolations(page);
+    await context.setOffline(false);
+    await question.getByRole('button', { name: 'Try again' }).click();
+    await expect(learner.heading('Why price objections happen')).toBeVisible();
+    await expect(question).toHaveCount(0);
+  });
+
   for (const [place, start] of [
     [3, 'Start the roleplay'],
     [4, 'Start coaching'],
