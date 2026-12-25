@@ -89,6 +89,8 @@ tool (`tool_reports`).
   `LTI_FRAME_ANCESTORS`, so another site cannot sign its visitor in as somebody else.
 - **The page.** The auto-post page allows only its own script, by hash, sets
   `frame-ancestors` from `LTI_FRAME_ANCESTORS`, and is sent `no-store` and `no-referrer`.
+- **When it cannot go on.** The learner's browser always gets a plain page that says what to do,
+  also when the fault is the install's own (500). The reason is in the log only.
 
 ## What the tool learns about the person
 
@@ -105,6 +107,10 @@ The platform's RSA key is made at first use and kept in `lti_platform_keys`, its
 sealed with AES-256-GCM under `LTI_KEY_ENCRYPTION_KEY` (the `kid` is bound in, so a sealed key
 copied to another row does not open). There is no cloud KMS: the install's secret store holds
 the one setting. `/lti/jwks` serves every published key with its `kid`.
+
+To change `LTI_KEY_ENCRYPTION_KEY`, put the value it had in `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`.
+Without it the key made before does not open, and every launch fails with the log line
+`lti launch failed`, which names the `kid`.
 
 `POST /admin/lti/keys/rotate` publishes a new key at once and makes it sign **10 minutes**
 later, longer than the 5 minutes tools are told to cache the key set. The old key signs until

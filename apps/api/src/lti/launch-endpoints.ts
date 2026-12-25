@@ -24,6 +24,8 @@ import {
 import { type LtiContext } from './context.js';
 
 export const AGAIN = 'This launch has ended. Go back to the LMS and open the course again.';
+export const NOT_NOW =
+  'This could not be opened because of a problem with the LMS. Close this page and try again later. If it happens again, tell your administrator.';
 
 const page = (ctx: LtiContext, res: Response, status: number) =>
   answerPage(res, status, AGAIN, ctx.settings.frameAncestors);

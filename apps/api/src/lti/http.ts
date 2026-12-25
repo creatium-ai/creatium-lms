@@ -18,6 +18,13 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const paramsOf = (req: Request): Record<string, unknown> =>
   req.method === 'POST' ? ((req.body as Record<string, unknown> | undefined) ?? {}) : req.query;
 
+/** The launch a browser's request is about: the start names it, the tool hands it back as its hint. */
+export function launchIdOf(req: Request): string | undefined {
+  const { launch, lti_message_hint: hint } = paramsOf(req);
+  const id = hint ?? launch;
+  return typeof id === 'string' && UUID.test(id) ? id : undefined;
+}
+
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
