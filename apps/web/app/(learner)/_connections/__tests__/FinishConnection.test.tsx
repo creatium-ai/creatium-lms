@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import { finishSignIn } from '../../_client/learner-api';
+import { backFrom, leaveFor } from '../away';
 import { FinishConnection } from '../FinishConnection';
 
 vi.mock(
@@ -15,13 +16,14 @@ vi.mock('../../_client/learner-api', () => ({ finishSignIn: vi.fn() }));
 const show = (over: object = {}) =>
   renderInTheme(
     <StrictMode>
-      <FinishConnection state="s" code="c" declined={false} {...over} />
+      <FinishConnection state="s" code="c" declined={false} refused={false} {...over} />
     </StrictMode>,
   );
 
 beforeEach(() => {
   resetNavigation('/connections/return');
   vi.mocked(finishSignIn).mockReset();
+  window.sessionStorage.clear();
 });
 afterEach(cleanup);
 
@@ -55,7 +57,18 @@ describe('coming back from the provider', () => {
     expect(navigation.replace).not.toHaveBeenCalled();
   });
 
+  it('says who refused it, and to tell the admin', async () => {
+    leaveFor({ id: 'linear', name: 'Linear' });
+    show({ code: '', refused: true });
+    expect(await screen.findByText(/^Linear refused the sign-in.*Tell your admin/)).toBeTruthy();
+    expect(finishSignIn).not.toHaveBeenCalled();
+    // It was said here, so Settings does not say it again.
+    expect(backFrom()).toBeNull();
+  });
+
   it.each([
+    [{ code: '', refused: true }, /The sign-in was refused/],
+    [{ declined: true, refused: true }, /did not allow access/],
     [{ declined: true }, /did not allow access/],
     [{ code: '' }, /not complete/],
   ])('sends nothing when there is nothing to finish: %j', (over, text) => {
