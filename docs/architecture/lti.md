@@ -145,6 +145,24 @@ time has no end (a unique index), and rotations take turns under an advisory loc
   (`/lti/auth` rechecks) and later scores (403): the tool's word is not taken for someone who
   left. A `userId` the tool was never given is 400.
 
+## What gets logged
+
+One line per event, with ids only: never a name, an address, a score or a comment. Each also
+carries the request's `reqId`.
+
+| Message             | Fields                                                                     |
+| ------------------- | -------------------------------------------------------------------------- |
+| `lti tool launched` | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`  |
+| `lti launch failed` | `launchId`, `error`, `stack` (error level): the install's own fault        |
+| `lti score taken`   | `toolId`, `organisationId`, `lineItemId`, `subject`                        |
+| `lti score ignored` | the same and `reason`: `stale`, a score as new or newer is kept            |
+| `lti score refused` | the same and `reason`; `subject` only when the person is one the LMS knows |
+
+`subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
+`invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
+`no_line_item`, `unknown_person` or `not_enrolled`; what the tool sent is never repeated. A body
+that is not JSON or is too large is refused before it is read, and has the request's line only.
+
 ## Out of scope
 
 Names and Role Provisioning Services, Deep Linking, line item create, change and delete

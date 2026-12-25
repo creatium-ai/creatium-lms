@@ -6,6 +6,9 @@ import { launchFor, personFor, rolesFor } from '../claims.js';
 const launch = (allowedFields: AuthenticatedLaunch['allowedFields']): AuthenticatedLaunch => ({
   launchId: crypto.randomUUID(),
   organisationId: crypto.randomUUID(),
+  toolId: crypto.randomUUID(),
+  userId: crypto.randomUUID(),
+  attemptId: crypto.randomUUID(),
   clientId: crypto.randomUUID(),
   deploymentId: crypto.randomUUID(),
   subject: crypto.randomUUID(),

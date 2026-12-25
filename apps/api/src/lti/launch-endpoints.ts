@@ -10,6 +10,7 @@ import {
 } from '@open-lms/db';
 import { lti } from '@open-lms/standards';
 import { launchFor } from './claims.js';
+import { logLaunched } from './log-lines.js';
 import {
   answerPage,
   bindCookieOf,
@@ -178,6 +179,7 @@ async function authenticate(ctx: LtiContext, req: Request, res: Response): Promi
     path: bindCookiePath(ctx.settings.publicUrl),
   });
   const idToken = await signedLaunch(ctx, spent, checked.request.nonce);
+  logLaunched(ctx, res, spent);
   const fields = withState({ id_token: idToken }, checked.request.state);
   await postPage(ctx, res, redirectUri, fields);
 }
