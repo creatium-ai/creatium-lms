@@ -52,7 +52,8 @@ beforeEach(async () => {
 async function wait(minutes: number) {
   const earlier = sql`make_interval(mins => ${minutes}::int)`;
   await t.db.execute(sql`update company_moves set connected_at = connected_at - ${earlier},
-    paused_at = paused_at - ${earlier} where organisation_id = ${oak}`);
+    paused_at = paused_at - ${earlier},
+    finished_at = finished_at - ${earlier} where organisation_id = ${oak}`);
   await t.db.execute(
     sql`update organisations set closed_at = closed_at - ${earlier} where id = ${oak}`,
   );
@@ -172,6 +173,12 @@ describe('a move that is finished', () => {
     expect(await isClosed()).toBe(false);
     expect(await finish()).toBe('unknown');
     expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
+    // Closed once more, for a reason that has nothing to do with the move.
+    expect(await setCompanyClosed(t.db, slug, true)).toBe('changed');
+    expect(await finish()).toBe('unknown');
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
+    const shown = (await listCompanies(t.db)).find((company) => company.slug === slug);
+    expect(shown?.moved).toBe(false);
   });
 
   it('stays closed under an API from before `finished_at`, which takes it for one going on', async () => {
@@ -191,12 +198,30 @@ describe('a move that is finished', () => {
       expect(await isClosed()).toBe(true);
     }
     // It has marked the move as canceled. The new LMS still learns that it is the one in use.
-    await t.db
-      .update(companyMoves)
-      .set({ finishedAt: new Date(), canceledAt: new Date() })
-      .where(eq(companyMoves.organisationId, oak));
+    await t.db.execute(sql`update company_moves set canceled_at = now(),
+      finished_at = (select closed_at from organisations where id = ${oak})
+      where organisation_id = ${oak}`);
     expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('finished');
     expect(await finish()).toBe('finished');
+    // And the operator is still told, before they open it and when they do.
+    const shown = (await listCompanies(t.db)).find((company) => company.slug === slug);
+    expect(shown?.moved).toBe(true);
+    expect(await setCompanyClosed(t.db, slug, false)).toBe('had_moved');
+  });
+
+  it('says nothing about the next move, which another new LMS has the key of', async () => {
+    await pause();
+    await finish();
+    await setCompanyClosed(t.db, slug, false);
+    const next = { codeHash: tokenFor(`next ${serial}`).tokenHash, lifetimeMinutes: 60 };
+    await makeMoveCode(t.db, admin, anyone, next);
+    const keyHash = tokenFor(`next key ${serial}`).tokenHash;
+    expect(await connectMove(t.db, { ...next, keyHash }, FROM)).toBeDefined();
+    expect(await pauseForMove(t.db, { ...key, keyHash }, FROM)).toBe('paused');
+    expect(await finish()).toBe('unknown');
+    expect(await cancelMoveByKey(t.db, key.keyHash, 'late')).toBe('canceled');
+    expect(await isClosed()).toBe(true);
+    expect(await finishMoveOut(t.db, { ...key, keyHash }, FROM)).toBe('finished');
   });
 
   it('is on record once, under the admin who made the code', async () => {
