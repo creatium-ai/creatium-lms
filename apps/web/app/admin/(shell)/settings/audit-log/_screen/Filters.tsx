@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { ActionLink } from '../../../../_ui/parts';
 import { GROUP_KEYS, GROUP_LABELS } from '../_copy/actions';
 import * as C from '../_copy/screen';
-import { AUDIT_PATH, hasFilters, type AuditState } from '../_state/address';
+import { clearHref, hasFilters, type AuditState } from '../_state/address';
 import { toDays, toTimes } from '../_state/dates';
 import type { FilterNames } from '../_state/load';
 import { PartyFilter } from './PartyFilter';
@@ -89,7 +89,7 @@ export function Filters({ state, names, onChange, onClear }: FiltersProps): JSX.
       <TimeFilter state={state} onChange={onChange} />
       {hasFilters(state) ? (
         <S.Clear>
-          <ActionLink href={AUDIT_PATH} onClick={onClear}>
+          <ActionLink href={clearHref(state)} onClick={onClear}>
             {C.CLEAR}
           </ActionLink>
         </S.Clear>
