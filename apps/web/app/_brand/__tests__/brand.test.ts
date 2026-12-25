@@ -181,6 +181,10 @@ describe('a look', () => {
       [at('--teal-mid'), at('--cream')],
       [at('--number'), paper],
       [at('--number'), at('--cream')],
+      [at('--teal'), at('--surface')],
+      [at('--number'), at('--surface')],
+      [LEARNER_INK, at('--surface')],
+      [LEARNER_SOFT_INK, at('--surface')],
       [LEARNER_INK, paper],
       [LEARNER_SOFT_INK, paper],
       // Also over a picture of the organization's own, black or white, under its layer of paper.
@@ -191,6 +195,8 @@ describe('a look', () => {
     ] as const) {
       expect(contrastRatio(words, ground), `${words} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
+    // A large card has only a trace of the color.
+    expect(contrastRatio('#FFFFFF', at('--surface'))).toBeLessThan(1.06);
     // Shapes without words: a button on a teal card, and a progress bar on paper.
     expect(contrastRatio(at('--gold-on-teal'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
     expect(contrastRatio(at('--gold'), paper)).toBeGreaterThanOrEqual(1.5);

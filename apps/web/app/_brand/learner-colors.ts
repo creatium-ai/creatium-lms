@@ -1,7 +1,7 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
 import { readable, toHex, toHsl, wordsOn } from './color';
-import { drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
+import { ALMOST_WHITE, drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
 
 /** What a filled shape needs to be seen on teal, such as the button on the current module. */
 const SHAPE_ON_TEAL = 3;
@@ -9,6 +9,20 @@ const SHAPE_ON_TEAL = 3;
 const SHAPE_ON_PAPER = 1.55;
 /** How light a tint of the main color is on the main color itself. */
 const PALE = 0.87;
+
+/** Large cards, and the glass of the smaller ones. Buttons, progress and circles have the tint. */
+function surfacesOf({ h, s }: { h: number; s: number }): Record<string, string> {
+  const surface = toHex({ h, s: Math.min(s, 0.7), l: ALMOST_WHITE });
+  return {
+    '--surface': surface,
+    '--surface-hover': '#FFFFFF',
+    '--warm': surface,
+    '--glass': 'rgb(255 255 255 / 72%)',
+    '--glass-solid': surface,
+    '--glass-edge': toHex({ h, s: Math.min(s, 0.45), l: 0.885 }),
+    '--hover': '#FFFFFF',
+  };
+}
 
 /**
  * What a look changes on the learner screens, as CSS variables: the main color takes the place of
@@ -43,7 +57,7 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
     '--number': readable(accent, cream),
     '--paper': page,
     '--cream': cream,
-    '--warm': cream,
     '--gold-tint': cream,
+    ...surfacesOf(hue),
   };
 }

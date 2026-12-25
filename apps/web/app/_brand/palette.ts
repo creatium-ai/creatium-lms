@@ -53,10 +53,12 @@ const STANDARD: Palette = {
 };
 
 const CARD = '#FFFFFF';
+/** How light a large surface is: it has no more than a trace of the company's color. */
+export const ALMOST_WHITE = 0.985;
 /** The menu holds small pale words, so it is held to more than the usual 4.5. */
 const RAIL_CONTRAST = 7;
 /** Over the 4.5 that is asked for: words also sit on tints and light a little darker than the page. */
-export const SMALL_WORDS = 5.5;
+export const SMALL_WORDS = 5.7;
 
 /**
  * The menu and buttons take the main color; small labels and the tint of the page take the accent.
@@ -68,7 +70,7 @@ export function paletteOf(look: BrandLook): Palette {
   }
   const { mainColor, accentColor } = drawnLook(look);
   const { h, s } = toHsl(accentColor);
-  const page = toHex({ h, s: Math.min(s, 0.85), l: 0.973 });
+  const page = toHex({ h, s: Math.min(s, 0.85), l: ALMOST_WHITE });
   const action = readable(mainColor, page, SMALL_WORDS);
   return {
     page,
