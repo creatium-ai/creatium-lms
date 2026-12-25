@@ -10,7 +10,7 @@ import { PeopleImportPage } from '../../../pages/people-import-page';
 import { PeoplePage } from '../../../pages/people-page';
 
 const REFUSED = "Lines that can't be used";
-const NEEDS_ACCOUNT = /No emails are sent. New people also need a sign-in account/;
+const NEEDS_ACCOUNT = /No invites are sent. New people also need a sign-in account/;
 
 const FILE = [
   'name,email,team,role,phone',
@@ -95,7 +95,7 @@ test.describe('importing people from a CSV file', () => {
         file.main.getByText('1 person was already here. 6 lines were left out.'),
       ).toBeVisible();
       await expect(
-        file.main.getByText(/No emails were sent. Invite them from People/),
+        file.main.getByText(/No invites were sent. Invite them from People/),
       ).toBeVisible();
       await expect(file.button('Download the 6 lines left out')).toBeVisible();
       await expectSound(page);
