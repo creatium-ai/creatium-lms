@@ -33,11 +33,17 @@ export const STATUS_COPY: Readonly<Record<PersonStatus, StatusCopy>> = {
   },
 };
 
-/** The statuses to narrow the list by. Most who have yet to sign in were sent an invite. */
+/** The statuses to narrow the list by. Not everyone who has yet to sign in was sent an invite. */
 export const STATUS_CHOICES: Readonly<Record<PersonStatus, string>> = {
   active: 'Active',
-  invited: 'Invited',
+  invited: 'Not signed in',
   deactivated: 'Deactivated',
+};
+/** Why the list of one status is empty. */
+export const NOBODY: Readonly<Record<PersonStatus, string>> = {
+  active: 'No one is active',
+  invited: 'Everyone has signed in',
+  deactivated: 'No one is deactivated',
 };
 export const EVERYONE = 'Everyone';
 export const SHOW_EVERYONE = 'Show everyone';

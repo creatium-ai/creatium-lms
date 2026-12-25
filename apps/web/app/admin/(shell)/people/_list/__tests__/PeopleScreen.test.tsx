@@ -282,14 +282,14 @@ describe('filtering', () => {
       'Managers',
       'Learners',
       'Active',
-      'Invited',
+      'Not signed in',
       'Deactivated',
     ]);
   });
 
   it('by status, back on the first page, as a step Back can undo', async () => {
     show(people({ state: { ...FIRST, q: 'rao', after: 'abc' } }));
-    await choose('Invited');
+    await choose('Not signed in');
     expect(router.push).toHaveBeenCalledWith('/admin/people?q=rao&status=invited', NO_SCROLL);
   });
 
@@ -304,10 +304,19 @@ describe('filtering', () => {
 
   it('says what was chosen, on its button and in the menu', async () => {
     show(people({ state: { ...FIRST, role: 'manager', status: 'invited' } }));
-    expect(filter().textContent).toBe('Managers, invited');
+    expect(filter().textContent).toBe('Managers, not signed in');
     await userEvent.click(filter());
     const chosen = choices().filter((option) => option.getAttribute('aria-checked') === 'true');
-    expect(chosen.map((option) => option.textContent)).toEqual(['Managers', 'Invited']);
+    expect(chosen.map((option) => option.textContent)).toEqual(['Managers', 'Not signed in']);
+  });
+
+  it.each([
+    ['Managers', '/admin/people?status=invited'],
+    ['Not signed in', '/admin/people?role=manager'],
+  ])('lets go of only %s when that is chosen again', async (choice, left) => {
+    show(people({ state: { ...FIRST, role: 'manager', status: 'invited' } }));
+    await choose(choice);
+    expect(router.push).toHaveBeenCalledWith(left, NO_SCROLL);
   });
 
   it('still names the auditors when the address asks for them', () => {
@@ -325,7 +334,7 @@ describe('filtering', () => {
     show(people());
     await typeSearch('rao');
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
-    await choose('Invited');
+    await choose('Not signed in');
     expect(router.push).toHaveBeenCalledWith('/admin/people?q=rao&status=invited', NO_SCROLL);
   });
 });
@@ -522,7 +531,7 @@ describe('nothing to list', () => {
   it.each<[string, Partial<ListState>]>([
     ['No managers yet', { role: 'manager' }],
     ['No learners yet', { role: 'none' }],
-    ['No one is invited', { status: 'invited' }],
+    ['Everyone has signed in', { status: 'invited' }],
     ['No one matches that', { role: 'manager', status: 'invited' }],
   ])('says %s, with the way back to everyone', (words, state) => {
     show(none({ ...FIRST, ...state }));

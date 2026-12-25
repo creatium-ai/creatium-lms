@@ -113,7 +113,7 @@ test.describe('the people list', () => {
     await test.step('a filter narrows it and starts at the first page', async () => {
       await people.filter.click();
       await expectSound(people, page);
-      await people.filterChoice('Invited').click();
+      await people.filterChoice('Not signed in').click();
       await expect(page).toHaveURL(/q=sato&status=invited$/);
       await expect(people.people).not.toHaveCount(13);
       await expectSound(people, page);

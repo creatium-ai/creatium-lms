@@ -48,7 +48,7 @@ export class PeoplePage {
     return this.page.getByRole('menuitemradio', { name, exact: true });
   }
 
-  /** Narrows the list to a role or a status: "Managers", "Invited". */
+  /** Narrows the list to a role or a status: "Managers", "Active". */
   async showOnly(name: string): Promise<void> {
     await this.filter.click();
     await this.filterChoice(name).click();

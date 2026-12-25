@@ -17,7 +17,10 @@ export interface PeopleFilterProps extends Chosen {
   onFilter: (change: Partial<Chosen>) => void;
 }
 
-/** Everyone, then the roles, then the statuses. One of each can hold at the same time. */
+/**
+ * Everyone, then the roles, then the statuses. One of each can hold at the same time,
+ * and choosing it again lets it go.
+ */
 function choicesFor({ role, status, onFilter }: PeopleFilterProps): MenuEntry[] {
   // An address can still ask for a role that is no longer given.
   const roles: ShownRole[] = [...rolesShown((shown) => shown === role), NO_ROLE];
@@ -33,14 +36,14 @@ function choicesFor({ role, status, onFilter }: PeopleFilterProps): MenuEntry[] 
       id: one,
       label: roleWords(one),
       checked: one === role,
-      onSelect: () => onFilter({ role: one }),
+      onSelect: () => onFilter({ role: one === role ? null : one }),
     })),
     { kind: 'heading', id: 'statuses', label: STATUS },
     ...STATUSES.map((one) => ({
       id: one,
       label: STATUS_CHOICES[one],
       checked: one === status,
-      onSelect: () => onFilter({ status: one }),
+      onSelect: () => onFilter({ status: one === status ? null : one }),
     })),
   ];
 }
