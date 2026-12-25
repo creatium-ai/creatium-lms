@@ -50,7 +50,8 @@ const goldOf = (percent: number, theme: Theme): string =>
 const note = (theme: Theme): CSSObject => ({
   position: 'relative',
   margin: '0 0 1em',
-  padding: '16px 20px 16px 54px',
+  paddingBlock: 16,
+  paddingInline: '54px 20px',
   border: `1px solid ${goldOf(60, theme)}`,
   borderRadius: CORNER,
   background: goldOf(12, theme),

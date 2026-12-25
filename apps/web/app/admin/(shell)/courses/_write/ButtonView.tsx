@@ -2,34 +2,48 @@
 
 import type { ReactNodeViewProps } from '@tiptap/react';
 import { MAX_BUTTON_LENGTH } from '@open-lms/contracts';
-import { useState, type JSX } from 'react';
+import { useState, type JSX, type KeyboardEvent } from 'react';
 import { GoTo } from '../../../../_page/page-styles';
 import { linkOf } from './addresses';
 import { Frame } from './NodeFrame';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
 
-/** A button on the page. While it is changed it keeps its last name and address that can be used. */
-export function ButtonView(view: ReactNodeViewProps): JSX.Element {
+function finish(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.nativeEvent.isComposing) {
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.currentTarget.value = event.currentTarget.defaultValue;
+  }
+  if (event.key === 'Escape' || event.key === 'Enter') {
+    event.preventDefault();
+    event.currentTarget.blur();
+  }
+}
+
+/** Let the author finish editing before sending a value to autosave. */
+function Fields(view: ReactNodeViewProps): JSX.Element {
   const { label, url } = view.node.attrs as { label: string; url: string };
   const [isBad, setBad] = useState(false);
-  const setUrl = (typed: string) => {
-    const address = linkOf(typed);
-    setBad(address === null);
-    if (address !== null) {
-      view.updateAttributes({ url: address });
+  const commit = (input: HTMLInputElement, key: 'label' | 'url') => {
+    const previous = key === 'label' ? label : url;
+    const value = key === 'label' ? input.value.trim() : linkOf(input.value);
+    input.value = value || previous;
+    setBad(false);
+    if (value && value !== previous) {
+      view.updateAttributes({ [key]: value });
     }
   };
-  const field = (
+  return (
     <>
       <S.Field
         aria-label={C.buttonLabel}
         placeholder={C.buttonLabel}
         maxLength={MAX_BUTTON_LENGTH}
         defaultValue={label}
-        onChange={({ target }) =>
-          target.value.trim() ? view.updateAttributes({ label: target.value }) : undefined
-        }
+        onKeyDown={finish}
+        onBlur={({ currentTarget }) => commit(currentTarget, 'label')}
       />
       <S.Field
         aria-label={C.linkAddress}
@@ -37,12 +51,18 @@ export function ButtonView(view: ReactNodeViewProps): JSX.Element {
         placeholder="https://"
         inputMode="url"
         defaultValue={url}
-        onChange={({ target }) => setUrl(target.value)}
+        onChange={({ target }) => setBad(linkOf(target.value) === null)}
+        onKeyDown={finish}
+        onBlur={({ currentTarget }) => commit(currentTarget, 'url')}
       />
     </>
   );
+}
+
+export function ButtonView(view: ReactNodeViewProps): JSX.Element {
+  const { label } = view.node.attrs as { label: string };
   return (
-    <Frame view={view} field={field}>
+    <Frame view={view} field={<Fields {...view} />}>
       <GoTo as="span">{label}</GoTo>
     </Frame>
   );
