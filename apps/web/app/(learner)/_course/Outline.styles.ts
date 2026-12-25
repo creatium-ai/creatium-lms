@@ -35,7 +35,7 @@ export const Split = styled('div')({
   marginBlock: CLEAR,
   // Without a list a player as wide as the page would push its own title off the screen.
   '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
-  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginBlock: '10px 0' },
+  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginBlock: '10px 24px' },
   [CURRICULUM_BESIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
     '&:has(> nav)': {
@@ -70,7 +70,13 @@ export const Column = styled('div')({
   [BELOW_TABLET]: {
     gap: PHONE_GAP,
     // Keep navigation below what plays and its fallback link, including during rotation.
-    '&:has(iframe, video[controls]) [data-in-reach]': { position: 'static' },
+    '&:has(iframe, video[controls]) [data-in-reach]': {
+      position: 'static',
+      marginTop: 8,
+      padding: 0,
+      background: 'none',
+      '&::before': { content: 'none' },
+    },
   },
 });
 

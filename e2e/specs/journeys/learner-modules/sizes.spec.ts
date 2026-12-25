@@ -99,6 +99,21 @@ test.describe('a course made of modules, at every size', () => {
     expect(short.below).toBeLessThan(0);
   });
 
+  test('on a phone the end of the list scrolls clear of the bar with previous and next', async ({
+    page,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInAs('modules-learner');
+    await learner.open(path('onboarding', 2));
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const bar = page.getByRole('navigation', { name: 'Previous and next item' });
+    const [list, steps] = [await learner.outline.boundingBox(), await bar.boundingBox()];
+    expect(steps).toMatchObject({ x: 0, width: 390 });
+    expect(list!.y + list!.height).toBeLessThan(steps!.y);
+  });
+
   test('on a phone on its side the list is below the video, and turning keeps it playing', async ({
     page,
     signInAs,
