@@ -1,7 +1,7 @@
 import type { CourseCard } from '../../_home/model';
 
-/** As many as two rows hold on a wide screen. The rest are on the page with all courses. */
-export const MOST_CARDS = 8;
+/** One row on a wide screen. The rest are on the page with all courses. */
+export const MOST_CARDS = 4;
 
 export type BoardFilter = 'all' | 'in_progress' | 'completed';
 

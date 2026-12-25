@@ -141,14 +141,14 @@ describe('the courses', () => {
     expect(hrefOf('See all')).toBe('/courses');
   });
 
-  it('are eight at most, with a way to the rest', () => {
-    const many = Array.from({ length: 9 }, (_, index) => card(`${index}`, `Course ${index}`));
+  it('are four at most, with a way to the rest', () => {
+    const many = Array.from({ length: 5 }, (_, index) => card(`${index}`, `Course ${index}`));
     show({ courses: many.slice(1) });
-    expect(cards()).toHaveLength(8);
+    expect(cards()).toHaveLength(4);
     expect(screen.queryByRole('link', { name: 'See all' })).toBeNull();
     cleanup();
     show({ courses: many });
-    expect(cards()).toHaveLength(8);
+    expect(cards()).toHaveLength(4);
     expect(hrefOf('See all')).toBe('/courses');
   });
 
