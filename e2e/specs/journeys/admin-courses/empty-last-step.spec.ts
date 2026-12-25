@@ -16,7 +16,18 @@ const stepsOf = (page: Page) =>
     includeHidden: true,
   });
 
+const WHOLE_PIXEL = 1;
+type Box = Awaited<ReturnType<ReturnType<Page['locator']>['boundingBox']>>;
+const rightOf = (box: Box): number => (box === null ? Number.NaN : box.x + box.width);
+
 const EMPTY = ['Details', '2Content', '3Review and publish'];
+
+/** The buttons end where the page's own column does. */
+async function expectInColumn(page: Page, courses: CoursesPage): Promise<void> {
+  const column = await page.locator('[data-step-buttons]').boundingBox();
+  const button = await courses.button('Add content').boundingBox();
+  expect(rightOf(button)).toBeLessThanOrEqual(rightOf(column) + WHOLE_PIXEL);
+}
 
 /** What the last step looks like at every size while nothing is in the course. */
 const expectAddFirst = (page: Page, courses: CoursesPage) =>
@@ -25,6 +36,7 @@ const expectAddFirst = (page: Page, courses: CoursesPage) =>
     await expect(courses.button('Add content')).toHaveAttribute('data-variant', 'primary');
     await expect(courses.button(/^Save/)).toHaveAttribute('data-variant', 'secondary');
     await expect(courses.button('Publish')).toHaveCount(0);
+    await expectInColumn(page, courses);
   });
 
 test('a new course with nothing in it asks for content first', async ({ page, signInAs }) => {
@@ -53,5 +65,5 @@ test('a saved draft with nothing in it does the same', async ({ page, signInAs }
   await expectAddFirst(page, courses);
   await courses.main.getByRole('heading', { name: 'Curriculum' }).click();
   await courses.button('Add content').click();
-  await expect(page).toHaveURL(new RegExp(`${COURSES.empty}/edit$`));
+  await expect(page).toHaveURL(new RegExp(`${COURSES.empty}/content$`));
 });
