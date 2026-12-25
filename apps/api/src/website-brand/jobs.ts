@@ -32,7 +32,7 @@ function brandOf({ texts, themeColor }: Sheets): WebsiteBrand | null {
 
 /**
  * All reading of what a website sent. Its text may be made to take very long, so these run in
- * `inWorker` and never in the thread that answers requests.
+ * `inChild` and never in the process that answers requests.
  */
 export const JOBS = {
   page: pageOf,

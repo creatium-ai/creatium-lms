@@ -4,7 +4,7 @@ import { readBrand } from '../read-brand.js';
 import { movedTo, websiteWith, type Answers } from './website.js';
 
 const HOME = 'https://plumfield.example/';
-/** Without a thread of its own for each: `in-worker.test.ts` is about those. */
+/** Without a process of its own for each: `in-child.test.ts` is about those. */
 const here: RunJob = (job, given) => Promise.resolve(JOBS[job](given as never) as never);
 const read = (answers: Answers) => readBrand(websiteWith(answers).fetch, new URL(HOME), here);
 const withStyle = (css: string, head = '') =>

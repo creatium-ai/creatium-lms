@@ -4,7 +4,7 @@ import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
 import { toolFetch, type Fetch } from '../lti/tool-fetch.js';
 import { websiteOf } from '../website-brand/address.js';
-import { TooBusy } from '../website-brand/in-worker.js';
+import { TooBusy } from '../website-brand/in-child.js';
 import { readBrand } from '../website-brand/read-brand.js';
 
 /** For one company. Each reading may ask another website for a good many files. */

@@ -1,11 +1,12 @@
-import { Worker } from 'node:worker_threads';
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { type Given, type Found, type Job, type RunJob } from './jobs.js';
 
 /** What the website may cost: the time to read it, and the memory. */
 const MOST_MS = 2000;
-const MEMORY = { maxOldGenerationSizeMb: 128, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 };
+const MOST_MB = 128;
 /** To load the code, on a very busy server too. */
-const START_MS = 10_000;
+const START_MS = 15_000;
 
 /** For the whole server. */
 const AT_ONCE = 2;
@@ -15,40 +16,40 @@ const MOST_WAITING = 8;
 export class TooBusy extends Error {}
 
 const isBuilt = import.meta.url.endsWith('.js');
-const FILE = new URL(isBuilt ? './worker.js' : './worker-from-source.mjs', import.meta.url);
+const FILE = new URL(isBuilt ? './child.js' : './child-from-source.mjs', import.meta.url);
 
-type Said = { isStarted: true } | { found: unknown };
-
-/** One job in a thread of its own, which is ended with it. */
-function runOne(job: Job, given: unknown): Promise<unknown> {
-  const worker = new Worker(FILE, {
-    workerData: { job, given },
-    resourceLimits: MEMORY,
-    // Not those of the server, which load its tracing.
-    execArgv: [],
+const start = () =>
+  fork(fileURLToPath(FILE), [], {
+    // Not the flags of the server, which load its tracing.
+    execArgv: [`--max-old-space-size=${MOST_MB}`],
     // It reads the text of strangers, so it knows none of the server's settings. What runs the
     // source asks for a few of the computer's.
     env: isBuilt ? {} : process.env,
+    serialization: 'advanced',
+    stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
+
+/** One job in a process of its own, which is ended with it. */
+function runOne(job: Job, given: unknown): Promise<unknown> {
+  const child = start();
   let timer: NodeJS.Timeout | undefined;
   const found = new Promise<unknown>((resolve, reject) => {
+    // Before it is ready, what goes wrong is ours. This changes nothing once it was.
+    let fail = () => reject(new Error('The process that reads websites did not start'));
+    child.on('error', () => fail());
+    child.on('exit', () => fail());
     timer = setTimeout(() => reject(new TooBusy()), START_MS);
-    // Before it has started, what goes wrong is ours. This changes nothing once it has.
-    worker.on('error', reject);
-    worker.on('message', (said: Said) => {
-      if ('found' in said) {
-        resolve(said.found);
-        return;
-      }
-      const giveUp = () => resolve(undefined);
+    child.once('message', () => {
+      fail = () => resolve(undefined);
       clearTimeout(timer);
-      timer = setTimeout(giveUp, MOST_MS);
-      worker.off('error', reject).on('error', giveUp).on('exit', giveUp);
+      timer = setTimeout(fail, MOST_MS);
+      child.once('message', (said: { found: unknown }) => resolve(said.found));
+      child.send({ job, given });
     });
   });
-  return found.finally(async () => {
+  return found.finally(() => {
     clearTimeout(timer);
-    await worker.terminate();
+    child.kill('SIGKILL');
   });
 }
 
@@ -76,8 +77,11 @@ function leave(): void {
   }
 }
 
-/** Runs a job beside the server, which goes on answering whatever the website sent. */
-export const inWorker: RunJob = async <J extends Job>(job: J, given: Given<J>) => {
+/**
+ * Runs a job beside the server, which goes on answering whatever the website sent. In a process
+ * and not a thread: a thread that is out of memory can end the whole server with it.
+ */
+export const inChild: RunJob = async <J extends Job>(job: J, given: Given<J>) => {
   await place();
   try {
     return (await runOne(job, given)) as Found<J> | undefined;

@@ -1,6 +1,6 @@
 import { type WebsiteBrand } from '@open-lms/contracts';
 import { type Fetch } from '../lti/tool-fetch.js';
-import { inWorker } from './in-worker.js';
+import { inChild } from './in-child.js';
 import { type RunJob } from './jobs.js';
 import { LIMITS, websiteReader } from './website-files.js';
 
@@ -11,7 +11,7 @@ import { LIMITS, websiteReader } from './website-files.js';
 export async function readBrand(
   fetch: Fetch,
   website: URL,
-  run: RunJob = inWorker,
+  run: RunJob = inChild,
 ): Promise<WebsiteBrand | null> {
   const read = websiteReader(fetch);
   const file = await read(website, 'text/html', LIMITS.pageBytes);
