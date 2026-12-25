@@ -6,6 +6,7 @@ import { useId, useState, type JSX, type ReactNode } from 'react';
 import { AdminIcon } from '../admin/_ui/AdminIcon';
 import {
   countOf,
+  NO_GROUPS,
   TOOL_DOES,
   TOOL_GROUPS,
   TOOL_GROUPS_TITLE,
@@ -105,12 +106,17 @@ export function ToolGroups<Group extends McpGroupTools>(
 ): JSX.Element {
   const { groups, ...rest } = props;
   return (
-    <SectionCard title={TOOL_GROUPS_TITLE[rest.view]}>
-      <S.Groups>
-        {groups.map((group) => (
-          <ToolGroup key={group.id} group={group} {...rest} />
-        ))}
-      </S.Groups>
+    <SectionCard
+      title={TOOL_GROUPS_TITLE[rest.view]}
+      description={groups.length > 0 ? null : NO_GROUPS}
+    >
+      {groups.length > 0 ? (
+        <S.Groups>
+          {groups.map((group) => (
+            <ToolGroup key={group.id} group={group} {...rest} />
+          ))}
+        </S.Groups>
+      ) : null}
     </SectionCard>
   );
 }

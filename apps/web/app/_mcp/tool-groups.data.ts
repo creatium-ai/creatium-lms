@@ -44,6 +44,9 @@ export const TOOL_GROUPS_TITLE: Record<ToolGroupsView, string> = {
   own: 'What MCP assistants can do for you',
 };
 
+/** In place of the groups when an admin has turned off each one this person's role opens. */
+export const NO_GROUPS = 'Your company has turned off everything your role could use here.';
+
 export const TOOL_DOES = {
   reads: { label: 'Reads', tone: 'info' },
   changes: { label: 'Changes', tone: 'warning' },

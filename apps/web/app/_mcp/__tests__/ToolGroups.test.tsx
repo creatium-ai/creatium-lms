@@ -69,6 +69,12 @@ describe('the groups of tools an assistant has', () => {
     expect(settings).toEqual(['learning', 'courses']);
   });
 
+  it('are replaced by one line where there are none', () => {
+    show({ groups: [] });
+    expect(screen.getByText(/^Your company has turned off everything/)).toBeTruthy();
+    expect(screen.queryByRole('list')).toBeNull();
+  });
+
   it('mark a tool that is off for now', () => {
     show({ isOff: ({ does }) => does === 'changes' });
     fireEvent.click(opener('2 tools Courses'));

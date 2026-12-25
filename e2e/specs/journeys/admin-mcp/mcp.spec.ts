@@ -32,15 +32,13 @@ test('an IT admin controls MCP access without losing provider choices', async ({
   }
   await expectNoHorizontalOverflow(page);
   await expectNoA11yViolations(page);
-  const link = page.getByRole('button', { name: 'Connection link' });
-  await expect(page.getByRole('button', { name: 'Copy link' })).toBeHidden();
-  await link.press('Enter');
-  await expect(link).toHaveAttribute('aria-expanded', 'true');
+  await expect(shell.main.getByRole('heading', { name: 'Connect ChatGPT' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible();
-  await expectNoHorizontalOverflow(page);
-  await expectNoA11yViolations(page);
   await change('Claude');
   await expect(control('Claude')).toBeChecked();
+  await expect(
+    shell.main.getByRole('heading', { name: 'Connect Claude or ChatGPT' }),
+  ).toBeVisible();
   await change('Assistants');
   await expect(control('Claude')).toBeDisabled();
   await expect(control('Claude')).toHaveAccessibleDescription(

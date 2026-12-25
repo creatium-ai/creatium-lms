@@ -11,7 +11,7 @@ import type { StaticImageData } from 'next/image';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type JSX, type MouseEvent, type ReactNode } from 'react';
 import { ADMIN_HOME } from '../_menu/menu';
-import { ACCOUNT_PATH } from '../_menu/settings-entries';
+import { ACCOUNT_PATH, CONNECT_PATH } from '../_menu/settings-entries';
 import { useIsOnLight } from '../../_brand/logo-ground';
 import { AccountMenu } from './AccountMenu';
 import { AdminIcon } from './AdminIcon';
@@ -27,6 +27,7 @@ import {
   LAYOUT_COOKIE,
   MAIN_ID,
   rememberChoice,
+  type ConnectWay,
   type ShellData,
   type ShellGroup,
 } from './shell-model';
@@ -36,8 +37,11 @@ import makerGround from './maker-ground.webp';
 const OWN_LOGO = { width: 32, height: 32, objectFit: 'contain' } as const;
 /** The places a phone keeps along its bottom edge; the rest are behind "More". */
 const PHONE_TABS = { keys: ['overview', 'courses', 'people'], more: 'More' };
-/** Opened from the person's picture, so it lights nothing in the menu. */
-const ACCOUNT = { key: 'account', label: 'Your account', path: ACCOUNT_PATH };
+/** Opened from the person's picture, so they light nothing in the menu. */
+const FROM_PICTURE = [
+  { key: 'account', label: 'Your account', path: ACCOUNT_PATH },
+  { key: 'connect', label: 'Claude and ChatGPT', path: CONNECT_PATH },
+];
 /** Making a course fills the screen: its steps have their own way back and out. */
 const FULL_SCREEN = /^\/admin\/courses\/(new|[^/]+\/(content|publish))$/;
 const MENU_LABELS = { openMenu: 'Open menu', closeMenu: 'Close menu' };
@@ -117,6 +121,8 @@ export interface AdminShellProps {
   logo?: string | null;
   /** The install's name or logo, for a page that has no menu. */
   brand?: EntryBrand | null;
+  /** The way to connect an assistant, once it is known. */
+  connect?: Promise<ConnectWay | null>;
   children: ReactNode;
 }
 
@@ -125,13 +131,14 @@ export function AdminShell({
   data,
   logo = null,
   brand = null,
+  connect,
   children,
 }: AdminShellProps): JSX.Element {
   const pathname = usePathname();
   const navMode = useNavMode(data.initialLayout);
   const isFullScreen = FULL_SCREEN.test(pathname);
   const { person, signOutPath } = data;
-  const entries = [...data.groups.flatMap((group) => [...group.entries]), ACCOUNT];
+  const entries = [...data.groups.flatMap((group) => [...group.entries]), ...FROM_PICTURE];
   const activeKey = activeKeyFor(pathname, entries);
   const section = entries.find((entry) => entry.key === activeKey)?.label;
   return (
@@ -141,7 +148,7 @@ export function AdminShell({
       linkComponent={ShellLink}
       brand={<Lockup logo={logo} />}
       phoneTitle={section ?? ADMIN_BAR_NAME}
-      account={<AccountMenu person={person} signOutPath={signOutPath} />}
+      account={<AccountMenu person={person} signOutPath={signOutPath} connect={connect} />}
       accountPlacement="rail"
       drawerAccount={
         <DrawerAccount person={person} signOutPath={signOutPath} onLeave={closeDrawerAround} />

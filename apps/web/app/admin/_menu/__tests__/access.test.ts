@@ -23,6 +23,7 @@ const ALL = [
   'roles',
   'brand',
   'account',
+  'connect',
   'general',
   'audit',
   'sign-in',
@@ -38,17 +39,24 @@ describe('the menu each role sees', () => {
     expect(keys(menuFor(person(role)))).toEqual(ALL);
   });
 
-  it('shows an author home, courses, the library and their own account', () => {
-    expect(keys(menuFor(person('author')))).toEqual(['overview', 'courses', 'library', 'account']);
+  it('shows an author home, courses, the library and their own pages', () => {
+    expect(keys(menuFor(person('author')))).toEqual([
+      'overview',
+      'courses',
+      'library',
+      'account',
+      'connect',
+    ]);
   });
 
-  it('shows a manager home, people, the organisation tree, analytics and their own account', () => {
+  it('shows a manager home, people, the organisation tree, analytics and their own pages', () => {
     expect(keys(menuFor(person('manager')))).toEqual([
       'overview',
       'people',
       'organisation',
       'analytics',
       'account',
+      'connect',
     ]);
   });
 
@@ -59,6 +67,7 @@ describe('the menu each role sees', () => {
       'organisation',
       'analytics',
       'account',
+      'connect',
       'audit',
     ]);
   });
@@ -72,6 +81,7 @@ describe('the menu each role sees', () => {
       'organisation',
       'analytics',
       'account',
+      'connect',
     ]);
   });
 
@@ -86,7 +96,7 @@ describe('the menu each role sees', () => {
 
   it('goes by permissions, not by role names', () => {
     const renamed: Access = { roles: ['it_admin'], permissions: ['audit.read'] };
-    expect(keys(menuFor(renamed))).toEqual(['overview', 'account', 'audit']);
+    expect(keys(menuFor(renamed))).toEqual(['overview', 'account', 'connect', 'audit']);
   });
 });
 
@@ -174,13 +184,14 @@ describe('a manager over one unit only', () => {
     expect(hasAdminAccess(unitManager)).toBe(true);
   });
 
-  it('sees the overview, their people, the organisation tree and analytics, and their own account', () => {
+  it('sees the overview, their people, the organisation tree and analytics, and their own pages', () => {
     expect(keys(menuFor(unitManager))).toEqual([
       'overview',
       'people',
       'organisation',
       'analytics',
       'account',
+      'connect',
     ]);
   });
 

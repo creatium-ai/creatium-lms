@@ -6,6 +6,7 @@ import { SIGN_IN_PATH, SIGN_OUT_PATH } from '../../_auth/session';
 import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { OrganizationIcon } from '../../_brand/TabIcon';
 import { LmsTab } from '../../_lms/LmsTab';
+import { connectWay } from '../_guard/connect-way';
 import { decideShell } from '../_guard/decide';
 import { mayOpenEmail } from '../_guard/mail';
 import { openSetupFirst } from '../_guard/open-setup';
@@ -38,6 +39,8 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     return stateScreen(decision.state);
   }
   await openSetupFirst(decision.me);
+  // Not waited for: the shell opens without the way to connect an assistant, which follows.
+  const connect = connectWay(decision.me);
   const [preferences, { look, logo }, mailAvailable] = await Promise.all([
     readPreferences(),
     loadBrand(),
@@ -52,7 +55,7 @@ export default async function AdminShellLayout({ children }: { children: ReactNo
     <AdminTheme look={look}>
       <LmsTab id={decision.me.organisationId} />
       <OrganizationIcon logo={logo} />
-      <AdminShell data={data} logo={logo} brand={entryBrand()}>
+      <AdminShell data={data} logo={logo} brand={entryBrand()} connect={connect}>
         {twoStep === 'notice' ? (
           <TwoStepNotice signInPath={SIGN_IN_PATH} account={decision.me.adminNeedsCode} />
         ) : null}
