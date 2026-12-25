@@ -11,6 +11,7 @@ import { decodeCursor, PersonCursor, personCursor } from '../http/cursor.js';
 import { overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { held, noUnit, UNIT, type HeldWords, type UseDb } from './org-tree-answers.js';
+import { teamMembersTool } from './people-tools.js';
 
 const MEMBERS = `${UNIT}/members`;
 const MEMBER = `${MEMBERS}/:userId`;
@@ -30,6 +31,7 @@ function registerListRoute(api: Api, db: UseDb): void {
     params: OrgUnitParams,
     query: ListOrgUnitMembersQuery,
     response: OrgUnitMemberList,
+    mcp: teamMembersTool,
     handler: async ({ scope, params, query }) => {
       const page = await listUnitMembers(db(), scope, params.id, {
         descendants: query.descendants,

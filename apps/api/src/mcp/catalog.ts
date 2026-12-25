@@ -23,6 +23,12 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   list_courses_i_manage: reads('courses', 'Find a course, drafts too'),
   get_course_content: reads('courses', 'Read the modules and lessons of a course'),
   get_lesson_page: reads('courses', 'Read a written lesson'),
+  find_people: reads('people', 'Find people'),
+  get_person: reads('people', 'See one person'),
+  list_groups: reads('people', 'List groups'),
+  list_group_members: reads('people', 'See who is in a group'),
+  list_teams: reads('people', 'List teams'),
+  list_team_members: reads('people', 'See who is in a team'),
 };
 
 export const groupOf = (name: string): McpToolGroup | undefined =>
