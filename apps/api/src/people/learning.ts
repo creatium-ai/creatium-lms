@@ -5,9 +5,8 @@ import { overUnits, scopeOf } from '../http/access.js';
 
 const READ_PROGRESS = overUnits('progress.read');
 
-const toLearning = ({ given, done, lastActiveAt }: LearningOfPerson): PersonLearning => ({
-  given,
-  done,
+const toLearning = ({ lastActiveAt, ...counts }: LearningOfPerson): PersonLearning => ({
+  ...counts,
   lastActiveAt: lastActiveAt?.toISOString() ?? null,
 });
 

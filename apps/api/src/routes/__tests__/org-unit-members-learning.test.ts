@@ -83,8 +83,13 @@ describe('GET /org-units/:id/members: how each person is doing', () => {
   it('gives the courses, those done and when they last learned', async () => {
     const learning = await learningIn(admin, tree.support);
 
-    expect(learning.get('Ada')).toEqual({ given: 2, done: 1, lastActiveAt: LEARNED_AT });
-    expect(learning.get('Bo')).toEqual({ given: 0, done: 0, lastActiveAt: null });
+    expect(learning.get('Ada')).toEqual({
+      given: 2,
+      done: 1,
+      inProgress: 0,
+      lastActiveAt: LEARNED_AT,
+    });
+    expect(learning.get('Bo')).toEqual({ given: 0, done: 0, inProgress: 0, lastActiveAt: null });
   });
 
   it('says nothing of people outside the teams whose progress the caller may read', async () => {
