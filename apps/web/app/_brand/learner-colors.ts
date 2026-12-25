@@ -1,7 +1,7 @@
 import type { BrandLook } from '@open-lms/contracts';
 import type { CSSProperties } from 'react';
 import { readable, toHex, toHsl, wordsOn } from './color';
-import { paletteOf, sameLook, STANDARD_LOOK } from './palette';
+import { drawnLook, paletteOf, sameLook, STANDARD_LOOK } from './palette';
 
 /** What a filled shape needs to be seen on teal, such as the button on the current module. */
 const SHAPE_ON_TEAL = 3;
@@ -17,14 +17,15 @@ export function learnerStyle(look: BrandLook | null): CSSProperties & Record<str
   if (look === null || sameLook(look, STANDARD_LOOK)) {
     return {};
   }
+  const { accentColor } = drawnLook(look);
   const { rail, accent, page } = paletteOf(look);
   const { h, s, l } = toHsl(rail);
-  const gold = readable(look.accentColor, page, SHAPE_ON_PAPER);
-  const hue = toHsl(look.accentColor);
+  const gold = readable(accentColor, page, SHAPE_ON_PAPER);
+  const hue = toHsl(accentColor);
   const cream = toHex({ h: hue.h, s: Math.min(hue.s, 0.7), l: 0.91 });
   // Also the words of small buttons, so it must read on the darkest of the papers.
   const tealMid = readable(toHex({ h, s, l: Math.min(l + 0.06, 0.4) }), cream);
-  const goldOnTeal = readable(look.accentColor, tealMid, SHAPE_ON_TEAL);
+  const goldOnTeal = readable(accentColor, tealMid, SHAPE_ON_TEAL);
   return {
     '--teal': rail,
     '--teal-mid': tealMid,

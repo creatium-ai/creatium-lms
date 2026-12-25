@@ -7,6 +7,16 @@ export const STANDARD_LOOK: BrandLook = { mainColor: '#10515A', accentColor: '#D
 export const sameLook = (one: BrandLook, other: BrandLook): boolean =>
   one.mainColor === other.mainColor && one.accentColor === other.accentColor;
 
+/**
+ * The look as it is drawn. A company that chose only a main color has our gold stored beside it.
+ * Gold suits few of them, so tints of their own color take its place.
+ */
+export function drawnLook(look: BrandLook): BrandLook {
+  const isOurs = sameLook(look, STANDARD_LOOK);
+  const hasNoSecond = look.accentColor === STANDARD_LOOK.accentColor;
+  return hasNoSecond && !isOurs ? { ...look, accentColor: look.mainColor } : look;
+}
+
 /** The few colors a look is made of. `recolor` works out every other one. */
 export interface Palette {
   page: string;
@@ -49,7 +59,7 @@ export function paletteOf(look: BrandLook): Palette {
   if (sameLook(look, STANDARD_LOOK)) {
     return STANDARD;
   }
-  const { mainColor, accentColor } = look;
+  const { mainColor, accentColor } = drawnLook(look);
   const { h, s } = toHsl(accentColor);
   const page = toHex({ h, s: Math.min(s, 0.85), l: 0.973 });
   const action = readable(mainColor, page, SMALL_WORDS);

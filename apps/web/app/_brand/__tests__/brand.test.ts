@@ -25,6 +25,10 @@ const PAIRS = [
   ['#FFFFFF', '#FFFFFF'],
   ['#00AEEF', '#EC008C'],
   ['#808080', '#777777'],
+  // Only a main color was chosen: the gold is ours.
+  ['#1F4FD8', '#D9A73E'],
+  ['#FFE600', '#D9A73E'],
+  ['#1A1B1E', '#D9A73E'],
 ] as const;
 const own = ([mainColor, accentColor]: readonly [string, string]): BrandLook => ({
   mainColor,
@@ -132,6 +136,17 @@ describe('a look', () => {
       }
     },
   );
+
+  it('has nothing of our gold when a company chose only a main color', () => {
+    const blue = own(['#1F4FD8', '#D9A73E']);
+    const { page, line, accent } = paletteOf(blue);
+    const { '--gold': gold, '--cream': cream } = learnerStyle(blue);
+    for (const color of [page, line, accent, gold, cream]) {
+      expect(Math.abs(toHsl(color!).h - toHsl('#1F4FD8').h), color).toBeLessThan(6);
+    }
+    const { page: gray } = paletteOf(own(['#1A1B1E', '#D9A73E']));
+    expect(toHsl(gray).s).toBeLessThan(0.1);
+  });
 
   it('gives the menu and buttons the main color, darkened only when it is too pale', () => {
     const { rail, action } = paletteOf(own(['#7A1F2B', '#C2410C']));
