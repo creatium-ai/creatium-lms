@@ -428,13 +428,6 @@
       "when": 1798160739866,
       "tag": "0060_lesson_pages",
       "breakpoints": true
-    },
-    {
-      "idx": 61,
-      "version": "7",
-      "when": 1798170700448,
-      "tag": "0061_company_arrivals",
-      "breakpoints": true
     }
   ]
 }
