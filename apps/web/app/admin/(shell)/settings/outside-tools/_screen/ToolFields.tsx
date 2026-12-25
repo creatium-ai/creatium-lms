@@ -1,5 +1,6 @@
 'use client';
 
+import { MAX_URL_LENGTH } from '@open-lms/contracts';
 import { Checkbox, Notice, RadioGroup, TextArea, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import * as C from '../_copy/form';
@@ -11,7 +12,6 @@ import type { ToolForm } from './useToolForm';
 
 // The contract's limits.
 const NAME_LENGTH = 200;
-const ADDRESS_LENGTH = 2048;
 const KEY_LENGTH = 16_384;
 
 const about = (form: ToolForm, field: ToolField) => ({
@@ -26,11 +26,17 @@ const about = (form: ToolForm, field: ToolField) => ({
 
 type AddressField = Exclude<ToolField, 'name' | 'redirectUris' | 'keyText'>;
 
+/** No limit on the box, which would cut a pasted address. Too long is said instead. */
+function addressError(form: ToolForm, field: AddressField): string | undefined {
+  const isTooLong = form.values[field].trim().length > MAX_URL_LENGTH;
+  return isTooLong && form.wrong.includes(field) ? C.ADDRESS_TOO_LONG : about(form, field).error;
+}
+
 function AddressLine({ form, field }: { form: ToolForm; field: AddressField }): JSX.Element {
   return (
     <TextField
       {...about(form, field)}
-      maxLength={ADDRESS_LENGTH}
+      error={addressError(form, field)}
       inputMode="url"
       autoCapitalize="none"
       spellCheck={false}
