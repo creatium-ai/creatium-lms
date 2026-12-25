@@ -20,7 +20,11 @@ export const Cards = styled('ul')(({ theme }) => ({
 export const RoleCard = styled(MuiCard)(({ theme }) => ({
   minWidth: 0,
   overflow: 'hidden',
-  '&:has(> [aria-current])': filledCard(theme),
+  '&:has(> [aria-current])': {
+    ...filledCard(theme),
+    // Forced colors drop the fill, which is all that told the picked one apart.
+    '@media (forced-colors: active)': { border: '3px solid Highlight' },
+  },
 })) as typeof MuiCard;
 
 export const Pick = styled(ShellLink)(({ theme }) => ({
