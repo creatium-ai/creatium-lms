@@ -83,11 +83,22 @@ function NextButton({ step, go }: Moving): JSX.Element {
 }
 
 export interface StepButtonsProps
-  extends Omit<FinishProps, 'isWaiting'>, Moving, Leaving, Pick<NewCourseState, 'reading'> {}
+  extends Omit<FinishProps, 'isWaiting'>, Moving, Leaving, Pick<NewCourseState, 'reading'> {
+  /** Nothing is in the course yet: the choices on the page are the way on. */
+  isFirst: boolean;
+}
+
+function Onward(props: StepButtonsProps): JSX.Element | null {
+  const { step, go, isFirst, canPublish, reading, saving, save } = props;
+  if (step === 'preview') {
+    return <Finish {...{ canPublish, saving, save }} isWaiting={reading.isReading} />;
+  }
+  return isFirst ? null : <NextButton step={step} go={go} />;
+}
 
 /** Cancel or Back on the left; what comes next on the right. */
 export function StepButtons(props: StepButtonsProps): JSX.Element {
-  const { step, go, touched, courseId, forget, canPublish, reading, saving, save } = props;
+  const { step, go, touched, courseId, forget, saving } = props;
   return (
     <F.Buttons {...{ [BAR]: true }}>
       <F.BackCell>
@@ -98,11 +109,7 @@ export function StepButtons(props: StepButtonsProps): JSX.Element {
         )}
       </F.BackCell>
       <F.NextCell>
-        {step === 'preview' ? (
-          <Finish {...{ canPublish, saving, save }} isWaiting={reading.isReading} />
-        ) : (
-          <NextButton step={step} go={go} />
-        )}
+        <Onward {...props} />
       </F.NextCell>
     </F.Buttons>
   );

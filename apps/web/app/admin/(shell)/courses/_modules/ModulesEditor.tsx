@@ -1,8 +1,9 @@
 'use client';
 
 import { Button, PlusIcon } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
+import type { LinkValues } from '../_form/link-shown';
 import { Asked } from './Asked';
 import { canAddModule, isCourseFull, type Change } from './changes';
 import type { Draft } from './draft';
@@ -11,7 +12,7 @@ import { EDITOR_COPY as C, LIMIT_COPY } from './editor-copy';
 import * as S from './editor-styles';
 import { ModuleRow } from './ModuleRow';
 import { useDrag } from './useDrag';
-import { useEditor } from './useEditor';
+import { useEditor, type Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
 
 export interface ModulesEditorProps {
@@ -20,6 +21,8 @@ export interface ModulesEditorProps {
   /** What the page does so that a package can go into a module. */
   packages: PackageHost;
   busy: boolean;
+  /** Stands in for the list and asks for the first lesson, while there is none. */
+  first?: (add: (as?: LinkValues['activity']) => void) => ReactNode;
 }
 
 interface FootProps {
@@ -47,10 +50,9 @@ function Foot({ draft, busy, onAdd }: FootProps): JSX.Element {
   );
 }
 
-/** The modules of a course and the items in them, to add, name, move and remove. */
-export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
-  const { draft, apply, packages, busy } = props;
-  const editor = useEditor(draft, apply);
+type ListProps = Pick<ModulesEditorProps, 'draft' | 'busy'> & { editor: Editor };
+
+function List({ draft, editor, busy }: ListProps): JSX.Element {
   const { drag, start } = useDrag(editor.list, editor.drop);
   const shared = {
     editor,
@@ -62,7 +64,7 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
     busy,
   };
   return (
-    <S.Editor aria-label={C.editor}>
+    <>
       <S.Modules ref={editor.list} data-dragging={drag ? true : undefined}>
         {draft.map((module, index) => (
           <ModuleRow
@@ -75,6 +77,22 @@ export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
         ))}
       </S.Modules>
       <Foot draft={draft} busy={busy} onAdd={editor.addModule} />
+    </>
+  );
+}
+
+/** The modules of a course and the items in them, to add, name, move and remove. */
+export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
+  const { draft, apply, packages, busy, first } = props;
+  const editor = useEditor(draft, apply);
+  const moduleKey = draft[0]?.key ?? '';
+  return (
+    <S.Editor aria-label={C.editor}>
+      {first ? (
+        first((as) => editor.ask({ kind: 'add', moduleKey, as }))
+      ) : (
+        <List {...{ draft, editor, busy }} />
+      )}
       <VisuallyHidden role="status">{editor.said}</VisuallyHidden>
       <Asked {...{ draft, editor, packages }} />
     </S.Editor>

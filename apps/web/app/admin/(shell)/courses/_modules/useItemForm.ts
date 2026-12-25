@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import type { FieldErrors } from '../_form/course-form';
-import { askedKind, filledIn, type Filled } from '../_form/link-shown';
+import { askedKind, EMPTY_LINK, filledIn, type Filled, type LinkValues } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
 import { fieldId, focusFirst } from '../_form/useCourseForm';
 import { nextKey, type Draft, type DraftItem } from './draft';
@@ -19,6 +19,8 @@ export interface ItemFormOptions {
   draft: Draft;
   /** The item to change, or null for a new one. */
   item: DraftItem | null;
+  /** What a new link is to begin with: a web page, unless told otherwise. */
+  as?: LinkValues['activity'];
   /** What the module it goes to is called. */
   into: string;
   onSave: (item: DraftItem) => void;
@@ -54,7 +56,11 @@ function changed(
   return isStarted && isOtherKind ? { values: { ...now.values, ...change } } : next;
 }
 
-const startOf = (item: DraftItem | null): Filled<ItemValues> => ({ values: itemValues(item) });
+type Start = Pick<ItemFormOptions, 'item' | 'as'>;
+
+const startOf = ({ item, as = EMPTY_LINK.activity }: Start): Filled<ItemValues> => ({
+  values: item ? itemValues(item) : { ...EMPTY_ITEM, activity: as },
+});
 
 const nextAfter = (added: Filled<ItemValues>): Filled<ItemValues> => ({
   values: { ...EMPTY_ITEM, kind: askedKind(added) === 'video' ? 'video' : 'link' },
@@ -66,8 +72,8 @@ const isRepeat = (isFresh: boolean, { url, title, description }: ItemValues): bo
 
 const focusAddress = () => document.getElementById(fieldId('url'))?.focus();
 
-function useTyped(item: DraftItem | null) {
-  const [{ values }, setFilled] = useState(() => startOf(item));
+function useTyped({ item, as }: Start) {
+  const [{ values }, setFilled] = useState(() => startOf({ item, as }));
   const link = useLinkDefaults(item === null);
   const set = (change: Partial<ItemValues>) => {
     link.note(change);
@@ -82,8 +88,8 @@ function useTyped(item: DraftItem | null) {
 }
 
 /** What is typed about an item, what is wrong with it, and handing it over. */
-export function useItemForm({ draft, item, into, onSave }: ItemFormOptions) {
-  const { values, set, startNext } = useTyped(item);
+export function useItemForm({ draft, item, as, into, onSave }: ItemFormOptions) {
+  const { values, set, startNext } = useTyped({ item, as });
   const [isPackage, setPackage] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const { wentIn, ...added } = useAdded(into);

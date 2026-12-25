@@ -68,7 +68,7 @@ test('a labelled link of the library is found with its type', async ({ page, sig
 
   const courses = new CoursesPage(page);
   await courses.startCourse('From the library');
-  await courses.button('Add lesson to Untitled').click();
+  await courses.button('Pick from library').click();
   await expect(courses.dialog.getByRole('listitem').first()).toContainText('Video');
 });
 

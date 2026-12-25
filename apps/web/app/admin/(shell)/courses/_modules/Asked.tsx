@@ -87,6 +87,7 @@ export function Asked(props: AskedProps): JSX.Element | null {
       <ItemDialog
         {...{ draft, module, packages }}
         item={null}
+        as={asking.as}
         onSave={editor.addItem}
         onInto={editor.addInto}
         onUploaded={editor.uploaded}

@@ -2,6 +2,7 @@
 
 import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, type FormEvent, type JSX, type RefObject } from 'react';
+import type { LinkValues } from '../_form/link-shown';
 import { Form } from '../_form/styles';
 import { FromLibrary } from '../_library/pick/FromLibrary';
 import { PACKAGE_COPY as P } from '../_package/package-copy';
@@ -23,6 +24,8 @@ export interface ItemDialogProps {
   module: DraftModule;
   /** The item to change, or null for a new one. */
   item: DraftItem | null;
+  /** The kind of link a new one starts as. Without one it is first looked for in the library. */
+  as?: LinkValues['activity'];
   onSave: (item: DraftItem, module: DraftModule) => void;
   packages: PackageHost;
   /** Another module was chosen, or this one got its id. */
@@ -169,13 +172,13 @@ function Body(props: BodyProps): JSX.Element {
 
 /** Asks for an item, or changes one. After "Add" it stays open for the next. */
 export function ItemDialog(props: ItemDialogProps): JSX.Element {
-  const { draft, module, item, onSave } = props;
+  const { draft, module, item, as, onSave } = props;
   const formId = useId();
   const upload = useNewPackage(props);
   const { close, question, isIdle, isSaving } = useClosing(upload, props.onClose);
   const save = (next: DraftItem) => onSave(next, module);
-  const form = useItemForm({ draft, item, into: module.title, onSave: save });
-  const picking = usePicking({ draft, form, onSave: save });
+  const form = useItemForm({ draft, item, as, into: module.title, onSave: save });
+  const picking = usePicking({ draft, form, from: as ? 'new' : 'library', onSave: save });
   const isNew = item === null;
   const isPicking = isNew && picking.source === 'library' && upload.stage.kind === 'choosing';
   const limit = isNew ? limitOf(draft, module) : null;

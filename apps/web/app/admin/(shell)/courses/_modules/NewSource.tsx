@@ -24,12 +24,14 @@ const itemFrom = ({ id, title, description, content }: LibraryPick, key: string)
 interface PickingOptions {
   draft: Draft;
   form: ItemForm;
+  /** The tab that is open first. */
+  from: Source;
   onSave: (item: DraftItem) => void;
 }
 
 /** Which tab is open, and adding from the library. The dialog stays open for the next item. */
-export function usePicking({ draft, form, onSave }: PickingOptions) {
-  const [source, setSource] = useState<Source>('library');
+export function usePicking({ draft, form, from, onSave }: PickingOptions) {
+  const [source, setSource] = useState<Source>(from);
   const show = (next: Source) => {
     // "Added" on a button is about the tab it was pressed in.
     form.settle();

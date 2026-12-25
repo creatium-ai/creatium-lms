@@ -50,6 +50,10 @@ export const emptyModule = (key: string): DraftModule => ({
 /** What every new course starts with. */
 export const FIRST_DRAFT: Draft = [emptyModule('new-1')];
 
+/** Nothing was added, named or put in yet: only the empty module that is always there. */
+export const isUntouched = (draft: Draft): boolean =>
+  draft.length === 1 && draft.every(({ title, items }) => title === UNTITLED && items.length === 0);
+
 export const isPackage = ({ kind }: ShownContent): boolean => kind === 'scorm' || kind === 'cmi5';
 
 /** The saved modules, to change them. A course with nothing in it starts with an empty one. */

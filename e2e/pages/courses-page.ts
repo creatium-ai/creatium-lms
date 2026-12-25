@@ -65,9 +65,14 @@ export class CoursesPage {
     await this.details.getByText(name, { exact: true }).click();
   }
 
+  /** Asks for a lesson of a module. A new course with nothing in it has only the library's button. */
+  addItemTo(module = 'Untitled'): Locator {
+    return this.button(`Add lesson to ${module}`).or(this.button('Pick from library'));
+  }
+
   /** Opens the dialog for a new item of a module, on the tab where it is typed or uploaded. */
   async startItem(module = 'Untitled'): Promise<void> {
-    await this.button(`Add lesson to ${module}`).click();
+    await this.addItemTo(module).click();
     await this.dialog.getByRole('tab', { name: 'New link or file' }).click();
   }
 

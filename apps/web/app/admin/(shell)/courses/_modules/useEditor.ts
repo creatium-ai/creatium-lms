@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { LinkValues } from '../_form/link-shown';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   emptyModule,
@@ -15,7 +16,8 @@ import { LIMIT_COPY, SAID } from './editor-copy';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
-  | { kind: 'add'; moduleKey: string }
+  /** `as`: it opens where a link is typed, as one of that kind. Without one, at the library. */
+  | { kind: 'add'; moduleKey: string; as?: LinkValues['activity'] }
   | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
   | { kind: 'remove_module'; key: string };
 
