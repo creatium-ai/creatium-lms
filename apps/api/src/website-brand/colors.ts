@@ -3,6 +3,7 @@ import { contrast, READABLE } from '../mail/colour.js';
 import { hslOf, hueGap, isColorful } from './color.js';
 import {
   candidatesOf,
+  groundsOf,
   namedColor,
   paintOf,
   buttonColor,
@@ -79,6 +80,12 @@ function strongestOf(
     .slice(0, MOST_STRONGEST);
 }
 
+function reads(text: string, styles: Styles, page: string | null): boolean {
+  const painted = groundsOf(styles, PAGE);
+  const grounds = painted.length > 0 ? painted : [page ?? '#FFFFFF'];
+  return grounds.every((ground) => contrast(text, ground) >= READABLE);
+}
+
 /** The ground and the words. Words that would be hard to read on that ground are left out. */
 function pageColors(styles: Styles): Pick<Colors, 'page' | 'card' | 'text'> {
   const page =
@@ -86,8 +93,7 @@ function pageColors(styles: Styles): Pick<Colors, 'page' | 'card' | 'text'> {
   const card = namedColor(styles, ['--card', '--surface']) ?? paintOf(styles, CARD, GROUND) ?? null;
   const text =
     paintOf(styles, PAGE, ['color']) ?? namedColor(styles, ['--foreground', '--text']) ?? null;
-  const reads = text !== null && contrast(text, page ?? '#FFFFFF') >= READABLE;
-  return { page, card, text: reads ? text : null };
+  return { page, card, text: text && reads(text, styles, page) ? text : null };
 }
 
 export function colorsOf(styles: Styles): Pick<WebsiteBrand, 'colors' | 'strongest'> {

@@ -133,6 +133,17 @@ describe('the words', () => {
   });
 });
 
+describe('the words on a page', () => {
+  it.each([
+    ['linear-gradient(120deg, #111111, rgb(30 30 60))', null],
+    ['linear-gradient(120deg, #ffffff, #111111)', null],
+    ['linear-gradient(120deg, #ffffff, #f4f0ff)', '#222222'],
+  ])('are compared with all of %s', async (ground, text) => {
+    const css = `:root { --primary: #0a7d55 } body { background: ${ground}; color: #222 }`;
+    expect(await colorsFrom(css)).toMatchObject({ page: null, text });
+  });
+});
+
 describe('fonts', () => {
   it.each([
     ['body { font: 400 1rem/1.5 "Open Sans", sans-serif }', 'Open Sans', true],

@@ -45,7 +45,13 @@ const BUTTON = /(^button\b|\bbtn|button|[._-]cta\b)/i;
 const BAR = /(^header\b|^nav\b|^footer\b|navbar|site-header|site-footer|masthead)/i;
 const LINK = /^a(:link)?$/i;
 
-const PAINTS = new Set(['background', 'background-color', 'color', 'border-color', 'fill']);
+export const PAINTS: ReadonlySet<string> = new Set([
+  'background',
+  'background-color',
+  'color',
+  'border-color',
+  'fill',
+]);
 const GROUNDS = new Set(['background', 'background-color']);
 
 function nameKind(name: string): Kind | undefined {
@@ -71,12 +77,15 @@ function paintKind(rule: Rule, property: string): Kind {
   return property === 'color' && isFor(rule, LINK) ? 'link' : 'other';
 }
 
+/** A large website has a few hundred. */
+const MOST_COLORS = 2000;
+
 class Tally {
   private readonly counted = new Map<string, Partial<Record<Kind, number>>>();
 
   add(value: string | undefined, kind: Kind): void {
     const color = value && colorOf(value);
-    if (color) {
+    if (color && (this.counted.has(color) || this.counted.size < MOST_COLORS)) {
       const counts = this.counted.get(color) ?? {};
       counts[kind] = (counts[kind] ?? 0) + 1;
       this.counted.set(color, counts);
@@ -129,6 +138,24 @@ export function paintOf(
     if (isFor(rule, selector)) {
       for (const [property, value] of rule.sets) {
         found = (properties.includes(property) && colorOf(variables.filled(value))) || found;
+      }
+    }
+  }
+  return found;
+}
+
+const COLORS_IN = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\([^()]{1,100}\)/gi;
+
+/** Every solid color behind the words of a page: of a gradient, all that it goes through. */
+export function groundsOf({ rules, variables }: Styles, selector: RegExp): string[] {
+  let found: string[] = [];
+  for (const rule of rules) {
+    if (isFor(rule, selector)) {
+      for (const [property, value] of rule.sets) {
+        const said = GROUNDS.has(property) ? variables.filled(value) : '';
+        const colors = [...said.matchAll(COLORS_IN)].map(([color]) => colorOf(color));
+        const solid = colors.filter((color) => color !== undefined);
+        found = solid.length > 0 ? solid : found;
       }
     }
   }

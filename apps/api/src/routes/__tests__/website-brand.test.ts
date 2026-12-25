@@ -1,10 +1,25 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ErrorBody, WebsiteBrandAnswer, WebsitePictures } from '@open-lms/contracts';
+import { type AddressRules } from '../../lti/tool-address.js';
+import type * as toolFetchFile from '../../lti/tool-fetch.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { websiteWith } from '../../website-brand/__tests__/website.js';
 import { registerWebsiteBrandRoutes } from '../website-brand.js';
+
+// What the route asks for when no test hands it a website.
+const { rules } = vi.hoisted(() => ({ rules: [] as unknown[] }));
+vi.mock('../../lti/tool-fetch.js', async (original) => {
+  const real = await original<typeof toolFetchFile>();
+  return {
+    ...real,
+    toolFetch: (given: AddressRules) => {
+      rules.push(given);
+      return real.toolFetch(given);
+    },
+  };
+});
 
 const PATH = '/admin/brand/website';
 const { fetch } = websiteWith({
@@ -24,14 +39,15 @@ const ADMIN: Principal = {
 
 /** One server, so what one company does is remembered. */
 function server(website = fetch) {
-  let caller = ADMIN;
+  const callers = new Map<string, Principal>();
   const { app } = testApp(
     (api) => registerWebsiteBrandRoutes(api, website),
-    (...given) => signedInAs(caller)(...given),
+    (req) => signedInAs(callers.get(req.headers.authorization ?? '') ?? ADMIN)(req),
   );
   return (address: string, principal = ADMIN, path = PATH) => {
-    caller = principal;
-    return request(app).post(path).send({ address });
+    const header = `Bearer ${callers.size}`;
+    callers.set(header, principal);
+    return request(app).post(path).set('authorization', header).send({ address });
   };
 }
 
@@ -77,27 +93,32 @@ describe('reading a brand from a website', () => {
     expect(WebsitePictures.parse(body)).toEqual({ logos: [], photos: [] });
   });
 
-  it('reads two websites at a time, and lets only a few wait', async () => {
+  it('asks only for addresses on the internet', () => {
+    expect(rules).toEqual([{ allowThisMachine: false, publicOnly: true }]);
+  });
+
+  it('reads two websites at a time, and one for each company', async () => {
     let now = 0;
     let most = 0;
     const ask = server(async () => {
       now += 1;
       most = Math.max(most, now);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 200));
       now -= 1;
       return new Response(null, { status: 404 });
     });
-    const answers = await Promise.all(
-      Array.from({ length: 10 }, (_one, at) =>
-        ask('slow.example', ADMIN, at % 2 ? PATH : `${PATH}/pictures`),
-      ),
-    );
-    const statuses = answers.map(({ status }) => status).sort();
-    expect(statuses).toEqual([...Array<number>(6).fill(200), ...Array<number>(4).fill(429)]);
+    const company = (at: number) => ({
+      ...ADMIN,
+      organisationId: `0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6c0${at}`,
+    });
+    const statusOf = async (at: number, path = PATH) =>
+      (await ask('slow.example', company(at), path)).status;
+    // Its colors and its pictures take turns too.
+    const both = [statusOf(1), statusOf(1, `${PATH}/pictures`), statusOf(1)];
+    expect((await Promise.all(both)).sort()).toEqual([200, 200, 429]);
+    expect(most).toBe(1);
+    expect(await Promise.all([1, 2, 3].map((at) => statusOf(at)))).toEqual([200, 200, 200]);
     expect(most).toBe(2);
-    expect((await ask('plumfield.example', { ...ADMIN, organisationId: ADMIN.id })).status).toBe(
-      200,
-    );
   });
 
   it('refuses what is no website', async () => {

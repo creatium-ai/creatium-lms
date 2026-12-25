@@ -10,7 +10,11 @@ import { readText, websiteReader, type ReadFile } from './website-files.js';
 const MORE_PAGES = 2;
 /** How many photos are asked for, to find the few that will do. */
 const MOST_ASKED = 20;
+/** So many at a time, until there are enough bytes to choose from. */
+const AT_ONCE = 5;
+const ENOUGH_BYTES = 8 * 1024 * 1024;
 const PICTURE_BYTES = 1024 * 1024;
+const LOGO_BYTES = 300 * 1024;
 const PICTURES = ['image/png', 'image/jpeg', 'image/webp'];
 const NONE: WebsitePictures = { logos: [], photos: [] };
 
@@ -21,15 +25,24 @@ async function logoAt(
   if ('svg' in place) {
     return place;
   }
-  const file = await read(new URL(place.url), [SVG, ...PICTURES], PICTURE_BYTES);
+  const file = await read(new URL(place.url), [SVG, ...PICTURES], LOGO_BYTES);
   return file?.isWhole ? { type: file.type, bytes: file.bytes } : undefined;
 }
 
 async function photosAt(read: ReadFile, places: readonly string[]): Promise<Uint8Array[]> {
-  const files = await Promise.all(
-    places.slice(0, MOST_ASKED).map((place) => read(new URL(place), PICTURES, PICTURE_BYTES)),
-  );
-  return files.flatMap((file) => (file?.isWhole ? [file.bytes] : []));
+  const photos: Uint8Array[] = [];
+  let bytes = 0;
+  for (let at = 0; at < MOST_ASKED && bytes < ENOUGH_BYTES; at += AT_ONCE) {
+    const files = await Promise.all(
+      places
+        .slice(at, Math.min(at + AT_ONCE, MOST_ASKED))
+        .map((place) => read(new URL(place), PICTURES, PICTURE_BYTES)),
+    );
+    const whole = files.flatMap((file) => (file?.isWhole ? [file.bytes] : []));
+    photos.push(...whole);
+    bytes += whole.reduce((sum, { length }) => sum + length, 0);
+  }
+  return photos;
 }
 
 /** The photos of all pages in turn, the first of each before the second of any. */

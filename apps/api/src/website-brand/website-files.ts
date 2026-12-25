@@ -7,7 +7,6 @@ export const LIMITS = {
   totalMs: 15_000,
   redirects: 4,
   pageBytes: 1024 * 1024,
-  sheets: 8,
   sheetBytes: 1024 * 1024,
 } as const;
 

@@ -10,9 +10,10 @@ import { TooBusy, turns } from '../website-brand/turns.js';
 
 /** For one company. Each reading may ask another website for a good many files. */
 const READS = { most: 10, windowMs: 10 * 60_000 };
-/** For the whole server: what a website sends, up to 27 MB, is in memory while it is read. */
+
+/** For the whole server: what a website sends is in memory while it is read. */
 const AT_ONCE = 2;
-const MOST_WAITING = 4;
+const MOST_WAITING = 8;
 
 const onTheInternet = toolFetch({ allowThisMachine: false, publicOnly: true });
 
@@ -67,8 +68,9 @@ export function registerWebsiteBrandRoutes(api: Api, fetch: Fetch = onTheInterne
     response: WebsiteBrandAnswer,
     handler: async ({ principal, body, log }) => {
       const website = requireWebsite(body.address);
-      limitBrands(principal.organisationId);
-      const brand = await inTurn(() => readBrand(fetch, website)).catch(askLater);
+      const company = principal.organisationId;
+      limitBrands(company);
+      const brand = await inTurn(company, () => readBrand(fetch, website)).catch(askLater);
       log({ level: 'info', msg: 'website read for a brand', found: brand !== null });
       return { brand };
     },
@@ -81,8 +83,9 @@ export function registerWebsiteBrandRoutes(api: Api, fetch: Fetch = onTheInterne
     response: WebsitePictures,
     handler: async ({ principal, body, log }) => {
       const website = requireWebsite(body.address);
-      limitPictures(principal.organisationId);
-      const found = await inTurn(() => readPictures(fetch, website)).catch(askLater);
+      const company = principal.organisationId;
+      limitPictures(company);
+      const found = await inTurn(company, () => readPictures(fetch, website)).catch(askLater);
       const { logos, photos } = found;
       const counts = { logos: logos.length, photos: photos.length };
       log({ level: 'info', msg: 'website read for pictures', ...counts });

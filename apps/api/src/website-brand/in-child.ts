@@ -5,11 +5,13 @@ import { TooBusy, turns } from './turns.js';
 
 /** What the website may cost: the time to read it, and the memory. */
 const MOST_MS = 2000;
-const MOST_MB = 128;
+const MOST_MB = 64;
+/** What is new is kept apart from the rest, three times this much. */
+const MOST_NEW_MB = 4;
 /** To load the code, on a very busy server too. */
 const START_MS = 15_000;
 
-/** For the whole server: two at once, and eight that wait. */
+/** For the whole server. Who comes first is settled by the route, for a reading as a whole. */
 const inTurn = turns(2, 8);
 
 const isBuilt = import.meta.url.endsWith('.js');
@@ -18,7 +20,7 @@ const FILE = new URL(isBuilt ? './child.js' : './child-from-source.mjs', import.
 const start = () =>
   fork(fileURLToPath(FILE), [], {
     // Not the flags of the server, which load its tracing.
-    execArgv: [`--max-old-space-size=${MOST_MB}`],
+    execArgv: [`--max-old-space-size=${MOST_MB}`, `--max-semi-space-size=${MOST_NEW_MB}`],
     // It reads the text of strangers, so it knows none of the server's settings. What runs the
     // source asks for a few of the computer's.
     env: isBuilt ? {} : process.env,
@@ -55,4 +57,4 @@ function runOne(job: Job, given: unknown): Promise<unknown> {
  * and not a thread: a thread that is out of memory can end the whole server with it.
  */
 export const inChild: RunJob = async <J extends Job>(job: J, given: Given<J>) =>
-  (await inTurn(() => runOne(job, given))) as Found<J> | undefined;
+  (await inTurn({}, () => runOne(job, given))) as Found<J> | undefined;

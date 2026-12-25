@@ -38,6 +38,14 @@ function staysInside(value: string): boolean {
 }
 
 type Paints = Map<string, [string, string][]>;
+/** A path may be long; no color is. */
+const LONGEST_PAINT = 200;
+
+interface Drawing {
+  paints: Paints;
+  /** How many characters it may still become. */
+  room: number;
+}
 
 const escaped = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -60,7 +68,9 @@ function paintsOf(root: Element): Paints {
 function attributesOf(element: Element, paints: Paints): string {
   const kept = new Map<string, string>();
   const paint = (sets: readonly [string, string][]) =>
-    sets.filter(([name]) => PAINT.has(name)).forEach(([name, value]) => kept.set(name, value));
+    sets
+      .filter(([name, value]) => PAINT.has(name) && value.length <= LONGEST_PAINT)
+      .forEach(([name, value]) => kept.set(name, value));
   for (const { name, value } of element.attrs) {
     if (PAINT.has(name) || FORM.has(name)) {
       kept.set(name, value);
@@ -77,14 +87,16 @@ function attributesOf(element: Element, paints: Paints): string {
     .join('');
 }
 
-function drawn(element: Element, paints: Paints, depth: number): string {
-  if (!SHAPES.has(element.tagName) || depth > DEEPEST) {
+function drawn(element: Element, drawing: Drawing, depth: number): string {
+  if (!SHAPES.has(element.tagName) || depth > DEEPEST || drawing.room < 0) {
     return '';
   }
+  const attributes = attributesOf(element, drawing.paints);
+  drawing.room -= attributes.length;
   const inside = element.childNodes
-    .map((node) => ('tagName' in node ? drawn(node, paints, depth + 1) : ''))
+    .map((node) => ('tagName' in node ? drawn(node, drawing, depth + 1) : ''))
     .join('');
-  return `<${element.tagName}${attributesOf(element, paints)}>${inside}</${element.tagName}>`;
+  return `<${element.tagName}${attributes}>${inside}</${element.tagName}>`;
 }
 
 const PAINTED = /<(path|rect|circle|ellipse|line|polyline|polygon)\b/;
@@ -111,8 +123,9 @@ export function cleanSvg(svg: Element): string | undefined {
     return undefined;
   }
   const own = svg.attrs.filter(({ name }) => name !== 'width' && name !== 'height');
-  const text = drawn({ ...svg, attrs: own }, paintsOf(svg), 0);
-  const isDrawing = PAINTED.test(text) && text.length <= MOST_CHARACTERS;
+  const drawing = { paints: paintsOf(svg), room: MOST_CHARACTERS };
+  const text = drawn({ ...svg, attrs: own }, drawing, 0);
+  const isDrawing = drawing.room >= 0 && PAINTED.test(text) && text.length <= MOST_CHARACTERS;
   return isDrawing
     ? text.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg"${size}`)
     : undefined;

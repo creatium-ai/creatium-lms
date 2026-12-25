@@ -1,8 +1,18 @@
 import { type WebsiteBrand } from '@open-lms/contracts';
 import { type Fetch } from '../lti/tool-fetch.js';
 import { inChild } from './in-child.js';
-import { type RunJob } from './jobs.js';
-import { LIMITS, readText, websiteReader } from './website-files.js';
+import { MOST_CSS, type RunJob } from './jobs.js';
+import { readText, websiteReader } from './website-files.js';
+
+/** The texts in order, up to `most` characters together. */
+function firstOf(texts: readonly string[], most: number): string[] {
+  let left = most;
+  return texts.map((text) => {
+    const kept = text.slice(0, left);
+    left -= kept.length;
+    return kept;
+  });
+}
 
 /**
  * What a website looks like, from the page and the style sheets it links. No script of it runs, so
@@ -20,8 +30,8 @@ export async function readBrand(
     return null;
   }
   const sheets = await Promise.all(
-    page.sheets.slice(0, LIMITS.sheets).map((sheet) => readText(read, new URL(sheet), 'text/css')),
+    page.sheets.map((sheet) => readText(read, new URL(sheet), 'text/css')),
   );
-  const texts = [...sheets.map((sheet) => sheet?.text ?? ''), ...page.styles];
+  const texts = firstOf([...sheets.map((sheet) => sheet?.text ?? ''), page.style], MOST_CSS);
   return (await run('brand', { texts, themeColor: page.themeColor })) ?? null;
 }

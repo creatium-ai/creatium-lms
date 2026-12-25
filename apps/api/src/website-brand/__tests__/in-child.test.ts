@@ -15,7 +15,7 @@ describe('reading beside the server', () => {
     const text = '<link rel="stylesheet" href="/a.css"><style>a{}</style>';
     expect(await inChild('page', { url, text })).toEqual({
       sheets: [`${url}a.css`],
-      styles: ['a{}'],
+      style: 'a{}\n',
     });
   });
 
