@@ -120,6 +120,8 @@ export const CourseListQuery = PageQuery.extend({
   kind: CourseKind.optional(),
   /** In any letter case. Empty asks for the courses that have none. */
   category: Category.optional(),
+  /** True for the courses the caller made. One whose maker is not known is nobody's. */
+  mine: YesOrNo.optional(),
 });
 export type CourseListQuery = z.infer<typeof CourseListQuery>;
 

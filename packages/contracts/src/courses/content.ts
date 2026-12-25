@@ -17,7 +17,11 @@ function isOpenableByABrowser(value: string): boolean {
   if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) {
     return false;
   }
-  return url.hostname !== '' && url.username === '' && url.password === '';
+  // A browser writes what a host cannot hold, such as a space, as %20. The server refuses it.
+  if (url.hostname === '' || url.hostname.includes('%')) {
+    return false;
+  }
+  return url.username === '' && url.password === '';
 }
 
 /** An http or https address with no name or password, stored as the URL parser writes it out. */
