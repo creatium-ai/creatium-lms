@@ -65,11 +65,11 @@ function Body({ enrolment, onToGroup }: Pick<EnrolDialogProps, 'enrolment' | 'on
     <S.Text role="status">{runningText(step.done, step.total)}</S.Text>
   ) : (
     <S.Stack>
-      <S.Choices>
+      <S.ToGroup>
         <Button variant="tertiary" onClick={onToGroup}>
           {ASSIGN_COPY.fromEnrol}
         </Button>
-      </S.Choices>
+      </S.ToGroup>
       <ChoosePeople enrolment={enrolment} />
     </S.Stack>
   );
