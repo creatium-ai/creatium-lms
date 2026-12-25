@@ -180,6 +180,10 @@ SCIM. Deleting a group removes all of its memberships and leaves the people in p
 an enrolment rule or a learning path uses is not deleted: the answer is `409` until an admin deletes
 the rule, or no longer assigns the path to the group.
 
+A deactivated person can be a member of a group. They stay in it while they are off, and get its
+courses and learning paths when `active` is `true` again. A member ID that is not in the
+organisation refuses the whole request with `400 invalidValue` and changes nothing.
+
 ## How this is tested
 
 The `scim` job in [scim.yml](../.github/workflows/scim.yml) runs

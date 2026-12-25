@@ -131,11 +131,7 @@ describe('SCIM group writes', () => {
 
   it('rolls back membership, metadata and audit events if one person cannot be added', async () => {
     const id = await seedGroup(t.db, org, { source: 'scim', name: 'Engineering' });
-    const inactive = await seedPerson(t.db, org, {
-      status: 'deactivated',
-      deactivatedAt: new Date(),
-    });
-    for (const personId of [inactive, outsider, crypto.randomUUID()]) {
+    for (const personId of [outsider, crypto.randomUUID()]) {
       await expect(
         changeScimGroup(t.db, actor, id, {
           name: 'New name',
@@ -149,6 +145,23 @@ describe('SCIM group writes', () => {
       createScimGroup(t.db, actor, { name: 'Fail', memberIds: [ada, outsider] }),
     ).rejects.toMatchObject({ reason: 'invalid_member' });
     expect(await t.db.select().from(groups).where(eq(groups.name, 'Fail'))).toEqual([]);
+  });
+
+  it('lets the directory add a deactivated person, and nobody by hand', async () => {
+    const id = await seedGroup(t.db, org, { source: 'scim' });
+    const inactive = await seedPerson(t.db, org, {
+      status: 'deactivated',
+      deactivatedAt: new Date(),
+    });
+    const byHand = () => addGroupMembers(t.db, org, id, [inactive]);
+    const refused = { added: [], notAdded: [{ personId: inactive, reason: 'deactivated' }] };
+    expect(await byHand()).toMatchObject(refused);
+
+    const members = [{ op: 'add' as const, ids: [inactive] }];
+    expect((await changeScimGroup(t.db, actor, id, { members })).memberIds).toEqual([inactive]);
+
+    expect(await byHand()).toMatchObject(refused);
+    expect(await holds(id)).toMatchObject([{ userId: inactive, source: 'scim' }]);
   });
 
   it('validates an addition even when a later operation removes the same id', async () => {
