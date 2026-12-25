@@ -27,6 +27,8 @@ export interface WatchMeter {
   rest(sample?: PlaySample): void;
   /** The video is over. There is nothing to see from here to the length the author gave. */
   ended(sample: PlaySample, lengthSeconds: number): void;
+  /** Another video took its place: its parts are gone, and the time played stays. */
+  anotherVideo(): void;
   /** Takes the server's total when it is ahead, such as after playing on another device. */
   adopt(serverTotal: number): void;
 }
@@ -72,6 +74,10 @@ export function createWatchMeter(startTotal: number): WatchMeter {
     ended(next, lengthSeconds) {
       rest(next);
       show(next.position, lengthSeconds);
+    },
+    anotherVideo() {
+      rest();
+      seen = [];
     },
     adopt(serverTotal) {
       total = Math.min(MAX_SECONDS, Math.max(total, serverTotal));

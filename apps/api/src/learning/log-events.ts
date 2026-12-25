@@ -3,6 +3,7 @@ import { type Log } from '../http/request-context.js';
 
 const MESSAGES: Record<LearningEvent['type'], string> = {
   attempt_started: 'attempt started',
+  video_replaced: 'attempt moved to another video',
   lesson_completed: 'lesson completed',
   course_completed: 'course completed',
 };
@@ -16,7 +17,7 @@ function write(log: Log, msg: string, ids: object): void {
   }
 }
 
-/** One line for each thing that happened for the first time, after it was saved. */
+/** One line for each thing that happened, after it was saved. */
 export function logLearned(log: Log, events: readonly LearningEvent[] = []): void {
   for (const { type, ...ids } of events) {
     write(log, MESSAGES[type], ids);
