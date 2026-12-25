@@ -7,7 +7,7 @@ import { NewPassword } from '../../../../_ui/NewPassword';
 import { PASSWORD_PROBLEMS } from '../../../../invite/_ui/copy';
 import { savePasswordAction } from './actions';
 import { AgainDialog } from './AgainDialog';
-import { COPY as C, PROBLEMS } from './copy';
+import { COPY as C, SAVE_PROBLEMS } from './copy';
 import { useChange } from './use-change';
 
 export interface ChangeDialogProps {
@@ -38,7 +38,7 @@ function usePasswordForm({ fresh, onSaved }: ChangeDialogProps) {
       field.current?.focus();
     }
   };
-  const refused = problem === 'password' ? PROBLEMS.password : null;
+  const refused = problem === 'password' ? SAVE_PROBLEMS.password : null;
   return {
     field,
     typed,
@@ -81,7 +81,7 @@ export function PasswordDialog(props: ChangeDialogProps & { title: string }): JS
         />
         {problem && problem !== 'password' ? (
           <Notice tone="warning" role="alert">
-            {PROBLEMS[problem]}
+            {SAVE_PROBLEMS[problem]}
           </Notice>
         ) : null}
       </form>
