@@ -187,6 +187,11 @@ export async function seedThings(db: Db, organisationId: string): Promise<Things
     .values({ organisationId, name: 'Directory', source: 'scim', sourceId: 'directory' });
   const things = await thingsOf(db, organisationId);
   await join(db, organisationId, things);
+  // Creatium made its course, so a new one can start from it.
+  await db
+    .update(schema.creatiumCourses)
+    .set({ status: 'ready', courseId: things.course, lessonId: 'lesson-1' })
+    .where(eq(schema.creatiumCourses.organisationId, organisationId));
   const { lead } = things;
   return {
     ...things,

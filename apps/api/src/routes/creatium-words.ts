@@ -13,20 +13,27 @@ export const CREATE = words(`
 export const OPTIONS = words(`
   The themes and presenters the organization has at Creatium, with their ids. Call it before
   create_creatium_course, and let the person choose by name.`);
+export const REMIX = words(`
+  Makes a new course from one that Creatium made before, with the changes the person describes. The
+  first course stays as it is. It works from the lesson at Creatium, so changes made to the course
+  in the LMS are not in it. It spends Creatium tokens for new narration, a new video and new pictures,
+  so agree the title and the changes first and get a clear yes. Creatium also publishes the new lesson
+  at a link that anyone who has it can open. It takes a while, and arrives under Courses as an
+  unpublished draft that a person has to check and publish.`);
 export const COST = words(`
   What a course with this many slides costs in the organization's Creatium tokens, and how many
   tokens are left. Costs nothing. Call it before create_creatium_course and tell the person.`);
 export const LIST = words(`
   The courses the signed-in person asked Creatium for, newest first: whether each is being made, is
-  ready as a draft in the LMS, or failed and why.`);
+  ready as a draft in the LMS, or failed and why. With whose set to everyone: every finished course
+  Creatium made for the organization, to choose one for remix_creatium_course.`);
 
 export const FAILED: Record<CreatiumCourseProblem, string> = {
   key_missing: 'Creatium is not connected. An admin can connect it in Settings, Creatium.',
   key_refused: 'Creatium refused the saved key. An admin can replace it in Settings, Creatium.',
   no_access: 'The Creatium key may not make lessons. An admin can check it at Creatium.',
   out_of_tokens: 'The organization has too few Creatium tokens for this course.',
-  not_accepted:
-    'Creatium did not accept the request. Check the theme and presenter, then ask again.',
+  not_accepted: 'Creatium did not accept the request. Check what was asked for, then ask again.',
   not_made: 'Creatium could not finish this course. Look for the lesson in Creatium, or ask again.',
   lost: 'Creatium no longer knows this course. Look for the lesson in Creatium before asking again.',
   package_refused: 'The LMS could not open the finished course. The lesson is still in Creatium.',

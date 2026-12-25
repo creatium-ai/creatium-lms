@@ -3,9 +3,15 @@ import {
   CreatiumCostQuery,
   type CreatiumCourse,
   CreatiumCourseList,
+  CreatiumCoursesQuery,
   CreatiumOptions,
 } from '@open-lms/contracts';
-import { listCreatiumCourses, type CreatiumCourseRow, type Database } from '@open-lms/db';
+import {
+  listCreatiumCourses,
+  listMadeByCreatium,
+  type CreatiumCourseRow,
+  type Database,
+} from '@open-lms/db';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
@@ -146,10 +152,15 @@ export function registerCreatiumReads(api: Api, db: GetDb, creatium: Creatium): 
     method: 'get',
     path: '/creatium/courses',
     access: ACCESS,
+    query: CreatiumCoursesQuery,
     response: CreatiumCourseList,
     mcp: { name: 'list_creatium_courses', description: LIST, forWriting: true },
-    handler: async ({ principal: { organisationId, id } }) => ({
-      items: (await listCreatiumCourses(db(), organisationId, id)).map(toCourse),
-    }),
+    handler: async ({ principal: { organisationId, id }, query: { whose } }) => {
+      const rows =
+        whose === 'mine'
+          ? await listCreatiumCourses(db(), organisationId, id)
+          : await listMadeByCreatium(db(), organisationId);
+      return { items: rows.map(toCourse) };
+    },
   });
 }

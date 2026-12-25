@@ -1,0 +1,1 @@
+ALTER TABLE "creatium_courses" ADD COLUMN "from_lesson_id" text;

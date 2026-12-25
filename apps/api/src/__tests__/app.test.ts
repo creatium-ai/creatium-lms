@@ -188,6 +188,7 @@ describe('the routes', () => {
       'list_creatium_courses get /creatium/courses',
       'estimate_creatium_course get /creatium/cost',
       'create_creatium_course post /creatium/courses',
+      'remix_creatium_course post /creatium/courses/remix',
     ]);
   });
 
@@ -314,6 +315,7 @@ describe('the routes', () => {
       'get /creatium/courses': 'courses.manage',
       'get /creatium/cost': 'courses.manage',
       'post /creatium/courses': 'courses.manage',
+      'post /creatium/courses/remix': 'courses.manage',
       'patch /admin/mcp': 'platform.manage',
       'get /admin/scim/tokens': 'platform.manage',
       'post /admin/scim/tokens': 'platform.manage',

@@ -1,4 +1,8 @@
-import { type CreatiumCourseBody, type CreatiumCourseProblem } from '@open-lms/contracts';
+import {
+  type CreatiumCourseBody,
+  type CreatiumCourseProblem,
+  type CreatiumRemixBody,
+} from '@open-lms/contracts';
 import {
   creatiumTookCourse,
   failCreatiumCourse,
@@ -32,6 +36,15 @@ export const creatiumRequest = (body: CreatiumCourseBody): Record<string, unknow
   ...(body.objective && { learningObjective: body.objective }),
   ...(body.language && { language: body.language }),
   ...(body.sourceText && { sourceText: body.sourceText }),
+  ...ALL_STEPS,
+  publish: true,
+  accessType: 'anyone',
+});
+
+/** What Creatium is asked for when a course starts from a lesson it has. That lesson stays as it is. */
+export const remixRequest = ({ title, changes }: CreatiumRemixBody): Record<string, unknown> => ({
+  name: title,
+  instruction: changes,
   ...ALL_STEPS,
   publish: true,
   accessType: 'anyone',
@@ -88,6 +101,9 @@ export async function giveUp(
   return failed ?? course;
 }
 
+const pathFor = ({ fromLessonId }: CreatiumCourseRow): string =>
+  fromLessonId === null ? '/lessons' : `/lessons/${CreatiumId.parse(fromLessonId)}/remix`;
+
 /**
  * Sends a course to Creatium. It goes under its own id, so when no answer comes it can be sent
  * again without being made, or paid for, twice.
@@ -105,7 +121,7 @@ export async function sendCourse(
   }
   try {
     const sent = { body: course.request, idempotencyKey: course.id };
-    const { jobId } = Accepted.parse(await sendToCreatium('/lessons', sent, call));
+    const { jobId } = Accepted.parse(await sendToCreatium(pathFor(course), sent, call));
     log({ level: 'info', msg: 'creatium course sent', creatiumCourseId: course.id });
     return (await creatiumTookCourse(db, course, jobId, LOOK_AGAIN_SECONDS)) ?? course;
   } catch (err) {

@@ -41,6 +41,22 @@ export const CreatiumCourseBody = z.strictObject({
 });
 export type CreatiumCourseBody = z.infer<typeof CreatiumCourseBody>;
 
+/** A new course made from one that Creatium made before. */
+export const CreatiumRemixBody = z.strictObject({
+  courseId: z.guid().describe('The course to start from, from list_creatium_courses'),
+  title: Title.describe('The name of the new course'),
+  description: Description.optional().describe('What learners read about the new course'),
+  changes: Text(MAX_TOPIC_LENGTH).describe('What has to be different, in plain words'),
+});
+export type CreatiumRemixBody = z.infer<typeof CreatiumRemixBody>;
+
+export const CreatiumCoursesQuery = z.strictObject({
+  whose: z
+    .enum(['mine', 'everyone'])
+    .default('mine')
+    .describe('everyone: every finished course that Creatium made here, to start a new one from'),
+});
+
 /** What to ask the cost of. */
 export const CreatiumCostQuery = z.strictObject({
   slideCount: z.coerce
