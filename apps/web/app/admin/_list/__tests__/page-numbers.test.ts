@@ -41,6 +41,14 @@ describe('the page and its size in the address', () => {
       ['page', '2'],
     ]);
   });
+
+  it('starts with the size a list calls its own, which its address need not say', () => {
+    expect(readNumbers({}, null, 25).size).toBe(25);
+    expect(readNumbers({ size: '30' }, null, 25).size).toBe(25);
+    expect(readNumbers({ size: '50' }, null, 25).size).toBe(50);
+    expect(numberEntries(at(null, null, 25), 25)).toEqual([]);
+    expect(numberEntries(at(null, null, 50), 25)).toEqual([['size', '50']]);
+  });
 });
 
 describe('turning a page', () => {
