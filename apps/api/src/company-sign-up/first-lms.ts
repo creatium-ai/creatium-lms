@@ -35,7 +35,6 @@ export async function firstLms(
     slug,
     role: FIRST_ADMIN_ROLE,
     requestId: null,
-    setupToDo: true,
     maxPerAccount: 1,
     maxCompanies: limits.maxCompanies,
   });

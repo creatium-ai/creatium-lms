@@ -9,7 +9,7 @@ import {
 } from './brand.js';
 import { atCapacity, holdCompanyCount } from './company-sign-up.js';
 import { insertRole } from './people/roles.js';
-import { brandLogos, organisations, organisationSetups, roleAssignments, users } from './schema.js';
+import { brandLogos, organisations, roleAssignments, users } from './schema.js';
 import { type Database } from './sign-in.js';
 
 export interface AccountLms {
@@ -115,8 +115,6 @@ export interface NewLms {
   requestId: string | null;
   maxPerAccount: number;
   maxCompanies?: number;
-  /** The first visit opens the setup, as after a sign-up. */
-  setupToDo?: true;
 }
 
 export type MadeLms = { actor: AuditActor } | 'taken' | 'too_many' | 'full';
@@ -136,7 +134,7 @@ async function firstPerson(tx: Transaction, organisationId: string, wanted: NewL
   return actor;
 }
 
-/** Makes an organisation with the account as its only admin, or nothing at all. */
+/** Makes an organisation with the account as its only admin, or nothing at all. Its setup is still to do. */
 export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
   const { account, name, slug, look, logo, maxPerAccount, maxCompanies } = wanted;
   return db.transaction(async (tx) => {
@@ -156,9 +154,6 @@ export function createLms(db: Database, wanted: NewLms): Promise<MadeLms> {
       return 'taken';
     }
     const actor = await firstPerson(tx, company.id, wanted);
-    if (!wanted.setupToDo) {
-      await tx.insert(organisationSetups).values({ organisationId: company.id });
-    }
     if (look) {
       await saveBrandLook(tx, actor, look);
     }
