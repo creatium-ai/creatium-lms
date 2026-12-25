@@ -49,7 +49,6 @@ export const pageText = (theme: Theme): CSSObject => ({
   '& p': { margin: '0 0 1em' },
   '& strong': { fontWeight: 600 },
   ...wordMarks(theme),
-  '& a': { color: lead(theme), textDecoration: 'underline', textUnderlineOffset: 3 },
   '& a:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,
     outlineOffset: 2,

@@ -63,6 +63,17 @@ describe('a page as it is read', () => {
     expect(of('mark')?.style.getPropertyValue('--highlight-dark')).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
+  it('keeps a text color inside the link whichever mark was saved first', () => {
+    const link = { type: 'link', attrs: { href: 'https://example.org/' } };
+    const color = { type: 'color', attrs: { color: 'accent' } };
+    const page = show({
+      type: 'paragraph',
+      content: [text('first', link, color), text('second', color, link)],
+    });
+    const colored = page.querySelectorAll('a [data-color="accent"]');
+    expect(Array.from(colored, (part) => part.textContent)).toEqual(['first', 'second']);
+  });
+
   it('opens a link in a new tab that cannot reach back', () => {
     show({
       type: 'paragraph',

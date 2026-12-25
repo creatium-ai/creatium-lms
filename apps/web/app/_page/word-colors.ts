@@ -2,7 +2,6 @@ import type { CSSObject, Theme } from '@mui/material/styles';
 import { PAGE_COLORS, type PageColor } from '@open-lms/contracts';
 import { contrastRatio } from '@open-lms/maker-ui/colors';
 import { readable, toHex, toHsl } from '../_brand/color';
-import { lead } from './part-styles';
 
 /** The darkest paper and the lightest night that words of a page are on. */
 export const PAPER = '#F3EDE2';
@@ -58,20 +57,22 @@ const tint = (color: string, percent: number): string =>
 /** How words with a color, a highlight or a size of their own look. */
 export function wordMarks(theme: Theme): CSSObject {
   const dark = isDark(theme);
-  const gold = `var(--gold, ${theme.maker.scale.gold['400']})`;
-  const goldWords = dark
-    ? theme.maker.scale.gold['400']
-    : `color-mix(in srgb, var(--number, ${theme.maker.scale.gold['700']}) 80%, #000)`;
   const mode = dark ? 'dark' : 'light';
+  // Use opaque colors here. A translucent highlight over a note would mix two tints.
+  const main = theme.maker.scale.teal['700'];
+  const accent = theme.maker.scale.gold['400'];
+  const gray = '#777777';
+  const link = ownWords(main)[mode];
   return {
-    '& [data-color="main"]': { color: lead(theme) },
-    '& [data-color="accent"]': { color: goldWords },
-    '& [data-color="gray"]': { color: theme.maker.text.secondary },
+    '& a': { color: link, textDecoration: 'underline', textUnderlineOffset: 3 },
+    '& [data-color="main"]': { color: link },
+    '& [data-color="accent"]': { color: ownWords(accent)[mode] },
+    '& [data-color="gray"]': { color: ownWords(gray)[mode] },
     '& [data-color="own"]': { color: `var(--color-${mode})` },
     '& mark': { borderRadius: 3, padding: '0.08em 0.1em', color: 'inherit', background: 'none' },
-    '& mark[data-highlight="main"]': { background: tint(lead(theme), 14) },
-    '& mark[data-highlight="accent"]': { background: tint(gold, 30) },
-    '& mark[data-highlight="gray"]': { background: tint(theme.maker.text.secondary, 16) },
+    '& mark[data-highlight="main"]': { background: ownGround(main)[mode] },
+    '& mark[data-highlight="accent"]': { background: ownGround(accent)[mode] },
+    '& mark[data-highlight="gray"]': { background: ownGround(gray)[mode] },
     '& mark[data-highlight="own"]': { background: `var(--highlight-${mode})` },
     '& [data-size="small"]:not(img)': { fontSize: '0.85em' },
     '& [data-size="large"]:not(img)': { fontSize: '1.25em' },
