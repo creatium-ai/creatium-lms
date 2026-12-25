@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
+import { addedText } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { CourseCard } from '../../_home/model';
 import { coursePath } from '../../_ui/routes';
@@ -17,6 +18,16 @@ const LABEL: Readonly<Record<Tone, string>> = {
 
 const toneOf = ({ state, due }: CourseCard): Tone => (due?.overdue ? 'late' : state);
 
+/** What was added since they finished it says more than how far it is now. */
+const labelOf = (course: CourseCard): string =>
+  course.added ? addedText(course.added) : LABEL[toneOf(course)];
+
+/** The day to finish it by, until it is well on its way. */
+const dueOf = (course: CourseCard): string | undefined =>
+  course.completedAt === undefined && toneOf(course) !== 'in_progress'
+    ? course.due?.at
+    : undefined;
+
 function Day({ word, iso }: { word: string; iso: string }): JSX.Element {
   return (
     <>
@@ -28,14 +39,15 @@ function Day({ word, iso }: { word: string; iso: string }): JSX.Element {
 
 /** The one small fact beside the state: how far, by when, or when it was done. */
 function Fact({ course }: { course: CourseCard }): JSX.Element | null {
-  const { due, percent, completedAt } = course;
+  const { percent, completedAt, added } = course;
+  const due = dueOf(course);
   if (completedAt !== undefined) {
     return <Day word="on" iso={completedAt} />;
   }
-  if (due !== undefined && toneOf(course) !== 'in_progress') {
-    return <Day word="due" iso={due.at} />;
+  if (due !== undefined) {
+    return <Day word="due" iso={due} />;
   }
-  return percent === null || course.state === 'completed' ? null : <>{percent}%</>;
+  return percent === null || added || course.state === 'completed' ? null : <>{percent}%</>;
 }
 
 /** A course: its picture, its name and its state. All of it opens the course. */
@@ -54,9 +66,9 @@ export function BoardCard({ course }: { course: CourseCard }): JSX.Element {
               <path d="m5.5 12.5 4.2 4.2 9-9.5" />
             </svg>
           ) : null}
-          {LABEL[tone]}
+          {labelOf(course)}
         </span>
-        <span className={styles.fact}>
+        <span className={styles.fact} data-due={dueOf(course) !== undefined || undefined}>
           <Fact course={course} />
         </span>
       </div>

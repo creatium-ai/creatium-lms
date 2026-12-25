@@ -97,3 +97,15 @@ it.each(['paper', 'studio'] as const)('%s asks for no numbers, as it shows none'
   expect(listMyCourses).toHaveBeenCalled();
   expect(readMySummary).not.toHaveBeenCalled();
 });
+
+it('opens a new learner on the course that is first in the row, the one due soonest', async () => {
+  const waiting = (id: string, title: string, dueAt: string) =>
+    myCourse({ course: { ...myCourse().course, id, title }, state: 'not_started', dueAt });
+  const items = [
+    waiting('later', 'Later', '2099-01-04T12:00:00.000Z'),
+    waiting('sooner', 'Sooner', '2098-12-30T12:00:00.000Z'),
+  ];
+  vi.mocked(listMyCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
+  const active = await open('atlas');
+  expect(active.getByRole('heading', { name: 'Sooner' })).toBeTruthy();
+});
