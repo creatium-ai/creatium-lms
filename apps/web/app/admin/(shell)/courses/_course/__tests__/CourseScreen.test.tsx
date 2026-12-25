@@ -328,9 +328,9 @@ describe('what the page does not wait for', () => {
 
 describe('the link for learners', () => {
   const link = `${window.location.origin}/courses/${COURSE_ID}`;
-  const copyWith = (writeText: () => Promise<void>) => {
+  const copyWith = (writeText: () => Promise<void>, changes: Partial<CourseScreenProps> = {}) => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    show();
+    show(changes);
     fireEvent.click(button('Copy link') as HTMLElement);
   };
   afterEach(() => vi.unstubAllGlobals());
@@ -340,6 +340,13 @@ describe('the link for learners', () => {
     copyWith(writeText);
     await waitFor(() => expect(button('Link copied')).toBeTruthy());
     expect(writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('has the address of the company where it has one', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    copyWith(writeText, { address: 'north-1' });
+    const own = `${window.location.origin}/north-1/courses/${COURSE_ID}`;
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(own));
   });
 
   it('is said where the browser does not copy it', async () => {
