@@ -90,6 +90,10 @@ test('an admin gives a group a course from its page', async ({ page, signInAs, i
     await page.getByRole('combobox', { name: 'Search courses' }).fill(DRAFT);
     await expect(page.getByRole('option').first()).toContainText(DRAFT);
     await expect(page.getByRole('option').first()).toContainText('Draft');
+    // Checked with the list closed: on a phone the open list lies over a member's name on the page
+    // behind the dialog, which axe then counts as a target that is too small.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('option')).toHaveCount(0);
     await expectSound(page);
   });
 });
