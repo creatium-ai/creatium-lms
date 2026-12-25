@@ -1,4 +1,6 @@
 import { AddLibraryItemBody, type LibraryKind } from '@open-lms/contracts';
+import { isTooLongAddress } from '../_form/course-form';
+import { FIELD_ERRORS } from '../_form/form-copy';
 import { lengthOf } from '../_form/length';
 import {
   EMPTY_LINK,
@@ -79,6 +81,9 @@ export function checkItem(values: ItemValues): ItemCheck {
   }
   const paths = parsed.error.issues.map((issue) => issue.path);
   const errors = errorsAt(paths, values.kind);
+  if (parsed.error.issues.some(isTooLongAddress)) {
+    errors.url = FIELD_ERRORS.urlTooLong;
+  }
   const isFramed = values.kind === 'link' && isFramedHttp(values);
   return { ok: false, errors: { ...errors, ...(isFramed ? { url: LINK_COPY.needsHttps } : {}) } };
 }
