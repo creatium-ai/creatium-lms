@@ -1,3 +1,5 @@
+import { LEARNERS_FILE_ROWS } from '@open-lms/contracts';
+import type { FileProblem } from '../../../_ui/useFileExport';
 import type { PeriodDays } from './address';
 import { LOW_PERCENT, NOT_CURRENT } from './numbers';
 
@@ -20,6 +22,18 @@ export const CHOSEN_TEAM = 'Chosen team';
 export const TEAM_SEARCH = 'Search teams';
 export const TEAMS_FAILED = 'The teams could not be loaded. Try again.';
 export const EXPORT = 'Export';
+export const EXPORTING = 'Exporting';
+export const totalsOf = (days: PeriodDays): string => `Totals, last ${days} days`;
+/** Whom the file of people is of, when no team is chosen. */
+export const EVERYONE = 'everyone';
+export const YOUR_TEAMS = 'your teams';
+// The period stands in the same row, and does not count here.
+export const peopleOf = (whom: string): string => `People in every course: ${whom}, as of today`;
+export const PEOPLE_PROBLEMS = {
+  too_broad: `One file holds up to ${LEARNERS_FILE_ROWS.toLocaleString('en-US')} lines, one for each person and course. Choose one team, or only Overdue, then export again.`,
+  refused: 'You can no longer export these people. Reload the page to see why.',
+  failed: 'The file could not be made just now. Try again.',
+} as const satisfies Record<FileProblem, string>;
 
 export const NOTICES = {
   teamGone: 'That team is gone, or you cannot see it, so every team you can see is shown.',
