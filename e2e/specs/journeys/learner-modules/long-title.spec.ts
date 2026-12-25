@@ -62,6 +62,8 @@ test('so does the way back from a lesson that is not there, in both themes', asy
     await page.keyboard.press('ArrowRight');
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
+    // The page is still reading itself again: leaving now would count as a request that failed.
+    await page.waitForLoadState('networkidle');
     await signInAs('modules-learner');
     await page.goto(NO_LESSON);
     await expectReadableAtEveryWidth(page);
