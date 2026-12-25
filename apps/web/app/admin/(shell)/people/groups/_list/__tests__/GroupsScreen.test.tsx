@@ -2,6 +2,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
+import type { NumberedSearch } from '../../../../../_list/numbered-search';
 import { GroupsScreen } from '../GroupsScreen';
 import type { GroupRow, GroupsView } from '../load';
 
@@ -13,7 +14,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/admin/people/groups',
 }));
 
-const FIRST = { q: null, after: null };
+const FIRST: NumberedSearch = { q: null, after: null, page: null, size: 50 };
 const SALES: GroupRow = {
   id: '22222222-2222-4222-8222-222222222201',
   name: 'Field sales',
@@ -39,6 +40,7 @@ const DOWN = { kind: 'unavailable', reason: 'network' } as const;
 const show = (view: GroupsView, canManage = true, more = {}) =>
   renderInTheme(<GroupsScreen view={view} canManage={canManage} {...more} />);
 const list = () => within(screen.getByRole('list', { name: 'Groups' }));
+const pages = () => screen.getByRole('navigation', { name: 'Pages of groups' });
 const name = () => screen.getByRole('textbox', { name: 'Name' });
 
 beforeEach(() => {
@@ -104,11 +106,22 @@ describe('the groups list', () => {
     expect(router.replace).toHaveBeenCalledWith('/admin/people/groups?q=sal', { scroll: false });
   });
 
-  it('goes to the next page and says how many are on this one', async () => {
+  it('says which groups these are, of how many, and goes to the next page', async () => {
+    show(rows({ next: 'c2', total: 120 }));
+    expect(pages().textContent).toContain('of 120');
+    expect(pages().textContent).toContain('Page 1 of 3');
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(router.push).toHaveBeenCalledWith('/admin/people/groups?after=c2&page=2', {
+      scroll: false,
+    });
+  });
+
+  it('works when the groups were not counted', async () => {
     show(rows({ next: 'c2' }));
-    expect(screen.getByText('2 groups on this page')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(router.push).toHaveBeenCalledWith('/admin/people/groups?after=c2', { scroll: false });
+    expect(pages().textContent).toMatch(/Showing 1\u20132(?! of)/);
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(router.push).toHaveBeenCalled();
   });
 });
 
@@ -121,11 +134,11 @@ describe('when there are no groups to show', () => {
   });
 
   it('repeats a search that matched nothing, and offers to clear it', () => {
-    show(rows({ rows: [], state: { q: 'zzz', after: null } }));
+    show(rows({ rows: [], state: { ...FIRST, q: 'zzz', size: 25 } }));
     expect(screen.getByText('No groups match that search')).toBeTruthy();
     expect(screen.getByText(/Nothing was found for “zzz”/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Clear search' }).getAttribute('href')).toBe(
-      '/admin/people/groups',
+      '/admin/people/groups?size=25',
     );
   });
 
@@ -143,7 +156,7 @@ describe('when there are no groups to show', () => {
     await userEvent.type(search, 'sal');
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
     await userEvent.type(search, 'es');
-    const view = { kind: 'problem', state: { q: 'sal', after: null }, problem: DOWN } as const;
+    const view = { kind: 'problem', state: { ...FIRST, q: 'sal' }, problem: DOWN } as const;
     rerender(<GroupsScreen view={view} canManage />);
     expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('sales');
     expect(document.activeElement).toBe(screen.getByRole('searchbox'));

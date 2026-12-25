@@ -9,5 +9,6 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.move_paused': 'paused',
   'organisation.move_finished': 'finished the move of',
   'organisation.move_canceled': 'canceled the move of',
+  'organisation.moved_here': 'finished moving',
   'organisation.account_released': 'released a sign-in account of',
 };

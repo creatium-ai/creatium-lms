@@ -5,6 +5,7 @@ import { PEOPLE_PATH } from '../(shell)/people/_list/list-state';
 import { groupHref } from '../(shell)/people/groups/_list/list-state';
 import {
   isUnnamedConnection,
+  SYSTEM,
   type ConnectionTimes,
 } from '../(shell)/settings/audit-log/_copy/party';
 import type { AdminIconName } from '../_menu/menu';
@@ -69,6 +70,15 @@ export function pageOf(
 export const isAutomatic = ({ actor, details }: AuditEvent): boolean =>
   actor === null ? Boolean(details.mappingId) : actor.type === 'scim_token';
 
+const STARTS: ReadonlySet<string> = new Set([
+  'course.created',
+  'course.published',
+  'library_item.created',
+]);
+/** The courses and lessons an organization starts with. Nobody in it did anything for them. */
+export const isStarterContent = ({ actor, action }: AuditEvent): boolean =>
+  actor === null && STARTS.has(action);
+
 /** When a directory connection with no name was made, which is how it is told from another. */
 export const madeAtOf = (party: AuditParty | null, known: ConnectionTimes): string | null =>
   isUnnamedConnection(party) ? (known[party.id] ?? null) : null;
@@ -78,5 +88,5 @@ export function actorName({ actor, details }: AuditEvent): string {
   if (!actor && details.mappingId) {
     return 'Your sign-in groups';
   }
-  return actor?.name ?? (actor?.type === 'scim_token' ? 'Your directory' : 'Someone');
+  return actor?.name ?? (actor?.type === 'scim_token' ? 'Your directory' : SYSTEM);
 }

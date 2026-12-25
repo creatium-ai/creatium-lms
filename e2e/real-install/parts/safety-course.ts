@@ -18,14 +18,14 @@ const SAVED_WITHIN = { timeout: 60_000 };
 async function addVideo(page: Page): Promise<void> {
   const modules = new ModulesPage(page);
   const { courses } = modules;
-  await courses.startItem(FIRST);
-  await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-  await courses.dialogField('Address').fill(`${SITE}/tour.webm`);
-  await courses.dialogField('Title').fill(VIDEO);
+  await courses.startItem(FIRST, 'Video');
+  await courses.dialogField('Link').fill(`${SITE}/tour.webm`);
+  await courses.dialogField('Name').fill(VIDEO);
   await courses.dialogField('Minutes').fill('0');
   await courses.dialogField('Seconds').fill('20');
+  await courses.dialogButton('Change').click();
   await courses.dialogField('Done when they have watched').fill('50');
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add video').click();
   await courses.dialogButton('Done').click();
 }
 
@@ -51,8 +51,8 @@ export async function makeSafetyCourse(page: Page): Promise<void> {
   const modules = new ModulesPage(page);
   const { courses } = modules;
   await courses.startCourse(SAFETY);
+  await courses.addPage(`${SITE}/price-talk.html`, 'Untitled', PAGE);
   await modules.name(1).fill(FIRST);
-  await courses.addPage(`${SITE}/price-talk.html`, FIRST, PAGE);
   await addVideo(page);
   await courses.button('New module').click();
   await modules.name(2).fill(SECOND);

@@ -23,7 +23,7 @@ export async function importPeople(page: Page): Promise<void> {
   const people = new PeoplePage(page);
   const file = new PeopleImportPage(page);
   await people.openList();
-  await people.button('Import CSV').click();
+  await people.openImport();
   await expect(file.heading('Import people')).toBeVisible();
   await file.choose(FILE);
   await expect(file.counts).toHaveText(['1 new', '1 already here', "1 can't be used"]);

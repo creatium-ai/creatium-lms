@@ -8,6 +8,18 @@ export const REPORT_PATH = '/admin/analytics';
 // Must match KEPT_COURSE_KEY in apps/web/app/admin/(shell)/courses/_new/kept-course.ts.
 export const KEPT_COURSE_KEY = 'open-lms.new-course.v3';
 
+/** The kinds of lesson that can be added, and the library, as their tiles name them. */
+export type LessonKind =
+  | 'Page'
+  | 'Video'
+  | 'Web page or PDF'
+  | 'SCORM or cmi5'
+  | 'Coach'
+  | 'Roleplay'
+  | 'Assessment'
+  | 'Simulation'
+  | 'From the library';
+
 /** Page object for the admin course screens: the list, one course, the form and the report. */
 export class CoursesPage {
   private readonly shell: AdminShellPage;
@@ -65,10 +77,30 @@ export class CoursesPage {
     await this.details.getByText(name, { exact: true }).click();
   }
 
-  /** Opens the dialog for a new item of a module, on the tab where it is typed or uploaded. */
-  async startItem(module = 'Untitled'): Promise<void> {
-    await this.button(`Add lesson to ${module}`).click();
-    await this.dialog.getByRole('tab', { name: 'New link or file' }).click();
+  /** Asks for a lesson of a module. A new course with nothing in it has only the library's button. */
+  addItemTo(module = 'Untitled'): Locator {
+    return this.button(`Add lesson to ${module}`).or(this.button('Pick from library'));
+  }
+
+  /** What is asked first of a new lesson: a tile with the name of each kind. */
+  tile(kind: LessonKind): Locator {
+    return this.dialog.getByRole('button', { name: new RegExp(`^${kind}`) });
+  }
+
+  /** Opens the dialog for a new lesson of a module, where it asks what is added. */
+  async askForItem(module = 'Untitled'): Promise<void> {
+    await this.addItemTo(module).click();
+    await expect(this.dialog).toBeVisible();
+    // The library's button of an empty course is one step further.
+    if ((await this.tile('Video').count()) === 0) {
+      await this.dialogButton('Back').click();
+    }
+  }
+
+  /** Opens the dialog for a new lesson of a module, at the fields of its kind. */
+  async startItem(module = 'Untitled', kind: LessonKind = 'Web page or PDF'): Promise<void> {
+    await this.askForItem(module);
+    await this.tile(kind).click();
   }
 
   /**
@@ -85,9 +117,9 @@ export class CoursesPage {
   /** Adds a page to a module, the first of a new course unless told otherwise. */
   async addPage(address: string, module = 'Untitled', title = ''): Promise<void> {
     await this.startItem(module);
-    await this.dialogField('Address').fill(address);
-    await this.dialogField('Title').fill(title);
-    await this.dialogButton('Add').click();
+    await this.dialogField('Link').fill(address);
+    await this.dialogField('Name').fill(title);
+    await this.dialogButton('Add web page').click();
     await this.dialogButton('Done').click();
   }
 
@@ -140,9 +172,8 @@ export class CoursesPage {
     return this.main.getByRole('searchbox', { name: 'Search courses by title' });
   }
 
-  /** The status is on the page itself, the type in the dialog behind Filters. */
   filter(name: 'Status' | 'Type'): Locator {
-    return (name === 'Status' ? this.main : this.dialog).getByRole('combobox', { name });
+    return this.main.getByRole('combobox', { name });
   }
 
   option(name: string): Locator {
@@ -178,9 +209,11 @@ export class CoursesPage {
     return this.page.getByRole('alertdialog').getByRole('button', { name, exact: true });
   }
 
-  /** The list and its filters in the dialog, which is called View where there is no type to pick. */
-  async openView(): Promise<void> {
-    await this.button(/^(Filters|View)/).click();
+  /** The switch between cards and rows, on the page itself. */
+  look(name: 'Cards' | 'List'): Locator {
+    return this.main
+      .getByRole('group', { name: 'Show courses as' })
+      .getByRole('button', { name, exact: true });
   }
 
   dialogField(name: string): Locator {

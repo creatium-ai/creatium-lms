@@ -65,6 +65,8 @@ const upskill = (skillId: string) => UpskillPage({ params: Promise.resolve({ ski
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
+  // Written on Paper. The home of Atlas has a test of its own.
+  vi.stubEnv('LEARNER_THEME', 'paper');
   resetNavigation('/learner');
   resetRequest();
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());

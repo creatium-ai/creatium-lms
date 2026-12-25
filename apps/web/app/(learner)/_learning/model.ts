@@ -96,6 +96,8 @@ export interface RecentCourse {
   at: string;
   /** How far, 0 to 100, or null once it is completed. */
   percent: number | null;
+  /** Lessons added since they completed it. */
+  added?: number;
 }
 
 /** What the person's own courses add up to. */

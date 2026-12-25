@@ -49,7 +49,7 @@ keys, and each one has to be entered again. It is not the LTI key: see
 2. In **Settings > AI > AI provider**, pick the provider, paste the key and choose the model. For Azure,
    give the endpoint of the resource, and the name of your deployment as the model.
 3. **Check key** sends one short request, which the provider may bill, and saves nothing.
-4. **Save**. The first provider saved is put in use. For another one, press **Use this provider**.
+4. **Save**. A new key is checked first, and is not saved when the provider refuses it. The first provider saved is put in use. For another one, press **Use this provider**.
 
 The suggested Anthropic model needs 30-day data retention at Anthropic. An account with zero data
 retention can enter `claude-opus-5-5` instead.

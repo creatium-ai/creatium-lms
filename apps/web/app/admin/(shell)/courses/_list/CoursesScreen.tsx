@@ -1,24 +1,25 @@
 'use client';
 
-import { BookIcon, Breadcrumbs, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
+import { BookIcon, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { PastEnd } from '../../../_list/PastEnd';
-import { ActionLink, Card, PageStack, ShellLink } from '../../../_ui/parts';
-import { countText, LIST_COPY, NEW_COURSE, OWN_COPY } from '../_copy/courses';
+import { ActionLink, Card, PageStack } from '../../../_ui/parts';
+import { countText, LIST_COPY, NEW_COURSE } from '../_copy/courses';
 import { DELETE_COPY } from '../_copy/delete';
-import { LIBRARY_PATH } from '../_library/library-state';
+import { OwnPills } from '../_library/OwnPills';
 import { AREAS, type Area, type AreaName } from './areas';
 import { CourseGrid } from './CourseGrid';
 import { CourseSections } from './CourseSections';
 import { CourseTable } from './CourseTable';
 import { CoursesProblem } from './CoursesProblem';
 import { CourseToolbar } from './CourseToolbar';
-import { ADD_PATH, clearedHref, filterKey, hasFilters, listHref } from './list-state';
+import { ADD_PATH, clearedHref, filterKey, hasFilters, listHref, OWN_PATH } from './list-state';
 import type { ListView } from './load';
 import { useListNavigation } from './navigation';
 import { Pager } from './Pager';
 import * as S from './styles';
+import { useCardText, type TextOf } from './useCardText';
 
 type CoursesView = Extract<ListView, { kind: 'courses' }>;
 
@@ -65,15 +66,16 @@ interface CoursesProps {
   view: CoursesView;
   busy: boolean;
   hrefOf: Area['hrefOf'];
+  textOf: TextOf;
   at: RefObject<HTMLElement | null>;
 }
 
-function Courses({ view, busy, hrefOf, at }: CoursesProps): JSX.Element {
+function Courses({ view, busy, hrefOf, textOf, at }: CoursesProps): JSX.Element {
   const shared = { courses: view.courses, busy, hrefOf };
   return view.state.look === 'list' ? (
     <CourseTable ref={at as RefObject<HTMLDivElement>} {...shared} />
   ) : (
-    <CourseGrid ref={at as RefObject<HTMLUListElement>} {...shared} />
+    <CourseGrid ref={at as RefObject<HTMLUListElement>} {...shared} textOf={textOf} />
   );
 }
 
@@ -139,8 +141,9 @@ function ListNotices({ recovered, refusedSearch, deleted }: ListNoticesProps): J
 }
 
 function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
-  const { base, hrefOf } = area;
+  const { base } = area;
   const { pending, go } = useListNavigation(view.state, base);
+  const show = { hrefOf: area.hrefOf, textOf: useCardText(view), busy: pending };
   const { courses, paged } = useFocusAfterPaging(view.state.after);
   useUsedAddress(view, refusedSearch || deleted, base);
   const onPage = (after: string | null) => {
@@ -154,22 +157,17 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
         go={go}
         categories={view.categories}
         hasTypes={area.hasTypes}
+        lead={base === OWN_PATH ? <OwnPills q={view.state.q} /> : null}
       />
       <ListNotices recovered={view.recovered} {...{ refusedSearch, deleted }} />
       {view.sections ? (
-        <CourseSections
-          sections={view.sections}
-          state={view.state}
-          base={base}
-          busy={pending}
-          hrefOf={hrefOf}
-        />
+        <CourseSections sections={view.sections} state={view.state} base={base} {...show} />
       ) : (
         <>
           {view.courses.length === 0 ? (
             <Empty view={view} area={area} />
           ) : (
-            <Courses view={view} busy={pending} hrefOf={hrefOf} at={courses} />
+            <Courses view={view} at={courses} {...show} />
           )}
           <Pages view={view} base={base} pending={pending} onPage={onPage} />
         </>
@@ -182,8 +180,6 @@ function NewCourse(): JSX.Element {
   const router = useRouter();
   return <Button onClick={() => router.push(ADD_PATH)}>{NEW_COURSE}</Button>;
 }
-
-const OWN_TRAIL = [{ label: OWN_COPY.library, href: LIBRARY_PATH }, { label: OWN_COPY.title }];
 
 export interface CoursesScreenProps {
   view: ListView;
@@ -204,9 +200,6 @@ export function CoursesScreen({
   return (
     <PageStack>
       <PageHeader
-        breadcrumbs={
-          name === 'own' ? <Breadcrumbs items={OWN_TRAIL} linkComponent={ShellLink} /> : undefined
-        }
         title={area.title}
         description={area.intro}
         actions={area.canAdd ? <NewCourse /> : undefined}

@@ -120,7 +120,7 @@ describe('adding a mapping', () => {
     await userEvent.type(dialog().getByRole('textbox', { name: 'Group path' }), '/Old');
     await click(dialog().getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(button('Add a mapping'));
+    await waitFor(() => expect(document.activeElement).toBe(button('Add a mapping')));
     await click(button('Add a mapping'));
     const field = dialog().getByRole<HTMLInputElement>('textbox', { name: 'Group path' });
     expect(field.value).toBe('');

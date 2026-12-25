@@ -5,7 +5,7 @@ import { useRef, type JSX } from 'react';
 import type { PictureKind } from '../../../../_api/brand';
 import { COPY, resetNameOf } from './copy';
 import { ChooseButton, useDrop } from './PictureButtons';
-import { useIsOnLight } from '../../../_brand/logo-ground';
+import { useIsOnLight } from '../../../../_brand/logo-ground';
 import * as S from './styles';
 import type { BrandDraft } from './use-brand';
 

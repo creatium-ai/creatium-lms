@@ -1,16 +1,5 @@
 name: HTTPS on one server
 on:
-  pull_request:
-    paths:
-      - 'deploy/compose/**'
-      - 'deploy/docker/**'
-      - 'deploy/keycloak/**'
-      - 'apps/web/app/auth/**'
-      - 'apps/web/app/_auth/**'
-      - 'scripts/__tests__/https-test.sh'
-      - 'scripts/__tests__/web-sign-in-test.py'
-      - 'scripts/__tests__/keycloak_sign_in.py'
-      - '.github/workflows/https.yml'
   workflow_call:
 permissions:
   contents: read

@@ -5,6 +5,7 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { cancelMove, connectOldLms } from '../move-in/connect.js';
 import { type MoveInDeps } from '../move-in/deps.js';
+import { checkMail } from '../move-in/check-mail.js';
 import { limitTries } from '../move/from-new-lms.js';
 
 const PATH = '/admin/move-in';
@@ -72,6 +73,7 @@ function registerConnect(api: Api, deps: MoveInDeps): void {
 }
 
 function registerStart(api: Api, deps: MoveInDeps): void {
+  const slowDown = limitTries(MOST_TRIES);
   api.route({
     method: 'post',
     path: `${PATH}/start`,
@@ -79,9 +81,15 @@ function registerStart(api: Api, deps: MoveInDeps): void {
     whileMoveFinishes: true,
     response: z.null(),
     status: 204,
-    errors: ['not_found'],
-    handler: async ({ principal }) => {
-      if (!(await startArrival(deps.db, principal.organisationId))) {
+    errors: ['not_found', 'conflict', 'too_many_requests'],
+    handler: async ({ principal, clientAddress }) => {
+      slowDown(clientAddress);
+      const { organisationId, email } = principal;
+      const arrival = await readArrival(deps.db, organisationId);
+      if (arrival?.step === 'connected') {
+        await checkMail(deps, email);
+      }
+      if (!(await startArrival(deps.db, organisationId))) {
         throw nothing();
       }
       return null;

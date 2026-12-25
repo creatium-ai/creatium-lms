@@ -45,6 +45,18 @@ export function stateOf(
 
 export const canPublish = (state: CourseState): boolean => state === 'ready';
 
+/** What the main button of a draft's last step does: `draft` leaves it as it is for now. */
+export type MainStep = 'publish' | 'content' | 'draft';
+
+const MAIN_STEP: Readonly<Record<CourseState, MainStep>> = {
+  ready: 'publish',
+  no_content: 'content',
+  needs_length: 'draft',
+  published: 'draft',
+};
+
+export const mainStepOf = (state: CourseState): MainStep => MAIN_STEP[state];
+
 /** How many people are enrolled in a course now, and how many of them completed it. */
 export type LearnerCounts = Pick<ReportCourse, 'learners' | 'completed'>;
 

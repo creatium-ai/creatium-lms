@@ -1,4 +1,5 @@
 import { LtiToolChange, LtiToolInput, type LtiField } from '@open-lms/contracts';
+import { fitsLines, linesOf as customLines, readCustom } from './custom';
 import type { OutsideTool } from './tool';
 
 export type KeyKind = LtiToolInput['key']['kind'];
@@ -13,11 +14,13 @@ export interface ToolValues {
   keyKind: KeyKind;
   keyUrl: string;
   keyText: string;
+  /** One name=value on each line. */
+  custom: string;
   allowedFields: readonly LtiField[];
 }
 
 /** The fields something can be wrong with, in the order they are on the page. */
-export const TOOL_FIELDS = [
+const PLAIN_FIELDS = [
   'name',
   'loginUrl',
   'targetLinkUri',
@@ -25,6 +28,9 @@ export const TOOL_FIELDS = [
   'keyUrl',
   'keyText',
 ] as const;
+export const TOOL_FIELDS = [...PLAIN_FIELDS, 'custom'] as const;
+/** The fields that say the same whatever is wrong with them. */
+export type PlainField = (typeof PLAIN_FIELDS)[number];
 export type ToolField = (typeof TOOL_FIELDS)[number];
 
 const EMPTY: ToolValues = {
@@ -35,8 +41,12 @@ const EMPTY: ToolValues = {
   keyKind: 'jwks_url',
   keyUrl: '',
   keyText: '',
+  custom: '',
   allowedFields: [],
 };
+
+const shownCustom = (tool: OutsideTool | null): string =>
+  tool && fitsLines(tool.custom) ? customLines(tool.custom) : '';
 
 export function valuesOf(tool: OutsideTool | null): ToolValues {
   if (tool === null) {
@@ -50,6 +60,7 @@ export function valuesOf(tool: OutsideTool | null): ToolValues {
     keyKind: tool.keyUrl === null ? 'public_key' : 'jwks_url',
     keyUrl: tool.keyUrl ?? '',
     keyText: '',
+    custom: shownCustom(tool),
     allowedFields: tool.allowedFields,
   };
 }
@@ -75,6 +86,12 @@ const keyOf = ({ keyKind, keyUrl, keyText }: ToolValues) =>
     ? { kind: keyKind, url: keyUrl.trim() }
     : { kind: keyKind, key: keyText.trim() };
 
+/** Only when the box was changed, so what it cannot show is never lost. */
+function changedCustom({ custom }: ToolValues, tool: OutsideTool | null) {
+  const read = readCustom(custom);
+  return read.ok && custom !== shownCustom(tool) ? { custom: read.custom } : {};
+}
+
 function bodyOf(values: ToolValues, tool: OutsideTool | null) {
   const launch = values.targetLinkUri.trim();
   const redirects = linesOf(values.redirectUris);
@@ -85,21 +102,25 @@ function bodyOf(values: ToolValues, tool: OutsideTool | null) {
     redirectUris: redirects.length > 0 ? redirects : [launch],
     allowedFields: [...values.allowedFields],
     ...(keepsKey(values, tool) ? {} : { key: keyOf(values) }),
+    ...changedCustom(values, tool),
   };
 }
 
-const KEY_FIELDS: Readonly<Record<string, ToolField>> = {
+const KEY_FIELDS: Readonly<Record<string, PlainField>> = {
   'key.url': 'keyUrl',
   'key.key': 'keyText',
 };
 
-/** The fields that paths such as `body.loginUrl`, `redirectUris.0` or `key.url` are about. */
-export function fieldsOf(paths: readonly string[]): ToolField[] {
+/**
+ * The fields that paths such as `body.loginUrl`, `redirectUris.0` or `key.url` are about. The box
+ * of the custom parameters is not among them: it can only point at a line it finds wrong itself.
+ */
+export function fieldsOf(paths: readonly string[]): PlainField[] {
   const named = paths.map((path) => {
     const plain = path.replace(/^body\./, '');
     return KEY_FIELDS[plain] ?? plain.split('.')[0];
   });
-  return TOOL_FIELDS.filter((field) => named.includes(field));
+  return PLAIN_FIELDS.filter((field) => named.includes(field));
 }
 
 export type ToolCheck =
@@ -108,11 +129,13 @@ export type ToolCheck =
 /** The form by the rules the API uses. */
 export function checkTool(values: ToolValues, tool: OutsideTool | null): ToolCheck {
   const checked = (tool ? LtiToolChange : LtiToolInput).safeParse(bodyOf(values, tool));
-  if (checked.success) {
+  const isCustomRight = readCustom(values.custom).ok;
+  if (checked.success && isCustomRight) {
     return { ok: true, body: checked.data };
   }
-  const fields = fieldsOf(checked.error.issues.map(({ path }) => path.join('.')));
+  const fields = fieldsOf((checked.error?.issues ?? []).map(({ path }) => path.join('.')));
   const copied = values.redirectUris.trim() === '';
   // A redirect address that was left empty is the launch address, and only that one is wrong.
-  return { ok: false, fields: fields.filter((field) => !(copied && field === 'redirectUris')) };
+  const plain = fields.filter((field) => !(copied && field === 'redirectUris'));
+  return { ok: false, fields: isCustomRight ? plain : [...plain, 'custom'] };
 }

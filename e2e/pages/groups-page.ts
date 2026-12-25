@@ -48,6 +48,16 @@ export class GroupsPage {
       .getByRole('tab', { name, exact: true });
   }
 
+  /** The foot of a list: which rows these are, how many go on a page, and the other pages. */
+  pages(list: 'groups' | 'members'): Locator {
+    return this.main.getByRole('navigation', { name: `Pages of ${list}` });
+  }
+
+  async chooseSize(list: 'groups' | 'members', size: string): Promise<void> {
+    await this.pages(list).getByRole('combobox', { name: 'Rows per page' }).click();
+    await this.page.getByRole('option', { name: size, exact: true }).click();
+  }
+
   // The list
 
   get search(): Locator {

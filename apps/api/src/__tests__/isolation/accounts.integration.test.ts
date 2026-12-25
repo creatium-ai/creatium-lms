@@ -751,6 +751,13 @@ describe('making another LMS', () => {
     expect(given.map(({ organisationId }) => organisationId)).toEqual([made.body.id]);
   });
 
+  it('leaves the setup of the new LMS to do, so its Home offers to finish it', async () => {
+    const { claims, first } = await twoCompanies();
+    const { body } = await call(claims, 'POST /me/lms', { opened: first, page: first }, lms());
+    const setup = await call(claims, 'GET /admin/setup', { opened: body.id, page: body.id });
+    expect(setup).toMatchObject({ status: 200, body: { completedAt: null } });
+  });
+
   it('warns the server when it takes the last place, and not when it was refused', async () => {
     const { claims, first } = await twoCompanies();
     const page = { opened: first, page: first };

@@ -28,5 +28,5 @@ test('the lessons editor cannot be pressed before the page runs', async ({ page,
     await expect(button).toBeEnabled();
   }
   await buttons[0]!.click();
-  await expect(page.getByRole('dialog', { name: /^Add a lesson/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'What are you adding?' })).toBeVisible();
 });

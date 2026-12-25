@@ -52,6 +52,12 @@ describe('the page with all courses', () => {
     expect(screen.queryByRole('link', { name: 'First aid' })).toBeNull();
   });
 
+  it('says by when to finish one in progress too, also when it is not late', () => {
+    show([course(9, 'Fire safety', { ...STARTED, dueAt: '2099-01-04T12:00:00.000Z' })]);
+    expect(cards()).toEqual(['Fire safety: In progress40%due Jan 4, 2099']);
+    expect(document.querySelector('[data-due]')?.textContent).toBe('due Jan 4, 2099');
+  });
+
   it('says what was added to a course they had finished', () => {
     show([course(8, 'Fire safety', { ...DONE, itemCounts: { total: 3, completed: 2 } })]);
     expect(cards()).toEqual(['Fire safety: 1 new lesson']);

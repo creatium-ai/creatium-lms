@@ -28,8 +28,7 @@ test('the first letters of the package part are not cut off', async ({ page, sig
   const { courses } = modules;
   await signInAs('author');
   await modules.open(COURSES.divided);
-  await courses.startItem(D.practice);
-  await courses.dialog.getByRole('radio', { name: 'A SCORM or cmi5 package' }).check();
+  await courses.startItem(D.practice, 'SCORM or cmi5');
 
   expect(await startsWhole(courses.dialog.getByText('Package file', { exact: true }))).toBe(true);
   expect(await startsWhole(courses.dialog.getByText(/^A zip for SCORM/))).toBe(true);

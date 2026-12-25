@@ -6,6 +6,9 @@ import { Card } from '../../../../_ui/parts';
 const TWO_COLUMNS = '@container sources (min-width: 720px)';
 const NARROW = '@container sources (max-width: 479.95px)';
 
+/** What to do at the provider first. */
+export const Steps = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: 10 });
+
 export const Frame = styled('div')({ container: 'sources / inline-size', minWidth: 0 });
 
 export const Grid = styled('ul')({
@@ -17,7 +20,7 @@ export const Grid = styled('ul')({
   [TWO_COLUMNS]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
 });
 
-export const Item = styled('li')({ display: 'grid', minWidth: 0 });
+export const Item = styled('li')({ display: 'grid', gap: 8, minWidth: 0 });
 
 export const AppCard = styled(Card)({
   display: 'flex',

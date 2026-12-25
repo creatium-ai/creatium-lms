@@ -229,3 +229,6 @@ export const EnrolmentListKey = z.strictObject({
   at: z.string().regex(MICROSECOND_TIME).refine(isRealTime),
   id: z.guid(),
 });
+
+/** The same for the person's own courses. A cursor from before late ones came first has no `late`. */
+export const MyCoursesListKey = EnrolmentListKey.extend({ late: z.boolean().default(false) });

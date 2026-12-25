@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AskTotal, ListTotal } from './list-total.js';
 
 export const GROUP_LIMITS = {
   name: 200,
@@ -91,11 +92,11 @@ const search = z
   .optional();
 
 /** `q` finds a few letters anywhere in the name. */
-export const GroupsQuery = z.object({ q: search, ...page });
+export const GroupsQuery = z.object({ q: search, ...page, total: AskTotal });
 export type GroupsQuery = z.infer<typeof GroupsQuery>;
 
 /** `q` finds a few letters anywhere in a member's name or email. */
-export const GroupMembersQuery = z.object({ q: search, ...page });
+export const GroupMembersQuery = z.object({ q: search, ...page, total: AskTotal });
 export type GroupMembersQuery = z.infer<typeof GroupMembersQuery>;
 
 export const GroupsOfPersonQuery = z.object(page);
@@ -124,7 +125,11 @@ export const Group = z.object({
 });
 export type Group = z.infer<typeof Group>;
 
-export const GroupsPage = z.object({ items: z.array(Group), nextCursor: z.string().nullable() });
+export const GroupsPage = z.object({
+  items: z.array(Group),
+  nextCursor: z.string().nullable(),
+  total: ListTotal,
+});
 export type GroupsPage = z.infer<typeof GroupsPage>;
 
 export const GroupMember = z.object({
@@ -141,6 +146,7 @@ export type GroupMember = z.infer<typeof GroupMember>;
 export const GroupMembersPage = z.object({
   items: z.array(GroupMember),
   nextCursor: z.string().nullable(),
+  total: ListTotal,
 });
 export type GroupMembersPage = z.infer<typeof GroupMembersPage>;
 

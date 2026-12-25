@@ -1,30 +1,35 @@
 'use client';
 
 import type { ConnectorAppBody } from '@open-lms/contracts';
-import { CopyButton, TextField } from '@open-lms/maker-ui';
+import { Button, CopyButton, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
+import type { OwnApp } from './own-app';
+import * as S from './styles';
 
 interface FieldsProps {
   value: ConnectorAppBody;
   returnUrl: string;
+  own: OwnApp | null;
   /** What is typed while it is being saved would be lost. */
   disabled: boolean;
   onChange: (value: ConnectorAppBody) => void;
 }
 
 export function AppFields(props: FieldsProps): JSX.Element {
-  const { returnUrl, value, disabled, onChange } = props;
+  const { returnUrl, own, value, disabled, onChange } = props;
   return (
     <>
-      <TextField
-        label="Return address"
-        hint="Enter this as the redirect address of the app."
-        value={returnUrl}
-        readOnly
-      />
-      <div>
-        <CopyButton size="sm" variant="secondary" text={returnUrl} label="Copy address" />
-      </div>
+      <S.Steps>
+        {own === null ? null : (
+          <Button
+            variant="secondary"
+            onClick={() => window.open(own.href, '_blank', 'noopener,noreferrer')}
+          >
+            Open {own.at}
+          </Button>
+        )}
+        {own?.filled ? null : <CopyButton text={returnUrl} label="Copy address" />}
+      </S.Steps>
       <TextField
         label="Client ID"
         placeholder="Paste the client ID"

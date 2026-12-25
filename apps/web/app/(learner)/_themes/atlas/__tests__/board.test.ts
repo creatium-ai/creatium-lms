@@ -43,6 +43,12 @@ describe('the order of the board', () => {
     expect(order).toEqual(['waits', 'grown', 'done']);
   });
 
+  it('starts with the course the home is open on, also before a late one', () => {
+    const order = boardOf(COURSES, 'all', 'begun').map(({ id }) => id);
+    expect(order.slice(0, 3)).toEqual(['begun', 'late', 'sooner']);
+    expect(boardOf(COURSES, 'completed', 'begun').map(({ id }) => id)).toEqual(ids('completed'));
+  });
+
   it('shows what is in progress, late or not, or what is completed', () => {
     expect(ids('in_progress')).toEqual(['late', 'begun']);
     expect(ids('completed')).toEqual(['done last', 'done early']);

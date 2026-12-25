@@ -137,7 +137,7 @@ test('the list can be narrowed to learners', async ({ page, signInAs }) => {
   const people = new PeoplePage(page);
   await signInAs('it-admin');
   await people.openList();
-  await people.roleChoice('Learners').click();
+  await people.showOnly('Learners');
   await expect(page).toHaveURL(/role=none/);
   await expect(people.person('Ben Carter')).toBeVisible();
   // Holds manager over Operations and no other role: not only a learner.

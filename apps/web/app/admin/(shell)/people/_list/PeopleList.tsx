@@ -4,13 +4,13 @@ import { EmptyState, Notice, SearchIcon, UsersIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useCleanAddress, usePaging } from '../../../_list/paging';
 import { ActionLink, Card, VisuallyHidden } from '../../../_ui/parts';
+import { SHOW_EVERYONE } from '../_copy/people';
+import { nobodyWords } from './filter-words';
 import { ListPager } from './ListPager';
 import { ProblemCard } from './ListProblem';
 import { ListResults } from './ListResults';
 import { ListToolbar } from './ListToolbar';
 import { hasFilters, listHref, PEOPLE_PATH, type ListState } from './list-state';
-import { InviteOutcome } from '../_invite/InviteOutcome';
-import { useListInvites, type InviteActions } from '../_invite/useInviteActions';
 import type { ListView } from './load';
 import { useListNavigation } from './navigation';
 import * as S from './styles';
@@ -21,22 +21,11 @@ export interface PeopleListProps {
   view: ListView;
   /** The address asked for a search the API would refuse; everyone is shown instead. */
   refusedSearch?: boolean;
-  /** From `/me`: offers sending an invite again and cancelling it; the API decides who may. */
-  canInvite?: boolean;
 }
 
 const RECOVERED = 'That page link no longer works, so this is the first page.';
 const REFUSED_SEARCH =
   'That search could not be run, so everyone is shown. A search can be up to 100 characters.';
-
-function noMatch(q: string | null): { title: string; body: string } {
-  return q === null
-    ? { title: 'No one matches those filters', body: 'Choose other filters, or clear them.' }
-    : {
-        title: 'No one matches that search',
-        body: `Nothing was found for \u201c${q}\u201d. Try a different name or email, or change the filters.`,
-      };
-}
 
 function Empty({ state }: { state: ListState }): JSX.Element {
   if (state.after !== null) {
@@ -55,8 +44,8 @@ function Empty({ state }: { state: ListState }): JSX.Element {
     return (
       <EmptyState
         icon={<SearchIcon />}
-        {...noMatch(state.q)}
-        action={<ActionLink href={PEOPLE_PATH}>Clear search and filters</ActionLink>}
+        title={nobodyWords(state)}
+        action={<ActionLink href={PEOPLE_PATH}>{SHOW_EVERYONE}</ActionLink>}
       />
     );
   }
@@ -104,10 +93,9 @@ const namesOther = (view: ListView, refusedSearch: boolean): boolean =>
 interface ShownProps {
   view: ListView;
   busy: boolean;
-  invites: InviteActions | null;
 }
 
-function Shown({ view, busy, invites }: ShownProps): JSX.Element {
+function Shown({ view, busy }: ShownProps): JSX.Element {
   if (view.kind === 'problem') {
     return (
       <div role="alert">
@@ -116,7 +104,7 @@ function Shown({ view, busy, invites }: ShownProps): JSX.Element {
     );
   }
   return view.people.length > 0 ? (
-    <ListResults people={view.people} busy={busy} invites={invites} />
+    <ListResults people={view.people} picked={view.state.role} busy={busy} />
   ) : (
     <Card>
       <Empty state={view.state} />
@@ -131,7 +119,6 @@ function Shown({ view, busy, invites }: ShownProps): JSX.Element {
 export function PeopleList(props: PeopleListProps): JSX.Element {
   const { view, refusedSearch = false } = props;
   const { state } = view;
-  const invites = useListInvites(props.canInvite);
   const { pending, go } = useListNavigation(state);
   const { results, paging, page, change } = usePaging(view, go, pending);
   const people = view.kind === 'people' ? view : null;
@@ -140,9 +127,8 @@ export function PeopleList(props: PeopleListProps): JSX.Element {
     <S.ListStack>
       {searchable(view) ? <ListToolbar state={state} go={change} /> : null}
       {people ? <AddressNotice view={people} refusedSearch={refusedSearch} /> : null}
-      <InviteOutcome actions={invites.actions} />
       <S.Results ref={results} tabIndex={-1} role="region" aria-label="People list">
-        <Shown view={view} busy={pending} invites={invites.offered} />
+        <Shown view={view} busy={pending} />
       </S.Results>
       {people?.people.length ? (
         <ListPager

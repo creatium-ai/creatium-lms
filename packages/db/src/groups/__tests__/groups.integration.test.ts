@@ -73,6 +73,13 @@ describe('creating a group', () => {
   });
 });
 
+describe('searching groups', () => {
+  it('finds a name whatever its accents', async () => {
+    await createGroup(t.db, orgB, { name: 'Équipe Montréal' });
+    expect(await names(orgB, 'equipe montreal')).toEqual(['Équipe Montréal']);
+  });
+});
+
 describe('reading a group', () => {
   it('finds nothing for an id of another organisation', async () => {
     const id = await seedGroup(t.db, orgB);

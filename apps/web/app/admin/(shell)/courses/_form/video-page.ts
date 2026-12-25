@@ -20,6 +20,12 @@ export function isVideo(typed: string): boolean {
   );
 }
 
+/** Whether an address ends in the name of a video file, which this LMS then plays by itself. */
+export function isVideoFile(typed: string): boolean {
+  const url = ContentUrl.safeParse(typed.trim()).data;
+  return url !== undefined && playsInFrame(url) && !isVideoPage(url);
+}
+
 type Given = Pick<Typed, 'kind' | 'url'>;
 /** What it opens as it is saved, whatever that is. */
 type Saved = { kind: string; url?: string | null } | null | undefined;

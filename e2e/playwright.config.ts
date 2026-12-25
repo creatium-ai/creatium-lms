@@ -15,6 +15,8 @@ const WEB_ENV = {
   API_BASE_URL: MOCK_API_URL,
   COMPANY_ADDRESSES: 'true',
   COMPANY_SIGN_UP: 'true',
+  // Most specs were written on Paper. One that needs another look picks it: see learner-theme.ts.
+  LEARNER_THEME: 'paper',
   OIDC_ISSUER: `${MOCK_API_URL}/realms/lms`,
 };
 

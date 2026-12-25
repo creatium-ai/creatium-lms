@@ -44,8 +44,7 @@ async function openWriter() {
     />,
   );
   await press(E.addItemTo(modules.modules[0]?.title ?? ''));
-  await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
-  await press(new RegExp(W.write));
+  await press(/^Page/);
   const writer = await screen.findByRole('dialog', { name: W.screen });
   await within(writer).findByRole('textbox', { name: W.body });
   return screenOf;

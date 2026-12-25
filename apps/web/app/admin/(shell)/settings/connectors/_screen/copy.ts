@@ -1,9 +1,13 @@
 import { UNREACHABLE } from '../../../people/_copy/reasons';
 import type { ConnectorChange } from '../_actions/change';
-import type { Source } from './sources';
+import { isLost, type Source } from './sources';
 
 const PROBLEMS: Readonly<Record<Exclude<ConnectorChange['kind'], 'done'>, string>> = {
   invalid: 'Enter the client ID and the client secret, without spaces.',
+  unknown_app:
+    'This ID and secret do not belong to an app there. Check both, or make a new app, then try again.',
+  broken_ready_made:
+    'The ready-made app of this server does not work. Tell whoever runs the server, or use an app of your own.',
   refused: 'You can no longer change connectors. Ask another admin.',
   changed:
     'Someone else changed or removed this meanwhile, so nothing was done. Load the page again to see it as it is now.',
@@ -30,24 +34,29 @@ const READS: ReadonlyMap<string, string> = new Map([
 
 export const readsText = ({ id }: Source): string => READS.get(id) ?? 'Names and links only';
 
-/** The same as part of a sentence, for the form: a phone's cards have no room for it. */
-export function readsNote(source: Source): string {
-  const text = readsText(source);
-  return `What is read from each learner: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
-}
-
 const people = (count: number): string => `${count} ${count === 1 ? 'person' : 'people'}`;
 
 export const usedBy = ({ people: count }: Source): string =>
   count === 0 ? 'Nobody yet' : people(count);
 
-export const addedText = ({ name }: Source): string => `${name} is added. Learners can connect it.`;
+export const addedText = ({ name }: Source): string =>
+  `${name} is added. Connect your own account to check that it works.`;
+
+function againText(source: Source): string {
+  if (source.uses !== 'ready_made') {
+    return 'The client ID and secret are deleted too, so adding it again needs both, and people have to connect again.';
+  }
+  return isLost(source)
+    ? 'This server has no app for it now, so turning it on again needs an app of your own.'
+    : 'You can turn it on again at any time, but people then have to connect again.';
+}
 
 /** What removing it takes away, said before it is done. */
-export function removeText({ name, people: count }: Source): string {
+export function removeText(source: Source): string {
+  const { name, people: count } = source;
   const accounts =
     count === 0
       ? 'Nobody has connected an account yet.'
       : `${people(count)} will be disconnected, and what was read from their accounts is deleted here.`;
-  return `Learners will no longer see ${name}. ${accounts} The client ID and secret are deleted too, so adding it again needs both, and people have to connect again.`;
+  return `Learners will no longer see ${name}. ${accounts} ${againText(source)}`;
 }

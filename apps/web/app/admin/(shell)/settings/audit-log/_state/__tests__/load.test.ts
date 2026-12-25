@@ -1,9 +1,10 @@
-import type { AuditEvent } from '@open-lms/contracts';
+import type { AuditEvent, Permission } from '@open-lms/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { anAuditEvent } from '../../../../../../../test/audit';
 import { aPerson, PERSON_ID } from '../../../../../../../test/people';
 import { fetchAuditEvents } from '../../../../../../_api/audit-events';
 import { loadPerson } from '../../../../../../_api/people';
+import { toAuditRow } from '../../_copy/sentence';
 import { NO_FILTERS } from '../address';
 import { loadAudit } from '../load';
 
@@ -14,8 +15,14 @@ vi.mock('../connections', () => ({
 }));
 vi.mock('../units', () => ({ unitNamesOf: vi.fn().mockResolvedValue({ u1: 'Sales' }) }));
 
-const page = (items: AuditEvent[], nextCursor: string | null = null) =>
-  ({ ok: true, data: { items, nextCursor } }) as const;
+const KNOWN = {
+  units: { u1: 'Sales' },
+  connections: { t1: '2026-10-14T14:20:00.000Z' },
+};
+const MAY: Permission[] = ['audit.read', 'people.read'];
+
+const page = (items: AuditEvent[], nextCursor: string | null = null, total?: number) =>
+  ({ ok: true, data: { items, nextCursor, total } }) as const;
 
 beforeEach(() => {
   vi.mocked(fetchAuditEvents).mockReset();
@@ -23,16 +30,15 @@ beforeEach(() => {
 });
 
 describe('reading a page of the log', () => {
-  it('gives the records and where the next page starts', async () => {
-    const event = anAuditEvent();
-    vi.mocked(fetchAuditEvents).mockResolvedValue(page([event], 'c2'));
-    expect(await loadAudit(NO_FILTERS)).toEqual({
+  it('gives the records as sentences and where the next page starts', async () => {
+    const event = anAuditEvent({ action: 'unit.member_added', details: { unitId: 'u1' } });
+    vi.mocked(fetchAuditEvents).mockResolvedValue(page([event], 'c2', 87));
+    expect(await loadAudit(NO_FILTERS, MAY)).toEqual({
       kind: 'records',
       state: NO_FILTERS,
-      records: [event],
-      units: { u1: 'Sales' },
-      connections: { t1: '2026-10-14T14:20:00.000Z' },
+      rows: [toAuditRow(event, KNOWN, MAY)],
       next: 'c2',
+      total: 87,
       recovered: false,
       names: { who: null, about: null },
     });
@@ -42,15 +48,15 @@ describe('reading a page of the log', () => {
     vi.mocked(fetchAuditEvents)
       .mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: ['query.cursor'] })
       .mockResolvedValueOnce(page([anAuditEvent()]));
-    const view = await loadAudit({ ...NO_FILTERS, after: 'old' });
+    const view = await loadAudit({ ...NO_FILTERS, after: 'old' }, MAY);
     expect(view).toMatchObject({ kind: 'records', recovered: true, state: { after: null } });
   });
 
   it('keeps a search the API stopped apart from other problems', async () => {
     vi.mocked(fetchAuditEvents).mockResolvedValueOnce({ ok: false, kind: 'too_broad' });
-    expect(await loadAudit(NO_FILTERS)).toMatchObject({ problem: { kind: 'too_broad' } });
+    expect(await loadAudit(NO_FILTERS, MAY)).toMatchObject({ problem: { kind: 'too_broad' } });
     vi.mocked(fetchAuditEvents).mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
-    expect(await loadAudit(NO_FILTERS)).toMatchObject({ problem: { kind: 'forbidden' } });
+    expect(await loadAudit(NO_FILTERS, MAY)).toMatchObject({ problem: { kind: 'forbidden' } });
   });
 });
 
@@ -60,7 +66,7 @@ describe('naming the people the filters hold', () => {
       subject: { type: 'person', id: PERSON_ID, name: 'Rosa Lind', status: 'removed' },
     });
     vi.mocked(fetchAuditEvents).mockResolvedValue(page([event]));
-    const view = await loadAudit({ ...NO_FILTERS, about: PERSON_ID });
+    const view = await loadAudit({ ...NO_FILTERS, about: PERSON_ID }, MAY);
     expect(view.names).toEqual({ who: null, about: 'Rosa Lind' });
     expect(loadPerson).not.toHaveBeenCalled();
   });
@@ -68,14 +74,16 @@ describe('naming the people the filters hold', () => {
   it('asks for the person otherwise, and says nothing when there is none', async () => {
     vi.mocked(fetchAuditEvents).mockResolvedValue(page([]));
     vi.mocked(loadPerson).mockResolvedValueOnce({ ok: true, data: aPerson() });
-    expect((await loadAudit({ ...NO_FILTERS, who: PERSON_ID })).names.who).toBe('Farid Haddad');
+    expect((await loadAudit({ ...NO_FILTERS, who: PERSON_ID }, MAY)).names.who).toBe(
+      'Farid Haddad',
+    );
     vi.mocked(loadPerson).mockResolvedValueOnce({ ok: false, kind: 'not_found' });
-    expect((await loadAudit({ ...NO_FILTERS, who: PERSON_ID })).names.who).toBeNull();
+    expect((await loadAudit({ ...NO_FILTERS, who: PERSON_ID }, MAY)).names.who).toBeNull();
   });
 
   it('does not look up the directory sync', async () => {
     vi.mocked(fetchAuditEvents).mockResolvedValue(page([]));
-    await loadAudit({ ...NO_FILTERS, who: 'directory' });
+    await loadAudit({ ...NO_FILTERS, who: 'directory' }, MAY);
     expect(loadPerson).not.toHaveBeenCalled();
   });
 });

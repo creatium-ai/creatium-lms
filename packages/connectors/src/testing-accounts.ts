@@ -9,6 +9,8 @@ import { asksOf, reroute, type Asks, type FakeProvider } from './testing-routes.
  */
 export interface FakeAccounts {
   app: { clientId: string; clientSecret: string };
+  /** Another app it knows. */
+  otherApp?: { clientId: string; clientSecret: string };
   asks: Asks;
   /** How it says that a sign-in is over. */
   refusal: { status: number; body: unknown };
@@ -124,8 +126,10 @@ function exchanged(
 
 function tokenAnswer(fake: FakeAccounts, codes: Map<string, Pending>, query: URLSearchParams) {
   const form = Object.fromEntries(query);
-  const { clientId, clientSecret } = fake.app;
-  if (form.client_id !== clientId || form.client_secret !== clientSecret) {
+  const isKnown = [fake.app, fake.otherApp].some(
+    (app) => form.client_id === app?.clientId && form.client_secret === app?.clientSecret,
+  );
+  if (!isKnown) {
     return { status: 401, body: { error: 'invalid_client' } };
   }
   return form.grant_type === 'refresh_token' ? refreshed(fake, form) : exchanged(fake, codes, form);

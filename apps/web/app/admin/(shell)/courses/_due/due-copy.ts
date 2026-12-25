@@ -1,4 +1,5 @@
 import { MAX_DUE_DAYS, type DueDate } from '@open-lms/contracts';
+import { UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { DueResult } from '../_actions/due';
 import { failureText } from '../_copy/reasons';
 import { readableDate } from '../_course/model';
@@ -49,7 +50,7 @@ export function dueFailed(result: Exclude<DueResult, { kind: 'done' }>): string 
     case 'gone':
       return 'They no longer have this course. Reload the page.';
     case 'unreachable':
-      return 'No answer came, so this may or may not be saved. It is safe to try again.';
+      return UNSURE_MESSAGE;
     default:
       return failureText(result, CONFLICT);
   }

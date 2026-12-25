@@ -18,14 +18,16 @@ export const Find = styled('div')({
   flex: '1 1 400px',
   justifyContent: 'flex-end',
   gap: 12,
-  maxWidth: 480,
+  // Beside the many filters of the library it can do with less.
+  '&[data-short]': { flexBasis: 320 },
+  // A type to filter by takes the room of one more menu.
+  '&[data-full]': { flexBasis: 620 },
   minWidth: 0,
   marginLeft: 'auto',
   '& > :not(button)': { flex: '0 1 260px', minWidth: 0 },
   '&[data-alone]': { flexBasis: 240, maxWidth: 260 },
-  '& > button': { flex: 'none', minHeight: 44 },
   '@media (max-width: 759.95px)': {
-    '&, &[data-alone]': { flexBasis: '100%', maxWidth: 'none' },
+    '&, &[data-alone], &[data-short], &[data-full]': { flexBasis: '100%', maxWidth: 'none' },
     flexWrap: 'wrap',
     '& > :not(button)': { flex: '1 1 100%' },
   },
@@ -35,12 +37,19 @@ export const Status = styled('div')({
   '&&': { flex: '0 0 140px' },
   '& button': { borderRadius: 999 },
   '@media (max-width: 759.95px)': {
-    '&&': { order: 1, flex: '1 1 140px' },
-    '& ~ button': { order: 1 },
+    // Narrow enough for two of them beside each other at 320.
+    '&&': { order: 1, flex: '1 1 130px' },
   },
 });
 
-export const Choices = styled('div')({ display: 'grid', gap: 20, justifyItems: 'stretch' });
+/** Cards or rows. It keeps its size: beside the search on a wide screen, at the end of the menus on a phone. */
+export const Look = styled(ToggleGroup)({
+  '&&': { flex: 'none', alignSelf: 'center' },
+  '@media (max-width: 759.95px)': { '&&': { order: 1, marginLeft: 'auto' } },
+});
+
+/** Where the filters of the library have a line of their own, and just fit in it. */
+const TABLET = '@media (min-width: 760px) and (max-width: 899.95px)';
 
 export const Pills = styled(ToggleGroup)(({ theme }) => ({
   gap: 8,
@@ -58,7 +67,9 @@ export const Pills = styled(ToggleGroup)(({ theme }) => ({
     border: `1px solid ${theme.maker.border.default}`,
     borderRadius: 999,
     '@media (pointer: coarse)': { minHeight: 44, padding: '0 16px' },
+    [TABLET]: { padding: '0 10px' },
   },
+  [TABLET]: { gap: 6 },
   '& button[aria-pressed="true"]': { borderColor: theme.maker.surface.action },
 }));
 
@@ -160,6 +171,7 @@ export const TableBox = styled('div')({ minWidth: 0, '&:focus': { outline: 'none
 // Both are in the page and the width decides which is drawn, so a phone's first paint is right.
 export const WideRows = styled('div')(({ theme }) => ({
   minWidth: 0,
+  '& time': { whiteSpace: 'nowrap' },
   [theme.breakpoints.down('md')]: { display: 'none' },
 }));
 

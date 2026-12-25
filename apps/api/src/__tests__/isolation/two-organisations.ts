@@ -90,7 +90,9 @@ async function serverFor(db: Db, caller: Principal, media: Media): Promise<Serve
       box: connectorBox(INSTALL_KEY),
       personal: {
         returnUrl: 'https://learn.example.test/connections/return',
-        providers: [googleDriveProvider()],
+        // Saving an app must not ask the real Google about it.
+        providers: [{ ...googleDriveProvider(), refusesApp: async () => false }],
+        readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
     aiProviders: { status: 'ready', box: secretBox(INSTALL_KEY) },

@@ -5,7 +5,7 @@ import {
   AuditEventsQuery,
   AuditExportQuery,
 } from '@open-lms/contracts';
-import { listAuditEvents, type AuditFilter, type Database } from '@open-lms/db';
+import { countAuditEvents, listAuditEvents, type AuditFilter, type Database } from '@open-lms/db';
 import { auditCsv } from '../audit-log/csv.js';
 import { decodeCursor, encodeCursor } from '../audit-log/cursor.js';
 import { ApiError } from '../errors.js';
@@ -35,7 +35,7 @@ const TOO_MANY = `One file holds up to ${AUDIT_LIMITS.exportRows} records. Narro
 
 // Ids, action names and times only: what was looked at, never a name or an email.
 function filtersLogged(query: AuditEventsQuery): Record<string, unknown> {
-  const { cursor, limit: _limit, ...filters } = query;
+  const { cursor, limit: _limit, total: _total, ...filters } = query;
   return { ...filters, nextPage: cursor !== undefined };
 }
 
@@ -76,21 +76,23 @@ export function registerAuditEventRoutes(api: Api, db: () => Database): void {
     response: AuditEventsPage,
     cacheControl: 'no-store',
     handler: async ({ principal, query, log }) => {
-      const outcome = await listAuditEvents(db(), principal.organisationId, {
-        ...filterOf(query),
-        ...pageOf(query),
-      });
+      const filter = { ...filterOf(query), ...pageOf(query) };
+      const [outcome, total] = await Promise.all([
+        listAuditEvents(db(), principal.organisationId, filter),
+        query.total ? countAuditEvents(db(), principal.organisationId, filter) : undefined,
+      ]);
       log({
         level: 'info',
         msg: 'audit log read',
         ...filtersLogged(query),
         refused: 'refused' in outcome,
+        counted: total !== undefined,
       });
       if ('refused' in outcome) {
         throw new ApiError('query_too_broad', TOO_LONG);
       }
       const { events, next } = outcome.page;
-      return { items: events, nextCursor: next ? encodeCursor(next) : null };
+      return { items: events, nextCursor: next ? encodeCursor(next) : null, total };
     },
   });
   registerExport(api, db);

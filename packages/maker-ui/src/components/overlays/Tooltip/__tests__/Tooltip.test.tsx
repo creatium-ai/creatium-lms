@@ -147,3 +147,19 @@ describe('Tooltip', () => {
     expect(await auditExampleSet(tooltipExamples)).toEqual([]);
   });
 });
+
+describe('a Tooltip that keyboard focus alone opens', () => {
+  it('stays closed under the pointer', () => {
+    vi.useFakeTimers();
+    renderMaker(tipped({ hover: false, delay: 0 }));
+    fireEvent.mouseEnter(trigger());
+    advance(1000);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  it('still opens on keyboard focus', async () => {
+    renderMaker(tipped({ hover: false }));
+    await focus();
+    expect(screen.getByRole('tooltip').textContent).toBe('Upload a roster CSV');
+  });
+});

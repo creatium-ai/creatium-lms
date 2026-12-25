@@ -1,4 +1,4 @@
-import { and, asc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { openOrganisation } from '../company-access.js';
 import { openScene } from '../people/change.js';
@@ -7,10 +7,27 @@ import { connectorApps, connectorConnections } from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type SealedKey } from './connections.js';
 
-export interface SavedApp extends SealedKey {
+/** An app the organisation registered itself. */
+export interface OwnApp extends SealedKey {
   provider: string;
   clientId: string;
 }
+
+/** It uses the server's ready-made app, so nothing about that one is kept here. */
+export interface ReadyMadeChoice {
+  provider: string;
+  clientId: null;
+}
+export type SavedApp = OwnApp | ReadyMadeChoice;
+
+// Nothing of a ready-made app is stored: these are emptied when a company changes to it.
+const detailsOf = (app: SavedApp) => {
+  if (app.clientId === null) {
+    return { clientId: null, sealedKey: null, sealedWith: null };
+  }
+  const { clientId, sealedKey, sealedWith } = app;
+  return { clientId, sealedKey, sealedWith };
+};
 
 /** When the app the admin saw was saved; null for none. Left out, nothing is compared. */
 export type SeenApp = Date | null | undefined;
@@ -57,7 +74,34 @@ export async function findApp(
     })
     .from(connectorApps)
     .where(and(appOf(organisationId, provider), openOrganisation(connectorApps.organisationId)));
-  return app;
+  if (!app) {
+    return undefined;
+  }
+  const { clientId, sealedKey, sealedWith } = app;
+  return clientId === null || sealedKey === null || sealedWith === null
+    ? { provider, clientId: null }
+    : { provider, clientId, sealedKey, sealedWith };
+}
+
+// A token works only with the app it was made through, so these people have to connect again. They
+// are told at once, not after the next read failed.
+async function endOthers(
+  tx: Transaction,
+  organisationId: string,
+  { provider, clientId }: SavedApp,
+) {
+  const { readyMadeClientId } = connectorConnections;
+  await tx
+    .update(connectorConnections)
+    .set({ problem: 'key_refused', nextSyncAt: null, syncClaim: null })
+    .where(
+      and(
+        eq(connectorConnections.organisationId, organisationId),
+        eq(connectorConnections.provider, provider),
+        isNotNull(connectorConnections.userId),
+        clientId === null ? isNull(readyMadeClientId) : isNotNull(readyMadeClientId),
+      ),
+    );
 }
 
 // JavaScript keeps milliseconds and the database more, so the times are compared here.
@@ -78,14 +122,19 @@ async function isAsSeen(
   return app?.savedAt.getTime() === seen?.getTime();
 }
 
-/** Saves the app, or replaces it. People stay connected: a new secret works for them too. */
+/**
+ * Saves the app, or replaces it. People stay connected when only its secret is new. Changing between
+ * an own app and the ready-made one makes them connect again.
+ */
 export function saveApp(
   db: Database,
   actor: PeopleActor,
   policy: PeoplePolicy,
-  { provider, ...app }: SavedApp,
+  app: SavedApp,
   seen?: SeenApp,
 ): Promise<'saved' | 'not_allowed' | 'changed'> {
+  const { provider } = app;
+  const details = detailsOf(app);
   return db.transaction(async (tx) => {
     if (!(await openScene(tx, actor, policy))) {
       return 'not_allowed';
@@ -95,10 +144,10 @@ export function saveApp(
     }
     const [saved] = await tx
       .insert(connectorApps)
-      .values({ organisationId: actor.organisationId, provider, ...app })
+      .values({ organisationId: actor.organisationId, provider, ...details })
       .onConflictDoUpdate({
         target: [connectorApps.organisationId, connectorApps.provider],
-        set: { ...app, savedAt: sql`now()` },
+        set: { ...details, savedAt: sql`now()` },
         // Someone else added one after the look above, which had no row to hold on to.
         setWhere: seen === null ? sql`false` : undefined,
       })
@@ -106,6 +155,7 @@ export function saveApp(
     if (!saved) {
       return 'changed';
     }
+    await endOthers(tx, actor.organisationId, app);
     await recordAudit(tx, actor, {
       action: 'connector_app.saved',
       targetId: saved.id,
@@ -159,7 +209,7 @@ export function removeApp(
 export async function resealApp(
   db: Database,
   organisationId: string,
-  old: SavedApp,
+  old: OwnApp,
   next: SealedKey,
 ): Promise<void> {
   await db

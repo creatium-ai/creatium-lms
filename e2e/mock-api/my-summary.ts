@@ -1,7 +1,7 @@
 // What the caller's own courses add up to, from the same courses the mock lists for them.
 import type { MyLearningSummary } from '@open-lms/contracts';
 import { daysFromNow } from './course-due.ts';
-import type { MockEnrolment } from './courses.ts';
+import { itemsOf, type MockEnrolment } from './courses.ts';
 import { attemptOf, ok, seenBy, stateOf, type Answer } from './learning.ts';
 import type { Session } from './sessions.ts';
 
@@ -29,6 +29,12 @@ function isDueSoon(enrolment: MockEnrolment, now: Date): boolean {
   );
 }
 
+/** Lessons added since a course was completed. One taken offline has nothing to do. */
+const addedTo = (enrolment: MockEnrolment): number =>
+  enrolment.course.published && stateOf(enrolment) === 'completed'
+    ? itemsOf(enrolment).filter(({ completedAt }) => completedAt === null).length
+    : 0;
+
 function recentlyIn(enrolment: MockEnrolment): MyLearningSummary['recent'] {
   const state = stateOf(enrolment);
   const attempt = attemptOf(enrolment);
@@ -38,7 +44,8 @@ function recentlyIn(enrolment: MockEnrolment): MyLearningSummary['recent'] {
   }
   const { id: courseId, title } = enrolment.course;
   const progress = state === 'completed' ? 1 : (attempt?.progress ?? 0);
-  return [{ courseId, title, state, progress, lastActivityAt }];
+  const added = addedTo(enrolment);
+  return [{ courseId, title, state, progress, lastActivityAt, ...(added > 0 ? { added } : {}) }];
 }
 
 export function readSummary(session: Session): Answer {
@@ -53,6 +60,7 @@ export function readSummary(session: Session): Answer {
       inProgress: countOf('in_progress'),
       completed: countOf('completed'),
     },
+    reopened: mine.filter((one) => addedTo(one) > 0).length,
     dueSoon: mine.filter((one) => isDueSoon(one, now)).length,
     timeSpentSeconds: mine.reduce((sum, one) => sum + (attemptOf(one)?.timeSpentSeconds ?? 0), 0),
     months: monthsOf(mine, now),

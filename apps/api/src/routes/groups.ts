@@ -8,6 +8,7 @@ import {
   NewGroupBody,
 } from '@open-lms/contracts';
 import {
+  countGroups,
   createGroupByHand,
   deleteGroupByHand,
   findGroup,
@@ -34,12 +35,13 @@ function registerReading(api: Api, db: () => Database): void {
     query: GroupsQuery,
     response: GroupsPage,
     handler: async ({ principal, query }) => {
-      const page = await listGroups(db(), principal.organisationId, {
-        search: query.q,
-        limit: query.limit,
-        after: decodeCursor(query.cursor),
-      });
-      return { items: page.groups.map(toGroup), nextCursor: encodeCursor(page.next) };
+      const { organisationId } = principal;
+      const { q: search, limit } = query;
+      const [page, total] = await Promise.all([
+        listGroups(db(), organisationId, { search, limit, after: decodeCursor(query.cursor) }),
+        query.total ? countGroups(db(), organisationId, search) : undefined,
+      ]);
+      return { items: page.groups.map(toGroup), nextCursor: encodeCursor(page.next), total };
     },
   });
 

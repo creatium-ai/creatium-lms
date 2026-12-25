@@ -36,7 +36,9 @@ function twoStepOf(need: CodeNeed | undefined, account: OwnAccount): Pick<MySign
   const { managedHere, twoStepSince } = account;
   const on = twoStepSince !== undefined;
   if (!need) {
-    return managedHere && on ? { twoStep: { on, canTurnOn: false, canTurnOff: true } } : {};
+    return managedHere && on
+      ? { twoStep: { on, canTurnOn: false, canTurnOff: true, asked: false } }
+      : {};
   }
   return {
     twoStep: {

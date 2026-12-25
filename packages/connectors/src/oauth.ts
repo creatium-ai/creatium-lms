@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { failureOf, isAppUnknown, refusalOf } from './oauth-refusals.js';
 import { bodyOf, REQUEST_MS } from './read-json.js';
 import {
   ConnectorError,
@@ -34,32 +35,6 @@ const Tokens = z.object({
   /** Where this account's data is, at a provider that has an address per company. */
   instance_url: z.string().optional(),
 });
-// Most name it `error`, as OAuth says. Notion names it `code`.
-const Refusal = z
-  .object({ error: z.string().optional(), code: z.string().optional() })
-  .transform(({ error, code }) => error ?? code);
-// The sign-in is refused, not the app. Not every provider says so with `invalid_grant`.
-const NOT_THEIRS: ReadonlySet<unknown> = new Set([
-  'invalid_grant',
-  // GitHub
-  'bad_refresh_token',
-  'bad_verification_code',
-  // HubSpot, in `status`. Its `error` is `invalid_request`.
-  'BAD_REFRESH_TOKEN',
-  'BAD_AUTH_CODE',
-  // Atlassian, in `error_description`. Its `error` can be the one for a refused app.
-  'refresh_token is invalid',
-  'authorization_code is invalid',
-]);
-const Said = z.object({
-  error: z.unknown().optional(),
-  code: z.unknown().optional(),
-  status: z.unknown().optional(),
-  error_description: z.unknown().optional(),
-});
-const isSignInRefused = (json: unknown) =>
-  Object.values(Said.safeParse(json).data ?? {}).some((word) => NOT_THEIRS.has(word));
-
 export function signInUrl(
   { authorizeUrl, scopes, extra }: OAuthSettings,
   { clientId, returnUrl, state, challenge }: Parameters<PersonalProvider['signInUrl']>[0],
@@ -124,30 +99,28 @@ async function post<T>(
   }
 }
 
-// A refusal that is not about the person's own sign-in is about the app.
-function failureOf(status: number, json: unknown): ConnectorError {
-  if (status >= 500 || status === 429) {
-    return new ConnectorError('unavailable');
-  }
-  return new ConnectorError(isSignInRefused(json) ? 'key_refused' : 'app_refused');
-}
-
-async function askTokens(
+function sendGrant(
   { tokenUrl, tokenBody, appInHeader }: OAuthSettings,
   app: ProviderApp,
   grant: Record<string, string>,
   signal: AbortSignal,
-) {
+): Promise<Reply> {
   const named = { client_id: app.clientId, client_secret: app.clientSecret };
-  const { ok, status, json } = await post(
-    tokenUrl,
-    appInHeader ? grant : { ...grant, ...named },
-    signal,
-    wholeReply,
-    { json: tokenBody === 'json', app: appInHeader ? app : undefined },
-  );
+  return post(tokenUrl, appInHeader ? grant : { ...grant, ...named }, signal, wholeReply, {
+    json: tokenBody === 'json',
+    app: appInHeader ? app : undefined,
+  });
+}
+
+async function askTokens(
+  settings: OAuthSettings,
+  app: ProviderApp,
+  grant: Record<string, string>,
+  signal: AbortSignal,
+) {
+  const { ok, status, json } = await sendGrant(settings, app, grant, signal);
   // GitHub may say no with a status that says yes.
-  if (!ok || Refusal.safeParse(json).data) {
+  if (!ok || refusalOf(json)) {
     throw failureOf(status, json);
   }
   const tokens = Tokens.safeParse(json);
@@ -168,6 +141,28 @@ function isAllowed({ scopes, unnamedScopes = [] }: OAuthSettings, answer?: strin
   return !given || needed.every((scope) => given.includes(scope));
 }
 
+const codeGrant = ({ code, verifier, returnUrl }: Parameters<PersonalProvider['finish']>[1]) => ({
+  grant_type: 'authorization_code',
+  code,
+  code_verifier: verifier,
+  redirect_uri: returnUrl,
+});
+
+/**
+ * Whether the provider says that it does not know this app. It is asked with a code that nobody was
+ * given, so nothing can come of it. Some look at the code first and say nothing about the app: false.
+ */
+export async function refusesApp(
+  settings: OAuthSettings,
+  app: ProviderApp,
+  returnUrl: string,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const grant = codeGrant({ code: 'not-a-code', verifier: 'n'.repeat(43), returnUrl });
+  const { json } = await sendGrant(settings, app, grant, signal);
+  return isAppUnknown(json);
+}
+
 /** The lasting token for a finished sign-in. A person can untick a permission, so it is checked. */
 export async function finishSignIn(
   settings: OAuthSettings,
@@ -175,13 +170,7 @@ export async function finishSignIn(
   { code, verifier, returnUrl }: Parameters<PersonalProvider['finish']>[1],
   signal: AbortSignal,
 ): Promise<string> {
-  const grant = {
-    grant_type: 'authorization_code',
-    code,
-    code_verifier: verifier,
-    redirect_uri: returnUrl,
-  };
-  const tokens = await askTokens(settings, app, grant, signal);
+  const tokens = await askTokens(settings, app, codeGrant({ code, verifier, returnUrl }), signal);
   if (!tokens.refresh_token || !isAllowed(settings, tokens.scope)) {
     throw new ConnectorError('missing_access');
   }

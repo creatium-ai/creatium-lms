@@ -161,7 +161,7 @@ describe('an audit record as a sentence', () => {
 
   it('says so when nobody is recorded, or the directory did it', () => {
     const directory = { ...PERSON, type: 'scim_token', name: null };
-    expect(sentence(event({ actor: null }))).toBe('Someone added Li Wei');
+    expect(sentence(event({ actor: null }))).toBe('The system added Li Wei');
     expect(sentence(event({ actor: directory }))).toBe('Your directory added Li Wei');
   });
 

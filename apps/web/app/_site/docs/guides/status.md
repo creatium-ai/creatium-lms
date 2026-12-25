@@ -16,10 +16,10 @@ The LMS is in active development. This page says what works today, so nothing su
 
 ## Partly there
 
-| What                        | Today                                                                                     | Still to come                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Coaches and roleplays       | They can be saved in the library. One added as an outside tool can be assigned on its own | Adding them inside a module                                              |
-| [Connectors](connectors.md) | Ten tools, such as Google Drive, Notion, Jira and HubSpot                                 | A check with a real account at each one. Coaches that use what they read |
+| What                        | Today                                                                                               | Still to come                                                            |
+| --------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Coaches and roleplays       | Lessons in a module, by link or embed code. One added as an outside tool can be assigned on its own | Picking one from the library for a module                                |
+| [Connectors](connectors.md) | Ten tools, such as Google Drive, Notion, Jira and HubSpot                                           | A check with a real account at each one. Coaches that use what they read |
 
 ## Coming
 

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anAuditEvent } from '../../../../../../../test/audit';
 import { renderInTheme } from '../../../../../../../test/render';
+import { toAuditRow } from '../../_copy/sentence';
 import { NO_FILTERS, type AuditState } from '../../_state/address';
 import type { AuditView } from '../../_state/load';
 import { AuditScreen } from '../AuditScreen';
@@ -15,10 +16,9 @@ const viewOf = (changes: Partial<AuditState> = {}, records = [anAuditEvent()]): 
   kind: 'records',
   state: { ...NO_FILTERS, ...changes },
   names: { who: null, about: null },
-  records,
-  units: {},
-  connections: {},
+  rows: records.map((record) => toAuditRow(record, { units: {}, connections: {} }, [])),
   next: null,
+  total: records.length,
   recovered: false,
 });
 const send = vi.fn<typeof fetch>();

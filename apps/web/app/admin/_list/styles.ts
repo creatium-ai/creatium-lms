@@ -33,6 +33,9 @@ export const PagerCount = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** Left out on a phone, where the pager has one short line. */
+export const WideWord = styled('span')({ [PHONE_CONTENT]: { display: 'none' } });
+
 export const PagerButtons = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',

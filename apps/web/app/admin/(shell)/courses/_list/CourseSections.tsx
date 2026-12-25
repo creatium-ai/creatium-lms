@@ -9,6 +9,7 @@ import { CourseGrid } from './CourseGrid';
 import { listHref, withFilters, type ListState } from './list-state';
 import type { CourseSection } from './load';
 import * as S from './styles';
+import type { TextOf } from './useCardText';
 
 export interface CourseSectionsProps {
   sections: readonly CourseSection[];
@@ -16,11 +17,12 @@ export interface CourseSectionsProps {
   base: string;
   busy: boolean;
   hrefOf: (course: CourseCard) => string;
+  textOf: TextOf;
 }
 
 /** The first courses of each category under its name, with the way to the rest. */
 export function CourseSections(props: CourseSectionsProps): JSX.Element {
-  const { sections, state, base, busy, hrefOf } = props;
+  const { sections, state, base, busy, hrefOf, textOf } = props;
   return (
     <S.Sections>
       {sections.map(({ category, count, courses }) => {
@@ -42,7 +44,7 @@ export function CourseSections(props: CourseSectionsProps): JSX.Element {
                 </SeeAll>
               ) : null}
             </SectionHead>
-            <CourseGrid oneRow label={name} courses={courses} busy={busy} hrefOf={hrefOf} />
+            <CourseGrid oneRow label={name} {...{ courses, busy, hrefOf, textOf }} />
           </S.Section>
         );
       })}

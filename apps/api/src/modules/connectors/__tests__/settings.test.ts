@@ -68,6 +68,34 @@ describe('the connector settings', () => {
     expect(CONNECTOR_NAMES).toMatchObject(Object.fromEntries(names));
   });
 
+  it('read a ready-made app for each service that has both of its settings', async () => {
+    const env = {
+      CONNECTORS_ENABLED: 'true',
+      CONNECTOR_SECRETS_KEY: KEY,
+      CONNECTOR_RETURN_URL: 'https://lms.example.test/connections/return',
+    };
+    expect((await load(env)).on?.personal?.readyMade?.size).toBe(0);
+    const { on, lines } = await load({
+      ...env,
+      CONNECTOR_APP_LINEAR_ID: ' linear-client ',
+      CONNECTOR_APP_LINEAR_SECRET: 'linear-secret',
+      CONNECTOR_APP_JIRA_ID: 'jira-client',
+      CONNECTOR_APP_NOTION_ID: 'notion-client',
+      CONNECTOR_APP_NOTION_SECRET: 'two words',
+      CONNECTOR_APP_HUBSPOT_ID: 'hubspot-client',
+      CONNECTOR_APP_HUBSPOT_SECRET: 'hubspot-secret',
+    });
+    expect([...(on?.personal?.readyMade ?? [])]).toEqual([
+      ['linear', { clientId: 'linear-client', clientSecret: 'linear-secret' }],
+    ]);
+    expect(lines.filter(({ level }) => level === 'error').map(({ msg }) => msg)).toEqual([
+      expect.stringContaining('CONNECTOR_APP_NOTION_ID and CONNECTOR_APP_NOTION_SECRET'),
+      expect.stringContaining('CONNECTOR_APP_JIRA_ID and CONNECTOR_APP_JIRA_SECRET'),
+    ]);
+    expect(lines).toContainEqual({ level: 'info', msg: 'connectors on', readyMade: ['linear'] });
+    expect(JSON.stringify(lines)).not.toMatch(/linear-secret|two words|-client/);
+  });
+
   it('let people connect their own accounts only when there is a safe return address', async () => {
     const env = { CONNECTORS_ENABLED: 'true', CONNECTOR_SECRETS_KEY: KEY };
     expect((await load(env)).on?.personal).toBeUndefined();

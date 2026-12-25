@@ -57,7 +57,7 @@ async function connectors(): Promise<string | null> {
     // The API has no such address while this install has connectors turned off.
     return apps.kind === 'not_found' ? onOff(false) : null;
   }
-  const count = apps.data.items.filter(({ clientId }) => clientId !== null).length;
+  const count = apps.data.items.filter(({ uses }) => uses !== null).length;
   return count === 0 ? NONE : `${count} connected`;
 }
 

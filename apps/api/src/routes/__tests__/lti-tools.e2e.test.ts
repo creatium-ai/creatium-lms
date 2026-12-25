@@ -100,8 +100,8 @@ describe('registering an LTI tool', () => {
     }
   });
 
-  it('keeps the lines of a custom value', async () => {
-    const custom = { notes: 'one\ntwo\tthree' };
+  it('keeps the lines of a custom value and the capital letters of its name', async () => {
+    const custom = { courseNotes: 'one\ntwo\tthree', coursenotes: '' };
     const res = await admin.call('post', '/admin/lti/tools', tool.registration({ custom }));
     expect(res.body).toMatchObject({ custom });
   });

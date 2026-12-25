@@ -27,6 +27,7 @@ const signInOf = ({ invite, signInPath, joinPath }: OpenCardProps) => ({
   // Through the link again, for an account that may be in another LMS already.
   returnTo: joinPath ?? (invite.landing === ADMIN_HOME ? ADMIN_HOME : LEARNER_HOME),
   email: invite.email,
+  company: invite.company,
 });
 
 /** For an account that has a way in already, and for an install that makes no accounts. */

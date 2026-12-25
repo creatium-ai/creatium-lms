@@ -20,6 +20,7 @@ const COURSE: PackageScreenProps['course'] = {
 };
 const show = (changes: Partial<PackageScreenProps['course']> = {}) =>
   renderInTheme(<PackageScreen course={{ ...COURSE, ...changes }} />);
+const MINUTE_MS = 60_000;
 const button = (name: string) => screen.getByRole('button', { name });
 
 /** Sending that waits for the test: `sent` moves it on, `end` answers. */
@@ -151,6 +152,47 @@ describe('uploading a package', () => {
     expect(screen.getByRole('status').textContent).toBe(C.cancelled);
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.contains(button(C.choose))).toBe(true);
+  });
+
+  it('says that nothing moves any more, and sends the file again when told to', async () => {
+    const upload = sending();
+    const { container } = show();
+    choose(container);
+    const bar = await screen.findByRole('progressbar');
+    vi.useFakeTimers();
+    upload.sent(40);
+    act(() => void vi.advanceTimersByTime(MINUTE_MS));
+    vi.useRealTimers();
+    expect(screen.getByRole('status').textContent).toBe(C.stalled);
+    expect(bar.dataset.still).toBe('true');
+    expect(screen.queryByText(C.stayHere)).toBeNull();
+    expect(button(C.cancel)).toBeTruthy();
+    const first = upload.signal();
+    expect(first?.aborted).toBe(false);
+    button(C.retry).focus();
+    fireEvent.click(button(C.retry));
+    expect(first?.aborted).toBe(true);
+    await waitFor(() => expect(sendPackage).toHaveBeenCalledTimes(2));
+    const files = vi.mocked(sendPackage).mock.calls.map(([{ file }]) => file);
+    expect(files[1]).toBe(files[0]);
+    expect(await screen.findByText(C.stayHere)).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('safety.zip');
+  });
+
+  it('takes it back when the file moves again, and keeps focus on the page', async () => {
+    const upload = sending();
+    const { container } = show();
+    choose(container);
+    await screen.findByRole('progressbar');
+    vi.useFakeTimers();
+    upload.sent(40);
+    act(() => void vi.advanceTimersByTime(MINUTE_MS));
+    vi.useRealTimers();
+    button(C.retry).focus();
+    upload.sent(60);
+    expect(screen.queryByRole('button', { name: C.retry })).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('60% sent');
+    expect(document.activeElement?.textContent).toBe('safety.zip');
   });
 
   it('asks before a link leaves the page while sending', async () => {

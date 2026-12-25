@@ -21,6 +21,7 @@ export function NotSaved({ name, brand, heading }: NotSavedProps): JSX.Element {
   const [outcome, setOutcome] = useState<'saved' | 'failed' | null>(null);
   const { lost, message } = brand;
   const notSaved = allNotSaved(name, brand.notSaved);
+  const unsure = name.unsure || message?.unsure === true;
   const why = name.problem ?? (message && <Failure message={message} />);
   const save = async () => {
     const isSaved = (!name.notSaved || (await name.save())) && (await brand.publish());
@@ -44,7 +45,7 @@ export function NotSaved({ name, brand, heading }: NotSavedProps): JSX.Element {
     <R.NotSaved role="status">
       {notSaved.length > 0 ? (
         <Notice tone="warning" action={again}>
-          {C.notSaved(notSaved)} {outcome === 'failed' ? why : null}
+          {C.notSaved(notSaved, unsure)} {outcome === 'failed' ? why : null}
         </Notice>
       ) : null}
       {lost.length > 0 ? <Notice tone="warning">{C.lost(lost)}</Notice> : null}

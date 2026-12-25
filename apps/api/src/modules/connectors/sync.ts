@@ -5,6 +5,7 @@ import {
   failSync,
   personPrincipal,
   removeEndedConnections,
+  removeLeftBehind,
   requireOpenCompany,
   resealKey,
   saveSync,
@@ -131,6 +132,17 @@ async function forgetEnded(db: Database, connectors: Connectors, log: Log): Prom
   }
 }
 
+// Without a return address nobody can connect at all, which says nothing about the apps.
+async function forgetLeftBehind(db: Database, { personal }: Connectors, log: Log): Promise<void> {
+  if (!personal) {
+    return;
+  }
+  const count = await removeLeftBehind(db, [...(personal.readyMade?.keys() ?? [])]);
+  if (count > 0) {
+    log({ level: 'info', msg: 'connectors of a removed ready-made app deleted', count });
+  }
+}
+
 async function syncUntilNoneDue(db: Database, connectors: Connectors, log: Log): Promise<void> {
   for (
     let due = await claimDueConnection(db);
@@ -152,6 +164,7 @@ export async function syncDue(
   atOnce = AT_ONCE,
 ): Promise<void> {
   await forgetEnded(db, connectors, log);
+  await forgetLeftBehind(db, connectors, log);
   const lanes = Array.from({ length: atOnce }, () => syncUntilNoneDue(db, connectors, log));
   const broken = (await Promise.allSettled(lanes)).find((lane) => lane.status === 'rejected');
   if (broken) {

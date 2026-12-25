@@ -98,6 +98,44 @@ it.each([
   expect(field().value).toBe(TYPED);
 });
 
+const LOST = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
+const UNREADABLE = {
+  ok: false,
+  failure: { code: 'unexpected', status: 200, requestId: null },
+} as const;
+
+it.each([
+  ['no answer came', () => Promise.resolve(LOST)],
+  ['the answer could not be read', () => Promise.resolve(UNREADABLE)],
+  ['the browser got none', () => Promise.reject(new Error('private'))],
+])('says that the new password may already work when %s', async (_why, answer) => {
+  vi.mocked(putMyPassword).mockImplementation(answer);
+  await open(ON);
+  await click('Change password');
+  await userEvent.type(field(), TYPED);
+  await click('Save password');
+  expect(
+    await screen.findByText(
+      'No answer came, so your new password may already be the one that works. Save it again to be sure.',
+    ),
+  ).toBeTruthy();
+  expect(field().value).toBe(TYPED);
+  expect({ ...sessionStorage, ...localStorage }).toEqual({});
+});
+
+it('says that two-step sign-in may be off already when no answer came', async () => {
+  vi.mocked(deleteMyTwoStep).mockResolvedValue(LOST);
+  await open(ON);
+  await click('Turn off');
+  const asked = within(screen.getByRole('alertdialog'));
+  await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
+  expect(
+    await screen.findByText(
+      'No answer came, so two-step sign-in may already be off. Reload the page to see.',
+    ),
+  ).toBeTruthy();
+});
+
 it('asks to sign in again when the last sign-in is too long ago', async () => {
   await open({ ...START, fresh: false });
   await click('Create password');
@@ -146,7 +184,10 @@ it('offers nothing that someone else decides', async () => {
 it('drops the row once an authenticator is off where the install asks nobody for one', async () => {
   const none: MySignIn = { password: ON.password, fresh: true };
   vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: none });
-  await open(ON);
+  const twoStep = { on: true, canTurnOn: false, canTurnOff: true, asked: false } as const;
+  await open({ ...ON, twoStep });
+  expect(screen.getByText('Set up, but not asked for')).toBeTruthy();
+  expect(screen.queryByText('On')).toBeNull();
   await click('Turn off');
   const asked = within(screen.getByRole('alertdialog'));
   await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));

@@ -145,6 +145,9 @@ Check each release you skipped and apply its listed changes by hand.
   set it on `auth` as well. Otherwise `auth` stops asking for the code that `api` still wants, and admins
   cannot open the admin pages. Setting it on `auth` afterwards and redeploying puts everything back. Read
   [what you give up](deploy.md#two-step-sign-in-for-admins) with it off.
+- **Look of the learner app:** Atlas is now the default, where it was Paper. A company that never picked a
+  look on **Admin > Brand** changes to Atlas with the upgrade. To keep Paper for them, set
+  `LEARNER_THEME=paper` on the web app before you upgrade. A look that was picked stays.
 - **SAML sign-in for admins** — If schools sign in with SAML, run the
   [admin code setup](sign-in-saml.md#add-the-flow-to-an-existing-realm). Until then admins
   get 403 on admin pages when they use the school's button.

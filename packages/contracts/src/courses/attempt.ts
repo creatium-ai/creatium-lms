@@ -126,7 +126,9 @@ export type MyCourse = z.infer<typeof MyCourse>;
 const count = z.int().nonnegative();
 export const MyProgress = z.union([
   z.object({ total: count, notStarted: count, inProgress: count, completed: count }),
-  MyCourse.pick({ state: true, completedAt: true, attempt: true }).extend({ courseId: z.guid() }),
+  MyCourse.pick({ state: true, completedAt: true, attempt: true, itemCounts: true }).extend({
+    courseId: z.guid(),
+  }),
 ]);
 export type MyProgress = z.infer<typeof MyProgress>;
 

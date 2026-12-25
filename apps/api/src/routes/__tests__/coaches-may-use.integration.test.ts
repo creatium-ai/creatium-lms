@@ -23,6 +23,7 @@ const provider = (id: string, kinds: RecordKind[]): PersonalProvider => ({
   kinds,
   signInUrl: ({ state }) => `https://${id}.example.test/?state=${state}`,
   finish: async () => 'made-up-token',
+  refusesApp: async () => false,
   open: () => ({
     check: async () => {},
     records: async function* () {

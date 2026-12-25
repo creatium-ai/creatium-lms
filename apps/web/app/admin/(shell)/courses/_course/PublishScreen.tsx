@@ -9,12 +9,12 @@ import { BAR, useArrivalGuard } from '../../../_ui/useDoubleTapGuard';
 import { MARK_COPY, STATE_COPY } from '../_copy/courses';
 import type { ModulesView } from '../_modules/load';
 import { ExitLink } from '../_new/ExitLink';
+import { FinishButtons } from '../_new/FinishButtons';
 import * as F from '../_new/frame-styles';
 import { NEW_COPY as C, STEP_NAME } from '../_new/new-copy';
-import { words } from '../_new/StepButtons';
 import { Steps } from '../_new/StepTrail';
 import type { Step } from '../_new/steps';
-import { canPublish, contentPath, coursePath, editPath, stateOf } from './model';
+import { contentPath, coursePath, editPath, mainStepOf, stateOf, type MainStep } from './model';
 import { PublishMessage } from './PublishControl';
 import { contentsOf, SavedOutline } from './SavedOutline';
 import { usePublish } from './usePublish';
@@ -47,34 +47,34 @@ function useSteps(id: string, content: ModulesView, isBusy: boolean) {
 interface ButtonsProps {
   id: string;
   publishing: ReturnType<typeof usePublish>;
-  isReady: boolean;
-  onBack: () => void;
+  main: MainStep;
+  toContent: () => void;
 }
 
-/** Back, and leaving it a draft or publishing it. */
-function PublishButtons({ id, publishing, isReady, onBack }: ButtonsProps): JSX.Element {
+/** Back, and leaving it a draft, publishing it or adding what it lacks. */
+function PublishButtons({ id, publishing, main, toContent }: ButtonsProps): JSX.Element {
   const router = useRouter();
-  const button = { size: 'lg', disabled: publishing.busy } as const;
+  const { busy, change } = publishing;
   return (
     <F.Buttons {...{ [BAR]: true }}>
       <F.BackCell>
-        <Button {...button} variant="secondary" startIcon={<ChevronLeftIcon />} onClick={onBack}>
+        <Button
+          size="lg"
+          variant="secondary"
+          disabled={busy}
+          startIcon={<ChevronLeftIcon />}
+          onClick={toContent}
+        >
           <F.BackWord>{C.back}</F.BackWord>
         </Button>
       </F.BackCell>
       <F.NextCell>
-        <Button
-          {...button}
-          variant={isReady ? 'secondary' : 'primary'}
-          onClick={() => router.push(`${coursePath(id)}?added=1`)}
-        >
-          {words(C.draft)}
-        </Button>
-        {isReady ? (
-          <Button size="lg" loading={publishing.busy} onClick={() => void publishing.change(true)}>
-            {C.publish}
-          </Button>
-        ) : null}
+        <FinishButtons
+          main={main}
+          draft={{ disabled: busy, onClick: () => router.push(`${coursePath(id)}?added=1`) }}
+          publish={{ loading: busy, onClick: () => void change(true) }}
+          content={{ disabled: busy, onClick: toContent }}
+        />
       </F.NextCell>
     </F.Buttons>
   );
@@ -86,13 +86,14 @@ export function PublishScreen({ course, content, failed }: PublishScreenProps): 
   const guard = useArrivalGuard();
   const go = useSteps(course.id, content, publishing.busy);
   const state = stateOf(course, contentsOf(content));
-  const isReady = canPublish(state) && content.kind !== 'problem';
+  // Nobody publishes what could not be read.
+  const main = content.kind === 'problem' ? 'draft' : mainStepOf(state);
   const isStillFailed = failed && publishing.outcome === null;
   return (
     <F.Frame data-step="preview" onClickCapture={guard}>
       <ExitLink href={`${coursePath(course.id)}?added=1`} />
       <F.StepsCell>
-        <Steps current="preview" onGo={go} />
+        <Steps current="preview" onGo={go} isEmpty={main === 'content'} />
       </F.StepsCell>
       <F.Body>
         <VisuallyHidden>
@@ -100,10 +101,10 @@ export function PublishScreen({ course, content, failed }: PublishScreenProps): 
         </VisuallyHidden>
         {isStillFailed ? <Notice tone="warning">{MARK_COPY.kept}</Notice> : null}
         <PublishMessage outcome={publishing.outcome} state={state} />
-        {isReady ? null : <Notice tone="info">{STATE_COPY[state].meaning}</Notice>}
+        {main === 'publish' ? null : <Notice tone="info">{STATE_COPY[state].meaning}</Notice>}
         <SavedOutline course={course} content={content} />
       </F.Body>
-      <PublishButtons {...{ id: course.id, publishing, isReady }} onBack={() => go('content')} />
+      <PublishButtons {...{ id: course.id, publishing, main }} toContent={() => go('content')} />
     </F.Frame>
   );
 }

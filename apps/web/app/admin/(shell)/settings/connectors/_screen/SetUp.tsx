@@ -4,8 +4,9 @@ import { Button, Dialog } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX, type RefObject } from 'react';
 import { PageStack } from '../../../../_ui/parts';
 import { turnOnAction } from '../_actions/actions';
-import { addedText, readsNote } from './copy';
+import { addedText } from './copy';
 import { AppFields } from './Fields';
+import { ownAppOf, stepsText } from './own-app';
 import { Problem } from './Problem';
 import type { Source } from './sources';
 import { useChange } from './useChange';
@@ -17,12 +18,11 @@ interface SetUpProps {
   onClose: () => void;
 }
 
-const howTo = (source: Source): string =>
-  `Make an app for your company at ${source.name}, then enter its details here. The connectors guide in the docs has the steps. ${readsNote(source)}`;
-
 function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
   const { id, name, added, savedAt, clientId } = source;
   const [value, setValue] = useState({ clientId: clientId ?? '', clientSecret: '' });
+  // One for as long as the form is open, so that its button always opens the same page.
+  const [mark] = useState(() => crypto.randomUUID().slice(0, 6));
   const { busy, problem, run } = useChange(() =>
     onDone(added ? `${name} is saved.` : addedText(source)),
   );
@@ -30,14 +30,14 @@ function useSetUp(source: Source, onDone: SetUpProps['onDone']) {
     event.preventDefault();
     void run(() => turnOnAction(id, savedAt, value));
   };
-  return { value, setValue, busy, problem, submit };
+  return { own: ownAppOf(source, mark), value, setValue, busy, problem, submit };
 }
 
 /** Asks for the company's app. Saving it is what adds the source. */
 export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX.Element {
   const form = useId();
   const { name, added, returnUrl } = source;
-  const { value, setValue, busy, problem, submit } = useSetUp(source, onDone);
+  const { own, value, setValue, busy, problem, submit } = useSetUp(source, onDone);
   const actions = (
     <>
       <Button variant="secondary" disabled={busy} onClick={onClose}>
@@ -49,12 +49,25 @@ export function SetUp({ source, returnFocus, onDone, onClose }: SetUpProps): JSX
     </>
   );
   const title = `${added ? 'Edit' : 'Connect'} ${name}`;
-  const dialog = { onClose, busy, returnFocus, title, description: howTo(source), actions };
+  const dialog = {
+    onClose,
+    busy,
+    returnFocus,
+    title,
+    description: stepsText(own, source),
+    actions,
+  };
   return (
     <Dialog open {...dialog}>
       <form id={form} noValidate autoComplete="off" onSubmit={submit}>
         <PageStack>
-          <AppFields returnUrl={returnUrl} value={value} onChange={setValue} disabled={busy} />
+          <AppFields
+            returnUrl={returnUrl}
+            own={own}
+            value={value}
+            onChange={setValue}
+            disabled={busy}
+          />
           <Problem text={problem} />
         </PageStack>
       </form>

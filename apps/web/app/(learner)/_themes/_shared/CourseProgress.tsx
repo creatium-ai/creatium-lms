@@ -1,4 +1,5 @@
 import type { JSX } from 'react';
+import { addedText } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { CourseTotals, RecentCourse } from '../../_learning/model';
 import { Chart, NoFigure, Stat } from './analytics-parts';
@@ -40,13 +41,21 @@ export function FinishedByMonth({ courses, title }: FinishedByMonthProps): JSX.E
   return (
     <section className={styles.panel}>
       <h2>{title}</h2>
-      {courses.finished === 0 ? (
+      {courses.finished === 0 && points.every(({ value }) => value === 0) ? (
         <p>Finish a course to see it here.</p>
       ) : (
         <Chart points={points} top={top} kind={hasBars ? 'bars' : 'line'} />
       )}
     </section>
   );
+}
+
+/** Lessons added since they completed it say more than that it was done. */
+function farText(percent: number | null, added = 0): string {
+  if (percent !== null) {
+    return `${percent}%`;
+  }
+  return added > 0 ? addedText(added) : 'Done';
 }
 
 function Recent({ recent }: { recent: readonly RecentCourse[] }): JSX.Element {
@@ -56,7 +65,7 @@ function Recent({ recent }: { recent: readonly RecentCourse[] }): JSX.Element {
       <h2>Recent courses</h2>
       {recent.length === 0 ? <p>Courses you open show here.</p> : null}
       <ul>
-        {recent.map(({ id, title, at, percent }) => (
+        {recent.map(({ id, title, at, percent, added }) => (
           <li key={id}>
             <span className={ui.text}>
               <b>{title}</b>
@@ -64,7 +73,7 @@ function Recent({ recent }: { recent: readonly RecentCourse[] }): JSX.Element {
                 <LocalDate iso={at} short />
               </span>
             </span>
-            <strong>{percent === null ? 'Done' : `${percent}%`}</strong>
+            <strong>{farText(percent, added)}</strong>
             {percent === null || !hasBars ? null : (
               <span className={styles.meter} aria-hidden="true">
                 <i style={{ width: `${percent}%` }} />

@@ -3,7 +3,9 @@ import { MailSettingsBody, type MailSettings, type MailTestResult } from '@open-
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ApiFailure } from '../../../../../_api/admin-call';
+import { mayBeDone } from '../../../../../_api/may-be-done';
 import { removeMailSettings, saveMailSettings, sendTestMail } from '../../../../../_api/mail';
+import { lost } from './lost';
 
 const Input = z.discriminatedUnion('do', [
   z.strictObject({ do: z.enum(['save', 'test']), body: MailSettingsBody }),
@@ -13,7 +15,9 @@ export type MailAction = z.input<typeof Input>;
 export type MailField = Exclude<keyof MailSettingsBody, 'secure'>;
 export type MailFailure =
   | { kind: 'invalid'; fields: MailField[] }
-  | { kind: 'refused' | 'too_many' | 'server' | 'install_key' | 'remove_first' | 'failed' };
+  | { kind: 'refused' | 'too_many' | 'server' | 'install_key' | 'remove_first' | 'failed' }
+  /** No clear answer came, so it may or may not have been saved, or the test sent. */
+  | { kind: 'unreachable' | 'test_unreachable' };
 export type MailAnswer =
   | MailFailure
   | { kind: 'saved'; settings: MailSettings }
@@ -39,7 +43,12 @@ function conflict(paths: readonly string[] = []): MailFailure {
   return { kind: paths.includes('server') ? 'server' : 'failed' };
 }
 
-function failureOf(failure: ApiFailure | { kind: 'too_many' }): MailFailure {
+type Failed = ApiFailure | { kind: 'too_many' };
+
+function failureOf(failure: Failed, what: MailAction['do']): MailFailure {
+  if (failure.kind !== 'too_many' && mayBeDone(failure)) {
+    return lost(what);
+  }
   switch (failure.kind) {
     case 'invalid':
       return invalid(failure.paths);
@@ -65,11 +74,11 @@ export async function runMailAction(raw: unknown): Promise<MailAnswer> {
   const { data } = input;
   if (data.do === 'test') {
     const answer = await sendTestMail(data.body);
-    return answer.ok ? { kind: 'tested', result: answer.data.result } : failureOf(answer);
+    return answer.ok ? { kind: 'tested', result: answer.data.result } : failureOf(answer, data.do);
   }
   const saved = data.do === 'save' ? await saveMailSettings(data.body) : await removeMailSettings();
   if (!saved.ok) {
-    return failureOf(saved);
+    return failureOf(saved, data.do);
   }
   revalidatePath('/admin/settings/email');
   revalidatePath('/admin/people');

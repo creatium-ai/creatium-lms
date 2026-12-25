@@ -63,10 +63,28 @@ describe('the manifest of a package', () => {
     );
   });
 
-  it('refuses a manifest that is not UTF-8', async () => {
-    const latin1 = Buffer.from(manifest12().replace('Fire safety', 'S\u00e9curit\u00e9'), 'latin1');
-    expect(await refusalOf(imported(withManifest(latin1)))).toBe('manifest_invalid');
+  const ACCENTS = 'S\u00e9curit\u00e9';
+  const inFrench = (encoding: string) =>
+    manifest12().replace('Fire safety basics', ACCENTS).replace('UTF-8', encoding);
+  const utf16 = Buffer.from(`\ufeff${inFrench('UTF-16')}`, 'utf16le');
+
+  it.each([
+    ['Windows-1252', Buffer.from(inFrench('windows-1252'), 'latin1')],
+    ['UTF-16, little end first', utf16],
+    ['UTF-16, big end first', Buffer.from(utf16).swap16()],
+    ['UTF-16 without a mark', utf16.subarray(2)],
+    ['UTF-8 that says it is something else', Buffer.from(inFrench('ISO-8859-1'))],
+  ])('reads a manifest in %s', async (_name, data) => {
+    expect((await imported(withManifest(data))).launch.title).toBe(ACCENTS);
   });
+
+  it.each(['UTF-8', 'no-such-encoding'])(
+    'refuses other bytes that say they are %s',
+    async (said) => {
+      const latin1 = Buffer.from(inFrench(said), 'latin1');
+      expect(await refusalOf(imported(withManifest(latin1)))).toBe('manifest_invalid');
+    },
+  );
 
   it('refuses a package with no SCO', async () => {
     const assetsOnly = manifest12().replaceAll('adlcp:scormtype="sco"', 'adlcp:scormtype="asset"');
@@ -88,6 +106,7 @@ describe('the manifest of a package', () => {
         timeLimitAction: null,
         launchData: 'theme=light',
         objectiveIds: [],
+        completionSetByContent: false,
       },
       warnings: [],
     });

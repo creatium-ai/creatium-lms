@@ -8,7 +8,6 @@ export const PACKAGE_COPY = {
   lead: 'Choose the zip your course tool made. It is kept on this LMS.',
   replaceLead:
     'People in the middle of the course finish on the package they started with. Everyone else gets the new one.',
-  itemAdd: 'Choose the zip your course tool made. All its lessons are added.',
   itemLead: (item: string): string =>
     `“${item}” keeps its name and its place. People in the middle of it finish on the package they started with. Everyone else gets the new one.`,
   overLink: 'This replaces the link the course opens now.',
@@ -27,6 +26,9 @@ export const PACKAGE_COPY = {
   looking: 'Looking inside the file',
   saving: 'Saving your changes first',
   stayHere: 'Keep this page open until it is done. If you leave, you start again.',
+  stalled:
+    'The upload has stopped moving. Check your connection, then try again. The file is sent from the start.',
+  retry: 'Try again',
   cancel: 'Cancel upload',
   cancelled: 'Upload canceled.',
   next: 'Ready for another lesson.',

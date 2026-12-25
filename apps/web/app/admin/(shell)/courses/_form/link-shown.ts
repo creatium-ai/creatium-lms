@@ -79,7 +79,7 @@ export interface Filled<T> {
 }
 
 /** An address up to its query, which an author may still change. */
-const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
+export const pageOf = (url: string): string => url.trim().split(/[?#]/)[0] ?? '';
 
 const choiceOf = ({ kind, activity, openIn }: Typed): Choice => ({ kind, activity, openIn });
 
@@ -130,10 +130,6 @@ function forSameSite<T extends Typed>(was: T, { values, embed }: Filled<T>): Fil
  */
 export const filledIn = <T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> =>
   forSameSite(was.values, withChange(was, change));
-
-/** The kind that was asked for, also when a pasted embed code made it a link. */
-export const askedKind = ({ values, embed }: Filled<Typed>): LibraryKind =>
-  embed?.before.kind ?? values.kind;
 
 function withChange<T extends Typed>(was: Filled<T>, change: Partial<T>): Filled<T> {
   const values = { ...was.values, ...change };

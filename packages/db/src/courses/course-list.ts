@@ -1,10 +1,11 @@
-import { and, asc, eq, exists, ilike, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNotNull, isNull, sql } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { courseInScope } from './course-scope.js';
-import { likePattern, toPage, type Page } from './paging.js';
+import { toPage, type Page } from './paging.js';
 
 const { auditEvents, courses } = schema;
 
@@ -80,7 +81,7 @@ export async function listCourses(
     .where(
       and(
         eq(courses.organisationId, filter.organisationId),
-        filter.search ? ilike(courses.title, likePattern(filter.search)) : undefined,
+        filter.search ? hasText(courses.title, filter.search) : undefined,
         filter.published === undefined ? undefined : eq(courses.published, filter.published),
         isSingle(filter.single),
         filter.kind ? eq(courses.kind, filter.kind) : undefined,

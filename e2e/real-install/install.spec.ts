@@ -79,14 +79,14 @@ test('on a phone, the admin saves a video course as a draft, changes it and publ
   const courses = new CoursesPage(admin);
   await admin.setViewportSize(P.PHONE);
   await courses.startCourse('Product tour');
-  await courses.startItem();
-  await courses.dialog.getByRole('radio', { name: 'A video' }).check();
-  await courses.dialogField('Address').fill(`${C.SITE}/tour.webm`);
+  await courses.startItem('Untitled', 'Video');
+  await courses.dialogField('Link').fill(`${C.SITE}/tour.webm`);
   await courses.dialogField('Minutes').fill('0');
   await courses.dialogField('Seconds').fill('20');
+  await courses.dialogButton('Change').click();
   await courses.dialogField('Done when they have watched').fill('50');
   await picture(admin, 'add-video-phone');
-  await courses.dialogButton('Add').click();
+  await courses.dialogButton('Add video').click();
   await courses.dialogButton('Done').click();
   await C.toPreview(admin);
   await courses.button(/^Save/).click();

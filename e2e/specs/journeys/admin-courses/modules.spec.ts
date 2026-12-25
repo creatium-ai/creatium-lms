@@ -28,8 +28,8 @@ test('an author makes a course of two modules, puts them in order and saves it',
   await courses.startCourse('Sales onboarding');
 
   await test.step('modules are named and filled where they stand', async () => {
+    await courses.addPage(`${SITE}/role-plays`, 'Untitled', 'Role plays');
     await modules.name(1).fill('Practice');
-    await courses.addPage(`${SITE}/role-plays`, 'Practice', 'Role plays');
     await courses.button('New module').click();
     await expect(modules.name(2)).toBeFocused();
     await page.keyboard.type('The basics');
@@ -288,7 +288,7 @@ test('a package with several lessons fills its module and adds one for each fold
   await controlPackages(request, token, { op: 'pack', groups });
   await modules.open(COURSES.divided);
   await modules.startPackage(D.practice);
-  await expect(upload.text(/All its lessons are added/)).toBeVisible();
+  await expect(upload.text(/All its lessons, in/)).toBeVisible();
   await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
   await expect(upload.lessonsAdded(3)).toBeFocused();
   await expect(upload.text(`In the modules “${D.practice}” and “Ladders”.`)).toBeVisible();

@@ -137,6 +137,11 @@ describe('the list', () => {
     expect(await titles({ search: '%' })).toEqual(['Pricing at 50% off']);
   });
 
+  it('is searched whatever the accents', async () => {
+    await seedLibraryItem(t.db, org, { title: 'Café safety' });
+    expect(await titles({ search: 'cafe' })).toEqual(['Café safety']);
+  });
+
   it('is filtered by kind, and counts what fits', async () => {
     await seedLibraryItem(t.db, org, LINK_ITEM);
     await seedLibraryItem(t.db, org, COACH_ITEM);

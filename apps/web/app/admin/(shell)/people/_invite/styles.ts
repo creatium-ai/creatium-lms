@@ -18,26 +18,19 @@ export const Stack = styled('div')(({ theme }) => ({
   minWidth: 0,
 }));
 
-/** Two short fields beside each other, or under each other where there is no room for both. */
-export const Pair = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-  alignItems: 'start',
-  gap: theme.maker.space.md,
-  minWidth: 0,
-}));
-
 /** The field and what is said about what was typed in it, read as one. */
 export const FieldGroup = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,
   minWidth: 0,
-  // Two lines to start. It grows with what is typed up to six where the browser can do that,
+  // Room for a few addresses to start. It grows with what is typed up to six where the browser can do that,
   // then a pasted list of a hundred lines scrolls in the field, so the buttons stay in view.
   '& textarea': {
     fieldSizing: 'content',
-    minHeight: linesTall(2),
+    minHeight: 100,
     maxHeight: `min(40vh, ${linesTall(6)})`,
+    // Where the admin look starts the text of the fields under it.
+    paddingInlineStart: 16,
   },
 }));
 

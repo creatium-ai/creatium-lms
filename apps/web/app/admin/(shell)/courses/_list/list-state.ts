@@ -84,6 +84,10 @@ export function listHref(state: ListState, base: string = COURSES_PATH): string 
   return query === '' ? base : `${base}?${query}`;
 }
 
+/** The courses that open one thing of their own, with only this search on. */
+export const ownHref = (q: string | null): string =>
+  listHref({ ...parseListState({}, OWN_PATH), q }, OWN_PATH);
+
 const publishedOf = (status: CourseStatusFilter | null): string | null =>
   status === null ? null : String(status === 'published');
 

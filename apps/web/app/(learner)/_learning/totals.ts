@@ -4,17 +4,21 @@ import type { CourseTotals, SkillProgress, Upskill } from './model';
 
 const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
 
-/** What a person's courses add up to, as the page shows it. Every figure is the server's. */
+/**
+ * What a person's courses add up to, as the page shows it. Every figure is the server's. A course
+ * completed before lessons were added is in progress again, as its card says.
+ */
 export function totalsOf({
   courses,
+  reopened,
   dueSoon,
   timeSpentSeconds,
   months,
   recent,
 }: MyLearningSummary): CourseTotals {
   return {
-    finished: courses.completed,
-    inProgress: courses.inProgress,
+    finished: courses.completed - reopened,
+    inProgress: courses.inProgress + reopened,
     notStarted: courses.notStarted,
     dueSoon,
     timeSpentSeconds,
@@ -23,11 +27,12 @@ export function totalsOf({
       label: monthName.format(new Date(`${month}-01`)),
       finished: completed,
     })),
-    recent: recent.map(({ courseId, title, state, progress, lastActivityAt }) => ({
+    recent: recent.map(({ courseId, title, state, progress, added, lastActivityAt }) => ({
       id: courseId,
       title,
       at: lastActivityAt,
       percent: state === 'completed' ? null : percentSoFar(progress),
+      ...(added ? { added } : {}),
     })),
   };
 }

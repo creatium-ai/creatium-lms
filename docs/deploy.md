@@ -1,4 +1,15 @@
-# Install Open LMS
+# Install the LMS
+
+This page has every way to install and every setting. For the short version of one of them, see
+[all guides](README.md).
+
+**On this page**
+
+- **Install:** [Compose](#compose), [Render](#render), [One container](#one-container), [Railway](#railway), [Google Cloud](#google-cloud), [CapRover](#caprover), [Coolify and Dokploy](#coolify-and-dokploy), [Vercel](#vercel)
+- **Right after:** [Check the installation](#check-the-installation), [Create the first admin](#create-the-first-admin), [Web sign-in](#web-sign-in), [Email (invites)](#email-invites)
+- **Sign-in:** [Sign in with an emailed code](#sign-in-with-an-emailed-code), [Forgotten passwords](#forgotten-passwords), [Two-step sign-in for admins](#two-step-sign-in-for-admins), [Sign-in settings](#sign-in-settings), [Session length](#session-length)
+- **Courses:** [Uploaded videos](#uploaded-videos), [SCORM and cmi5 courses](#scorm-and-cmi5-courses), [Learning tools (LTI)](#learning-tools-lti)
+- **Also:** [AI assistants (MCP)](#ai-assistants-mcp), [Encryption keys](#encryption-keys), [Install time](#install-time)
 
 | Platform                                    | What you install                                                                       |
 | ------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -29,7 +40,7 @@ instead. The issuer is then that address plus `/realms/lms`.
 
 ## Compose
 
-Follow the [new install steps](../README.md#run-it-on-one-server-development-setup) through
+Follow the [new install steps](development.md#run-it-on-one-server-development-setup) through
 [creating the first admin](#create-the-first-admin). For an existing install, keep `.env`
 and [upgrade first](upgrade.md). Never add `KEYCLOAK_DB` by hand during an upgrade.
 
@@ -83,7 +94,7 @@ one for the LMS and one for sign-in.
    The last two keep the plain HTTP ports on the server itself. Leave them in: Docker opens
    published ports even when a firewall such as `ufw` blocks them.
 
-4. Run the start command from the [install steps](../README.md#run-it-on-one-server-development-setup)
+4. Run the start command from the [install steps](development.md#run-it-on-one-server-development-setup)
    again. On a new install it is the only time you run it.
 5. Open `https://learn.example.org`. The first certificate can take a minute.
 
@@ -98,7 +109,7 @@ arrive is almost always DNS or a closed port 80. Fix that before you try again, 
 Encrypt limits how often it answers a name.
 
 **What the proxy opens.** The web app, sign-in for the `lms` realm, and the API's addresses for other
-systems: `/scim/v2`, `/mcp`, `/lti` and the two under `/.well-known`. Those are on the LMS's own
+systems: `/scim/v2`, `/mcp`, `/lti`, `/move` and the two under `/.well-known`. Those are on the LMS's own
 name, and one more on the sign-in name [tells an assistant its client ID](#ai-assistants-mcp). So use `https://learn.example.org/scim/v2` for `SCIM_BASE_URL`,
 `https://learn.example.org/mcp` for `MCP_RESOURCE_URL` and `https://learn.example.org` for
 `LMS_PUBLIC_URL`. The rest of the API stays private.
@@ -223,7 +234,7 @@ The [nightly recovery test](../.github/workflows/backup.yml) uses a disposable s
 **Trials only. Of these four platforms, only DigitalOcean has been tested live.** Check the
 cost of the app, database and storage first. Run one copy of the
 [image](../deploy/one-container/Dockerfile) and allow 2 GB of memory. PostgreSQL runs separately. The database user needs permission to
-create schemas and the `pg_trgm` extension. If it may not create schemas, set
+create schemas and the `pg_trgm` extension, in a database with the `UTF8` encoding. If it may not create schemas, set
 `DB_ONE_SCHEMA=true`, as the DigitalOcean template does. No Valkey service is needed.
 
 Use the PostgreSQL connection URL from your provider, including its `sslmode`. With
@@ -637,7 +648,7 @@ Step 4 is only for an install that [requires a one-time code](#require-it-of-eve
    - On Coolify and Dokploy, remove the `FIRST_ADMIN_PASSWORD` line from `auth` and the
      `BOOTSTRAP_ADMIN_EMAIL` lines from `auth` and `api` in the Compose file. Clear
      `SERVICE_PASSWORD_FIRSTADMIN` and `BOOTSTRAP_ADMIN_EMAIL` in the project and redeploy.
-   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](../README.md#run-it-on-one-server-development-setup).
+   - On Compose clear `BOOTSTRAP_ADMIN_EMAIL` in `.env` and rerun the [start command](development.md#run-it-on-one-server-development-setup).
    - For one container, [turn off the first login](#first-sign-in-on-all-four-platforms).
    - For Helm, [update the Secret and restart the API](../deploy/helm/README.md#remove-the-bootstrap-email).
 7. [Replace the temporary Keycloak administrator](#replace-the-temporary-administrator)
@@ -1164,6 +1175,37 @@ changes in the middle. `MOVE_PAUSE_HOURS` on the API is the most hours that may 
 from 1 to 168, and 12 when it is not set. After that the LMS opens again by itself and the move ends.
 With any other value the API does not start.
 
+| Setting on the API | Default | Effect                                                                                                                                      |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOVE_OUT`         | `false` | An LMS of this server can move to another one                                                                                               |
+| `MOVE_IN`          | `false` | This server can take in an LMS. It also needs [file storage](#private-storage) and `CONNECTOR_SECRETS_KEY`, which locks the key of the move |
+
+The new server calls the API of the old one at `/move` on the old LMS's own address. The HTTPS proxy
+of Compose and the all-in-one container pass it on. With another proxy, send `/move/*` to the API.
+With Helm, add `/move` to the API's paths on the same host as the web app:
+
+```yaml
+ingress:
+  web:
+    hosts: [{ host: lms.example.com, paths: [/] }]
+  api:
+    hosts: [{ host: lms.example.com, paths: [/move] }]
+```
+
+The new server needs [email](#email-invites) before the copy starts: it sends the admin one email
+and starts only when the mail server takes it.
+
+**If the old server never comes back.** At the very end the new LMS waits until the old one has closed
+for good. If that one is gone, the new LMS stays read-only and says that it is waiting. Everything
+is copied and checked by then. Whoever runs the new server can open it, with the address of the LMS:
+
+```bash
+pnpm --filter @open-lms/db db:companies move-open north-school
+```
+
+Do this only when the old LMS is really gone. If it comes back, there are two of them and what people
+do in one is not in the other. The command asks for the address again, or takes `--yes`.
+
 ### Several LMSs with one account
 
 With sign-up on, one sign-in account can belong to several LMSs. This is off until you set
@@ -1518,7 +1560,6 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
 
    **To save people typing a client ID,** send the API two more addresses. HTTPS on one server does
    this too:
-
    - `/mcp/register`, on the same host.
    - `/.well-known/oauth-authorization-server/realms/lms`, on the sign-in host. If your realm isn't
      `lms`, end it with your realm's path. Send only this one there, and leave the rest to Keycloak.
@@ -1780,7 +1821,7 @@ Give Keycloak the [same mail settings as the API](#email-invites). `SMTP_HOST`,
 | One container             | Set the mail settings once on the app for both the API and Keycloak, then redeploy                                                |
 
 1. Restart Keycloak with the new settings. On Compose, run the
-   [start command](../README.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
+   [start command](development.md#run-it-on-one-server-development-setup) again. On Coolify and Dokploy,
    redeploy the Compose project. On Render, Railway and CapRover, redeploy `auth`.
    Wait for `LMS password reset turned on.` in the Keycloak log. Keycloak adds the steps one by
    one. The first start takes a minute or more, longer on a small server. People can sign in
@@ -2097,7 +2138,7 @@ and enables the offline maximum. Include every override you want to keep. Unset 
 use the defaults above.
 
 - **Compose** reads the root `.env` when creating `keycloak`. [Upgrade older installs](upgrade.md)
-  first. Rerun the [start command](../README.md#run-it-on-one-server-development-setup) after edits.
+  first. Rerun the [start command](development.md#run-it-on-one-server-development-setup) after edits.
 - **Render, Railway and CapRover** use the settings on `auth`. Redeploy after editing them.
 - **Helm** uses external Keycloak. After editing `keycloakSession`, [run `helm upgrade`](../deploy/helm/README.md#upgrade-and-migrate)
   **before** `helm get notes open-lms -n lms`. Run the command in the new notes from

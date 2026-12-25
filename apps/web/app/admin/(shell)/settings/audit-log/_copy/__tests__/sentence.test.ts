@@ -1,0 +1,136 @@
+import type { AuditEvent, AuditParty, Permission } from '@open-lms/contracts';
+import { describe, expect, it } from 'vitest';
+import { anAuditEvent } from '../../../../../../../test/audit';
+import { PERSON_ID } from '../../../../../../../test/people';
+import { toAuditRow, type AuditRow, type Known } from '../sentence';
+
+const KNOWN: Known = {
+  units: { u1: 'Sales', u2: 'a deleted team or division' },
+  connections: { t1: '2026-10-14T14:20:00.000Z' },
+};
+const ALL: Permission[] = ['people.read', 'courses.manage', 'audit.read'];
+const party = (
+  type: string,
+  name: string | null,
+  status: AuditParty['status'] = 'active',
+): AuditParty => ({ type, id: 't1', name, status });
+
+const row = (changes: Partial<AuditEvent>, permissions = ALL): AuditRow =>
+  toAuditRow(anAuditEvent(changes), KNOWN, permissions);
+/** The sentence as it is read, without what stands behind it. */
+const said = ({ who, did, to, after, place }: AuditRow): string =>
+  [who, did, to, after, place?.name].filter(Boolean).join(' ');
+
+describe('the sentence', () => {
+  it('says who did what to whom', () => {
+    const given = row({});
+    expect(said(given)).toBe('Maria Santos gave Farid Haddad the Creator role');
+    expect(given.facts).toEqual([]);
+  });
+
+  it('ends with the course, which is a link for who may open it', () => {
+    const within = { type: 'course', id: 'c1', name: 'Fire safety', status: 'active' } as const;
+    const enrolled = { action: 'enrolment.added', details: { courseId: 'c1' }, within };
+    expect(said(row(enrolled))).toBe('Maria Santos enrolled Farid Haddad in Fire safety');
+    expect(row(enrolled).place?.href).toBe('/admin/courses/c1');
+    expect(row(enrolled, ['audit.read']).place?.href).toBeNull();
+    expect(row(enrolled).facts).toEqual([]);
+  });
+
+  it('names the team that Home calls "a team"', () => {
+    const given = row({ action: 'unit.role_given', details: { role: 'manager', unitId: 'u1' } });
+    expect(said(given)).toBe('Maria Santos gave Farid Haddad the Manager role in Sales');
+    expect(given.place?.href).toBe('/admin/organisation?unit=u1');
+    expect(given.facts).toEqual([]);
+  });
+
+  it('gives a deleted team no link', () => {
+    const added = row({ action: 'unit.member_added', details: { unitId: 'u2' } });
+    expect(said(added)).toBe('Maria Santos added Farid Haddad to a deleted team or division');
+    expect(added.place?.href).toBeNull();
+  });
+
+  it('says the team in general when its name could not be read', () => {
+    const added = row({ action: 'unit.member_added', details: { unitId: 'u9' } });
+    expect(said(added)).toBe('Maria Santos added Farid Haddad to a team');
+  });
+});
+
+describe('what the sentence does not say', () => {
+  it('stands behind it', () => {
+    const changed = row({ action: 'person.updated', details: { changed: ['displayName'] } });
+    expect(changed.facts).toEqual(['Changed: name']);
+  });
+
+  it('is how someone stands today', () => {
+    const subject = { ...party('person', 'Elena Petrova', 'deactivated'), id: PERSON_ID };
+    expect(row({ action: 'person.deactivated', subject, details: {} }).toNote).toBe('deactivated');
+    expect(row({ subject: party('person', 'Rosa Lind', 'removed') }).toNote).toBe(
+      'removed by directory',
+    );
+  });
+
+  it('is not said twice', () => {
+    const subject = party('lti_tool', 'Practice coach', 'removed');
+    expect(row({ action: 'lti_tool.changed', subject, details: {} }).toNote).toBe('removed');
+    expect(row({ action: 'lti_tool.removed', subject, details: {} }).toNote).toBeNull();
+    const rule = party('group_role_mapping', null, 'deleted');
+    const deleted = { action: 'group_role_mapping.deleted', subject: rule };
+    const gone = row({ ...deleted, details: { groupPath: '/Staff/Editors', role: 'author' } });
+    expect(said(gone)).toBe('Maria Santos removed the role of the sign-in group /Staff/Editors');
+    expect(gone.facts).toEqual(['Role: Creator']);
+  });
+
+  it('is that a directory connection made the change, and that it is gone', () => {
+    const by = row({ actor: party('scim_token', 'Trial directory', 'revoked') });
+    expect(by.whoNote).toBe('directory sync, disconnected');
+    expect(by.whoHref).toBeNull();
+  });
+
+  it('is the name of a kind of change this version has no words for', () => {
+    const newer = row({
+      action: 'certificate.issued',
+      subject: party('certificate', null, 'unknown'),
+      details: {},
+    });
+    expect(said(newer)).toBe('Maria Santos made a change to something this version does not know');
+    expect(newer.facts).toEqual(['Certificate issued']);
+  });
+});
+
+describe('who is named', () => {
+  it('is someone who is gone, without a face', () => {
+    const gone = row({ actor: party('person', null, 'deleted') });
+    expect([gone.who, gone.isGone]).toEqual(['A deleted person', true]);
+    expect(row({}).isGone).toBe(false);
+  });
+
+  it('is a deleted person as such', () => {
+    const created = row({ action: 'person.created', subject: party('person', null, 'deleted') });
+    expect(created.to).toBe('a deleted person');
+    expect(created.toNote).toBeNull();
+  });
+
+  it('is the system for the first setup, and the rule for a sign-in group', () => {
+    expect(row({ actor: null }).who).toBe('The system');
+    const byRule = row({ actor: null, details: { role: 'author', mappingId: 'm1' } });
+    expect(byRule.who).toBe('Your sign-in groups');
+    expect(byRule.facts).toEqual(['From a sign-in group']);
+  });
+
+  it('is a connection with no name by when it was made', () => {
+    const revoked = row({
+      action: 'scim_token.revoked',
+      subject: party('scim_token', null, 'revoked'),
+      details: {},
+    });
+    expect(revoked.toMadeAt).toBe('2026-10-14T14:20:00.000Z');
+    expect(revoked.toNote).toBe('disconnected');
+  });
+
+  it('is themselves for someone who changed their own account', () => {
+    const self = { type: 'person', id: PERSON_ID, name: 'Farid Haddad', status: 'active' } as const;
+    const own = row({ action: 'person.password_changed', actor: self, subject: self, details: {} });
+    expect(said(own)).toBe('Farid Haddad changed the password of their own account');
+  });
+});

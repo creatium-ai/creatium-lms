@@ -110,6 +110,10 @@ async function open(tx: Transaction, { admin, personId }: Ready, end: MoveInEnd)
     .update(organisations)
     .set({ closedAt: null })
     .where(eq(organisations.id, end.organisationId));
+  // The log of the old LMS came along. From this line on it is about this server.
+  const actor = { organisationId: end.organisationId, id: personId, requestId: null };
+  const change = { action: 'organisation.moved_here', targetId: end.organisationId } as const;
+  await recordAudit(tx, actor, { ...change, details: {} });
 }
 
 /** The old LMS is closed for good, so whatever happened here since the check is no reason to stop. */

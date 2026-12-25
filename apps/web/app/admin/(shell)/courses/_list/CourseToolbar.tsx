@@ -1,10 +1,11 @@
 'use client';
 
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
-import { Button, Dialog, SearchField, SegmentedTabs, Select } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type JSX } from 'react';
-import { LIST_COPY, LOOK_OPTIONS, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
+import { SearchField, Select } from '@open-lms/maker-ui';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { LIST_COPY, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
 import { OWN_PATH, parseListState, withFilters, type Filters, type ListState } from './list-state';
+import { LookSwitch } from './LookSwitch';
 import type { ListNavigation } from './navigation';
 import * as S from './styles';
 
@@ -43,72 +44,32 @@ export function useSearchBox(q: string | null, ask: (q: string | null) => void) 
 
 type Change = (filters: Partial<Filters>, how: 'push' | 'replace') => void;
 
-interface MoreProps {
-  /** They can be filtered by type. Without it, only how they are shown is left to choose. */
-  hasTypes: boolean;
-  state: ListState;
-  go: ListNavigation['go'];
-  change: Change;
-}
+type FilterProps = Pick<ListState, 'status' | 'type'> & { change: Change };
 
-/** Published or not, in the row: the choice most people make. */
-function StatusChoice({ status, change }: Pick<ListState, 'status'> & { change: Change }) {
-  return (
-    <S.Status>
-      <Select
-        aria-label={LIST_COPY.status}
-        options={STATUS_OPTIONS}
-        value={status ?? ALL}
-        active={status !== null}
-        onChange={(value) => change(read('status', value ?? ALL), 'push')}
-      />
-    </S.Status>
-  );
-}
+const chosen = (value: string | null) => ({ value: value ?? ALL, active: value !== null });
 
-function Choices({ hasTypes, state, go, change }: MoreProps): JSX.Element {
-  return (
-    <S.Choices>
-      {hasTypes ? (
-        <Select
-          label={LIST_COPY.type}
-          options={TYPE_OPTIONS}
-          value={state.type ?? ALL}
-          onChange={(value) => change(read('type', value ?? ALL), 'push')}
-        />
-      ) : null}
-      <SegmentedTabs
-        aria-label={LIST_COPY.look}
-        variant="segmented"
-        items={LOOK_OPTIONS}
-        value={state.look}
-        onChange={(look) =>
-          go((asked) => ({ ...asked, look: look === 'list' ? 'list' : 'cards' }), 'replace')
-        }
-      />
-    </S.Choices>
-  );
-}
-
-/** The choices few people make, out of the way until asked for. */
-function MoreFilters(props: MoreProps): JSX.Element {
-  const name = props.hasTypes ? LIST_COPY.filters : LIST_COPY.view;
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
+/** Published or not, and the type where courses have one. */
+function Choices({ hasTypes, status, type, change }: FilterProps & { hasTypes: boolean }) {
   return (
     <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        {props.state.type === null ? name : `${name} (1)`}
-      </Button>
-      <Dialog
-        open={open}
-        onClose={close}
-        size="sm"
-        title={name}
-        actions={<Button onClick={close}>{LIST_COPY.done}</Button>}
-      >
-        <Choices {...props} />
-      </Dialog>
+      <S.Status>
+        <Select
+          aria-label={LIST_COPY.status}
+          options={STATUS_OPTIONS}
+          {...chosen(status)}
+          onChange={(value) => change(read('status', value ?? ALL), 'push')}
+        />
+      </S.Status>
+      {hasTypes ? (
+        <S.Status>
+          <Select
+            aria-label={LIST_COPY.type}
+            options={TYPE_OPTIONS}
+            {...chosen(type)}
+            onChange={(value) => change(read('type', value ?? ALL), 'push')}
+          />
+        </S.Status>
+      ) : null}
     </>
   );
 }
@@ -176,22 +137,25 @@ export interface CourseToolbarProps {
   go: ListNavigation['go'];
   categories: readonly string[];
   hasTypes: boolean;
+  /** Stands before the rest. */
+  lead?: ReactNode;
 }
 
-/** The categories, the search box and the rest. Each change is a new address, from its first page. */
+/** The categories, the filters, the search box and how the courses are shown. Each change is a new address, from its first page. */
 export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
-  const { state, go, categories, hasTypes } = props;
+  const { state, go, categories, hasTypes, lead } = props;
   const change: Change = (filters, how) =>
     go((asked: ListState) => withFilters(asked, filters), how);
   // Typing replaces the address, so Back does not step through every letter.
   const { text, search } = useSearchBox(state.q, (q) => change({ q }, 'replace'));
   return (
     <S.Toolbar role="search">
+      {lead}
       {categories.length > 0 ? (
         <Categories names={categories} chosen={state.category} change={change} />
       ) : null}
-      <S.Find>
-        <StatusChoice status={state.status} change={change} />
+      <S.Find data-full={hasTypes || undefined}>
+        <Choices {...{ hasTypes, change }} status={state.status} type={state.type} />
         <SearchField
           aria-label={LIST_COPY.search}
           placeholder={LIST_COPY.searchHint}
@@ -202,7 +166,10 @@ export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
           onChange={search}
           onSearch={search}
         />
-        <MoreFilters {...{ hasTypes, state, go, change }} />
+        <LookSwitch
+          look={state.look}
+          onChange={(look) => go((asked) => ({ ...asked, look }), 'replace')}
+        />
       </S.Find>
     </S.Toolbar>
   );

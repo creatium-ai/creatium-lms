@@ -6,10 +6,26 @@ import { PEOPLE } from './personas.ts';
 
 const settings = new Map<string, McpSettings>();
 
+/** What the server a test runs on allows. No setting of the page can change it. */
+export type McpControl = Pick<McpSettings, 'serverEnabled'>;
+const servers = new Map<string, McpControl>();
+
 // People in the same organisation share changes within one test run.
 function organisationKey(token: string) {
   const [name, run] = token.split('~');
   return PEOPLE[name as keyof typeof PEOPLE].organisationId + '~' + (run ?? '');
+}
+
+/** One of a test's control requests: turns assistants on or off on the server. */
+export async function controlMcp(req: IncomingMessage, res: ServerResponse, url: URL) {
+  servers.set(url.searchParams.get('token') ?? '', (await readJson(req)) as McpControl);
+  send(res, { status: 200, body: { status: 'ok' } });
+}
+
+/** The settings with what the server allows. It gives no address while it has assistants off. */
+function onServer(current: McpSettings, token: string): McpSettings {
+  const { serverEnabled } = servers.get(token) ?? current;
+  return { ...current, serverEnabled, url: serverEnabled ? current.url : null };
 }
 
 export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
@@ -36,5 +52,5 @@ export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
     }
     settings.set(key, { ...current, ...update, version: current.version + 1 });
   }
-  send(res, { status: 200, body: settings.get(key) ?? current });
+  send(res, { status: 200, body: onServer(settings.get(key) ?? current, caller.token) });
 }

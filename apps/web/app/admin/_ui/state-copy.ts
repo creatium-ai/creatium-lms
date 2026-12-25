@@ -33,6 +33,9 @@ export const COMPANY_STATES = {
 } as const;
 export const CLOSED_MESSAGE = `${COMPANY_STATES.company_closed.title} ${COMPANY_STATES.company_closed.body}`;
 export const CHANGED_MESSAGE = `${COMPANY_STATES.company_changed.title}. Reload this page. Nothing was changed.`;
+/** For a change whose answer was lost, where making it twice does no more than making it once. */
+export const UNSURE_MESSAGE =
+  'No answer came, so this may or may not be saved. It is safe to try again.';
 export const DEACTIVATED_MESSAGE =
   'Your account is turned off. Ask an administrator to turn it back on.';
 

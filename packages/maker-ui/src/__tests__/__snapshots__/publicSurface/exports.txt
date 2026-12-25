@@ -46,11 +46,13 @@ FolderGrid
 FolderIcon
 FolderOpenIcon
 GearIcon
+GridIcon
 HomeIcon
 ICON_NAMES
 IconButton
 IconTile
 InboxIcon
+InfoIcon
 InlineCode
 KeyIcon
 LineChartCard
@@ -190,6 +192,7 @@ isIsoDate
 isNavSection
 lastDays
 lineChartCardExamples
+looseText
 lozengeExamples
 makerAdditiveTokens
 makerFontFaces

@@ -39,19 +39,19 @@ export class PeoplePage {
     return this.main.getByRole('searchbox', { name: 'Search people by name or email' });
   }
 
-  get statusFilter(): Locator {
-    return this.main.getByRole('combobox', { name: 'Status' });
+  /** The one menu that says whom the list shows. */
+  get filter(): Locator {
+    return this.main.getByRole('button', { name: /^Show: / });
   }
 
-  /** One choice of the role filter: "All", "Admins". */
-  roleChoice(name: string): Locator {
-    return this.main
-      .getByRole('group', { name: 'Role' })
-      .getByRole('button', { name, exact: true });
+  filterChoice(name: string): Locator {
+    return this.page.getByRole('menuitemradio', { name, exact: true });
   }
 
-  option(name: string): Locator {
-    return this.page.getByRole('option', { name, exact: true });
+  /** Narrows the list to a role or a status: "Managers", "Active". */
+  async showOnly(name: string): Promise<void> {
+    await this.filter.click();
+    await this.filterChoice(name).click();
   }
 
   /** The people shown, a row each. */
@@ -69,8 +69,9 @@ export class PeoplePage {
     return this.rows.filter({ has: this.page.getByRole('link', { name }) });
   }
 
+  /** Rows of a table, or of a list where there is no room for one. */
   get rows(): Locator {
-    return this.results.getByRole('listitem');
+    return this.results.getByRole('listitem').or(this.results.locator('tbody').getByRole('row'));
   }
 
   get people(): Locator {
@@ -84,6 +85,19 @@ export class PeoplePage {
   /** The list's one way to bring people in. */
   get inviteButton(): Locator {
     return this.main.getByRole('button', { name: 'Invite people', exact: true });
+  }
+
+  /** Beside the invite; behind a small menu on a phone. */
+  async openImport(): Promise<void> {
+    const more = this.button('More ways to add people');
+    const direct = this.button('Import CSV');
+    await expect(more.or(direct)).toBeVisible();
+    if (await more.isVisible()) {
+      await more.click();
+      await this.page.getByRole('menuitem', { name: 'Import CSV' }).click();
+      return;
+    }
+    await direct.click();
   }
 
   link(name: string): Locator {

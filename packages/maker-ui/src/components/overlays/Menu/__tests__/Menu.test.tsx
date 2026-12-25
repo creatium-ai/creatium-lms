@@ -56,6 +56,44 @@ async function openWith(key?: string) {
   return user;
 }
 
+describe('a menu of choices', () => {
+  it('says which one holds, and not by the check alone', async () => {
+    const choose = vi.fn();
+    const items: MenuEntry[] = [
+      { id: 'all', label: 'Everyone', checked: false, onSelect: choose },
+      { id: 'few', label: 'Managers', checked: true },
+    ];
+    renderMaker(<Menu label="Show" items={items} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }));
+    expect(screen.getByRole('menuitemradio', { name: 'Managers' })).toBeChecked();
+    const everyone = screen.getByRole('menuitemradio', { name: 'Everyone' });
+    expect(everyone).not.toBeChecked();
+    await userEvent.click(everyone);
+    expect(choose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a menu with headings', () => {
+  it('names each group, and the arrows go past the heading', async () => {
+    const items: MenuEntry[] = [
+      { id: 'all', label: 'Everyone' },
+      { kind: 'heading', id: 'role', label: 'Role' },
+      { id: 'managers', label: 'Managers' },
+      { kind: 'heading', id: 'status', label: 'Status' },
+      { id: 'invited', label: 'Invited' },
+    ];
+    renderMaker(<Menu label="Show" items={items} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }));
+    const role = within(screen.getByRole('group', { name: 'Role' }));
+    expect(role.getAllByRole('menuitem')).toHaveLength(1);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(item('Managers')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(item('Invited')).toHaveFocus();
+    expect(screen.getByRole('group', { name: 'Status' })).toContainElement(item('Invited'));
+  });
+});
+
 describe('Menu', () => {
   it('is a menu button with a labelled menu', async () => {
     renderMenu();

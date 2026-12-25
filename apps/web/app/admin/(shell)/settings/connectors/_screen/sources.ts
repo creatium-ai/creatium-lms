@@ -8,6 +8,9 @@ export interface Source {
   lastSyncedAt: string | null;
   people: number;
   clientId: string | null;
+  /** It can be turned on without entering anything. */
+  readyMade: boolean;
+  uses: ConnectorAppState['uses'];
   /** Which app this page shows, so an older page cannot undo a newer change. */
   savedAt: string | null;
   returnUrl: string;
@@ -16,5 +19,8 @@ export interface Source {
 export const sourceOf = ({ provider, ...app }: ConnectorAppState): Source => ({
   ...app,
   id: provider,
-  added: app.clientId !== null,
+  added: app.uses !== null,
 });
+
+/** It is on with a ready-made app that the server does not have any more. */
+export const isLost = ({ uses, readyMade }: Source): boolean => uses === 'ready_made' && !readyMade;

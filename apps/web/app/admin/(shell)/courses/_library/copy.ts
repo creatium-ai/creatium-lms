@@ -56,12 +56,11 @@ export const kindAndUse = (item: Labelled, courses: number): string => {
 
 export const LIBRARY_COPY = {
   title: 'Library',
-  intro:
-    'Pages, links and videos by link can go in any course. Uploaded videos, and coaches and roleplays added with an ID, cannot yet.',
+  intro: 'Videos, pages, coaches and roleplays for your courses.',
   add: 'Add to library',
   /** Under an uploaded video, which is a course by itself. */
   uploaded: 'Uploaded video',
-  own: 'Assigned on their own',
+  own: 'On their own',
   search: 'Search the library',
   type: 'Type',
   anyType: 'All',

@@ -31,6 +31,8 @@ function retryFor(asked: string | null, entries: Entry[]): Entry | undefined {
 }
 
 interface Typed {
+  /** From an invite, whose own address names no company. */
+  company?: unknown;
   email?: string;
   signInPass?: string;
   usePassword?: boolean;
@@ -44,11 +46,12 @@ const inBody = ({ email, signInPass, usePassword }: Typed): Record<string, strin
   ...(usePassword ? { lms_use_password: '1' } : {}),
 });
 
+const companyNamed = (slug: unknown): string | undefined =>
+  companyAddresses() ? CompanySlug.safeParse(slug).data : undefined;
+
 /** The company whose own address the sign-in goes back to. */
-function companyOf(returnTo: string): string | undefined {
-  const [, first] = returnTo.split(/[/?#]/);
-  return companyAddresses() ? CompanySlug.safeParse(first).data : undefined;
-}
+const companyOf = (returnTo: string): string | undefined =>
+  companyNamed(returnTo.split(/[/?#]/)[1]);
 
 function begin(
   request: NextRequest,
@@ -63,7 +66,7 @@ function begin(
     ...attempt,
     provider: hints.provider,
     again: hints.again,
-    company: companyOf(attempt.returnTo),
+    company: companyOf(attempt.returnTo) ?? companyNamed(hints.company),
   });
   const body = inBody(hints);
   const response = Object.keys(body).length > 0 ? postTo(address, body) : sendTo(address);
@@ -137,7 +140,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
   const returnTo = field('returnTo');
   const usePassword = field('usePassword') === '1';
-  const response = begin(request, settings, returnTo, { email, signInPass, usePassword });
+  const typed = { email, signInPass, usePassword, company: field('company') };
+  const response = begin(request, settings, returnTo, typed);
   if (signInPass) {
     await signOutForPass(request, settings, response);
   }

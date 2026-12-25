@@ -19,7 +19,7 @@ const COPY = {
   fewer: 'Show fewer',
   curriculum: 'Curriculum',
 } as const;
-/** How many a phone shows before "Show all". A wider screen has room for every one. */
+/** How many the card shows before "Show all", so that it stays short. */
 const FIRST = 3;
 
 function Outcomes({ objectives }: { objectives: readonly string[] }): JSX.Element {

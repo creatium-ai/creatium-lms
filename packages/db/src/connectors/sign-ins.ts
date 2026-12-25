@@ -14,6 +14,8 @@ export interface StartedSignIn extends SealedKey {
   provider: string;
   /** They were told that coaches may use what is read, and went on. */
   coachesMayUse: boolean;
+  /** The ready-made app they left through; null for the organisation's own. */
+  readyMadeClientId: string | null;
 }
 
 /** Remembers that a person left for a provider. It replaces their last try at the same one. */
@@ -56,6 +58,7 @@ export async function takeSignIn(
       sealedKey: connectorSignIns.sealedKey,
       sealedWith: connectorSignIns.sealedWith,
       coachesMayUse: connectorSignIns.coachesMayUse,
+      readyMadeClientId: connectorSignIns.readyMadeClientId,
       inTime: sql<boolean>`${connectorSignIns.expiresAt} > now()`,
     });
   if (!taken?.inTime) {

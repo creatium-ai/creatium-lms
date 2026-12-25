@@ -12,6 +12,7 @@ import { PageNote } from './PageNote';
 import * as S from './styles';
 import { fieldId } from './useCourseForm';
 import { isPageForFile } from './video-page';
+import { LengthFields, PercentField } from './VideoFields';
 
 export interface FieldsProps {
   values: FormValues;
@@ -35,49 +36,12 @@ const RULES = [
 /** All that is asked of a lesson inside the course page. */
 const CONFIRMED = RULES.slice(0, 1);
 
-function LengthFields({ values, errors, set, disabled }: FieldsProps): JSX.Element {
-  return (
-    <S.Length aria-describedby="course-length-hint">
-      <S.Legend>{C.length}</S.Legend>
-      <S.Pair>
-        <TextField
-          id={fieldId('length')}
-          label={C.minutes}
-          inputMode="numeric"
-          value={values.minutes}
-          error={errors.length}
-          disabled={disabled}
-          onChange={(event) => set({ minutes: event.target.value })}
-        />
-        <TextField
-          label={C.seconds}
-          inputMode="numeric"
-          value={values.seconds}
-          aria-invalid={errors.length ? true : undefined}
-          disabled={disabled}
-          onChange={(event) => set({ seconds: event.target.value })}
-        />
-      </S.Pair>
-      <S.Hint id="course-length-hint">{C.lengthHint}</S.Hint>
-    </S.Length>
-  );
-}
-
 function VideoFields(props: FieldsProps): JSX.Element {
-  const { values, errors, set, disabled, rules = {} } = props;
+  const { values, rules = {} } = props;
   return (
     <>
       {isKeepingFile(values, rules) ? null : <LengthFields {...props} />}
-      <TextField
-        id={fieldId('percent')}
-        label={C.percent}
-        hint={C.percentHint}
-        inputMode="numeric"
-        value={values.percent}
-        error={errors.percent}
-        disabled={disabled}
-        onChange={(event) => set({ percent: event.target.value })}
-      />
+      <PercentField {...props} />
     </>
   );
 }

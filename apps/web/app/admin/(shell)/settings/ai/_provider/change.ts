@@ -14,6 +14,8 @@ import {
   removeAiProvider,
   saveAiProvider,
 } from '../../../../../_api/ai-provider';
+import { mayBeDone } from '../../../../../_api/may-be-done';
+import { lost } from './lost';
 
 const AI_PATH = '/admin/settings/ai';
 
@@ -21,10 +23,14 @@ export type AiField = 'key' | 'model' | 'endpoint';
 export type AiProviderFailure =
   /** The fields to put right. */
   | { kind: 'invalid'; fields: AiField[] }
+  /** The provider refused the key that was to be saved, so nothing was. */
+  | { kind: 'key_refused' }
   /** Signed out, or may no longer do this. */
   | { kind: 'refused' }
   /** Something changed since the page was opened. */
   | { kind: 'stale' }
+  /** No clear answer came, so it may or may not have been saved. */
+  | { kind: 'unreachable' }
   | { kind: 'failed' };
 export type AiProviderAnswer =
   | { kind: 'saved'; settings: AiProviderSettings }
@@ -43,7 +49,10 @@ const FIELDS: readonly AiField[] = ['key', 'model', 'endpoint'];
 const fieldsIn = (paths: readonly string[]): AiField[] =>
   FIELDS.filter((field) => paths.includes(`body.${field}`));
 
-function failureOf(failure: ApiFailure): AiProviderFailure {
+function failureOf(failure: ApiFailure, what: AiProviderAction['do']): AiProviderFailure {
+  if (mayBeDone(failure)) {
+    return lost(what);
+  }
   switch (failure.kind) {
     case 'invalid':
       return { kind: 'invalid', fields: fieldsIn(failure.paths) };
@@ -66,6 +75,18 @@ function change(input: Change): Promise<ApiResult<AiProviderSettings>> {
   return input.do === 'use' ? chooseAiProvider(input.provider) : removeAiProvider(input.provider);
 }
 
+/**
+ * Whether the provider refuses the key that is about to be saved. Only a plain no counts: a provider
+ * that is out of reach, or an account at its limit, may be fine later.
+ */
+async function isRefused(input: Change): Promise<boolean> {
+  if (input.do !== 'save' || input.body.key === undefined) {
+    return false;
+  }
+  const checked = await checkAiProvider(input.provider, input.body);
+  return checked.ok && checked.data.result === 'key_refused';
+}
+
 /** Runs one action of the AI provider section. The input is read as untrusted. */
 export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const input = Input.safeParse(raw);
@@ -78,11 +99,16 @@ export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const { data } = input;
   if (data.do === 'check') {
     const checked = await checkAiProvider(data.provider, data.body);
-    return checked.ok ? { kind: 'checked', result: checked.data.result } : failureOf(checked);
+    return checked.ok
+      ? { kind: 'checked', result: checked.data.result }
+      : failureOf(checked, data.do);
+  }
+  if (await isRefused(data)) {
+    return { kind: 'key_refused' };
   }
   const saved = await change(data);
   if (!saved.ok) {
-    return failureOf(saved);
+    return failureOf(saved, data.do);
   }
   revalidatePath(AI_PATH);
   return { kind: 'saved', settings: saved.data };

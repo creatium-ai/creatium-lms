@@ -157,6 +157,16 @@ describe('finishScorm12Attempt: mastery score (RTE 3.4.4 cmi.core.lesson_status 
     },
   );
 
+  it.each(['10', '90'])('leaves an incomplete lesson to be resumed alone at raw %s', (raw) => {
+    const partWay = { ...scored(raw, 'incomplete'), exit: 'suspend' as const };
+    expect(statusAfter(partWay, { masteryScore: 80 })).toBe('incomplete');
+  });
+
+  it('judges a lesson that suspends once it says completed', () => {
+    const done = { ...scored('10', 'completed'), exit: 'suspend' as const };
+    expect(statusAfter(done, { masteryScore: 80 })).toBe('failed');
+  });
+
   it.each(['browse', 'review'] as const)('leaves the status alone in %s mode', (mode) => {
     expect(statusAfter(scored('10', 'passed'), { masteryScore: 80, mode })).toBe('passed');
     expect(statusAfter(scored('95', 'failed'), { masteryScore: 80, mode })).toBe('failed');

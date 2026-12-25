@@ -56,8 +56,9 @@ function TwoStep(
   props: Omit<SettingsProps, 'signIn'> & { twoStep: NonNullable<MySignIn['twoStep']> },
 ): JSX.Element {
   const { twoStep, turnOnHref, onAsk } = props;
+  const state = twoStep.asked === false ? C.notAsked : stateOf(twoStep.on, C.on, C.off);
   return (
-    <Setting icon="lock" name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
+    <Setting icon="lock" name={C.twoStep} state={state}>
       {twoStep.on && twoStep.canTurnOff ? (
         <TouchButton variant="secondary" onClick={() => onAsk('off')}>
           {C.turnOff}
