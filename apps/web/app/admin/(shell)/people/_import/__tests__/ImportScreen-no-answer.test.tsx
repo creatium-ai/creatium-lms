@@ -69,7 +69,7 @@ describe('while people are imported', () => {
   it('says what happens, how long it can take and that nobody has to press again', async () => {
     await importing(aCheck(20_000, 0));
     expect(title()).toBe('Importing 20,000 people');
-    const about = screen.getByText(/adding them now, with their teams and roles/).textContent;
+    const about = screen.getByText(/saving them now, with their teams and roles/).textContent;
     expect(about).toContain('up to a minute');
     expect(about).toContain('Keep this page open and do not start it again');
     expect(screen.queryByRole('progressbar')).toBeNull();
@@ -107,6 +107,24 @@ describe('an import whose answer never comes', () => {
     expect(screen.getByText('1 person was already here.')).toBeTruthy();
     expect(sendImport).toHaveBeenCalledTimes(1);
     expect(sendCheck).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits for the changes too, not only for the new people', async () => {
+    const change = (changed: number, existing: number) => {
+      const check = aCheck(0, existing);
+      return { ...check, changesKey: 'the-key', counts: { ...check.counts, changed } };
+    };
+    const end = await importing(change(3, 1));
+    await end(refusal('unreachable'));
+    vi.mocked(sendCheck)
+      .mockResolvedValueOnce(answers(change(3, 1)))
+      .mockResolvedValue(answers(change(0, 4)));
+    await pass(5 * SECOND);
+    expect(title()).toBe(C.FINDING_TITLE);
+    await pass(10 * SECOND);
+    expect(title()).toBe('3 people are changed');
+    expect(screen.getByText('1 person was left unchanged.')).toBeTruthy();
+    expect(screen.queryByText(C.CHANGED_MEANWHILE)).toBeNull();
   });
 
   it('does not claim all were saved when the company filled up while the connection was lost', async () => {

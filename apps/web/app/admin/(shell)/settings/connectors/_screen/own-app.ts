@@ -60,12 +60,18 @@ export function ownAppOf({ id, returnUrl }: Source, mark: string): OwnApp | null
   return place === undefined ? null : { ...place, filled: false };
 }
 
+const GUIDE_URL = 'https://github.com/creatium-ai/creatium-lms/blob/main/docs/connectors.md';
+
+/** The part of the guide about one provider. Its heading there is the name and the id. */
+export const guideTo = ({ id, name }: Source): string =>
+  `${GUIDE_URL}#${name.toLowerCase().replaceAll(' ', '-')}-${id}`;
+
 /** What the admin does, in the order they do it. */
 export function stepsText(own: OwnApp | null, { name, uses }: Source): string {
   const at = own?.at ?? name;
   const steps = own?.filled
     ? `Make an app at ${at}. The form there is already filled in, so you only save it. Then paste its ID and secret here.`
-    : `Make an app at ${at}, then paste its ID and secret here. ${at} also asks for one address: copy it here and paste it there. The connectors guide in the docs has the steps.`;
+    : `Make an app at ${at}, then paste its ID and secret here. ${at} also asks for one address: copy it here and paste it there.`;
   return uses === 'ready_made'
     ? `${steps} Everyone who is connected will have to connect again.`
     : steps;

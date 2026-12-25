@@ -47,6 +47,7 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         view={view}
         base={base}
         abilities={abilities}
+        everyone={everyone}
       />
     </PageStack>
   );

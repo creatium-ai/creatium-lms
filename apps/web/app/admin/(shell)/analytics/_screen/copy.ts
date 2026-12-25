@@ -29,7 +29,7 @@ export const NOTICES = {
 export const FIGURES = 'Learning in numbers';
 export const WHAT_COUNTS_TITLE = 'What is counted';
 /** Why the two can differ: what happened in the period, beside what is there now. */
-export const WHAT_COUNTS = `Enrolled and Completed include enrollments removed since. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
+export const WHAT_COUNTS = `Enrolled and Completed also count enrollments removed, people deactivated and courses unpublished since. Active learners include people deactivated since. Completion rate leaves out ${NOT_CURRENT}.`;
 /** Not the name of a color: the bars have the company's own. */
 export const LOW_NOTE = `Lighter bars are under ${LOW_PERCENT}%`;
 
