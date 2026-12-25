@@ -12,6 +12,8 @@ const answer = (given: Answer) => vi.mocked(fetchMcpConnection).mockResolvedValu
 
 beforeEach(() => vi.mocked(fetchMcpConnection).mockReset());
 
+const on = { enabled: true, url, providers: ['claude'] as 'claude'[], writes: true };
+
 describe('the assistants a course can be changed with', () => {
   it('can change a draft, and not yet a published course', () => {
     expect(assistantsCanChange(draft)).toBe(true);
@@ -21,18 +23,17 @@ describe('the assistants a course can be changed with', () => {
   it.each([[['claude', 'chatgpt']], [['claude']], [['chatgpt']]] as const)(
     'are those the company has on: %j',
     async (providers) => {
-      answer({ ok: true, data: { enabled: true, url, providers: [...providers] } });
+      answer({ ok: true, data: { enabled: true, url, providers: [...providers], writes: true } });
       expect(await loadAssistants(draft)).toEqual({ url, assistants: providers });
     },
   );
 
   it.each<[string, Answer]>([
-    ['assistants are off', { ok: true, data: { enabled: false, url: null, providers: [] } }],
-    ['each one is off', { ok: true, data: { enabled: true, url, providers: [] } }],
-    [
-      'there is no address',
-      { ok: true, data: { enabled: true, url: null, providers: ['claude'] } },
-    ],
+    ['assistants are off', { ok: true, data: { ...on, enabled: false } }],
+    ['each one is off', { ok: true, data: { ...on, providers: [] } }],
+    ['there is no address', { ok: true, data: { ...on, url: null } }],
+    ['the person cannot change drafts with one', { ok: true, data: { ...on, writes: false } }],
+    ['the API has no tools that write', { ok: true, data: { ...on, writes: undefined } }],
     ['the answer did not come', { ok: false, kind: 'unavailable', reason: 'network' }],
   ])('are none when %s', async (_why, given) => {
     answer(given);

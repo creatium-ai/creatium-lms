@@ -24,5 +24,7 @@ export const McpConnection = z.object({
   enabled: z.boolean(),
   url: z.url().nullable(),
   providers: z.array(McpProvider),
+  /** This person can change drafts through an assistant. Left out by an API that has no such tools. */
+  writes: z.boolean().optional(),
 });
 export type McpConnection = z.infer<typeof McpConnection>;

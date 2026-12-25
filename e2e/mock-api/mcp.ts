@@ -49,7 +49,7 @@ export function answerMcpConnection(req: IncomingMessage, res: ServerResponse) {
   const on = now.enabled && now.serverEnabled;
   const providers = on ? (['claude', 'chatgpt'] as const).filter((one) => now[one]) : [];
   const enabled = providers.length > 0;
-  const body: McpConnection = { enabled, url: enabled ? now.url : null, providers };
+  const body: McpConnection = { enabled, url: enabled ? now.url : null, providers, writes: true };
   send(res, { status: 200, body });
 }
 

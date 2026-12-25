@@ -24,6 +24,9 @@ export async function loadAssistants(
   if (!answer.ok) {
     return null;
   }
-  const { enabled, url, providers } = answer.data;
-  return enabled && url !== null && providers.length > 0 ? { url, assistants: providers } : null;
+  const { enabled, writes, url, providers } = answer.data;
+  if (!enabled || writes !== true || url === null || providers.length === 0) {
+    return null;
+  }
+  return { url, assistants: providers };
 }
