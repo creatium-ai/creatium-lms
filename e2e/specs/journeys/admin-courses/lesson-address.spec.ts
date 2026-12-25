@@ -4,6 +4,9 @@ import { COURSES } from '../../../mock-api/courses-data';
 import { DIVIDED as D } from '../../../mock-api/modules-data';
 import { ModulesPage } from '../../../pages/modules-page';
 
+/** All of it in the window: a browser's rounding can leave a hair of it out. */
+const WHOLE = 0.99;
+
 test.skip(noMockApi, 'signs in through the mock API');
 
 // Only a real browser shows this: its parser takes a space in a host, and the server's does not.
@@ -36,5 +39,5 @@ test('a long lesson address leaves the button that adds it in the window', async
 
   await courses.dialogField('Link').fill(`https://learn.example.org/${'a'.repeat(300)}`);
 
-  await expect(courses.dialogButton('Add web page')).toBeInViewport({ ratio: 1 });
+  await expect(courses.dialogButton('Add web page')).toBeInViewport({ ratio: WHOLE });
 });
