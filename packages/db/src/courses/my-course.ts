@@ -4,7 +4,7 @@ import { type Database } from '../sign-in.js';
 import { type AttemptState } from './attempt-state.js';
 import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
-import { dueOfEnrolment, toDue, type DueJson } from './due.js';
+import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
@@ -78,6 +78,8 @@ export interface MyCourse {
   completedAt: Date | null;
   /** The earliest due date of what gives the person the course. */
   dueAt: Date | null;
+  /** Left out where it was not looked up, and when no learning path asks for a day. */
+  pathDueAt?: Date;
   state: 'not_started' | 'in_progress' | 'completed';
   /** False once the course is unpublished: it is shown because it was completed. */
   available: boolean;
@@ -105,6 +107,7 @@ interface MyCourseRow {
   attempt: AttemptRecord | null;
   itemCounts: ItemCounts | null;
   due: DueJson;
+  pathDay?: string | null;
 }
 
 type Played<Kind> = Pick<CourseRecord, 'completionPercent' | 'completionRule' | 'contentUrl'> & {
@@ -150,6 +153,7 @@ export function toMyCourse(row: MyCourseRow): MyCourse {
     enrolledAt: enrolment.createdAt,
     completedAt: enrolment.completedAt,
     dueAt: toDue(row.due).dueAt,
+    ...(row.pathDay ? { pathDueAt: new Date(row.pathDay) } : {}),
     state: stateOf(row),
     available: course.published,
     course: {
@@ -183,6 +187,7 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
       attempt: attempts,
       itemCounts,
       due: dueOfEnrolment,
+      pathDay: pathDayOfEnrolment,
     })
     .from(courses)
     .leftJoin(
