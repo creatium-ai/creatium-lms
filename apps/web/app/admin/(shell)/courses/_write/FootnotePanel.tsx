@@ -23,7 +23,7 @@ export function FootnotePanel(props: FootnotePanelProps): JSX.Element {
   return (
     <Panel onSubmit={submit} aria-label={C.footnote}>
       <Field
-        autoFocus
+        autoFocus={isNew}
         aria-label={C.footnoteText}
         placeholder={C.footnoteText}
         maxLength={MAX_FOOTNOTE_LENGTH}
