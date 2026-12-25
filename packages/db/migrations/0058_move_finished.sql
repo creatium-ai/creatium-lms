@@ -1,2 +1,0 @@
-ALTER TABLE "company_moves" ADD COLUMN "finished_at" timestamp with time zone;--> statement-breakpoint
-ALTER TABLE "company_moves" ADD CONSTRAINT "company_moves_paused_before_finished" CHECK ("company_moves"."finished_at" is null or "company_moves"."paused_at" is not null);

@@ -1,4 +1,5 @@
 import type { StaticImageData } from 'next/image';
+import type { LearnerTheme } from '../../(learner)/_themes/types';
 import sunset from '../(shell)/courses/_cover/photos/desk-sunset.webp';
 import laptop from '../(shell)/courses/_cover/photos/laptop-window.webp';
 import notebook from '../(shell)/courses/_cover/photos/notebook-window.webp';
@@ -19,3 +20,10 @@ export const PHOTOS = {
   /** Learner home, for a theme that has no picture of its own. */
   home: photo(sunset, '92% 50%'),
 } as const;
+
+/**
+ * The theme's own photo, for the small picture of the LMS. Paper is only a texture, which would
+ * look like a missing photo there, so it has none.
+ */
+export const photoOfTheme = ({ id, picture }: Pick<LearnerTheme, 'id' | 'picture'>) =>
+  id === 'paper' ? null : picture;

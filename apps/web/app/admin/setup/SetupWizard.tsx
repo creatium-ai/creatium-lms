@@ -15,9 +15,11 @@ import { EmailStep } from './EmailStep';
 import { rememberVisit } from './first-visit';
 import { PeopleStep, useInvited } from './PeopleStep';
 import { Ready } from './Ready';
+import { SavedCompany } from './SavedCompany';
 import * as S from './setup-styles';
 import type { StepBase } from './StepFrame';
-import { goTo, keptFrom, screenFrom, stepsFor, type Kept, type Screen, type Step } from './steps';
+import { goTo, keptFrom, newLmsIn, screenFrom, stepsFor } from './steps';
+import type { Kept, Screen, Step } from './steps';
 import { useFinish } from './useFinish';
 import { useName } from './useName';
 
@@ -58,12 +60,19 @@ function useSetup(initial: Setup) {
   return { saved: answer.version > initial.version ? answer : initial, accept: setAnswer };
 }
 
+/** Once an account is saved here, invites are emailed. */
+function useMail({ mail, mailReady }: SetupWizardProps) {
+  const [settings, accept] = useState(mail);
+  return { settings, accept, ready: mailReady || settings?.source === 'saved' };
+}
+
 function useWizard(props: SetupWizardProps) {
   const { organisationId, initial } = props;
   const { saved, accept } = useSetup(initial);
   const params = useSearchParams();
-  const [mail, setMail] = useState(props.mail);
-  const steps = stepsFor(mail !== null);
+  const mail = useMail(props);
+  const isNew = newLmsIn(params) !== undefined;
+  const steps = stepsFor(isNew, mail.settings !== null);
   const screen = screenFrom(params, saved, steps);
   // The address only has to survive a reload: it changes a moment after a click.
   const [kept, setKept] = useState(() => keptFrom(params));
@@ -80,28 +89,14 @@ function useWizard(props: SetupWizardProps) {
     brand.reset();
     name.reset();
   };
-  return {
-    saved,
-    steps,
-    mail,
-    mailReady: props.mailReady || mail?.source === 'saved',
-    setMail,
-    screen,
-    kept,
-    setKept,
-    heading,
-    brand,
-    name,
-    invited,
-    finish,
-    forget,
-  };
+  const at = { screen, steps, isNew, kept, setKept, heading };
+  return { ...at, saved, mail, brand, name, invited, finish, forget };
 }
 
 type Wizard = ReturnType<typeof useWizard>;
 
 const between = (
-  base: Pick<StepBase, 'product' | 'heading' | 'steps'>,
+  base: Pick<StepBase, 'steps' | 'product' | 'heading'>,
   back: Screen,
   on: Screen,
   kept: Kept,
@@ -112,44 +107,77 @@ const between = (
   onNext: () => goTo(on, kept),
 });
 
-function CurrentStep({ wizard, ...props }: SetupWizardProps & { wizard: Wizard }): JSX.Element {
-  const { saved, screen, steps, kept, heading, brand, name, finish } = wizard;
-  const { organisationId, product, standard, person, firstName } = props;
+type StepProps = SetupWizardProps & { wizard: Wizard };
+
+/** The way on and back from a step. */
+const around = ({ product, wizard }: StepProps, step: Step): StepBase => {
+  const { heading, steps, kept } = wizard;
+  const at = steps.indexOf(step);
+  const back = steps[at - 1] ?? step;
+  return between({ steps, product, heading }, back, steps[at + 1] ?? 'ready', kept);
+};
+
+/** Before the brand of one more LMS comes its name. Otherwise setup starts here. */
+function Brand(props: StepProps): JSX.Element {
+  const { wizard, standard, person, firstName } = props;
+  const { saved, isNew, kept, brand, name } = wizard;
+  return (
+    <BrandStep
+      {...around(props, 'brand')}
+      {...(isNew ? {} : { onBack: () => window.location.assign(ADMIN_HOME) })}
+      onSkip={() => {
+        wizard.forget();
+        goTo('content', kept);
+      }}
+      {...{ brand, standard }}
+      preview={{ company: saved.name, person, firstName }}
+      name={saved.slug === null ? name : null}
+    />
+  );
+}
+
+function Content(props: StepProps): JSX.Element {
+  const { wizard, organisationId } = props;
+  const { steps, kept, setKept } = wizard;
+  return (
+    <ContentStep
+      {...around(props, 'content')}
+      organisationId={organisationId}
+      start={kept.start}
+      onStart={(start) => setKept({ start, course: null })}
+      onDone={(next) => {
+        setKept(next);
+        goTo(steps[steps.indexOf('content') + 1] ?? 'ready', next);
+      }}
+    />
+  );
+}
+
+function CurrentStep(props: StepProps): JSX.Element {
+  const { wizard, organisationId, standard, person, firstName, address } = props;
+  const { saved, screen, kept, heading, brand, name, finish, invited } = wizard;
   const preview = { company: saved.name, person, firstName };
-  const people = { organisationId, finish, invited: wizard.invited, mailReady: wizard.mailReady };
-  const to = (back: Screen, on: Screen) => between({ product, heading, steps }, back, on, kept);
-  const nextTo = (step: Step, by: 1 | -1): Screen => steps[steps.indexOf(step) + by] ?? 'ready';
   switch (screen) {
     case 'ready':
-      return <Ready {...{ heading, preview, standard, brand, kept }} address={props.address} />;
+      return <Ready {...{ heading, preview, standard, brand, kept, address }} />;
     case 'people':
-      return <PeopleStep {...to(nextTo('people', -1), 'ready')} {...people} />;
-    case 'content':
       return (
-        <ContentStep
-          {...to('brand', nextTo('content', 1))}
-          organisationId={organisationId}
-          start={kept.start}
-          onStart={(start) => wizard.setKept({ start, course: null })}
-          onDone={(next) => {
-            wizard.setKept(next);
-            goTo(nextTo('content', 1), next);
-          }}
+        <PeopleStep
+          {...around(props, 'people')}
+          {...{ organisationId, finish, invited, mailReady: wizard.mail.ready }}
+        />
+      );
+    case 'content':
+      return <Content {...props} />;
+    case 'company':
+      return (
+        <SavedCompany
+          {...around(props, 'company')}
+          {...{ saved, name, brand, person, firstName, standard, address }}
         />
       );
     default:
-      return (
-        <BrandStep
-          {...to('brand', 'content')}
-          onBack={() => window.location.assign(ADMIN_HOME)}
-          onSkip={() => {
-            wizard.forget();
-            goTo('content', kept);
-          }}
-          {...{ brand, preview, standard }}
-          name={saved.slug === null ? name : null}
-        />
-      );
+      return <Brand {...props} />;
   }
 }
 
@@ -160,16 +188,17 @@ export function SetupWizard(props: SetupWizardProps): JSX.Element {
   // Someone who came here on their own must not be brought back by Home.
   useEffect(() => rememberVisit(organisationId), [organisationId]);
   return (
-    <AdminTheme look={null}>
+    // The steps wear the color too, from the moment it is picked.
+    <AdminTheme look={wizard.brand.look}>
       <S.Page onClickCapture={guard}>
-        {wizard.screen === 'email' && wizard.mail ? (
+        {wizard.screen === 'email' && wizard.mail.settings ? (
           <EmailStep
             heading={wizard.heading}
             product={props.product}
             steps={wizard.steps}
             company={wizard.saved.name}
-            initial={wizard.mail}
-            onSaved={wizard.setMail}
+            initial={wizard.mail.settings}
+            onSaved={wizard.mail.accept}
             onBack={() => goTo('content', wizard.kept)}
             onNext={() => goTo('people', wizard.kept)}
           />
