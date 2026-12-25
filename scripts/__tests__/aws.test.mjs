@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
-import { Buffer } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
@@ -24,6 +24,7 @@ import { after, test } from 'node:test';
 import { URL } from 'node:url';
 import { evaluate, read } from './cloudformation.mjs';
 
+const MB = 1024 * 1024;
 const text = (file) => readFileSync(file, 'utf8');
 const template = read(text('deploy/aws/template.yaml'));
 const { Resources: made, Parameters: parameters } = template;
@@ -630,44 +631,65 @@ test('a copy with an LMS goes on with it, at every start', () => {
   assert.equal(server.env('SERVICE_PASSWORD_DB'), password);
 });
 
-test('a disk that only looks empty at its start is not formatted', () => {
-  const MB = 1024 * 1024;
-  for (const [size, at] of [
-    [16 * MB, 5 * MB],
-    [600 * MB, 384 * MB + 1080], // where ext4 has its second spare copy
-    [600 * MB, 600 * MB - 512],
-  ]) {
+/** A disk as AWS makes it when it is encrypted: what was never written reads as random bytes. */
+function randomDisk(server, size) {
+  const disk = server.at('disk/device');
+  const file = openSync(disk, 'w');
+  for (let at = 0; at < size; at += MB) {
+    writeSync(file, randomBytes(MB), 0, MB, at);
+  }
+  closeSync(file);
+  return disk;
+}
+
+const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex');
+
+test('a new disk is formatted, whether it reads as zeros or as random bytes', () => {
+  const zeros = lab();
+  truncateSync(zeros.at('disk/device'), 600 * MB);
+  const random = lab();
+  randomDisk(random, 600 * MB);
+  for (const server of [zeros, random]) {
+    const r = server.first();
+    assert.equal(r.status, 0, r.log);
+  }
+});
+
+test('a disk of random bytes made from a copy is not formatted', () => {
+  const server = lab({ copy: COPY });
+  const disk = randomDisk(server, 16 * MB);
+  const before = digest(disk);
+  failsWith(server, /^The copy snap-0123456789abcdef0 holds no finished LMS\./);
+  assert.equal(digest(disk), before);
+});
+
+test('an LMS disk that lost its start is not formatted', () => {
+  // The second time the first spare copy is gone too.
+  for (const lost of [[0], [0, 128 * MB]]) {
     const server = lab();
     const disk = server.at('disk/device');
-    truncateSync(disk, size);
+    truncateSync(disk, 600 * MB);
+    spawnSync('mkfs.ext4', ['-q', disk], {
+      env: { PATH: `${process.env.PATH}:/usr/sbin:/sbin` },
+    });
     const file = openSync(disk, 'r+');
-    writeSync(file, 'something of theirs', at);
+    for (const at of lost) {
+      writeSync(file, randomBytes(MB), 0, MB, at);
+    }
     closeSync(file);
-    const { blocks } = statSync(disk);
+    const before = digest(disk);
     failsWith(server, /holds something else than an LMS/);
-    assert.equal(statSync(disk).blocks, blocks);
+    assert.equal(digest(disk), before);
   }
 });
 
-test('a big empty disk is formatted', () => {
+test('a disk with something known on it is never formatted', () => {
   const server = lab();
-  truncateSync(server.at('disk/device'), 600 * 1024 * 1024);
-  const r = server.first();
-  assert.equal(r.status, 0, r.log);
-});
-
-test('a disk with anything on it is never formatted', () => {
-  for (const [name, at] of [
-    ['swap', 4086],
-    ['unknown', 1000],
-  ]) {
-    const server = lab();
-    const disk = Buffer.alloc(16 * 1024 * 1024);
-    disk.write(name === 'swap' ? 'SWAPSPACE2' : 'something of theirs', at);
-    writeFileSync(server.at('disk/device'), disk);
-    failsWith(server, /holds something else than an LMS/);
-    assert.ok(readFileSync(server.at('disk/device')).equals(disk), name);
-  }
+  const disk = server.at('disk/device');
+  spawnSync('mkswap', [disk], { env: { PATH: `${process.env.PATH}:/usr/sbin:/sbin` } });
+  const before = digest(disk);
+  failsWith(server, /holds something else than an LMS/);
+  assert.equal(digest(disk), before);
 });
 
 test('Docker only starts with the data disk in place', () => {

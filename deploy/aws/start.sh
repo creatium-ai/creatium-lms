@@ -47,22 +47,22 @@ main() {
   done
   [[ -n "$device" ]] || fail "The data disk $DATA_DISK did not appear within 10 minutes."
 
-  # Reading all of a big disk takes too long. So this reads the first 128 MiB, the last MiB, and a bit
-  # every 128 MiB, which is where ext4 keeps its spare copies.
-  is_blank() {
-    local size at part=$((128 * 1024 * 1024))
-    size=$(blockdev --getsize64 "$device")
-    cmp -s -n "$(( size < part ? size : part ))" "$device" /dev/zero || return 1
-    cmp -s -i "$(( size - 1048576 )):0" -n 1048576 "$device" /dev/zero || return 1
-    for (( at = part; at + 65536 <= size; at += part )); do
-      cmp -s -i "$at:0" -n 65536 "$device" /dev/zero || return 1
+  # A new disk of AWS holds zeros or random bytes, so its content does not prove that it is new. But a
+  # disk of ours that lost its start still has spare copies of what ext4 keeps there. These are the
+  # places of the first five, and every disk of 512 MB or more has the first one. What is printed
+  # counts, because dumpe2fs also ends with an error when another part of the disk is lost.
+  was_ours() {
+    local at
+    for at in 32768 98304 163840 229376 294912; do
+      if [[ "$(dumpe2fs -h -o superblock=$at -o blocksize=4096 "$device" 2>/dev/null)" == *UUID* ]]; then return 0; fi
     done
+    return 1
   }
   no_lms() { fail "The copy $COPY holds no finished LMS. Choose another one at Start from a copy."; }
-  # Only a new disk is formatted, and only when it is empty.
+  # Only a new disk is formatted: never one made from a copy, and never one with something known on it.
   local kind status=0
   kind=$(blkid -p -s TYPE -o value "$device") || status=$?
-  if [[ "$status" == 2 ]] && is_blank; then
+  if [[ "$status" == 2 ]] && ! was_ours; then
     [[ -z "${COPY:-}" ]] || no_lms
     mkfs.ext4 -q "$device"
   elif [[ "$kind" != ext4 ]]; then
