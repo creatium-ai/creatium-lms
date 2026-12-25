@@ -125,7 +125,8 @@ test('cards or rows keeps its size beside the two menus of a phone', async ({
       const under = search.y + search.height;
       expect((await boxOf(status)).y, 'under the search').toBeGreaterThan(under);
       await expectLevel('the menus side by side', status, courses.filter('Type'));
-      const [end, edge] = [look.x + look.width, search.x + search.width];
+      const row = await boxOf(courses.main.getByRole('search'));
+      const [end, edge] = [look.x + look.width, row.x + row.width];
       expect(Math.abs(end - edge), 'the switch at the end').toBeLessThanOrEqual(SLACK_PX);
     });
   }
