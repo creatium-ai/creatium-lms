@@ -36,8 +36,7 @@ async function openPeople() {
   await people().findByRole('checkbox', { name: /Grace Mbeki/ });
 }
 
-const ticked = (name: RegExp) =>
-  people().getByRole<HTMLInputElement>('checkbox', { name }).checked;
+const ticked = (name: RegExp) => people().getByRole<HTMLInputElement>('checkbox', { name }).checked;
 
 /** Ticks one of two people, sets a due date, and leaves for the dialog of groups and teams. */
 async function tickAndGoToGroups() {
