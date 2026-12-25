@@ -196,14 +196,14 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     settled: pictures.settled,
     remove: (kind) => {
       setMessage(null);
-      pictures.put(kind, null);
+      pictures.remove(kind);
     },
     publish: () => publish(saved),
     reset: () => goBack(null),
     undo: () => goBack({ tone: 'done', text: COPY.undone }),
     putBack: (unsaved) => {
       edit(unsaved.look ? { look: unsaved.look } : {});
-      pictures.change(unsaved.pictures);
+      pictures.putBack(unsaved.pictures);
     },
   };
 }

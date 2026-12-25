@@ -123,6 +123,7 @@ it('saves a chosen color once Continue is pressed', async () => {
 
 type Body = Awaited<ReturnType<typeof shrinkFor>>;
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
+const LATER = { contentType: 'image/webp', data: 'UklGRh==' } as const;
 
 /** A large picture, still being read until `read` is called. */
 function chooseLogo(): (body: Body) => void {
@@ -146,6 +147,34 @@ it('waits for a logo that is still being read before it saves and goes on', asyn
   read(BODY);
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', BODY);
+});
+
+it.each([
+  ['chosen before Continue', false],
+  ['chosen while Continue waits for the first', true],
+])('saves the logo that was chosen last, %s', async (_when, waits) => {
+  const brand = { ...PLAIN, logo: '/brand/logo?v=2' };
+  vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
+  openWizard();
+  const first = chooseLogo();
+  if (waits) {
+    press('Continue');
+  }
+  const second = chooseLogo();
+  if (waits) {
+    first(BODY);
+    await waitFor(() => expect(button('Skip').disabled).toBe(true));
+  } else {
+    press('Continue');
+  }
+  expect(changePictureAction).not.toHaveBeenCalled();
+  second(LATER);
+  await waitFor(() => expect(heading().textContent).toBe(CONTENT));
+  first(BODY);
+  expect(changePictureAction).toHaveBeenCalledExactlyOnceWith('logo', LATER);
+  press('Back');
+  expect(document.body.innerHTML).toContain(brand.logo);
+  expect(document.body.innerHTML).not.toContain(BODY.data);
 });
 
 it('stays and says so when that logo cannot be read', async () => {

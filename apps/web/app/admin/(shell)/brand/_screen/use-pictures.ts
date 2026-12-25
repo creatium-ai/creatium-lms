@@ -1,4 +1,4 @@
-import type { PictureBody } from '@open-lms/contracts';
+import { BRAND_PICTURE_KINDS, type PictureBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import type { PictureKind } from '../../../../_api/brand';
 import type { Picked } from './brand-parts';
@@ -35,35 +35,65 @@ function usePicked() {
   return { picked, now, change, put, published };
 }
 
+/** Which files are being read, for each picture only the one chosen last. */
+function useReading() {
+  const newest = useRef(new Map<PictureKind, Promise<boolean>>());
+  /** Moved on whenever a picture is chosen or taken away, so an older read knows it is late. */
+  const turns = useRef<Partial<Record<PictureKind, number>>>({});
+  const moveOn = (kind: PictureKind): (() => boolean) => {
+    const turn = (turns.current[kind] ?? 0) + 1;
+    turns.current[kind] = turn;
+    newest.current.delete(kind);
+    return () => turns.current[kind] === turn;
+  };
+  const keep = async (kind: PictureKind, isNewest: () => boolean, job: Promise<boolean>) => {
+    newest.current.set(kind, job);
+    await job;
+    if (isNewest()) {
+      newest.current.delete(kind);
+    }
+  };
+  const settled = async (): Promise<boolean> => {
+    let isRead = true;
+    // Another file can be chosen while these are read.
+    while (newest.current.size > 0) {
+      const all = await Promise.all(newest.current.values());
+      isRead = isRead && all.every(Boolean);
+    }
+    return isRead;
+  };
+  return { moveOn, keep, settled };
+}
+
 /** The same with files. Reading a large one takes seconds, and more can happen meanwhile. */
 export function usePictures(say: Say) {
-  const chosen = usePicked();
-  const reading = useRef(new Set<Promise<boolean>>());
-  const round = useRef(0);
-  const read = async (kind: PictureKind, file: File): Promise<boolean> => {
-    const started = round.current;
-    say(null);
+  const { change, put, ...chosen } = usePicked();
+  const { moveOn, keep, settled } = useReading();
+  const read = async (kind: PictureKind, file: File, isNewest: () => boolean) => {
     const { body, problem } = await readFile(kind, file);
-    if (started !== round.current) {
+    if (!isNewest()) {
       return true;
     }
     if (problem) {
       say({ tone: 'failed', text: COPY[problem] });
     } else {
-      chosen.put(kind, body);
+      put(kind, body);
     }
     return !problem;
   };
-  const pick = async (kind: PictureKind, file: File) => {
-    const job = read(kind, file);
-    reading.current.add(job);
-    await job;
-    reading.current.delete(job);
+  const pick = (kind: PictureKind, file: File): Promise<void> => {
+    say(null);
+    const isNewest = moveOn(kind);
+    return keep(kind, isNewest, read(kind, file, isNewest));
   };
-  const settled = async () => (await Promise.all(reading.current)).every(Boolean);
-  const clear = () => {
-    round.current += 1;
-    chosen.change({});
+  const remove = (kind: PictureKind) => {
+    moveOn(kind);
+    put(kind, null);
   };
-  return { ...chosen, pick, settled, clear };
+  /** Other pictures in place of all that was chosen. */
+  const putBack = (pictures: Picked) => {
+    BRAND_PICTURE_KINDS.forEach(moveOn);
+    change(pictures);
+  };
+  return { ...chosen, pick, settled, remove, putBack, clear: () => putBack({}) };
 }
