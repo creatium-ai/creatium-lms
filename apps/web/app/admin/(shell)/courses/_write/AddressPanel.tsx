@@ -1,6 +1,7 @@
 'use client';
 
 import type { Editor } from '@tiptap/core';
+import { MAX_BUTTON_LENGTH } from '@open-lms/contracts';
 import { Button } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX } from 'react';
 import { linkOf, videoOf } from './addresses';
@@ -24,6 +25,10 @@ const putVideo = (editor: Editor, url: string): void => {
   editor.chain().focus().insertContent({ type: 'video', attrs: { url } }).run();
 };
 
+const putButton = (editor: Editor, url: string, label: string): void => {
+  editor.chain().focus().insertContent({ type: 'button', attrs: { label, url } }).run();
+};
+
 const KINDS = {
   link: { label: C.linkAddress, hint: 'https://', bad: C.linkBad, read: linkOf, put: putLink },
   video: {
@@ -32,6 +37,13 @@ const KINDS = {
     bad: C.videoBad,
     read: videoOf,
     put: putVideo,
+  },
+  button: {
+    label: C.linkAddress,
+    hint: 'https://',
+    bad: C.linkBad,
+    read: linkOf,
+    put: putButton,
   },
 } as const;
 
@@ -46,15 +58,17 @@ function useAddress({ editor, panel, onClose }: AddressPanelProps) {
   const kind = KINDS[panel];
   const isLinked = panel === 'link' && editor.isActive('link');
   const [typed, setTyped] = useState(isLinked ? String(editor.getAttributes('link').href) : '');
-  const [isBad, setBad] = useState(false);
+  const [label, setLabel] = useState('');
+  const [bad, setBad] = useState<string | null>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // The screen can be over a form of its own, which this is not part of.
     event.stopPropagation();
     const address = kind.read(typed);
-    setBad(address === null);
-    if (address !== null) {
-      kind.put(editor, address);
+    const isNameless = panel === 'button' && label.trim() === '';
+    setBad(isNameless ? C.buttonBad : address === null ? kind.bad : null);
+    if (address !== null && !isNameless) {
+      kind.put(editor, address, label.trim());
       onClose();
     }
   };
@@ -62,32 +76,59 @@ function useAddress({ editor, panel, onClose }: AddressPanelProps) {
     editor.chain().focus().extendMarkRange('link').unsetLink().run();
     onClose();
   };
-  return { kind, isLinked, typed, setTyped, isBad, submit, unlink };
+  return { kind, isLinked, typed, setTyped, label, setLabel, bad, submit, unlink };
 }
 
-/** Asks for one address, under the toolbar, with the page still in sight. */
+type FieldsProps = Pick<AddressPanelProps, 'panel'> &
+  Omit<ReturnType<typeof useAddress>, 'submit' | 'unlink' | 'isLinked'>;
+
+/** The address, after what the button says for a button. */
+function Fields({ panel, kind, bad, errorId, ...asked }: FieldsProps & { errorId: string }) {
+  const isNameless = bad === C.buttonBad;
+  const of = (isBad: boolean) => ({
+    autoComplete: 'off',
+    'aria-invalid': isBad || undefined,
+    'aria-describedby': isBad ? errorId : undefined,
+  });
+  return (
+    <>
+      {panel === 'button' ? (
+        <S.Field
+          {...of(isNameless)}
+          autoFocus
+          aria-label={C.buttonLabel}
+          placeholder={C.buttonLabel}
+          maxLength={MAX_BUTTON_LENGTH}
+          value={asked.label}
+          onChange={(event) => asked.setLabel(event.target.value)}
+        />
+      ) : null}
+      <S.Field
+        {...of(bad !== null && !isNameless)}
+        // It was asked for by a press on its tool.
+        autoFocus={panel !== 'button'}
+        aria-label={kind.label}
+        placeholder={kind.hint}
+        inputMode="url"
+        value={asked.typed}
+        onChange={(event) => asked.setTyped(event.target.value)}
+      />
+    </>
+  );
+}
+
+/** Asks for what a link, a video or a button needs, with the page still in sight. */
 export function AddressPanel(props: AddressPanelProps): JSX.Element {
-  const { onClose } = props;
+  const { panel, onClose } = props;
   const errorId = useId();
-  const { kind, isLinked, typed, setTyped, isBad, submit, unlink } = useAddress(props);
+  const { isLinked, submit, unlink, ...asked } = useAddress(props);
   return (
     <S.Panel
       noValidate
       onSubmit={submit}
       onKeyDown={(e) => (e.key === 'Escape' ? onClose() : null)}
     >
-      <S.Field
-        // It was asked for by a press on its tool.
-        autoFocus
-        aria-label={kind.label}
-        aria-invalid={isBad || undefined}
-        aria-describedby={isBad ? errorId : undefined}
-        placeholder={kind.hint}
-        inputMode="url"
-        autoComplete="off"
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-      />
+      <Fields panel={panel} errorId={errorId} {...asked} />
       <Button type="submit" size="sm">
         {C.add}
       </Button>
@@ -99,11 +140,11 @@ export function AddressPanel(props: AddressPanelProps): JSX.Element {
       <S.Quiet type="button" onClick={onClose}>
         {C.cancel}
       </S.Quiet>
-      {isBad ? (
+      {asked.bad === null ? null : (
         <S.Bad id={errorId} role="alert">
-          {kind.bad}
+          {asked.bad}
         </S.Bad>
-      ) : null}
+      )}
     </S.Panel>
   );
 }

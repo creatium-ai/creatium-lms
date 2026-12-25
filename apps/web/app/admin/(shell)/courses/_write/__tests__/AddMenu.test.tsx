@@ -92,7 +92,7 @@ describe('the add menu', () => {
     await userEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement?.textContent).toBe(C.picture);
-    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await userEvent.keyboard('{ArrowDown}');
     expect(document.activeElement?.textContent).toBe(C.quote);
     await userEvent.keyboard('{Enter}');
     expect(menu()).toBeNull();
@@ -104,5 +104,19 @@ describe('the add menu', () => {
     await userEvent.click(screen.getByRole('button', { name: C.plus }));
     await userEvent.click(screen.getByRole('option', { name: C.video }));
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.videoAddress }));
+  });
+
+  it('asks what a button says and where it leads', async () => {
+    const onClose = await openWith('/bu');
+    fireEvent.keyDown(body(), { key: 'Enter' });
+    const field = (name: string) => screen.getByRole('textbox', { name });
+    await userEvent.type(field(C.linkAddress), 'example.org/practice');
+    await userEvent.click(screen.getByRole('button', { name: C.add }));
+    expect(screen.getByRole('alert').textContent).toBe(C.buttonBad);
+    await userEvent.type(field(C.buttonLabel), 'Practice');
+    await userEvent.click(screen.getByRole('button', { name: C.add }));
+    expect(await kept(onClose)).toEqual([
+      { type: 'button', attrs: { label: 'Practice', url: 'https://example.org/practice' } },
+    ]);
   });
 });

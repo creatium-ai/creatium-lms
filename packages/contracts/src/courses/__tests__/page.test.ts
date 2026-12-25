@@ -25,6 +25,10 @@ function nested(depth: number): PageList {
     content: [{ type: 'listItem', content: [{ type: 'paragraph' }, ...inside] }],
   };
 }
+const button = (more = {}) => ({
+  type: 'button',
+  attrs: { label: 'Practice', url: 'https://example.org/practice', ...more },
+});
 const HTTPS = 'https://example.org/talk.mp4';
 const takes = (value: unknown): boolean => PageDocInput.safeParse(value).success;
 
@@ -55,6 +59,9 @@ describe('a page as its author sends it', () => {
       nested(MAX_LIST_DEPTH),
       picture({ alt: 'A desk' }),
       { type: 'video', attrs: { url: 'https://example.org/talk.mp4' } },
+      picture({ size: 'small', caption: 'By hand' }),
+      button(),
+      { type: 'note', content: [says('Listen'), nested(MAX_LIST_DEPTH)] },
     );
     expect(PageDocInput.parse(page)).toEqual(page);
   });
@@ -85,14 +92,24 @@ describe('a page as its author sends it', () => {
     ['a NUL', doc(says('a\u0000b'))],
     ['half a character', doc(says('a\ud800b'))],
     ['more than fits', doc(says('a'.repeat(MAX_PAGE_LENGTH)))],
+    ['a size of its own', doc(picture({ size: '900px' }))],
+    ['no words as the caption', doc(picture({ caption: '' }))],
+    ['a caption that is too long', doc(picture({ caption: 'a'.repeat(301) }))],
+    ['a button that says nothing', doc(button({ label: ' ' }))],
+    ['a button that says too much', doc(button({ label: 'a'.repeat(81) }))],
+    ['an attribute on a button', doc(button({ onclick: 'alert(1)' }))],
+    ['a note with nothing in it', doc({ type: 'note', content: [] })],
+    ['a note in a note', doc({ type: 'note', content: [{ type: 'note', content: [says('x')] }] })],
+    ['a picture in a note', doc({ type: 'note', content: [picture()] })],
     ['too many pictures', doc(...Array.from({ length: 51 }, () => picture()))],
   ])('refuses %s', (_name, page) => {
     expect(takes(page)).toBe(false);
   });
 
   it.each([...HARMFUL, 'https://name:word@example.org/'])(
-    'refuses %j as a link and as a video',
+    'refuses %j as a link, on a button and as a video',
     (address) => {
+      expect(takes(doc(button({ url: address })))).toBe(false);
       expect(takes(linkTo(address))).toBe(false);
       expect(takes(video(address))).toBe(false);
     },
@@ -119,6 +136,7 @@ describe('a page as it is sent on', () => {
 
   it.each(HARMFUL)('stops at %j, however it got into the database', (address) => {
     expect(reads(linkTo(address))).toBe(false);
+    expect(reads(doc(button({ url: address })))).toBe(false);
     expect(reads(video(address))).toBe(false);
   });
 

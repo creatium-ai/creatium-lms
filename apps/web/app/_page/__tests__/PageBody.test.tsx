@@ -59,6 +59,35 @@ describe('a page as it is read', () => {
     expect(screen.getByRole('img', { name: 'A desk' }).getAttribute('src')).toBe('/pictures/one');
   });
 
+  it('draws the words under a picture, and its size', () => {
+    show({
+      type: 'image',
+      attrs: { pictureId: 'one', alt: 'A desk', size: 'small', caption: 'By hand' },
+    });
+    expect(screen.getByRole('figure').textContent).toBe('By hand');
+    expect(screen.getByRole('img', { name: 'A desk' }).dataset.size).toBe('small');
+  });
+
+  it('draws a button as a link, and only to a web page', () => {
+    const to = (label: string, url: string) => ({ type: 'button', attrs: { label, url } }) as const;
+    show(to('Practice', 'https://example.org/practice'), to('Harm', 'javascript:alert(1)'));
+    const [practice, ...more] = screen.getAllByRole('link');
+    expect(more).toEqual([]);
+    expect(practice?.textContent).toBe('Practice');
+    expect(practice?.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+
+  it('draws a note with its lines and lists', () => {
+    const line = { type: 'paragraph', content: [text('Listen')] } as const;
+    show({
+      type: 'note',
+      content: [line, { type: 'bulletList', content: [{ type: 'listItem', content: [line] }] }],
+    });
+    const note = screen.getByRole('note');
+    expect(note.querySelector('p')?.textContent).toBe('Listen');
+    expect(note.querySelector('ul > li')?.textContent).toBe('Listen');
+  });
+
   it.each(['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>'])(
     'plays nothing from %s',
     (url) => {
