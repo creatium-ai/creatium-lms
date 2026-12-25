@@ -3,6 +3,9 @@
 import { styled } from '@mui/material/styles';
 import { PageStack } from '../../../_ui/parts';
 
+/** An even part of the room, never wider for what is in it. */
+const SHARE = 'minmax(0, 1fr)';
+
 /** The heading, what is live and the groups share one calm column in the middle of the page. */
 export const Column = styled(PageStack)({
   // In a grid the bar could stay in view only within its own row.
@@ -20,7 +23,15 @@ export const Groups = styled('div')(({ theme }) => ({
   width: '100%',
 }));
 
-export const Rows = styled('div')({ display: 'grid', gap: 18, minWidth: 0 });
+/** Side by side, as many as there are. On a phone one below the other. */
+export const Tiles = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gridAutoFlow: 'column',
+  gridAutoColumns: SHARE,
+  gap: theme.maker.space.md,
+  minWidth: 0,
+  [theme.breakpoints.down('sm')]: { gridAutoFlow: 'row', gap: 18 },
+}));
 
 /** A picture, its name and its buttons. A file can be dropped anywhere on it. */
 export const PictureRow = styled('div')(({ theme }) => ({
@@ -43,6 +54,32 @@ export const PictureRow = styled('div')(({ theme }) => ({
     rowGap: 6,
     '& > i': { gridRow: 'span 2' },
   },
+  // From a tablet on its buttons lie on the picture, in the corner.
+  '&[data-tile]': {
+    // The paper of a learner page is as pale as the card.
+    '& > i': { boxShadow: `0 0 0 1px ${theme.maker.border.default}` },
+    [theme.breakpoints.up('sm')]: {
+      gridTemplateColumns: SHARE,
+      alignContent: 'start',
+      gap: 10,
+      '& > i': {
+        gridArea: '1 / 1',
+        width: '100%',
+        height: 'auto',
+        aspectRatio: '8 / 5',
+        margin: 0,
+      },
+      '& > div': { gridArea: '1 / 1', placeSelf: 'end', flexWrap: 'wrap', margin: 8 },
+      '& > span': { gridRow: 2 },
+    },
+  },
+}));
+
+/** Takes a line of its own under the name. */
+export const Place = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  flexBasis: '100%',
+  color: theme.maker.text.secondary,
 }));
 
 /** With the mark that it is not live yet, where it has one. */

@@ -10,12 +10,16 @@ import { Failure, type Message } from './Outcome';
 import { sentenceOf, unpublishedWords, type PartOf } from './unpublished';
 import type { BrandDraft } from './use-brand';
 
+/** The mark on a part that is not published. */
+export const NotLiveYet = ({ unless }: { unless: boolean }): JSX.Element | null =>
+  unless ? null : <Lozenge tone="warning">{COPY.notLive}</Lozenge>;
+
 /** A title, marked while what is under it is not published. */
-export function PartTitle(props: { children: ReactNode; isLive: boolean }): JSX.Element {
+export function PartTitle(props: { children: ReactNode; isLive?: boolean }): JSX.Element {
   return (
     <S.Titled>
       {props.children}
-      {props.isLive ? null : <Lozenge tone="warning">{COPY.notLive}</Lozenge>}
+      <NotLiveYet unless={props.isLive ?? true} />
     </S.Titled>
   );
 }

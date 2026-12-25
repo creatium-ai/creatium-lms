@@ -1,12 +1,14 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hexToRgb } from '@open-lms/maker-ui';
 import { renderInTheme } from '../../../../../../test/render';
 import type { BrandView, PictureKind } from '../../../../../_api/brand';
 import { STANDARD_LOOK } from '../../../../../_brand/palette';
+import { buttonOf } from '../../../../_brand/button-color';
 import { changeLookAction, changePictureAction, changeThemeAction } from '../actions';
 import { BrandScreen } from '../BrandScreen';
-import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
+import { COPY, failureOf, PICTURE_NAMES, PICTURE_PLACES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
 import { whyNot } from '../why-not';
 
@@ -55,6 +57,7 @@ const choose = (name: string) =>
     screen.getByLabelText(new RegExp(`^Change ${name}$`), { selector: 'input' }),
     FILE,
   );
+const rgbOf = (hex: string) => `rgb(${hexToRgb(hex).join(', ')})`;
 const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name });
 const goBack = (kind: PictureKind) => press(resetNameOf(kind));
 
@@ -65,12 +68,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the Brand page', () => {
-  it('has the theme and three groups, one Change button for each picture, and nothing to publish', () => {
+  it('has three groups, one Change button for each picture, and nothing to publish', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 2 }).map((one) => one.textContent)).toEqual([
       COPY.theme,
-      'Logo',
-      'Color',
+      'Logo and color',
       'Pictures',
     ]);
     expect(button(`Change ${COPY.yourLogo}`)?.textContent).toBe('Change');
@@ -87,11 +89,40 @@ describe('the Brand page', () => {
     expect(screen.queryByText(/PNG|SVG|px/)).toBeNull();
   });
 
+  it('says where each part and each picture is seen', () => {
+    show();
+    for (const line of [COPY.themeHint, COPY.logoAndColorHint, COPY.picturesHint]) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+    for (const line of Object.values(PICTURE_PLACES)) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+  });
+
+  it('shows a button and a link in the chosen color at once, for the eye only', async () => {
+    show();
+    const sample = screen.getByRole('img', { name: COPY.sample });
+    const colors = () =>
+      [...sample.querySelectorAll<HTMLElement>('i, u')].map(({ style }) => [
+        style.backgroundColor,
+        style.color,
+      ]);
+    const { fill, words } = buttonOf('#1D2424');
+    await userEvent.click(radio('Black'));
+    const [filled, on] = [rgbOf(fill), rgbOf(words)];
+    expect(colors()).toEqual([
+      [filled, on],
+      ['', filled],
+    ]);
+    expect(within(sample).queryByRole('button')).toBeNull();
+    expect(within(sample).queryByRole('link')).toBeNull();
+  });
+
   it('publishes a color with the standard gold, and only that', async () => {
     const look = { ...STANDARD_LOOK, mainColor: '#1D2424' };
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     show();
-    await userEvent.click(radio('Ink'));
+    await userEvent.click(radio('Black'));
     expect(changeLookAction).not.toHaveBeenCalled();
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByText(COPY.published)).toBeTruthy());
@@ -229,7 +260,7 @@ describe('the Brand page', () => {
     vi.mocked(changePictureAction).mockResolvedValue({ kind: 'company_changed' });
     show();
     if (some) {
-      await userEvent.click(radio('Ink'));
+      await userEvent.click(radio('Black'));
     }
     await choose(COPY.yourLogo);
     await press(COPY.publish);
@@ -243,7 +274,7 @@ describe('the Brand page', () => {
     vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...NONE, look } });
     vi.mocked(changePictureAction).mockResolvedValueOnce({ kind: 'unreachable' });
     show();
-    await userEvent.click(radio('Ink'));
+    await userEvent.click(radio('Black'));
     await choose(COPY.yourLogo);
     await press(COPY.publish);
     await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));

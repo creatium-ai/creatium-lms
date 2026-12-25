@@ -75,12 +75,12 @@ afterEach(() => {
 
 it('puts the color, the logo and the picture back after a reload, and wears the color', async () => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   const ink = worn();
   await choose('logo', LOGO);
   await choose('photo', PHOTO);
   reload();
-  expect(radio('Ink').checked).toBe(true);
+  expect(radio('Black').checked).toBe(true);
   expect(worn()).toBe(ink);
   expect([shows(LOGO), shows(PHOTO)]).toEqual([true, true]);
   expect(said()).toBe('');
@@ -92,7 +92,7 @@ it('saves what was put back, and keeps none of it then', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: colored });
   vi.mocked(changePictureAction).mockResolvedValue({ kind: 'done', brand });
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await choose('logo', LOGO);
   reload();
   press('Continue');
@@ -102,16 +102,16 @@ it('saves what was put back, and keeps none of it then', async () => {
   expect(changeLookAction).toHaveBeenCalledExactlyOnceWith(INK);
   expect(inTab()).toBe('');
   press('Back');
-  expect(radio('Ink').checked).toBe(true);
+  expect(radio('Black').checked).toBe(true);
 });
 
 it('keeps nothing once the step is skipped or the color is as it was', async () => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   expect(inTab()).not.toBe('');
   fireEvent.click(radio(TEAL));
   expect(inTab()).toBe('');
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   press('Skip');
   expect(inTab()).toBe('');
   reload();
@@ -122,11 +122,11 @@ it('keeps nothing once the step is skipped or the color is as it was', async () 
 it('keeps the rest of what does not fit, and says what to choose again', async () => {
   withRoomFor(1000);
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await choose('logo', LOGO);
   await choose('photo', 'A'.repeat(2000));
   reload();
-  expect(radio('Ink').checked).toBe(true);
+  expect(radio('Black').checked).toBe(true);
   expect(shows(LOGO)).toBe(true);
   const words = 'Your picture was too large to keep in this tab. Choose it again.';
   expect(said()).toBe(words);
@@ -160,7 +160,7 @@ it.each([
   ['another company', '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01:ria'],
 ])('shows %s in the same tab nothing, and clears it', async (_who, owner) => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   await choose('logo', LOGO);
   reload({ owner });
   expect(radio(TEAL).checked).toBe(true);

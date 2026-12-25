@@ -74,6 +74,7 @@ export const Said = styled('div')({ outline: 0 });
 
 /** A title, and beside it whether the part is live. As high with the mark as without. */
 export const Titled = styled('span')(({ theme }) => ({
+  ...theme.typography.sectionTitle,
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',

@@ -2,13 +2,14 @@
 
 import { SectionCard } from '@open-lms/maker-ui';
 import type { StaticImageData } from 'next/image';
-import type { JSX } from 'react';
-import { VisuallyHidden } from '../../../_ui/parts';
+import { useId, type JSX } from 'react';
 import adminHome from '../../../_ui/photos/home.webp';
 import { SIGN_IN_PHOTO } from '../../../_entry/photo';
 import { ColorDots } from '../../../_brand/ColorDots';
-import { COPY, PICTURE_NAMES } from './copy';
-import { PartTitle } from './LiveState';
+import { ColorSample } from './ColorSample';
+import * as C from './color-styles';
+import { COPY, PICTURE_NAMES, PICTURE_PLACES } from './copy';
+import { NotLiveYet, PartTitle } from './LiveState';
 import { PictureRow } from './PictureRow';
 import * as S from './styles';
 import { ThemeField, type ThemeChoice } from './ThemeField';
@@ -16,7 +17,6 @@ import type { PartOf } from './unpublished';
 import type { BrandDraft } from './use-brand';
 
 const PICTURES = ['background', 'adminHome'] as const;
-const COLOR_ID = 'brand-color';
 const ADMIN_HOME_PHOTO = (adminHome as StaticImageData).src;
 
 export interface BrandFieldsProps {
@@ -36,27 +36,63 @@ function Pictures({ brand, themes, ownAddress }: Omit<BrandFieldsProps, 'logo'>)
   const kinds = ownAddress ? (['signIn', ...PICTURES] as const) : PICTURES;
   const isLive = isLiveIn(brand);
   return (
-    <SectionCard title={COPY.pictures}>
-      <S.Rows>
+    <SectionCard title={<PartTitle>{COPY.pictures}</PartTitle>} description={COPY.picturesHint}>
+      <S.Tiles>
         {kinds.map((kind) => (
           <PictureRow
             key={kind}
             brand={brand}
             kind={kind}
             name={PICTURE_NAMES[kind]}
+            place={PICTURE_PLACES[kind]}
+            tile
             isLive={isLive(kind)}
             original={originals[kind]}
           />
         ))}
-      </S.Rows>
+      </S.Tiles>
     </SectionCard>
   );
 }
 
-/** One column: the learner theme, the logo, the color and the pictures. */
+function LogoAndColor({ brand, logo }: Pick<BrandFieldsProps, 'brand' | 'logo'>): JSX.Element {
+  const id = useId();
+  const isLive = isLiveIn(brand);
+  const { mainColor } = brand.look;
+  return (
+    <SectionCard
+      title={<PartTitle>{COPY.logoAndColor}</PartTitle>}
+      description={COPY.logoAndColorHint}
+    >
+      <PictureRow
+        brand={brand}
+        kind="logo"
+        name={COPY.yourLogo}
+        original={logo}
+        isLive={isLive('logo')}
+      />
+      <C.Rule />
+      <C.ColorName>
+        <span id={id}>{COPY.color}</span>
+        <NotLiveYet unless={isLive('look')} />
+      </C.ColorName>
+      <C.ColorRow>
+        <ColorDots
+          labelledBy={id}
+          value={mainColor}
+          logo={brand.pictures.logo}
+          named
+          onChange={brand.setColor}
+        />
+        <ColorSample color={mainColor} />
+      </C.ColorRow>
+    </SectionCard>
+  );
+}
+
+/** One column: the learner theme, the logo and the color, and the pictures. */
 export function BrandFields({ logo, ...rest }: BrandFieldsProps): JSX.Element {
   const { brand, themes } = rest;
-  const isLive = isLiveIn(brand);
   return (
     <S.Groups>
       <ThemeField
@@ -66,18 +102,7 @@ export function BrandFields({ logo, ...rest }: BrandFieldsProps): JSX.Element {
         live={brand.liveTheme}
         onChange={brand.setTheme}
       />
-      <SectionCard title={<PartTitle isLive={isLive('logo')}>{COPY.logo}</PartTitle>}>
-        <PictureRow brand={brand} kind="logo" name={COPY.yourLogo} original={logo} />
-      </SectionCard>
-      <SectionCard title={<PartTitle isLive={isLive('look')}>{COPY.color}</PartTitle>}>
-        <VisuallyHidden id={COLOR_ID}>{COPY.color}</VisuallyHidden>
-        <ColorDots
-          labelledBy={COLOR_ID}
-          value={brand.look.mainColor}
-          logo={brand.pictures.logo}
-          onChange={brand.setColor}
-        />
-      </SectionCard>
+      <LogoAndColor brand={brand} logo={logo} />
       <Pictures {...rest} />
     </S.Groups>
   );

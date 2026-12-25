@@ -94,7 +94,7 @@ it('can be skipped from start to end, saving nothing but that setup is done', as
 
 it('forgets a color that was only tried when the step is skipped', () => {
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   press('Skip');
   press('Back');
   expect(radio('Teal').checked).toBe(true);
@@ -105,7 +105,7 @@ it('wears a color from the moment it is picked, and the standard one again after
   openWizard();
   const worn = () => getComputedStyle(heading()).color;
   const standard = worn();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   expect(worn()).not.toBe(standard);
   press('Skip');
   expect(worn()).toBe(standard);
@@ -114,7 +114,7 @@ it('wears a color from the moment it is picked, and the standard one again after
 it('saves a chosen color once Continue is pressed', async () => {
   vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: { ...PLAIN, look: INK } });
   openWizard();
-  fireEvent.click(radio('Ink'));
+  fireEvent.click(radio('Black'));
   expect(changeLookAction).not.toHaveBeenCalled();
   press('Continue');
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
