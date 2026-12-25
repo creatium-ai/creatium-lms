@@ -79,7 +79,7 @@ function useFreshPages(isDone: boolean): void {
 function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
   // As it was on arrival: the page goes on saying what was done, not what could be done next.
   const [course] = useState(props.course);
-  const { stage, refused, said, choose, cancel } = usePackageUpload({
+  const { stage, refused, said, choose, retry, cancel } = usePackageUpload({
     has: course.has,
     into: 'course',
     target: () => Promise.resolve({ courseId: course.id }),
@@ -94,7 +94,7 @@ function PackageUploadScreen(props: PackageScreenProps): JSX.Element {
       {stage.kind === 'done' ? null : <Ahead course={course} />}
       {refused ? <Refused {...refused} /> : null}
       {stage.kind === 'choosing' ? <Choosing onChoose={choose} takeFocus={said !== ''} /> : null}
-      {isWorking ? <Working stage={stage} onCancel={cancel} /> : null}
+      {isWorking ? <Working stage={stage} onRetry={retry} onCancel={cancel} /> : null}
       {stage.kind === 'done' ? <Added added={stage.added} /> : null}
       <VisuallyHidden role="status">{saidOf(stage, said)}</VisuallyHidden>
       {during ? (
