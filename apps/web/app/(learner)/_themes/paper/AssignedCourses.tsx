@@ -7,7 +7,9 @@ import {
   type Shown,
 } from '../../_courses/filter-rows';
 import type { Grouped } from '../../_courses/path-groups';
+import { useFoundLessons, type LessonsFound } from '../../_courses/use-found-lessons';
 import type { CourseListProps, ListParts } from './list-parts';
+import { FoundLessons } from './parts';
 import { PathList } from './PathList';
 import ui from './ui.module.css';
 
@@ -20,11 +22,15 @@ const NOTHING: Readonly<Record<Shown, string>> = {
 
 interface EmptyProps {
   filter: CourseFilter;
+  found: LessonsFound;
   /** The server holds more courses than are listed, so nobody knows yet that there is nothing. */
   moreToLoad: boolean;
 }
 
-function Empty({ filter, moreToLoad }: EmptyProps): JSX.Element {
+function Empty({ filter, found, moreToLoad }: EmptyProps): JSX.Element | null {
+  if (found.isSearching || found.items.length > 0 || found.status === 'failed') {
+    return null;
+  }
   const nothing = filter.query.trim() === '' ? NOTHING[filter.shown] : 'No course has that name.';
   return (
     <p className={ui.empty} role="status">
@@ -71,6 +77,7 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts, note } = props;
   const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
+  const found = useFoundLessons(filter);
   const activity = { active, onMakeActive, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
   const paths = firstWhere(filterGroups(groups, filter), ({ steps }) =>
@@ -89,7 +96,10 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
       <PathList groups={paths.filter(({ isDone }) => !isDone)} {...activity} />
       {leads ? null : others}
       <PathList groups={paths.filter(({ isDone }) => isDone)} {...activity} />
-      {paths.length + rows.length === 0 ? <Empty filter={filter} moreToLoad={moreToLoad} /> : null}
+      {paths.length + rows.length === 0 ? (
+        <Empty filter={filter} found={found} moreToLoad={moreToLoad} />
+      ) : null}
+      <FoundLessons found={found} />
     </>
   );
 }
