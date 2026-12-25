@@ -34,7 +34,7 @@
 }
 
 .who h2 {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 500;
   line-height: 24px;
   letter-spacing: -0.02em;
@@ -53,6 +53,7 @@
   min-height: 40px;
   padding: 0 18px;
   font-size: 14px;
+  border-radius: var(--button-medium);
 }
 
 @media (width >= 700px) {
@@ -78,16 +79,16 @@
   :has(+ *) > .card .face {
     width: 72px;
     height: 72px;
-    font-size: 22px;
+    font-size: 24px;
   }
 
   :has(+ *) > .card .who h2 {
-    font-size: 20px;
-    line-height: 28px;
+    font-size: 24px;
+    line-height: 30px;
   }
 
   :has(+ *) > .card .email {
-    font-size: 15px;
+    font-size: 16px;
     line-height: 22px;
   }
 
@@ -95,6 +96,7 @@
     align-self: flex-start;
     min-height: 44px;
     padding: 0 22px;
+    border-radius: var(--button-large);
     font-size: 15px;
   }
 }

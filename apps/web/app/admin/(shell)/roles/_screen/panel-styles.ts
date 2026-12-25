@@ -2,6 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { SectionCard } from '@open-lms/maker-ui';
+import { ShellLink } from '../../../_ui/parts';
 import { ROOMY } from './styles';
 
 /** Marks the button in the head of the panel. */
@@ -41,7 +42,7 @@ export const Lines = styled('ul')(({ theme }) => ({
   margin: 0,
   padding: 0,
   '& > li': {
-    ...theme.typography.bodySm,
+    ...theme.typography.body,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -51,4 +52,13 @@ export const Lines = styled('ul')(({ theme }) => ({
   },
   '& > li + li': { borderTop: `1px solid ${theme.maker.border.default}` },
   '& svg': { flex: 'none', color: theme.maker.scale.teal['600'] },
+}));
+
+/** A link inside a sentence. The padding widens what can be tapped without moving the lines. */
+export const InlineLink = styled(ShellLink)(({ theme }) => ({
+  paddingBlock: theme.maker.space.sm,
+  color: theme.maker.border.focused,
+  textDecoration: 'underline',
+  textUnderlineOffset: 3,
+  '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
 }));

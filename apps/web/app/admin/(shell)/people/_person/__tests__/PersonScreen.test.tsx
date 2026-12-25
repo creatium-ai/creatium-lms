@@ -77,6 +77,15 @@ describe('one person', () => {
     expect(screen.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
   });
 
+  it.each([
+    ['under their name', aPerson({ email: 'grace.mbeki@example.org' })],
+    ['as the heading', aPerson({ email: 'grace.mbeki@example.org', displayName: null })],
+  ])('has an email that can break after its @, %s', (_name, person) => {
+    show(person);
+    const email = screen.getAllByText('grace.mbeki@example.org')[0]!;
+    expect(email.innerHTML).toBe('grace.mbeki@<wbr>example.org');
+  });
+
   it('is headed by their email when they have no name', () => {
     show(aPerson({ displayName: null }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('farid.haddad@example.org');
@@ -291,6 +300,21 @@ describe('editing the details', () => {
 });
 
 describe('deactivating and reactivating', () => {
+  it('is a box of its own that says what it does', async () => {
+    show();
+    const box = section('Turn off this account');
+    expect(box.getByText('They can no longer sign in. Their progress is kept.')).toBeTruthy();
+    expect(box.getByRole('button', { name: 'Deactivate' })).toBeTruthy();
+    expect(section('Status').queryByRole('button')).toBeNull();
+  });
+
+  it('says how to turn the account of a deactivated person on again', () => {
+    show(aPerson({ status: 'deactivated' }));
+    const box = section('Turn this account on again');
+    expect(box.getByText('They can sign in again, with the roles they had.')).toBeTruthy();
+    expect(box.getByRole('button', { name: 'Reactivate' })).toBeTruthy();
+  });
+
   it('asks first, saying what it means', async () => {
     show();
     await click(button('Deactivate'));
@@ -505,7 +529,8 @@ describe('every refusal has its own words, next to the action', () => {
     show();
     await deactivate();
     expect(
-      within(screen.getByRole('region', { name: 'Status' })).getByRole('alert').textContent,
+      within(screen.getByRole('region', { name: 'Turn off this account' })).getByRole('alert')
+        .textContent,
     ).toBe(REASON_COPY[reason]);
   });
 

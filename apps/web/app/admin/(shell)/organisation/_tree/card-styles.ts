@@ -86,7 +86,7 @@ export const Picture = styled('img')({
   marginBottom: 8,
   objectFit: 'cover',
   borderRadius: 14,
-  [PHONE]: { gridColumn: 1, gridRow: '1 / span 2', width: 64, marginBottom: 0, borderRadius: 12 },
+  [PHONE]: { gridColumn: 1, gridRow: '1 / span 3', width: 64, marginBottom: 0, borderRadius: 12 },
 });
 
 export const Chevron = styled('span')(({ theme }) => ({
@@ -101,7 +101,7 @@ export const Chevron = styled('span')(({ theme }) => ({
   ...touchArea(CHEVRON),
   color: theme.maker.text.secondary,
   '&:empty': { display: 'none' },
-  [PHONE]: { gridColumn: 3, gridRow: '1 / span 2' },
+  [PHONE]: { gridColumn: 3, gridRow: '1 / span 3' },
   '[aria-expanded="true"] > &': { gridColumn: 1, gridRow: 1 },
 }));
 
