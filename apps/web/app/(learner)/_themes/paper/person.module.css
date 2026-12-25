@@ -48,9 +48,8 @@
   isolation: isolate;
 }
 
-/* Two lines at most, broken anywhere: a long name or address never widens the menu. */
-.name,
-.email {
+/* Two lines at most, broken anywhere: a long name never widens the menu. */
+.name {
   display: -webkit-box;
   min-width: 0;
   overflow: hidden;
@@ -67,7 +66,17 @@
   color: var(--ink);
 }
 
-/* An email in the place of the name: small enough for most to stay on one line. */
+/* An address is one line, cut at its end and never inside a word. All of it is in its title. */
+.person[data-alone] .name,
+.email {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An email in the place of the name: small enough for most to fit. */
 .person[data-alone] .name {
   font-size: 14px;
 }

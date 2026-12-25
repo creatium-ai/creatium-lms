@@ -46,8 +46,8 @@ export function homeModules(course: Course): Pick<HomeCourse, 'unit' | 'modules'
     return { unit: 'Lessons', modules: [] };
   }
   const divided = isDivided(course);
-  // A completed course stays completed: what was added since is not something to catch up on.
-  const next = course.finishedOn === null ? nextItemOf(course) : undefined;
+  // Also in a finished course: a lesson added since is the only thing left to do in it.
+  const next = nextItemOf(course);
   const parts: Part[] = divided ? [...course.modules] : lessons;
   return {
     unit: divided ? 'Modules' : 'Lessons',

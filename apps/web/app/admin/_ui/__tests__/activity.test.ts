@@ -39,7 +39,7 @@ describe('an audit record as a sentence', () => {
   it('says who completed setup without needing the organisation name', () => {
     const subject = { ...PERSON, type: 'organisation', name: null };
     expect(sentence(event({ action: 'organisation.setup_completed', subject }))).toBe(
-      'Asha Rao completed setup for this organisation',
+      'Asha Rao completed setup for this organization',
     );
   });
 
