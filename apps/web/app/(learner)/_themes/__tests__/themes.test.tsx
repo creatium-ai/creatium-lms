@@ -24,6 +24,7 @@ const NONE = { total: 0, notStarted: 0, inProgress: 0, completed: 0 };
 const NO_LEARNING = { courses: totalsOf(learningSummary({ courses: NONE })), skills: [] };
 const HOME: LearnerHome = {
   ...SAMPLE_HOME,
+  totals: null,
   courses: [],
   hasMore: false,
   hasFinishedAll: false,
@@ -194,7 +195,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     [
       'courses',
       <theme.Courses key="1" first={{ items: [], nextCursor: null }} />,
-      theme.id === 'paper' ? 'Your first course will show up here.' : 'No courses yet',
+      theme.id === 'paper' ? 'Your courses will show up here.' : 'No courses yet',
     ],
     [
       'courses to add up',

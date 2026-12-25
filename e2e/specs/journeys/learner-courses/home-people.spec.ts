@@ -12,8 +12,8 @@ test.describe('the home, for each kind of learner', () => {
     const learner = new LearnerPage(page);
     await signInAs('starting-learner');
     await learner.open('/learner');
-    await expect(active(page)).toContainText('Not started');
-    await expect(learner.button('Change course')).toHaveCount(0);
+    await expect(active(page)).toContainText('0%');
+    await expect(learner.main.getByRole('listitem')).toContainText('Not started');
     await atEverySize(page, () => expect(learner.link('Start Lifting safely')).toBeVisible());
     await page.setViewportSize({ width: 360, height: 800 });
     await expectTouchTarget(learner.link('Start Lifting safely'), 'Start');
@@ -47,7 +47,6 @@ test.describe('the home, for each kind of learner', () => {
       expect(active(page)).toContainText('You have finished all your courses'),
     );
     await expect(active(page).getByRole('link', { name: /^Open / })).toBeVisible();
-    await expect(learner.button('Change course')).toBeVisible();
   });
 
   test('no course at all: it says what will show here', async ({ page, signInAs }) => {
@@ -55,21 +54,16 @@ test.describe('the home, for each kind of learner', () => {
     await signInAs('new-learner');
     await learner.open('/learner');
     await atEverySize(page, () =>
-      expect(learner.main).toContainText('Your first course will show up here.'),
+      expect(learner.main).toContainText('Your courses will show up here.'),
     );
     await expect(active(page)).toHaveCount(0);
   });
 
-  test('a course made of modules fits at every size, with the list open too', async ({
-    page,
-    signInAs,
-  }) => {
+  test('a course made of modules fits at every size', async ({ page, signInAs }) => {
     const learner = new LearnerPage(page);
     await signInAs('modules-learner');
     await learner.open('/learner');
     await atEverySize(page, () => expect(learner.link('Continue Sales onboarding')).toBeVisible());
-    await learner.button('Change course').click();
-    await atEverySize(page, () => expect(learner.link(/^Your first day/)).toBeVisible());
   });
 
   test('courses that do not load leave the home open, and can be tried again', async ({

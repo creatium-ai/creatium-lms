@@ -1,11 +1,17 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { attemptProgress, myCourse } from '../../../test/learning';
+import { attemptProgress, learningSummary, myCourse } from '../../../test/learning';
 import { signedInAs } from '../../../test/me';
 import { ITEMS, outline } from '../../../test/outline';
 import { renderInTheme } from '../../../test/render';
 import type { MyCourse } from '../../_api/my-course';
-import { listMyCourses, readMyCourse, readMyOutline, readMyProfile } from '../../_api/learning';
+import {
+  listMyCourses,
+  readMyCourse,
+  readMyOutline,
+  readMyProfile,
+  readMySummary,
+} from '../../_api/learning';
 import { loadMe } from '../../_api/me';
 import HomePage from '../learner/page';
 
@@ -20,6 +26,7 @@ vi.mock('../../_api/learning', () => ({
   readMyCourse: vi.fn(),
   readMyOutline: vi.fn(),
   readMyProfile: vi.fn(),
+  readMySummary: vi.fn(),
 }));
 
 const DOWN = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
@@ -54,19 +61,18 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: PROFILE });
+  vi.mocked(readMySummary).mockResolvedValue({ ok: true, data: learningSummary() });
   vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: outline() });
   vi.mocked(readMyCourse).mockResolvedValue(DOWN);
   hasCourses([NEW, BEGUN]);
 });
 afterEach(cleanup);
 
-it('opens on the started course, at its next lesson, with its modules', async () => {
+it('opens on the started course, at its next lesson', async () => {
   await open();
-  expect(active().getByText('25% done')).toBeTruthy();
+  expect(active().getByText('1 of 4 lessons')).toBeTruthy();
   const next = active().getByRole('link', { name: 'Continue Begun' });
   expect(next.getAttribute('href')).toContain(`/items/${ITEMS.objections}`);
-  const modules = within(screen.getByRole('list', { name: 'Modules' }));
-  expect(modules.getAllByRole('listitem')).toHaveLength(2);
 });
 
 it('opens on the course in the address, also one further down the list', async () => {
@@ -85,10 +91,16 @@ it('goes back to its own choice when the address asks for a course that cannot o
   expect(active().getByRole('heading', { name: 'Begun' })).toBeTruthy();
 });
 
-it('keeps the course when only its modules could not load', async () => {
+it('leads to the page of the course when its lessons could not load', async () => {
   vi.mocked(readMyOutline).mockResolvedValue(DOWN);
   await open();
-  expect(screen.getByText('The modules could not load.')).toBeTruthy();
   const next = active().getByRole('link', { name: 'Continue Begun' });
   expect(next.getAttribute('href')).toBe('/courses/begun');
+});
+
+it('stays without its numbers when only these could not load', async () => {
+  vi.mocked(readMySummary).mockResolvedValue(DOWN);
+  await open();
+  expect(screen.getAllByRole('img', { name: 'Could not load' })).toHaveLength(4);
+  expect(active().getByRole('link', { name: 'Continue Begun' })).toBeTruthy();
 });

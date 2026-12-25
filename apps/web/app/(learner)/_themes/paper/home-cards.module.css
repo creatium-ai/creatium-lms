@@ -1,4 +1,4 @@
-/* A module or a skill: a warm yellow card that stands out from the paper, never with a picture. */
+/* A skill: a warm yellow card that stands out from the paper, never with a picture. */
 .card {
   position: relative;
   display: flex;
@@ -53,11 +53,6 @@
   outline-offset: 3px;
 }
 
-.number,
-.meter {
-  display: none;
-}
-
 .low {
   display: flex;
   gap: 8px;
@@ -78,59 +73,12 @@
   font-size: 13px;
 }
 
-.low p[data-figure] {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--teal);
-  font-variant-numeric: tabular-nums;
-}
-
-.card[data-current],
-.card[data-current]:hover {
-  color: var(--on-teal);
-  background: var(--teal-glow);
-  border-color: rgb(255 255 255 / 30%);
-
-  --gold: var(--gold-on-teal);
-  --gold-soft: var(--gold-on-teal);
-  --on-gold: var(--on-gold-on-teal);
-}
-
-.card[data-current] .low p {
-  color: var(--on-teal);
-}
-
-.upskill,
 .analytics {
   position: relative;
   z-index: 1;
   display: grid;
   flex: none;
   place-items: center;
-}
-
-.upskill {
-  min-height: 30px;
-  padding: 0 14px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--on-gold);
-  background: var(--gold-soft);
-  border-radius: 99px;
-}
-
-.upskill:hover {
-  background: var(--gold);
-}
-
-/* Slim to look at, but 44px tall to press. */
-.upskill::after {
-  position: absolute;
-  inset: -7px 0;
-  content: '';
-}
-
-.analytics {
   width: 44px;
   height: 44px;
   margin: -6px -10px -6px 0;
@@ -158,24 +106,6 @@
     font-size: 19px;
   }
 
-  .number {
-    position: absolute;
-    top: 22px;
-    right: 26px;
-    display: block;
-    font-size: 22px;
-    line-height: 1.25;
-    color: var(--number);
-  }
-
-  .number + h3 {
-    padding-right: 38px;
-  }
-
-  .card[data-current] .number {
-    color: var(--gold-soft);
-  }
-
   .low {
     align-items: flex-end;
   }
@@ -188,76 +118,5 @@
   .low small {
     font-size: 14px;
     line-height: 20px;
-  }
-
-  .low p[data-figure] {
-    font-size: 24px;
-    font-weight: 400;
-    line-height: 1.1;
-    letter-spacing: -0.03em;
-  }
-
-  .card[data-current] .low p[data-figure] {
-    font-size: clamp(40px, 3.6vw, 52px);
-    letter-spacing: -0.045em;
-  }
-
-  .upskill {
-    min-height: 38px;
-    padding: 0 18px;
-    font-size: 14px;
-  }
-
-  .upskill::after {
-    inset: -3px 0;
-  }
-
-  .meter {
-    display: block;
-    height: 4px;
-    margin-top: 14px;
-    overflow: hidden;
-    background: var(--track);
-    border-radius: 9px;
-  }
-
-  .meter i {
-    display: block;
-    height: 100%;
-    background: var(--gold);
-    border-radius: inherit;
-  }
-
-  .card[data-current] .meter {
-    background: rgb(255 255 255 / 18%);
-  }
-
-  .card[data-current] .meter i {
-    background: var(--gold-soft);
-  }
-}
-
-/* On a phone a card nobody has started is its name and number: the words stay for a screen reader. */
-@media (width < 700px) {
-  .card:has([data-quiet]) .number {
-    display: block;
-    order: 1;
-    align-self: flex-start;
-    margin-top: auto;
-    font-size: 15px;
-    color: var(--number);
-  }
-
-  .card:has([data-quiet]) .low {
-    min-height: 0;
-    margin: 0;
-  }
-
-  .low p[data-quiet] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }

@@ -99,6 +99,8 @@ export interface CourseTotals {
   finished: number;
   inProgress: number;
   notStarted: number;
+  /** Still to complete, and due in the coming days. */
+  dueSoon: number;
   timeSpentSeconds: number;
   /** The latest months, oldest first, each with the courses finished in it. */
   months: readonly MonthFinished[];

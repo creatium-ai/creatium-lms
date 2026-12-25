@@ -58,7 +58,7 @@ export function Shell({
   children,
 }: ShellProps): JSX.Element {
   useFocusMainOnNavigate();
-  // The home has the coach in the page itself.
+  // Without a course the home has the coach in the page itself: see `onHome`.
   const isHome = usePathname() === LEARNER_HOME;
   return (
     <div
@@ -74,7 +74,11 @@ export function Shell({
             <Logo brand={brand} />
             {person === null ? null : <Navigation />}
           </div>
-          {isHome ? null : <AskCoach />}
+          {coach === null ? null : (
+            <div className={isHome ? styles.onHome : styles.coach}>
+              <AskCoach />
+            </div>
+          )}
           {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
         </header>
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>

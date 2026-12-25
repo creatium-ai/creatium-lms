@@ -37,3 +37,14 @@ it('opens on a started course, else on one to start, and never on one that canno
 it('leaves out a finished course that was taken offline, as it cannot open', () => {
   expect(courseCards([course('gone', { state: 'completed', available: false })])).toEqual([]);
 });
+
+it('has the date of a course still to do, and the day of a finished one', () => {
+  const dueAt = '2020-01-02T12:00:00.000Z';
+  const completedAt = '2020-01-01T12:00:00.000Z';
+  const [open, done] = courseCards([
+    course('open', { dueAt }),
+    course('done', { dueAt, completedAt, state: 'completed' }),
+  ]);
+  expect(open).toMatchObject({ due: { at: dueAt, overdue: true }, completedAt: undefined });
+  expect(done).toMatchObject({ due: undefined, completedAt });
+});

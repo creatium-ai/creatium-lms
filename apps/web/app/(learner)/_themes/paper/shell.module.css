@@ -145,6 +145,16 @@
   min-height: 56px;
 }
 
+/* The way to the coach has no box of its own. The welcome on the home has a button for it. */
+.coach,
+.onHome {
+  display: contents;
+}
+
+.shell:has([data-shows-picture]) .onHome {
+  display: none;
+}
+
 /* What gets the focus stops above the tab bar, never behind it. */
 @media (width < 700px) {
   :root:has(.shell[data-menu='on']),

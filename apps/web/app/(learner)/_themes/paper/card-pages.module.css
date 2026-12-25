@@ -75,21 +75,6 @@
 }
 
 @media (width >= 1100px) {
-  /* Beside the course the cards are as tall as the left side, with the arrows in a row below. */
-  [data-modules='on'] > .pages {
-    display: contents;
-  }
-
-  [data-modules='on'] > .pages > .list {
-    grid-area: 1 / 2 / 3 / 3;
-    grid-template-rows: repeat(2, minmax(0, 1fr));
-  }
-
-  [data-modules='on'] > .pages > .turn {
-    grid-area: 3 / 2;
-    margin: 0;
-  }
-
   /* The skills are one row. */
   section > .pages > .list {
     grid-template-columns: repeat(4, minmax(0, 1fr));

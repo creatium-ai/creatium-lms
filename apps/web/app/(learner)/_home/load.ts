@@ -2,7 +2,7 @@ import 'server-only';
 import type { ApiResult } from '../../_api/call';
 import { listMyCourses } from '../../_api/learning';
 import type { MyCourse } from '../../_api/my-course';
-import { loadCourses, loadProfile } from '../_learning/load';
+import { loadCourses, loadProfile, loadTotals } from '../_learning/load';
 import { skillsOf } from '../_learning/totals';
 import { findCourse, homeCourseOf } from './active-course';
 import { coachFromSettings, loadCoach } from './coach';
@@ -63,12 +63,18 @@ export async function loadLearnerHome(asked?: string): Promise<ApiResult<Learner
   if (usesSample()) {
     const coach = coachFromSettings();
     const shown = coach.href === null ? SAMPLE_HOME.coach : coach;
-    return { ok: true, data: { ...SAMPLE_HOME, coach: shown, ...(await homeCourses(asked)) } };
+    const courses = await homeCourses(asked);
+    const totals = await loadTotals();
+    return {
+      ok: true,
+      data: { ...SAMPLE_HOME, coach: shown, ...courses, totals: totals.ok ? totals.data : null },
+    };
   }
-  const [coach, profile, courses] = await Promise.all([
+  const [coach, profile, courses, totals] = await Promise.all([
     loadCoach(),
     loadProfile(),
     homeCourses(asked),
+    loadTotals(),
   ]);
   if (!profile.ok) {
     return profile;
@@ -80,5 +86,5 @@ export async function loadLearnerHome(asked?: string): Promise<ApiResult<Learner
     standing: { level, target },
     href: `/skills/${id}`,
   }));
-  return { ok: true, data: { coach, skills, ...courses } };
+  return { ok: true, data: { coach, skills, ...courses, totals: totals.ok ? totals.data : null } };
 }

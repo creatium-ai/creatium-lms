@@ -5,9 +5,8 @@ import { toCourseRow } from '../_courses/course-row';
 import { toCourse } from '../_learning/from-outline';
 import { sampleCourse } from '../_learning/load';
 import { nextItemOf, type Course } from '../_learning/model';
-import { coursePath, upskillPath } from '../_ui/routes';
+import { coursePath } from '../_ui/routes';
 import { shownPercent } from './course-cards';
-import { homeModules } from './home-modules';
 import type { HomeCourse } from './model';
 import { usesSample } from './uses-sample';
 
@@ -42,24 +41,17 @@ async function contentOf({ course, itemCounts }: MyCourse): Promise<Course | nul
   return outline.ok ? toCourse(outline.data, course.description) : null;
 }
 
-function partsOf(content: Course | null | undefined): Pick<HomeCourse, 'unit' | 'modules'> {
-  if (content) {
-    return homeModules(content);
-  }
-  return { unit: 'Modules', modules: content === null ? null : [] };
+/** The lesson to go on with. A finished course opens whole, and one of a single item on its own page. */
+function nextIn(content: Course | null | undefined, state: MyCourse['state']): string | undefined {
+  const count = content?.modules.flatMap(({ items }) => items).length ?? 0;
+  return content && state !== 'completed' && count > 1 ? nextItemOf(content)?.href : undefined;
 }
 
-/** The course the home opens on, with its modules and the lesson to go on with. */
+/** The course the home opens on, with the lesson to go on with. */
 export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   const { id, title } = mine.course;
   const row = toCourseRow(mine);
   const content = await contentOf(mine);
-  const parts = partsOf(content);
-  // A finished course opens whole, and one of a single item opens as that item on its own page.
-  const next =
-    content && mine.state !== 'completed' && parts.modules?.length
-      ? nextItemOf(content)
-      : undefined;
   return {
     id,
     title,
@@ -67,8 +59,7 @@ export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
     state: mine.state,
     percent: shownPercent(row),
     action: ACTION[mine.state],
-    href: next?.href ?? coursePath(id),
-    upskillHref: upskillPath(id),
-    ...parts,
+    href: nextIn(content, mine.state) ?? coursePath(id),
+    about: row.kind,
   };
 }

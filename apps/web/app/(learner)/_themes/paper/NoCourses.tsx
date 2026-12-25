@@ -69,7 +69,7 @@ export function NoCourses({ coach, hasFinishedAll = false }: NoCoursesProps): JS
         <div className={styles.picture} />
         <div className={styles.words}>
           <h2>{hasFinishedAll ? 'You have finished all your courses.' : welcome}</h2>
-          {hasFinishedAll ? null : <p>Your first course will show up here.</p>}
+          {hasFinishedAll ? null : <p>Your courses will show up here.</p>}
           <Actions coach={coach} />
         </div>
       </section>

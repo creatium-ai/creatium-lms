@@ -26,6 +26,7 @@ const courses: CourseCard[] = [
 const NOTHING: LearnerHome = {
   coach: null,
   skills: [],
+  totals: null,
   courses: null,
   hasMore: false,
   hasFinishedAll: false,

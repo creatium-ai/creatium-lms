@@ -6,7 +6,7 @@ import { listMyConnections } from '../../_api/connections';
 import { listMyCourses, readMyProfile, readMySummary } from '../../_api/learning';
 import { connectorOf } from '../_connections/connection-copy';
 import { usesSample } from '../_home/uses-sample';
-import type { Connector, Course, Learning, Upskill } from './model';
+import type { Connector, Course, CourseTotals, Learning, Upskill } from './model';
 import { SAMPLE_CONNECTORS, SAMPLE_SKILLS, SAMPLE_UPSKILL } from './sample';
 import { SAMPLE_COURSES } from './sample-courses';
 import { SAMPLE_COURSE_LIST, SAMPLE_DUE } from './sample-list';
@@ -37,22 +37,33 @@ export async function loadUpskill(skillId: string): Promise<ApiResult<Upskill | 
   return profile.ok ? { ok: true, data: upskillOf(profile.data, skillId) } : profile;
 }
 
+/** What the person's courses add up to. */
+export async function loadTotals(): Promise<ApiResult<CourseTotals>> {
+  if (usesSample()) {
+    return { ok: true, data: totalsOf(sampleSummary(new Date())) };
+  }
+  const summary = await readMySummary();
+  return summary.ok ? { ok: true, data: totalsOf(summary.data) } : summary;
+}
+
 /** What the person's courses add up to, and where they stand on each skill. */
 export async function loadLearning(): Promise<ApiResult<Learning>> {
   if (usesSample()) {
-    const courses = totalsOf(sampleSummary(new Date()));
-    return { ok: true, data: { courses, skills: SAMPLE_SKILLS } };
+    const courses = await loadTotals();
+    return courses.ok
+      ? { ok: true, data: { courses: courses.data, skills: SAMPLE_SKILLS } }
+      : courses;
   }
-  const [summary, profile] = await Promise.all([readMySummary(), loadProfile()]);
-  if (!summary.ok) {
-    return summary;
+  const [totals, profile] = await Promise.all([loadTotals(), loadProfile()]);
+  if (!totals.ok) {
+    return totals;
   }
   if (!profile.ok) {
     return profile;
   }
   return {
     ok: true,
-    data: { courses: totalsOf(summary.data), skills: skillsOf(profile.data) },
+    data: { courses: totals.data, skills: skillsOf(profile.data) },
   };
 }
 

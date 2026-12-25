@@ -1,5 +1,6 @@
 import type { MyCourse } from '../../_api/my-course';
 import { toCourseRow, type CourseRow } from '../_courses/course-row';
+import { dueOfRow } from '../_courses/path-groups';
 import { homeCoursePath } from '../_ui/routes';
 import type { CourseCard } from './model';
 
@@ -38,5 +39,7 @@ export function courseCards(courses: readonly MyCourse[]): CourseCard[] {
       state: row.state,
       percent: shownPercent(row),
       href: homeCoursePath(id),
+      due: dueOfRow([], row),
+      completedAt: row.completedAt ?? undefined,
     }));
 }

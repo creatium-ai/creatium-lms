@@ -1,0 +1,56 @@
+import type { CourseCard } from '../../_home/model';
+
+/** As many as two rows hold on a wide screen. The rest are on the page with all courses. */
+export const MOST_CARDS = 8;
+
+export type BoardFilter = 'all' | 'in_progress' | 'completed';
+
+type Sorted = Pick<CourseCard, 'state' | 'due' | 'completedAt'>;
+
+/** Late first, then what was begun, then what waits with a date, and the finished ones last. */
+function placeOf({ state, due }: Sorted): number {
+  if (state === 'completed') {
+    return 4;
+  }
+  if (due?.overdue) {
+    return 0;
+  }
+  if (state === 'in_progress') {
+    return 1;
+  }
+  return due === undefined ? 3 : 2;
+}
+
+/** Within the late and the dated ones the soonest comes first; of the finished, the latest. */
+function byDate(one: Sorted, other: Sorted): number {
+  if (one.state === 'completed') {
+    return (other.completedAt ?? '').localeCompare(one.completedAt ?? '');
+  }
+  return one.state === 'in_progress' && !one.due?.overdue
+    ? 0
+    : (one.due?.at ?? '').localeCompare(other.due?.at ?? '');
+}
+
+/** The courses a choice shows, in the order of the board. */
+export const boardOf = (courses: readonly CourseCard[], shown: BoardFilter): CourseCard[] =>
+  courses
+    .filter(({ state }) => shown === 'all' || state === shown)
+    .sort((one, other) => placeOf(one) - placeOf(other) || byDate(one, other));
+
+const MINUTE = 60;
+/** From here on the minutes no longer matter, and would not fit on a phone. */
+const MANY_HOURS = 100;
+
+/** A length as "6h 40m"; null when none was recorded. */
+export function timeText(seconds: number): string | null {
+  if (seconds <= 0) {
+    return null;
+  }
+  const minutes = Math.floor(seconds / MINUTE);
+  const hours = Math.floor(minutes / MINUTE);
+  if (hours === 0) {
+    return minutes === 0 ? '<1m' : `${minutes}m`;
+  }
+  const rest = minutes % MINUTE;
+  return rest === 0 || hours >= MANY_HOURS ? `${hours}h` : `${hours}h ${rest}m`;
+}

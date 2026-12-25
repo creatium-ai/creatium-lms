@@ -133,7 +133,7 @@ export function TalkButton({
   );
 }
 
-/** In the bar of every page but the home, which has the coach itself. Only once one is connected. */
+/** The way to the coach in the bar. Only once one is connected. */
 export function AskCoach(): JSX.Element | null {
   const { coachTalk: styles } = useLook();
   const { coach, isOpen, toggle } = useContext(TalkContext);

@@ -5,7 +5,7 @@ import { resetNavigation } from '../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../test/render';
 import { defaultPictureOf } from '../../../../admin/(shell)/courses/_cover/picture';
 import { courseCards } from '../../../_home/course-cards';
-import { ChangeCourse } from '../ChangeCourse';
+import { BoardCourses } from '../BoardCourses';
 import { CourseAbout } from '../CourseAbout';
 import { Courses } from '../Courses';
 import { Cover } from '../Cover';
@@ -44,11 +44,10 @@ describe('the picture of a course', () => {
     expect(new Set(pictures(container))).toEqual(new Set([address]));
   });
 
-  it.each(CASES)('is the %s one where the course is changed', (_, cover, address) => {
+  it.each(CASES)('is the %s one on the home', (_, cover, address) => {
     const courses = courseCards([courseWith(cover)]);
-    const { container } = renderInTheme(<ChangeCourse courses={courses} hasMore activeId={ID} />);
-    screen.getByRole('button', { name: 'Change course' }).click();
-    return vi.waitFor(() => expect(pictures(container)).toEqual([address]));
+    const { container } = renderInTheme(<BoardCourses courses={courses} hasMore={false} />);
+    expect(pictures(container)).toEqual([address]);
   });
 
   it('is the one the course page is given', () => {

@@ -1,4 +1,5 @@
-import type { Standing } from '../_learning/model';
+import type { PathDue } from '../_courses/path-groups';
+import type { CourseTotals, Standing } from '../_learning/model';
 
 /** What the learner's home shows. Themes decide how it looks, never what it holds. */
 export interface Skill {
@@ -32,17 +33,10 @@ export interface CourseCard {
   percent: number | null;
   /** The home, open on this course. */
   href: string;
-}
-
-/** One card beside the course. Only one of them is `current`: where Continue leads. */
-export interface HomeModule {
-  id: string;
-  title: string;
-  state: 'done' | 'current' | 'started' | 'not_started';
-  /** How far, 0 to 100. */
-  percent: number;
-  /** Its next lesson, or its first one once it is done. */
-  href: string;
+  /** By when it has to be done. Left out: there is no date, or it is done. */
+  due?: PathDue;
+  /** The moment it was completed. Left out while it is not. */
+  completedAt?: string;
 }
 
 /** The course the home is open on. */
@@ -56,12 +50,8 @@ export interface HomeCourse {
   action: 'Start' | 'Continue' | 'Open';
   /** Where the action leads: the next lesson, or the course where it has no lessons to choose. */
   href: string;
-  /** Everything in the course by type. */
-  upskillHref: string;
-  /** A course that was never divided into modules has its lessons as cards. */
-  unit: 'Modules' | 'Lessons';
-  /** Empty for a course of one item. Null when they could not be read. */
-  modules: readonly HomeModule[] | null;
+  /** What it is, or how many of its lessons are done. Null when nobody can say. */
+  about: string | null;
 }
 
 export interface HomeCourses {
@@ -75,7 +65,15 @@ export interface HomeCourses {
   active: HomeCourse | null;
 }
 
+/** What all their courses add up to, also those the home does not list. */
+export type HomeTotals = Pick<
+  CourseTotals,
+  'inProgress' | 'finished' | 'dueSoon' | 'timeSpentSeconds'
+>;
+
 export interface LearnerHome extends HomeCourses {
+  /** Null when they could not be read. */
+  totals: HomeTotals | null;
   /** Null when no coach is linked: the theme then gives its space to the course. */
   coach: Coach | null;
   /** The skills of their profile. Empty for most people. */
