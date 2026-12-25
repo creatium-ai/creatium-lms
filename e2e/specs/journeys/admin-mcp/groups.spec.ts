@@ -33,10 +33,10 @@ test('an admin turns groups of tools on and off, and they stay so', async ({ pag
   });
 
   await test.step('the tools of a group can be read first', async () => {
-    await shell.main.getByRole('button', { name: '10 tools Courses' }).press('Enter');
+    await shell.main.getByRole('button', { name: '3 tools Courses' }).press('Enter');
     const tools = shell.main.getByRole('list', { name: 'Courses' });
-    await expect(tools.getByRole('listitem')).toHaveCount(10);
-    await expect(tools.getByText('Changes', { exact: true })).toHaveCount(7);
+    await expect(tools.getByRole('listitem')).toHaveCount(3);
+    await expect(tools.getByText('Reads', { exact: true })).toHaveCount(3);
     await expectSound(page);
   });
 
@@ -93,7 +93,7 @@ test('the groups fit at every size, closed and open', async ({ page, signInAs })
   await atEverySize(page, async () => {
     await expect(page.getByRole('switch', { name: 'Courses', exact: true })).toBeVisible();
   });
-  await shell.main.getByRole('button', { name: '10 tools Courses' }).click();
+  await shell.main.getByRole('button', { name: '3 tools Courses' }).click();
   await atEverySize(page, async () => {
     await expect(shell.main.getByRole('list', { name: 'Courses' })).toBeVisible();
   });

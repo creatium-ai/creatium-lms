@@ -87,7 +87,7 @@ describe('who connects where', () => {
       [
         'Managers and creators',
         'Profile menu in the admin area',
-        'Their own teams, or the courses they make',
+        'Their own teams, or all courses',
       ],
     ]);
   });
@@ -106,7 +106,7 @@ const groups = (...off: McpToolGroup[]) =>
   McpToolGroup.options.map((id) => ({ id, on: !off.includes(id), tools: [] }));
 
 it.each([
-  ['a company starts', groups('people', 'progress'), 'Which of my courses are still drafts?'],
+  ['a company starts', groups('people', 'progress'), 'Which courses are still drafts?'],
   ['progress is off', groups('progress'), 'Who is in my team?'],
   ['all are on', groups(), 'Who is late in my team?'],
   ['an older API has no groups', undefined, 'Which of my courses are unfinished?'],

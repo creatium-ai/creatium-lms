@@ -105,6 +105,6 @@ export const ROLES: readonly GuideRole[] = [
     key: 'staff',
     who: 'Managers and creators',
     where: 'Profile menu in the admin area',
-    asks: 'Their own teams, or the courses they make',
+    asks: 'Their own teams, or all courses',
   },
 ];

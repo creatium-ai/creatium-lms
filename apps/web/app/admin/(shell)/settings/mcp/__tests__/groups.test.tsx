@@ -133,7 +133,7 @@ it('says that progress names each person, also while people and teams is off', (
     ],
   });
   const row = screen.getByText('Progress and reports').closest('li');
-  expect(row?.textContent).toContain('Shows each person’s name or email.');
+  expect(row?.textContent).toContain("Shows each person's name or email.");
   expect(row?.textContent).toContain('Managers see only their own teams.');
 });
 

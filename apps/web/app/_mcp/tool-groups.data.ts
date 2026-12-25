@@ -43,7 +43,7 @@ export const TOOL_GROUPS: Readonly<Record<McpToolGroup, ToolGroupWords>> = {
     line: {
       ...PEOPLE_LINE,
       // Results name the person even while the group of people is off.
-      company: `Shows each person’s name or email. ${PEOPLE_LINE.company}.`,
+      company: `Shows each person's name or email. ${PEOPLE_LINE.company}.`,
     },
   },
 };
