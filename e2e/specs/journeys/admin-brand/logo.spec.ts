@@ -47,10 +47,13 @@ for (const [name, shape, tile] of TILES) {
   });
 }
 
-/** The size a logo is drawn at, without the empty space that keeps its shape. */
+/** The size a logo is drawn at, without a tile round it or the space that keeps its shape. */
 const drawnSize = (logo: Locator) =>
   logo.evaluate((image: HTMLImageElement) => {
-    const { width, height } = image.getBoundingClientRect();
+    const box = image.getBoundingClientRect();
+    const style = getComputedStyle(image);
+    const width = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const height = box.height - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
     const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
     return { width: image.naturalWidth * scale, height: image.naturalHeight * scale };
   });
