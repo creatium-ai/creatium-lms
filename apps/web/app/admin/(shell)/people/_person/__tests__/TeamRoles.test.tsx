@@ -58,7 +58,7 @@ describe('the roles a person holds over teams', () => {
     (view) => {
       show(view);
       expect(screen.getByRole('link', { name: 'Change on Roles' }).getAttribute('href')).toBe(
-        '/admin/roles',
+        '/admin/roles?role=manager#managers-over-a-unit',
       );
     },
   );

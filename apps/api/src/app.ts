@@ -54,6 +54,7 @@ import { registerProfileRoutes } from './routes/profile.js';
 import { registerSetupRoutes } from './routes/setup.js';
 import { registerScimTokenRoutes } from './routes/scim-tokens.js';
 import { registerStatusRoutes } from './routes/status.js';
+import { registerWebsiteBrandRoutes } from './routes/website-brand.js';
 import { type SampleCourses } from './sample-courses/settings.js';
 import { mountScim } from './scim/endpoint.js';
 import { type ScormContent } from './scorm/launch.js';
@@ -149,6 +150,7 @@ function registerDataRoutes(
   registerMyAccountRoutes(api, db, invites);
   registerContextPolicyRoutes(api, db);
   registerBrandRoutes(api, db);
+  registerWebsiteBrandRoutes(api);
   registerAiCoachRoutes(api, db);
   registerConsentRoutes(api, db, options.connectors);
   registerGroupRoutes(api, db);

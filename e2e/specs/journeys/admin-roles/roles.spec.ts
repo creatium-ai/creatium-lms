@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
-import { expectTouchTarget } from '../../../helpers/targets';
+import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
 import { UNITS } from '../../../mock-api/org-tree-data';
 
 const ROLES_PATH = '/admin/roles';
@@ -15,6 +15,10 @@ async function open(page: Page, query = ''): Promise<void> {
   await page.waitForFunction(() => document.cookie.includes('lms_shell_layout='));
 }
 const main = (page: Page): Locator => page.getByRole('main');
+const roleCards = (page: Page): Locator =>
+  main(page).getByRole('navigation', { name: 'Roles' }).getByRole('link');
+const roleCard = (page: Page, name: string): Locator =>
+  roleCards(page).filter({ hasText: new RegExp(`^${name}`) });
 const region = (page: Page, name: string): Locator => main(page).getByRole('region', { name });
 
 async function expectSound(page: Page): Promise<void> {
@@ -22,6 +26,10 @@ async function expectSound(page: Page): Promise<void> {
   await expectNoHorizontalOverflow(page);
   await expect(main(page).getByText(RAW_API_TEXT)).toHaveCount(0);
 }
+
+/** Opens the search for who gets the role that is picked. */
+const giveThis = (page: Page): Promise<void> =>
+  main(page).getByRole('button', { name: 'Give this role' }).click();
 
 async function pickPerson(page: Page, field: string, text: string, name: string): Promise<void> {
   await main(page)
@@ -40,18 +48,28 @@ test.describe('the roles screen', () => {
     await signInAs('it-admin');
     await open(page);
 
-    await test.step('the page says who can do what, and how many hold each role', async () => {
+    await test.step('a role is picked once, at the top, and the page says how many hold each', async () => {
       await expect(main(page).getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
-      const cards = main(page).getByRole('list', { name: HEADING });
-      const creator = cards.getByRole('button', { name: /^Creator/ });
+      await expect(roleCards(page)).toHaveText([
+        /^Admin3 people$/,
+        /^Creator\d+ people$/,
+        /^Manager\d+ people$/,
+        /^Learner\d+\+? people$/,
+        /^Auditor1 person$/,
+      ]);
+      await expect(roleCard(page, 'Admin')).toHaveAttribute('aria-current', 'true');
+      await expect(main(page).getByRole('tab')).toHaveCount(0);
       if (isMobile) {
-        await expectTouchTarget(creator, 'a role card');
+        await expectTouchTarget(roleCard(page, 'Creator'), 'a role card');
       }
-      await creator.click();
-      await expect(creator).toHaveAttribute('aria-expanded', 'true');
+      await expect(region(page, 'Admin').getByText(/^Runs the whole LMS/)).toBeVisible();
       await expect(
-        cards.getByRole('list', { name: 'What Creator may do' }).getByText('Add courses'),
-      ).toBeVisible();
+        main(page).getByRole('list', { name: 'What Admin may do' }).getByRole('listitem'),
+      ).toHaveCount(7);
+      await expectSound(page);
+    });
+
+    await test.step('the roles side by side are a click away', async () => {
       await main(page).getByText('More about roles').click();
       await expect(main(page).getByRole('heading', { name: 'Roles come from' })).toBeVisible();
       if (!isMobile) {
@@ -70,17 +88,53 @@ test.describe('the roles screen', () => {
       await expect(list.getByText(/Given by the first setup/)).toBeVisible();
     });
 
-    await test.step('another role is a tab away, and its address can be shared', async () => {
-      await main(page)
-        .getByRole('tab', { name: /^Creator/ })
-        .click();
+    await test.step('another role is one press away, and its address can be shared', async () => {
+      await roleCard(page, 'Creator').focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/\?role=author$/);
       await expect(
         main(page).getByRole('list', { name: 'People with the Creator role' }),
       ).toBeVisible();
+      await expect(roleCard(page, 'Creator')).toHaveAttribute('aria-current', 'true');
+      await expect(
+        main(page).getByRole('list', { name: 'What Creator may do' }).getByRole('listitem'),
+      ).toHaveText(['Take courses', 'Add courses']);
       await expectSound(page);
     });
+
+    await test.step('the learners are those with no role, with nothing to give', async () => {
+      await roleCard(page, 'Learner').click();
+      await expect(page).toHaveURL(/\?role=none$/);
+      const learners = main(page).getByRole('list', { name: 'People with no role' });
+      await expect(learners.getByRole('listitem').first()).toBeVisible();
+      await expect(main(page).getByRole('button', { name: 'Give this role' })).toHaveCount(0);
+      await expect(learners.getByRole('button')).toHaveCount(0);
+      await expectSound(page);
+    });
+  });
+
+  test('a name stands close to its email, and still takes a thumb', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    await signInAs('it-admin');
+    await open(page, '?role=author');
+    const holders = main(page).getByRole('list', { name: 'People with the Creator role' });
+    const name = holders.getByRole('link').first();
+    const [nameBox, emailBox] = await Promise.all([
+      name.boundingBox(),
+      holders
+        .getByText(/@example\.org$/)
+        .first()
+        .boundingBox(),
+    ]);
+    const middle = (box: typeof nameBox): number => box!.y + box!.height / 2;
+    expect(middle(emailBox) - middle(nameBox), 'from line to line').toBeLessThanOrEqual(24);
+    if (isMobile) {
+      await expectTouchTarget(name, 'a name');
+      await expectNoSharedTaps(holders.locator('a, button').filter({ visible: true }));
+    }
   });
 
   test('an admin gives a role after saying yes, then removes it', async ({ page, signInAs }) => {
@@ -88,6 +142,7 @@ test.describe('the roles screen', () => {
     await open(page, '?role=author');
 
     await test.step('giving asks first', async () => {
+      await giveThis(page);
       await pickPerson(page, 'Give the Creator role', 'mbeki', 'Grace Mbeki');
       const dialog = page.getByRole('alertdialog');
       await expect(dialog.getByText('Give Grace Mbeki the Creator role?')).toBeVisible();
@@ -100,10 +155,23 @@ test.describe('the roles screen', () => {
       await expect(list.getByRole('link', { name: 'Grace Mbeki' })).toBeVisible();
     });
 
-    await test.step('removing is one click, and the page says so', async () => {
-      await main(page)
-        .getByRole('button', { name: 'Remove the Creator role from Grace Mbeki' })
-        .click();
+    await test.step('removing asks first, and the page says what was done', async () => {
+      const remove = main(page).getByRole('button', {
+        name: 'Remove the Creator role from Grace Mbeki',
+      });
+      const dialog = page.getByRole('alertdialog');
+      await remove.click();
+      await expect(dialog.getByText('Take the Creator role from Grace Mbeki?')).toBeVisible();
+      await expect(dialog.getByText(/can no longer make or publish courses/)).toBeVisible();
+      await expectNoA11yViolations(page);
+      // The focus is on the safe answer, so Enter after a wrong tap changes nothing.
+      await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(dialog).toHaveCount(0);
+      await expect(remove).toBeVisible();
+
+      await remove.click();
+      await dialog.getByRole('button', { name: 'Remove role' }).click();
       await expect(
         main(page)
           .getByRole('status')
@@ -121,6 +189,7 @@ test.describe('the roles screen', () => {
     await open(page);
     const list = main(page).getByRole('list', { name: 'People with the Admin role' });
     await list.getByRole('button', { name: 'Remove the Admin role from Asha Rao' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Remove role' }).click();
     await expect(
       main(page).getByRole('status').filter({ hasText: 'Asha Rao no longer has the Admin role.' }),
     ).toBeVisible();
@@ -146,12 +215,14 @@ test.describe('the roles screen', () => {
     await signInAs('admin');
     await open(page);
     const units = region(page, 'Managers over a unit');
+    await expect(units).toHaveCount(0);
+    await roleCard(page, 'Manager').click();
 
     await test.step('choosing a unit lists its managers and where each came from', async () => {
       await units.getByRole('button', { name: /^Choose a unit/ }).click();
       await page.getByRole('combobox', { name: 'Choose a unit' }).fill('operations');
       await page.getByRole('option', { name: /^Operations$/ }).click();
-      await expect(page).toHaveURL(new RegExp(`unit=${UNITS.operations}`));
+      await expect(page).toHaveURL(new RegExp(`\\?role=manager&unit=${UNITS.operations}`));
       const list = units.getByRole('list', { name: 'Managers of Operations' });
       await expect(list.getByRole('listitem')).toHaveCount(2);
       await expect(list.getByText(/cannot be removed here/)).toBeVisible();
@@ -174,6 +245,11 @@ test.describe('the roles screen', () => {
         await expectTouchTarget(remove, 'remove a manager');
       }
       await remove.click();
+      const dialog = page.getByRole('alertdialog');
+      await expect(
+        dialog.getByText('Remove Grace Mbeki as a manager of Operations?'),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Remove manager' }).click();
       await expect(
         units.getByText('Grace Mbeki is no longer a manager of this unit.'),
       ).toBeVisible();

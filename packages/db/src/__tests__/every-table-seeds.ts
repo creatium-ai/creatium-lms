@@ -130,6 +130,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.libraryItems)
     .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
+  await db
+    .insert(schema.activeCourses)
+    .values({ organisationId: org, userId: lead, courseId: course.id });
   await db.insert(schema.learnerActivity).values({
     organisationId: org,
     userId: lead,

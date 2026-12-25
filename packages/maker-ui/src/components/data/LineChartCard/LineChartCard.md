@@ -23,7 +23,7 @@ import { LineChartCard } from '@open-lms/maker-ui';
 
 ## Props
 
-`ChartCardProps`: `title`, `description`, `data` (`ChartDatum[]`), `xKey`, `xLabel`, `series` (`{ key, label, color? }[]`), `height` (240), `loading`, `emptyState`, `actions`, `formatValue`, `formatAxisValue` (value-axis ticks; defaults to `formatValue`), `formatX`, `xTicks` (x values to label; Recharts picks by default), `labels` (passed to `ChartFrame`), plus:
+`ChartCardProps`: `title`, `description`, `data` (`ChartDatum[]`), `xKey`, `xLabel`, `series` (`{ key, label, color?, muted? }[]`), `height` (240), `loading`, `emptyState`, `actions`, `formatValue`, `formatAxisValue` (value-axis ticks; defaults to `formatValue`), `formatX`, `xTicks` (x values to label; Recharts picks by default), `labels` (passed to `ChartFrame`), plus:
 
 | Prop           | Type                                                 | Default      |
 | -------------- | ---------------------------------------------------- | ------------ |
@@ -34,6 +34,7 @@ import { LineChartCard } from '@open-lms/maker-ui';
 
 - 2px lines, no resting dots, a 4px dot on hover; a `null` value leaves a gap.
 - A line whose color looks like that of a line before it is dashed, in the plot and in the legend: a brand may have one color for everything.
+- A `muted` series is the one the others are compared with: grey with any brand color, and dashed in the plot and in the legend, so it is told apart without its color.
 - The surface is sized from its box with a ResizeObserver, so it follows the card width without overflowing it.
 - Reduced motion (OS or `MotionPreference`) turns the draw-in animation off; the tooltip never animates.
 - Empty when every value is `null` or there are no rows.
@@ -41,4 +42,4 @@ import { LineChartCard } from '@open-lms/maker-ui';
 
 ## Examples
 
-`lineChartCardExamples`: Two series with a gap (follows Simulate loading), Single series, Loading.
+`lineChartCardExamples`: Two series with a gap (follows Simulate loading), Single series, A muted series to compare with, Loading.
