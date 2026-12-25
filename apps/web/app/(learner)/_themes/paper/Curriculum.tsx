@@ -47,7 +47,7 @@ function Lesson(props: LessonProps): JSX.Element {
         <LessonName {...props} />
         <small>{item.kind}</small>
         {item.opensAfter ? (
-          <small>
+          <small className={styles.waits}>
             <VisuallyHidden>Locked. </VisuallyHidden>Opens after {item.opensAfter}
           </small>
         ) : null}

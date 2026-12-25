@@ -167,6 +167,10 @@
   outline-offset: 2px;
 }
 
+.waits {
+  display: block;
+}
+
 .done {
   flex: none;
   color: var(--teal-mid);
@@ -246,7 +250,8 @@
     color: var(--number);
   }
 
-  .name small {
+  /* What a locked lesson waits for is said on a phone too: the picture alone does not tell. */
+  .name small:not(.waits) {
     position: absolute;
     width: 1px;
     height: 1px;

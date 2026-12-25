@@ -41,12 +41,10 @@ function Go({ item }: { item: CourseItem }): JSX.Element {
   );
 }
 
-/** What a row that cannot be opened yet waits for: a lesson, or a whole module before it. */
-function Wait({ lesson, module }: { lesson?: string; module: string | null }): JSX.Element {
-  return lesson === undefined ? (
-    <span className={styles.note}>After {module}</span>
-  ) : (
-    <span className={styles.note}>
+/** Under the name, which a long title beside it would leave no room. */
+function LockedAfter({ lesson }: { lesson: string }): JSX.Element {
+  return (
+    <span className={styles.after}>
       <LockIcon size={14} /> <VisuallyHidden>Locked. </VisuallyHidden>Opens after {lesson}
     </span>
   );
@@ -60,9 +58,13 @@ export function CourseRow({ item, number, module, opensAfter }: RowData): JSX.El
       {module === null ? null : <h2>{module}</h2>}
       <div className={styles.row}>
         <span className={styles.number}>{number}</span>
-        <span className={styles.title}>{item.title}</span>
+        <span className={styles.title}>
+          {item.title}
+          {waits && item.opensAfter ? <LockedAfter lesson={item.opensAfter} /> : null}
+        </span>
         {item.done ? <span className={styles.note}>Done</span> : null}
-        {waits ? <Wait lesson={item.opensAfter} module={opensAfter} /> : <Go item={item} />}
+        {waits && !item.opensAfter ? <span className={styles.note}>After {opensAfter}</span> : null}
+        {waits ? null : <Go item={item} />}
       </div>
     </li>
   );

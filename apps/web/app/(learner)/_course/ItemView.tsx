@@ -136,8 +136,8 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const { item } = place;
   const single = isSingle(outline);
   const text = about ?? item.description;
-  // What is played has its title under it. What is read begins with it.
-  const isRead = item.kind === 'page';
+  // What is played has its title under it. What is read, or still locked, begins with it.
+  const isRead = item.kind === 'page' || item.opensAfter !== undefined;
   const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>

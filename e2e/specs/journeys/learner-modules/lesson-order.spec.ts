@@ -43,7 +43,7 @@ test.describe('a course whose lessons open in order', () => {
       await expect(learner.next).toHaveCount(0);
       await learner.button('Play video').click();
       await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
-      await expect(learner.next).toContainText('Our pricing page');
+      await expect(learner.next).toHaveAccessibleName('Next lesson: Our pricing page');
       await learner.showItems();
       await expect(learner.inOutline('Our pricing page')).toBeVisible();
     });
