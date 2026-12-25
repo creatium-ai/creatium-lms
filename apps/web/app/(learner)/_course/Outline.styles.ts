@@ -34,11 +34,11 @@ export const Split = styled('div')({
   minWidth: 0,
   marginBlock: CLEAR,
   // Without a list a player as wide as the page would push its own title off the screen.
-  '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
+  '&:not(:has(> * > nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
   [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginBlock: '10px 24px' },
   [CURRICULUM_BESIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
-    '&:has(> nav)': {
+    '&:has(> * > nav)': {
       gridTemplateColumns: 'minmax(0, 1fr) clamp(280px, 30%, 344px)',
       // The player and its title are in the middle of what the window has left. The list reaches
       // into the room below them and has no say in it, so opening a module moves nothing.
@@ -47,8 +47,7 @@ export const Split = styled('div')({
       flex: '1 0 auto',
       alignItems: 'start',
       marginBlock: 0,
-      '& > :not(nav)': { gridRow: 2 },
-      '& > nav': { gridRow: '2 / -1' },
+      '& > *': { gridRow: 2 },
     },
   },
 });
@@ -80,16 +79,27 @@ export const Column = styled('div')({
   },
 });
 
+/** The room of the list. It takes what the player leaves, so a long list never makes the page longer. */
+export const ListRoom = styled('div')({
+  minWidth: 0,
+  [CURRICULUM_BESIDE]: {
+    '&&': { gridRow: '2 / -1' },
+    boxSizing: 'border-box',
+    alignSelf: 'stretch',
+    contain: 'size',
+    // Level with the player, below the way back.
+    paddingBlock: `${ABOVE_PLAYER}px ${GAP}px`,
+  },
+});
+
 export const GLASS = { background: 'var(--glass)', border: GLASS_EDGE };
 
 /** Beside the player it stays in view and scrolls by itself: a course can hold 200 items. */
 export const besidePlayer = (theme: Theme) => ({
   [CURRICULUM_BESIDE]: {
     position: 'sticky' as const,
-    // Level with the player, below the way back.
-    marginTop: ABOVE_PLAYER,
     top: theme.maker.space.md,
-    maxHeight: `min(100% - ${ABOVE_PLAYER + GAP}px, 100svh - ${theme.maker.space.md * 2}px)`,
+    maxHeight: `min(100%, 100svh - ${theme.maker.space.md * 2}px)`,
     overflowY: 'auto' as const,
     overscrollBehavior: 'contain',
     scrollbarWidth: 'thin' as const,

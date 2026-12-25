@@ -13,7 +13,7 @@ import {
   Words,
 } from '../../_course/Curriculum.styles';
 import { About, Card } from '../../_course/LessonCard.styles';
-import { Column, Split } from '../../_course/Outline.styles';
+import { Column, ListRoom, Split } from '../../_course/Outline.styles';
 import { CoverBox } from '../../_course/Video.styles';
 import { useLook } from './look';
 import { Line, Shape, Times } from './pieces';
@@ -109,7 +109,9 @@ export function LessonShape(): JSX.Element {
           </StepsRow>
         </Card>
       </Column>
-      <CurriculumShape />
+      <ListRoom>
+        <CurriculumShape />
+      </ListRoom>
     </Split>
   );
 }

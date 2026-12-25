@@ -2,6 +2,7 @@
 
 import { useRef, type JSX, type ReactNode } from 'react';
 import { Head, Lessons, Sheet } from './Curriculum.styles';
+import { ListRoom } from './Outline.styles';
 import { Ring } from './Ring';
 import { useCurrentInView } from './use-current-in-view';
 
@@ -23,15 +24,17 @@ export function CurriculumSheet(props: CurriculumSheetProps): JSX.Element {
   const sheet = useRef<HTMLElement>(null);
   useCurrentInView(sheet);
   return (
-    <Sheet ref={sheet} aria-label="Curriculum">
-      <Head>
-        <div>
-          <h2>{title}</h2>
-          <p>{progress}</p>
-        </div>
-        <Ring value={value} percent={percent} />
-      </Head>
-      <Lessons>{children}</Lessons>
-    </Sheet>
+    <ListRoom>
+      <Sheet ref={sheet} aria-label="Curriculum">
+        <Head>
+          <div>
+            <h2>{title}</h2>
+            <p>{progress}</p>
+          </div>
+          <Ring value={value} percent={percent} />
+        </Head>
+        <Lessons>{children}</Lessons>
+      </Sheet>
+    </ListRoom>
   );
 }

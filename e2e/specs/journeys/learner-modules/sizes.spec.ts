@@ -70,18 +70,13 @@ test.describe('a course made of modules, at every size', () => {
     await signInAs('modules-learner');
     const room = async () => {
       const box = async (part: Locator) => (await part.boundingBox())!;
-      const [menu, back, card] = [
+      const [menu, back, last] = [
         await box(page.getByRole('banner')),
         await box(page.getByRole('main').getByRole('link', { name: 'Sales onboarding' })),
-        await box(
-          page
-            .getByRole('main')
-            .locator('section')
-            .filter({ has: page.locator('h1') }),
-        ),
+        await box(page.getByText('What a customer means by')),
       ];
       const { height } = page.viewportSize()!;
-      return { above: back.y - menu.y - menu.height, below: height - card.y - card.height };
+      return { above: back.y - menu.y - menu.height, below: height - last.y - last.height };
     };
     await page.setViewportSize({ width: 1440, height: 1000 });
     await learner.open(path('onboarding', 2));
