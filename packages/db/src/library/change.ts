@@ -71,7 +71,8 @@ const isStale = (item: LibraryItemRow, seen: Date | undefined): boolean =>
 
 /**
  * Changes the library alone: courses keep the copy they have. Undefined when there is no such item.
- * Nothing is changed for a sender who saw it as it was before someone else's change.
+ * Nothing is changed for a sender who saw it as it was before someone else's change, unless what
+ * they send is already stored: that is a change sent twice, and there is nothing to lose.
  */
 export const updateLibraryItem = (
   db: Database,
@@ -82,10 +83,10 @@ export const updateLibraryItem = (
 ): Promise<LibraryItemRecord | 'changed_elsewhere' | undefined> =>
   db.transaction(async (tx) => {
     const item = await held(tx, actor, id);
-    if (item && isStale(item, seenUpdatedAt)) {
+    const changed = item ? changedFields(item, changes) : [];
+    if (item && changed.length > 0 && isStale(item, seenUpdatedAt)) {
       return 'changed_elsewhere';
     }
-    const changed = item ? changedFields(item, changes) : [];
     if (changed.length > 0) {
       const { content, ...rest } = changes;
       await tx
