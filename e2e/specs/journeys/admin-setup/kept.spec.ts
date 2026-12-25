@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { atEverySize } from '../../../helpers/every-size';
 import { pickFile } from '../../../helpers/files';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -17,6 +17,9 @@ const PHOTO = new URL(
 const LOGO =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">' +
   '<circle cx="100" cy="100" r="90" fill="#1447C8"/></svg>';
+
+const SKIP_KEEPS = 'If you skip, your logo and color stay in this tab';
+const NO_ANSWER = [/ERR_INTERNET_DISCONNECTED/, /request failed: /];
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 });
 const ink = (page: Page) => page.getByRole('radio', { name: 'Ink' });
@@ -53,7 +56,8 @@ test('the emails to invite stay through Back and a reload, until they are sent',
   page,
   signInAs,
 }) => {
-  await signInAs('new-admin');
+  // The mock lets only an admin among its listed people invite.
+  await signInAs('it-admin');
   await page.goto('/admin/setup?step=content');
   await press(page, 'Skip', 'Invite your team');
   const emails = page.getByRole('list', { name: 'Emails' }).getByRole('listitem');
@@ -94,11 +98,10 @@ test('a picture the tab has no room for is named after the reload', async ({ pag
   await page.goto('/admin/setup');
   await fillTab(page);
   await ink(page).check();
-  const shown = page.locator('img[src^="data:image/"]');
   await pickFile(
     page.locator('input[type=file][aria-label^="Change"]'),
     { name: 'photo.webp', mimeType: 'image/webp', buffer: await readFile(PHOTO) },
-    shown.first(),
+    page.locator('[style*="data:image/"]'),
   );
   await page.reload();
   await expect(ink(page)).toBeChecked();
@@ -107,28 +110,41 @@ test('a picture the tab has no room for is named after the reload', async ({ pag
   await atEverySize(page, () => expect(lost).toBeVisible());
 });
 
-test('what could not be saved is kept after Skip, and saved on the last page', async ({
-  page,
-  signInAs,
-}) => {
-  await signInAs('new-admin');
+/** Picks a color and a logo, and presses Continue while no answer can come. */
+async function failToSave(page: Page): Promise<void> {
   await page.goto('/admin/setup');
   await page.getByLabel('Company name').fill('North School');
   await press(page, 'Continue', 'Start with a course');
   await press(page, 'Back', 'Make it yours');
   await ink(page).check();
   await pickLogo(page);
-  await page.route('**/admin/setup*', (route) =>
-    route.request().method() === 'POST' ? route.abort() : route.fallback(),
-  );
+  await page.context().setOffline(true);
   await page.waitForTimeout(READ_MS);
   await page.getByRole('button', { name: 'Continue' }).click();
-  const kept = page.getByText('If you skip, your logo and color stay in this tab');
-  await expect(kept).toBeVisible();
-  await atEverySize(page, () => expect(kept).toBeVisible());
+  await expect(page.getByText(SKIP_KEEPS)).toBeVisible();
+  await page.context().setOffline(false);
+}
 
+test('says that Skip loses nothing when the brand could not be saved', async ({
+  pageExpecting,
+  signInAs,
+}) => {
+  test.slow();
+  const page = await pageExpecting(NO_ANSWER);
+  await signInAs('new-admin');
+  await failToSave(page);
+  await atEverySize(page, () => expect(page.getByText(SKIP_KEEPS)).toBeVisible());
+});
+
+test('what could not be saved is kept after Skip, and saved on the last page', async ({
+  pageExpecting,
+  signInAs,
+}) => {
+  test.slow();
+  const page = await pageExpecting(NO_ANSWER);
+  await signInAs('new-admin');
+  await failToSave(page);
   await press(page, 'Skip', 'Start with a course');
-  await page.unroute('**/admin/setup*');
   await press(page, 'Skip', 'Invite your team');
   await press(page, 'Skip', 'Your LMS is ready');
   const notYet = page.getByText('Your logo and color are not saved yet.');
