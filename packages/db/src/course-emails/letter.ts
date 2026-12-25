@@ -45,19 +45,8 @@ const byDay = (one: LetterCourse, other: LetterCourse): number => {
   return first < second ? -1 : 1;
 };
 
-/**
- * Who the email goes to and the courses in it, or nothing when there is nothing left to say. Asked
- * right before sending: they still have the course, did not complete it and are not deactivated, and
- * the company still has these emails on. A course that is not published any more goes back to the
- * queue first, and has an email of its own once it is.
- */
-export async function readCourseLetter(
-  db: Database,
-  taken: TakenEmail,
-): Promise<CourseLetter | undefined> {
-  await putBackEmails(db, taken);
-  const { claim, userId } = taken;
-  const rows = await rowsOf<Row>(
+const readRows = (db: Database, { claim, userId }: TakenEmail): Promise<Row[]> =>
+  rowsOf<Row>(
     db,
     sql`select c.id::text as "id", c.title, u.email, u.display_name as "name",
           o.name as "companyName", o.slug, ${dueOfEnrolment} as "due",
@@ -70,6 +59,27 @@ export async function readCourseLetter(
         where enrolments.user_id = ${userId}
           and enrolments.removed_at is null and enrolments.completed_at is null
           and enrolments.course_id in (select q.course_id from mail_queue q where q.claim = ${claim})`,
+  );
+
+/**
+ * Who the email goes to and the courses in it, or nothing when there is nothing left to say. Asked
+ * right before sending: they still have the course, did not complete it and are not deactivated, and
+ * the company still has these emails on. A course that is not published any more goes back to the
+ * queue first, and has an email of its own once it is.
+ *
+ * Both see the same moment, so each course is either told of as it was then, or waits. When the rows
+ * of the queue are changed meanwhile this fails, and the email is tried again.
+ */
+export async function readCourseLetter(
+  db: Database,
+  taken: TakenEmail,
+): Promise<CourseLetter | undefined> {
+  const rows = await db.transaction(
+    async (tx) => {
+      await putBackEmails(tx, taken);
+      return readRows(tx, taken);
+    },
+    { isolationLevel: 'repeatable read' },
   );
   if (rows.length === 0) {
     return undefined;
