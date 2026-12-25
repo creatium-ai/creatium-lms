@@ -10,7 +10,7 @@ This works when your install has one company, company sign-up is off, and email 
 2. Choose **Google Workspace or Gmail**, **Microsoft 365** or **Another provider**, and enter the account and the sender.
 3. Choose **Send me a test email**, then **Save**.
 
-If the page says that `CONNECTOR_SECRETS_KEY` is missing, make one with `openssl rand -base64 32`, add it to the API's settings and start the API again. Keep a copy apart from your database backup.
+If the page says that email can't be set up yet, `CONNECTOR_SECRETS_KEY` is missing. Make one with `openssl rand -base64 32`, add it to the API's settings and start the API again. Keep a copy apart from your database backup.
 
 **Forgot password?** and emailed sign-in codes do not use this account. They need the settings below.
 
