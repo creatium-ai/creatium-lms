@@ -48,11 +48,15 @@ const phone: CSSObject = {
   },
 };
 
+/** A long address in one of its parts is cut there. Without this it makes the panel wider than the page. */
+const narrow: CSSObject = { minWidth: 0, '& > *': { minWidth: 0 } };
+
 /** The panel every step of adding a lesson is in. */
 export const AddPanel = styled(Dialog)(({ theme }) => ({
   ...wash(theme),
   ...head,
   ...sections(theme),
+  ...narrow,
   width: 'min(760px, 100%)',
   borderRadius: 28,
   [theme.breakpoints.down('sm')]: phone,

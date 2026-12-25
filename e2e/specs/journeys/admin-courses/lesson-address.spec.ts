@@ -23,3 +23,18 @@ test('a lesson address is refused in the dialog, with the reason', async ({ page
   await courses.dialogButton('Add web page').click();
   await expect(courses.dialog.getByText(/This address is too long/)).toBeVisible();
 });
+
+test('a long lesson address leaves the button that adds it in the window', async ({
+  page,
+  signInAs,
+}) => {
+  const modules = new ModulesPage(page);
+  const { courses } = modules;
+  await signInAs('author');
+  await modules.open(COURSES.divided);
+  await courses.startItem(D.practice);
+
+  await courses.dialogField('Link').fill(`https://learn.example.org/${'a'.repeat(300)}`);
+
+  await expect(courses.dialogButton('Add web page')).toBeInViewport({ ratio: 1 });
+});
