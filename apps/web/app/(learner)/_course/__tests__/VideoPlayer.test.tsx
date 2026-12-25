@@ -603,7 +603,7 @@ describe('a refusal in the middle of a video', () => {
   ])(
     'takes the player away with a clear message when %s',
     async (_name, code, status, title, body) => {
-      vi.mocked(sendProgress).mockResolvedValueOnce(refused(code, status, 'req-8'));
+      vi.mocked(sendProgress).mockResolvedValue(refused(code, status, 'req-8'));
       show();
       await begin();
       await play(30);

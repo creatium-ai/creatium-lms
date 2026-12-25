@@ -463,3 +463,64 @@ describe('playing again after a pause', () => {
     expect(reports()).toBe(before + 2);
   });
 });
+
+describe('an API from before the parts of a video', () => {
+  const REFUSED: Answer = {
+    ok: false,
+    failure: { code: 'validation_failed', status: 400, requestId: 'r1' },
+  };
+  const bodies = () => vi.mocked(sendProgress).mock.calls.map(([, body]) => body);
+  /** Refuses the field, as an API that does not know it. */
+  const old = () =>
+    vi
+      .mocked(sendProgress)
+      .mockImplementation(async (_id, body) => (body.seen === undefined ? ok() : REFUSED));
+
+  it('gets the same report again without them, and every later one without them', async () => {
+    old();
+    const player = await open();
+    await player.loaded();
+    await player.play(60);
+    const figures = { launchId: LAUNCH_ID, positionSeconds: 30, watchedSeconds: 30 };
+    expect(bodies()).toStrictEqual([
+      { ...figures, seen: [[0, 30]] },
+      figures,
+      { ...figures, positionSeconds: 60, watchedSeconds: 60 },
+    ]);
+    expect(player.views.every(({ stopped, retrying }) => stopped === null && !retrying)).toBe(true);
+  });
+
+  it('stops the player as before when it refuses the report without them too', async () => {
+    vi.mocked(sendProgress).mockResolvedValue(REFUSED);
+    const player = await open();
+    await player.loaded();
+    await player.play(90);
+    expect(reports()).toBe(2);
+    expect(player.views.at(-1)?.stopped).toEqual({ code: 'validation_failed', requestId: 'r1' });
+  });
+
+  it.each([
+    ['not_enrolled', 403],
+    ['launch_superseded', 409],
+    ['unauthenticated', 401],
+  ])('is not what any other refusal means: %s is sent once', async (code, status) => {
+    vi.mocked(sendProgress).mockResolvedValue({
+      ok: false,
+      failure: { code, status, requestId: null },
+    });
+    const player = await open();
+    await player.loaded();
+    await player.play(30);
+    expect(reports()).toBe(1);
+    expect(player.views.at(-1)?.stopped?.code).toBe(code);
+  });
+
+  it('is not what a lost connection means: the parts are sent again', async () => {
+    vi.mocked(sendProgress).mockResolvedValueOnce(OFFLINE);
+    const player = await open();
+    await player.loaded();
+    await player.play(35);
+    expect(bodies()).toHaveLength(2);
+    expect(bodies().every(({ seen }) => seen !== undefined)).toBe(true);
+  });
+});

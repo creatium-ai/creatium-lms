@@ -1,7 +1,7 @@
 import type { LaunchResponse } from '@open-lms/contracts';
-import { sendProgress } from '../_client/learner-api';
 import { createReporter, type PlayerReading, type Reporter, type ReporterWorld } from './reporter';
 import { typedLength } from './resume-at';
+import { reportSender } from './send-report';
 import type { SessionFlags, SessionHooks, VideoSession } from './session-types';
 import { later, VideoLoader } from './video-loader';
 import { createWatchMeter, type PlaySample, type WatchMeter } from './watch-meter';
@@ -69,10 +69,10 @@ class Session implements VideoSession {
   }
 
   private world(): ReporterWorld {
+    const send = reportSender(this.launch);
     return {
       send: (report) => {
-        const { launchId, attempt } = this.launch;
-        const sending = sendProgress(attempt.attemptId, { launchId, ...report });
+        const sending = send(report);
         this.lastSend = sending;
         return sending;
       },
