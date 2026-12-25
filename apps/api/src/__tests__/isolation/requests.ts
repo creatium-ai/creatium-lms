@@ -546,6 +546,11 @@ const requests: Record<string, With | With[]> = {
     () => ({ key: 'sk_live_made-up-0002' }),
   ),
   'DELETE /admin/creatium': at(() => CREATIUM),
+  'GET /creatium/courses': at(() => '/creatium/courses'),
+  'POST /creatium/courses': at(
+    () => '/creatium/courses',
+    () => ({ title: 'New', topic: 'Ladders', themeId: 't1' }),
+  ),
   'GET /admin/connector-apps': at(() => '/admin/connector-apps'),
   'PUT /admin/connector-apps/:provider': at(
     () => APP,
@@ -602,6 +607,7 @@ export const leftOut: Record<string, string> = {
   'POST /admin/lti/keys/rotate': 'the keys of the install',
   'POST /admin/ai-provider/:provider/check': 'calls the provider with the key it is given',
   'POST /admin/creatium/check': 'calls Creatium with the key it is given',
+  'GET /creatium/options': 'asks Creatium with the key of the caller’s organization',
   'POST /me/connectors/:provider/sign-in': 'sends the caller to the provider',
   'POST /me/connectors/finish': 'the secret state is the credential, and it is one person’s',
   'POST /me/connectors/:provider/sync': 'calls the provider for the caller',

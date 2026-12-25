@@ -82,10 +82,16 @@ it('lets assistants create drafts only after an admin confirms what that means',
   renderInTheme(<Controls settings={initial} />);
   expect(toggle('Create drafts').getAttribute('aria-checked')).toBe('false');
   expect(screen.queryByText(/they can also create drafts/)).toBeNull();
+  expect(reasonOf('Create drafts')).toBeUndefined();
+  expect(
+    screen.getByText(/spend its tokens, and it puts each lesson at an open link/),
+  ).toBeTruthy();
   fireEvent.click(toggle('Create drafts'));
   const dialog = screen.getByRole('alertdialog');
   expect(dialog.textContent).toContain('Turn on creating drafts?');
   expect(dialog.textContent).toContain('A person still publishes it');
+  expect(dialog.textContent).toContain('spends your company’s Creatium tokens');
+  expect(dialog.textContent).toContain('anyone who has it can open, before anyone checks it');
   expect(saveMcp).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
   await waitFor(() => expect(toggle('Create drafts').getAttribute('aria-checked')).toBe('true'));

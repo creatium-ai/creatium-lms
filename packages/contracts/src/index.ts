@@ -14,6 +14,7 @@ export * from './group-role-mappings.js';
 export * from './connectors.js';
 export * from './ai-provider.js';
 export * from './creatium.js';
+export * from './creatium-courses.js';
 export * from './mail-settings.js';
 export * from './groups.js';
 export * from './lti.js';

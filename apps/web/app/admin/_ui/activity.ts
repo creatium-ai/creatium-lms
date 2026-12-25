@@ -106,6 +106,7 @@ const DID: Readonly<Record<string, string>> = {
   'ai_provider.chosen': 'chose the AI provider',
   'creatium.key_saved': 'saved the Creatium key for',
   'creatium.key_removed': 'removed the Creatium key for',
+  'creatium.course_asked': 'asked Creatium for a course for',
   'learning_path.created': 'created',
   'learning_path.updated': 'changed',
   'learning_path.deleted': 'deleted',

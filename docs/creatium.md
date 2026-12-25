@@ -1,8 +1,8 @@
 # Creatium
 
 Creatium makes courses with AI. It is a paid service, and a company uses it with its own account. An
-admin saves the account's API key in **Settings > AI > Creatium**. Nothing in the LMS makes courses
-with it yet: this page is the base for that.
+admin saves the account's API key in **Settings > AI > Creatium**. Authors then ask Claude or ChatGPT
+for a course, and it arrives in the LMS as a draft.
 
 ## Set up the server
 
@@ -23,6 +23,31 @@ the log says so, and `/ready` shows `"creatium": false`.
 
 To limit what a leaked key could do, use a Creatium user made only for the LMS, leave out the
 permission to delete, and give the key an end date.
+
+## Make a course by chat
+
+This also needs [assistants that may write](deploy.md#let-assistants-create-draft-courses), and
+SCORM courses [turned on](deploy.md#scorm-and-cmi5-courses).
+
+An author asks, for example, "Make a 10-slide course on ladder safety with Creatium". The assistant
+lists your Creatium themes, agrees the details with the author, and sends the request. When Creatium
+is done, the server fetches the course and adds it under **Courses** as an unpublished draft. The
+chat can be closed meanwhile. A person checks the draft, and publishes and assigns it.
+
+- **It spends Creatium tokens.** At most three courses are made at once for one organization. The
+  same request sent twice is made once.
+- **There is no budget here.** Anyone who manages courses can ask for one course after another, as
+  long as assistants may create drafts. The Creatium account's own limits are what stops them.
+- **What the author wrote goes to Creatium**: the title, topic, audience, objective and any source
+  text. The LMS deletes its own copy once Creatium has the request, or the request fails.
+- **The lesson also gets a link at Creatium that anyone who has it can open.** Creatium makes a SCORM
+  package only of a published lesson. Do not put confidential material in one.
+- **Learners play it from Creatium.** The package opens the lesson there, so their browser has to
+  reach Creatium.
+- **Change the key when no course is being made.** A course that is being made waits for a key of the
+  same Creatium user. With another user's key it cannot be fetched, but its lesson stays in Creatium.
+- Creatium has 11 hours to finish. If a course fails, the author can ask the assistant why. A lesson
+  that Creatium did finish stays in your Creatium account.
 
 ## How the key is kept
 

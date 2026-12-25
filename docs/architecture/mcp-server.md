@@ -108,11 +108,14 @@ The install administrator registers each client once. Every learner grants acces
 | `get_course`              | `GET /me/courses/:courseId` | One course, its completion rule and attempt, without a launch URL     |
 | `get_my_progress`         | `GET /me/progress`          | Counts by status or a single course with `?courseId=<uuid>`           |
 
-One more adds something. It is listed only when [all four sides agree](#letting-assistants-write):
+The rest are for authors. They are listed only when [all four sides agree](#letting-assistants-write):
 
-| Tool                  | Route                  | What it does                                                             |
-| --------------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `create_draft_course` | `POST /courses/drafts` | Adds an empty, unpublished course: a title, a description and objectives |
+| Tool                     | Route                    | What it does                                                                        |
+| ------------------------ | ------------------------ | ----------------------------------------------------------------------------------- |
+| `create_draft_course`    | `POST /courses/drafts`   | Adds an empty, unpublished course: a title, a description and objectives            |
+| `get_creatium_options`   | `GET /creatium/options`  | The themes and presenters at Creatium.                                              |
+| `create_creatium_course` | `POST /creatium/courses` | Asks [Creatium](../creatium.md) for a course, which arrives as an unpublished draft |
+| `list_creatium_courses`  | `GET /creatium/courses`  | How the caller's own requests are coming along.                                     |
 
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
@@ -209,7 +212,9 @@ command-line clients send none.
 ## Letting assistants write
 
 An assistant acts on what it reads, and what it reads may be written by someone else. So it may
-only add things that wait for a person: it never publishes, assigns, changes or deletes. A tool that
+only add things that wait for a person: it never publishes, assigns, changes or deletes in the LMS. One tool
+does reach further: a course made with [Creatium](../creatium.md) spends the company's tokens there,
+and its lesson gets an open link at Creatium before anyone checks it. The switch says so. A tool that
 writes is offered, and can be called, only when all four of these agree:
 
 | Who decides      | How                                                             | Starts    |

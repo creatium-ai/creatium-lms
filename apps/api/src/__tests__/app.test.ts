@@ -173,7 +173,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only the five learner reads and the draft course as MCP tools', () => {
+  it('offer only the five learner reads and the tools for authors as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -184,6 +184,9 @@ describe('the routes', () => {
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
+      'get_creatium_options get /creatium/options',
+      'list_creatium_courses get /creatium/courses',
+      'create_creatium_course post /creatium/courses',
     ]);
   });
 
@@ -306,6 +309,9 @@ describe('the routes', () => {
       'put /admin/creatium': 'platform.manage',
       'delete /admin/creatium': 'platform.manage',
       'post /admin/creatium/check': 'platform.manage',
+      'get /creatium/options': 'courses.manage',
+      'get /creatium/courses': 'courses.manage',
+      'post /creatium/courses': 'courses.manage',
       'patch /admin/mcp': 'platform.manage',
       'get /admin/scim/tokens': 'platform.manage',
       'post /admin/scim/tokens': 'platform.manage',

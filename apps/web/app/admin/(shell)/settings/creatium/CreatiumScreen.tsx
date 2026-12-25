@@ -103,7 +103,7 @@ function KeyCard({ form }: { form: CreatiumForm }): JSX.Element {
     void run('save');
   };
   return (
-    <SectionCard title={C.CARD_TITLE}>
+    <SectionCard title={C.CARD_TITLE} description={C.BY_CHAT}>
       <Form onSubmit={submit} noValidate>
         <SavedKeyRow form={form} onRemove={() => setRemoving(true)} />
         {ready && keyOpen ? <KeyField form={form} /> : null}
