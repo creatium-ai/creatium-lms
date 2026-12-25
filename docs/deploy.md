@@ -803,8 +803,8 @@ Repeating the current answers changes nothing. If the API returns
 
 "Try a sample course" in setup adds one small built-in course. To give every company one or more
 courses of your own instead, write them in a JSON file and give the API its path in
-`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
-has no setting for it yet.
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. With the
+Helm chart, pass the file as [`sampleCourses`](../deploy/helm/README.md#ready-made-courses) instead.
 
 ```json
 {
@@ -856,10 +856,11 @@ after it opens again, and the organisation of the sample data gets none.
 
 After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
 
-After a change to the file, start the API again. A course added to the file goes to every company it is
-for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
-is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
-with another title it counts as a new course, and every company gets it again.
+After a change to the file, start the API again. The Helm chart does that itself. A course added to
+the file goes to every company it is for, and one whose `onlyFor` gained a company goes to that
+company. A course that companies already have is not changed, and is not taken away when it leaves
+the file or `onlyFor`. Keep its title in the file: with another title it counts as a new course, and
+every company gets it again.
 
 **Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
 an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
