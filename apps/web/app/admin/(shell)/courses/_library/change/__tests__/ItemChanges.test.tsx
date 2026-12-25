@@ -193,6 +193,33 @@ describe('editing an item', () => {
     expect(await dialog().findByText(/This item is no longer in the library/)).toBeTruthy();
     expect(title().value).toBe('Our pricing page 2');
   });
+
+  describe('letters typed while it is being saved', () => {
+    async function typeWhileSaving(answer: unknown): Promise<void> {
+      const saving = Promise.withResolvers<unknown>();
+      actions.changeItemAction.mockReturnValueOnce(saving.promise);
+      renderInTheme(<LibraryScreen view={view([PAGE])} />);
+      await choose('Edit');
+      await userEvent.type(title(), ' 2');
+      await save();
+      await userEvent.type(title(), '026');
+      saving.resolve(answer);
+      await dialog().findByRole('alert');
+    }
+
+    it('stay when the save is refused, with the focus where it was', async () => {
+      await typeWhileSaving({ kind: 'unreachable' });
+      expect(title().value).toBe('Our pricing page 2026');
+      expect(document.activeElement).toBe(title());
+    });
+
+    it('stay on the item as someone else saved it first', async () => {
+      const latest: LibraryCard = { ...PAGE, description: 'Their words' };
+      await typeWhileSaving({ kind: 'changed_elsewhere', latest });
+      expect(title().value).toBe('Our pricing page 2026');
+      expect(dialog().getByDisplayValue('Their words')).toBeTruthy();
+    });
+  });
 });
 
 describe('archiving and restoring', () => {

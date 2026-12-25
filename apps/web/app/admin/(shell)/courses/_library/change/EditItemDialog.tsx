@@ -18,7 +18,7 @@ export function EditItemDialog({ item, onSaved, onClose }: EditItemDialogProps):
   const { seen, clashes, send } = useNewestVersion(item);
   const form: ItemForm = useItemForm({
     initial: itemValuesOf(seen),
-    send: (values) => send(values, form.replace),
+    send: (values) => send(values, form),
     onSaved,
   });
   return (

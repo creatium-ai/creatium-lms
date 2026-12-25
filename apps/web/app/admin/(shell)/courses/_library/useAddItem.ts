@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
@@ -33,8 +33,15 @@ function useValues(initial: ItemValues, isNew: boolean) {
     setFilled(asVideoLink);
     setErrors({});
   };
-  const replace = (values: ItemValues) => setFilled({ values });
-  return { values: link.shown(filled.values), set, replace, makeLink, errors, setErrors };
+  const replace = (next: ItemValues) => setFilled({ values: next });
+  const values = link.shown(filled.values);
+  const newest = useRef(values);
+  useEffect(() => {
+    newest.current = values;
+  });
+  /** What the form holds by now, for an answer that comes while someone types on. */
+  const typed = () => newest.current;
+  return { values, typed, set, replace, makeLink, errors, setErrors };
 }
 
 /** What is wrong with the form. An item can keep a video page it was saved with. */
@@ -55,7 +62,8 @@ export interface ItemFormOptions {
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
 export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormOptions) {
-  const { values, set, replace, makeLink, errors, setErrors } = useValues(initial, isNew);
+  const { setErrors, ...fields } = useValues(initial, isNew);
+  const { values } = fields;
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -92,7 +100,7 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
     finish(await send(values).catch((): Sent => ({ kind: 'unreachable' })));
   };
 
-  return { values, set, replace, makeLink, errors, problem, busy, submit };
+  return { ...fields, problem, busy, submit };
 }
 
 export type ItemForm = ReturnType<typeof useItemForm>;

@@ -19,7 +19,7 @@ type FieldsProps = Pick<ItemForm, 'values' | 'errors' | 'set' | 'makeLink' | 'bu
 
 const LENGTH_HINT = 'library-item-length-hint';
 
-function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
+function LengthField({ values, errors, set }: FieldsProps): JSX.Element {
   return (
     <S.Length aria-describedby={LENGTH_HINT}>
       <S.Legend>{C.length}</S.Legend>
@@ -30,7 +30,6 @@ function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
           inputMode="numeric"
           value={values.minutes}
           error={errors.length}
-          disabled={busy}
           onChange={(event) => set({ minutes: event.target.value })}
         />
         <TextField
@@ -38,7 +37,6 @@ function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
           inputMode="numeric"
           value={values.seconds}
           aria-invalid={errors.length ? true : undefined}
-          disabled={busy}
           onChange={(event) => set({ seconds: event.target.value })}
         />
       </S.Pair>
@@ -47,7 +45,7 @@ function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
   );
 }
 
-function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
+function TargetField({ values, errors, set }: FieldsProps): JSX.Element {
   return (
     <TextField
       id={itemFieldId('targetId')}
@@ -57,7 +55,6 @@ function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
       autoComplete="off"
       value={values.targetId}
       error={errors.targetId}
-      disabled={busy}
       onChange={(event) => set({ targetId: event.target.value })}
     />
   );
@@ -80,7 +77,6 @@ function ContentFields(props: FieldsProps): JSX.Element {
         maxLength={MAX_EMBED_LENGTH}
         value={values.url}
         error={errors.url}
-        disabled={busy}
         onPaste={pasteEmbed((url) => set({ url }))}
         onChange={(event) => set({ url: event.target.value })}
       />
@@ -92,9 +88,9 @@ function ContentFields(props: FieldsProps): JSX.Element {
   );
 }
 
-/** Every field of a library item. */
+/** Every field of a library item. Text can go on being typed while it is saved. */
 export function ItemFields(props: FieldsProps): JSX.Element {
-  const { values, errors, set, busy } = props;
+  const { values, errors, set } = props;
   return (
     <>
       <ContentFields {...props} />
@@ -106,7 +102,6 @@ export function ItemFields(props: FieldsProps): JSX.Element {
         maxLength={MAX_TITLE_LENGTH}
         value={values.title}
         error={errors.title}
-        disabled={busy}
         onChange={(event) => set({ title: event.target.value })}
       />
       <TextArea
@@ -117,7 +112,6 @@ export function ItemFields(props: FieldsProps): JSX.Element {
         rows={2}
         value={values.description}
         error={errors.description}
-        disabled={busy}
         onChange={(event) => set({ description: event.target.value })}
       />
     </>

@@ -22,7 +22,7 @@ export function useNewestVersion(opened: OpenedItem) {
 
   const send = async (
     values: ItemValues,
-    replace: ItemForm['replace'],
+    { typed, replace }: Pick<ItemForm, 'typed' | 'replace'>,
   ): Promise<ChangeItemResult> => {
     const edit = changesOf(seen, values);
     if (!edit.ok) {
@@ -38,7 +38,7 @@ export function useNewestVersion(opened: OpenedItem) {
       return answer;
     }
     if (isEditable(answer.latest)) {
-      const kept = keepTyped(itemValuesOf(seen), values, itemValuesOf(answer.latest));
+      const kept = keepTyped(itemValuesOf(seen), typed(), itemValuesOf(answer.latest));
       replace(kept.values);
       setSeen(answer.latest);
       setClashes(kept.clashes);
