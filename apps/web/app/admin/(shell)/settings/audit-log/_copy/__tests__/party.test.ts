@@ -18,7 +18,7 @@ describe('who a record names', () => {
   });
 
   it('recognises the organisation without its name', () => {
-    expect(partyName(party({ type: 'organisation', name: null }))).toBe('This organisation');
+    expect(partyName(party({ type: 'organisation', name: null }))).toBe('This organization');
   });
 
   it.each([
@@ -52,7 +52,7 @@ describe('who a record names', () => {
     expect(partyKind(party({ type: 'video' }))).toBe('Video');
     expect(partyKind(party({ type: 'library_item' }))).toBe('Library item');
     expect(partyKind(party({ type: 'scim_token' }))).toBe('Directory sync');
-    expect(partyKind(party({ type: 'organisation' }))).toBe('Organisation');
+    expect(partyKind(party({ type: 'organisation' }))).toBe('Organization');
     expect(partyKind(party({ type: 'unit' }))).toBe('Team or division');
     expect(partyKind(party({ type: 'lti_tool' }))).toBe('Outside tool');
     expect(partyKind(party({ type: 'learning_path' }))).toBe('Learning path');

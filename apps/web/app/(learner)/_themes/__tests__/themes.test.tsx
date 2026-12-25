@@ -194,7 +194,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     [
       'courses',
       <theme.Courses key="1" first={{ items: [], nextCursor: null }} />,
-      'No courses yet',
+      theme.id === 'paper' ? 'Your first course will show up here.' : 'No courses yet',
     ],
     [
       'courses to add up',

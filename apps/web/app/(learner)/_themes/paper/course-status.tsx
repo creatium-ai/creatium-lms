@@ -1,6 +1,6 @@
 import type { JSX } from 'react';
 import { VisuallyHidden } from '../../../admin/_ui/parts';
-import type { CourseRow } from '../../_courses/course-row';
+import { addedText, type CourseRow } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { PathDue } from '../../_courses/path-groups';
 import { longDay } from '../../_learning/model';
@@ -23,10 +23,11 @@ function Completed({ row }: { row: CourseRow }): JSX.Element {
 
 /** A course in one quiet line, every word the server's. A bar and a number say how far it is. */
 export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): JSX.Element {
-  if (row.state === 'completed') {
+  if (row.state === 'completed' || row.added > 0) {
     return (
       <>
         <Completed row={row} />
+        {row.added > 0 ? <strong>{addedText(row.added)}</strong> : null}
         {row.href === null ? <span>no longer available</span> : null}
       </>
     );

@@ -48,10 +48,10 @@ const hasConnectors = (...items: ReturnType<typeof connection>[]) =>
 const PAGES = { home: HomePage, courses: CoursesPage, settings: SettingsPage };
 type Page = keyof typeof PAGES;
 
-/** Opens the page and leaves it; true when it was no more than the "No courses yet" card. */
+/** Opens the page and leaves it; true when it said that there is no course. */
 async function visit(name: Page): Promise<boolean> {
   renderInTheme((await PAGES[name]({ searchParams: Promise.resolve({}) })) as ReactNode);
-  const isCard = page.queryByRole('heading', { name: 'No courses yet' }) !== null;
+  const isCard = page.queryByRole('heading', { name: /^(No courses yet|Welcome)$/ }) !== null;
   cleanup();
   return isCard;
 }
@@ -154,10 +154,11 @@ describe.each(THEMES)('what a page looks like while it loads, in $name', (theme)
     expect(shapeOf('settings')).toBe('full');
   });
 
-  it('a home with a coach keeps its shape, for the coach stands beside the card', async () => {
+  // In the Room the coach stands beside the card. In Paper it is a button in the welcome.
+  it('a home with a coach has its shape', async () => {
     hasCourses();
     await visit('home');
-    expect(shapeOf('home', true)).toBe('full');
+    expect(shapeOf('home', true)).toBe(theme.id === 'studio' ? 'full' : 'card');
   });
 
   it('a first course brings the full shape back everywhere', async () => {

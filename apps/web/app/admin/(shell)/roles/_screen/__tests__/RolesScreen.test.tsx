@@ -63,7 +63,7 @@ function show(
   const view: RolesView = {
     state,
     counts: counts(),
-    learners: 1284,
+    learners: { count: 100, more: true },
     holders,
     unit: null,
     noUnits: false,
@@ -103,7 +103,7 @@ describe('the roles page', () => {
     const table = within(wideTable());
     expect(table.getAllByRole('columnheader', HIDDEN).map((cell) => cell.textContent)).toEqual([
       'What they may do',
-      'Learner 1,284',
+      'Learner 100+ people',
       'Manager 1 person',
       'Creator 2 people',
       'Admin 1 person',
@@ -146,7 +146,7 @@ describe('the roles page', () => {
       `AdminRuns the whole LMS: people, courses and settings.1 person, can do ${MATRIX.length} of ${MATRIX.length}`,
       `CreatorMakes and publishes courses.2 people, can do 2 of ${MATRIX.length}`,
       `ManagerSees how their own teams are doing.1 person, can do 3 of ${MATRIX.length}`,
-      `LearnerTakes the courses they are given.1,284 people, can do 1 of ${MATRIX.length}`,
+      `LearnerTakes the courses they are given.100+ people, can do 1 of ${MATRIX.length}`,
       `AuditorReads people, progress and the audit log. Changes nothing.1 person, can do 4 of ${MATRIX.length}`,
     ]);
     expect(cards.queryByRole('list')).toBeNull();
@@ -245,7 +245,7 @@ describe('who holds a role', () => {
     const view: RolesView = {
       state,
       counts: counts(),
-      learners: null,
+      learners: { count: null, more: false },
       holders: people(SYNCED),
       unit: null,
       noUnits: false,

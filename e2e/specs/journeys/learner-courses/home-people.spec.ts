@@ -54,7 +54,9 @@ test.describe('the home, for each kind of learner', () => {
     const learner = new LearnerPage(page);
     await signInAs('new-learner');
     await learner.open('/learner');
-    await atEverySize(page, () => expect(learner.main).toContainText('No courses yet'));
+    await atEverySize(page, () =>
+      expect(learner.main).toContainText('Your first course will show up here.'),
+    );
     await expect(active(page)).toHaveCount(0);
   });
 

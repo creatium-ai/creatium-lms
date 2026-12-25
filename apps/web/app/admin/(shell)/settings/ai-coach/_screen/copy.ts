@@ -1,4 +1,4 @@
-import { CHANGED_MESSAGE } from '../../../../_ui/state-copy';
+import { CHANGED_MESSAGE, CLOSED_MESSAGE, DEACTIVATED_MESSAGE } from '../../../../_ui/state-copy';
 import type { ChangeFailure } from '../../../brand/_screen/change';
 
 export const COPY = {
@@ -24,6 +24,8 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   refused: 'Your account may not change this. Ask an administrator.',
   signed_out: 'You are signed out. Sign in again, then try once more.',
   company_changed: CHANGED_MESSAGE,
+  company_closed: CLOSED_MESSAGE,
+  deactivated: DEACTIVATED_MESSAGE,
   failed: 'It could not be saved. Try again in a moment.',
   unreachable: 'No answer came back, so it may not be saved. Reload the page to check.',
 };

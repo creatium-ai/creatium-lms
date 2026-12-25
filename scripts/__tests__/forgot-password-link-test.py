@@ -1,6 +1,7 @@
 """The reset link: who gets one, how long and how often it works, and what it changes."""
 
 import time
+from urllib.error import HTTPError
 
 from forgot_password import (
     ask_for_link,
@@ -14,6 +15,7 @@ from forgot_password import (
     require_no_way_on,
 )
 from keycloak_pages import Browser, enter_password, require_signed_in, run
+from keycloak_sign_in import CLIENT, OIDC, request_tokens
 from mail_catcher import mails_to, only_mail, reset_link, seconds_left
 
 LIFETIME = 30 * 60
@@ -29,6 +31,22 @@ def require_password(email, password, refused):
     require_signed_in(attempt, page)
 
 
+def signed_in_elsewhere(email, password):
+    attempt, page = enter_password(email, password)
+    return attempt.exchange_tokens(page)["refresh_token"]
+
+
+def still_signed_in(token):
+    try:
+        request_tokens(
+            OIDC, client_id=CLIENT["client_id"], grant_type="refresh_token", refresh_token=token
+        )
+    except HTTPError as error:
+        assert error.code == 400, f"expected a refused session, got HTTP {error.code}"
+        return False
+    return True
+
+
 def someone_chooses_a_new_password():
     """a person asks, opens the mail, chooses a password and signs in with it, not with the old one"""
     old, new = new_password(), new_password()
@@ -40,6 +58,20 @@ def someone_chooses_a_new_password():
     require_new_password_page(browser.page)
     require_done(choose(browser, new))
     require_password(email, new, refused=old)
+
+
+def other_devices_are_signed_out():
+    """the new password signs the person out on other devices, unless they untick the box"""
+    for name, ticked in (("link-lost-phone", True), ("link-own-phone", False)):
+        old = new_password()
+        email, _ = new_person(name, old)
+        phone = signed_in_elsewhere(email, old)
+        browser = open_mailed_link(email)
+        assert "logout-sessions" in browser.page.fields, "the box does not start ticked"
+        if not ticked:
+            del browser.page.fields["logout-sessions"]
+        require_done(choose(browser, new_password()))
+        assert still_signed_in(phone) is not ticked, f"wrong for the box ticked={ticked}"
 
 
 def nobody_learns_who_has_an_account():
@@ -123,6 +155,7 @@ if __name__ == "__main__":
         "reset link",
         [
             someone_chooses_a_new_password,
+            other_devices_are_signed_out,
             nobody_learns_who_has_an_account,
             a_link_works_once,
             a_link_runs_out,

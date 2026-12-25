@@ -77,7 +77,9 @@ describe('changing the brand', () => {
     [{ ok: false, kind: 'forbidden' }, 'refused'],
     [{ ok: false, kind: 'signed_out' }, 'signed_out'],
     [{ ok: false, kind: 'account', state: 'company_changed' }, 'company_changed'],
-    [{ ok: false, kind: 'account', state: 'deactivated' }, 'signed_out'],
+    [{ ok: false, kind: 'account', state: 'company_closed' }, 'company_closed'],
+    [{ ok: false, kind: 'account', state: 'deactivated' }, 'deactivated'],
+    [{ ok: false, kind: 'account', state: 'email_not_verified' }, 'signed_out'],
     [{ ok: false, kind: 'unavailable', reason: 'auth' }, 'failed'],
     [{ ok: false, kind: 'unavailable', reason: 'network' }, 'unreachable'],
   ] as const)('%o is told as %s, and nothing is redrawn', async (answer, kind) => {
