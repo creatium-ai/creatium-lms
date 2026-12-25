@@ -120,9 +120,10 @@ export async function pauseForMove(
 }
 
 /**
- * Finished, and the company is closed since that moment. When the operator opened it again and
- * closed it later, for whatever reason, the move is not what closed it. An API from before `finished_at` may have marked
- * the move as canceled afterwards, which changes nothing: the new LMS is still the one in use.
+ * Finished, and the company is closed since that very moment. Once the operator opened it again,
+ * the copy in the new LMS may be outdated, so a later closing or another move counts for nothing.
+ * An API from before `finished_at` may have marked the move as canceled afterwards. That changes
+ * nothing: the new LMS is still the one in use.
  */
 async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
   const [found] = await tx
