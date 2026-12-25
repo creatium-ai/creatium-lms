@@ -23,6 +23,8 @@ export interface ApiFailure {
   /** Only for a company limit. Never pass a server's own words to the page. */
   limit?: number;
   refused?: number;
+  /** Seconds to wait before another try, when the API said. */
+  retryAfter?: number;
 }
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; failure: ApiFailure };
@@ -55,6 +57,7 @@ export interface ApiCallContext {
 const TIMEOUT_MS = 8000;
 const AUTH_UNAVAILABLE = 503;
 const SIGNED_OUT = 401;
+const TOO_MANY = 429;
 const NO_ANSWER = 0;
 const REQUEST_ID_HEADER = 'x-request-id';
 
@@ -137,7 +140,14 @@ export async function readAnswer<T>(
       ? { ok: true, data: body.data }
       : failed('unexpected', response.status, toSafeReference(headerId));
   }
-  return readFailure(response.status, json, headerId);
+  const failure = readFailure<T>(response.status, json, headerId);
+  const retryAfter = Number(response.headers.get('retry-after'));
+  return !failure.ok &&
+    response.status === TOO_MANY &&
+    Number.isSafeInteger(retryAfter) &&
+    retryAfter > 0
+    ? { ok: false, failure: { ...failure.failure, retryAfter } }
+    : failure;
 }
 
 function lmsLimitOf({ details }: z.infer<typeof FailureBody>['error']): ApiFailure['lmsLimit'] {
