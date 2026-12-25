@@ -182,6 +182,15 @@ const poster =
     throw await troubleOf(answer);
   };
 
+/** A web page that says 200 to everything has not paused or finished anything. */
+function requireDone(answer: IncomingMessage): void {
+  if (answer.statusCode !== 204) {
+    answer.destroy();
+    throw new OldLmsTrouble('not_an_lms');
+  }
+  answer.resume();
+}
+
 /** The LMS a company moves away from, at an origin that `originOf` gave. */
 export function oldLms(
   origin: string,
@@ -196,13 +205,7 @@ export function oldLms(
     asking(async () => read(schema, await textOf(await post(path, body), jsonBytes), jsonValues));
   const done = (path: string, key: string): Promise<void> =>
     asking(async () => {
-      const answer = await post(path, { key });
-      // A web page that says 200 to everything has not paused or finished anything.
-      if (answer.statusCode !== 204) {
-        answer.destroy();
-        throw new OldLmsTrouble('not_an_lms');
-      }
-      answer.resume();
+      requireDone(await post(path, { key }));
     });
   return {
     connect: (code) => json(ConnectMoveResponse, 'connect', { code }),
