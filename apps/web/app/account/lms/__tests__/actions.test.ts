@@ -69,3 +69,13 @@ it('says that an address is taken, also when an older LMS of theirs has it', asy
   mineAre('pine-school');
   expect(await createLmsAction(BODY)).toEqual({ ok: false, why: 'taken' });
 });
+
+it.each([
+  ['admin', 'reserved'],
+  ['sign-in', 'reserved'],
+  ['ab', 'slug'],
+  ['Pine School', 'slug'],
+])('sends nothing for the address %s and says why: %s', async (slug, why) => {
+  expect(await createLmsAction({ ...BODY, slug })).toEqual({ ok: false, why });
+  expect(postNewLms).not.toHaveBeenCalled();
+});
