@@ -466,6 +466,19 @@ describe('a company starting on its own', () => {
     expect(proofs()).toHaveLength(1);
   });
 
+  it('clears the proof once the sign-up is finished', async () => {
+    await toPassword();
+    expect(proofs()).toHaveLength(1);
+    const signIn = watchSignIn();
+    try {
+      await click('Skip for now');
+      await waitFor(() => expect(signIn.asked).toHaveLength(1));
+      expect(proofs()).toEqual([]);
+    } finally {
+      signIn.stop();
+    }
+  });
+
   it('leaves the proof of another tab alone', async () => {
     await toPassword();
     const tab = { ...sessionStorage };
