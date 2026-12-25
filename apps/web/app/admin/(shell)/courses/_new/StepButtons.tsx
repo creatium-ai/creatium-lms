@@ -1,7 +1,9 @@
 'use client';
 
 import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
+import type { MainStep } from '../_course/model';
+import { FinishButtons } from './FinishButtons';
 import * as F from './frame-styles';
 import { LeaveNew, type Leaving } from './LeaveNew';
 import { NEW_COPY as C } from './new-copy';
@@ -12,49 +14,35 @@ import type { Finishing, Saving } from './useSaveCourse';
 /** The first step's form, which its button submits from outside it. */
 export const DETAILS_FORM_ID = 'new-course-details';
 
-/** A button's words, and shorter ones for where two share a phone's width. */
-export const words = ({ full, short }: { full: string; short: string }): ReactNode => (
-  <>
-    <F.Full>{full}</F.Full>
-    <F.Short>{short}</F.Short>
-  </>
-);
+type Moving = Pick<NewCourseState, 'step' | 'go'>;
 
-interface FinishProps {
-  canPublish: boolean;
+interface FinishProps extends Pick<Moving, 'go'> {
+  main: MainStep;
   /** The picture the course is saved with is not ready yet. */
   isWaiting: boolean;
   saving: Saving | null;
   save: (how: Finishing) => Promise<void>;
 }
 
-function Finish({ canPublish, isWaiting, saving, save }: FinishProps): JSX.Element {
+function Finish({ main, isWaiting, saving, save, go }: FinishProps): JSX.Element {
+  const canPublish = main === 'publish';
   return (
-    <>
-      <Button
-        size="lg"
-        variant={canPublish ? 'secondary' : 'primary'}
-        loading={saving === 'draft' || (isWaiting && !canPublish)}
-        disabled={saving === 'publish' || (isWaiting && canPublish)}
-        onClick={() => void save('draft')}
-      >
-        {words(C.draft)}
-      </Button>
-      {canPublish ? (
-        <Button
-          size="lg"
-          loading={saving === 'publish' || isWaiting}
-          disabled={saving === 'draft'}
-          onClick={() => void save('publish')}
-        >
-          {C.publish}
-        </Button>
-      ) : null}
-    </>
+    <FinishButtons
+      main={main}
+      draft={{
+        loading: saving === 'draft' || (isWaiting && !canPublish),
+        disabled: saving === 'publish' || (isWaiting && canPublish),
+        onClick: () => void save('draft'),
+      }}
+      publish={{
+        loading: saving === 'publish' || isWaiting,
+        disabled: saving === 'draft',
+        onClick: () => void save('publish'),
+      }}
+      content={{ disabled: saving !== null, onClick: () => go('content') }}
+    />
   );
 }
-
-type Moving = Pick<NewCourseState, 'step' | 'go'>;
 
 function BackButton({ step, go, busy }: Moving & { busy: boolean }): JSX.Element {
   return (
@@ -83,11 +71,11 @@ function NextButton({ step, go }: Moving): JSX.Element {
 }
 
 export interface StepButtonsProps
-  extends Omit<FinishProps, 'isWaiting'>, Moving, Leaving, Pick<NewCourseState, 'reading'> {}
+  extends Omit<FinishProps, 'isWaiting' | 'go'>, Moving, Leaving, Pick<NewCourseState, 'reading'> {}
 
 /** Cancel or Back on the left; what comes next on the right. */
 export function StepButtons(props: StepButtonsProps): JSX.Element {
-  const { step, go, touched, courseId, forget, canPublish, reading, saving, save } = props;
+  const { step, go, touched, courseId, forget, main, reading, saving, save } = props;
   return (
     <F.Buttons {...{ [BAR]: true }}>
       <F.BackCell>
@@ -99,7 +87,7 @@ export function StepButtons(props: StepButtonsProps): JSX.Element {
       </F.BackCell>
       <F.NextCell>
         {step === 'preview' ? (
-          <Finish {...{ canPublish, saving, save }} isWaiting={reading.isReading} />
+          <Finish {...{ main, saving, save, go }} isWaiting={reading.isReading} />
         ) : (
           <NextButton step={step} go={go} />
         )}

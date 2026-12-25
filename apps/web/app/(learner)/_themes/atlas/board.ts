@@ -39,11 +39,23 @@ function byDate(one: Sorted, other: Sorted): number {
   return one.state === 'completed' ? -order : order;
 }
 
-/** The courses a choice shows, in the order of the board. */
-export const boardOf = (courses: readonly CourseCard[], shown: BoardFilter): CourseCard[] =>
+/**
+ * The courses a choice shows, in the order of the board. The one the home is open on comes before
+ * all others, also before a late one, so the row starts with the course of the big card.
+ */
+export const boardOf = (
+  courses: readonly CourseCard[],
+  shown: BoardFilter,
+  openId?: string,
+): CourseCard[] =>
   courses
     .filter(({ state }) => shown === 'all' || state === shown)
-    .sort((one, other) => placeOf(one) - placeOf(other) || byDate(one, other));
+    .sort(
+      (one, other) =>
+        Number(other.id === openId) - Number(one.id === openId) ||
+        placeOf(one) - placeOf(other) ||
+        byDate(one, other),
+    );
 
 const MINUTE = 60;
 /** From here on the minutes no longer matter, and would not fit on a phone. */

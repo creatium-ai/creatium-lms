@@ -70,7 +70,6 @@ const phoneOutcomes: CSSObject = {
     fontSize: 14,
     lineHeight: 1.4,
   },
-  '& li[data-more]': { display: 'none' },
   '& i': { width: 18, height: 18, marginTop: 1, '& > svg': { width: 11, height: 11 } },
 };
 
@@ -101,6 +100,7 @@ export const Outcomes = styled('section')(({ theme }) => {
       overflowWrap: 'anywhere',
       '& > span': { minWidth: 0 },
     },
+    '& li[data-more]': { display: 'none' },
     '& i': check(theme),
     [theme.breakpoints.down('md')]: {
       padding: '26px 22px 12px',
@@ -112,13 +112,14 @@ export const Outcomes = styled('section')(({ theme }) => {
   };
 });
 
-/** Shows the outcomes a phone leaves out. Wider screens have all of them, and not this. */
+/** Shows the outcomes that the card leaves out at first. */
 export const ShowAll = styled('button')(({ theme }) => ({
   ...theme.typography.buttonMd,
-  display: 'none',
-  [theme.breakpoints.down('sm')]: { display: 'block' },
+  display: 'block',
   minHeight: 44,
-  margin: '0 0 -14px 28px',
+  // Under the words, not under the check marks.
+  margin: '0 0 -14px 40px',
+  [theme.breakpoints.down('sm')]: { marginLeft: 28 },
   padding: 0,
   border: 0,
   borderRadius: theme.maker.corner.controlSm,
