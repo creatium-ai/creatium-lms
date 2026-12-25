@@ -38,6 +38,9 @@ const show = (view: ToolsView, canMakeCourse = false) =>
 const list = (tools: OutsideTool[] = [aTool()], sharesPersonData = true) =>
   show({ kind: 'list', tools, sharesPersonData });
 
+/** An admin can't change a setting of the server, so its name helps nobody here. */
+const SETTING_NAME = /[A-Z]+_[A-Z]+/;
+
 const actor = userEvent.setup();
 const dialog = () => within(screen.getByRole('dialog'));
 const field = (name: string) => dialog().getByRole<HTMLInputElement>('textbox', { name });
@@ -73,7 +76,9 @@ describe('the page', () => {
   it('says when this server names nobody, whatever a tool is allowed', () => {
     list([aTool({ allowedFields: ['name'] })], false);
     expect(screen.getByRole('listitem').textContent).toContain('Is not told who the learner is');
-    expect(screen.getByText(/^This server sends nothing about people/)).toBeTruthy();
+    const notice = screen.getByText(/^This server sends nothing about people/);
+    expect(notice.textContent).toContain('Whoever runs your server can change that.');
+    expect(document.body.textContent).not.toMatch(SETTING_NAME);
   });
 
   it('says what is needed when there is none', () => {
@@ -81,9 +86,10 @@ describe('the page', () => {
     expect(screen.getByText('No outside tools yet')).toBeTruthy();
   });
 
-  it('names the settings when outside tools are switched off', () => {
+  it('says whom to ask when outside tools are switched off', () => {
     show({ kind: 'off' });
-    expect(screen.getByText(/LTI_KEY_ENCRYPTION_KEY/)).toBeTruthy();
+    expect(screen.getByText('Whoever runs your server can switch them on.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(SETTING_NAME);
     expect(screen.queryByRole('button', { name: 'Add tool' })).toBeNull();
   });
 
