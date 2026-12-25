@@ -9,6 +9,7 @@ import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { LINK_CONTENT, seedEnrolment } from './course-seeds.js';
 import { seedEveryLtiTable } from './lti-seeds.js';
 import { LINK_ITEM, seedItem, seedModule } from './module-seeds.js';
+import { PAGE_ITEM, seedPage } from './page-seeds.js';
 import { launchScorm, seedScormPackage } from './scorm-seeds.js';
 import { seedOrganisation, seedPerson, seedUnit, type TestDb } from './test-db.js';
 import { seedFileEnrolment, seedVideo } from './video-seeds.js';
@@ -109,8 +110,15 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
     .insert(schema.courses)
     .values({ organisationId: org, title: 'Real course of modules' })
     .returning();
-  await seedItem(db, await seedModule(db, { organisationId: org, courseId: divided.id }));
+  const module = await seedModule(db, { organisationId: org, courseId: divided.id });
+  await seedItem(db, module);
+  const { pageId } = await seedPage(db, org);
+  await seedItem(db, module, 1, { ...PAGE_ITEM, pageId });
   await db.insert(schema.libraryItems).values({ ...LINK_ITEM, organisationId: org });
+  const kept = await seedPage(db, org);
+  await db
+    .insert(schema.libraryItems)
+    .values({ ...PAGE_ITEM, organisationId: org, pageId: kept.pageId });
   await db.insert(schema.learnerActivity).values({
     organisationId: org,
     userId: lead,

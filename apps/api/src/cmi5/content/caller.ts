@@ -10,6 +10,8 @@ import {
 } from '@open-lms/db';
 import { cmi5 } from '@open-lms/standards';
 import { ApiError } from '../../errors.js';
+import { type Log, requestLog } from '../../http/request-context.js';
+import { logLearned } from '../../learning/log-events.js';
 import { type AtOnce } from '../../scorm/content/at-once.js';
 
 /** How long after its last statement a session still takes what was already on its way. */
@@ -80,7 +82,7 @@ export interface Sent {
 export const sentOf = (res: Response): Sent => res.locals.sent as Sent;
 
 /** Lets in requests that carry a launch's token. No body is read for any other. */
-export function letIn(db: Database, turns: AtOnce): RequestHandler {
+export function letIn(db: Database, turns: AtOnce, log: Log): RequestHandler {
   return async (req, res, next) => {
     const authorization = req.get('authorization');
     const grantId = cmi5.cmi5AuthorizationGrantId(authorization);
@@ -95,8 +97,11 @@ export function letIn(db: Database, turns: AtOnce): RequestHandler {
       caller,
       change: (decide) =>
         turns(caller.session.attemptId, () =>
-          changeCmi5Session(db, grantId, async (session, tx) =>
-            decide(await permit(session, authorization), tx),
+          changeCmi5Session(
+            db,
+            grantId,
+            async (session, tx) => decide(await permit(session, authorization), tx),
+            (events) => logLearned(requestLog(log, res), events),
           ),
         ),
     };

@@ -50,7 +50,8 @@ export function watchLineOf(lesson: Playable): JSX.Element | null {
 }
 
 interface LessonCardProps {
-  title: string;
+  /** Left out where the lesson begins with it. */
+  title?: string | undefined;
   /** Under the title: where the learner is, and what the lesson came to. */
   children: ReactNode;
   /** The way to the lessons before and after it. */
@@ -61,7 +62,7 @@ interface LessonCardProps {
 export const LessonCard = ({ title, children, steps }: LessonCardProps): JSX.Element => (
   <Card>
     <About>
-      <h1>{title}</h1>
+      {title === undefined ? null : <h1>{title}</h1>}
       {children}
     </About>
     {steps}

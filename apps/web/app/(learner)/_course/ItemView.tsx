@@ -4,14 +4,12 @@ import { Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
-import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AfterItem, endsAt, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description } from './CourseView.styles';
-import { LessonCard, watchLineOf } from './LessonCard';
+import { BeforeItem, dueOf, UnderItem } from './ItemAbout';
 import { useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
+import { isSingle, placeOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -33,28 +31,6 @@ export interface ItemViewProps {
 }
 
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
-
-/** Under the title: how far a video is, then what comes next. Else where it is, or alone, what it is. */
-function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
-  const { item, next } = place;
-  const watch = watchLineOf(playableOf(outline, item));
-  if (watch !== null) {
-    return watch;
-  }
-  const all = itemsOf(outline);
-  if (all.length === 1) {
-    const facts = [itemLabel(item), durationText(item.durationSeconds)];
-    return <p>{facts.filter(Boolean).join(' · ')}</p>;
-  }
-  if (item.state === 'completed' && next !== null && !endsAt({ outline, place })) {
-    return <p>Next: {next.title}</p>;
-  }
-  return (
-    <p>
-      Lesson {all.indexOf(item) + 1} of {all.length}
-    </p>
-  );
-}
 
 /** For someone who had finished the course before this item was put in it. */
 function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element | null {
@@ -98,7 +74,12 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   }
   const title = single ? outline.title : item.title;
   return (
-    <Frame title={title} lesson={played.course} back={single ? TO_COURSES : linkTo(outline)}>
+    <Frame
+      title={title}
+      lesson={played.course}
+      due={single ? dueOf(outline, place) : null}
+      back={single ? TO_COURSES : linkTo(outline)}
+    >
       {player}
     </Frame>
   );
@@ -113,14 +94,9 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   return (
     <Column>
       {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
+      <BeforeItem outline={outline} place={place} />
       <Opened {...props} />
-      <LessonCard
-        title={single ? outline.title : item.title}
-        steps={<Steps outline={outline} place={place} />}
-      >
-        <Where outline={outline} place={place} />
-        <AfterItem outline={outline} place={place} />
-      </LessonCard>
+      <UnderItem outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>

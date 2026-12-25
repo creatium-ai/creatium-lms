@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import type { Brand } from '../../_home/brand';
+import { LogoPicture } from './LogoPicture';
 
 /** The open book of the product, in the color of the text beside it. */
 function BookMark(): JSX.Element {
@@ -14,7 +15,7 @@ function BookMark(): JSX.Element {
 /** The company's logo, else its name, else the book and the product's name. */
 export function BrandLogo({ brand }: { brand: Brand }): JSX.Element {
   if (brand.picture !== null) {
-    return <img src={brand.picture} alt={brand.logo} />;
+    return <LogoPicture src={brand.picture} name={brand.logo} />;
   }
   return (
     <>

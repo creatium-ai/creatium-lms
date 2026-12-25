@@ -35,7 +35,9 @@ export const About = styled('div')({
     letterSpacing: '-0.025em',
     color: TEAL,
   },
-  '& p': { margin: '6px 0 0' },
+  '& p': { margin: 0 },
+  '& * + p': { marginTop: 6 },
+  '& p strong': { fontWeight: 600, color: TEAL },
   // As tall as a thumb needs, without the room that takes.
   '& > div:has(b)': { marginBlock: '-4px -12px' },
   [BELOW_TABLET]: { '& h1': { fontSize: 19, lineHeight: '26px' } },

@@ -47,7 +47,7 @@ export const Split = styled('div')({
       flex: '1 0 auto',
       alignItems: 'start',
       marginBlock: 0,
-      '& > :first-child': { gridRow: 2 },
+      '& > :not(nav)': { gridRow: 2 },
       '& > nav': { gridRow: '2 / -1' },
     },
   },
