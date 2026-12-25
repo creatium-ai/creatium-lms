@@ -57,6 +57,19 @@ function list(apps: Apps): ConnectorAppList {
 export const isConnectorAppsPath = (pathname: string): boolean =>
   pathname === PATH || pathname.startsWith(`${PATH}/`);
 
+async function save(req: IncomingMessage, apps: Apps, path: string): Promise<Answer> {
+  if (path === `${READY_MADE}/ready-made`) {
+    apps.set(READY_MADE, null);
+    return { status: 204, body: null };
+  }
+  if (!Object.hasOwn(PROVIDERS, path)) {
+    return failure('not_found');
+  }
+  const { clientId } = (await readJson(req)) as { clientId: string };
+  apps.set(path, clientId);
+  return { status: 204, body: null };
+}
+
 async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   const caller = whoCalls(req);
   if (!('token' in caller)) {
@@ -70,14 +83,8 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   if (req.method === 'GET' && provider === '') {
     return { status: 200, body: list(apps) };
   }
-  if (req.method === 'PUT' && provider === `${READY_MADE}/ready-made`) {
-    apps.set(READY_MADE, null);
-    return { status: 204, body: null };
-  }
-  if (req.method === 'PUT' && Object.hasOwn(PROVIDERS, provider)) {
-    const { clientId } = (await readJson(req)) as { clientId: string };
-    apps.set(provider, clientId);
-    return { status: 204, body: null };
+  if (req.method === 'PUT') {
+    return save(req, apps, provider);
   }
   return req.method === 'DELETE' && apps.delete(provider)
     ? { status: 204, body: null }
