@@ -1,7 +1,7 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlPeople } from '../../../helpers/people-api';
-import { expectDrawnTouchSize } from '../../../helpers/targets';
+import { expectDrawnTouchSize, expectTouchTarget } from '../../../helpers/targets';
 import { GROUP_FIXTURES } from '../../../mock-api/groups-data';
 import { INVITE_FIXTURES } from '../../../mock-api/people-data';
 import { GroupsPage } from '../../../pages/groups-page';
@@ -82,6 +82,7 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
   test('a group’s page: editing, adding, removing, paging and deleting', async ({
     page,
     signInAs,
+    isMobile,
   }) => {
     const groups = new GroupsPage(page);
     await signInAs('it-admin');
@@ -89,11 +90,17 @@ test.describe('the people screens on a small phone: buttons as tall as a finger 
     await expectAllDrawnForTouch({
       'Edit group': groups.button('Edit group'),
       'Add people': groups.button('Add people'),
-      Remove: groups.memberResults.getByRole('button', { name: /^Remove / }).first(),
       Previous: groups.button('Previous'),
       Next: groups.button('Next'),
       'Delete group': groups.button('Delete group'),
     });
+    if (isMobile) {
+      const options = groups.memberResults.getByRole('button', { name: /^Options for / }).first();
+      await expectTouchTarget(options, 'options for a member');
+      await options.click();
+      await expectTouchTarget(page.getByRole('menuitem', { name: 'Remove from group' }), 'remove');
+      await page.keyboard.press('Escape');
+    }
     await groups.button('Edit group').click();
     await expectAllDrawnForTouch({
       Save: groups.button('Save'),

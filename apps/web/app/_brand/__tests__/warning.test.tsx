@@ -1,0 +1,108 @@
+import { ThemeProvider } from '@mui/material/styles';
+import { contrastRatio, createMakerTheme, makerThemeOptions } from '@open-lms/maker-ui';
+import { render, screen } from '@testing-library/react';
+import { globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+import { Track } from '../../admin/(shell)/analytics/_screen/styles';
+import { DeleteButton } from '../../admin/(shell)/courses/_course/panel-styles';
+import { Facts, RemoveButton } from '../../admin/(shell)/courses/_learners/dialog-styles';
+import { Word } from '../../admin/(shell)/courses/_learners/styles';
+import { Word as PersonWord } from '../../admin/(shell)/people/_list/row-styles';
+import { QuietButton } from '../../admin/(shell)/people/_person/styles';
+import { ADMIN_LOOK } from '../../admin/_look';
+import { learnerStyle } from '../learner-colors';
+import { STANDARD_LOOK } from '../palette';
+import { recolor } from '../recolor';
+import { WARNING } from '../warning';
+
+const GOLD = STANDARD_LOOK.accentColor;
+const APP = join(__dirname, '../..');
+const COMPANIES = ['#1E7B34', '#F2C200', '#B3261E', '#1F4FD8', '#1A1B1E'].map((mainColor) => ({
+  mainColor,
+  accentColor: GOLD,
+}));
+
+function themeOf(look: typeof STANDARD_LOOK) {
+  const options = makerThemeOptions(ADMIN_LOOK);
+  const painted = recolor(options, look);
+  return painted ? createMakerTheme(...(painted as object[])) : createMakerTheme(options);
+}
+
+/** The color of what is drawn as `x`, in the admin of a company. */
+function drawn(look: typeof STANDARD_LOOK, what: ReactNode, name: 'color' | 'backgroundColor') {
+  const { unmount } = render(<ThemeProvider theme={themeOf(look)}>{what}</ThemeProvider>);
+  const found = getComputedStyle(screen.getByTestId('x'))[name];
+  unmount();
+  return found;
+}
+
+const BAD: [string, ReactNode, 'color' | 'backgroundColor'][] = [
+  ['a learner in the list', <Word data-testid="x" data-tone="bad" key="0" />, 'color'],
+  [
+    'a fact of a learner',
+    <Facts key="1">
+      <dd data-testid="x" data-tone="bad" />
+    </Facts>,
+    'color',
+  ],
+  ['a person in the list', <PersonWord data-testid="x" data-tone="bad" key="2" />, 'color'],
+  [
+    'a low bar',
+    <Track key="3">
+      <span data-testid="x" data-low="true" />
+    </Track>,
+    'backgroundColor',
+  ],
+  ['removing a learner', <RemoveButton data-testid="x" key="4" />, 'color'],
+  ['deleting a course', <DeleteButton data-testid="x" key="5" />, 'color'],
+  ['a change that is seldom made', <QuietButton data-testid="x" key="6" />, 'color'],
+];
+
+describe('what asks for attention', () => {
+  it.each(BAD)('has the same color in every company: %s', (_name, what, name) => {
+    const ours = drawn(STANDARD_LOOK, what, name);
+    expect(ours).toMatch(/^rgb/);
+    for (const look of COMPANIES) {
+      expect(drawn(look, what, name), look.mainColor).toBe(ours);
+    }
+  });
+
+  it.each([STANDARD_LOOK, ...COMPANIES])('can be read with $mainColor', (look) => {
+    const { surface, text } = themeOf(look).maker;
+    for (const words of [WARNING.words, WARNING.strong]) {
+      expect(contrastRatio(words, surface.page)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(words, surface.card)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(text.onAction, words)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('is never set by the look of a company on the learner pages', () => {
+    const frame = readFileSync(join(APP, '(learner)/_themes/paper/shell.module.css'), 'utf8');
+    const at = (name: string) => new RegExp(`--${name}: (#\\w+);`).exec(frame)?.[1] ?? '';
+    expect(contrastRatio(at('on-warning'), at('warning-soft'))).toBeGreaterThanOrEqual(4.5);
+    for (const look of COMPANIES) {
+      const style = learnerStyle(look);
+      expect(Object.keys(style).filter((name) => name.includes('warning'))).toEqual([]);
+      for (const ground of [style['--paper'], style['--surface'], style['--hover']]) {
+        expect(contrastRatio(at('warning-ink'), ground ?? '')).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('takes no color of a company in any style of a bad state', () => {
+    const BAD_STATE =
+      /(?:data-(?:tone|state)=["'](?:bad|late|failed|overdue)["']|data-(?:low|late)\b)[^{]*\{[^}]*\}/g;
+    const files = globSync('**/*.{css,ts,tsx}', { cwd: APP }).filter(
+      (file) => !file.includes('__tests__'),
+    );
+    const rules = files.flatMap(
+      (file) => readFileSync(join(APP, file), 'utf8').match(BAD_STATE) ?? [],
+    );
+    expect(rules.length).toBeGreaterThanOrEqual(6);
+    for (const rule of rules) {
+      expect(rule).not.toMatch(/gold|teal|--number/);
+    }
+  });
+});

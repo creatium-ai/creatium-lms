@@ -2,7 +2,7 @@
 
 import type { Person } from '@open-lms/contracts';
 import { ConfirmDialog } from '@open-lms/maker-ui';
-import { useId, useState, type JSX, type ReactNode } from 'react';
+import { useId, useState, type JSX } from 'react';
 import { nameOf, STATUS, STATUS_COPY } from '../_copy/people';
 import { REASON_COPY } from '../_copy/reasons';
 import { ActionMessage } from './ActionMessage';
@@ -14,6 +14,8 @@ import type { PersonChanges } from './usePersonChanges';
 interface Ask {
   kind: 'deactivate' | 'reactivate';
   button: string;
+  /** On the box with the button: what it is for, and what it does. */
+  box: { title: string; text: string };
   title: (name: string) => string;
   message: string;
 }
@@ -21,6 +23,10 @@ interface Ask {
 const DEACTIVATE: Ask = {
   kind: 'deactivate',
   button: 'Deactivate',
+  box: {
+    title: 'Turn off this account',
+    text: 'They can no longer sign in. Their progress is kept.',
+  },
   title: (name) => `Deactivate ${name}?`,
   message:
     'They will not be able to sign in. Their roles, progress and history are kept, and you can reactivate them at any time.',
@@ -28,16 +34,18 @@ const DEACTIVATE: Ask = {
 const REACTIVATE: Ask = {
   kind: 'reactivate',
   button: 'Reactivate',
+  box: {
+    title: 'Turn this account on again',
+    text: 'They can sign in again, with the roles they had.',
+  },
   title: (name) => `Reactivate ${name}?`,
   message: 'They will be able to sign in again, with the roles they had.',
 };
 
-export interface AccountSectionProps {
+export interface AccountCardProps {
   person: Person;
   abilities: Pick<Abilities, 'canSetStatus' | 'deactivateBlocked'>;
   changes: PersonChanges;
-  /** Over the button that turns the account off: what else can be changed. */
-  children?: ReactNode;
 }
 
 interface StatusButtonProps {
@@ -51,22 +59,23 @@ function StatusButton({ ask, blocked, busy, onAsk }: StatusButtonProps): JSX.Ele
   const reason = useId();
   return (
     <>
-      <S.QuietButton
-        variant="tertiary"
+      <S.AccountButton
+        variant="secondary"
+        data-danger={ask.kind === 'deactivate' || undefined}
         disabled={blocked}
         aria-disabled={busy || undefined}
         aria-describedby={blocked ? reason : undefined}
         onClick={onAsk}
       >
         {ask.button}
-      </S.QuietButton>
+      </S.AccountButton>
       {blocked ? <S.Small id={reason}>{REASON_COPY.yourself}</S.Small> : null}
     </>
   );
 }
 
 /** The question before an account is turned off or on, and what a yes to it does. */
-function useAsk({ person, abilities, changes }: AccountSectionProps) {
+function useAsk({ person, abilities, changes }: AccountCardProps) {
   const ask = person.status === 'deactivated' ? REACTIVATE : DEACTIVATE;
   // What the open dialog asks; kept while it closes so its words do not flip.
   const [asked, setAsked] = useState({ ask, open: false });
@@ -81,28 +90,58 @@ function useAsk({ person, abilities, changes }: AccountSectionProps) {
   return { ask, asked, busy, blocked, start, close, confirm };
 }
 
-/**
- * Whether the person can sign in. One button does both ways, so focus stays on it when
- * "Deactivate" turns into "Reactivate".
- */
-export function AccountSection(props: AccountSectionProps): JSX.Element {
-  const { person, abilities, changes, children } = props;
+/** Whether the person can sign in. */
+export function StatusSection({ person }: { person: Person }): JSX.Element {
   const title = useId();
   const { label, meaning } = STATUS_COPY[person.status];
-  const { ask, asked, busy, blocked, start, close, confirm } = useAsk(props);
   return (
     <L.SideBlock aria-labelledby={title}>
       <L.SideTitle id={title}>{STATUS}</L.SideTitle>
       <S.Small>
         {label}. {meaning}
       </S.Small>
-      <L.SideButtons>
-        {children}
-        {abilities.canSetStatus ? (
+    </L.SideBlock>
+  );
+}
+
+type Asking = ReturnType<typeof useAsk>;
+
+/**
+ * Turning the account off or on, apart from what is done every day. One button does both ways, so
+ * focus stays on it when "Deactivate" turns into "Reactivate".
+ */
+function AccountBox({
+  changes,
+  asking,
+}: Pick<AccountCardProps, 'changes'> & { asking: Asking }): JSX.Element {
+  const { ask, busy, blocked, start } = asking;
+  const title = useId();
+  return (
+    <L.PlainSide>
+      <L.SideBlock aria-labelledby={title}>
+        <L.SideTitle id={title}>{ask.box.title}</L.SideTitle>
+        <S.Small>{ask.box.text}</S.Small>
+        <L.SideButtons>
           <StatusButton ask={ask} blocked={blocked} busy={busy} onAsk={start} />
-        ) : null}
+          <ActionMessage changes={changes} place="account" />
+        </L.SideButtons>
+      </L.SideBlock>
+    </L.PlainSide>
+  );
+}
+
+/** The box with the button, for a viewer who may use it, and the question it asks first. */
+export function AccountCard(props: AccountCardProps): JSX.Element {
+  const { person, abilities, changes } = props;
+  const asking = useAsk(props);
+  const { asked, busy, close, confirm } = asking;
+  return (
+    <>
+      {abilities.canSetStatus ? (
+        <AccountBox changes={changes} asking={asking} />
+      ) : (
         <ActionMessage changes={changes} place="account" />
-      </L.SideButtons>
+      )}
       <ConfirmDialog
         open={asked.open}
         tone={asked.ask.kind === 'deactivate' ? 'danger' : 'default'}
@@ -113,6 +152,6 @@ export function AccountSection(props: AccountSectionProps): JSX.Element {
         onClose={close}
         onConfirm={() => void confirm()}
       />
-    </L.SideBlock>
+    </>
   );
 }
