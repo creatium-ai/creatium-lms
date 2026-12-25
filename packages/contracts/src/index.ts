@@ -20,6 +20,7 @@ export * from './people.js';
 export * from './people-import.js';
 export * from './invites.js';
 export * from './invite-join.js';
+export * from './google-sign-in.js';
 export * from './move.js';
 export * from './move-in.js';
 export * from './move-out.js';

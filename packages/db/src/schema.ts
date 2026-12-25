@@ -10,6 +10,7 @@ export * from './schema/company-arrivals.js';
 export * from './schema/company-moves.js';
 export * from './schema/sign-in-services.js';
 export * from './schema/vouched-accounts.js';
+export * from './schema/google-accounts.js';
 export * from './schema/org-units.js';
 export * from './schema/org-tree.js';
 export * from './schema/roles.js';
