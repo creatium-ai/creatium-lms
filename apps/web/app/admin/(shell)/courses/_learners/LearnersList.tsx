@@ -43,20 +43,15 @@ function RowAction({ row, actions }: { row: LearnerRow; actions: LearnerActions 
   return <Menu label={actionsFor(row.name)} items={row.own ? [change, remove] : [remove]} />;
 }
 
-const Overdue = (): JSX.Element => <Lozenge tone="error">{DUE_COPY.overdue}</Lozenge>;
-
-const Name = ({ row, overdue }: { row: LearnerRow; overdue: ReactNode }): JSX.Element => (
+const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   <S.Name>
     {row.name}
     {row.removed ? <Lozenge tone="warning">{C.removed}</Lozenge> : null}
-    {row.overdue ? overdue : null}
+    {row.overdue ? <Lozenge tone="error">{DUE_COPY.overdue}</Lozenge> : null}
   </S.Name>
 );
 
-/** A date like "2 Nov": most are of this year, and a row holds up to four. */
-const Day = (props: { iso: string; utc?: boolean }): JSX.Element => <LocalDate brief {...props} />;
-
-const hasDue = ({ dueAt }: LearnerRow): boolean => dueAt !== null;
+const hasDue = ({ due }: LearnerRow): boolean => due !== null;
 const hasScore = ({ scores }: LearnerRow): boolean => scores.length > 0;
 
 const progressOf = ({ progress, completedAt }: LearnerRow): ReactNode =>
@@ -64,7 +59,7 @@ const progressOf = ({ progress, completedAt }: LearnerRow): ReactNode =>
     progress
   ) : (
     <>
-      {progress} <Day iso={completedAt} />
+      {progress} <LocalDate iso={completedAt} />
     </>
   );
 
@@ -74,16 +69,12 @@ const captionOf = (row: LearnerRow): JSX.Element => (
     {hasScore(row) ? (
       <>
         {' '}
-        · <Scores scores={row.scores} title={scoresOf(row.name)} inLine />
+        • <Scores scores={row.scores} title={scoresOf(row.name)} inLine />
       </>
     ) : null}
-    {row.dueAt === null || row.completedAt !== null ? null : (
-      <>
-        {' '}
-        · due <Day iso={row.dueAt} utc />
-      </>
-    )}
-    {row.watched === null ? null : ` · Time spent: ${row.watched}`}
+    {row.due === null ? null : ` • ${row.due}`}
+    {row.watched === null ? null : ` • Time spent: ${row.watched}`} • Enrolled{' '}
+    <LocalDate iso={row.enrolledAt} />
   </>
 );
 
@@ -92,28 +83,8 @@ const MENU_WIDTH = 76;
 
 const NOTHING_YET = 'None';
 
-/** On a tablet the last columns fold: what they say stands under what it belongs to. */
 const COLUMNS: TableColumn<LearnerRow>[] = [
-  {
-    key: 'name',
-    header: 'Learner',
-    pinned: true,
-    cell: (row) => (
-      <>
-        <Name
-          row={row}
-          overdue={
-            <S.Wide>
-              <Overdue />
-            </S.Wide>
-          }
-        />
-        <S.Fold>
-          Enrolled <Day iso={row.enrolledAt} />
-        </S.Fold>
-      </>
-    ),
-  },
+  { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
   {
     key: 'progress',
     header: 'Progress',
@@ -124,28 +95,14 @@ const COLUMNS: TableColumn<LearnerRow>[] = [
     header: 'Score',
     cell: (row) => <Scores scores={row.scores} title={scoresOf(row.name)} />,
   },
-  {
-    key: 'due',
-    header: 'Due date',
-    cell: (row) => (
-      <>
-        {row.dueAt === null ? C.noDate : <Day iso={row.dueAt} utc />}
-        {row.overdue ? <S.Fold data-late="">{DUE_COPY.overdue}</S.Fold> : null}
-      </>
-    ),
-  },
+  { key: 'due', header: 'Due date', cell: (row) => row.due },
   { key: 'watched', header: 'Time spent', cell: (row) => row.watched ?? NOTHING_YET },
   {
     key: 'active',
     header: 'Last active',
-    cell: (row) => (
-      <>
-        {row.lastActiveAt === null ? C.notYet : <Day iso={row.lastActiveAt} />}
-        {row.watched === null ? null : <S.Fold>{row.watched} spent</S.Fold>}
-      </>
-    ),
+    cell: (row) => (row.lastActiveAt === null ? NOTHING_YET : <LocalDate iso={row.lastActiveAt} />),
   },
-  { key: 'enrolled', header: 'Enrolled', cell: (row) => <Day iso={row.enrolledAt} /> },
+  { key: 'enrolled', header: 'Enrolled', cell: (row) => <LocalDate iso={row.enrolledAt} /> },
 ];
 
 /** Not everyone has these: there is no column while nobody shown does. */
@@ -191,7 +148,6 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
           columns={columnsFor(rows, actions)}
           rows={rows}
           getRowId={(row) => row.key}
-          minWidth={S.TABLE_MIN_WIDTH}
           busy={busy}
         />
       </S.WideOnly>
@@ -200,7 +156,7 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
           aria-label={C.table}
           items={rows.map((row) => ({
             key: row.key,
-            title: <Name row={row} overdue={<Overdue />} />,
+            title: <Name row={row} />,
             caption: captionOf(row),
             meter: row.share,
             badge: actions ? <RowAction row={row} actions={actions} /> : undefined,

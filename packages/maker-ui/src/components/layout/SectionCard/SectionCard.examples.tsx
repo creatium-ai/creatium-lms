@@ -42,13 +42,5 @@ export const sectionCardExamples: MakerExampleSet = {
         />
       ),
     },
-    {
-      title: 'Plain',
-      render: () => (
-        <SectionCard plain title="Learners" description="Everyone enrolled, now or before.">
-          <Switch label="Only those who are overdue" />
-        </SectionCard>
-      ),
-    },
   ],
 };

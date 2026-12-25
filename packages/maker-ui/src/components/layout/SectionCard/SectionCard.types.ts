@@ -11,8 +11,6 @@ export interface SectionCardProps extends Omit<HTMLAttributes<HTMLElement>, 'tit
   actions?: ReactNode;
   /** `danger` marks a danger zone (delete, reset): red edge and heading. */
   tone?: SectionCardTone;
-  /** No card: it stands on the page, for content with a frame of its own, such as a table. */
-  plain?: boolean;
   /** Heading level of the title. Defaults to 2, under the page `h1`. */
   headingLevel?: 2 | 3 | 4;
   children?: ReactNode;

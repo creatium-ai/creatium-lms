@@ -8,18 +8,6 @@ import { SectionCard } from '../SectionCard';
 import { sectionCardExamples } from '../SectionCard.examples';
 
 describe('SectionCard', () => {
-  it('stands on the page without a card when plain, still a named region', () => {
-    renderMaker(
-      <SectionCard plain title="Learners" description="Everyone." actions={<button>Add</button>}>
-        <table />
-      </SectionCard>,
-    );
-    const region = screen.getByRole('region', { name: 'Learners' });
-    expect(region.className).not.toContain('MuiCard');
-    expect(region).toContainElement(screen.getByRole('table'));
-    expect(region).toContainElement(screen.getByRole('button', { name: 'Add' }));
-  });
-
   it('is a region named by its level-2 title', () => {
     renderMaker(
       <SectionCard title="Languages" description="English is always on.">

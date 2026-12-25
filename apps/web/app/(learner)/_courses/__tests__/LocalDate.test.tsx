@@ -29,10 +29,6 @@ describe('a date on a page', () => {
     expect(said(NEW_YEAR, { brief: true })).toBe('1 Jan 2027');
   });
 
-  it('is the same day for everyone in UTC, as the day something is due', () => {
-    expect(said(NEW_YEAR, { brief: true, utc: true })).toBe('31 Dec');
-  });
-
   it('is the month first where it is short', () => {
     expect(said('2026-12-05T10:00:00.000Z', { short: true })).toBe('Dec 5');
     expect(said('2027-12-05T10:00:00.000Z', { short: true })).toBe('Dec 5, 2027');

@@ -14,8 +14,6 @@ export interface LocalDateProps {
   short?: boolean;
   /** "5 Dec", with the year only when it is not this one. */
   brief?: boolean;
-  /** The day in UTC for every reader, as a due day is. */
-  utc?: boolean;
 }
 
 type Look = Pick<LocalDateProps, 'short' | 'brief'>;
@@ -36,7 +34,7 @@ function format(iso: string, { short, brief }: Look, timeZone: string | undefine
  * A day, such as "5 Dec 2026". The server draws it in UTC; once the page is live the browser
  * redraws it in the reader's own time zone, so every date on a page is formatted in one place.
  */
-export function LocalDate({ iso, utc = false, ...look }: LocalDateProps): JSX.Element {
+export function LocalDate({ iso, ...look }: LocalDateProps): JSX.Element {
   const live = useSyncExternalStore(subscribe, inBrowser, onServer);
-  return <time dateTime={iso}>{format(iso, look, live && !utc ? undefined : UTC)}</time>;
+  return <time dateTime={iso}>{format(iso, look, live ? undefined : UTC)}</time>;
 }

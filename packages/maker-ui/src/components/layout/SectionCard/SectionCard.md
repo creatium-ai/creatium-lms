@@ -28,7 +28,6 @@ Extends `HTMLAttributes<HTMLElement>` (without `title`).
 | `description`  | `ReactNode`             | —           | under the title                       |
 | `actions`      | `ReactNode`             | —           | right of the title; wraps when narrow |
 | `tone`         | `'default' \| 'danger'` | `'default'` | danger: error edge and heading colour |
-| `plain`        | `boolean`               | `false`     | no card, for content with its own     |
 | `headingLevel` | `2 \| 3 \| 4`           | `2`         |                                       |
 
 ## Behaviour
@@ -43,4 +42,4 @@ Extends `HTMLAttributes<HTMLElement>` (without `title`).
 
 ## Examples
 
-`sectionCardExamples`: Settings section, Title only, Danger zone, Plain.
+`sectionCardExamples`: Settings section, Title only, Danger zone.

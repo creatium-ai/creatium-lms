@@ -6,8 +6,6 @@ export const LEARNERS_COPY = {
   title: 'Learners',
   intro:
     'Everyone enrolled in this course now or before, first enrolled first, with how far they are.',
-  /** On the page of the course itself, which says the rest. */
-  introShort: 'Everyone enrolled, now or before.',
   introTeams:
     'The people in your teams who are or were enrolled in this course, first enrolled first, with how far they are.',
   table: 'Learners of this course',
@@ -20,8 +18,6 @@ export const LEARNERS_COPY = {
   remove: 'Remove',
   enrolAgain: 'Enroll again',
   removed: 'Removed',
-  notYet: 'Not yet',
-  noDate: '—',
   alreadyRemoved: 'This person was no longer enrolled, or the course was deleted.',
   keptByRule:
     'This course is assigned to a group or team they are in, or to everyone. To remove them, change who it is assigned to, or the group or team they are in. If it is assigned to nobody, a learning path from before gives it to them, and whoever runs your LMS can take that away.',

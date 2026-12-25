@@ -62,7 +62,6 @@ export function TableHead<Row>(props: TableHeadProps<Row>): JSX.Element {
         {columns.map((column) => (
           <HeadCell
             key={column.key}
-            data-column={column.key}
             scope="col"
             data-align={cellAlign(column.align)}
             data-pinned={column.pinned || undefined}
