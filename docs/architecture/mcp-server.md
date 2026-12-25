@@ -23,7 +23,7 @@ sign-in or an access rule.
         ▼
  McpServer (SDK; stateless, one per request)
         │
-        ├─ tools/list → flagged routes the caller's access allows
+        ├─ tools/list → flagged routes the caller's access allows, less the groups that are off
         │
         └─ tools/call → the route's own steps, run as the caller:
                  verified learner → access rule → params/query (zod) → handler → response shape
@@ -100,6 +100,10 @@ The install administrator registers each client once. Every learner grants acces
    **Claude** start on. Switch off what the organisation does not allow.
 
 ## Tools
+
+`apps/api/src/mcp/catalog.ts` is the list for people: each tool's group, a short label and whether it
+reads or changes. The groups are `learning`, `courses`, `people` and `progress`. A group shows once it
+has a tool. An organisation can turn each one off: see [Organization access](#organization-access).
 
 | Tool                      | Route                       | What the assistant gets                                               |
 | ------------------------- | --------------------------- | --------------------------------------------------------------------- |
@@ -196,7 +200,7 @@ manual verification.
 
 ## Adding a tool
 
-Add `mcp` to a read route. Nothing else is needed:
+Add `mcp` to a read route, and a line for people to `mcp/catalog.ts`:
 
 ```ts
 api.route({
@@ -219,7 +223,9 @@ api.route({
 - Write the description for the assistant: say what the tool returns and when it helps.
 - The tool's arguments are the route's `params` and `query`, which must be `z.object`s so the
   SDK can list their fields.
-- The tool shows only to callers the route's `access` allows.
+- The tool shows only to callers the route's `access` allows, and only while its group is on.
+- The line in the catalog has its group and a label that says what it does, such as `reads('courses', 'Read a written lesson')`.
+  A flagged route without one fails `mcp/__tests__/catalog.test.ts`.
 - The app refuses to start when a flag breaks a rule:
   - only `get` routes may carry `mcp`;
   - `access` must not be `public`;
@@ -255,17 +261,24 @@ The installation switch is the upper limit. A missing organization policy preser
 previous behavior for an enabled installation. It permits both registered clients. When
 the server is off or its configuration is invalid, no organization can enable the endpoint.
 
-| Route                    | Caller             | Behavior                                                                                                                             |
-| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, plus the saved organization and client switches and version.                                 |
-| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude` and the current `version`. A stale write returns 409. An unavailable server returns 403. |
-| `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled.                                                |
+| Route                    | Caller             | Behavior                                                                                                                                                |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/mcp`         | `platform.manage`  | Returns the installation state and URL, the saved organization and client switches and version, and `groups`: each with its tools and whether it is on. |
+| `PATCH /admin/mcp`       | `platform.manage`  | Accepts only `enabled`, `chatgpt`, `claude`, `groupsOff` and the current `version`. A stale write returns 409. An unavailable server returns 403.       |
+| `GET /me/mcp-connection` | Signed-in web user | Returns a URL only if the server, organization and at least one provider are enabled, with the groups and tools this person is offered now.             |
 
 Only the signed-in admin's organization is editable. The database rechecks permission
 and writes the policy and audit event together. The audit event names changed fields.
 Clients keep their saved preferences when the organization switch is off.
 Saving the same preferences at the current version leaves the version and audit log unchanged.
 During rolling upgrades, wait until every API replica enforces the policy before changing access.
+
+**Groups of tools.** `groupsOff` names every group that is off. Left out, as an older web app does,
+the groups stay as they are. What is stored is the groups that are off, so a group that is new in a
+release is on by itself. A tool of a group that is off isn't listed, and a call by name is "not found",
+the same as for a tool that doesn't exist. It works from the next request, with the token the assistant
+already has. The pages of the LMS don't change. The audit event names the groups turned off and on, and
+the line `mcp settings saved` in the log has the ids of those that are off.
 
 Every assistant request checks the verified client and current policy, including requests
 using a previously issued token. A denied request cannot link a first-time account.
@@ -279,8 +292,8 @@ data already shared. Discovery remains public on an enabled installation.
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
-  published or not. There is no switch of its own for that: it goes with MCP. Turn MCP on only where
-  that may leave the install for the assistants people use.
+  published or not. An admin can turn that off on its own, as each group of tools has a switch. Turn
+  MCP on only where the rest may leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
@@ -353,10 +366,12 @@ An assistant sign-in reads the roles already stored for the person. It never syn
   their next web sign-in. Someone whose first sign-in is from an assistant holds no mapped
   roles until then. Editing or deleting a mapping still withdraws its roles at once.
 
-The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers}`.
+The signed-in learner reads `GET /me/mcp-connection` to get `{enabled, url, providers, groups}`.
 The list contains only providers allowed by the learner's organization, in the order
 `claude`, `chatgpt`. Both use the same URL. When the installation or organization disables
-MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: []}`.
+MCP, or neither provider is allowed, the result is `{enabled: false, url: null, providers: [], groups: []}`.
+`groups` has only the tools this person's role opens and the organization left on, and says nothing of
+the switches themselves.
 The web app does not show it to learners, so an admin passes the address on. The API still checks access on every MCP request.
 With MCP off at installation, discovery and the MCP endpoint are absent and the API requires
 no connector configuration.
