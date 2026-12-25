@@ -1,10 +1,15 @@
 import { adminMfaRequired } from '../auth/settings.js';
+import { type OwnAccount } from '../invites/accounts.js';
 import { type AdminCall } from './admin-api.js';
 import { ownAccounts } from './own.js';
 import { holdsRoleAnyWay } from './roles.js';
 import { type AccountSettings } from './settings.js';
 import { signInPass } from './sign-in-pass.js';
 import { findAccount } from './users.js';
+
+/** Only where the install requires an authenticator can an account lack one it needs. */
+const mayMissAuthenticator = (account: Pick<OwnAccount, 'password' | 'twoStepSince'>): boolean =>
+  adminMfaRequired(process.env) && account.password && account.twoStepSince === undefined;
 
 /**
  * An account that is there already, with a sign-in pass for whoever has just typed a code from its
@@ -13,7 +18,8 @@ import { findAccount } from './users.js';
  * or a directory signs in, nor for one that waits for its first password.
  *
  * Where the install requires an authenticator, an admin with a password and none yet gets no pass:
- * the sign-in server would let whoever reads the mailbox set one up. With an authenticator, the server still asks for its code.
+ * the sign-in server would let whoever reads the mailbox set one up. With an authenticator, the
+ * server still asks for its code.
  */
 export async function passForExisting(
   call: AdminCall,
@@ -30,11 +36,8 @@ export async function passForExisting(
   if (!account?.managedHere) {
     return undefined;
   }
-  // Only where the install requires an authenticator can one be missing.
-  const mayMissOne =
-    adminMfaRequired(process.env) && account.password && account.twoStepSince === undefined;
   const pass =
-    mayMissOne && (await holdsRoleAnyWay(call, found.id, adminRole))
+    mayMissAuthenticator(account) && (await holdsRoleAnyWay(call, found.id, adminRole))
       ? undefined
       : signInPass(settings, found.id);
   return { signInId: found.id, ...(pass ? { signInPass: pass } : {}) };
