@@ -1,4 +1,4 @@
-import { contrastRatio, rgbToHex } from '@open-lms/maker-ui';
+import { contrastRatio, rgbToHex } from '@open-lms/maker-ui/colors';
 import { CREAM } from './color';
 import { useFromLogo } from './use-from-logo';
 
@@ -63,11 +63,14 @@ function hasPaleOutline(pixels: Pixels, width: number): boolean {
 export const isPale = (pixels: Pixels, width = 0): boolean =>
   isPaleAllOver(pixels) || (width > 0 && hasPaleOutline(pixels, width));
 
+const takesTile = (pixels: Pixels, width: number): boolean => !isPale(pixels, width);
+
 /**
  * Whether a company's own logo goes on a light tile. A logo is mostly drawn for a white page, and
- * the menu can have the logo's own color, so only a pale one is left on the menu's color.
+ * the menu can have the logo's own color, so only one a light tile would lose is left without.
+ * `untilRead` answers while the logo is read, and when the browser may not read it.
  */
-export function useIsOnLight(logo: string | null): boolean {
-  const pale = useFromLogo(logo, isPale, false);
-  return logo !== null && !pale;
+export function useIsOnLight(logo: string | null, untilRead = true): boolean {
+  const found = useFromLogo(logo, takesTile, untilRead);
+  return logo !== null && found;
 }
