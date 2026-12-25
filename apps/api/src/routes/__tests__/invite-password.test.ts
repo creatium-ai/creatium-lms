@@ -101,7 +101,7 @@ describe('POST /invites/open/:token/password', () => {
     expect(before.body.account).toBe('needs_password');
     expect(res.status).toBe(200);
     expect(InvitePasswordResponse.parse(res.body)).toEqual(res.body);
-    expect(res.body).toEqual({ account: 'ready' });
+    expect(res.body).toEqual({ account: 'ready', signInPass: expect.any(String) });
     expect(res.headers['cache-control']).toBe('no-store');
     expect(passwordOf(first.email)).toEqual([
       { type: 'password', value: PASSWORD, temporary: false },
@@ -286,7 +286,6 @@ describe('POST /invites/open/:token/password with a password that is refused', (
     ['shorter than eight characters', { password: 'seven77' }],
     ['longer than the most', { password: 'x'.repeat(129) }],
     ['not text', { password: 12345678 }],
-    ['missing', {}],
     ['sent with a field the shape does not name', { password: PASSWORD, email: 'x@example.org' }],
   ])(
     'answers 400 under the password for one that is %s, before anything is asked',

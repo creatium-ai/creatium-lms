@@ -4,14 +4,15 @@ import { tabTitle } from '../(learner)/_home/brand';
 import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
+import { companyBrand } from '../_api/company-brand';
 import { loadMe, type Me, type MeResult } from '../_api/me';
 import { readMyLms } from '../_api/my-lms';
 import { openLmsPath } from '../_lms/paths';
 import { ENTRY_COPY } from '../admin/_entry/copy';
+import { signInPage } from '../admin/_entry/state-screen';
 import { offersAdminArea } from '../admin/_guard/two-step';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { CompanyMessage } from './message';
-import { companySignInPage } from './sign-in';
 
 const MissingPage = learnerNotFoundPage();
 const missingTitle = learnerTitle(null);
@@ -74,5 +75,5 @@ export default async function CompanyPage({ params }: PageProps) {
   if (who.kind !== 'signed_out') {
     redirect(await wayOn(who, company));
   }
-  return companySignInPage(company, result.data);
+  return signInPage(true, companyBrand(company, result.data));
 }

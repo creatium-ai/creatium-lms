@@ -1,9 +1,10 @@
 import { redirect } from 'next/navigation';
 import { coursePath } from '../../../(learner)/_ui/routes';
 import { readCompany } from '../../../_api/company';
+import { companyBrand } from '../../../_api/company-brand';
 import { loadMe } from '../../../_api/me';
 import { openLmsPath } from '../../../_lms/paths';
-import { companySignInPage } from '../../sign-in';
+import { signInPage } from '../../../admin/_entry/state-screen';
 
 export { generateMetadata } from '../../page';
 
@@ -19,7 +20,7 @@ export default async function CompanyCoursePage({ params }: PageProps) {
   const { company, course } = await params;
   const [result, who] = await Promise.all([readCompany(company), loadMe()]);
   if (who.kind === 'signed_out' && result.ok) {
-    return companySignInPage(company, result.data);
+    return signInPage(true, companyBrand(company, result.data));
   }
   const hasSeveral = who.kind === 'ok' && who.me.manyLms;
   // The course page itself says what is wrong, also when the company has another address by now.

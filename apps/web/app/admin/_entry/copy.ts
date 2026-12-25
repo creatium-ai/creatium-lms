@@ -9,6 +9,7 @@ export const ENTRY_COPY = {
   /** When Keycloak emails a code instead. */
   codeEmail: 'Enter your email and we’ll send a code.',
   sendCode: 'Send code',
+  usePassword: 'Use your password',
   placeholder: 'you@company.com',
   or: 'or',
   google: 'Google',

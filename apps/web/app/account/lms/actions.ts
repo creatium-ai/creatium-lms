@@ -1,6 +1,6 @@
 'use server';
 
-import { CompanySlug, NewLmsBody } from '@open-lms/contracts';
+import { CompanySlug, NewLmsBody, RESERVED_COMPANY_SLUGS } from '@open-lms/contracts';
 import { z } from 'zod';
 import { postNewLms, readMyLms } from '../../_api/my-lms';
 import { problemOf, type Problem } from './copy';
@@ -30,6 +30,15 @@ async function make(body: NewLmsBody, tried: readonly string[]): Promise<Created
   return (maybe && (await ownAt([body.slug]))) || { ok: false, why };
 }
 
+/** What to say about something typed that cannot be used. */
+function wrongIn(input: unknown, field: PropertyKey | undefined): Problem {
+  if (field === 'slug') {
+    const typed = z.object({ slug: z.string() }).safeParse(input).data?.slug ?? '';
+    return RESERVED_COMPANY_SLUGS.has(typed) ? 'reserved' : 'slug';
+  }
+  return field === 'name' ? 'name' : 'failed';
+}
+
 /**
  * The new LMS is opened by an address of its own afterwards, which a server action cannot do.
  * `tried` holds the address of every earlier press that got no clear answer. An LMS at any of them
@@ -38,8 +47,7 @@ async function make(body: NewLmsBody, tried: readonly string[]): Promise<Created
 export async function createLmsAction(input: unknown, tried: unknown = []): Promise<Created> {
   const body = NewLmsBody.safeParse(input);
   if (!body.success) {
-    const [field] = body.error.issues[0]?.path ?? [];
-    return { ok: false, why: field === 'name' || field === 'slug' ? field : 'failed' };
+    return { ok: false, why: wrongIn(input, body.error.issues[0]?.path[0]) };
   }
   const before = z.array(CompanySlug).safeParse(tried);
   if (!before.success) {

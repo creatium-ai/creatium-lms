@@ -19,7 +19,7 @@ export interface FirstSignIn {
 }
 
 // The directory decides the name of the people it manages, even when it sent none.
-const mayTakeName = and(
+export const mayTakeName = and(
   isNull(users.displayName),
   ne(users.source, 'scim'),
   isNull(users.scimUserName),

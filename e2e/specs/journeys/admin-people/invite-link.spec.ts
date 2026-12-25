@@ -26,7 +26,7 @@ test.describe('the page behind an invite link', () => {
     expect(response?.status()).toBe(HTTP_OK);
 
     await test.step('who is invited into what', async () => {
-      await expect(invite.heading).toHaveText("You've been invited");
+      await expect(invite.heading).toHaveText(`Join ${ORGANISATION}`);
       await expect(page.getByRole('main')).toContainText(ORGANISATION);
       await expect(page.getByRole('main')).toContainText(ADMIN.email);
       await expect(page.getByRole('button')).toHaveCount(1);
@@ -62,7 +62,7 @@ test.describe('the page behind an invite link', () => {
     const page = await context.newPage();
     const invite = new InvitePage(page);
     await invite.openLink(INVITE_TOKENS.admin);
-    await expect(invite.heading).toHaveText("You've been invited");
+    await expect(invite.heading).toHaveText(`Join ${ORGANISATION}`);
     const asked = await signInAsked(page, () => invite.continueButton.click());
     expect(asked.searchParams.get('returnTo')).toBe(joinPath(INVITE_TOKENS.admin));
     expect(asked.searchParams.get('email')).toBe(ADMIN.email);
@@ -75,7 +75,7 @@ test.describe('the page behind an invite link', () => {
     expect(response?.status()).toBe(HTTP_OK);
     await expect(invite.heading).toHaveText('This invite link is no longer valid');
     await expect(page.getByRole('main')).toContainText('Ask your administrator for a new one.');
-    await expect(page.getByRole('button')).toHaveCount(0);
+    await expect(page.getByRole('button')).toHaveText(['Sign in']);
     await expectSound(page);
     await atEverySize(page, async () => {
       await expect(invite.heading).toBeInViewport();
@@ -106,7 +106,7 @@ test.describe('the page behind an invite link', () => {
 
     await test.step('it opens for the person it was made for', async () => {
       await invited.openLink(path.replace('/invite/', ''));
-      await expect(invited.heading).toHaveText("You've been invited");
+      await expect(invited.heading).toHaveText(`Join ${ORGANISATION}`);
       await expect(invited.continueButton).toBeVisible();
     });
 

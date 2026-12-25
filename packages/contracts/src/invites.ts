@@ -127,7 +127,13 @@ export const InviteOpenResponse = z.object({
   organisationName: z.string(),
   email: z.string(),
   landing: InviteLanding,
+  /** The company's own address, on an install where companies have one. */
+  company: z.string().optional(),
   account: InviteAccount.optional(),
+  /** Nobody gave this person a name yet, so the page asks for it. */
+  asksName: z.boolean().optional(),
+  /** They can sign in with an emailed code here, so they may go on without a password. */
+  passwordOptional: z.boolean().optional(),
 });
 export type InviteOpenResponse = z.infer<typeof InviteOpenResponse>;
 
@@ -137,8 +143,14 @@ export const InvitePasswordBody = z.strictObject({
 });
 export type InvitePasswordBody = z.infer<typeof InvitePasswordBody>;
 
-/** The password was set: the person signs in with it next. */
-export const InvitePasswordResponse = z.object({ account: z.literal('ready') });
+/**
+ * The account can be signed in to. `signInPass` signs them in this once, so they need not type
+ * again what they just chose. Without it they sign in on the usual page.
+ */
+export const InvitePasswordResponse = z.object({
+  account: z.literal('ready'),
+  signInPass: z.string().optional(),
+});
 export type InvitePasswordResponse = z.infer<typeof InvitePasswordResponse>;
 
 /**
@@ -161,7 +173,11 @@ export const INVITE_PASSWORD_ERRORS = [
  * The `path` of a detail in such a refusal. A password the sign-in server's rules refuse is a
  * `validation_failed` under `password`, the same path as one this shape refuses.
  */
-export const INVITE_PASSWORD_PATHS = { password: 'body.password', account: 'account' } as const;
+export const INVITE_PASSWORD_PATHS = {
+  name: 'body.name',
+  password: 'body.password',
+  account: 'account',
+} as const;
 
 export const MailStatusResponse = z.object({ configured: z.boolean() });
 export type MailStatusResponse = z.infer<typeof MailStatusResponse>;
