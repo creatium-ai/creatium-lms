@@ -1,27 +1,35 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { GroupsPage } from '@open-lms/contracts';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '@open-lms/db/testing';
-import { as, caller, seedGroup } from '../../__tests__/groups.js';
+import { GroupMembersPage, GroupsPage } from '@open-lms/contracts';
+import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import { as, caller, hold, seedGroup } from '../../__tests__/groups.js';
 import { type Principal } from '../../auth/principal.js';
 
 let t: OpenTestDb;
 let reader: Principal;
 let learner: Principal;
+let stranger: Principal;
+let group: string;
 
 beforeAll(async () => {
   t = await openTestDb();
   const org = await seedOrganisation(t.db);
   const other = await seedOrganisation(t.db);
-  [reader, learner] = [caller(org, 'manager'), caller(org)];
+  [reader, learner, stranger] = [caller(org, 'manager'), caller(org), caller(other, 'admin')];
   for (const name of ['Sales Oslo', 'Sales Lima', 'Support']) {
     await seedGroup(t, org, { name });
     await seedGroup(t, other, { name });
+  }
+  group = await seedGroup(t, org, { name: 'Wardens' });
+  for (const displayName of ['Ana Reyes', 'Ben Reyes', 'Cara Lind']) {
+    const userId = await seedPerson(t.db, org, { displayName });
+    await hold(t, { organisationId: org, groupId: group, userId });
   }
 });
 afterAll(() => t.close());
 
 const LISTS = [
-  ['groups', () => '/groups', GroupsPage, 3, 'sales'],
+  ['groups', () => '/groups', GroupsPage, 4, 'sales'],
+  ['members of a group', () => `/groups/${group}/members`, GroupMembersPage, 3, 'reyes'],
 ] as const;
 
 describe.each(LISTS)('how many %s there are', (_name, path, Page, all, search) => {
@@ -52,4 +60,9 @@ describe.each(LISTS)('how many %s there are', (_name, path, Page, all, search) =
     expect(res.status).toBe(403);
     expect(JSON.stringify(res.body)).not.toContain('total');
   });
+});
+
+it('does not say how many people a group of another organisation has', async () => {
+  const res = await as(t, stranger).get(`/groups/${group}/members?total=true`);
+  expect(res.status).toBe(404);
 });

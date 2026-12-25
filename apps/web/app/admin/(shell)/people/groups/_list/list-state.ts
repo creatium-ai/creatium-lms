@@ -5,17 +5,9 @@ import {
   parseNumberedSearch,
   type NumberedSearch,
 } from '../../../../_list/numbered-search';
-import {
-  parseSearchState,
-  refusedSearch,
-  searchApiQuery,
-  searchHref,
-  type AddressParams,
-  type SearchState,
-} from '../../../../_list/search-state';
+import { refusedSearch, type AddressParams } from '../../../../_list/search-state';
 
 export const GROUPS_PATH = '/admin/people/groups';
-const MEMBERS_PAGE_SIZE = 50;
 /** Where this tab keeps the trail of pages of the groups list. */
 export const GROUPS_TRAIL = 'lms_groups_trail';
 
@@ -30,13 +22,12 @@ export const groupsHref = (state: NumberedSearch): string => numberedHref(GROUPS
 export const groupsApiQuery = numberedApiQuery;
 
 /** One group's members: a search and a page, in the group's own address. */
-export const parseMembersState = (params: AddressParams): SearchState =>
-  parseSearchState(params, GroupMembersQuery.shape);
+export const parseMembersState = (params: AddressParams): NumberedSearch =>
+  parseNumberedSearch(params, GroupMembersQuery.shape);
 export const membersSearchRefused = (params: AddressParams): boolean =>
   refusedSearch(GroupMembersQuery.shape.q, params);
-export const membersHref = (groupId: string, state: SearchState): string =>
-  searchHref(groupHref(groupId), state);
-export const membersApiQuery = (state: SearchState): string =>
-  searchApiQuery(state, MEMBERS_PAGE_SIZE);
+export const membersHref = (groupId: string, state: NumberedSearch): string =>
+  numberedHref(groupHref(groupId), state);
+export const membersApiQuery = numberedApiQuery;
 /** Each group's members have their own trail, so Previous never leads into another group. */
 export const membersTrail = (groupId: string): string => `lms_group_members_trail_${groupId}`;

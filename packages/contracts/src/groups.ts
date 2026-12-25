@@ -96,7 +96,7 @@ export const GroupsQuery = z.object({ q: search, ...page, total: AskTotal });
 export type GroupsQuery = z.infer<typeof GroupsQuery>;
 
 /** `q` finds a few letters anywhere in a member's name or email. */
-export const GroupMembersQuery = z.object({ q: search, ...page });
+export const GroupMembersQuery = z.object({ q: search, ...page, total: AskTotal });
 export type GroupMembersQuery = z.infer<typeof GroupMembersQuery>;
 
 export const GroupsOfPersonQuery = z.object(page);
@@ -146,6 +146,7 @@ export type GroupMember = z.infer<typeof GroupMember>;
 export const GroupMembersPage = z.object({
   items: z.array(GroupMember),
   nextCursor: z.string().nullable(),
+  total: ListTotal,
 });
 export type GroupMembersPage = z.infer<typeof GroupMembersPage>;
 
