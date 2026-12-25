@@ -1,7 +1,7 @@
 // What the mock API remembers for one signed-in test: its enrolments, and what the test has
 // asked to go wrong. Each test signs in with a token of its own, so tests never share this.
 import type { LearnerProfile } from '@open-lms/contracts';
-import { newChoice, type MockChoice } from './active-course.ts';
+import { newChoice, type MockChoice } from './choice.ts';
 import type { MockConnection } from './connections.ts';
 import { enrolmentsOf, withItems, type MockEnrolment } from './courses.ts';
 import { REPORT_EVERY_SECONDS } from './learning.ts';

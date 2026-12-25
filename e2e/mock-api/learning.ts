@@ -10,7 +10,7 @@ import {
   type MyCourseList,
   type ProgressReportBody,
 } from '@open-lms/contracts';
-import { shownChoice } from './active-course.ts';
+import { shownChoice } from './choice.ts';
 import {
   isKnownCourse,
   itemsOf,

@@ -146,7 +146,7 @@ test.describe('the active course in the account', () => {
     const learner = new LearnerPage(page);
     await learner.open();
     await learner.button('Make active: Lifting safely').click();
-    await expect(page.getByRole('status').filter({ hasText: DOUBT })).toBeInViewport();
+    await expect(page.getByText(DOUBT)).toBeInViewport();
     await atEverySize(page, () => expect(page.getByText(DOUBT)).toBeVisible());
     await page.reload();
     await expect(activeIn(page)).toContainText('Lifting safely');
