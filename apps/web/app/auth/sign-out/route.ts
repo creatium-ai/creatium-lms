@@ -1,4 +1,5 @@
 import type { NextRequest } from 'next/server';
+import { LEARNER_HOME } from '../../(learner)/_ui/routes';
 import { sendTo } from '../../_auth/answers';
 import { endSession, signOutUrl } from '../../_auth/oidc';
 import { safeReturnTo } from '../../_auth/return-to';
@@ -6,15 +7,24 @@ import { signInSettings } from '../../_auth/settings';
 import { smallForm } from '../../_auth/small-form';
 import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
 import { forgetLms } from '../../_lms/open-lms';
+import { ownAddress } from '../../_lms/own-address';
 import { isSameOrigin } from '../../learner-api/learner-route';
 
 const FORBIDDEN = 403;
 
-/** The page the form names. The admin menu sends none, and ends on the bare address. */
+/** Where the two account menus end. The admin's sends no page. */
+const FROM_A_MENU: readonly string[] = ['/', LEARNER_HOME];
+
+/**
+ * The page the form names. From a menu it is the company's own address where it has one, so the
+ * page to sign in again is theirs. Asked before the session ends: nobody knows it after that.
+ */
 async function returnToOf(request: NextRequest): Promise<string> {
   const form = await smallForm(request);
   const value = form?.get('returnTo');
-  return safeReturnTo(typeof value === 'string' ? value : null);
+  const page = safeReturnTo(typeof value === 'string' ? value : null);
+  const company = FROM_A_MENU.includes(page) ? await ownAddress() : null;
+  return company === null ? page : `/${company}`;
 }
 
 async function whereNext(refreshToken: string | undefined, returnTo: string): Promise<string> {

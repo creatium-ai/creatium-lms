@@ -9,6 +9,9 @@ import { ATTEMPT_COOKIE, ATTEMPT_SECONDS } from '../attempt';
 import { renewSession } from '../renew';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from '../token-cookies';
 
+const lms = vi.hoisted(() => ({ ownAddress: vi.fn() }));
+vi.mock('../../_lms/own-address', () => lms);
+
 const WEB = 'https://lms.example.test';
 const ISSUER = 'https://id.example.test/realms/lms';
 const PRIVATE = 'http://keycloak:8080/realms/lms/protocol/openid-connect';
@@ -28,6 +31,7 @@ beforeEach(() => {
   vi.stubEnv('OIDC_INTERNAL_ISSUER', 'http://keycloak:8080/realms/lms/');
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   keycloak.mockReset();
+  lms.ownAddress.mockReset().mockResolvedValue(null);
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -464,6 +468,24 @@ describe('signing out', () => {
       method: 'POST',
       headers: { cookie: `${REFRESH_TOKEN_COOKIE}=r1`, 'sec-fetch-site': 'same-origin' },
       body: new URLSearchParams({ returnTo }),
+    });
+    expect(target(await signOut(form))).toBe(expected);
+  });
+
+  it.each([
+    ['the admin menu', undefined, '/north-1'],
+    ['the learner menu', '/learner', '/north-1'],
+    ['any other page', '/courses/a', '/courses/a'],
+  ])("ends from %s at the company's own address: %s", async (_from, returnTo, expected) => {
+    lms.ownAddress.mockImplementation(async () => {
+      expect(keycloak, 'asked while still signed in').not.toHaveBeenCalled();
+      return 'north-1';
+    });
+    keycloak.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const form = new NextRequest(`${WEB}/auth/sign-out`, {
+      method: 'POST',
+      headers: { cookie: `${REFRESH_TOKEN_COOKIE}=r1`, 'sec-fetch-site': 'same-origin' },
+      body: new URLSearchParams(returnTo ? { returnTo } : {}),
     });
     expect(target(await signOut(form))).toBe(expected);
   });
