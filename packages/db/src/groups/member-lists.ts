@@ -1,7 +1,8 @@
-import { and, asc, eq, exists, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, or, sql, type SQL } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { afterPosition, containing, sourceOfGroup } from './read.js';
+import { afterPosition, sourceOfGroup } from './read.js';
 import {
   type GroupFilter,
   type GroupListPosition,
@@ -44,8 +45,7 @@ function searching(search: string | undefined): SQL | undefined {
   if (search === undefined) {
     return undefined;
   }
-  const pattern = containing(search);
-  return or(ilike(users.displayName, pattern), ilike(users.email, pattern));
+  return or(hasText(users.displayName, search), hasText(users.email, search));
 }
 
 // The organisation always comes from the caller. A position only says where in it to start.

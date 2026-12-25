@@ -1,16 +1,5 @@
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  ilike,
-  inArray,
-  isNull,
-  notExists,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { hasText } from '../search-text.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
 import { unitInScope, type UnitScope } from '../unit-scope.js';
@@ -122,9 +111,6 @@ export async function signInIdOf(
   return row?.signInId ?? null;
 }
 
-// What a person types is looked for as it is: % and _ are not wildcards.
-const literal = (term: string): string => term.replace(/[\\%_]/g, String.raw`\$&`);
-
 function holdsRole(db: Database, organisationId: string, role: string | readonly string[]): SQL {
   return exists(
     db
@@ -174,8 +160,8 @@ function matching(db: Database, scope: UnitScope, filter: PeopleFilter): SQL[] {
     conditions.push(holdsNoRole(db, organisationId));
   }
   if (filter.search) {
-    const pattern = `%${literal(filter.search)}%`;
-    conditions.push(sql`(${or(ilike(users.displayName, pattern), ilike(users.email, pattern))})`);
+    const { search } = filter;
+    conditions.push(sql`(${or(hasText(users.displayName, search), hasText(users.email, search))})`);
   }
   if (filter.after) {
     const { sortName, id } = filter.after;

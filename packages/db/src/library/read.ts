@@ -3,7 +3,6 @@ import {
   desc,
   eq,
   getTableColumns,
-  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -11,7 +10,8 @@ import {
   or,
   sql,
 } from 'drizzle-orm';
-import { likePattern, toPage, type Page } from '../courses/paging.js';
+import { hasText } from '../search-text.js';
+import { toPage, type Page } from '../courses/paging.js';
 import { timeText } from '../courses/raw.js';
 import { libraryItems } from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -78,7 +78,7 @@ export async function libraryRows(db: Database, filter: LibraryFilter) {
   const fits = and(
     eq(libraryItems.organisationId, filter.organisationId),
     filter.archived ? isNotNull(libraryItems.archivedAt) : isNull(libraryItems.archivedAt),
-    filter.search ? ilike(libraryItems.title, likePattern(filter.search)) : undefined,
+    filter.search ? hasText(libraryItems.title, filter.search) : undefined,
     filter.shownAs ? isShownAs(filter.shownAs) : undefined,
     filter.kinds ? inArray(libraryItems.kind, [...filter.kinds]) : undefined,
   );

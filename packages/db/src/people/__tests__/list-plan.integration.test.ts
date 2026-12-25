@@ -32,6 +32,9 @@ describe(`the people list with ${PEOPLE} people in one organisation`, () => {
           from generate_series(1, ${PEOPLE}) g`,
     );
     await t.db.execute(sql.raw(indexdef));
+    // The definition leaves these out. A backup keeps them.
+    await t.db.execute(sql`alter index users_search alter column 1 set statistics 1000`);
+    await t.db.execute(sql`alter index users_search alter column 2 set statistics 1000`);
     const [someone] = (await listPeople(t.db, wholeOrganisation(org), { limit: 1 })).people;
     await giveRoleRow(t.db, org, someone.id, 'it_admin');
     const units = async (name: string, parents: (string | null)[], each: number) => {
@@ -142,11 +145,11 @@ describe(`the people list with ${PEOPLE} people in one organisation`, () => {
     expect(plan).not.toContain('Seq Scan');
   });
 
-  // `analyze` keeps some values of each column. Postgres guesses far too many matches for those.
+  // `analyze` keeps some values of each part of the index. Postgres guesses far too many matches for those.
   const kept = async (column: string): Promise<string[]> => {
     const found = await t.db.execute(
       sql`select unnest(histogram_bounds::text::text[]) as value from pg_stats
-          where tablename = 'users' and attname = ${column}`,
+          where tablename = 'users_search' and attname = ${column}`,
     );
     const values = (found.rows as { value: string }[]).map((row) => row.value);
     const long = values.filter((value) => value.length >= 'p10000@big.test'.length);
@@ -154,8 +157,8 @@ describe(`the people list with ${PEOPLE} people in one organisation`, () => {
   };
 
   it.each([
-    ['name', 'display_name', (value: string) => value.slice('Person '.length, 19)],
-    ['email', 'email', (value: string) => value.slice(0, value.indexOf('@') + 1)],
+    ['name', 'translate', (value: string) => value.slice('Person '.length, 19)],
+    ['email', 'translate1', (value: string) => value.slice(0, value.indexOf('@') + 1)],
   ])(
     'finds a person whose %s the statistics keep through the trigram index',
     async (_what, column, termOf) => {

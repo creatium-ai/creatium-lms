@@ -10,7 +10,13 @@ export interface CourseFilter {
   query: string;
 }
 
-const plain = (text: string): string => text.trim().toLowerCase();
+// "cafe" finds Café, as every search of the API does.
+const plain = (text: string): string =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .trim()
+    .toLowerCase();
 
 const matches = (
   { shown, query }: CourseFilter,
