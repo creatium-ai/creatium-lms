@@ -40,8 +40,9 @@ export const NotSaved = styled('div')({
   maxWidth: 520,
   margin: '18px auto 0',
   textAlign: 'start',
-  '&:empty': { display: 'none' },
-  [PHONE]: { margin: '16px 14px 0' },
+  // Not hidden, or a screen reader would miss the words that come into it.
+  '&:empty': { position: 'absolute', margin: 0 },
+  [PHONE]: { '&:not(:empty)': { margin: '16px 14px 0' } },
 });
 
 export const Address = styled('div')(({ theme }) => ({

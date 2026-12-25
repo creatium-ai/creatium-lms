@@ -154,4 +154,6 @@ it('says nothing on the last page when all is saved or was only tried', async ()
   press('Skip');
   await skipToTheEnd();
   expect(status()).toBe('');
+  // Beside the one of the Copy button. It is there before it has words, so they are read out.
+  expect(screen.getAllByRole('status')).toHaveLength(2);
 });
