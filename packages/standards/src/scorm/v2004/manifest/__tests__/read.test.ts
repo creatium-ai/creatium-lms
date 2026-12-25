@@ -228,6 +228,7 @@ describe('readScorm2004Manifest: organizations, items and resources', () => {
       primaryObjective: null,
       objectiveIds: [],
       maxTimeAllowed: null,
+      completionSetByContent: false,
       hideLmsUi: [],
       children: [],
     });
