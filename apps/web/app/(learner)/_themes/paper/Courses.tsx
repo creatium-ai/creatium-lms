@@ -9,6 +9,7 @@ import { useActiveCourse } from '../../_courses/use-active-course';
 import { useCoursePages } from '../../_courses/use-course-pages';
 import { MY_COURSES_TITLE } from '../../_ui/routes';
 import { Shown, useFocusAdded } from '../_shared/added-courses';
+import { ChoiceDoubt } from '../_shared/ChoiceDoubt';
 import { useCoach } from '../_shared/CoachTalk';
 import type { CoursesProps } from '../types';
 import { AssignedCourses } from './AssignedCourses';
@@ -63,6 +64,7 @@ function Listed(props: CoursesProps & { parts: ListParts }): JSX.Element {
         onMakeActive={active.pick}
         moreToLoad={pages.cursor !== null}
         parts={parts}
+        note={<ChoiceDoubt isUnsure={active.isUnsure} className={ui.empty} />}
       />
       <MoreCourses pages={pages} more={showMore} />
       <Shown pages={pages} />
