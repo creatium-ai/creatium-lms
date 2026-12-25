@@ -202,9 +202,9 @@ describe('the details of a record', () => {
   });
 
   it.each([
-    ['group', 'Enrols: a group'],
-    ['unit', 'Enrols: a team or division'],
-    ['organisation', 'Enrols: everyone'],
+    ['group', 'Enrolls: a group'],
+    ['unit', 'Enrolls: a team or division'],
+    ['organisation', 'Enrolls: everyone'],
   ])('says who an enrolment rule for a %s covers, without its id', (kind, words) => {
     const ruleId = '11111111-1111-4111-8111-111111111109';
     expect(linesOf({ ruleId, kind })).toEqual([words]);
