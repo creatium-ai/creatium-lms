@@ -7,7 +7,6 @@ const LINE = 24;
 
 export const Line = styled('span')(({ theme }) => ({
   display: 'inline-flex',
-  flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.maker.space.xs,
   fontVariantNumeric: 'tabular-nums',

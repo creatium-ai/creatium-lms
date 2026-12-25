@@ -1,7 +1,7 @@
 'use client';
 
 import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
-import { Fragment, type JSX } from 'react';
+import type { JSX } from 'react';
 import { actionsFor } from '../_assigned/assign-copy';
 import { DUE_COPY } from '../_due/due-copy';
 import { scoresOf } from '../_scores/score-words';
@@ -52,7 +52,7 @@ const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
 
 const hasScore = ({ scores }: LearnerRow): boolean => scores.length > 0;
 
-const Caption = ({ row }: { row: LearnerRow }): JSX.Element => (
+const captionOf = (row: LearnerRow): JSX.Element => (
   <>
     {row.progress}
     {hasScore(row) ? (
@@ -61,13 +61,13 @@ const Caption = ({ row }: { row: LearnerRow }): JSX.Element => (
         • <Scores scores={row.scores} title={scoresOf(row.name)} inLine />
       </>
     ) : null}
-    {[row.due, `Time spent: ${row.watched}`, `Enrolled ${row.enrolled}`]
-      .filter((part) => part !== null)
-      .map((part) => (
-        <Fragment key={part}> • {part}</Fragment>
-      ))}
+    {row.due === null ? null : ` • ${row.due}`} • Time spent: {row.watched} • Enrolled{' '}
+    {row.enrolled}
   </>
 );
+
+/** For the menu; a row with a longer button makes the column wider. */
+const MENU_WIDTH = 76;
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
@@ -110,7 +110,7 @@ const columnsFor = (
           key: 'action',
           header: 'Change',
           hideHeader: true,
-          width: 130,
+          width: MENU_WIDTH,
           cell: (row) => <RowAction row={row} actions={actions} />,
         },
       ]
@@ -135,7 +135,7 @@ export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.El
           items={rows.map((row) => ({
             key: row.key,
             title: <Name row={row} />,
-            caption: <Caption row={row} />,
+            caption: captionOf(row),
             meter: row.share,
             badge: actions ? <RowAction row={row} actions={actions} /> : undefined,
           }))}

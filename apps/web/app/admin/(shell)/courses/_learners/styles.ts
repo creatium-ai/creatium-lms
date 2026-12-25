@@ -20,6 +20,10 @@ export const WideOnly = styled('div')(({ theme }) => ({
   minWidth: 0,
   // Room for a usual email, which has no space to break at. The table scrolls sideways when narrow.
   '& td:first-of-type > span': { minWidth: NAME_MIN_WIDTH },
+  // Only a name breaks: half a date or a verdict on a second line is hard to read down a column.
+  '& td:not(:first-of-type)': { whiteSpace: 'nowrap' },
+  // Room for a score beside the rest on a laptop, with the row's menu still in view.
+  '& th, & td': { paddingInline: theme.maker.space.sm },
   [theme.breakpoints.down(PHONE)]: { display: 'none' },
 }));
 
