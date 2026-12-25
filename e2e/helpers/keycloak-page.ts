@@ -17,6 +17,7 @@ const PATTERNFLY = `
   .pf-v5-c-input-group__item.pf-m-fill { flex: 1 1 auto; min-width: 0; }
   .pf-v5-c-form-control { position: relative; display: grid; width: 100%; }
   .pf-v5-c-form-control > input { width: 100%; border: 0; }
+  .pf-v5-c-alert { display: grid; grid-template-columns: max-content 1fr; padding: 16px; }
 `;
 
 /** The name or logo and the lines under it, which every page has above its card. */

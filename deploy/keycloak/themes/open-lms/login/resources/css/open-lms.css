@@ -55,11 +55,27 @@
   gap: 0;
   width: 100%;
   max-width: 480px;
-  padding: 30px 26px 24px;
+  padding: var(--lms-card-top) var(--lms-card-side) var(--lms-card-bottom);
+  border: 1px solid transparent;
+  isolation: isolate;
+
+  --lms-card-top: 30px;
+  --lms-card-side: 26px;
+  --lms-card-bottom: 24px;
+}
+
+/* The glass is a layer behind the card's parts: a blur on the card itself would keep the toast about a
+   new code inside the card. */
+.pf-v5-c-login__container::before {
+  z-index: -1;
+  grid-area: 1 / 1 / -1 / -1;
+  margin: calc(-1px - var(--lms-card-top)) calc(-1px - var(--lms-card-side))
+    calc(-1px - var(--lms-card-bottom));
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 28px;
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.4));
   backdrop-filter: blur(26px) saturate(1.35);
+  content: '';
 }
 
 #kc-header.pf-v5-c-login__header {
@@ -351,6 +367,11 @@ a.pf-v5-c-button.pf-m-secondary {
   background: #eef2e1;
 }
 
+/* On these pages nothing else keeps a note away from the title. */
+.pf-v5-c-login__main-body:has(#lms-code-sent, .instruction) > .pf-v5-c-alert {
+  margin-top: 18px;
+}
+
 .pf-v5-c-alert__icon {
   align-items: center;
   height: var(--lms-note-line);
@@ -507,6 +528,68 @@ a.pf-v5-c-button.pf-m-secondary {
   line-height: 1.45;
 }
 
+/* "We sent a new code", drawn like the web app's own toast, over the photo and never over the card. Up
+   to 859px it is in the room above the card and scrolls with the page. On a wider screen it is beside
+   the card. */
+#lms-code-again {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  right: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--lms-teal);
+  box-shadow:
+    0 4px 12px -4px rgba(101, 76, 35, 0.16),
+    0 24px 48px -16px rgba(169, 128, 62, 0.36);
+  color: #fdfbf7;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.45;
+  animation:
+    lms-toast-in 250ms cubic-bezier(0.2, 0, 0, 1) backwards,
+    lms-toast-out 250ms cubic-bezier(0.2, 0, 0, 1) 8s forwards;
+
+  --lms-toast-from: -8px;
+}
+
+/* It stays while the pointer is on it, and then has its full time again. */
+#lms-code-again:hover {
+  animation-name: lms-toast-in, none;
+}
+
+#lms-code-again > span {
+  flex: none;
+  color: #b7d08a;
+}
+
+@keyframes lms-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lms-toast-from));
+  }
+}
+
+@keyframes lms-toast-out {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #lms-code-again {
+    --lms-toast-from: 0;
+  }
+}
+
 /* The tip of the "Start again" button, drawn like the web app's own tooltips. */
 .kc-login-tooltip .kc-tooltip-text {
   top: auto;
@@ -604,7 +687,9 @@ a.pf-v5-c-button.pf-m-secondary {
 /* A small phone: less air, so the button stays in view. */
 @media (max-width: 859.95px) and (max-height: 720px) {
   .pf-v5-c-login__container {
-    padding: 18px 20px 12px;
+    --lms-card-top: 18px;
+    --lms-card-side: 20px;
+    --lms-card-bottom: 12px;
   }
 
   .pf-v5-c-form {
@@ -643,15 +728,27 @@ a.pf-v5-c-button.pf-m-secondary {
 
   .pf-v5-c-login {
     --lms-start: max(40px, 50dvh - 263px);
+    --lms-side: clamp(24px, 6vw, 120px);
 
     align-items: center;
     justify-content: flex-start;
-    padding: 40px clamp(24px, 6vw, 120px);
+    padding: 40px var(--lms-side);
   }
 
   .pf-v5-c-login__container {
     max-width: 410px;
-    padding: 36px;
+
+    --lms-card-top: 36px;
+    --lms-card-side: 36px;
+    --lms-card-bottom: 36px;
+  }
+
+  #lms-code-again {
+    position: fixed;
+    top: 40px;
+    right: var(--lms-side);
+    left: auto;
+    max-width: min(360px, 100vw - 410px - 24px - 2 * var(--lms-side));
   }
 
   :is(#kc-header-wrapper p:first-of-type, #kc-page-title) {
