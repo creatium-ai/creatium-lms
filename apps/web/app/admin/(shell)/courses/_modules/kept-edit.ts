@@ -59,18 +59,27 @@ const readAll = (owner: string): Kept[] => readKept(KEY, Shape, owner)?.courses 
 const others = (owner: string, courseId: string): Kept[] =>
   readAll(owner).filter((one) => one.courseId !== courseId);
 
-/** Older ones make room when the tab has too little for all of them. */
+/**
+ * Older ones make room when the tab has too little for all of them. False when even the last one
+ * alone is too large.
+ */
+const isStored = (owner: string, courses: Kept[]): boolean =>
+  courses.length > 0 &&
+  (keep(KEY, { owner, courses } as z.infer<typeof Shape>) || isStored(owner, courses.slice(1)));
+
 function store(owner: string, courses: Kept[]): void {
-  if (courses.length === 0) {
+  if (!isStored(owner, courses)) {
     forgetKept(KEY);
-  } else if (!keep(KEY, { owner, courses } as z.infer<typeof Shape>)) {
-    store(owner, courses.slice(1));
   }
 }
 
 export const keepEdit = (owner: string, courseId: string, edit: Edit): void => {
-  const courses = [...others(owner, courseId), { courseId, edit } as Kept];
-  store(owner, courses.slice(-KEPT_COURSES));
+  const rest = others(owner, courseId);
+  const courses = [...rest, { courseId, edit } as Kept].slice(-KEPT_COURSES);
+  if (!isStored(owner, courses)) {
+    // Too large on its own. That costs only this course what was kept, not the others.
+    store(owner, rest);
+  }
 };
 
 export const forgetEdit = (owner: string, courseId: string): void =>
