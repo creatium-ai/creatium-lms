@@ -18,7 +18,7 @@ export const ALLOWS: Readonly<Record<Permission, string>> = {
   'org.manage': 'change the organization tree',
   'roles.manage': 'give and remove roles',
   'courses.manage': 'manage courses',
-  'enrolments.manage': 'enrol people',
+  'enrolments.manage': 'enroll people',
   'progress.read': 'see progress',
   'context.manage': 'choose connectors, and what each item may know about learners',
   'audit.read': 'read the audit log',
