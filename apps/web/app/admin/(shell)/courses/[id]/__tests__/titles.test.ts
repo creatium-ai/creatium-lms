@@ -13,6 +13,7 @@ import * as published from '../published/page';
 import * as video from '../video/page';
 
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../_api/brand', () => ({ loadBrand: async () => ({ name: null }) }));
 vi.mock('../../../../../_api/courses', () => ({ loadCourse: vi.fn() }));
 
 const props = { params: Promise.resolve({ id: COURSE_ID }) };
