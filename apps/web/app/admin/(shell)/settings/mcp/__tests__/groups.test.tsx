@@ -125,8 +125,7 @@ it('lets an admin read the tools of a group that is off before turning it on', (
   expect(isOn('People and teams')).toBe(false);
 });
 
-const SEEN =
-  'Team managers see their teams and those below. Company-wide managers and auditors see everyone.';
+const SEEN = 'Team managers see their teams, company-wide managers and auditors see everyone.';
 
 // Progress names people while the group of people is off, so its own line has to say so.
 it.each([
