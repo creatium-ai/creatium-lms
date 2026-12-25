@@ -487,6 +487,22 @@ describe('the cost', () => {
   });
 });
 
+describe('when Creatium refuses a question', () => {
+  it.each([
+    [401, /refused the saved key/],
+    [402, /reached a limit/],
+    [403, /may not make lessons/],
+    [429, /reached a limit/],
+    [503, /did not answer/],
+  ])('says for a %i what would help', async (code, words) => {
+    const { answers, use } = await world();
+    answers['/lessons/estimate'] = refused(code);
+    const { isError, text } = await use('estimate_creatium_course', { slideCount: 12 });
+    expect(isError).toBe(true);
+    expect(text).toMatch(words);
+  });
+});
+
 describe('who can use it', () => {
   it('tells the assistant which tools send what the author wrote to another service', async () => {
     const { reachingOut } = await world();
