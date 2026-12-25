@@ -5,11 +5,17 @@ export const MOST_CARDS = 4;
 
 export type BoardFilter = 'all' | 'in_progress' | 'completed';
 
-type Sorted = Pick<CourseCard, 'state' | 'due' | 'completedAt'>;
+type Sorted = Pick<CourseCard, 'state' | 'added' | 'due' | 'completedAt'>;
 
-/** Late first, then what was begun, then what waits with a date, and the finished ones last. */
-function placeOf({ state, due }: Sorted): number {
+/**
+ * Late first, then what was begun, then what waits with a date. A finished one with new lessons
+ * comes after those never finished, as on every home, and the finished ones last.
+ */
+function placeOf({ state, added, due }: Sorted): number {
   if (state === 'completed') {
+    return 5;
+  }
+  if (added) {
     return 4;
   }
   if (due?.overdue) {

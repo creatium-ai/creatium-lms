@@ -24,14 +24,15 @@ async function totalsInTheme(): Promise<Pick<LearnerHome, 'totals'>> {
 
 export default learnerPage<Props>(async (_context, { searchParams }) => {
   const course = (await searchParams)?.[ACTIVE_COURSE];
+  const { Home, opensOnSoonest } = await currentTheme();
+  const asked = typeof course === 'string' && course ? course : undefined;
   const [home, totals] = await Promise.all([
-    loadLearnerHome(typeof course === 'string' && course ? course : undefined),
+    loadLearnerHome({ asked, bySoonest: opensOnSoonest }),
     totalsInTheme(),
   ]);
   if (!home.ok) {
     return learnerFailure(home.failure);
   }
-  const { Home } = await currentTheme();
   const { skills, courses, active } = home.data;
   const isEmpty = skills.length === 0 && active === null;
   return (

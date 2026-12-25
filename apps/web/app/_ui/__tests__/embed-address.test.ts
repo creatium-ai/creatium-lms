@@ -19,6 +19,11 @@ describe('what a frame shows', () => {
     [`${PAGE}&t=soon`, PLAYER],
     [`${PAGE}&t=99999999999999999999999`, PLAYER],
     [`${PAGE}&t=25h`, PLAYER],
+    ['https://vimeo.com/76979871', 'https://player.vimeo.com/video/76979871'],
+    ['https://www.vimeo.com/76979871/?share=copy', 'https://player.vimeo.com/video/76979871'],
+    ['https://vimeo.com/channels/talks/76979871', 'https://player.vimeo.com/video/76979871'],
+    ['https://vimeo.com/76979871/1a2b3c', 'https://player.vimeo.com/video/76979871?h=1a2b3c'],
+    ['https://vimeo.com/76979871?h=1a2b3c', 'https://player.vimeo.com/video/76979871?h=1a2b3c'],
   ])('of %s is the player', (address, shown) => {
     expect(frameAddress(address)).toBe(shown);
   });
@@ -34,6 +39,10 @@ describe('what a frame shows', () => {
     'https://www.youtube.com/@channel',
     'https://youtube.com.example.org/watch?v=abcDEF123_-',
     'https://lessons.example.org/watch?v=abcDEF123_-',
+    'https://player.vimeo.com/video/76979871?h=1a2b',
+    'https://vimeo.com/channels/talks',
+    'https://vimeo.com/76979871/settings',
+    'https://vimeo.com.example.org/76979871',
   ])('of %s is the address itself', (address) => {
     expect(frameAddress(address)).toBe(address);
   });
@@ -66,7 +75,9 @@ describe('an address that is known to play in a frame', () => {
     ['a video file', 'https://files.example.org/talk.MP4?v=2', true],
     ['a YouTube page', 'https://www.youtube.com/watch?v=abcDEF123_-', true],
     ['a YouTube player', 'https://www.youtube-nocookie.com/embed/abcDEF123_-', true],
+    ['a Vimeo page', 'https://vimeo.com/76979871', true],
     ['a Vimeo player', 'https://player.vimeo.com/video/12', true],
+    ['a Vimeo channel', 'https://vimeo.com/channels/talks', false],
     ['a YouTube channel', 'https://www.youtube.com/@example', false],
     ['a page of another site', 'https://videos.example.org/embed/12', false],
   ])('%s', (_what, address, plays) => {

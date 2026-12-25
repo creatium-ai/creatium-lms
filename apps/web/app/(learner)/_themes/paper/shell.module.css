@@ -203,7 +203,7 @@
   padding: 5px;
   background: var(--teal-glow);
   border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: 99px;
+  border-radius: var(--menu-corner, 99px);
 }
 
 .nav a {
@@ -216,7 +216,7 @@
   font-weight: 500;
   line-height: 14px;
   color: rgb(255 255 255 / 80%);
-  border-radius: 99px;
+  border-radius: var(--menu-item-corner, 99px);
 }
 
 .nav a:hover,
@@ -273,8 +273,8 @@
   height: 36px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--teal);
-  background: var(--white);
+  color: var(--initials-ink, var(--teal));
+  background: var(--initials, var(--white));
   border-radius: 50%;
 }
 
