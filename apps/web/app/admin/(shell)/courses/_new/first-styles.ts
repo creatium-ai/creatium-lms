@@ -12,9 +12,9 @@ export const Head = styled('div')(({ theme }) => ({
 }));
 
 export const Question = styled(Title)(({ theme }) => ({
-  fontSize: 32,
+  fontSize: 36,
   letterSpacing: '-0.05em',
-  [theme.breakpoints.down('sm')]: { fontSize: 21, letterSpacing: '-0.03em' },
+  [theme.breakpoints.down('sm')]: { fontSize: 26, letterSpacing: '-0.03em' },
 }));
 
 /** A phone asks with the title alone. */
@@ -77,16 +77,16 @@ export const Choice = styled('button')(({ theme: { maker, typography, breakpoint
   '& > b': {
     ...typography.sectionHeader,
     margin: '14px 9px 0',
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: 500,
     color: maker.scale.teal['700'],
   },
-  '& > span': { ...typography.body2, margin: '5px 9px 0', fontSize: 12.5, fontWeight: 400 },
+  '& > span': { ...typography.body2, margin: '5px 9px 0', fontSize: 14, fontWeight: 400 },
   [breakpoints.down('sm')]: {
     ...SMALL,
     padding: '8px 8px 13px',
     '& > img': { aspectRatio: '149 / 129' },
-    '& > b': { margin: '11px 6px 0', fontSize: 13 },
+    '& > b': { margin: '11px 6px 0', fontSize: 15 },
   },
   [SHORT_SCREEN]: { ...SMALL, '& > img': { aspectRatio: '16 / 9' } },
 }));

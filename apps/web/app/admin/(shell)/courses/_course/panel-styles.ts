@@ -35,14 +35,14 @@ export const Title = styled('h2')(({ theme }) => ({
   fontSize: 28,
   lineHeight: 1.2,
   letterSpacing: '-0.02em',
-  [theme.breakpoints.down('md')]: { fontSize: 22 },
-  [theme.breakpoints.down('sm')]: { fontSize: 17 },
+  [theme.breakpoints.down('md')]: { fontSize: 24 },
+  [theme.breakpoints.down('sm')]: { fontSize: 18 },
 }));
 
 /** The title of a card, smaller than one that stands on the page. */
 export const CardTitle = styled(Title)(({ theme }) => ({
-  fontSize: 22,
-  [theme.breakpoints.down('sm')]: { fontSize: 16 },
+  fontSize: 24,
+  [theme.breakpoints.down('sm')]: { fontSize: 18 },
 }));
 
 const check = (theme: Theme): CSSObject => ({
@@ -60,14 +60,14 @@ const check = (theme: Theme): CSSObject => ({
 const phoneOutcomes: CSSObject = {
   padding: '16px 18px',
   borderRadius: 20,
-  '& > h2': { maxWidth: 'none', fontSize: 16, lineHeight: 1.3 },
+  '& > h2': { maxWidth: 'none', fontSize: 18, lineHeight: 1.3 },
   '& > ul': { display: 'grid', gap: 10, marginTop: 12 },
   '& li': {
     alignItems: 'flex-start',
     gap: 10,
     padding: 0,
     border: 0,
-    fontSize: 14,
+    fontSize: 15,
     lineHeight: 1.4,
   },
   '& i': { width: 18, height: 18, marginTop: 1, '& > svg': { width: 11, height: 11 } },
@@ -95,7 +95,7 @@ export const Outcomes = styled('section')(({ theme }) => {
       padding: '15px 0',
       borderTop: thin,
       color: text.primary,
-      fontSize: 16.5,
+      fontSize: 17,
       lineHeight: 1.4,
       overflowWrap: 'anywhere',
       '& > span': { minWidth: 0 },
@@ -106,7 +106,7 @@ export const Outcomes = styled('section')(({ theme }) => {
       padding: '26px 22px 12px',
       borderRadius: 24,
       '& > ul': { marginTop: 14 },
-      '& li': { padding: '13px 0', fontSize: 15.5 },
+      '& li': { padding: '13px 0', fontSize: 16 },
     },
     [theme.breakpoints.down('sm')]: phoneOutcomes,
   };
@@ -125,7 +125,7 @@ export const ShowAll = styled('button')(({ theme }) => ({
   borderRadius: theme.maker.corner.controlSm,
   background: 'none',
   color: theme.maker.text.link,
-  fontSize: 13,
+  fontSize: 14,
   cursor: 'pointer',
   '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: -4 },
 }));
@@ -151,7 +151,7 @@ export const Head = styled('div')(({ theme }) => ({
   gap: '0 16px',
   marginBottom: 10,
   '& > a': { marginBlock: -10 },
-  [theme.breakpoints.down('sm')]: { marginBottom: 4, '& > a': { fontSize: 13 } },
+  [theme.breakpoints.down('sm')]: { marginBottom: 4, '& > a': { fontSize: 14 } },
 }));
 
 export const Files = styled('div')({ display: 'flex', flexWrap: 'wrap', gap: '0 24px' });

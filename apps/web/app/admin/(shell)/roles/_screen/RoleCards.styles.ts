@@ -46,9 +46,9 @@ export const Toggle = styled('button')(({ theme }) => ({
 
 export const Name = styled('span')(({ theme }) => ({
   ...theme.typography.cardTitle,
-  fontSize: 17,
+  fontSize: 18,
   overflowWrap: 'anywhere',
-  [TWO_COLUMNS]: { ...theme.typography.sectionTitle, fontSize: 22 },
+  [TWO_COLUMNS]: { ...theme.typography.sectionTitle, fontSize: 24 },
 }));
 
 export const Line = styled('span')(({ theme }) => ({
@@ -61,7 +61,7 @@ export const Line = styled('span')(({ theme }) => ({
 
 export const Count = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
-  fontSize: 15,
+  fontSize: 16,
   fontWeight: 500,
   [TWO_COLUMNS]: { gridColumn: '1 / -1', gridRow: 3, marginTop: 18 },
 }));

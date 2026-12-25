@@ -47,7 +47,7 @@ export const HeadName = styled('h1')(({ theme }) => ({
   margin: 0,
   color: theme.maker.scale.teal['700'],
   overflowWrap: 'anywhere',
-  [PHONE]: { fontSize: 20, lineHeight: 1.25, letterSpacing: '-0.02em' },
+  [PHONE]: { fontSize: 22, lineHeight: 1.25, letterSpacing: '-0.02em' },
 }));
 
 export const HeadLine = styled('p')(({ theme }) => ({

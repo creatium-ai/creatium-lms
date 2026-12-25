@@ -63,7 +63,7 @@ export const Name = styled('h1')(({ theme }) => ({
   [SHORT_SCREEN]: { '&&': { fontSize: 28 } },
   [theme.breakpoints.down('md')]: { '&&': { fontSize: 32, lineHeight: 1.1 } },
   [theme.breakpoints.down('sm')]: {
-    '&&': { fontSize: 24, lineHeight: 1.2, letterSpacing: '-0.02em' },
+    '&&': { fontSize: 28, lineHeight: 1.2, letterSpacing: '-0.02em' },
   },
 }));
 
@@ -102,7 +102,7 @@ export const Actions = styled('div')(({ theme }) => ({
       height: PHONE_BUTTON,
       minHeight: PHONE_BUTTON,
       paddingInline: 12,
-      fontSize: 14,
+      fontSize: 15,
       // Drawn 40px tall, 44px to press.
       '&::after': { content: '""', position: 'absolute', inset: '-2px 0' },
     },

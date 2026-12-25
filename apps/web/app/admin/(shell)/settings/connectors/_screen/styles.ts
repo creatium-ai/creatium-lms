@@ -59,7 +59,7 @@ export const Name = styled('span')(({ theme }) => ({
 /** A phone has room for the name and the button; the form says the rest. */
 export const Reads = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
-  fontSize: 15,
+  fontSize: 16,
   lineHeight: 1.45,
   color: theme.maker.text.secondary,
   [NARROW]: { display: 'none' },
