@@ -67,6 +67,16 @@ export interface CourseCard {
   counts?: LearnerCounts | null;
 }
 
+const DATE = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** A date people read, the same on the server and in the browser. */
+export const readableDate = (iso: string): string => DATE.format(new Date(iso));
+
 export const toCard = (course: Course): CourseCard => ({
   id: course.id,
   title: course.title,
