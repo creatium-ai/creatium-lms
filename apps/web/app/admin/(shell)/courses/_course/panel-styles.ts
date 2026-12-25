@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { WARNING } from '../../../../_brand/warning';
 import { Card } from '../../../_ui/parts';
 import { TouchButton } from '../../../_ui/TouchButton';
 import { paleGold } from '../_outline/rows-styles';
@@ -191,10 +192,10 @@ export const About = styled('p')(({ theme }) => ({
 }));
 
 /** Words alone, in line with the row above it on a phone, and brown: it cannot be undone. */
-export const DeleteButton = styled(TouchButton)(({ theme }) => ({
+export const DeleteButton = styled(TouchButton)({
   '&&': { paddingInline: 0 },
-  '&&:not(:disabled)': { color: theme.maker.scale.gold['800'] },
-}));
+  '&&:not(:disabled)': { color: WARNING.strong },
+});
 
 export const Changes = styled('div')({
   display: 'flex',
