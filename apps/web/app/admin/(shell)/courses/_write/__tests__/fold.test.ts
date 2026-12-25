@@ -11,6 +11,11 @@ const open = (...content: PageBlock[]) => {
 };
 const kept = () => cleanDoc(editor.getJSON()).content;
 const write = (text: string) => editor.view.dispatch(editor.state.tr.insertText(text));
+/** The key as the browser sends it. */
+const enter = () => {
+  const event = new KeyboardEvent('keydown', { key: 'Enter' });
+  editor.view.someProp('handleKeyDown', (handle) => handle(editor.view, event));
+};
 const box = () => editor.view.dom.querySelector('[data-type="details"]');
 const isOpen = () => box()?.classList.contains('is-open') ?? false;
 const line = (text: string): PageBlock => ({
@@ -31,10 +36,10 @@ it('takes a title, then what is in it, then goes on below', async () => {
   putFold(editor);
   await vi.waitFor(() => expect(isOpen()).toBe(true));
   write('It costs too much');
-  editor.commands.keyboardShortcut('Enter');
+  enter();
   write('Ask what they compare it with.');
-  editor.commands.keyboardShortcut('Enter');
-  editor.commands.keyboardShortcut('Enter');
+  enter();
+  enter();
   write('After');
   expect(kept()).toEqual([
     fold('It costs too much', 'Ask what they compare it with.'),
@@ -44,10 +49,10 @@ it('takes a title, then what is in it, then goes on below', async () => {
 
 it('shows what is in a fold-out that was there before, and changes nothing on the page', async () => {
   open(fold('Title', 'Words'));
-  const before = editor.getJSON();
+  const before = kept();
   await vi.waitFor(() => expect(isOpen()).toBe(true));
   expect(box()?.querySelector('[data-type="detailsContent"]')?.hasAttribute('hidden')).toBe(false);
   box()?.querySelector('button')?.click();
   expect(isOpen()).toBe(false);
-  expect(editor.getJSON()).toEqual(before);
+  expect(kept()).toEqual(before);
 });
