@@ -14,6 +14,8 @@ export const Sheet = styled('article')(({ theme }) => ({
   border: GLASS_EDGE,
   ...frameCorner(theme),
   '& > *': { maxWidth: 720, marginInline: 'auto' },
+  // The frame is a panel already, so the page does not draw a second one in it.
+  '&[data-framed]': { background: 'none', backdropFilter: 'none', border: 0, borderRadius: 0 },
   [theme.breakpoints.down('sm')]: { padding: '26px 20px' },
 }));
 

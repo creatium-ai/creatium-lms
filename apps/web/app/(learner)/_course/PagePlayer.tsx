@@ -45,7 +45,7 @@ export function PagePlayer({ live }: PlayerProps): JSX.Element {
     forLms(`/learner-api/me/courses/${live.at}/pictures/${id}`, pageLms());
   return (
     <Stage>
-      <Sheet>
+      <Sheet data-framed={isFramed || undefined}>
         {/* The frame says it to a screen reader already. */}
         {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
         <PageBody doc={doc} pictureAt={pictureAt} />
