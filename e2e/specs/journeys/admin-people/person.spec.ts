@@ -353,6 +353,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
       patch: { roles: [{ role: 'manager', sources: [BY_HAND] }] },
     });
     await people.role('Creator').click();
+    await people.dialogButton('Remove role').click();
     await expect(people.section('Roles').getByRole('alert')).toHaveText(
       'You no longer have permission to do this. Your access changed while this page was open.',
     );
@@ -405,6 +406,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await test.step('no answer: it may or may not be saved, with a reload', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'down' });
       await people.role('Creator').click();
+      await people.dialogButton('Remove role').click();
       await expect(roles.getByRole('alert')).toContainText('may or may not have been saved');
       await expectSound(people, page);
       await controlPeople(request, token, { op: 'fail', mode: null });
@@ -421,6 +423,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await test.step('an unexpected answer: not saved, with a reference', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'broken' });
       await people.role('Creator').click();
+      await people.dialogButton('Remove role').click();
       await expect(roles.getByRole('alert')).toContainText(`Reference: ${BROKEN_REQUEST_ID}`);
       await expectSound(people, page);
     });
@@ -428,6 +431,7 @@ test.describe('what the API refuses, in plain words next to the action', () => {
     await test.step('access to people taken away meanwhile: the page says so', async () => {
       await controlPeople(request, token, { op: 'fail', mode: 'forbidden' });
       await people.role('Creator').click();
+      await people.dialogButton('Remove role').click();
       await expect(people.main.getByText('You can no longer see people')).toBeVisible();
       await expect(page).toHaveTitle('People · Your LMS admin');
       await expectSound(people, page);
