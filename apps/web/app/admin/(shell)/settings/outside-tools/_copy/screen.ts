@@ -17,11 +17,11 @@ export const EMPTY = {
 
 export const OFF = {
   title: 'Outside tools are switched off on this server',
-  body: 'Whoever runs your server can switch them on with the settings LMS_PUBLIC_URL and LTI_KEY_ENCRYPTION_KEY.',
+  body: 'Whoever runs your server can switch them on.',
 } as const;
 
 export const NOTHING_SHARED =
-  'This server sends nothing about people to outside tools, whatever you tick for a tool. Whoever runs your server can change that with the setting CONTEXT_INSTALL_MODE.';
+  'This server sends nothing about people to outside tools, whatever you tick for a tool. Whoever runs your server can change that.';
 
 export const MENU = {
   addresses: 'Our addresses',

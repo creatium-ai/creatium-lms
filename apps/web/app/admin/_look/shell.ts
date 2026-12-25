@@ -14,7 +14,10 @@ const TABS_ROOM = `calc(${TABS_HEIGHT + 50}px + ${TABS_BOTTOM})`;
 const PAGE_WIDTH = 'clamp(1008px, 66vw, 1280px)';
 const ON_PHONE = '[data-layout="phone"] > &';
 const BESIDE_BARS = '[data-layout="phone"]:not([data-chrome="none"]) > &';
-const CONTROLS = '& :is(a, button, input, select, textarea, [tabindex], [data-brought-into-view])';
+/** What says how a change ended. The last is for a box that is scrolled to in its place. */
+const MESSAGES = '[role="alert"], [role="status"], [data-brought-into-view]';
+const BROUGHT_INTO_VIEW = `& :is(a, button, input, select, textarea, [tabindex], ${MESSAGES})`;
+const MESSAGE = `& :is(${MESSAGES})`;
 const CURRENT = '[aria-current="page"] > &, [data-active="true"] > &';
 
 /** The menu, the bars and the page's frame. */
@@ -43,9 +46,12 @@ export const shellSkin: MakerSkin = {
     },
   }),
   shellMain: ({ maker }) => ({
-    // The room a browser leaves around a focused control, so that neither bar lies over it.
+    // A message brought into view does not end at the very edge of the screen: it would look cut off.
+    [MESSAGE]: { scrollMarginBlock: maker.space.xl },
+    // The room a browser leaves around what it brings into view, a focused control or a message, so
+    // that neither bar lies over it.
     [BESIDE_BARS]: {
-      [CONTROLS]: {
+      [BROUGHT_INTO_VIEW]: {
         scrollMarginTop: maker.additive.shell.phoneBarHeight + maker.space.sm,
         scrollMarginBottom: TABS_ROOM,
       },
