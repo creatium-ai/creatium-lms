@@ -11,6 +11,7 @@ import { ApiError } from '../../errors.js';
 import { resultOf } from '../outcome.js';
 import { statementRecord } from '../records.js';
 import { type Caller, GRACE_SECONDS } from './caller.js';
+import { isTooDeep, TOO_DEEP } from './nesting.js';
 
 const CODES = { 400: 'validation_failed', 403: 'forbidden', 413: 'payload_too_large' } as const;
 
@@ -32,6 +33,9 @@ const at = (index: number): string => `statements[${index}]`;
 
 /** Checks statements as xAPI, before anything of the launch is held for them. */
 export function readStatements(body: unknown): xapi.Statement[] {
+  if (isTooDeep(body)) {
+    throw new StatementsRefused(400, [{ code: 'too-deep', path: '', message: TOO_DEEP }]);
+  }
   const checked = xapi.validateXapiStatements(body);
   if (!checked.ok) {
     throw new StatementsRefused(400, checked.problems);

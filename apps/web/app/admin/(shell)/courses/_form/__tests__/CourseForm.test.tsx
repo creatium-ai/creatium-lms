@@ -10,6 +10,7 @@ import { EMPTY_FORM, rulesOf, valuesOf } from '../course-form';
 import { CourseForm } from '../CourseForm';
 import { FIELD_ERRORS } from '../form-copy';
 import type { SavedCourse } from '../useSavedCover';
+import { PAGE_COPY } from '../video-page';
 import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPhotoOf } from '../../_cover/picture';
@@ -27,6 +28,7 @@ vi.mock('../../_actions/actions', () => ({
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 
 const ID = '22222222-2222-4222-8222-222222222201';
+const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
 const fill = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
 
@@ -34,7 +36,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe('changing a course', () => {
-  const change = (published: boolean) =>
+  const change = (published: boolean, url = 'https://m.example.org/a.mp4') =>
     renderInTheme(
       <CourseForm
         course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
@@ -43,7 +45,7 @@ describe('changing a course', () => {
           ...EMPTY_FORM,
           title: 'Price talk',
           kind: 'video',
-          url: 'https://m.example.org/a.mp4',
+          url,
         }}
       />,
     );
@@ -123,6 +125,38 @@ describe('changing a course', () => {
     change(false);
     fill(field('Address'), 'http://media.example.org/a.mp4');
     expect(screen.getByText(/may refuse to play it here/)).toBeTruthy();
+  });
+
+  it('does not take a video page for a file, and makes it a link in one press', async () => {
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+    change(false);
+    fill(field('Address'), WATCH);
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByText(PAGE_COPY.refused)).toBeTruthy();
+    expect(changeCourseAction).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: PAGE_COPY.link }));
+    expect(screen.queryByText(PAGE_COPY.refused)).toBeNull();
+    expect(screen.queryByText(PAGE_COPY.note)).toBeNull();
+    expect(document.activeElement).toBe(field('Address'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changeCourseAction).toHaveBeenCalledWith(ID, {
+      values: expect.objectContaining({ title: 'Price talk', kind: 'link', url: WATCH }) as unknown,
+      rules: { needsLength: false },
+    });
+  });
+
+  it('still saves the name of a course that has a video page as its file', async () => {
+    vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
+    change(false, WATCH);
+    expect(screen.getByText(PAGE_COPY.note)).toBeTruthy();
+    fill(field('Course name'), 'Price talks');
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(changeCourseAction).toHaveBeenCalledWith(ID, {
+      values: expect.objectContaining({ kind: 'video', url: WATCH }) as unknown,
+      rules: { needsLength: false, contentFixed: true },
+      shownPhoto: expect.any(String) as unknown,
+    });
   });
 
   it('says why a change of type was refused', async () => {

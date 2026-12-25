@@ -262,6 +262,14 @@ describe('a course that changed', () => {
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });
 
+  it('says the item is gone, not the course, on "I have finished"', async () => {
+    vi.mocked(confirmFinished).mockResolvedValue(refused('not_found', 404));
+    show(ITEMS.pricing, started(ITEMS.pricing));
+    await press('I have finished');
+    expect(screen.getByText('This item is not in the course')).toBeTruthy();
+    expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
+  });
+
   it('says so too when the item left the course while its page was open', () => {
     const { rerender } = show(ITEMS.game);
     rerender(view(ITEMS.game, only(ITEMS.welcome)));

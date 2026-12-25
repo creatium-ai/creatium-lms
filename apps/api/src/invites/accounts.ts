@@ -17,6 +17,11 @@ export interface InvitedPerson {
    * set for an invite: its link can be passed on.
    */
   mailboxProven?: true;
+  /**
+   * An emailed code may let them in before they open their invite. Left out for a company that has
+   * its own sign-in service: that service alone says who may come in.
+   */
+  codeBeforeJoin?: boolean;
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */

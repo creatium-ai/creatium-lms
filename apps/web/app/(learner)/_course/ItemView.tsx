@@ -5,6 +5,8 @@ import type { JSX } from 'react';
 import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
+import { AndDueDay } from '../_courses/DueDay';
+import { ownDue } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { AfterItem, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
@@ -31,14 +33,23 @@ export interface ItemViewProps {
   openFailed?: boolean;
 }
 
+/** For a course of one lesson: with that done, the course is, also before the server is asked again. */
+const dueOf = ({ dueAt, state }: MyOutline, { item }: Place) =>
+  ownDue(dueAt, [state, item.state].includes('completed'));
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
 /** Under the title: where it is in the course. Alone, what it is. */
-function Where({ outline, place: { item } }: { outline: MyOutline; place: Place }): JSX.Element {
+function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
+  const { item } = place;
   const all = itemsOf(outline);
   if (all.length === 1) {
     const facts = [itemLabel(item), durationText(item.durationSeconds)];
-    return <p>{facts.filter(Boolean).join(' · ')}</p>;
+    return (
+      <p>
+        {facts.filter(Boolean).join(' · ')}
+        <AndDueDay due={dueOf(outline, place)} />
+      </p>
+    );
   }
   return (
     <p>
@@ -100,7 +111,12 @@ function Opened({ live, place, paths, openFailed }: OpenItemProps): JSX.Element 
   }
   const title = single ? outline.title : item.title;
   return (
-    <Frame title={title} lesson={played.course} back={single ? TO_COURSES : linkTo(outline)}>
+    <Frame
+      title={title}
+      lesson={played.course}
+      due={single ? dueOf(outline, place) : null}
+      back={single ? TO_COURSES : linkTo(outline)}
+    >
       {player}
     </Frame>
   );

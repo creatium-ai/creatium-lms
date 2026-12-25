@@ -1,5 +1,6 @@
 import 'server-only';
 import { NextResponse } from 'next/server';
+import { COMPANY_PARAM } from './oidc';
 
 export const PROBLEM_PATH = '/auth/problem';
 export type SignInProblem = 'failed' | 'unavailable' | 'not_configured';
@@ -19,7 +20,8 @@ const escaped = (text: string): string =>
 
 /**
  * Sends the browser on with a POST: what is in the address, and `more`, go in the body. For what
- * must not end up in an address, because servers write those to their logs.
+ * must not end up in an address, because servers write those to their logs. Only the company stays
+ * there: it is no secret, and a script on the next page can't read the body.
  */
 export function postTo(location: string, more: Record<string, string>): NextResponse {
   const { origin, pathname, searchParams } = new URL(location);
@@ -28,8 +30,10 @@ export function postTo(location: string, more: Record<string, string>): NextResp
       ([name, value]) => `<input type="hidden" name="${escaped(name)}" value="${escaped(value)}">`,
     )
     .join('');
+  const company = searchParams.get(COMPANY_PARAM);
+  const shown = company ? `?${new URLSearchParams({ [COMPANY_PARAM]: company })}` : '';
   const page = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Sign in</title>
-<form method="post" action="${escaped(origin + pathname)}">${fields}<noscript><button>Continue</button></noscript></form>
+<form method="post" action="${escaped(origin + pathname + shown)}">${fields}<noscript><button>Continue</button></noscript></form>
 <script>document.forms[0].submit()</script></html>`;
   return new NextResponse(page, {
     headers: { 'content-type': 'text/html; charset=utf-8', ...PRIVATE },
