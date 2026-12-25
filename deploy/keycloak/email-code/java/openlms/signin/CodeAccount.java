@@ -13,6 +13,8 @@ final class CodeAccount {
   /** Given by the LMS, last of all, to an account it made without a password (docs/deploy.md). */
   static final String MARK = "lms-signs-in-by-code";
   private static final String ADMIN_ROLE = "lms-admin";
+  /** Set to "off" by apply-authenticator-step.sh, once it took the step out of the realm. */
+  private static final String AUTHENTICATOR_STEP = "lms.authenticator-step";
 
   private CodeAccount() {}
 
@@ -47,6 +49,7 @@ final class CodeAccount {
         linked(context, person),
         admin != null && person.hasRole(admin),
         credentials.isConfiguredFor(OTPCredentialModel.TYPE),
+        !"off".equals(realm.getAttribute(AUTHENTICATOR_STEP)),
         person.isEmailVerified());
   }
 

@@ -13,6 +13,10 @@ const policy = (r) =>
 const flows = 'authentication/flows';
 const executions = (f) => `${flows}/${encodeURIComponent(f.alias)}/executions`;
 const instances = 'identity-provider/instances';
+// apply-authenticator-step.sh leaves this where the install asks nobody for a code.
+const isTakenOut = ({ attributes }) => attributes?.['lms.authenticator-step'] === 'off';
+const requirementOf = (step, live) =>
+  step.requirement === 'CONDITIONAL' && isTakenOut(live) ? 'DISABLED' : step.requirement;
 const steps = (f) => f.authenticationExecutions.toSorted((a, b) => a.priority - b.priority);
 
 function api(env, request) {
@@ -65,9 +69,10 @@ function created(id, path) {
   return id;
 }
 
-async function build(admin, parent, parentFlow) {
+async function build(admin, live, parent, parentFlow) {
   for (const step of steps(parent)) {
-    const { priority, requirement, authenticator } = step;
+    const { priority, authenticator } = step;
+    const requirement = requirementOf(step, live);
     if (step.authenticatorFlow) {
       const child = flow(step.flowAlias);
       const path = executions(parent);
@@ -83,7 +88,7 @@ async function build(admin, parent, parentFlow) {
       const link = (await admin('GET', path)).find((e) => e.flowId === flowId && e.level === 0);
       if (!link?.id) throw new Error('Missing new sub-flow ' + child.alias);
       await admin('PUT', path, { id: link.id, priority, requirement });
-      await build(admin, child, flowId);
+      await build(admin, live, child, flowId);
     } else {
       const id = created(
         await admin('POST', 'authentication/executions', {
@@ -100,7 +105,7 @@ async function build(admin, parent, parentFlow) {
   }
 }
 
-async function verify(admin, top) {
+async function verify(admin, realmNow, top) {
   // Keycloak returns a depth-first list in execution order. Console-created flows
   // can use different priority numbers for the same order.
   const rows = await admin('GET', executions(root));
@@ -117,7 +122,7 @@ async function verify(admin, top) {
       const row = rows[index++];
       const label = `${f.alias}, step ${position + 1} (${step.flowAlias ?? step.authenticator})`;
       check(label + ' level', row?.level, level);
-      check(label + ' requirement', row.requirement, step.requirement);
+      check(label + ' requirement', row.requirement, requirementOf(step, realmNow));
       check(label + ' sub-flow', !!row.authenticationFlow, !!step.authenticatorFlow);
       check(label + ' config', !!row.authenticationConfig, !!step.authenticatorConfig);
       if (step.authenticatorFlow) {
@@ -185,7 +190,7 @@ export async function applySamlFlow(env, args, request = fetch) {
   if (!(await optional('roles/' + role.name)))
     throw new Error(`Create realm role ${role.name} first.`);
   const existing = (await admin('GET', flows)).find((f) => f.alias === root.alias);
-  if (existing) await verify(admin, existing);
+  if (existing) await verify(admin, live, existing);
   else {
     // Keycloak lists only top-level flows. Also check aliases used by nested flows.
     for (const f of [
@@ -204,8 +209,8 @@ export async function applySamlFlow(env, args, request = fetch) {
         const id = created(await admin('POST', flows, { alias, providerId, topLevel }), alias);
         // Keycloak deletes linked sub-flows, executions and their configs recursively.
         undo.push(() => admin('DELETE', flows + '/' + id));
-        await build(admin, root, id);
-        await verify(admin, await admin('GET', flows + '/' + id));
+        await build(admin, live, root, id);
+        await verify(admin, live, await admin('GET', flows + '/' + id));
       },
     });
   }
@@ -222,7 +227,7 @@ export async function applySamlFlow(env, args, request = fetch) {
   const alias = 'CONFIGURE_TOTP';
   const expected = realm.requiredActions?.find((a) => a.alias === alias);
   const flags = {
-    enabled: expected?.enabled ?? true,
+    enabled: (expected?.enabled ?? true) && !isTakenOut(live),
     defaultAction: expected?.defaultAction ?? false,
   };
   const action = 'authentication/required-actions/' + alias;

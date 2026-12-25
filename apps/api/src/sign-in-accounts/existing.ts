@@ -1,3 +1,4 @@
+import { adminMfaRequired } from '../auth/settings.js';
 import { type AdminCall } from './admin-api.js';
 import { ownAccounts } from './own.js';
 import { holdsRoleAnyWay } from './roles.js';
@@ -11,8 +12,8 @@ import { findAccount } from './users.js';
  * (deploy/keycloak/email-code, AccountRules): never for an account that a school, a company, Google
  * or a directory signs in, nor for one that waits for its first password.
  *
- * An admin with a password and no authenticator yet gets no pass: the sign-in server would let
- * whoever reads the mailbox set one up. With an authenticator, the server still asks for its code.
+ * Where the install requires an authenticator, an admin with a password and none yet gets no pass:
+ * the sign-in server would let whoever reads the mailbox set one up. With an authenticator, the server still asks for its code.
  */
 export async function passForExisting(
   call: AdminCall,
@@ -30,6 +31,7 @@ export async function passForExisting(
     return undefined;
   }
   const authenticatorMissing =
+    adminMfaRequired(process.env) &&
     account.password &&
     account.twoStepSince === undefined &&
     (await holdsRoleAnyWay(call, found.id, adminRole));

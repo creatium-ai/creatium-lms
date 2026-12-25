@@ -54,6 +54,7 @@ jobs:
         shell: bash
         env:
           BOOTSTRAP_ADMIN_EMAIL: scim-admin@example.test
+          REQUIRE_ADMIN_MFA: 'true'
           no_proxy: localhost
         run: |
           set +x

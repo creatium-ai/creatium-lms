@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import NamedTuple
 from urllib.request import Request, urlopen
 
+from authenticator_step import require_code_of_admins
 from keycloak_sign_in import (
     CLIENT,
     KC,
@@ -463,4 +464,22 @@ assert enrolled.user["sub"] == user["sub"] and enrolled.secret
 # Check the real challenge without waiting through another code interval.
 _, prompt, _ = broker_login()
 check_prompt(prompt)
+
+# An install that asks nobody for a code: the school's sign-in is enough, for the same admin.
+keycloak = KeycloakAdmin()
+admin = keycloak.request
+devices = [c for c in admin(credentials) if c["type"] == "otp"]
+assert len(devices) == 1
+require_code_of_admins(False)
+session, result, _ = broker_login()
+claims = token_payload(session.exchange(result))
+assert claims["sub"] == user["sub"] and "otp" not in claims.get("amr", [])
+assert "lms-admin" in claims["realm_access"]["roles"]
+assert "No changes needed" in upgrade()
+assert [c for c in admin(credentials) if c["type"] == "otp"] == devices
+require_code_of_admins(True)
+_, prompt, _ = broker_login()
+check_prompt(prompt)
+print("With the code switched off the same admin got in without it. Switched on, it was asked again.")
+
 print("Upgrade preserved both links and isolated each school on refresh. Admin OTP still applied.")

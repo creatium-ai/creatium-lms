@@ -70,6 +70,9 @@ check switch on
 check upgrade
 check link
 check code
+TEST_KEYCLOAK_CONTAINER=$("${compose[@]}" ps -q keycloak)
+export TEST_KEYCLOAK_CONTAINER
+check no-code
 check company
 wait "$building"
 start api

@@ -17,6 +17,8 @@
 # - BOOTSTRAP_ADMIN_EMAIL with FIRST_ADMIN_PASSWORD makes the first admin's account once.
 # - SMTP_HOST, SMTP_PORT and MAIL_FROM turn on "Forgot password?" for people who have a password
 #   here. A start without them turns it off again (docs/deploy.md).
+# - REQUIRE_ADMIN_MFA=false, or empty, takes the code of an authenticator app out of signing in. Any
+#   other value keeps it, and without the variable nothing changes (docs/deploy.md).
 # - LMS_EMAIL_CODE=true emails people a sign-in code, where a mail server is set (docs/deploy.md).
 set +x
 set -euo pipefail
@@ -217,6 +219,9 @@ has_session_settings() {
 # admin CLIs at once. kc.sh stays PID 1 and receives platform signals.
 {
   if [[ -n "${LMS_WEB_URL:-}" ]]; then apply_web_origin; fi
+  if [[ -v REQUIRE_ADMIN_MFA ]]; then
+    apply apply-authenticator-step.sh 'LMS authenticator step' 180s 'the lms realm'
+  fi
   apply apply-fixed-email.sh 'LMS fixed email' 180s 'the lms realm'
   if has_session_settings; then
     apply apply-session-length.sh 'LMS session lengths' 30s limits

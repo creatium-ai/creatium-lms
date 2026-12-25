@@ -143,6 +143,22 @@ it('offers nothing that someone else decides', async () => {
   }
 });
 
+it('drops the row once an authenticator is off where the install asks nobody for one', async () => {
+  const none: MySignIn = { password: ON.password, fresh: true };
+  vi.mocked(deleteMyTwoStep).mockResolvedValue({ ok: true, data: none });
+  await open(ON);
+  await click('Turn off');
+  const asked = within(screen.getByRole('alertdialog'));
+  await userEvent.click(asked.getByRole('button', { name: 'Turn off' }));
+  await waitFor(() => expect(screen.getByText('Two-step sign-in is off.')).toBeTruthy());
+  expect(screen.queryByRole('button', { name: /Turn o/ })).toBeNull();
+  cleanup();
+  await open(none);
+  expect(screen.getByRole('button', { name: 'Change password' })).toBeTruthy();
+  expect(screen.queryByText('Two-step sign-in')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Turn o/ })).toBeNull();
+});
+
 it('does not say "off" of what it cannot know', async () => {
   await open({
     password: { set: null, canChange: false },

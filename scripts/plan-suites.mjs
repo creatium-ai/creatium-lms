@@ -75,6 +75,7 @@ export const SUITES = {
   ],
   'admin-otp': [
     'deploy/keycloak/lms-realm.json',
+    'deploy/keycloak/apply-authenticator-step.sh',
     'deploy/compose/**',
     'deploy/docker/keycloak-start.sh',
     'deploy/keycloak/create-first-admin.sh',
@@ -128,6 +129,7 @@ export const SUITES = {
   saml: [
     'deploy/keycloak/**',
     'deploy/compose/docker-compose.yml',
+    'scripts/__tests__/authenticator_step.py',
     'scripts/*saml*',
     'scripts/__tests__/*saml*',
     'scripts/__tests__/keycloak_sign_in.py',
@@ -174,6 +176,8 @@ export const SUITES = {
     'deploy/keycloak/email-code/**',
     'deploy/keycloak/themes/open-lms/login/footer.ftl',
     'deploy/keycloak/lms-realm.json',
+    'deploy/keycloak/apply-authenticator-step.sh',
+    'scripts/__tests__/authenticator_step.py',
     'deploy/docker/keycloak.Dockerfile',
     'deploy/docker/keycloak-start.sh',
     'scripts/__tests__/email-code-*',
@@ -184,6 +188,8 @@ export const SUITES = {
   ],
   'forgot-password': [
     'deploy/keycloak/lms-realm.json',
+    'deploy/keycloak/apply-authenticator-step.sh',
+    'scripts/__tests__/authenticator_step.py',
     'deploy/keycloak/*password-reset*',
     'deploy/keycloak/themes/open-lms/email/**',
     'deploy/keycloak/themes/open-lms/login/**',

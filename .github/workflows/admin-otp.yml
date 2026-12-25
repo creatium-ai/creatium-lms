@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'deploy/keycloak/lms-realm.json'
+      - 'deploy/keycloak/apply-authenticator-step.sh'
       - 'deploy/compose/**'
       - 'deploy/docker/keycloak-start.sh'
       - 'deploy/keycloak/create-first-admin.sh'
@@ -32,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with: { persist-credentials: false }
+      - run: shellcheck deploy/keycloak/apply-authenticator-step.sh
       - name: Check RFC 6238 SHA1 vectors and sign-in helpers
         run: python3 -m unittest discover -s scripts/__tests__ -p test_admin_otp.py
       - name: Test admin and learner sign-in on a fresh stack
@@ -52,12 +54,23 @@ jobs:
             "${compose[@]}" down -v --remove-orphans
           }
           trap cleanup EXIT
+          # Keycloak answers before its start script is done, so wait until the log says so.
+          code_step() {
+            for _ in {1..60}; do
+              if "${compose[@]}" logs --no-color keycloak | grep -Fq "LMS authenticator step $1."; then return; fi
+              sleep 2
+            done
+            echo "Keycloak never said: LMS authenticator step $1." >&2
+            return 1
+          }
           unset REQUIRE_ADMIN_MFA
           "${compose[@]}" up -d --build --wait --wait-timeout 600 keycloak api
           # As installed, with no setting: nobody is asked for a code.
+          code_step 'turned off'
           first_admin
-          # Required by the operator. Only the API restarts.
+          # Required by the operator. Both restart, on the realm that is already there.
           export REQUIRE_ADMIN_MFA=true
-          "${compose[@]}" up -d --wait --wait-timeout 300 api
+          "${compose[@]}" up -d --wait --wait-timeout 300 keycloak api
+          code_step 'turned on'
           first_admin
           python3 scripts/__tests__/admin-otp-test.py

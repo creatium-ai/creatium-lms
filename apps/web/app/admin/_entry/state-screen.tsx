@@ -58,7 +58,7 @@ export async function signInPage(learner: boolean, brand = entryBrand()): Promis
 /** The next step for an admin who can see to their one-time code themselves. */
 async function ownCodeScreen(): Promise<ReactNode> {
   const [who, signIn] = await Promise.all([loadMe(), readMySignIn()]);
-  const step = signIn.ok ? signIn.data.twoStep.forAdmin : undefined;
+  const step = signIn.ok ? signIn.data.twoStep?.forAdmin : undefined;
   return who.kind === 'ok' && step !== undefined ? (
     <OwnCode
       step={step}

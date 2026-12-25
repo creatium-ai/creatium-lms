@@ -19,8 +19,7 @@ export const UNKNOWN =
 export const ADD_TITLE = 'Add Google, Microsoft or Okta';
 export const WHERE =
   "Ways to sign in are added, changed and turned off in this install's identity provider (Keycloak), not in the LMS.";
-export const ALSO_THERE =
-  'Two-step sign-in for admins and how long people stay signed in are set there too.';
+export const ALSO_THERE = 'How long people stay signed in is set there too.';
 export const NOTES = 'What is on now';
 export const GUIDE = 'How to add Google, Microsoft Entra or Okta';
 export const GUIDE_URL =

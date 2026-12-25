@@ -214,6 +214,7 @@ async function startKeycloak(t, extra = {}, listening = true) {
   // Every start asks these two, which have tests of their own.
   stub('apply-fixed-email.sh', 'echo unchanged');
   stub('apply-password-reset.sh', 'echo unchanged');
+  stub('apply-authenticator-step.sh', 'echo "turned off"');
   stub(
     'kcadm.sh',
     `
@@ -278,6 +279,16 @@ test('retries the admin API and updates only the four lms-web URL settings', asy
     'attributes."post.logout.redirect.uris"=https://web.example.org/*',
   ]);
   assert.equal(extra, undefined);
+});
+
+test('the authenticator step follows REQUIRE_ADMIN_MFA only where Keycloak has the setting', async (t) => {
+  const line = 'LMS authenticator step turned off.';
+  for (const value of ['', 'false', 'true']) {
+    const { stdout } = await startKeycloak(t, { REQUIRE_ADMIN_MFA: value });
+    assert.ok(stdout.includes(line), `set to "${value}"`);
+  }
+  // Set on the API alone, as on an older install: nothing changes behind the operator's back.
+  assert.ok(!(await startKeycloak(t)).stdout.includes(line));
 });
 
 test('an unavailable admin API or failed update never stops Keycloak', async (t) => {
