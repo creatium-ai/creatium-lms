@@ -43,7 +43,9 @@ function useAdded(into: string) {
   return { added, isFresh, wentIn, settle: () => setFresh(false) };
 }
 
-export const focusAddress = (): void => document.getElementById(fieldId('url'))?.focus();
+export const addressField = (): HTMLElement | null => document.getElementById(fieldId('url'));
+
+export const focusAddress = (): void => addressField()?.focus();
 
 /** What is typed about a new lesson, by link or by embed code. */
 function useTyped(kind: LinkedKind) {

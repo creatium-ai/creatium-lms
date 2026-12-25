@@ -189,7 +189,7 @@ function useAdding(props: AddDialogProps) {
 export function AddDialog(props: AddDialogProps): JSX.Element {
   const adding = useAdding(props);
   const { formId, upload, closing, form, steps } = adding;
-  const { title, choice } = steps;
+  const { choice } = steps;
   const canGoBack = choice !== null && upload.stage.kind === 'choosing';
   const hasFoot = closing.isIdle && (choice !== null || form.added.length > 0);
   return (
@@ -202,7 +202,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         title={<Title steps={steps} />}
         headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
         onClose={closing.close}
-        initialFocus={title}
+        initialFocus={steps.first}
         returnFocus={props.returnFocus}
         actions={
           hasFoot ? (
