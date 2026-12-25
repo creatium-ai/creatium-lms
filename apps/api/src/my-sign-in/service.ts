@@ -1,6 +1,8 @@
 import { needsCode, type MySignIn } from '@open-lms/contracts';
 import {
   changeOwnSignIn,
+  endGoogleLink,
+  googleSince,
   lmsOfAccount,
   noteTwoStepOn,
   type Database,
@@ -83,10 +85,24 @@ async function needOf(db: Database, principal: Principal): Promise<CodeNeed | un
   };
 }
 
+/** A link from before the password they have now no longer opens anything, so it is not shown. */
+async function googleOf(
+  db: Database,
+  subject: string,
+  { passwordSince = 0 }: OwnAccount,
+): Promise<Pick<MySignIn, 'google'>> {
+  const since = await googleSince(db, subject);
+  return since && since.getTime() >= passwordSince
+    ? { google: { since: since.toISOString() } }
+    : {};
+}
+
 async function look({ db, own }: MySignInDeps, { principal, log }: Me) {
   const moment = signInOf(principal);
   const account = own && moment && (await ask(log, () => own.look(moment.subject)));
-  return { moment, account, state: stateOf(await needOf(db(), principal), moment, account) };
+  const state = stateOf(await needOf(db(), principal), moment, account);
+  const google = account && moment ? await googleOf(db(), moment.subject, account) : {};
+  return { moment, account, state: { ...state, ...google } };
 }
 
 const isRecent = ({ twoStepSince: since = 0 }: OwnAccount): boolean => Date.now() - since < DAY_MS;
@@ -170,4 +186,19 @@ export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn>
   await ask(me.log, () => own.askForCode(moment.subject));
   me.log({ level: 'info', msg: 'own sign-in: the code counts from now on' });
   return state;
+}
+
+/**
+ * Google no longer opens this account by itself. It only takes a way in away, so an older sign-in
+ * may do it too, and doing it twice is no fault.
+ */
+export async function disconnectGoogle(deps: MySignInDeps, me: Me): Promise<MySignIn> {
+  const subject = signInOf(me.principal)?.subject;
+  if (!subject) {
+    throw notHere();
+  }
+  if (await endGoogleLink(deps.db(), actorOf(me.principal, me.requestId), subject)) {
+    tell(deps, me, 'person.google_unlinked');
+  }
+  return (await look(deps, me)).state;
 }

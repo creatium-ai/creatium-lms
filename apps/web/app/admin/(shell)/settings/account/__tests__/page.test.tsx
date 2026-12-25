@@ -7,7 +7,12 @@ import { resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/call';
 import { loadMe } from '../../../../../_api/me';
-import { deleteMyTwoStep, putMyPassword, readMySignIn } from '../../../../../_api/my-sign-in';
+import {
+  deleteMyGoogle,
+  deleteMyTwoStep,
+  putMyPassword,
+  readMySignIn,
+} from '../../../../../_api/my-sign-in';
 import { loadLmsRows } from '../../../../../_lms/rows';
 import { addressesOf } from '../addresses';
 import AccountPage from '../page';
@@ -23,6 +28,7 @@ vi.mock('../../../../../_api/my-sign-in', () => ({
   readMySignIn: vi.fn(),
   putMyPassword: vi.fn(),
   deleteMyTwoStep: vi.fn(),
+  deleteMyGoogle: vi.fn(),
 }));
 
 const TYPED = ['Cloud', 'Grove', '47'].join(' ');
@@ -239,4 +245,23 @@ it('comes back to this page from every way to sign in', () => {
   expect(read(to.again)).toEqual({ again: '1', returnTo: PATH });
   expect(read(to.passwordAgain)).toEqual({ again: '1', returnTo: `${PATH}?password=1` });
   expect(read(to.turnOn)).toEqual({ setup: 'two-step', returnTo: PATH });
+});
+
+it('shows that Google opens the account, and ends that after a question', async () => {
+  await open(START);
+  expect(screen.queryByText('Google')).toBeNull();
+  cleanup();
+  await open({ ...START, google: { since: '2026-01-05T10:00:00.000Z' } });
+  expect(screen.getByText('Connected')).toBeTruthy();
+
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce(refused('internal'));
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await waitFor(() => expect(screen.getByText(/did not work this time/)).toBeTruthy());
+
+  vi.mocked(deleteMyGoogle).mockResolvedValueOnce({ ok: true, data: START });
+  await click('Disconnect Google');
+  await click('Disconnect');
+  await waitFor(() => expect(screen.getByText('Not connected')).toBeTruthy());
+  expect(screen.queryByRole('button', { name: 'Disconnect Google' })).toBeNull();
 });

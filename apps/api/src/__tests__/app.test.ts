@@ -225,6 +225,7 @@ describe('the routes', () => {
       'put /me/password': 'signed-in',
       'put /me/two-step': 'signed-in',
       'delete /me/two-step': 'signed-in',
+      'delete /me/google': 'signed-in',
       'get /me/mcp-connection': 'signed-in',
       'get /me/lms': 'signed-in',
       'post /me/lms': 'signed-in',
