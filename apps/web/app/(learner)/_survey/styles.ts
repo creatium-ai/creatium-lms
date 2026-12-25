@@ -37,11 +37,15 @@ export const Question = styled('fieldset')(({ theme }) => ({
   border: 0,
   '& legend': {
     ...theme.typography.label,
+    color: TEAL,
     padding: 0,
     marginBottom: theme.maker.space.xs,
     overflowWrap: 'anywhere',
   },
 }));
+
+/** Shared input labels normally sit on a light form. Use the lesson's text on glass. */
+export const Prompt = styled('span')({ color: TEAL });
 
 export const StarRow = styled('div')({ display: 'flex', marginInlineStart: -10 });
 

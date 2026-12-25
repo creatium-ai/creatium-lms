@@ -47,7 +47,7 @@ function Stars({ question, value, onAnswer }: QuestionFieldProps): JSX.Element {
 
 const Choice = ({ question, value, onAnswer }: QuestionFieldProps): JSX.Element => (
   <RadioGroup
-    label={question.text}
+    label={<S.Prompt>{question.text}</S.Prompt>}
     options={question.options.map(({ id, text }) => ({ value: id, label: text }))}
     value={value}
     onChange={onAnswer}
@@ -56,7 +56,7 @@ const Choice = ({ question, value, onAnswer }: QuestionFieldProps): JSX.Element 
 
 const Words = ({ question, value, onAnswer }: QuestionFieldProps): JSX.Element => (
   <TextArea
-    label={question.text}
+    label={<S.Prompt>{question.text}</S.Prompt>}
     placeholder={C.answer}
     rows={3}
     maxLength={MAX_SURVEY_TEXT_LENGTH}
