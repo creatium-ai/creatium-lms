@@ -23,7 +23,11 @@ type Refusal = 'not_found' | 'not_owned' | 'conflict' | 'invalid_member' | 'in_u
 // A refusal can come after part of a bulk add was written. Throw across the transaction
 // boundary so the whole request, including its audit records, is rolled back.
 export class ScimGroupRefused extends Error {
-  constructor(readonly reason: Refusal) {
+  constructor(
+    readonly reason: Refusal,
+    /** For `invalid_member`: whom the organisation does not have, wherever else they may exist. */
+    readonly personIds: string[] = [],
+  ) {
     super(reason);
   }
 }
@@ -51,7 +55,8 @@ async function changeMembers(
   if (add.length) {
     const result = await addMembersFrom(tx, organisationId, id, add, 'scim');
     if (!result || result.notAdded.length) {
-      throw new ScimGroupRefused('invalid_member');
+      const refused = result?.notAdded.map(({ personId }) => personId);
+      throw new ScimGroupRefused('invalid_member', refused);
     }
   }
   if (remove.length) {

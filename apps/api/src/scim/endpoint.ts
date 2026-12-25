@@ -113,6 +113,7 @@ export function mountScim(app: Express, db: () => Database, log: Log, publicUrl?
           params: req.params as Record<string, string>,
           query: req.query,
           body,
+          log: requestLog(log, res),
         });
         answer(res, status, result);
       });
