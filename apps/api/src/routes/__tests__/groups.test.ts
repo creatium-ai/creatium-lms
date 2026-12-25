@@ -180,6 +180,24 @@ describe('GET /groups', () => {
     expect(namesOf(res.body as GroupsPage)).toEqual(['Bravo']);
   });
 
+  it('gives only the groups made by hand for source=manual, in full pages', async () => {
+    const own = await seedOrganisation(t.db);
+    for (let n = 0; n < 3; n += 1) {
+      await seedGroup(t, own, { name: `Directory ${n}`, source: 'scim', sourceId: `d${n}` });
+    }
+    await seedGroup(t, own, { name: 'Walkers' });
+    await seedGroup(t, own, { name: 'Writers' });
+    const read = async (query: string) =>
+      GroupsPage.parse((await as(t, caller(own, 'manager')).get(`/groups?${query}`)).body);
+
+    const first = await read('source=manual&limit=1&total=true');
+    expect([namesOf(first), first.total]).toEqual([['Walkers'], 2]);
+    const second = await read(`source=manual&limit=1&cursor=${first.nextCursor}`);
+    expect([namesOf(second), second.nextCursor]).toEqual([['Writers'], null]);
+    expect(namesOf(await read('source=manual&q=direct'))).toEqual([]);
+    expect(namesOf(await read(''))).toHaveLength(5);
+  });
+
   it('shows only own groups when the cursor was handed to another organisation', async () => {
     await seedGroup(t, orgB, { name: 'Cz of B' });
     await seedGroup(t, orgB, { name: 'Zulu of B' });
@@ -201,6 +219,7 @@ describe('GET /groups', () => {
     ],
     ['more than 100 rows', 'limit=101'],
     ['no rows', 'limit=0'],
+    ['a source nobody can ask for', 'source=other'],
     ['a NUL in the search', 'q=a%00b'],
     ['a search longer than 100 characters', `q=${'s'.repeat(101)}`],
   ])('refuses %s with 400', async (_, query) => {

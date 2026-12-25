@@ -44,6 +44,7 @@ export function useDesk({ editor, pictures }: DeskOptions) {
         pick();
         break;
       case 'video':
+      case 'embed':
       case 'button':
         setPanel(name);
         break;

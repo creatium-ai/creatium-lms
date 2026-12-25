@@ -5,6 +5,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
+import { PageEmbedNode } from './embed-node';
 import { LineMark } from './line-here';
 import { LineLooks } from './line-look';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
@@ -41,6 +42,7 @@ export const EXTENSIONS = [
   TaskItem.extend({ content: IN_LIST }).configure({ nested: true }),
   PagePicture,
   PageVideoNode,
+  PageEmbedNode,
   PageButtonNode,
   PageNoteNode,
   ...BOXES,

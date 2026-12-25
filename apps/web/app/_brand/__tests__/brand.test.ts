@@ -25,6 +25,10 @@ const PAIRS = [
   ['#FFFFFF', '#FFFFFF'],
   ['#00AEEF', '#EC008C'],
   ['#808080', '#777777'],
+  // Only a main color was chosen: the gold is ours.
+  ['#1F4FD8', '#D9A73E'],
+  ['#FFE600', '#D9A73E'],
+  ['#1A1B1E', '#D9A73E'],
 ] as const;
 const own = ([mainColor, accentColor]: readonly [string, string]): BrandLook => ({
   mainColor,
@@ -133,6 +137,26 @@ describe('a look', () => {
     },
   );
 
+  it('has nothing of our gold when a company chose only a main color', () => {
+    const blue = own(['#1F4FD8', '#D9A73E']);
+    const { page, line, accent } = paletteOf(blue);
+    const { '--gold': gold, '--cream': cream } = learnerStyle(blue);
+    for (const color of [page, line, accent, gold, cream]) {
+      expect(Math.abs(toHsl(color!).h - toHsl('#1F4FD8').h), color).toBeLessThan(6);
+    }
+    // Seen beside the main color and on it.
+    const {
+      '--gold-on-teal': pale,
+      '--ring-on-teal': ring,
+      '--teal-mid': mid,
+    } = learnerStyle(blue);
+    expect(contrastRatio(gold!, '#1F4FD8')).toBeGreaterThan(2);
+    expect(contrastRatio(pale!, mid!)).toBeGreaterThan(4);
+    expect(ring).toBe(pale);
+    const { page: gray } = paletteOf(own(['#1A1B1E', '#D9A73E']));
+    expect(toHsl(gray).s).toBeLessThan(0.1);
+  });
+
   it('gives the menu and buttons the main color, darkened only when it is too pale', () => {
     const { rail, action } = paletteOf(own(['#7A1F2B', '#C2410C']));
     expect([rail, action]).toEqual(['#7A1F2B', '#7A1F2B']);
@@ -157,6 +181,14 @@ describe('a look', () => {
       [at('--teal-mid'), at('--cream')],
       [at('--number'), paper],
       [at('--number'), at('--cream')],
+      [at('--teal'), at('--surface')],
+      [at('--number'), at('--surface')],
+      [at('--teal'), at('--hover')],
+      [at('--number'), at('--hover')],
+      [LEARNER_INK, at('--hover')],
+      [LEARNER_SOFT_INK, at('--hover')],
+      [LEARNER_INK, at('--surface')],
+      [LEARNER_SOFT_INK, at('--surface')],
       [LEARNER_INK, paper],
       [LEARNER_SOFT_INK, paper],
       // Also over a picture of the organization's own, black or white, under its layer of paper.
@@ -167,6 +199,11 @@ describe('a look', () => {
     ] as const) {
       expect(contrastRatio(words, ground), `${words} on ${ground}`).toBeGreaterThanOrEqual(4.5);
     }
+    // A large card has only a trace of the color.
+    expect(contrastRatio('#FFFFFF', at('--surface'))).toBeLessThan(1.06);
+    // Seen under the pointer.
+    expect(contrastRatio(at('--hover'), at('--surface'))).toBeGreaterThan(1.02);
+    expect(at('--surface-hover')).toBe(at('--hover'));
     // Shapes without words: a button on a teal card, and a progress bar on paper.
     expect(contrastRatio(at('--gold-on-teal'), at('--teal-mid'))).toBeGreaterThanOrEqual(2.9);
     expect(contrastRatio(at('--gold'), paper)).toBeGreaterThanOrEqual(1.5);

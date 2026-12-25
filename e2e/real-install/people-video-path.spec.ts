@@ -3,6 +3,7 @@ import { enrol, expectCompleted } from './parts/courses';
 import { haveImported, IMPORTED, importPeople } from './parts/imported';
 import { adminAgain } from './parts/kept';
 import { createSignIn } from './parts/keycloak';
+import { coursesHeading } from './parts/lessons';
 import * as P from './parts/people';
 import { bothSizes } from './parts/pictures';
 import { havePerson } from './parts/roles';
@@ -24,7 +25,7 @@ test('the admin imports people from a file, and the new one signs in', async ({ 
   await importPeople(admin);
   const person = await P.browserFor(browser, IMPORTED);
   await P.signIn(person, IMPORTED, '/courses');
-  await expect(person.getByRole('heading', { level: 1, name: 'My courses' })).toBeVisible();
+  await expect(coursesHeading(person)).toBeVisible();
   await bothSizes(person, 'imported-person');
   expect(P.problems).toEqual([]);
 });

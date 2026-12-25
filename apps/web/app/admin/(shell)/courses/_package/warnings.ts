@@ -8,6 +8,7 @@ const TOLD: Readonly<Record<string, string>> = {
   'external-url':
     'The lesson is on another web site, not in the package. It opens in a new tab, and that site must be able to reach this LMS to save progress.',
   'mastery-score-precision': 'Its pass mark has more than four decimals.',
+  'hidden-lesson-left-out': 'It has lessons marked as hidden. They were not added.',
   'launch-on-web': ON_THE_WEB,
   'href-on-web': ON_THE_WEB,
   'resource-without-href': 'Part of it has nothing to open.',

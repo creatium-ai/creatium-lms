@@ -3,7 +3,6 @@
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { IconTile, SHORT_SCREEN } from '@open-lms/maker-ui';
 import { Card } from '../../../_ui/parts';
-import { Thumb as SmallThumb } from '../_outline/outline-styles';
 
 // Steps of the editor's own width, as the menu beside it takes a different part of each screen.
 const M = '@container modules (min-width: 560px)';
@@ -87,13 +86,6 @@ export const Head = styled('div')({
   },
 });
 
-/** An item's picture, larger than in the curriculum: this is the page where it is worked on. */
-export const Thumb = styled(SmallThumb)({
-  width: 72,
-  borderRadius: 12,
-  [M]: { width: 112, borderRadius: 14 },
-});
-
 /**
  * The name reads as a heading, and is a field: the line under it waits for the pointer.
  */
@@ -109,7 +101,7 @@ export const NameField = styled('input')(({ theme }) => ({
   border: 0,
   borderBottom: '1px solid transparent',
   borderRadius: 0,
-  fontSize: 19,
+  fontSize: 20,
   textOverflow: 'ellipsis',
   '&:hover': { borderBottomColor: theme.maker.border.focused },
   '&:focus-visible': { ...focusRing(theme), borderRadius: theme.maker.corner.controlSm },
@@ -159,7 +151,7 @@ export const ItemText = styled('div')({ display: 'grid', gap: 2, minWidth: 0 });
 export const ItemName = styled('span')(({ theme }) => ({
   ...theme.typography.body1,
   color: theme.maker.text.primary,
-  fontSize: 15.5,
+  fontSize: 16,
   fontWeight: theme.typography.fontWeightMedium,
   lineHeight: 1.3,
   overflowWrap: 'anywhere',

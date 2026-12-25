@@ -21,10 +21,11 @@ export { learningOf, teamsOf, type LearningOfPerson, type TeamsOfPerson } from '
 export {
   importPeople,
   listUnitNames,
-  takenEmails,
   type AddedPerson,
   type ImportedPerson,
   type ImportRefusal,
-  type ImportRules,
   type UnitName,
 } from './import.js';
+export { type ImportRules } from './import-allowed.js';
+export { type ImportedChange } from './import-changes.js';
+export { peopleAt, type PersonHere } from './import-here.js';

@@ -1,13 +1,20 @@
 import { CourseKind, CourseListQuery } from '@open-lms/contracts';
 import { z } from 'zod';
+import {
+  firstPage,
+  numberEntries,
+  readNumbers,
+  type Numbered,
+  type PageSize,
+} from '../../../_list/page-numbers';
 
 export const COURSES_PATH = '/admin/courses';
 export const ADD_PATH = `${COURSES_PATH}/new`;
 /** The courses that open one thing of their own. They are no part of the list of courses. */
 export const OWN_PATH = `${COURSES_PATH}/library/own`;
 export const PROGRESS_PATH = '/admin/analytics';
-/** A multiple of the 2, 3 and 4 column grids, so every full page fills its last row. */
-export const PAGE_SIZE = 24;
+/** Fewer to start with than in lists of plain rows: each card has a picture. */
+const USUAL_SIZE: PageSize = 25;
 
 const Status = z.enum(['published', 'draft']);
 export type CourseStatusFilter = z.infer<typeof Status>;
@@ -16,14 +23,12 @@ const View = z.enum(['cards', 'list']);
 export type CoursesLook = z.infer<typeof View>;
 
 /** Everything that decides which courses the list shows. It lives in the address. */
-export interface ListState {
+export interface ListState extends Numbered {
   q: string | null;
   status: CourseStatusFilter | null;
   type: CourseKind | null;
   /** Empty for the courses that have none. */
   category: string | null;
-  /** The API's cursor for this page; null on the first page. */
-  after: string | null;
   /** Drawn as cards with pictures, or as rows. */
   look: CoursesLook;
 }
@@ -55,13 +60,15 @@ export function searchRefused(params: AddressParams): boolean {
 const usualLook = (base: string): CoursesLook => (base === PROGRESS_PATH ? 'list' : 'cards');
 
 export function parseListState(params: AddressParams, base: string = COURSES_PATH): ListState {
+  const after = read(cursor, params.after);
   return {
     q: read(search, params.q),
     status: read(Status, params.status),
     // A course made of modules has no type.
     type: base === COURSES_PATH ? null : read(CourseKind, params.type),
     category: read(category, params.category),
-    after: read(cursor, params.after),
+    after,
+    ...readNumbers(params, after, USUAL_SIZE),
     look: read(View, params.view) ?? usualLook(base),
   };
 }
@@ -78,11 +85,16 @@ export function listHref(state: ListState, base: string = COURSES_PATH): string 
       ['type', state.type],
       ['category', state.category],
       ['after', state.after],
+      ...numberEntries(state, USUAL_SIZE),
       ['view', state.look === usualLook(base) ? null : state.look],
     ]),
   ).toString();
   return query === '' ? base : `${base}?${query}`;
 }
+
+/** The courses that open one thing of their own, with only this search on. */
+export const ownHref = (q: string | null): string =>
+  listHref({ ...parseListState({}, OWN_PATH), q }, OWN_PATH);
 
 const publishedOf = (status: CourseStatusFilter | null): string | null =>
   status === null ? null : String(status === 'published');
@@ -97,7 +109,7 @@ export function toApiQuery(state: ListState, single?: boolean): string {
       ['kind', state.type],
       ['category', state.category],
       ['cursor', state.after],
-      ['limit', String(PAGE_SIZE)],
+      ['limit', String(state.size)],
     ]),
   ).toString();
 }
@@ -106,7 +118,7 @@ export type Filters = Pick<ListState, 'q' | 'status' | 'type' | 'category'>;
 
 /** A new search or filter starts again at the first page. */
 export function withFilters(state: ListState, change: Partial<Filters>): ListState {
-  return { ...state, ...change, after: null };
+  return { ...firstPage(state), ...change };
 }
 
 /** The same list with nothing searched or filtered. */
@@ -115,7 +127,3 @@ export const clearedHref = (state: ListState, base: string): string =>
 
 export const hasFilters = (state: ListState): boolean =>
   [state.q, state.status, state.type, state.category].some((value) => value !== null);
-
-/** The same for every page of one search. */
-export const filterKey = (state: ListState, base: string): string =>
-  listHref({ ...state, after: null }, base);

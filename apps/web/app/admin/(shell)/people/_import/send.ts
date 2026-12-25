@@ -39,5 +39,16 @@ const sender =
     return { ...refusal(code, paths), limit, refused };
   };
 
-export const sendCheck = sender('/admin-api/people/import/check', ImportCheckResponse);
-export const sendImport = sender('/admin-api/people/import', ImportResponse);
+const UPDATE = 'updateExisting=true';
+/** Asks what the file would do. With `update`, also to people who are here already. */
+export const sendCheck = (bytes: Blob, signal: AbortSignal, update: boolean) =>
+  sender(`/admin-api/people/import/check${update ? `?${UPDATE}` : ''}`, ImportCheckResponse)(
+    bytes,
+    signal,
+  );
+/** Sends the file again. With the key of the changes the check showed, those are made too. */
+export const sendImport = (bytes: Blob, signal: AbortSignal, changesKey?: string) =>
+  sender(
+    `/admin-api/people/import${changesKey ? `?${UPDATE}&changes=${changesKey}` : ''}`,
+    ImportResponse,
+  )(bytes, signal);

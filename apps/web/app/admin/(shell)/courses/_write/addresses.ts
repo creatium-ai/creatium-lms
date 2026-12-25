@@ -1,4 +1,6 @@
 import { ContentUrl, embedAddress, isEmbedCode, PageVideoUrl } from '@open-lms/contracts';
+import { isVideoPage, playsInFrame } from '../../../../_ui/embed-address';
+import { frameOrigin } from '../../../../_ui/frame-policy';
 
 const HAS_SCHEME = /^[a-z][a-z\d+.-]*:/i;
 
@@ -15,3 +17,15 @@ export function videoOf(typed: string): string | null {
   const url = PageVideoUrl.safeParse(address ?? '');
   return url.success ? url.data : null;
 }
+
+/** The address of another site to show in the page. Never this one: it would run as its reader. */
+export function embedOf(typed: string, ownOrigin = window.location.origin): string | null {
+  const address = videoOf(typed);
+  return address !== null && frameOrigin(address, ownOrigin) !== null ? address : null;
+}
+
+/** What an address becomes on the page: a known video plays, and another site has a frame. */
+export const framedPart = (url: string) =>
+  isVideoPage(url) || playsInFrame(url)
+    ? { type: 'video', attrs: { url } }
+    : { type: 'embed', attrs: { url, title: new URL(url).hostname.replace(/^www\./, '') } };

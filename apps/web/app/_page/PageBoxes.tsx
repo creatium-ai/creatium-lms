@@ -31,7 +31,10 @@ const Cells = ({ row, isFirst }: { row: Row; isFirst: boolean }): JSX.Element =>
   <tr>
     {row.content.map(({ type, content }, at) => {
       const lines = content.map((line, place) => <Paragraph key={place} {...line} />);
-      return type === 'tableHeader' ? (
+      const named = content.some((line) =>
+        line.content?.some((word) => word.type === 'text' && word.text.trim()),
+      );
+      return type === 'tableHeader' && named ? (
         <th key={at} scope={isFirst ? 'col' : 'row'}>
           {lines}
         </th>
@@ -44,7 +47,7 @@ const Cells = ({ row, isFirst }: { row: Row; isFirst: boolean }): JSX.Element =>
 
 /** A wide table moves in itself. It can have the focus, so the arrow keys can move it too. */
 export const TableHere = ({ content }: PageTable): JSX.Element => (
-  <div data-table role="region" aria-label={COPY.table} tabIndex={0}>
+  <div data-table role="group" aria-label={COPY.table} tabIndex={0}>
     <table>
       <tbody>
         {content.map((row, at) => (
