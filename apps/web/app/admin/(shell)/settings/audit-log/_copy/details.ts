@@ -2,6 +2,7 @@ import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
+import { CATEGORY_DETAILS } from './category-details';
 import { counted, MEMBERSHIP_DETAILS, PEOPLE_COUNTS } from './membership-details';
 
 const FIELDS: Readonly<Record<string, string>> = {
@@ -138,6 +139,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  ...CATEGORY_DETAILS,
   ...MEMBERSHIP_DETAILS,
 };
 
