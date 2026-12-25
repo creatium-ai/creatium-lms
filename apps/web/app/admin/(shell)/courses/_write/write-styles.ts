@@ -156,6 +156,7 @@ export const Title = styled('textarea')(({ theme }) => ({
 }));
 
 export const Words = styled('div')(({ theme }) => ({
+  position: 'relative',
   '& .ProseMirror': {
     ...pageText(theme),
     minHeight: '46dvh',
@@ -172,6 +173,8 @@ export const Words = styled('div')(({ theme }) => ({
       color: theme.maker.text.secondary,
       pointerEvents: 'none',
     },
+    // The button to add something is at the start of the line.
+    [theme.breakpoints.down('sm')]: { '& > .is-here': { paddingInlineStart: TARGET + 12 } },
   },
 }));
 
