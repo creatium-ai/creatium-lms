@@ -13,8 +13,12 @@ export interface ReadableRecord {
   url: string | null;
 }
 
+const lately = gt(
+  connectorConnections.lastSyncedAt,
+  sql`now() - make_interval(hours => ${SHOWN_FOR_HOURS})`,
+);
 const readable = and(
-  gt(connectorConnections.lastSyncedAt, sql`now() - make_interval(hours => ${SHOWN_FOR_HOURS})`),
+  lately,
   // A provider that is down for an hour changes nothing; a key it refuses does.
   or(
     isNull(connectorConnections.problem),
@@ -67,6 +71,61 @@ export async function readableRecords(
     .orderBy(
       asc(connectorRecords.kind),
       asc(connectorRecords.title),
+      asc(connectorRecords.externalId),
+    )
+    .limit(limit);
+}
+
+export type RecordKind = ReadableRecord['kind'];
+export type LatestRecord = Pick<ReadableRecord, 'id' | 'title' | 'url'>;
+
+export interface LatestRecordsAsk {
+  organisationId: string;
+  userId: string;
+  kind: RecordKind;
+  limit: number;
+}
+
+/**
+ * The latest records of one kind from a person's own accounts, for what they open next. What an
+ * organisation's connection read is left out, and so is an account whose last read did not work.
+ * Several accounts take turns, so that one of them does not fill the list alone.
+ */
+export function latestOwnRecords(
+  db: Database,
+  { organisationId, userId, kind, limit }: LatestRecordsAsk,
+): Promise<LatestRecord[]> {
+  return db
+    .select({
+      id: connectorRecords.externalId,
+      title: connectorRecords.title,
+      url: connectorRecords.url,
+    })
+    .from(users)
+    .innerJoin(
+      connectorConnections,
+      and(
+        eq(connectorConnections.userId, users.id),
+        eq(connectorConnections.organisationId, users.organisationId),
+      ),
+    )
+    .innerJoin(
+      connectorRecords,
+      and(eq(connectorRecords.connectionId, connectorConnections.id), names),
+    )
+    .where(
+      and(
+        eq(users.organisationId, organisationId),
+        eq(users.id, userId),
+        ne(users.status, 'deactivated'),
+        eq(connectorRecords.kind, kind),
+        isNull(connectorConnections.problem),
+        lately,
+      ),
+    )
+    .orderBy(
+      asc(connectorRecords.position),
+      asc(connectorConnections.provider),
       asc(connectorRecords.externalId),
     )
     .limit(limit);

@@ -6,7 +6,7 @@ import { actorOf } from '../people/answer.js';
 import { contentOff } from '../scorm/off.js';
 import { type Launchable } from '../scorm/package/import.js';
 import { type ObjectStore } from '../storage/object-store.js';
-import { type PackageRow, type PackageUpload, takeIn } from './package-import.js';
+import { type PackageRow, type PackageUpload, type Taken, takeIn } from './package-import.js';
 import { assertPlace, modulesNow, type Place } from './package-place.js';
 
 const ERRORS: ErrorCode[] = [
@@ -27,7 +27,7 @@ type Sent = Pick<
   RouteInput<'courses.manage', unknown, unknown, unknown>,
   'principal' | 'requestId' | 'raw' | 'log'
 >;
-type Receive<R> = (sent: Sent, place: Place) => Promise<R>;
+type Receive<R> = (sent: Sent, place: Place) => Promise<Taken<R>>;
 
 /** Takes one upload in, once there is somewhere for it to go. */
 function receiver<L extends Launchable, R extends PackageRow, S>(
@@ -73,10 +73,11 @@ function registerItemUpload<L extends Launchable, R extends PackageRow, S, P>(
     errors,
     handler: async (sent) => {
       const place = placeOf(sent.params);
-      const row = await receive(sent, place);
+      const { package: row, itemIds } = await receive(sent, place);
       const course = await modulesNow(db(), sent.principal.organisationId, place.courseId);
       // The only item of a course without modules has the course's own id.
-      return { itemId: row.itemId ?? course.courseId, package: toShape(row), course };
+      const itemId = row.itemId ?? course.courseId;
+      return { itemId, ...(itemIds ? { itemIds } : {}), package: toShape(row), course };
     },
   });
 }
@@ -100,7 +101,7 @@ export function registerPackageUpload<L extends Launchable, R extends PackageRow
     params: CourseParams,
     response: shape,
     errors: ERRORS,
-    handler: async (sent) => toShape(await receive(sent, sent.params)),
+    handler: async (sent) => toShape((await receive(sent, sent.params)).package),
   });
   registerItemUpload(api, db, upload, receive, {
     method: 'post',

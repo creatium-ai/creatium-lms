@@ -154,15 +154,15 @@ describe('the teams on the analytics page', () => {
 });
 
 describe('the analytics page with something missing', () => {
-  it('draws no bar for a course no one is enrolled in, and names gold only when it is there', () => {
+  it('draws no bar for a course no one is enrolled in, and explains a lighter bar only when there is one', () => {
     show({ courses: rows({ rows: [aReportCourse({ learners: 0, completed: 0 })] }) });
     expect(bars().getByRole('listitem').textContent).toBe(
       'Handling price objectionsNo one enrolled',
     );
-    expect(screen.queryByText('Gold is under 60%')).toBeNull();
+    expect(screen.queryByText('Lighter bars are under 60%')).toBeNull();
     cleanup();
     show({ courses: rows({ rows: [aReportCourse({ completed: 10 })] }) });
-    expect(screen.getByText('Gold is under 60%')).toBeTruthy();
+    expect(screen.getByText('Lighter bars are under 60%')).toBeTruthy();
   });
 
   it('says there are no courses yet', () => {

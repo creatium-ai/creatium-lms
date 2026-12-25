@@ -60,6 +60,12 @@ it.each<[MeResult, string]>([
   expect(fetchSetup).not.toHaveBeenCalled();
 });
 
+it('has the name of the company in the browser tab, once it has one', async () => {
+  expect(await generateMetadata()).toEqual({ title: 'Set up your LMS · Your LMS admin' });
+  vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, name: 'Harbor' });
+  expect(await generateMetadata()).toEqual({ title: 'Set up your LMS · Harbor admin' });
+});
+
 const OTHER = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
 const setupOf = (id: string) =>
   Setup({ searchParams: Promise.resolve({ step: 'brand', new: id }) });

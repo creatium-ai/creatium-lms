@@ -23,7 +23,7 @@ export function useName(organisationId: string, initial: Setup) {
     }
     setBusy(true);
     setOutcome(null);
-    const body = { name, version: saved.version, finish: false };
+    const body = { name, previousName: saved.name, version: saved.version, finish: false };
     const result = await saveSetup(organisationId, body).catch(() => FAILED);
     setBusy(false);
     setOutcome(result.kind);

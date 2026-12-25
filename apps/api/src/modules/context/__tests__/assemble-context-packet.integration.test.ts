@@ -1,5 +1,5 @@
 import { type ContextField, type ContextSource } from '@open-lms/contracts';
-import { recordConsent, schema } from '@open-lms/db';
+import { recordConsent, schema, type LatestRecord } from '@open-lms/db';
 import {
   openTestDb,
   seedOrganisation,
@@ -35,6 +35,10 @@ const DEAL = {
   url: 'https://crm.example.test/deals/42',
 };
 const DOC = { id: 'doc-7', title: 'Riverside pricing proposal' };
+const FETCHED: Partial<Record<ContextField, LatestRecord[]>> = {
+  deals: [DEAL],
+  docs: [{ ...DOC, url: null }],
+};
 
 let t: OpenTestDb;
 let orgA: string;
@@ -57,7 +61,7 @@ function launch(overrides: Partial<AssembleInput> = {}): AssembleInput {
     attemptId: ATTEMPT_ID,
     resultUrl: 'https://lms.example.test/api/results',
     locale: 'en-GB',
-    records: { deals: [DEAL], docs: [DOC] },
+    fetchRecords: async (field) => FETCHED[field] ?? [],
     now: new Date('2026-12-21T10:00:00Z'),
     installMode: 'connected',
     ...overrides,

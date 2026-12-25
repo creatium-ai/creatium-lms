@@ -45,6 +45,11 @@ describe('a score in words', () => {
     expect(score && scoreNote(score)).toBe('Score: 85%, failed');
   });
 
+  it('names the lesson there, where the course is made of lessons', () => {
+    const [score] = toScores([aScore({ item: LESSON, raw: 17, final: false })]);
+    expect(score && scoreNote(score)).toBe('Score in Pricing quiz: 17 points so far');
+  });
+
   it('keeps the order and the names of the lessons', () => {
     const second = { ...LESSON, id: '77777777-7777-4777-8777-777777777702', title: 'Final test' };
     const lines = toScores([aScore({ item: LESSON, scaled: 1 }), aScore({ item: second, raw: 3 })]);

@@ -1,8 +1,13 @@
 import { CHANGED_MESSAGE } from '../_ui/state-copy';
 import type { Step } from './steps';
 
-/** What is chosen on the brand step, as it is called in a sentence. */
-const CHOICES = { look: 'color', logo: 'logo', background: 'picture' } as const;
+/** What is typed and chosen on the way, as it is called in a sentence. */
+const CHOICES = {
+  name: 'company name',
+  logo: 'logo',
+  look: 'color',
+  background: 'picture',
+} as const;
 type Choices = readonly (keyof typeof CHOICES)[];
 const LIST = new Intl.ListFormat('en-US', { type: 'conjunction' });
 const naming = (choices: Choices): string => LIST.format(choices.map((choice) => CHOICES[choice]));
@@ -51,7 +56,8 @@ export const BRAND = {
   color: 'Color',
   changePicture: 'Change',
   ofPicture: 'the learner home picture',
-  failed: 'The name could not be saved. Try again, or press Skip.',
+  failed: 'The name could not be saved. Try again.',
+  changed: 'Someone else changed the name. Reload this page and try again.',
   lost: (pictures: Choices) =>
     pictures.length === 1
       ? `Your ${naming(pictures)} was too large to keep in this tab. Choose it again.`

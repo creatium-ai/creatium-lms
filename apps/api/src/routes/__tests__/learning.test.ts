@@ -230,6 +230,49 @@ describe('POST /me/attempts/:attemptId/progress', () => {
     expect(res.body.completedAt).toBeNull();
   });
 
+  describe('with the parts of the video that were seen', () => {
+    const SHORT = { ...VIDEO_CONTENT, durationSeconds: 60, completionPercent: 50 };
+    const saw = async (s: Sitting, watchedSeconds: number, seen: number[][]) => {
+      await ageAttempt(w.db, s.attemptId, 60);
+      const { launchId } = s;
+      const body = { launchId, watchedSeconds, positionSeconds: 0, seen };
+      return s.learner.call('post', `/me/attempts/${s.attemptId}/progress`, body);
+    };
+
+    it('does not count the same part again, and completes with new ones', async () => {
+      const s = await sitting(SHORT);
+      const again = await saw(s, 45, [[0, 15]]);
+      expect(again.body).toMatchObject({
+        timeSpentSeconds: 45,
+        progress: 0.25,
+        completedAt: null,
+      });
+      const more = await saw(s, 60, [
+        [0, 15],
+        [40, 55],
+      ]);
+      expect(more.body).toMatchObject({ progress: 0.5, completedAt: expect.any(String) });
+    });
+
+    it('goes on from the parts of an earlier launch', async () => {
+      const s = await sitting(SHORT);
+      await saw(s, 14, [[0, 14]]);
+      const { launchId } = LaunchResponse.parse((await launch(s)).body);
+      const res = await saw({ ...s, launchId }, 28, [[14.3, 28]]);
+      expect(res.body.progress).toBeCloseTo(28 / 60);
+    });
+
+    it('drops what lies outside the video, and refuses no report for having too many', async () => {
+      const s = await sitting({ ...VIDEO_CONTENT, durationSeconds: 6000 });
+      const many = Array.from({ length: 150 }, (_, at) => [at * 10, at * 10 + 2]);
+      const res = await saw(s, 60, [[-50, -1], [7000, 8000], ...many]);
+      expect(res.status).toBe(200);
+      expect(res.body.progress).toBeCloseTo(0.01);
+      const [{ state }] = await stored.attemptsOf(w.db, s.enrolmentId);
+      expect((state as { seen: unknown[] }).seen).toHaveLength(100);
+    });
+  });
+
   it('completes the course at its watched share, on the enrolment too', async () => {
     const s = await sitting({ ...VIDEO_CONTENT, durationSeconds: 60, completionPercent: 50 });
     await ageAttempt(w.db, s.attemptId, 30);

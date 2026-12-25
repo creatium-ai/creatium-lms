@@ -5,6 +5,7 @@ import {
   type ContextSource,
   type LearnerProfile,
 } from '@open-lms/contracts';
+import { type RecordKind } from '@open-lms/db';
 
 type Learner = ContextPacket['learner'];
 type WeakSkill = ContextPacket['weakSkills'][number];
@@ -19,6 +20,8 @@ interface LearnerRule {
 
 interface RecordRule {
   field: RecordField;
+  /** What connectors call such a record. Meetings have no field, so they are never sent. */
+  kind: RecordKind;
   consent: ContextSource;
 }
 
@@ -33,11 +36,20 @@ export const LEARNER_RULES: readonly LearnerRule[] = [
 
 // These come from outside systems, so each also needs the learner's yes for its source.
 export const RECORD_RULES: readonly RecordRule[] = [
-  { field: 'accounts', consent: 'crm' },
-  { field: 'deals', consent: 'crm' },
-  { field: 'docs', consent: 'docs' },
-  { field: 'tickets', consent: 'tickets' },
+  { field: 'accounts', kind: 'account', consent: 'crm' },
+  { field: 'deals', kind: 'deal', consent: 'crm' },
+  { field: 'docs', kind: 'doc', consent: 'docs' },
+  { field: 'tickets', kind: 'ticket', consent: 'tickets' },
 ];
+
+/** The record fields that both the admin and the learner allow. */
+export const recordFieldsOf = (
+  allowed: ReadonlySet<ContextField>,
+  consents: ReadonlySet<ContextSource>,
+): RecordField[] =>
+  RECORD_RULES.filter(({ field, consent }) => allowed.has(field) && consents.has(consent)).map(
+    ({ field }) => field,
+  );
 
 type SkillStanding = LearnerProfile['skills'][number];
 type Assessed = SkillStanding & { level: number; target: number; gap: number };
