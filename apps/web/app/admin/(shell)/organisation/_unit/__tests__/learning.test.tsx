@@ -23,7 +23,7 @@ function facts(learning?: PersonLearning | null): string {
   const row = within(screen.getByRole('list', { name: 'People in this team' })).getByRole(
     'listitem',
   );
-  return (row.textContent ?? '').split('ada@example.org')[1];
+  return (row.textContent ?? '').split('ada@example.org')[1] ?? '';
 }
 const bar = () => document.querySelector<HTMLElement>('li [aria-hidden] > i');
 
