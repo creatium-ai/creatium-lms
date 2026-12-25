@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRightIcon, Button } from '@open-lms/maker-ui';
+import { ArrowRightIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { SectionHead, SectionTitle, SeeAll } from '../../../_ui/home-styles';
 import { RENAME_COPY, renameTitle } from '../_category/category-copy';
@@ -36,14 +36,14 @@ export function CourseSections(props: CourseSectionsProps): JSX.Element {
                 <SectionTitle>{name}</SectionTitle>
                 <S.Count>{sectionCount(count)}</S.Count>
                 {category === null ? null : (
-                  <Button
+                  <S.Rename
                     variant="tertiary"
                     size="sm"
                     aria-label={renameTitle(category)}
                     onClick={() => onRename(category)}
                   >
                     {RENAME_COPY.rename}
-                  </Button>
+                  </S.Rename>
                 )}
               </S.SectionName>
               {count > courses.length || count > S.WIDE_COLUMNS ? (
