@@ -115,7 +115,7 @@ export const LEARNER_COPY: Readonly<Record<MessageKind, LearnerCopy>> = {
   unenrolled_midway: {
     icon: 'shield',
     title: 'You are no longer enrolled in this course',
-    body: 'Your enrolment was removed while you were here. Your progress so far is saved.',
+    body: 'Your enrollment was removed while you were here. Your progress so far is saved.',
     actions: TO_COURSES,
   },
   unpublished_midway: {

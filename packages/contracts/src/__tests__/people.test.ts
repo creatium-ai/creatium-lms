@@ -190,15 +190,16 @@ describe('Person', () => {
   });
 
   it('pages as a list and the cursor of the next page, if any', () => {
-    const listed = { ...person, teams: { items: [], total: 0 }, learning: null };
+    const listed = { ...person, teams: { items: [], total: 0 }, unitRoles: [], learning: null };
     expect(ok(PeoplePage, { items: [listed], nextCursor: null })).toBe(true);
     expect(ok(PeoplePage, { items: [listed] })).toBe(false);
   });
 
-  it('lists a person with their teams and how far they are', () => {
+  it('lists a person with their teams, the teams they manage and how far they are', () => {
     const listed = {
       ...person,
       teams: { items: [{ id: ID, name: 'Sales' }], total: 4 },
+      unitRoles: [{ role: 'manager', items: [{ id: ID, name: 'Sales' }], total: 1 }],
       learning: { given: 6, done: 5, lastActiveAt: '2026-12-01T10:00:00.000Z' },
     };
     expect(ListedPerson.parse(listed)).toEqual(listed);

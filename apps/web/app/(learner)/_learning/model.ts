@@ -33,6 +33,8 @@ export interface Course {
   cover?: string;
   /** `YYYY-MM-DD`, or the moment that day ends. */
   due: string | null;
+  /** That day has passed, and the course is not finished. */
+  overdue?: boolean;
   /** The moment it was completed. It stays, also when an item is added later. */
   finishedOn: string | null;
   /** How far, 0 to 100, as the server counts it. Left out: the share of items done. */
