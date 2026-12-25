@@ -81,7 +81,7 @@ def main():
         WEB + "/auth/sign-out", b"", {"Sec-Fetch-Site": "same-origin", "Origin": WEB}
     )
     with browser.open(leave) as page:
-        assert page.url == WEB + "/admin", f"sign-out ended at {page.url}"
+        assert page.url == WEB + "/sign-in", f"sign-out ended at {page.url}"
     assert cookie("lms_access_token") is None and cookie("lms_refresh_token") is None
     assert SIGNED_OUT in body(), "still signed in after signing out"
     try:
