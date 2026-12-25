@@ -115,8 +115,13 @@ describe('the learners of every course as a CSV file', () => {
   });
 
   it('takes no page, no filter it does not know and no team that is no id', async () => {
-    for (const query of [{ limit: '5' }, { status: 'overdue' }, { unit: 'Sales' }]) {
-      const res = await take(query as Record<string, string>);
+    const wrong: Record<string, string>[] = [
+      { limit: '5' },
+      { status: 'overdue' },
+      { unit: 'Sales' },
+    ];
+    for (const query of wrong) {
+      const res = await take(query);
       expect([res.status, ErrorBody.parse(res.body).error.code]).toEqual([
         400,
         'validation_failed',
