@@ -28,8 +28,8 @@ roles the tool may receive. Custom parameters are the same for every learner and
 they are written: no variable such as `$Person.name.full` is filled in, which LTI 1.3 allows a
 platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and
 the authentication, token and key set URLs. Registering, changing and removing a tool, and
-rotating the platform key, are recorded with the audit helper. A tool a course still launches
-cannot be removed. A change of the tool's key drops the access tokens it was given.
+rotating the platform key, are recorded with the audit helper. A tool that a course, a lesson or
+an item offered in the library still opens cannot be removed. A change of the tool's key drops the access tokens it was given.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:
@@ -46,6 +46,23 @@ A course author (`courses.manage`) picks a tool from `GET /lti-tools` and sets t
 content to `{ "kind": "lti", "toolId": "…", "url": "…" }`; the URL is optional and is
 filled in with the tool's target link when the course is saved. Such a course is completed by the
 tool (`tool_reports`).
+
+**A tool as a lesson.** A lesson of a course made of modules takes the same content, in
+`PUT /courses/:courseId/modules`, and so does an item of the library, which is copied into a
+course with its tool. The tool has to be registered by the same organisation and not removed; the
+save holds it, so a removal waits. Learners cannot open such a lesson yet, so its course cannot be
+published. A course that is a tool as a whole stays one: it is not divided into modules.
+
+| Table            | For a tool as a lesson                                                          |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `course_items`   | `lti_tool_id`, set exactly when the kind is `lti`; the address is `content_url` |
+| `library_items`  | the same                                                                        |
+| `lti_launches`   | `item_id`, the lesson that was opened; empty for a whole course                 |
+| `lti_line_items` | `item_id` in place of `course_id`: a score column is of one or the other        |
+
+A lesson's score column names no course. During an update an API from before runs beside the new
+one, and it reads and writes score columns by tool and course: so it never takes a lesson's for
+the course's own.
 
 ## Launch
 
