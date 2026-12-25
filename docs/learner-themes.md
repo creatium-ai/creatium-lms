@@ -15,9 +15,9 @@ themes can place the same things in different ways. Everything lives in
 | `_themes/types.ts`      | What every theme must provide: the frame and each screen.            |
 | `_themes/navigation.ts` | The menu items. A theme can show fewer.                              |
 | `_themes/_shared/`      | Parts that are the same in every theme. Each colors them itself.     |
-| `_themes/paper/`        | "Paper", the default: ink on warm paper, a course and its modules.   |
+| `_themes/atlas/`        | "Atlas", the default: Paper with a board of all courses as its home. |
+| `_themes/paper/`        | "Paper": ink on warm paper, a course and its modules.                |
 | `_themes/studio/`       | "Room": dark glass over a picture of a room, the coach beside it.    |
-| `_themes/atlas/`        | "Atlas": Paper with another home: a board of all their courses.      |
 
 ## Add a theme
 
@@ -60,8 +60,8 @@ An admin picks one theme on **Admin > Brand**, and every learner of the organisa
 Learners have no choice of their own. The API gives the choice with the rest of the brand, so a page
 and its loading screen are drawn in the right theme from the start.
 
-Until an admin has picked one, the install decides: set `LEARNER_THEME` to `paper`, `studio` or `atlas`. Empty,
-or an unknown id, is `paper`. A saved theme that no longer exists counts as none picked, so
+Until an admin has picked one, the install decides: set `LEARNER_THEME` to `atlas`, `paper` or `studio`. Empty,
+or an unknown id, is `atlas`. A saved theme that no longer exists counts as none picked, so
 the install decides again. When the brand cannot be read, a learner keeps the theme they last saw.
 
 ## Name the install
