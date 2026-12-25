@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { listCaptions } from '../../../../../_api/video-captions';
 import { listVideoUploads } from '../../../../../_api/video-uploads';
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 import { abilitiesOf } from '../../_course/abilities';
@@ -29,11 +30,16 @@ export default adminPage('courses', async ({ me }, props: PageProps | undefined)
     redirect(coursePath(id));
   }
   // Without the list an upload still works: the file is then sent from its beginning.
-  const uploads = await listVideoUploads(id);
+  const file = content?.kind === 'video' ? content.file : null;
+  const [uploads, captions] = await Promise.all([
+    listVideoUploads(id),
+    file ? listCaptions(file.videoId) : null,
+  ]);
   return (
     <UploadScreen
       course={{ id, title, published }}
       has={content?.kind ?? 'nothing'}
+      hasCaptions={captions?.ok ? captions.data.languages.length > 0 : false}
       open={uploads.ok ? uploads.data.items : []}
     />
   );

@@ -17,6 +17,7 @@ const pageWith = (pictureId: string) => ({
 const DUE = { kind: 'none' };
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const FILE = Buffer.from('not a zip');
+const CAPTIONS = Buffer.from('WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n');
 const TOOL = {
   name: 'Tool',
   loginUrl: 'https://tool.example.test/login',
@@ -467,6 +468,16 @@ const requests: Record<string, With | With[]> = {
   ),
   'POST /video-uploads/:uploadId/complete': at((a) => `/video-uploads/${a.video}/complete`),
   'DELETE /video-uploads/:uploadId': at((a) => `/video-uploads/${a.video}`),
+  'GET /videos/:videoId/captions': at((a) => `/videos/${a.playedVideo}/captions`),
+  'PUT /videos/:videoId/captions/:language': at(
+    (a) => `/videos/${a.playedVideo}/captions/de`,
+    () => CAPTIONS,
+    'application/octet-stream',
+  ),
+  'DELETE /videos/:videoId/captions/:language': at((a) => `/videos/${a.playedVideo}/captions/en`),
+  'GET /me/videos/:videoId/captions/:language': at(
+    (a) => `/me/videos/${a.playedVideo}/captions/en`,
+  ),
 
   'GET /admin/overview': at(() => '/admin/overview'),
   'GET /audit-events': [

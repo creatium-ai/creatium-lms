@@ -143,6 +143,23 @@ describe('a video course that plays an uploaded file', () => {
     expect(renewPlayback).not.toHaveBeenCalled();
   });
 
+  it('has its captions for the browser’s own button, with none turned on', async () => {
+    launches({
+      ok: true,
+      data: uploadedLaunch({ playback: playback({ captions: ['de', 'en'] }) }),
+    });
+    show();
+    await begin();
+    const tracks = [...video().querySelectorAll('track')];
+    expect(tracks.map((track) => [track.kind, track.srclang, track.label, track.default])).toEqual([
+      ['captions', 'de', 'Deutsch', false],
+      ['captions', 'en', 'English', false],
+    ]);
+    expect(tracks[0].getAttribute('src')).toBe(
+      `/learner-api/me/videos/${playback().videoId}/captions/de`,
+    );
+  });
+
   it('moves to a new address when the video breaks, and tells the learner nothing', async () => {
     show();
     await begin();

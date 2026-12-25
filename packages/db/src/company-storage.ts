@@ -30,7 +30,13 @@ interface CoursePicture {
   courseId: string;
 }
 
-type Replacing = keyof typeof pictures | Document | CoursePicture;
+/** The captions of one video in one language. */
+interface Captions {
+  videoId: string;
+  language: string;
+}
+
+type Replacing = keyof typeof pictures | Document | CoursePicture | Captions;
 
 /** The files of an upload are stored once, however many packages play from them. */
 const scormBytes = sql`(select sum(bytes) from (
@@ -49,6 +55,8 @@ export const companyStorageBytes = sql<number>`(
     where v.organisation_id = organisations.id and (
       (v.state = 'ready' and c.video_id = v.id)
       or (v.state in ('uploading', 'completing') and v.expires_at > now()))), 0)
+  + coalesce((select sum(octet_length(t.vtt)) from video_captions t
+    join courses c on c.video_id = t.video_id where t.organisation_id = organisations.id), 0)
   + coalesce(${pictures.logo}, 0)
   + coalesce(${pictures.background}, 0)
   + coalesce(${pictures.signIn}, 0)
@@ -71,6 +79,11 @@ function replacedBytes(file: Replacing | undefined) {
   if ('courseId' in file) {
     return sql`(select octet_length(bytes) from course_pictures
       where organisation_id = organisations.id and course_id = ${file.courseId})`;
+  }
+  if ('language' in file) {
+    return sql`(select octet_length(vtt) from video_captions
+      where organisation_id = organisations.id and video_id = ${file.videoId}
+      and language = ${file.language})`;
   }
   return sql`(select octet_length(d.content) from xapi_documents d
     join users u on u.id = d.user_id where u.organisation_id = organisations.id

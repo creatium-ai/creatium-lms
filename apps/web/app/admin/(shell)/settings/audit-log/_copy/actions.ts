@@ -51,6 +51,9 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'video_upload.started': 'Started to upload a video',
   'video_upload.cancelled': 'Canceled the upload of a video',
   'video_upload.refused': 'Could not upload a video',
+  'video_captions.added': 'Added captions to a video',
+  'video_captions.replaced': 'Replaced the captions of a video',
+  'video_captions.removed': 'Removed captions from a video',
   'course.modules_changed': 'Changed the modules of a course',
   'enrolment.added': 'Enrolled a person in a course',
   'enrolment.removed': 'Took back an enrollment',
@@ -130,7 +133,7 @@ export const ACTION_GROUPS = {
   roles: startingWith('role.', 'unit.role_', 'group_role_mapping.'),
   units: startingWith('unit.created', 'unit.updated', 'unit.deleted', 'unit.member_'),
   groups: startingWith('group.'),
-  courses: startingWith('course.', 'library_item.', 'video_upload.'),
+  courses: startingWith('course.', 'library_item.', 'video_upload.', 'video_captions.'),
   // Learning paths have no pages any more. What was done to them gave people courses.
   enrolment: startingWith('enrolment.', 'enrolment_rule.', 'learning_path.'),
   directory: startingWith('scim_token.'),

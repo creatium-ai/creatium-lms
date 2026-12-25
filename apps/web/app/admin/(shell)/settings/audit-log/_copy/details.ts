@@ -1,4 +1,9 @@
-import type { AuditEvent, AuditParty } from '@open-lms/contracts';
+import {
+  CAPTION_LANGUAGES,
+  CaptionLanguage,
+  type AuditEvent,
+  type AuditParty,
+} from '@open-lms/contracts';
 import { placeName } from '../../../../_ui/place-name';
 import { providerDetail } from '../../../../_ui/providers';
 import { roleLabel } from '../../../people/_copy/roles';
@@ -99,6 +104,11 @@ const VIDEO_REFUSED: Readonly<Record<string, string>> = {
   too_long: 'it is longer than a day',
   unreadable: 'the file is damaged',
 };
+/** One that a newer API knows has no name here yet, so its code stands for it. */
+const languageName = (code: string): string =>
+  CaptionLanguage.options.includes(code as CaptionLanguage)
+    ? CAPTION_LANGUAGES[code as CaptionLanguage].name
+    : code;
 const ORGANISATION = 'organisation';
 /** Today's names of the teams and divisions the records are about, by id. */
 export type UnitNames = Readonly<Record<string, string>>;
@@ -133,6 +143,7 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   allowedFields: (fields) => `May read: ${learnerFields(fields)}`,
   previousAllowedFields: (fields) => `Could read before: ${learnerFields(fields)}`,
   due: ([due = '']) => DUE[due] ?? `Due: ${due}`,
+  language: ([language = '']) => `Language: ${languageName(language)}`,
   reason: ([reason = '']) => `Why: ${VIDEO_REFUSED[reason] ?? reason}`,
   version: ([version]) => `Package version ${version}`,
   scormVersion: ([version]) => `SCORM ${version}`,

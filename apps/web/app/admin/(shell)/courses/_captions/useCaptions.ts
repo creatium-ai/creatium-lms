@@ -1,0 +1,48 @@
+'use client';
+
+import { CAPTIONS_MAX_BYTES, type CaptionLanguage } from '@open-lms/contracts';
+import { useState } from 'react';
+import type { SectionMessage } from '../_course/section-parts';
+import { removeCaptions, sendCaptions, type CaptionsAnswer } from './api';
+import { doneText, problemText, type Change } from './captions-copy';
+
+export interface CaptionsDesk {
+  languages: readonly CaptionLanguage[];
+  /** The language something is being done to right now. */
+  busy: CaptionLanguage | null;
+  /** What came of the last change. */
+  message: SectionMessage | null;
+  /** Both say whether it worked. */
+  send: (language: CaptionLanguage, file: File) => Promise<boolean>;
+  remove: (language: CaptionLanguage) => Promise<boolean>;
+}
+
+/** The captions of one video, whatever page shows them. */
+export function useCaptions(videoId: string, found: readonly CaptionLanguage[]): CaptionsDesk {
+  const [languages, setLanguages] = useState(found);
+  const [busy, setBusy] = useState<CaptionLanguage | null>(null);
+  const [message, setMessage] = useState<SectionMessage | null>(null);
+  const run = async (language: CaptionLanguage, change: Change, ask: Promise<CaptionsAnswer>) => {
+    setBusy(language);
+    setMessage(null);
+    const answer = await ask;
+    setBusy(null);
+    if (answer.ok) {
+      setLanguages(answer.languages);
+      setMessage({ ok: true, text: doneText(language, change) });
+    } else {
+      setMessage({ ok: false, text: problemText(answer.problem) });
+    }
+    return answer.ok;
+  };
+  const send: CaptionsDesk['send'] = (language, file) => {
+    const answer =
+      file.size > CAPTIONS_MAX_BYTES
+        ? Promise.resolve({ ok: false, problem: { code: 'payload_too_large' } } as const)
+        : sendCaptions(videoId, language, file);
+    return run(language, languages.includes(language) ? 'replaced' : 'added', answer);
+  };
+  const remove: CaptionsDesk['remove'] = (language) =>
+    run(language, 'removed', removeCaptions(videoId, language));
+  return { languages, busy, message, send, remove };
+}

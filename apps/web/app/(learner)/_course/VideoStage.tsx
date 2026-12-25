@@ -14,6 +14,7 @@ import { ProgressBar } from './ProgressBar';
 import type { LivePlayable } from './use-course';
 import { useInViewOnTurn } from './use-in-view-on-turn';
 import { Stage, Video } from './Video.styles';
+import { VideoCaptions } from './VideoCaptions';
 import { Notes } from './VideoNotes';
 import { Trouble } from './VideoTrouble';
 
@@ -42,6 +43,7 @@ const NO_FLAGS: SessionFlags = {
   slow: false,
   broken: null,
   refused: null,
+  replacedBy: null,
 };
 
 /** The flags with `next` laid over them; the same object when nothing changed. */
@@ -193,7 +195,9 @@ export function VideoStage(props: VideoStageProps): JSX.Element {
         src={firstAddress(launch)}
         tabIndex={0}
         aria-label={live.course.course.title}
-      />
+      >
+        <VideoCaptions playback={flags.replacedBy ?? launch.playback} />
+      </Video>
       <Notes flags={flags} url={content.url} done={done} onReload={reload} />
       <ProgressBar value={done ? 1 : shareSoFar(view.server.progress)} target={target} />
       <Quiet aria-live="polite">{view.retrying ? 'Not saved yet. Trying again.' : ''}</Quiet>

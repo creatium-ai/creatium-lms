@@ -39,5 +39,6 @@ export async function playbackFor(
     expiresInSeconds: granted.expiresInSeconds,
     videoId: granted.videoId,
     contentType: granted.contentType as Playback['contentType'],
+    ...(granted.captions.length > 0 && { captions: granted.captions as Playback['captions'] }),
   };
 }
