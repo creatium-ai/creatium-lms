@@ -122,10 +122,11 @@ The caller's token determines the learner and organisation. Neither can be suppl
 `get_my_progress()` counts all visible enrolments in one query, including completed
 courses that were later unpublished. Removed enrolments are excluded. The counts are
 `total`, `notStarted`, `inProgress` and `completed`. Retries count once. With `courseId`,
-the same API returns `courseId`, `state`, `completedAt` and `attempt`. An unstarted course has
-a null attempt. An attempt includes progress from 0 to 1 and time spent in seconds. Use the
-course state for completion because a video can meet its completion threshold below 100%.
-These reads neither launch a course nor change its progress.
+the same API returns `courseId`, `state`, `completedAt` and `attempt`, and `itemCounts` for a
+course made of modules. A course stays completed when lessons are added later: `completed` is then
+lower than `total`. An unstarted course has a null attempt. An attempt includes progress from 0 to
+1 and time spent in seconds. Use the course state for completion because a video can meet its
+completion threshold below 100%. These reads neither launch a course nor change its progress.
 
 ## Simulated assistant sign-in (8.3 and 8.4)
 

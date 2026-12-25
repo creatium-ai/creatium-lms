@@ -13,8 +13,8 @@ export interface Source {
   returnUrl: string;
 }
 
-export const sourceOf = ({ provider, ...app }: ConnectorAppState): Source => ({
+export const sourceOf = ({ provider, uses, readyMade: _, ...app }: ConnectorAppState): Source => ({
   ...app,
   id: provider,
-  added: app.clientId !== null,
+  added: uses !== null,
 });

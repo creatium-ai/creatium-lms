@@ -60,6 +60,20 @@ it('shows the numbers, the months and the recent courses, in the words of the ho
   expect(recent.getByText('40%')).toBeTruthy();
 });
 
+it('counts a completed course with new lessons as in progress again', () => {
+  show({ reopened: 1, recent: [recently('a', { added: 3 })] });
+  expect(numbers().slice(0, 2)).toEqual(['Completed 2', 'In progress 2']);
+  const recent = within(screen.getByText('Recent courses').parentElement!);
+  expect(recent.getByText('3 new lessons')).toBeTruthy();
+  expect(recent.queryByText('Completed')).toBeNull();
+});
+
+it('keeps the month of a completed course when that course has new lessons', () => {
+  show({ courses: { total: 1, notStarted: 0, inProgress: 0, completed: 1 }, reopened: 1 });
+  expect(numbers()[0]).toBe('Completed 0');
+  expect(screen.queryByText('Finish a course to see it here.')).toBeNull();
+});
+
 it('has no place for the time or the skills when there are none', () => {
   show({ timeSpentSeconds: 0 });
   expect(numbers()).toEqual(['Completed 3', 'In progress 1', 'Not started 1']);
@@ -67,7 +81,9 @@ it('has no place for the time or the skills when there are none', () => {
 });
 
 it('says so before anything was opened, and before there is a course', () => {
-  show({ courses: { total: 1, notStarted: 1, inProgress: 0, completed: 0 }, recent: [] });
+  const { months } = learningSummary();
+  const courses = { total: 1, notStarted: 1, inProgress: 0, completed: 0 };
+  show({ courses, months, recent: [] });
   expect(screen.getByText('Finish a course to see it here.')).toBeTruthy();
   expect(screen.getByText('Courses you open show here.')).toBeTruthy();
   cleanup();

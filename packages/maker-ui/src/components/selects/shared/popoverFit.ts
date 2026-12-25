@@ -39,10 +39,14 @@ export function isCramped(space: TriggerSpace, preferred: number): boolean {
   return space.whole !== undefined && room < Math.min(preferred, USABLE, space.whole);
 }
 
-/** Opens below while the preferred height fits there or below is the roomier side; caps the height to that side, or to the viewport when both sides are cramped. */
-export function fitPopover(space: TriggerSpace, preferred: number): PopoverFit {
-  const below = space.below >= preferred || space.below >= space.above;
+/**
+ * Opens below while the popover fits there or below is the roomier side; caps the height to that
+ * side, or to the viewport when both sides are cramped. `needs` is how tall it really is, where
+ * that is known; else it may grow to `limit`.
+ */
+export function fitPopover(space: TriggerSpace, limit: number, needs = limit): PopoverFit {
+  const below = space.below >= needs || space.below >= space.above;
   const side = below ? space.below : space.above;
-  const room = isCramped(space, preferred) ? (space.whole ?? side) : side;
-  return { placement: below ? 'bottom-start' : 'top-start', maxHeight: Math.min(preferred, room) };
+  const room = isCramped(space, needs) ? (space.whole ?? side) : side;
+  return { placement: below ? 'bottom-start' : 'top-start', maxHeight: Math.min(limit, room) };
 }

@@ -30,6 +30,11 @@ export const Progress = styled('span')(({ theme }) => ({
   alignItems: 'center',
   gap: theme.maker.space.md,
   '& > [aria-hidden]': { height: 4 },
+  // A tablet has no room for it, and the word says the same.
+  [theme.breakpoints.between('sm', 'md')]: {
+    gridTemplateColumns: '88px',
+    '& > [aria-hidden]': { display: 'none' },
+  },
   [theme.breakpoints.down('sm')]: {
     display: 'flex',
     flexDirection: 'row-reverse',

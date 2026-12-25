@@ -147,7 +147,7 @@ test('what could not be saved is kept after Skip, and saved on the last page', a
   await press(page, 'Skip', 'Start with a course');
   await press(page, 'Skip', 'Invite your team');
   await press(page, 'Skip', 'Your LMS is ready');
-  const notYet = page.getByText('Your logo and color are not saved yet.');
+  const notYet = page.getByText('Your logo and color may not be saved yet.');
   await atEverySize(page, () => expect(notYet).toBeVisible());
   await page.getByRole('button', { name: 'Save again' }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();

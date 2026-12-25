@@ -1,5 +1,6 @@
 import type { EnrolmentRuleDryRun } from '@open-lms/contracts';
 import type { ListProblem } from '../../../_list/problem';
+import { UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { AssignResult, Audience } from '../_actions/assign';
 import type { Failure } from '../_actions/outcome';
 import { failureText } from '../_copy/reasons';
@@ -117,9 +118,7 @@ export function assignFailed(
     return GONE;
   }
   // A large group can take longer than the wait for an answer. Asking twice makes no second rule.
-  return failure.kind === 'unreachable'
-    ? 'No answer came, so this may or may not be saved. It is safe to try again.'
-    : failureText(failure, otherDue);
+  return failure.kind === 'unreachable' ? UNSURE_MESSAGE : failureText(failure, otherDue);
 }
 
 export const removeFailed = (failure: Failure): string =>
