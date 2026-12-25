@@ -6,6 +6,7 @@ import { anAuditEvent } from '../../../../../../../test/audit';
 import { aPerson, PERSON_ID } from '../../../../../../../test/people';
 import { renderInTheme } from '../../../../../../../test/render';
 import { findPeopleAction } from '../../../../people/_pick/actions';
+import { toAuditRow } from '../../_copy/sentence';
 import { NO_FILTERS, type AuditState } from '../../_state/address';
 import type { AuditView } from '../../_state/load';
 import { AuditScreen } from '../AuditScreen';
@@ -15,26 +16,27 @@ vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../../../../people/_pick/actions', () => ({ findPeopleAction: vi.fn() }));
 
 const NO_NAMES = { who: null, about: null };
+const KNOWN = {
+  units: { u1: 'Sales' },
+  connections: { t1: '2026-10-14T14:20:00.000Z', t2: '2026-11-03T08:05:00.000Z' },
+};
 const recordsView = (
   records: AuditEvent[],
   changes: Partial<AuditState> = {},
   next: string | null = null,
+  total?: number,
 ): AuditView => ({
   kind: 'records',
   state: { ...NO_FILTERS, ...changes },
   names: NO_NAMES,
-  records,
-  units: { u1: 'Sales' },
-  connections: {
-    t1: '2026-10-14T14:20:00.000Z',
-    t2: '2026-11-03T08:05:00.000Z',
-  },
+  rows: records.map((record) => toAuditRow(record, KNOWN, ['people.read'])),
   next,
+  total,
   recovered: false,
 });
 const show = (view: AuditView) => renderInTheme(<AuditScreen view={view} />);
 const click = (element: HTMLElement) => userEvent.click(element);
-const list = () => within(screen.getByRole('list', { name: 'Audit records' }));
+const list = () => within(screen.getByRole('region', { name: 'Audit records' }));
 const lastPush = (): URL => new URL(String(router.push.mock.lastCall?.[0]), 'http://page');
 
 beforeEach(() => {
@@ -52,7 +54,8 @@ describe('the records', () => {
   it('names the team or division a role is in', () => {
     const details = { role: 'manager', unitId: 'u1' };
     show(recordsView([anAuditEvent({ action: 'unit.role_given', details })]));
-    expect(screen.getAllByText('Where: Sales')).not.toHaveLength(0);
+    expect(list().getByRole('listitem').textContent).toContain('the Manager role in Sales');
+    expect(list().getByRole('link', { name: 'Sales' })).toBeTruthy();
   });
 
   it('tells directory connections with no name apart by when they were made', () => {
@@ -69,10 +72,10 @@ describe('the records', () => {
     show(recordsView([about, anAuditEvent({ id: 'r2', actor: second }), unread]));
     const rows = list().getAllByRole('listitem');
     const said = rows.map((row) => row.textContent);
-    expect(said[0]).toMatch(/Directory connection made 14 Oct.*Disconnected/);
+    expect(said[0]).toMatch(/the directory connection made 14 Oct.*disconnected/);
     expect(rows[0]?.querySelector('time[datetime="2026-10-14T14:20:00.000Z"]')).toBeTruthy();
     expect(said[1]).toMatch(/^Directory connection made 3 Nov/);
-    expect(said[2]).toContain('A directory connection with no name');
+    expect(said[2]).toContain('a directory connection with no name');
   });
 
   it('draws a directory connection with no name as a sync, not as someone who is gone', () => {
@@ -85,19 +88,21 @@ describe('the records', () => {
     const faces = list()
       .getAllByRole('listitem')
       .map((row) => row.firstElementChild);
-    expect(faces.map((face) => face?.querySelector('svg') !== null)).toEqual([true, true, false]);
+    // Each has the small mark of what was changed; a connection has a picture as well.
+    expect(faces.map((face) => face?.querySelectorAll('svg').length)).toEqual([2, 2, 1]);
     expect(faces.map((face) => face?.textContent)).toEqual(['', '', '']);
   });
 
-  it('names who, what and the details, with links to people', () => {
+  it('tells each record in one sentence, with links to people', () => {
     show(recordsView([anAuditEvent()]));
     const row = within(list().getByRole('listitem'));
     expect(row.getByRole('link', { name: 'Maria Santos' })).toBeTruthy();
     expect(row.getByRole('link', { name: 'Farid Haddad' }).getAttribute('href')).toBe(
       `/admin/people/${PERSON_ID}`,
     );
-    expect(row.getByText('gave a role')).toBeTruthy();
-    expect(row.getByText('Role: Creator')).toBeTruthy();
+    expect(list().getByRole('listitem').textContent).toContain(
+      'Maria Santos gave Farid Haddad the Creator role',
+    );
   });
 
   it('says how someone who is gone stands today, without a dead link', () => {
@@ -108,31 +113,91 @@ describe('the records', () => {
       status: 'removed',
     } as const;
     show(recordsView([anAuditEvent({ subject, action: 'person.removed', details: {} })]));
-    expect(list().getByText('Removed by directory')).toBeTruthy();
+    expect(list().getByRole('listitem').textContent).toContain('removed by directory');
     expect(list().queryByRole('link', { name: 'Rosa Lind' })).toBeNull();
   });
 
   it('keeps the exact moment, and shows it on the reader\u2019s clock', () => {
     show(recordsView([anAuditEvent()]));
-    const time = list().getByText(/1 Dec/);
+    const time = list().getByRole('time');
     expect(time.getAttribute('datetime')).toBe('2026-12-01T09:30:00.123456Z');
-    expect(time.textContent).not.toContain('UTC');
+    expect(time.textContent).toMatch(/^\d\d:\d\d$/);
   });
 
-  it('pages to older records, and to the first page when the way back is not known', async () => {
-    show(recordsView([anAuditEvent()], { group: 'roles', after: 'c1' }, 'c2'));
+  it('puts the records of each day under a heading, on the reader\u2019s clock', () => {
+    const at = (day: number, hour: number): string => new Date(2025, 2, day, hour).toISOString();
+    const records = [at(5, 9), at(5, 0), at(4, 23)].map((moment, index) =>
+      anAuditEvent({ id: `r${index}`, at: moment }),
+    );
+    show(recordsView(records));
+    const days = list().getAllByRole('heading', { level: 2 });
+    expect(days.map((day) => day.textContent)).toEqual([
+      expect.stringMatching(/^Wednesday,? 5 March 2025$/),
+      expect.stringMatching(/^Tuesday,? 4 March 2025$/),
+    ]);
+    const [wednesday, tuesday] = days.map(({ textContent }) =>
+      within(screen.getByRole('list', { name: textContent ?? '' })).getAllByRole('listitem'),
+    );
+    expect(wednesday).toHaveLength(2);
+    expect(tuesday).toHaveLength(1);
+  });
+
+  it('says what the sentence leaves out behind it', () => {
+    const details = { changed: ['displayName', 'email'] };
+    show(recordsView([anAuditEvent({ action: 'person.updated', details })]));
+    expect(list().getByRole('listitem').textContent).toContain(
+      'changed the details of Farid Haddad \u00b7 Changed: name, email',
+    );
+  });
+
+  it('says that one page is all there is', () => {
+    show(recordsView([anAuditEvent()], {}, null, 1));
+    const pages = screen.getByRole('navigation', { name: 'Pages of the audit log' });
+    expect(pages.textContent).toBe('Showing 1 of 1');
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+  });
+});
+
+describe('the pages', () => {
+  const records = Array.from({ length: 25 }, (_, index) => anAuditEvent({ id: `r${index}` }));
+  const pages = () => screen.getByRole('navigation', { name: 'Pages of the audit log' });
+
+  it('says which records these are, of how many, and goes on from there', async () => {
+    show(recordsView(records, { group: 'roles', size: 25 }, 'c2', 87));
+    expect(pages().textContent).toContain('Showing 1\u201325 of 87');
+    expect(pages().textContent).toContain('Page 1 of 4');
+    await click(screen.getByRole('button', { name: 'Next page' }));
+    expect(lastPush().search).toBe('?group=roles&after=c2&size=25&page=2');
+  });
+
+  it('goes to the first page when the way back is not known', async () => {
+    const third = { group: 'roles', after: 'c3', page: 3, size: 25 } as const;
+    show(recordsView(records, third, 'c4', 87));
+    await click(screen.getByRole('button', { name: 'First page' }));
+    expect(lastPush().search).toBe('?group=roles&size=25');
+  });
+
+  it('starts at the first page with another number of records', async () => {
+    show(recordsView(records, { group: 'roles', after: 'c2', page: 2, size: 25 }, 'c3', 87));
+    await click(screen.getByRole('combobox', { name: 'Rows per page' }));
+    await click(screen.getByRole('option', { name: '100' }));
+    expect(lastPush().search).toBe('?group=roles&size=100');
+  });
+
+  it('works when the records were not counted', async () => {
+    show(recordsView(records, { after: 'c2', page: 2, size: 25 }, 'c3'));
+    expect(pages().textContent).toMatch(/Showing 26\u201350(?! of)/);
+    expect(pages().textContent).toMatch(/Page 2$/);
+    expect(screen.getByRole('combobox', { name: 'Rows per page' })).toBeTruthy();
+    await click(screen.getByRole('button', { name: 'Next page' }));
+    expect(lastPush().search).toBe('?after=c3&size=25&page=3');
+  });
+
+  it('is as before for a link from before pages had numbers', async () => {
+    show(recordsView(records, { group: 'roles', after: 'c1' }, 'c2', 87));
+    expect(screen.getByText('25 records on this page')).toBeTruthy();
     await click(screen.getByRole('button', { name: 'Next' }));
     expect(lastPush().search).toBe('?group=roles&after=c2');
-    cleanup();
-    show(recordsView([anAuditEvent()], { group: 'roles', after: 'c1' }, 'c2'));
-    await click(screen.getByRole('button', { name: 'First page' }));
-    expect(lastPush().search).toBe('?group=roles');
-  });
-
-  it('draws no paging for a log of one page', () => {
-    show(recordsView([anAuditEvent()]));
-    expect(screen.getByText('1 record on this page')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
   });
 });
 
