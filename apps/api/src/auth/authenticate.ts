@@ -1,4 +1,4 @@
-import { requireOpenCompany, type Database } from '@open-lms/db';
+import { requireNoMoveFinishing, requireOpenCompany, type Database } from '@open-lms/db';
 import { discoverIssuer, discoveryFailureReason } from '../config.js';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
@@ -95,3 +95,12 @@ export function checkCompany(db: Database | undefined, authenticate: Authenticat
     return principal;
   };
 }
+
+/** Asked before every change that somebody who is signed in makes. */
+export const checkNoMoveFinishing =
+  (db: Database | undefined) =>
+  async (organisationId: string): Promise<void> => {
+    if (db) {
+      await requireNoMoveFinishing(db, organisationId);
+    }
+  };
