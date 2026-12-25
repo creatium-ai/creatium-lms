@@ -1,8 +1,8 @@
 import type { Editor } from '@tiptap/core';
-import { Details, DetailsContent, DetailsSummary } from '@tiptap/extension-details';
+import { DetailsContent, DetailsSummary } from '@tiptap/extension-details';
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table';
 import { MAX_TABLE_ROWS } from '@open-lms/contracts';
-import { WRITE_COPY as C } from './write-copy';
+import { Fold } from './fold';
 
 export const TABLE_TOOLS_ID = 'table-tools';
 
@@ -46,12 +46,7 @@ export const BOXES = [
   TableRow,
   TableHeader.extend({ content: 'paragraph+' }),
   TableCell.extend({ content: 'paragraph+' }),
-  Details.configure({
-    renderToggleButton: ({ element, isOpen }) => {
-      element.setAttribute('aria-label', isOpen ? C.foldClose : C.foldOpen);
-      element.setAttribute('aria-expanded', String(isOpen));
-    },
-  }),
+  Fold,
   DetailsSummary.extend({ marks: '' }),
   DetailsContent.extend({ content: '(paragraph | bulletList | orderedList)+' }),
 ];

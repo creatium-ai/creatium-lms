@@ -26,6 +26,8 @@ export const Words = styled('div')(({ theme }) => ({
       pointerEvents: 'none',
     },
     // The button to add something is at the start of the line.
-    [theme.breakpoints.down('sm')]: { '& > .is-here': { paddingInlineStart: TARGET + 12 } },
+    [theme.breakpoints.down('sm')]: {
+      '& > .is-here:not(.tableWrapper)': { paddingInlineStart: TARGET + 12 },
+    },
   },
 }));
