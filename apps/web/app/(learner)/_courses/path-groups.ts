@@ -76,11 +76,13 @@ export function groupCourses(
   };
 }
 
-/** Courses of finished paths that have lessons added since: something to do again. */
-export const reopenedIn = (groups: readonly PathGroup[]): CourseRow[] =>
-  groups
+/** Courses of finished paths that have lessons added since: something to do again. Each once. */
+export function reopenedIn(groups: readonly PathGroup[]): CourseRow[] {
+  const rows = groups
     .filter(({ isDone }) => isDone)
     .flatMap(({ steps }) => steps.flatMap(({ row }) => (row !== null && row.added > 0 ? row : [])));
+  return [...new Set(rows)];
+}
 
 /** The course's own date. A finished course is never late, also when a lesson was added since. */
 function ownDue({ dueAt, state, added }: CourseRow): PathDue[] {

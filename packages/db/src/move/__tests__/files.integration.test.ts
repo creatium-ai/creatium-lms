@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedScormPackage } from '../../__tests__/scorm-seeds.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from '../../__tests__/test-db.js';
 import { seedVideo } from '../../__tests__/video-seeds.js';
 import * as schema from '../../schema.js';
@@ -77,6 +78,18 @@ describe('the files of one company', () => {
     expect((await readMovedFiles(t.db, org)).files).toEqual([]);
     expect(await findMovedFile(t.db, org, { of: 'video', id, path: '' })).toBeUndefined();
     expect(await sizeOfMovedFiles(t.db, org)).toEqual({ files: 0, bytes: 0 });
+  });
+
+  it('lists the files that several packages play from once', async () => {
+    const org = await seedOrganisation(t.db);
+    const shared = { storagePrefix: `scorm/${org}/shared/` };
+    for (let lesson = 0; lesson < 3; lesson += 1) {
+      await seedScormPackage(t.db, org, await seedCourse(t.db, org), shared);
+    }
+    const { files } = await readMovedFiles(t.db, org);
+    expect(files.map(({ key }) => key)).toEqual([`${shared.storagePrefix}Index.html`]);
+    expect(await findMovedFile(t.db, org, files[0])).toEqual(files[0]);
+    expect(await sizeOfMovedFiles(t.db, org)).toEqual({ files: 1, bytes: 10 });
   });
 
   it('gives every file once, page by page, and adds up their sizes', async () => {
