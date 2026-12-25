@@ -202,8 +202,9 @@ completion threshold below 100%. These reads neither launch a course nor change 
 
 ### Reading progress
 
-- **Who sees whom:** as on the Analytics pages. A manager's figures count only the people of their
-  teams, and a course that none of them has isn't listed. A person, team or course outside that is
+- **Who sees whom:** as on the Analytics pages. The figures of a manager of teams count only
+  the people of those teams, and a course that none of them has isn't listed. A manager of the whole
+  company sees everyone. A person, team or course outside that is
   "not found".
 - **What is left out:** the picture of a course, the ids of enrolments and attempts, and whether
   somebody was given a course by hand. An email comes only for a person without a name, as on the page.
