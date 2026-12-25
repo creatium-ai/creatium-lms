@@ -4,7 +4,7 @@ import { openTestDb, type OpenTestDb } from '../../__tests__/test-db.js';
 import { updateCourse } from '../../courses/authoring.js';
 import { deleteCourse } from '../../courses/delete.js';
 import { giveReadyCourses } from '../../courses/give-ready-courses.js';
-import { recordLearnersFile } from '../../courses/learners-file.js';
+import { recordAllLearnersFile, recordLearnersFile } from '../../courses/learners-file.js';
 import { type ReadyCourse } from '../../courses/ready-courses.js';
 import { setLibraryItemArchived } from '../../library/change.js';
 import * as schema from '../../schema.js';
@@ -86,6 +86,7 @@ describe('moving into an LMS that was given ready-made courses', () => {
   it('takes them as nothing after a person only took the list of who has one', async () => {
     const [course] = await ownCourses();
     await recordLearnersFile(t.db, admin(), course.id, { filter: 'all', rows: '0' });
+    await recordAllLearnersFile(t.db, admin(), { filter: 'all', lines: '0' });
     expect(await start()).toBe('started');
   });
 
