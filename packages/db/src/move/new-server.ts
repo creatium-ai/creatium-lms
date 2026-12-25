@@ -1,4 +1,4 @@
-import { and, eq, gt, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
 import { requireOpenCompany } from '../company-access.js';
 import { openScene } from '../people/change.js';
@@ -120,21 +120,17 @@ export async function pauseForMove(
 }
 
 /**
- * Finished, and nobody opened the company again. An API from before `finished_at` may have marked
- * the move as canceled afterwards, which changes nothing: the new LMS is still the one in use.
+ * Finished, and the company is closed since that very moment. Once the operator opened it again,
+ * the copy in the new LMS may be outdated, so a later closing or another move counts for nothing.
+ * An API from before `finished_at` may have marked the move as canceled afterwards. That changes
+ * nothing: the new LMS is still the one in use.
  */
 async function closedForGood(tx: Transaction, keyHash: string): Promise<boolean> {
   const [found] = await tx
     .select({ id: moves.id })
     .from(moves)
     .innerJoin(organisations, eq(organisations.id, moves.organisationId))
-    .where(
-      and(
-        eq(moves.keyHash, keyHash),
-        isNotNull(moves.finishedAt),
-        isNotNull(organisations.closedAt),
-      ),
-    );
+    .where(and(eq(moves.keyHash, keyHash), eq(organisations.closedAt, moves.finishedAt)));
   return found !== undefined;
 }
 
@@ -157,16 +153,14 @@ export async function finishMoveOut(
     if (!paused) {
       return 'not_paused';
     }
-    await tx
-      .update(moves)
-      .set({ finishedAt: sql`clock_timestamp()` })
-      .where(eq(moves.id, move.id));
     // No longer the moment of the pause. An API from before `finished_at` takes this move for one
-    // that goes on, and it opens only a company that was closed at that moment.
-    await tx
-      .update(organisations)
-      .set({ closedAt: sql`clock_timestamp()` })
-      .where(eq(organisations.id, move.organisationId));
+    // that goes on, and it opens only a company that was closed at that moment. One statement
+    // gives both the same moment.
+    await tx.execute(sql`with closed as (
+        update organisations set closed_at = clock_timestamp()
+        where id = ${move.organisationId} returning closed_at
+      )
+      update company_moves set finished_at = (select closed_at from closed) where id = ${move.id}`);
     await recordMove(tx, maker, 'move_finished');
     return 'finished';
   });

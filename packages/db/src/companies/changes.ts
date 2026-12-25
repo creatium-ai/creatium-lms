@@ -5,6 +5,9 @@ import { giveUpMove, isPausedForMove } from '../move/move-out.js';
 import { organisations } from '../schema.js';
 import { type Database } from '../sign-in.js';
 
+/** Closed by a move that finished, and not opened since. */
+const moved = sql<boolean>`exists (select 1 from company_moves where organisation_id = organisations.id and finished_at = organisations.closed_at)`;
+
 export function listCompanies(db: Database) {
   const { slug, name, createdAt, closedAt } = organisations;
   return db
@@ -18,7 +21,7 @@ export function listCompanies(db: Database) {
           Number,
         ),
       storage: companyStorageBytes,
-      moved: sql<boolean>`exists (select 1 from company_moves where organisation_id = organisations.id and finished_at is not null and canceled_at is null)`,
+      moved,
     })
     .from(organisations)
     .orderBy(asc(name), asc(organisations.id));
@@ -32,7 +35,7 @@ export function listCompanies(db: Database) {
 export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
   return db.transaction(async (tx) => {
     const [company] = await tx
-      .select({ id: organisations.id, closedAt: organisations.closedAt })
+      .select({ id: organisations.id, closedAt: organisations.closedAt, moved })
       .from(organisations)
       .where(eq(organisations.slug, slug))
       .for('no key update');
@@ -44,7 +47,7 @@ export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
     if (asWanted && !(await isPausedForMove(tx, company.id))) {
       return 'unchanged';
     }
-    const hadMoved = await giveUpMove(tx, company.id);
+    await giveUpMove(tx, company.id);
     await tx
       .update(organisations)
       .set({ closedAt: closed ? sql`clock_timestamp()` : null })
@@ -58,6 +61,6 @@ export function setCompanyClosed(db: Database, slug: string, closed: boolean) {
         details: {},
       },
     );
-    return hadMoved ? 'had_moved' : 'changed';
+    return company.moved ? 'had_moved' : 'changed';
   });
 }
