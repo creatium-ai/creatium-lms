@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -103,6 +103,9 @@ export const peopleWith = (email: string) =>
        where u.email = ${quoted(email.toLowerCase())} order by o.slug`).map(
     ([slug, status, subject]) => ({ slug, status, account: subject }),
   );
+/** The accounts Google opens with this address of their own, by Google's id. */
+export const linksOf = (account: string): string[] =>
+  sql(`select google_id from google_accounts where subject = ${quoted(account)}`).flat();
 export const giveService = (alias: string, at: Company) =>
   sql(`insert into sign_in_services (alias, organisation_id) values ('${alias}', '${at.id}')
        on conflict (alias) do update set organisation_id = excluded.organisation_id`);
@@ -121,8 +124,11 @@ async function adminToken(): Promise<string> {
   });
   return ((await answer.json()) as { access_token: string }).access_token;
 }
-export async function keycloak(path: string, body?: unknown): Promise<Response> {
-  const method = body === undefined ? 'GET' : 'POST';
+export async function keycloak(
+  path: string,
+  body?: unknown,
+  method = body === undefined ? 'GET' : 'POST',
+): Promise<Response> {
   const answer = await fetch(`${KEYCLOAK}/admin/realms/lms${path}`, {
     method,
     headers: {
@@ -145,14 +151,37 @@ export const accountsWith = async (email: string): Promise<Account[]> =>
     await keycloak(`/users?${new URLSearchParams({ email, exact: 'true' }).toString()}`)
   ).json()) as Account[];
 
+const SEED = 'invented-seed-for-tests';
+const AUTHENTICATOR = {
+  type: 'otp',
+  userLabel: 'phone',
+  secretData: JSON.stringify({ value: SEED }),
+  credentialData: JSON.stringify({
+    subType: 'totp',
+    digits: 6,
+    counter: 0,
+    period: 30,
+    algorithm: 'HmacSHA1',
+  }),
+};
+/** What the authenticator of an account made with `twoStep` shows now. */
+export function authenticatorCode(): string {
+  const step = Buffer.alloc(8);
+  step.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const mac = createHmac('sha1', SEED).update(step).digest();
+  const at = (mac.at(-1) ?? 0) & 15;
+  return String((mac.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
 interface NewAccount {
+  twoStep?: boolean;
   password?: boolean;
   byCode?: boolean;
   verified?: boolean;
   enabled?: boolean;
 }
 export async function account(email: string, given: NewAccount = {}): Promise<string> {
-  const { password = false, byCode = false, verified = true, enabled = true } = given;
+  const { password, twoStep, byCode = false, verified = true, enabled = true } = given;
   await keycloak('/users', {
     username: email,
     email,
@@ -160,7 +189,10 @@ export async function account(email: string, given: NewAccount = {}): Promise<st
     enabled,
     firstName: 'Kim',
     lastName: 'Example',
-    credentials: password ? [{ type: 'password', value: PASSWORD, temporary: false }] : [],
+    credentials: [
+      ...(password ? [{ type: 'password', value: PASSWORD, temporary: false }] : []),
+      ...(twoStep ? [AUTHENTICATOR] : []),
+    ],
   });
   const [made] = await accountsWith(email);
   const id = made?.id ?? '';
@@ -199,6 +231,13 @@ export const googleButton = (page: Page): Locator =>
 export async function throughGoogle(page: Page, from = '/sign-in'): Promise<void> {
   await page.goto(from);
   await googleButton(page).click();
+}
+/** The same, and waits for what our own server makes of Google's answer. */
+export async function thereAndBack(page: Page, from?: string): Promise<void> {
+  const answered = page.waitForResponse((one) => one.url().includes('/auth/google/callback'));
+  await throughGoogle(page, from);
+  await answered;
+  await page.waitForLoadState('networkidle');
 }
 export async function isSignedIn(page: Page): Promise<boolean> {
   const cookies = await page.context().cookies('http://localhost:3000');

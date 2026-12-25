@@ -16,6 +16,8 @@ services:
       NODE_EXTRA_CA_CERTS: /certs/ca.pem
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Must turn Google off here, since this is a real install.
+      GOOGLE_TEST_PROVIDER: ${GOOGLE_TEST_PROVIDER:-}
     volumes: ['${GOOGLE_TEST_CERTS:?}/ca.pem:/certs/ca.pem:ro']
 
   mail:

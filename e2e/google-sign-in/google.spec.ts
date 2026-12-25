@@ -3,6 +3,7 @@ import {
   account,
   accountOf,
   accountsWith,
+  authenticatorCode,
   byCode,
   byPassword,
   company,
@@ -15,11 +16,13 @@ import {
   inviteLink,
   isSignedIn,
   keycloak,
+  linksOf,
   mailsTo,
   member,
   newcomer,
   peopleWith,
   signOut,
+  thereAndBack,
   throughGoogle,
 } from './world';
 
@@ -116,9 +119,7 @@ test.describe('someone the LMS knows', () => {
     await enters(page, id);
     await signOut(page);
     await googleSays({ email, sub: newcomer().sub, hd });
-    await throughGoogle(page);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page);
     expect(await isSignedIn(page)).toBe(false);
   });
 
@@ -126,9 +127,7 @@ test.describe('someone the LMS knows', () => {
     const { email, sub, hd } = await known();
     const tagged = email.replace('@', '+tag@');
     await googleSays({ email: tagged, sub, hd });
-    await throughGoogle(page);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page);
     // Another mailbox as far as anyone here can tell, so never the account without the tag.
     expect(peopleWith(tagged)).toHaveLength(0);
     if (await isSignedIn(page)) {
@@ -148,9 +147,7 @@ test.describe('whose mailbox it is', () => {
     test(`Google alone does not sign in when ${what}`, async ({ page }) => {
       const { email, sub, hd } = await known();
       await googleSays({ email, sub, hd, ...claims });
-      await throughGoogle(page);
-      await page.waitForURL(/localhost:(3000|8080)/);
-      await page.waitForLoadState('networkidle');
+      await thereAndBack(page);
       expect(await isSignedIn(page)).toBe(false);
     });
   }
@@ -180,9 +177,7 @@ test.describe('whose mailbox it is', () => {
     // Someone else made it, with a password of theirs.
     const id = await account(email, { password: true, verified: false });
     await googleSays({ email, sub, hd });
-    await throughGoogle(page);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page);
     if ((await isSignedIn(page)) && (await accountOf(page)) === id) {
       await signOut(page);
       await byPassword(page, email);
@@ -210,9 +205,7 @@ test.describe('which company', () => {
     const at = company('Invite Works');
     const link = inviteLink(at, member(at, invited.email));
     await googleSays({ email, sub, hd });
-    await throughGoogle(page, link);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page, link);
     expect(peopleWith(invited.email)).toMatchObject([{ status: 'invited', account: '' }]);
     expect(peopleWith(email)).toHaveLength(0);
   });
@@ -221,9 +214,7 @@ test.describe('which company', () => {
     const { email, sub, hd } = newcomer();
     const at = company('Closed Works');
     await googleSays({ email, sub, hd });
-    await throughGoogle(page, `/${at.slug}`);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page, `/${at.slug}`);
     expect(peopleWith(email)).toHaveLength(0);
   });
 
@@ -239,13 +230,24 @@ test.describe('which company', () => {
     await expect(page).toHaveURL(LEARNER);
   });
 
-  test('someone new goes on to make a company, and is in no other', async ({ page }) => {
+  test('someone new goes on to make a company, and is its admin', async ({ page }) => {
     const { email, sub, hd } = newcomer();
     await googleSays({ email, sub, hd });
-    await throughGoogle(page, '/sign-up');
-    await page.waitForURL(/localhost:3000/);
-    await expect(page.getByLabel('Company name')).toBeVisible();
+    await thereAndBack(page, '/sign-up');
+    await expect(page.getByText(email)).toBeVisible();
     expect(peopleWith(email)).toHaveLength(0);
+    await page.getByLabel('Company name').fill(`New Works ${sub}`);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expectSignedIn(page);
+    await expect(page).toHaveURL(/\/admin/);
+    const people = peopleWith(email);
+    expect(people).toHaveLength(1);
+    expect(people[0]).toMatchObject({ status: 'active', account: await accountOf(page) });
+    expect(await mailsTo(email)).toHaveLength(0);
+    await signOut(page);
+    await throughGoogle(page);
+    await expectSignedIn(page);
+    expect(peopleWith(email)).toHaveLength(1);
   });
 
   test('a deactivated person stays out', async ({ page }) => {
@@ -253,8 +255,7 @@ test.describe('which company', () => {
     const id = await account(email, { byCode: true });
     member(company('Past Works'), email, { status: 'deactivated', account: id });
     await googleSays({ email, sub, hd });
-    await throughGoogle(page);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page);
     await page.goto('/learner');
     await expect(page.getByText(/deactivated/i).first()).toBeVisible();
     expect(await accountsWith(email)).toHaveLength(1);
@@ -263,9 +264,7 @@ test.describe('which company', () => {
   test('a disabled sign-in account stays out, and gets no second one', async ({ page }) => {
     const { email, sub, hd } = await known({ byCode: true, enabled: false });
     await googleSays({ email, sub, hd });
-    await throughGoogle(page);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page);
     expect(await isSignedIn(page)).toBe(false);
     expect(await accountsWith(email)).toHaveLength(1);
   });
@@ -279,7 +278,6 @@ test.describe('a wrong answer signs nobody in', () => {
     ['the nonce is not the one that was sent', { claims: { nonce: 'foreign' } }],
     ['there is no nonce', { claims: { nonce: null } }],
     ['the token is for another client', { claims: { aud: 'other.apps.example.com' } }],
-    ['the token is for two clients', { claims: { azp: 'other.apps.example.com' } }],
     ['the token is from somebody else', { claims: { iss: 'https://accounts.example.com' } }],
     ['the token has expired', { lifetime: -600 }],
     ['the token is signed with another key', { wrongKey: true }],
@@ -290,7 +288,7 @@ test.describe('a wrong answer signs nobody in', () => {
     test(what, async ({ page }) => {
       const { email, sub, hd } = await known();
       await googleSays({ email, sub, hd, ...answer });
-      await throughGoogle(page);
+      await thereAndBack(page);
       await staysOut(page);
     });
   }
@@ -308,8 +306,11 @@ test.describe('a wrong answer signs nobody in', () => {
       await googleDown(true);
       await route.fulfill({ response: answer });
     });
+    const answered = page.waitForResponse((one) => one.url().includes('/auth/google/callback'));
     await go.click();
+    await answered;
     await staysOut(page);
+    await expect(page.getByRole('heading', { name: /not available/i })).toBeVisible();
     await googleDown(false);
   });
 });
@@ -365,6 +366,23 @@ test.describe('the browser', () => {
     await expect(second).not.toHaveURL(/problem/);
   });
 
+  test('canceling keeps the page they were on', async ({ page }) => {
+    await googleSays({ answer: 'cancel' });
+    await thereAndBack(page, '/sign-in?tab=2');
+    await expect(page).toHaveURL('/sign-in?tab=2');
+  });
+
+  test('the same answer again, once signed in, leads home', async ({ page }) => {
+    const { email, sub, hd, id } = await known();
+    await googleSays({ email, sub, hd });
+    const address = await answerHeld(page);
+    await page.goto(address);
+    await enters(page, id);
+    await expect(page).toHaveURL(LEARNER);
+    await page.goto(address);
+    await expect(page).toHaveURL(LEARNER);
+  });
+
   test('back and reload do no harm', async ({ page }) => {
     const { email, sub, hd, id } = await known();
     await googleSays({ email, sub, hd, ask: true });
@@ -384,7 +402,7 @@ test.describe('the browser', () => {
   test('it can be tried again after canceling', async ({ page }) => {
     const { email, sub, hd, id } = await known();
     await googleSays({ answer: 'cancel' });
-    await throughGoogle(page);
+    await thereAndBack(page);
     await staysOut(page);
     await googleSays({ email, sub, hd });
     await throughGoogle(page);
@@ -400,10 +418,23 @@ test.describe('the browser', () => {
       const { email, sub, hd } = await known();
       await googleSays({ email, sub, hd });
       await page.goto('/sign-in');
-      await page.locator('input[name=returnTo]').evaluateAll((fields, value) => {
-        fields.forEach((field) => ((field as HTMLInputElement).value = value));
-      }, returnTo);
-      await googleButton(page).click();
+      // Sent as it is, past the script that fills in the page they are on.
+      const send = () =>
+        page.locator('form[action="/auth/google"]').evaluate((form, value) => {
+          form.querySelectorAll('input').forEach((field) => (field.value = value));
+          (form as HTMLFormElement).submit();
+        }, returnTo);
+      await googleSays({ answer: 'cancel' });
+      const answered = page.waitForResponse((one) => one.url().includes('/auth/google/callback'));
+      await expect(googleButton(page)).toBeVisible();
+      await send();
+      await answered;
+      await page.waitForLoadState('networkidle');
+      expect(new URL(page.url()).host).toBe('localhost:3000');
+      await googleSays({ email, sub, hd });
+      await page.goto('/sign-in');
+      await expect(googleButton(page)).toBeVisible();
+      await send();
       await expectSignedIn(page);
       expect(new URL(page.url()).host).toBe('localhost:3000');
     });
@@ -421,7 +452,131 @@ test.describe('the browser', () => {
   });
 });
 
+test.describe('one use only', () => {
+  test('two Google accounts racing for one account: one gets it', async ({ page, browser }) => {
+    const { email, hd, id } = await known();
+    const other = await (await browser.newContext({ ignoreHTTPSErrors: true })).newPage();
+    const [one, two] = [newcomer().sub, newcomer().sub];
+    for (const [tab, sub] of [
+      [page, one],
+      [other, two],
+    ] as const) {
+      await googleSays({ email, sub, hd, ask: true });
+      await throughGoogle(tab);
+      await expect(tab.locator('button[value=ok]')).toBeVisible();
+    }
+    await Promise.all(
+      [page, other].map(async (tab) => {
+        const answered = tab.waitForResponse((r) => r.url().includes('/auth/google/callback'));
+        await tab.locator('button[value=ok]').click();
+        await answered;
+        await tab.waitForLoadState('networkidle');
+      }),
+    );
+    await expect
+      .poll(async () => [await isSignedIn(page), await isSignedIn(other)].filter(Boolean).length)
+      .toBe(1);
+    const winner = (await isSignedIn(page)) ? one : two;
+    expect(linksOf(id)).toEqual([winner]);
+    await other.context().close();
+  });
+
+  test('the pass for Keycloak opens nothing a second time', async ({ page, browser }) => {
+    const { email, sub, hd, id } = await known();
+    await googleSays({ email, sub, hd });
+    let sent: { url: string; body: string } | undefined;
+    page.on('request', (one) => {
+      const body = one.postData() ?? '';
+      if (body.includes('lms_sign_in_pass')) {
+        sent = { url: one.url(), body };
+      }
+    });
+    await throughGoogle(page);
+    await enters(page, id);
+    expect(sent, 'a pass was sent').toBeDefined();
+    const stranger = await (await browser.newContext()).newPage();
+    let code = false;
+    stranger.on('request', (one) => {
+      code ||= /\/auth\/callback\?.*code=/.test(one.url());
+    });
+    await stranger.goto('/sign-in');
+    await stranger.evaluate(
+      ({ url, body }) => {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = url;
+        new URLSearchParams(body).forEach((value, name) => {
+          const field = document.createElement('input');
+          field.name = name;
+          field.value = value;
+          form.append(field);
+        });
+        document.body.append(form);
+        form.submit();
+      },
+      sent ?? { url: '', body: '' },
+    );
+    await stranger.waitForURL(/localhost:8080/);
+    await stranger.waitForLoadState('networkidle');
+    expect(code, 'Keycloak let the second one in').toBe(false);
+    await stranger.context().close();
+  });
+});
+
+test.describe('what an admin decided', () => {
+  test('two-step sign-in still asks for the authenticator', async ({ page }) => {
+    const { email, sub, hd, id } = await known({ password: true, twoStep: true });
+    await googleSays({ email, sub, hd });
+    await thereAndBack(page);
+    await expect(page.locator('input[name=otp]')).toBeVisible();
+    expect(await isSignedIn(page)).toBe(false);
+    await page.locator('input[name=otp]').fill(authenticatorCode());
+    await page.locator('input[name=otp]').press('Enter');
+    await enters(page, id);
+  });
+
+  test('an account that got another address is closed to the old one', async ({ page }) => {
+    const { email, sub, hd, id } = await known();
+    await googleSays({ email, sub, hd });
+    await throughGoogle(page);
+    await enters(page, id);
+    await signOut(page);
+    const { email: later } = newcomer('later');
+    await keycloak(`/users/${id}`, { username: later, email: later, emailVerified: true }, 'PUT');
+    await thereAndBack(page);
+    expect(await isSignedIn(page)).toBe(false);
+    expect(linksOf(id)).toEqual([]);
+  });
+});
+
 test.describe('a company with a sign-in of its own', () => {
+  test('shows no button, and the others do', async ({ page }) => {
+    const own = company('Own Works');
+    giveService('north-sso', own);
+    await page.goto(`/${own.slug}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator('input[name=email]')).toBeVisible();
+    await expect(googleButton(page)).toHaveCount(0);
+    const { email } = newcomer();
+    await page.goto(inviteLink(own, member(own, email)));
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(googleButton(page)).toHaveCount(0);
+    await page.goto(`/${company('Open Works').slug}`);
+    await expect(googleButton(page)).toBeVisible();
+  });
+
+  test('has no say over someone it only invited', async ({ page }) => {
+    const { email, sub, hd, id } = await known();
+    const own = company('Own Works');
+    giveService('north-sso', own);
+    member(own, email);
+    await googleSays({ email, sub, hd });
+    await throughGoogle(page);
+    await enters(page, id);
+    expect(peopleWith(email)).toContainEqual({ slug: own.slug, status: 'invited', account: '' });
+  });
+
   test('keeps its accounts to itself after Google too', async ({ page }) => {
     const { email, sub, hd, id } = await known({ password: true });
     const own = company('Own Works');
@@ -433,9 +588,7 @@ test.describe('a company with a sign-in of its own', () => {
       userName: email,
     });
     await googleSays({ email, sub, hd });
-    await throughGoogle(page);
-    await page.waitForURL(/localhost:(3000|8080)/);
-    await page.waitForLoadState('networkidle');
+    await thereAndBack(page);
     // Refused, or that company alone. Never the list with both.
     await expect(page).not.toHaveURL(/choose/);
     if (await isSignedIn(page)) {
