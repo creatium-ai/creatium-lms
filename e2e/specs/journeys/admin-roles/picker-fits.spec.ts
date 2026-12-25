@@ -19,6 +19,7 @@ test.describe('the person picker on the roles screen', () => {
     await signInAs('it-admin');
     await page.goto('/admin/roles?role=author');
     const trigger = page.getByRole('main').getByRole('button', { name: /^Give the Creator role/ });
+    await page.getByRole('main').getByRole('button', { name: 'Give this role' }).click();
     const search = page.getByRole('combobox', { name: 'Find a person' });
     const result = page.getByRole('option', { name: /Grace Mbeki/ });
 

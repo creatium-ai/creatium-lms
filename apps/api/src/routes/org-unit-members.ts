@@ -10,6 +10,7 @@ import { addUnitMember, listUnitMembers, removeUnitMember } from '@open-lms/db';
 import { decodeCursor, PersonCursor, personCursor } from '../http/cursor.js';
 import { overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
+import { learningFor } from '../people/learning.js';
 import { held, noUnit, UNIT, type HeldWords, type UseDb } from './org-tree-answers.js';
 
 const MEMBERS = `${UNIT}/members`;
@@ -30,7 +31,7 @@ function registerListRoute(api: Api, db: UseDb): void {
     params: OrgUnitParams,
     query: ListOrgUnitMembersQuery,
     response: OrgUnitMemberList,
-    handler: async ({ scope, params, query }) => {
+    handler: async ({ principal, scope, params, query }) => {
       const page = await listUnitMembers(db(), scope, params.id, {
         descendants: query.descendants,
         search: query.q,
@@ -40,12 +41,15 @@ function registerListRoute(api: Api, db: UseDb): void {
       if (!page) {
         throw noUnit();
       }
+      const ids = page.items.map(({ id }) => id);
+      const learningBy = await learningFor(db(), principal, ids);
       const items = page.items.map(({ held: places, ...person }) => ({
         ...person,
         memberships: places.map((place) => ({
           ...place,
           addedAt: new Date(place.addedAt).toISOString(),
         })),
+        learning: learningBy(person.id),
       }));
       return { items, nextCursor: page.next && personCursor(page.next) };
     },

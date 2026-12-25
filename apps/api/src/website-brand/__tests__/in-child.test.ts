@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inChild } from '../in-child.js';
 import { TooBusy } from '../turns.js';
+import { jpeg } from './pictures.js';
 
 const url = 'https://plumfield.example/';
 /** Both are longer than any page we fetch, so that they need more than there is. */
@@ -35,6 +36,14 @@ describe('reading beside the server', () => {
       expect(longest).toBeLessThan(1000);
     },
   );
+
+  it('takes pictures there and back', { timeout: 30_000 }, async () => {
+    const photos = [jpeg(1600, 900)];
+    const found = await inChild('pictures', { logos: [], photos });
+    expect(found?.photos).toEqual([
+      expect.objectContaining({ width: 1600, data: photos[0].toString('base64') }),
+    ]);
+  });
 
   it('is refused when many wait already, and goes on after them', { timeout: 60_000 }, async () => {
     const text = '<p>';
