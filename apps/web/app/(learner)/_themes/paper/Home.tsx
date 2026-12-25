@@ -31,7 +31,7 @@ function Main({ home }: { home: LearnerHome }): JSX.Element {
         <BoardCourse course={active} hasFinishedAll={hasFinishedAll} />
         <BoardNumbers totals={totals} />
       </div>
-      <BoardCourses courses={courses} hasMore={hasMore} />
+      <BoardCourses courses={courses} hasMore={hasMore} totals={totals} />
     </>
   );
 }

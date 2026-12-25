@@ -20,6 +20,7 @@ describe.each(THEMES)('$name', ({ Home, Shell }) => {
 
   const NO_COURSES = {
     skills: [],
+    totals: null,
     courses: [],
     hasMore: false,
     hasFinishedAll: false,

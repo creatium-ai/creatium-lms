@@ -71,6 +71,7 @@ afterEach(cleanup);
 it('opens on the started course, at its next lesson', async () => {
   await open();
   expect(active().getByText('1 of 4 lessons')).toBeTruthy();
+  expect(active().getByRole('link', { name: /^Next: Price objections/ })).toBeTruthy();
   const next = active().getByRole('link', { name: 'Continue Begun' });
   expect(next.getAttribute('href')).toContain(`/items/${ITEMS.objections}`);
 });

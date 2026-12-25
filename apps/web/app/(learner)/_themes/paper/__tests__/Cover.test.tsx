@@ -46,7 +46,9 @@ describe('the picture of a course', () => {
 
   it.each(CASES)('is the %s one on the home', (_, cover, address) => {
     const courses = courseCards([courseWith(cover)]);
-    const { container } = renderInTheme(<BoardCourses courses={courses} hasMore={false} />);
+    const { container } = renderInTheme(
+      <BoardCourses courses={courses} hasMore={false} totals={null} />,
+    );
     expect(pictures(container)).toEqual([address]);
   });
 

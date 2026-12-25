@@ -9,6 +9,8 @@ export interface CourseItem {
   started?: boolean;
   /** How far, 0 to 1. Left out: done or not is all there is to say. */
   progress?: number;
+  /** How long it still takes, such as "4 min left". Left out: nobody knows, or it is done. */
+  left?: string;
   /** Where it opens. */
   href: string;
 }

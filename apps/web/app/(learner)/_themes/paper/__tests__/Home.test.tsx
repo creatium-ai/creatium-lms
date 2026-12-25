@@ -32,8 +32,14 @@ const ACTIVE: HomeCourse = {
   action: 'Continue',
   href: '/courses/a/items/During',
   about: '3 of 8 lessons',
+  next: {
+    title: 'During a fire',
+    kind: 'Video · 12 min',
+    left: '4 min left',
+    href: '/courses/a/items/During',
+  },
 };
-const TOTALS = { inProgress: 3, finished: 5, dueSoon: 2, timeSpentSeconds: 24_000 };
+const TOTALS = { inProgress: 3, finished: 5, notStarted: 4, dueSoon: 2, timeSpentSeconds: 24_000 };
 const NOTHING: LearnerHome = {
   coach: null,
   skills: [],
@@ -67,6 +73,20 @@ describe('the active course', () => {
     expect(course().getByText('3 of 8 lessons')).toBeTruthy();
     expect(course().getByText('40%').parentElement?.textContent).toBe('40% done');
     expect(hrefOf('Continue Fire safety')).toBe('/courses/a/items/During');
+  });
+
+  it('names the lesson that comes next, with what is left of it, and opens it', () => {
+    show();
+    expect(hrefOf('Next: During a fire Video, 4 min left')).toBe('/courses/a/items/During');
+  });
+
+  it('says only what the next lesson is when it has no length', () => {
+    const next = { title: 'The plan', kind: 'Web page', href: '/courses/a/items/Plan' };
+    show({ active: { ...ACTIVE, next } });
+    expect(hrefOf('Next: The plan Web page')).toBe('/courses/a/items/Plan');
+    cleanup();
+    show({ active: { ...ACTIVE, next: null } });
+    expect(course().getAllByRole('link')).toHaveLength(1);
   });
 
   it('is an empty circle before the start', () => {
@@ -138,7 +158,7 @@ describe('the courses', () => {
     show({ courses: [FIRE], hasMore: true });
     press('Completed');
     expect(screen.getByRole('status').textContent).toBe('None among your latest courses.');
-    expect(hrefOf('See all')).toBe('/courses');
+    expect(hrefOf('See all 12')).toBe('/courses');
   });
 
   it('are four at most, with a way to the rest', () => {
@@ -149,6 +169,9 @@ describe('the courses', () => {
     cleanup();
     show({ courses: many });
     expect(cards()).toHaveLength(4);
+    expect(hrefOf('See all 12')).toBe('/courses');
+    cleanup();
+    show({ courses: many, totals: null });
     expect(hrefOf('See all')).toBe('/courses');
   });
 

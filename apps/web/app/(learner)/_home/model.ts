@@ -1,5 +1,5 @@
 import type { PathDue } from '../_courses/path-groups';
-import type { CourseTotals, Standing } from '../_learning/model';
+import type { CourseItem, CourseTotals, Standing } from '../_learning/model';
 
 /** What the learner's home shows. Themes decide how it looks, never what it holds. */
 export interface Skill {
@@ -52,6 +52,8 @@ export interface HomeCourse {
   href: string;
   /** What it is, or how many of its lessons are done. Null when nobody can say. */
   about: string | null;
+  /** The lesson to go on with. Null when it is done, holds one thing, or could not be read. */
+  next: Pick<CourseItem, 'title' | 'kind' | 'left' | 'href'> | null;
 }
 
 export interface HomeCourses {
@@ -68,7 +70,7 @@ export interface HomeCourses {
 /** What all their courses add up to, also those the home does not list. */
 export type HomeTotals = Pick<
   CourseTotals,
-  'inProgress' | 'finished' | 'dueSoon' | 'timeSpentSeconds'
+  'inProgress' | 'finished' | 'notStarted' | 'dueSoon' | 'timeSpentSeconds'
 >;
 
 export interface LearnerHome extends HomeCourses {

@@ -41,17 +41,13 @@ async function contentOf({ course, itemCounts }: MyCourse): Promise<Course | nul
   return outline.ok ? toCourse(outline.data, course.description) : null;
 }
 
-/** The lesson to go on with. A finished course opens whole, and one of a single item on its own page. */
-function nextIn(content: Course | null | undefined, state: MyCourse['state']): string | undefined {
-  const count = content?.modules.flatMap(({ items }) => items).length ?? 0;
-  return content && state !== 'completed' && count > 1 ? nextItemOf(content)?.href : undefined;
-}
-
 /** The course the home opens on, with the lesson to go on with. */
 export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
   const { id, title } = mine.course;
   const row = toCourseRow(mine);
   const content = await contentOf(mine);
+  // A finished course opens whole.
+  const next = content && mine.state !== 'completed' ? nextItemOf(content) : undefined;
   return {
     id,
     title,
@@ -59,7 +55,8 @@ export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
     state: mine.state,
     percent: shownPercent(row),
     action: ACTION[mine.state],
-    href: nextIn(content, mine.state) ?? coursePath(id),
+    href: next?.href ?? coursePath(id),
     about: row.kind,
+    next: next ?? null,
   };
 }

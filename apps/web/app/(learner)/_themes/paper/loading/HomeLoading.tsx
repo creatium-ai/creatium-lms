@@ -18,8 +18,16 @@ function TopShape(): JSX.Element {
         <p className={styles.about}>
           <Line width="100px" />
         </p>
-        <Shape className={`${ui.button} ${styles.go}`}>Continue</Shape>
+        <Shape className={`${ui.button} ${styles.go}`}>
+          <span style={{ visibility: 'hidden' }}>Continue</span>
+        </Shape>
         <Shape className={`${styles.ring} ${styles.round}`} />
+        <div className={styles.next}>
+          <Shape className={styles.icon} />
+          <b>
+            <Line width="160px" />
+          </b>
+        </div>
       </div>
       <dl className={styles.numbers}>
         <Times count={NUMBERS}>

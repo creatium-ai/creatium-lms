@@ -40,8 +40,20 @@ const Tabs = ({ shown, onShow }: TabsProps): JSX.Element => (
   </div>
 );
 
+type BoardCoursesProps = Pick<LearnerHome, 'courses' | 'hasMore' | 'totals'>;
+
+/** The way to all of them, with how many there are when that is known. */
+function SeeAll({ totals }: Pick<LearnerHome, 'totals'>): JSX.Element {
+  const count = totals === null ? 0 : totals.inProgress + totals.finished + totals.notStarted;
+  return (
+    <ShellLink className={styles.all} href={MY_COURSES_PATH}>
+      {count > MOST_CARDS ? `See all ${count}` : 'See all'}
+    </ShellLink>
+  );
+}
+
 /** The person's courses, a page of them at most. The page with all courses has the rest. */
-export function BoardCourses(props: Pick<LearnerHome, 'courses' | 'hasMore'>): JSX.Element {
+export function BoardCourses(props: BoardCoursesProps): JSX.Element {
   const [shown, setShown] = useState<BoardFilter>('all');
   const courses = boardOf(props.courses ?? [], shown);
   const nothing = props.hasMore ? 'None among your latest courses.' : NOTHING[shown];
@@ -50,6 +62,9 @@ export function BoardCourses(props: Pick<LearnerHome, 'courses' | 'hasMore'>): J
       <div className={styles.head}>
         <h2 id="home-courses">Your courses</h2>
         <Tabs shown={shown} onShow={setShown} />
+        {props.hasMore || (props.courses ?? []).length > MOST_CARDS ? (
+          <SeeAll totals={props.totals} />
+        ) : null}
       </div>
       {courses.length === 0 ? (
         <p className={ui.empty} role="status">
@@ -62,11 +77,6 @@ export function BoardCourses(props: Pick<LearnerHome, 'courses' | 'hasMore'>): J
           ))}
         </ul>
       )}
-      {props.hasMore || courses.length > MOST_CARDS ? (
-        <ShellLink className={styles.all} href={MY_COURSES_PATH}>
-          See all
-        </ShellLink>
-      ) : null}
     </section>
   );
 }
