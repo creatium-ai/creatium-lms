@@ -20,6 +20,8 @@ export const Page = styled(PageStack)(({ theme }) => {
 });
 
 export const Body = styled('div')({
+  // A lesson named by one long word must not widen the page.
+  overflowWrap: 'anywhere',
   display: 'grid',
   alignContent: 'start',
   gap: 20,
@@ -35,6 +37,19 @@ export const Bar = styled('div')(({ theme }) => ({
   gap: theme.maker.space.sm,
   minWidth: 0,
   [SHORT_SCREEN]: { paddingBlock: 6 },
+}));
+
+/**
+ * The LMS's name is in the corner of this page, and until the column is narrower than the window by
+ * enough, the path to the course would lie under it.
+ */
+export const Head = styled('div')(({ theme }) => ({
+  // Without this the page's grid makes it as wide as the course's whole name in the path.
+  minWidth: 0,
+  // The way out is in the other corner: the path wraps before it.
+  '& nav': { paddingRight: 56 },
+  [`@media (min-width: ${theme.breakpoints.values.md}px) and (max-width: 1399.95px) and (min-height: 500px)`]:
+    { paddingTop: 40 },
 }));
 
 /** Both take focus from a script only, so there is nothing to outline. */

@@ -68,6 +68,8 @@ describe('the course a lost answer was about', () => {
     expect(await find({})).toEqual({ kind: 'found', id: COURSE_ID });
     const query = new URLSearchParams(vi.mocked(fetchCourses).mock.calls[0]?.[0]);
     expect(query.get('search')).toBe('Price talk');
+    // A colleague may have made a draft of the same name at that time.
+    expect(query.get('mine')).toBe('true');
   });
 
   it.each<[string, Partial<Course>]>([
