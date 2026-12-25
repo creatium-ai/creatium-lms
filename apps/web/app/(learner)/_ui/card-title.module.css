@@ -9,4 +9,8 @@
   /* A title in Arabic ends in dots at its own end, and stays where the other titles are. */
   unicode-bidi: plaintext;
   text-align: left;
+
+  /* Room for the dots of an Arabic title, which hang past its left edge. The text does not move. */
+  margin-left: -0.4em;
+  padding-left: 0.4em;
 }
