@@ -76,7 +76,7 @@ Names that a spreadsheet would run as a formula (they start with `=`, `+`, `-` o
 text, with a `'` in front. If any part cannot be read, or there are more than 10,000 teams or
 courses, no file is made and the page says so.
 
-**People in every course** answers "who is late, in anything?" in one file: All learners, Done,
+**The people in every course** answers "who is late, in anything?" in one file: All learners, Done,
 Overdue or Not done, with one line for each person and course. It has the columns of the file of one
 course, and the course after the team. It holds the people of the chosen team and the teams below
 it, or else everyone the reader may see. Someone who manages some teams gets only the people of
