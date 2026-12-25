@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { Named, Pictured, PlaceLink, Sentence } from '../../../../_ui/ActivityParts';
+import { Named, Pictured, PlaceLink } from '../../../../_ui/ActivityParts';
 import type { AuditRow } from '../_copy/sentence';
 import * as S from './styles';
 import { ClockTime } from './When';
@@ -39,7 +39,7 @@ export const Record = ({ row }: { row: AuditRow }): JSX.Element => (
   <S.Record>
     <Pictured {...row} />
     <S.Said>
-      <Sentence>
+      <S.Words>
         <Who row={row} />
         <Note text={row.whoNote} /> {row.did} <About row={row} />
         <Note text={row.toNote} />
@@ -48,7 +48,7 @@ export const Record = ({ row }: { row: AuditRow }): JSX.Element => (
         {row.facts.map((fact) => (
           <S.Quiet key={fact}> · {fact}</S.Quiet>
         ))}
-      </Sentence>
+      </S.Words>
       <S.Time>
         <ClockTime at={row.at} />
       </S.Time>

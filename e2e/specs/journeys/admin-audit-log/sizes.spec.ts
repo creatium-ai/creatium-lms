@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { atEverySize } from '../../../helpers/every-size';
-import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
+import { expectInlineTargets, expectTouchTarget } from '../../../helpers/targets';
 
 const AUDIT_PATH = '/admin/settings/audit-log';
 const CAPTION = 'Audit records';
@@ -41,14 +41,8 @@ test.describe('the audit log at every size', () => {
     await signInAs('it-admin');
     await open(page);
     const names = page.getByRole('region', { name: CAPTION }).getByRole('link');
-    // Names inside a sentence: 24 px is the least WCAG AA asks for, and none may share a spot.
-    for (const name of (await names.all()).slice(0, 12)) {
-      const heights = await name.evaluate((link) =>
-        [...link.getClientRects()].map((line) => line.height),
-      );
-      expect(Math.min(...heights)).toBeGreaterThanOrEqual(24);
-    }
-    await expectNoSharedTaps(names);
+    await expect(names.first()).toBeVisible();
+    await expectInlineTargets(names);
   });
 
   test('what a change was made to is said once, whatever the width', async ({ page, signInAs }) => {

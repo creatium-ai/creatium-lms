@@ -2,7 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { PHONE_CONTENT } from '../../../../_list/styles';
-import { AVATAR, PlaceLink } from '../../../../_ui/ActivityParts';
+import { AVATAR, PlaceLink, Sentence } from '../../../../_ui/ActivityParts';
 import { MIN_TOUCH_TARGET, touchArea } from '../../../../_ui/touch';
 
 const PHONE_LINE = 28;
@@ -85,8 +85,6 @@ export const Record = styled('li')({
   [PHONE_CONTENT]: { alignItems: 'start', '& > :first-child': { marginTop: ROW_ROOM } },
 });
 
-const LINK_ROOM = 4;
-
 /** The words and the time. The line between two rows starts here, not under the initials. */
 export const Said = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -101,12 +99,18 @@ export const Said = styled('div')(({ theme }) => ({
   [PHONE_CONTENT]: {
     alignItems: 'start',
     columnGap: theme.maker.space.xs,
-    // Room for a thumb around a name, without two names sharing any of it.
-    lineHeight: `${PHONE_LINE}px`,
-    '& > *': { lineHeight: 'inherit' },
-    '& a': { paddingBlock: LINK_ROOM },
   },
 }));
+
+const LINK_ROOM = 4;
+
+/** The sentence. On a phone there is room for a thumb around a name, and no two names share it. */
+export const Words = styled(Sentence)({
+  [PHONE_CONTENT]: {
+    lineHeight: `${PHONE_LINE}px`,
+    '& a': { paddingBlock: LINK_ROOM },
+  },
+});
 
 /** Who did it: as dark as a name with no page, and a link all the same. */
 export const WhoLink = styled(PlaceLink)(({ theme }) => ({
@@ -121,4 +125,5 @@ export const Time = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   color: theme.maker.text.secondary,
   whiteSpace: 'nowrap',
+  [PHONE_CONTENT]: { lineHeight: `${PHONE_LINE}px` },
 }));
