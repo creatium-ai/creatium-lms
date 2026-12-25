@@ -18,6 +18,7 @@ const viewOf = (changes: Partial<AuditState> = {}, records = [anAuditEvent()]): 
   names: { who: null, about: null },
   rows: records.map((record) => toAuditRow(record, { units: {}, connections: {} }, [])),
   next: null,
+  total: records.length,
   recovered: false,
 });
 const send = vi.fn<typeof fetch>();

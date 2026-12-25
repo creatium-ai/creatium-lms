@@ -7,9 +7,10 @@ import {
   rangeText,
   readNumbers,
   type Numbered,
+  type PageSize,
 } from '../page-numbers';
 
-const at = (after: string | null, page: number | null, size = 50): Numbered => ({
+const at = (after: string | null, page: number | null, size: PageSize = 50): Numbered => ({
   after,
   page,
   size,

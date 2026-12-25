@@ -29,11 +29,11 @@ function pageText({ page, pages }: PageWindow): string {
   return pages === null ? `Page ${n(page)}` : `Page ${n(page)} of ${n(pages)}`;
 }
 
-export const defaultPaginationLabels: PaginationLabels = {
+export const defaultPaginationLabels = {
   nav: 'Pagination',
   previous: 'Previous page',
   next: 'Next page',
   rowsPerPage: 'Rows per page',
   range: rangeText,
   page: pageText,
-};
+} satisfies PaginationLabels;

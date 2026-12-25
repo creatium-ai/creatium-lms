@@ -46,11 +46,14 @@ export const firstPage = <S extends Numbered>(state: S): S => ({
   page: null,
 });
 
-const pageOf = ({ after, page }: Paged & { page?: number | null }): number | null =>
+/** A list with page numbers in its address, or one without. */
+type MaybeNumbered = Paged & Partial<Pick<Numbered, 'page'>>;
+
+const pageOf = ({ after, page }: MaybeNumbered): number | null =>
   after === null ? 1 : (page ?? null);
 
 /** The state one page on or back, at the cursor `after`. */
-export function pageTurned<S extends Paged>(state: S, step: Step, after: string | null): S {
+export function pageTurned<S extends MaybeNumbered>(state: S, step: Step, after: string | null): S {
   if (!('page' in state)) {
     return { ...state, after };
   }
@@ -64,7 +67,7 @@ export interface ShownRows {
   /** The API's cursor for the next page, null when the list ends here. */
   next: string | null;
   /** All rows of the list, if the API counted them. */
-  total: number | undefined;
+  total?: number | undefined;
 }
 
 export interface Place {

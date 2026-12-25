@@ -2,8 +2,8 @@
 
 import { Button, EmptyState, Notice, SearchIcon } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { firstPage, placeOf } from '../../../../_list/page-numbers';
-import { Pager } from '../../../../_list/Pager';
+import { NumberedPager } from '../../../../_list/NumberedPager';
+import { firstPage } from '../../../../_list/page-numbers';
 import { useCleanAddress } from '../../../../_list/paging';
 import { ListStack } from '../../../../_list/styles';
 import { ActionLink, Card, VisuallyHidden } from '../../../../_ui/parts';
@@ -63,19 +63,16 @@ interface ShownProps {
 
 function Pages({ view, nav }: ShownProps): JSX.Element {
   const { rows, state, next, total } = view;
-  const { pending, paging, previous, resize } = nav;
-  const place = placeOf(state, { rows: rows.length, next, total });
   return (
-    <Pager
+    <NumberedPager
       label={C.PAGES}
       countText={C.countText(rows.length)}
-      onFirstPage={state.after === null}
-      previous={previous}
-      next={next}
-      pending={pending}
-      paging={paging.paging}
-      onPage={paging.page}
-      numbers={{ place, size: state.size, onSize: resize }}
+      trail="lms_audit_trail"
+      hrefOf={auditHref}
+      rows={rows.length}
+      pending={nav.pending}
+      paging={nav.paging}
+      {...{ state, next, total }}
     />
   );
 }
