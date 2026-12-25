@@ -94,8 +94,8 @@ function Body(props: BodyProps): JSX.Element {
   const { steps, picking, limit } = props;
   return (
     <>
-      {/* In the step itself, as a phone on its side has no room for more than the buttons. */}
-      <S.Said aria-live="polite">{limit ? <S.Note>{limit}</S.Note> : null}</S.Said>
+      {/* A screen reader has it from the bar at the bottom. */}
+      {limit && steps.choice !== null ? <S.Limit aria-hidden>{limit}</S.Limit> : null}
       <Step {...props} />
       {/* Only hidden, so the search is still there after a look at another step. */}
       {steps.wasInLibrary ? (

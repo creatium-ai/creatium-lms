@@ -25,9 +25,7 @@ export function PackageStep({ upload, into, note, isFull }: PackageStepProps): J
       {isAsking ? (
         <>
           {into}
-          {isFull ? null : (
-            <S.Note>{note ? `${C.startsAtOnce} ${note}` : C.startsAtOnce}</S.Note>
-          )}
+          {isFull ? null : <S.Note>{note ? `${C.startsAtOnce} ${note}` : C.startsAtOnce}</S.Note>}
         </>
       ) : null}
     </S.Steps>

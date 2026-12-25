@@ -77,6 +77,13 @@ export const Note = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
+/** Why nothing more goes in, on a low screen: the bar at the bottom that says it has no room there. */
+export const Limit = styled(Note)({
+  display: 'none',
+  marginBottom: 16,
+  [SHORT_SCREEN]: { display: 'block' },
+});
+
 export const Address = styled('div')({ display: 'grid', gap: 12, minWidth: 0 });
 
 /** Link or embed code: the chosen one is a white key on a teal track. */

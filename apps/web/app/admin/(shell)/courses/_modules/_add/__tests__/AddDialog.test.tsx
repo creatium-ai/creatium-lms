@@ -341,15 +341,14 @@ describe('the module it goes to', () => {
     await userEvent.click(tile('coach'));
     type(C.link, CALL);
     await press(ADD_LABEL.coach);
-    // In the step, not only in the bottom bar, which a phone on its side hides.
-    expect(document.querySelector('form')?.textContent).toContain(LIMIT_COPY.module);
-    expect(told()).toContain('coach.example.org/call added to Long.');
+    expect(told()).toContain(LIMIT_COPY.module);
     expect(button(EDITOR_COPY.added)).toHaveProperty('disabled', true);
     await press(C.back);
     expect(tile('page')).toHaveProperty('disabled', true);
     await userEvent.click(tile('package'));
     expect(screen.queryByRole('button', { name: P.choose })).toBeNull();
-    expect(told()).toContain(LIMIT_COPY.module);
     expect(told()).not.toContain(C.startsAtOnce);
+    // In the bar at the bottom, and in the step for a low screen, where that bar is hidden.
+    expect(screen.getAllByText(LIMIT_COPY.module)).toHaveLength(2);
   });
 });

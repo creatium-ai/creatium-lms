@@ -59,6 +59,7 @@ export function ChooseStep(props: ChooseStepProps): JSX.Element {
   const toRead = takesPackages ? TO_READ : TO_READ.filter((kind) => kind !== 'package');
   return (
     <S.Groups>
+      {props.limit ? <S.Note>{props.limit}</S.Note> : null}
       <Kinds {...props} title={C.read} kinds={toRead} />
       <Kinds {...props} title={C.practice} kinds={TO_PRACTICE} tone="gold" />
       <S.Wide type="button" data-choice="library" onClick={() => props.onChoose('library')}>

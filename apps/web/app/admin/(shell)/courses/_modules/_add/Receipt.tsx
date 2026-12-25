@@ -13,6 +13,8 @@ interface ReceiptProps {
   form: AddForm;
   /** The module it goes to. */
   into: string;
+  /** Why nothing more fits, or null. */
+  limit: string | null;
 }
 
 /** What is about to be added, and where. */
@@ -32,9 +34,9 @@ const isPractice = (choice: Choice | null): boolean =>
   TO_PRACTICE.some((practice) => practice === choice);
 
 /** What the last press did, while there is nothing new to tell about. */
-function saidOf({ choice, form }: ReceiptProps): string {
+function saidOf({ choice, form, limit }: ReceiptProps): string {
   const isTyping = isLinked(choice) && !isBlank(form.values);
-  return isTyping ? '' : (form.added.at(-1) ?? '');
+  return limit ?? (isTyping ? '' : (form.added.at(-1) ?? ''));
 }
 
 /** The start of the bottom bar: what is added and where, or what just was. */

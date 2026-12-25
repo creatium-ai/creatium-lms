@@ -1,5 +1,5 @@
 import { ContentUrl, embedAddress, isEmbedCode } from '@open-lms/contracts';
-import { filledIn, pageOf, type Filled } from '../../_form/link-shown';
+import { filledIn, type Filled } from '../../_form/link-shown';
 import { isVideo, isVideoFile } from '../../_form/video-page';
 import { isVideoPage } from '../../../../../_ui/embed-address';
 import { addressName, EMPTY_ITEM, type ItemValues } from '../item-form';
@@ -15,7 +15,7 @@ export interface Adding {
   filled: Filled<ItemValues>;
   /** The author said where it opens, so no address changes that. */
   isPlaceChosen: boolean;
-  /** Whether this link is that of a video file, as its author says. Null: its name tells. */
+  /** Whether the link is that of a video file. Null: its name tells. */
   isFile: boolean | null;
 }
 
@@ -37,15 +37,17 @@ function formatOf(filled: Filled<ItemValues>, typed: string, now: Format): Forma
   return ContentUrl.safeParse(typed.trim()).success ? 'link' : now;
 }
 
+/** Without what follows it, such as a signature or where to start. */
+const pageOf = (url: string): string => url.trim().split(/[?#]/)[0];
+
 export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
   const filled = filledIn(was.filled, change);
   const { url, openIn } = change;
-  // It was said of the link that was there, not of another one.
-  const isSameLink = pageOf(filled.values.url) === pageOf(was.filled.values.url);
   return {
     ...was,
     filled,
-    isFile: isSameLink ? was.isFile : null,
+    // It was said of the link that was there.
+    isFile: pageOf(filled.values.url) === pageOf(was.filled.values.url) ? was.isFile : null,
     format: url === undefined ? was.format : formatOf(filled, url, was.format),
     isPlaceChosen: was.isPlaceChosen || openIn !== undefined,
   };

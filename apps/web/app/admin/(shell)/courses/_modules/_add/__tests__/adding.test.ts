@@ -52,13 +52,15 @@ describe('what a new lesson is', () => {
     expect(shownOf({ ...typed('video', FILE), isFile: false }).kind).toBe('link');
   });
 
-  it('is asked again whether it is a file once its link is another one', () => {
-    const not = { ...typed('video', FILE), isFile: false };
-    expect(shownOf(typedIn(not, { title: 'A talk' })).kind).toBe('link');
-    expect(shownOf(typedIn(not, { url: `${FILE}&t=90` })).kind).toBe('link');
-    expect(shownOf(typedIn(not, { url: 'https://files.example.org/b.mp4' })).kind).toBe('video');
-    const said = { ...typed('video', 'https://files.example.org/v/12'), isFile: true };
-    expect(shownOf(typedIn(said, { url: 'https://example.org/watch' })).kind).toBe('link');
+  it('forgets that a link is a file, or is none, once it is another link', () => {
+    const said = (url: string, isFile: boolean, next: string) =>
+      shownOf(typedIn({ ...typed('video', url), isFile }, { url: next })).kind;
+    const OTHER = 'https://files.example.org/other.mp4';
+    expect(said(FILE, false, OTHER)).toBe('video');
+    expect(said('https://files.example.org/v/12', true, 'https://example.org/page')).toBe('link');
+    expect(said(FILE, false, FILE.replace('ab12', 'cd34'))).toBe('link');
+    const kept = typedIn({ ...typed('video', FILE), isFile: false }, { title: 'A talk' });
+    expect(shownOf(kept).kind).toBe('link');
   });
 
   it('is never a file at a page of videos, in an embed code or as another kind', () => {
