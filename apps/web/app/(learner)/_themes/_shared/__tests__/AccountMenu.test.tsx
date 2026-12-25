@@ -58,6 +58,8 @@ describe.each(THEMES)('$name', ({ id, Shell }) => {
       const { menu } = openMenu();
       const [name, email] = [menu.getByText('Li Mei Wei'), menu.getByText('li.wei@example.org')];
       expect(name.compareDocumentPosition(email)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      // A long one is cut at the end of its line.
+      expect(email.title).toBe('li.wei@example.org');
     });
 
     it('shows the email once when there is no name', () => {

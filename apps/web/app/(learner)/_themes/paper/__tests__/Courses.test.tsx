@@ -57,7 +57,7 @@ describe('My courses', () => {
   it('says so when there are no courses yet', () => {
     show(list([]));
     expect(screen.getByRole('heading', { level: 1, name: 'My courses' })).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: 'No courses yet' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Welcome' })).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
   });
 

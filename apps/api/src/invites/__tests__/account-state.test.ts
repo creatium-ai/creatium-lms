@@ -9,7 +9,10 @@ const FOUND: OpenInvite = {
   personId: 'person-1',
   organisationId: 'organisation-1',
   organisationName: 'Harbour Training',
+  organisationSlug: null,
   email: 'ana@example.com',
+  displayName: null,
+  takesName: true,
   roles: [],
 };
 

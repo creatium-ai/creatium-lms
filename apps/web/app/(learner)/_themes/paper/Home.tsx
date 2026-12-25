@@ -1,41 +1,37 @@
 import type { JSX } from 'react';
 import { RetryButton } from '../../../admin/_ui/StateActions';
 import type { LearnerHome } from '../../_home/model';
-import { EmptyCard, NoCourses } from './parts';
+import { EmptyCard } from './parts';
 import styles from './home.module.css';
 import { HomeCoach } from './HomeCoach';
 import { HomeCourse } from './HomeCourse';
 import { HomeFrame } from './HomeFrame';
 import { HomeModules } from './HomeModules';
 import { HomeSkills } from './HomeSkills';
+import { NoCourses } from './NoCourses';
 
-/** A word on why there is no course. */
-function NoCourse({ courses, hasFinishedAll }: LearnerHome): JSX.Element {
-  if (courses === null) {
-    return (
+/** The coach still has its row: only the courses are missing. */
+function Unread({ talk }: { talk: JSX.Element | null }): JSX.Element {
+  const card = (
+    <div className={styles.none}>
       <EmptyCard icon="courses" title="Your courses could not load.">
         <RetryButton />
       </EmptyCard>
-    );
-  }
-  return hasFinishedAll ? (
-    <EmptyCard icon="courses" title="You have finished all your courses." />
-  ) : (
-    <NoCourses />
+    </div>
   );
+  return talk === null ? card : <HomeFrame course={card} modules={null} coach={talk} />;
 }
 
 /** The course with its modules beside it, and the coach below. */
 function Main({ home }: { home: LearnerHome }): JSX.Element {
-  const { active, coach } = home;
+  const { active, coach, hasFinishedAll } = home;
   const talk = coach === null ? null : <HomeCoach coach={coach} />;
   if (active === null) {
-    const none = (
-      <div className={styles.none}>
-        <NoCourse {...home} />
-      </div>
+    return home.courses === null ? (
+      <Unread talk={talk} />
+    ) : (
+      <NoCourses coach={coach} hasFinishedAll={hasFinishedAll} />
     );
-    return talk === null ? none : <HomeFrame course={none} modules={null} coach={talk} />;
   }
   const hasModules = active.modules === null || active.modules.length > 0;
   return (

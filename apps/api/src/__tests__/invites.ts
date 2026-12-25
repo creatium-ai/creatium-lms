@@ -92,7 +92,7 @@ export const anAddress = (): string => `invited${++made}-${crypto.randomUUID()}@
 
 /** The token of the link in a mail the fake kept. */
 export function tokenIn(message: MailMessage | undefined): string {
-  const found = new RegExp(`${WEB}/invite/([\\w-]+)`).exec(message?.text ?? '');
+  const found = new RegExp(`${WEB}/(?:[\\w-]+/)?invite/([\\w-]+)`).exec(message?.text ?? '');
   if (!found) {
     throw new Error('the mail holds no invite link');
   }
@@ -128,6 +128,19 @@ export async function changeInvite(w: InviteWorld, userId: string, set: Partial<
 
 export async function changeUser(w: InviteWorld, id: string, set: Partial<UserRow>) {
   await w.t.db.update(schema.users).set(set).where(eq(schema.users.id, id));
+}
+
+/** Gives the world's organisation an address of its own, with colors and a logo. */
+export async function changeCompany(
+  { t, org }: InviteWorld,
+  { slug, color, logo }: { slug: string; color: string; logo: string },
+) {
+  const own = { organisationId: org };
+  await t.db.update(schema.organisations).set({ slug }).where(eq(schema.organisations.id, org));
+  await t.db.insert(schema.brandLooks).values({ ...own, mainColor: color, accentColor: color });
+  await t.db
+    .insert(schema.brandLogos)
+    .values({ ...own, version: logo, contentType: 'image/png', bytes: Buffer.from('logo') });
 }
 
 /** Lets the minute between two invites pass for this person. */

@@ -10,7 +10,7 @@ import {
 import {
   cancelInvite,
   createInvites,
-  organisationNameOf,
+  organisationOf,
   replaceInviteLink,
   wasNotMailed,
   type InvitedRow,
@@ -18,10 +18,12 @@ import {
   type PeopleActor,
 } from '@open-lms/db';
 import { type Principal } from '../auth/principal.js';
+import { type PasswordRule } from '../company-sign-up/password-rule.js';
 import { refusalOf, toPerson } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 import { installFact } from './accounts.js';
 import { readAddresses, type Address } from './addresses.js';
+import { companyAddressesOn, companyLookOf } from './company-look.js';
 import { landingOf } from './landing.js';
 import { liveInviteOf, type LinkDeps } from './held.js';
 import { newLinkSecret, type LinkSecret } from './link.js';
@@ -46,12 +48,14 @@ export interface Asker {
   principal: Principal;
 }
 
-async function senderOf({ db }: InviteDeps, { principal }: Asker): Promise<Sender> {
+async function senderOf({ db, setup }: InviteDeps, { principal }: Asker): Promise<Sender> {
   const { organisationId } = principal;
+  const organisation = await organisationOf(db, organisationId);
   return {
     organisationId,
-    organisationName: (await organisationNameOf(db, organisationId)) ?? '',
+    organisationName: organisation?.name ?? '',
     inviterName: principal.displayName ?? undefined,
+    company: await companyLookOf(db, organisation?.slug, setup.webOrigin),
   };
 }
 
@@ -159,7 +163,7 @@ export async function cancelInviteOf(
 
 /** What the page behind a link shows. */
 export async function openInvite(
-  deps: LinkDeps & StateDeps,
+  deps: LinkDeps & StateDeps & { rule: PasswordRule },
   token: string,
 ): Promise<InviteOpenResponse> {
   const found = await liveInviteOf(deps, token);
@@ -169,10 +173,16 @@ export async function openInvite(
     personId: found.personId,
     inviteId: found.inviteId,
   });
+  const account = await accountOf(deps, found);
   return {
     organisationName: found.organisationName,
     email: found.email,
     landing: landingOf(found.roles),
-    account: await accountOf(deps, found),
+    ...(companyAddressesOn() && found.organisationSlug ? { company: found.organisationSlug } : {}),
+    account,
+    // Only for someone who has yet to come in. Nothing else on the page depends on either.
+    ...(account === 'needs_password'
+      ? { asksName: found.takesName, passwordOptional: !(await deps.rule.isRequired()) }
+      : {}),
   };
 }

@@ -3,21 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../test/render';
 import { openInvite } from '../../../_api/open-invite';
-import { createPasswordAction } from '../../_actions/password-action';
-import {
-  CONFIRM,
-  CREATE,
-  INVITED,
-  NOT_VALID,
-  PASSWORD,
-  REFUSED,
-  REFUSED_TITLE,
-} from '../../_ui/copy';
+import { joinInviteAction } from '../../_actions/password-action';
+import { CREATE, joinTitle, NOT_VALID, PASSWORD, REFUSED, REFUSED_TITLE } from '../../_ui/copy';
+import CompanyInvitePage from '../../../[company]/invite/[token]/page';
+import { readCompany } from '../../../_api/company';
 import InvitePage, { dynamic, metadata } from '../page';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../../_api/open-invite', () => ({ openInvite: vi.fn() }));
-vi.mock('../../_actions/password-action', () => ({ createPasswordAction: vi.fn() }));
+vi.mock('../../../_api/company', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../../_api/company')),
+  readCompany: vi.fn(),
+}));
+vi.mock('../../_actions/password-action', () => ({ joinInviteAction: vi.fn() }));
 
 const open = vi.mocked(openInvite);
 // Made at run time: a literal that looks like a secret would trip the secrets scan.
@@ -41,7 +39,9 @@ describe('the invite page', () => {
     });
     await show(LINK_PART);
     expect(open).toHaveBeenCalledWith(LINK_PART);
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(INVITED);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      joinTitle('Northwind School'),
+    );
   });
 
   it('shows the one "no longer valid" page for a link the API does not know', async () => {
@@ -53,7 +53,12 @@ describe('the invite page', () => {
   it('says when the invite is not for the account signed in with, and nothing about either', async () => {
     open.mockResolvedValue({
       kind: 'open',
-      invite: { organisationName: 'Northwind School', email: 'ana@example.com', landing: '/' },
+      invite: {
+        organisationName: 'Northwind School',
+        email: 'ana@example.com',
+        landing: '/',
+        company: 'northwind',
+      },
     });
     renderInTheme(
       await InvitePage({
@@ -65,8 +70,8 @@ describe('the invite page', () => {
     expect(document.body.textContent).not.toMatch(/Northwind|ana@/);
   });
 
-  it('creates a first password through its own server action, for the link in its address', async () => {
-    const create = vi.mocked(createPasswordAction);
+  it('lets the person in through its own server action, for the link in its address', async () => {
+    const create = vi.mocked(joinInviteAction);
     create.mockResolvedValue({ kind: 'unavailable' });
     open.mockResolvedValue({
       kind: 'open',
@@ -80,10 +85,50 @@ describe('the invite page', () => {
     await show(LINK_PART);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(PASSWORD), TYPED);
-    await user.type(screen.getByLabelText(CONFIRM), TYPED);
     await user.click(screen.getByRole('button', { name: CREATE }));
     await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
-    expect(create.mock.calls[0]).toEqual([LINK_PART, TYPED]);
+    expect(create.mock.calls[0]).toEqual([LINK_PART, { name: '', password: TYPED }]);
+  });
+
+  describe('at the address of a company', () => {
+    const company = vi.mocked(readCompany);
+    const at = async (address: string) =>
+      renderInTheme(
+        await CompanyInvitePage({
+          params: Promise.resolve({ company: address, token: LINK_PART }),
+        }),
+      );
+    const invite = { organisationName: 'Harbour', email: 'ana@example.com', landing: '/' } as const;
+
+    // In braces: Vitest calls whatever this returns after the test.
+    beforeEach(() => {
+      company.mockReset().mockImplementation(async (slug) => ({
+        ok: true,
+        data: { name: slug.toUpperCase(), look: null, logo: null, signIn: null },
+      }));
+    });
+
+    it("shows the look of the company the invite is from, not the address's", async () => {
+      open.mockResolvedValue({ kind: 'open', invite: { ...invite, company: 'harbour' } });
+      await at('another');
+      expect(company).toHaveBeenCalledTimes(1);
+      expect(company).toHaveBeenCalledWith('harbour');
+      expect(screen.getByText('HARBOUR')).toBeTruthy();
+    });
+
+    it('names no company where the invite names none', async () => {
+      open.mockResolvedValue({ kind: 'open', invite });
+      await at('another');
+      expect(company).not.toHaveBeenCalled();
+      expect(screen.queryByText('ANOTHER')).toBeNull();
+    });
+
+    it("keeps the address's look for a link that no longer works", async () => {
+      open.mockResolvedValue({ kind: 'invalid' });
+      await at('harbour');
+      expect(screen.getByText('HARBOUR')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(NOT_VALID);
+    });
   });
 
   it('is read afresh each time and kept out of search results', () => {
