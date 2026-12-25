@@ -53,6 +53,7 @@ describe('"Your apps" in Settings', () => {
   it('stays to say that the last account is disconnected, when no app is left', async () => {
     vi.mocked(disconnect).mockResolvedValue({ ok: true, data: null });
     const { rerender } = renderInTheme(settings([HELD]));
+    fireEvent.click(screen.getByRole('button', { name: 'Your apps' }));
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google Drive' }));
     const question = within(screen.getByRole('alertdialog'));
     fireEvent.click(question.getByRole('button', { name: 'Disconnect' }));

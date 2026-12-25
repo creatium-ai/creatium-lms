@@ -17,6 +17,7 @@ export interface Look {
   courses: Css;
   analytics: Css;
   settings: Css;
+  mcp: Css;
   myLms: Css;
   loading: Css;
   /** The first row of the account menu: the page that the main menu leaves out. */

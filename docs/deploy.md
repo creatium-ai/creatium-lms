@@ -1566,8 +1566,8 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    what you don't want. The address to enter in the assistant is on the same page, under
    **Connection link**.
 
-After that each learner connects and agrees on their own. The learner app does not show the
-address or the steps, so pass them on yourself.
+Each learner opens **Settings → MCP connections** to copy the address and follow the steps
+for an allowed assistant. They sign in and grant access themselves.
 
 If the settings don't fit, the API still starts with `/mcp` off and logs which one is wrong.
 

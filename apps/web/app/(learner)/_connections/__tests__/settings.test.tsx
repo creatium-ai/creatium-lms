@@ -49,8 +49,37 @@ afterEach(() => {
 
 // Any theme added to THEMES has to pass these too.
 describe.each(THEMES)('Settings in $name', ({ Settings }) => {
-  const show = (item: ConnectorState, justConnected?: string) =>
+  const show = (item: ConnectorState, justConnected?: string) => {
     renderInTheme(<Settings connectors={[connectorOf(item)]} justConnected={justConnected} />);
+    if (!justConnected) {
+      fireEvent.click(button('Your apps'));
+    }
+  };
+  it('starts collapsed with independent controls and keeps the URL hidden until requested', () => {
+    renderInTheme(
+      <Settings
+        connectors={[connectorOf(connection())]}
+        connection={{
+          enabled: true,
+          providers: ['claude', 'chatgpt'],
+          url: 'https://learn.example.org/mcp',
+        }}
+      />,
+    );
+    const apps = button('Your apps'),
+      guide = button('MCP connections');
+    expect(apps.getAttribute('aria-expanded')).toBe('false');
+    expect(guide.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Your profile' })).toBeNull();
+    fireEvent.click(guide);
+    expect(button('Copy')).toBeTruthy();
+    fireEvent.click(apps);
+    expect(button(CONNECT)).toBeTruthy();
+    expect(guide.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(guide);
+    expect(button(CONNECT)).toBeTruthy();
+  });
 
   it('keeps what is read behind an arrow, and shows all of it on a press', () => {
     show(connected());
