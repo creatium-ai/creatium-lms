@@ -6,6 +6,7 @@ import { useState, type JSX } from 'react';
 import { PUBLISH_COPY as C } from '../_copy/courses';
 import { CONFLICTS, failureText } from '../_copy/reasons';
 import { canPublish, publishPath, type CourseState } from './model';
+import { useAnswerInView } from './use-answer-in-view';
 import type { Publishing } from './usePublish';
 
 export interface PublishControlProps {
@@ -58,13 +59,20 @@ function textOf(outcome: Publishing['outcome']): { done?: string; refused?: stri
     : { refused: failureText(outcome.result, CONFLICTS.publish) };
 }
 
+type PublishMessageProps = Pick<Publishing, 'outcome'> & Pick<PublishControlProps, 'state'>;
+
 /** What came of the last change, unless it led to the published page. Always in the page, so it is read out. */
-export function PublishMessage({ outcome }: Pick<Publishing, 'outcome'>): JSX.Element {
+export function PublishMessage({ outcome, state }: PublishMessageProps): JSX.Element {
   const { done, refused } = textOf(outcome);
+  const place = useAnswerInView(outcome, state);
   return (
     <>
-      <div role="status">{done ? <Notice tone="info">{done}</Notice> : null}</div>
-      <div role="alert">{refused ? <Notice tone="warning">{refused}</Notice> : null}</div>
+      <div role="status" ref={done ? place : undefined}>
+        {done ? <Notice tone="info">{done}</Notice> : null}
+      </div>
+      <div role="alert" ref={refused ? place : undefined}>
+        {refused ? <Notice tone="warning">{refused}</Notice> : null}
+      </div>
     </>
   );
 }

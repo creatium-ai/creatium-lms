@@ -60,9 +60,16 @@ export interface ProgressReport extends AttemptOwner {
 /**
  * `wrong_rule`: the course is not completed this way. `changed`: asking again settles it.
  * `superseded`: the course was launched again, so this player's reports no longer count.
+ * `item_not_found`: the course is there, and this item was taken out of it.
  */
 export type AttemptRefusal =
-  'not_found' | 'not_enrolled' | 'not_published' | 'wrong_rule' | 'changed' | 'superseded';
+  | 'not_found'
+  | 'not_enrolled'
+  | 'not_published'
+  | 'item_not_found'
+  | 'wrong_rule'
+  | 'changed'
+  | 'superseded';
 
 export type AttemptResult = { status: 'ok'; attempt: AttemptState } | { status: AttemptRefusal };
 
@@ -77,6 +84,7 @@ const mine = (owner: AttemptOwner, content: Content, rule: SQL): SQL => sql`
 interface Standing extends AttemptRow {
   removed: boolean;
   published: boolean;
+  there: boolean;
   fits: boolean;
   current: boolean;
 }
@@ -97,7 +105,7 @@ async function unchangedOrWhy(
   const [found] = await rowsOf<Standing>(
     db,
     sql`select ${ATTEMPT_COLUMNS}, e.removed_at is not null as "removed",
-               ${content.isThere} as "published", coalesce(${fits(content)}, false) as "fits",
+               c.published as "published", ${content.isThere} as "there", coalesce(${fits(content)}, false) as "fits",
                coalesce(${launch}, false) as "current"
         from attempts, enrolments e, ${content.tables}
         where attempts.id = ${owner.attemptId} and e.id = attempts.enrolment_id
@@ -112,6 +120,9 @@ async function unchangedOrWhy(
   }
   if (!found.published) {
     return { status: 'not_published' };
+  }
+  if (!found.there) {
+    return { status: 'item_not_found' };
   }
   if (found.completedAt !== null) {
     return { status: 'ok', attempt: toAttemptState(found) };

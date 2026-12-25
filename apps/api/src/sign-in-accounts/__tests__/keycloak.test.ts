@@ -193,6 +193,7 @@ describe('firstPassword.choose', () => {
   it.each([
     ['ready', 'the account has a password', [ok([ADA]), ok([{ type: 'password' }])]],
     ['ready', 'the account comes from a directory', [ok([{ ...ADA, federationLink: 'ldap' }])]],
+    ['ready', 'the account is turned off', [ok([{ ...ADA, enabled: false }])]],
     ['none', 'the server knows no such address', [ok([])]],
   ])('refuses as %s, and sets nothing, when %s', async (refused, _when, answers) => {
     const w = world(...answers);

@@ -12,6 +12,7 @@ import { listMyPaths, readMyPath } from '../../_api/my-paths';
 import HomePage from '../learner/page';
 import { loadBrand } from '../../_api/brand';
 import { THEMES } from '../_themes';
+import { CoachTalk } from '../_themes/_shared/CoachTalk';
 import type { LearnerTheme, LoadingScreen } from '../_themes/types';
 import CoursesPage from '../courses/(list)/page';
 import SettingsPage from '../settings/page';
@@ -38,6 +39,7 @@ const NO_SKILLS = {
   weaknesses: [],
   updatedAt: '2026-12-21T16:48:31.392Z',
 };
+const COACH = { name: 'Ada', image: null, href: 'https://coach.example.org' };
 const DOWN = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
 
 const hasCourses = (...items: ReturnType<typeof myCourse>[]) =>
@@ -76,7 +78,11 @@ type Shape = 'card' | 'full';
 /** How the page looks while it loads: as the small card, or in its full shape. */
 function shapeIn({ Loading }: LearnerTheme, screen: LoadingScreen, hasCoach = false): Shape {
   const drawn = (each: LoadingScreen) => {
-    const { container } = renderInTheme(<Loading screen={each} hasCoach={hasCoach} />);
+    const { container } = renderInTheme(
+      <CoachTalk coach={hasCoach ? COACH : null}>
+        <Loading screen={each} hasCoach={hasCoach} />
+      </CoachTalk>,
+    );
     const shapes = container.querySelectorAll('[data-maker-skeleton]').length;
     cleanup();
     return shapes;
@@ -155,7 +161,7 @@ describe.each(THEMES)('what a page looks like while it loads, in $name', (theme)
   });
 
   // In the Room the coach stands beside the card. In Paper it is a button in the welcome.
-  it('a home with a coach has its shape', async () => {
+  it('a home with a connected coach has its shape', async () => {
     hasCourses();
     await visit('home');
     expect(shapeOf('home', true)).toBe(theme.id === 'studio' ? 'full' : 'card');

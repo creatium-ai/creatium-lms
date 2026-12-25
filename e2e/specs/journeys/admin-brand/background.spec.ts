@@ -31,6 +31,9 @@ const behind = (page: Page) =>
     .first()
     .evaluate((shell) => getComputedStyle(shell, '::before').backgroundImage);
 
+/** Without a course the page shows the picture itself, beside a welcome, and has paper behind it. */
+const inWelcome = (page: Page) => page.locator('[data-shows-picture] section > div').first();
+
 const OWN = /\/learner-api\/me\/background\?v=/;
 const fileOf = (page: Page, picture: string) =>
   page.locator(`input[type=file][aria-label="Change ${picture}"]`);
@@ -60,18 +63,32 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
     await expectNoA11yViolations(page);
   });
 
-  await test.step('it is behind the learner screens, and they still read well', async () => {
+  await test.step('it is beside the welcome of someone without a course', async () => {
     await page.goto('/courses');
+    await expect(inWelcome(page)).toHaveCSS('background-image', OWN);
+    expect(await behind(page)).not.toMatch(OWN);
+    await expectNoA11yViolations(page);
+  });
+
+  await test.step('it is behind the screens of a learner, and they still read well', async () => {
+    await signInAs('learner');
+    await page.goto('/courses');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
     expect(await behind(page)).toMatch(OWN);
     await expectNoA11yViolations(page);
   });
 
   await test.step('the standard picture comes back', async () => {
+    await signInAs('it-admin');
     await page.goto('/admin/brand');
     await page.getByRole('button', { name: /^Reset.*Learner home$/ }).click();
     await page.getByRole('button', { name: 'Publish', exact: true }).click();
     await expect(page.getByText('Published. People see it')).toBeVisible();
     await page.goto('/courses');
+    await expect(inWelcome(page)).toHaveCSS('background-image', /home\.\S*webp/);
+    await signInAs('learner');
+    await page.goto('/courses');
+    await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible();
     expect(await behind(page)).not.toMatch(OWN);
   });
 });
