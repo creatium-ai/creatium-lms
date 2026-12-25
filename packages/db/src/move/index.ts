@@ -1,3 +1,5 @@
+export { openWithoutOldLms } from './open-alone.js';
+export { isNewLms } from './new-lms.js';
 export {
   cancelMoveIn,
   checkMoveIn,

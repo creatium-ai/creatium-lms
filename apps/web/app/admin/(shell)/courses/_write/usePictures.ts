@@ -2,15 +2,22 @@
 
 import type { Editor } from '@tiptap/core';
 import { useCallback, useState } from 'react';
+import { COPY as BRAND_COPY } from '../../brand/_screen/copy';
 import { shrink } from '../../brand/_screen/shrink';
+import { whyNot, type WhyNot } from '../../brand/_screen/why-not';
 import { sendPicture } from './pages-client';
 import { putPart } from './put';
 import { WRITE_COPY as C } from './write-copy';
 
+const WORDS: Record<WhyNot, string> = {
+  unreadable: C.notPicture,
+  tooLarge: BRAND_COPY.tooLarge,
+};
+
 async function addOne(editor: Editor, file: File): Promise<string | null> {
   const picture = await shrink(file, 'page');
   if (picture === null) {
-    return C.notPicture;
+    return WORDS[await whyNot(file)];
   }
   const answer = await sendPicture(picture);
   if (!answer.ok) {

@@ -62,6 +62,7 @@ export const jiraProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'jira',
     name: 'Jira',
+    kinds: ['ticket'],
     package: jira({}),
     oauth: {
       scopes: ['read:jira-work', 'offline_access'],
