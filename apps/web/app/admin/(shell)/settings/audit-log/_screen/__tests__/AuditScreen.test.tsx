@@ -25,6 +25,10 @@ const recordsView = (
   names: NO_NAMES,
   records,
   units: { u1: 'Sales' },
+  connections: {
+    t1: '2026-10-14T14:20:00.000Z',
+    t2: '2026-11-03T08:05:00.000Z',
+  },
   next,
   recovered: false,
 });
@@ -49,6 +53,26 @@ describe('the records', () => {
     const details = { role: 'manager', unitId: 'u1' };
     show(recordsView([anAuditEvent({ action: 'unit.role_given', details })]));
     expect(screen.getAllByText('Where: Sales')).not.toHaveLength(0);
+  });
+
+  it('tells directory connections with no name apart by when they were made', () => {
+    const connection = (id: string): AuditEvent['subject'] => ({
+      type: 'scim_token',
+      id,
+      name: null,
+      status: 'revoked',
+    });
+    const [first, second, third] = ['t1', 't2', 't3'].map(connection);
+    const action = 'scim_token.revoked';
+    const about = anAuditEvent({ id: 'r1', action, subject: first });
+    const unread = anAuditEvent({ id: 'r3', action, subject: third });
+    show(recordsView([about, anAuditEvent({ id: 'r2', actor: second }), unread]));
+    const rows = list().getAllByRole('listitem');
+    const said = rows.map((row) => row.textContent);
+    expect(said[0]).toMatch(/Directory connection made 14 Oct.*Disconnected/);
+    expect(rows[0]?.querySelector('time[datetime="2026-10-14T14:20:00.000Z"]')).toBeTruthy();
+    expect(said[1]).toMatch(/^Directory connection made 3 Nov/);
+    expect(said[2]).toContain('A directory connection with no name');
   });
 
   it('names who, what and the details, with links to people', () => {

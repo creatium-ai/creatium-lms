@@ -6,7 +6,7 @@ import { COVER_COPY as C } from './cover-copy';
 import * as S from './cover-styles';
 import { CoverAnswer } from './CoverAnswer';
 import { CoverPanel } from './CoverPanel';
-import { choicesOf, PHOTOS } from './picture';
+import { choicesOf, framed, PHOTOS } from './picture';
 import { useCoverPanel } from './useCoverPanel';
 import type { Reading } from './useReading';
 
@@ -52,7 +52,7 @@ function useCover({ title, photo, own }: Pick<CoverPickerProps, 'title' | 'photo
     return { photos, chosen: undefined, src: own, shows: C.own };
   }
   const cover = photos.find(({ name }) => name === photo) ?? photos[0];
-  return { photos, chosen: cover?.name, src: cover?.src, shows: cover?.shows ?? '' };
+  return { photos, chosen: cover?.name, src: cover?.src ?? '', shows: cover?.shows ?? '' };
 }
 
 /** The course's picture with one button on it, which opens the pictures to choose from. */
@@ -68,7 +68,7 @@ export function CoverPicker(props: CoverPickerProps): JSX.Element {
   return (
     <S.Picker ref={root} role="group" aria-label={C.title} data-wide={wide || undefined}>
       <S.Frame>
-        <img src={src} alt={C.now(shows)} />
+        <img {...framed(src)} alt={C.now(shows)} />
         <S.Change
           ref={button}
           type="button"

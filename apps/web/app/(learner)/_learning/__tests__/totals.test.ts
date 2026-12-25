@@ -7,10 +7,13 @@ import { skillsOf, totalsOf, upskillOf } from '../totals';
 describe('what the courses add up to', () => {
   it('shows the figures of the server as they are', () => {
     const courses = { total: 9, notStarted: 1, inProgress: 3, completed: 5 };
-    expect(totalsOf(learningSummary({ courses, timeSpentSeconds: 300.5 }))).toMatchObject({
+    expect(
+      totalsOf(learningSummary({ courses, dueSoon: 2, timeSpentSeconds: 300.5 })),
+    ).toMatchObject({
       finished: 5,
       inProgress: 3,
       notStarted: 1,
+      dueSoon: 2,
       timeSpentSeconds: 300.5,
       recent: [],
     });

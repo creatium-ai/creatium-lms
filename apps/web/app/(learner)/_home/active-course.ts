@@ -69,5 +69,7 @@ export async function homeCourseOf(mine: MyCourse): Promise<HomeCourse> {
     href: next?.href ?? coursePath(id),
     upskillHref: upskillPath(id),
     ...parts,
+    about: row.kind ?? undefined,
+    next,
   };
 }

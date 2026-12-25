@@ -40,11 +40,17 @@ course.
 A video file can go in without its length. A course with that video can't be published until you add
 the length in the course.
 
+The address of a YouTube or Vimeo page is not a video file. The form says so, and **Make it a link**
+changes it to a link and keeps what you typed.
+
 A video you **upload** is in the list too, with the videos. It is a course of its own, so choosing it
 opens that course, where you publish it, assign it and replace the file. It can't be part of another
 course yet.
 
-SCORM and cmi5 packages are not in the library. You upload them to the course that uses them.
+SCORM and cmi5 packages are not in the library. You upload them to the course that uses them. A SCORM
+package with several lessons goes into a module: each lesson is added on its own, and each folder at
+the top of the package becomes a module. Uploading the course again adds new lessons and leaves the
+old ones as they are.
 
 ## Use an item in a course
 

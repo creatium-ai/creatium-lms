@@ -8,10 +8,16 @@ import { putFile, type PutEnd } from '../_upload/put-file';
 const Added = z.union([ScormPackage, Cmi5Package]);
 export type AddedPackage = z.infer<typeof Added>;
 /** What an upload to a place in a course answers. */
-const AddedThere = z.object({ package: Added, itemId: z.string(), course: CourseModules });
+const AddedThere = z.object({
+  package: Added,
+  itemId: z.string(),
+  /** Only for a package with several lessons: the item of each, the first one too. */
+  itemIds: z.array(z.string()).optional(),
+  course: CourseModules,
+});
 
 /** The item that plays the package, and what the course is made of now, others' changes included. */
-export type StoredItem = Pick<z.infer<typeof AddedThere>, 'itemId' | 'course'>;
+export type StoredItem = Pick<z.infer<typeof AddedThere>, 'itemId' | 'itemIds' | 'course'>;
 
 /** A module takes a package as a new item. An item takes it in place of the one it has. */
 export interface PackagePlace {

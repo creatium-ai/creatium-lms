@@ -17,6 +17,8 @@
   --lms-teal-hover: #1c6469;
   --lms-teal-pressed: #0b3e45;
   --lms-danger: #a4361f;
+  --lms-link-hover: #7e5f2c;
+  --lms-page: #fcf6ec;
 
   --pf-v5-global--FontFamily--text: var(--lms-font);
   --pf-v5-global--FontFamily--heading: var(--lms-font);
@@ -28,13 +30,13 @@
   --pf-v5-global--primary-color--100: var(--lms-teal);
   --pf-v5-global--primary-color--200: var(--lms-teal-hover);
   --pf-v5-global--link--Color: var(--lms-teal);
-  --pf-v5-global--link--Color--hover: #7e5f2c;
+  --pf-v5-global--link--Color--hover: var(--lms-link-hover);
   --pf-v5-global--danger-color--100: var(--lms-danger);
 }
 
 .login-pf body {
   min-height: 100dvh;
-  background: #fcf6ec;
+  background: var(--lms-page);
   color: var(--lms-ink);
   font-family: var(--lms-font);
 }
@@ -82,6 +84,15 @@
 #kc-header-wrapper b {
   display: block;
   font-weight: inherit;
+}
+
+/* company-look.js: a company's logo and its name, as on its own sign-in page. */
+#kc-header-wrapper b:has(> img + span) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  overflow-wrap: anywhere;
 }
 
 /* The standard logo, for an install without a logo picture: BookMark.tsx of the web app. It is only
@@ -557,6 +568,25 @@ a.pf-v5-c-button.pf-m-secondary {
   background: url('../img/team.webp') 74% 50% / cover no-repeat;
   mask-image: linear-gradient(#000 78%, transparent);
   content: '';
+}
+
+/* company-look.js. The page waits for the company's look, but its fields can be typed in already. */
+.lms-company-waiting .pf-v5-c-login__container,
+.lms-company-waiting body::before {
+  opacity: 0;
+}
+
+.lms-company-colors {
+  --lms-teal-hover: color-mix(in srgb, var(--lms-teal) 88%, #fff);
+  --lms-teal-pressed: color-mix(in srgb, var(--lms-teal) 88%, #000);
+}
+
+.lms-company-colors .pf-v5-c-form-control:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lms-teal) 24%, transparent);
+}
+
+.lms-company-photo body::before {
+  background-image: var(--lms-photo);
 }
 
 /* The password, the code and the QR code start at one height, so nothing jumps between these steps.

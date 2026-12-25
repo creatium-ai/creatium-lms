@@ -20,7 +20,7 @@ proxy_buffering off;
 
 ## SCORM and cmi5
 
-Upload a zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB, with one lesson in it. These work on your own computer right away. On a real domain, set up their own address first.
+Upload a zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB. These work on your own computer right away. On a real domain, set up their own address first.
 
 1. Pick a separate domain, not a part of your LMS address. A package is a web page with scripts, and this keeps it away from the LMS.
 2. Point `*.lms-content.example.net` at the API, with a wildcard certificate.
@@ -34,6 +34,15 @@ LMS_WEB_URL=https://lms.example.com
 4. Let your proxy take uploads of 512 MB on the API and the web app.
 
 Without a wildcard certificate you can use one plain name. All packages then share it, so do that only when you trust everyone whose packages you upload.
+
+### Packages with several lessons
+
+A SCORM package can hold a whole course. Add it to a module, and every lesson in it becomes a lesson of its own, with its own progress and score. Lessons at the top of the package go in that module. Each folder at the top becomes a new module after it.
+
+- Uploading the course again adds new lessons and leaves the old ones as they are. Remove the old ones yourself, or replace one lesson with a package that holds just that lesson.
+- Rules about the order of lessons are not followed. Learners can open them in any order.
+- A module holds up to 100 lessons, and a course up to 200 lessons and 50 modules.
+- A cmi5 package can hold one lesson.
 
 ## Replace a package
 

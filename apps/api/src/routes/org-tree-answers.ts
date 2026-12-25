@@ -34,7 +34,7 @@ function inUse({ children, members, roles, mappings, rules, paths }: UnitInUse):
     ['members', members, 'People in it'],
     ['roles', roles, 'Roles held over it'],
     ['mappings', mappings, 'Sign-in group mappings'],
-    ['rules', rules, 'Enrolment rules set on it, listed under their course'],
+    ['rules', rules, 'Enrollment rules set on it, listed under their course'],
     ['paths', paths, 'Learning paths given to it'],
   ];
   const details = counted

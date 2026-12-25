@@ -47,6 +47,24 @@ function Logo({ brand }: Pick<ShellProps, 'brand'>): JSX.Element {
 const pictureStyle = (address: string | null): CSSProperties =>
   address === null ? {} : ({ '--picture': `url(${JSON.stringify(address)})` } as CSSProperties);
 
+export interface PaperShellProps extends ShellProps {
+  /** The home shows the coach in the page, so the bar has no second way to it there. */
+  homeHasCoach?: boolean;
+}
+
+/** Without a course every home has the coach in its welcome: `onHome` then hides this one. */
+function BarCoach({ homeHasCoach }: { homeHasCoach: boolean }): JSX.Element | null {
+  const isHome = usePathname() === LEARNER_HOME;
+  if (!isHome) {
+    return <AskCoach />;
+  }
+  return homeHasCoach ? null : (
+    <div className={styles.onHome}>
+      <AskCoach />
+    </div>
+  );
+}
+
 /** A bar at the top on wide screens. On a phone the menu moves to the bottom, near the thumb. */
 export function Shell({
   person,
@@ -55,11 +73,10 @@ export function Shell({
   background,
   signOutPath,
   coach = null,
+  homeHasCoach = true,
   children,
-}: ShellProps): JSX.Element {
+}: PaperShellProps): JSX.Element {
   useFocusMainOnNavigate();
-  // The home has the coach in the page itself.
-  const isHome = usePathname() === LEARNER_HOME;
   return (
     <div
       className={styles.shell}
@@ -74,7 +91,7 @@ export function Shell({
             <Logo brand={brand} />
             {person === null ? null : <Navigation />}
           </div>
-          {isHome ? null : <AskCoach />}
+          <BarCoach homeHasCoach={homeHasCoach} />
           {person === null ? null : <AccountMenu person={person} signOutPath={signOutPath} />}
         </header>
         <main id={MAIN_ID} tabIndex={-1} className={styles.main}>

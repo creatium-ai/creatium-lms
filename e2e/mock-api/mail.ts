@@ -6,11 +6,13 @@ const path = /^\/admin\/mail$/;
 const access = 'platform.manage';
 
 /** An install that can already mail invites starts with server settings. */
-function view({ mail, mailSettings }: State): MailSettings {
+function view({ mail, mailSettings, mailNeedsKey }: State): MailSettings {
   if (mailSettings) {
     return { source: 'saved', settings: mailSettings };
   }
-  return { source: mail === 'not_configured' ? 'none' : 'server' };
+  return mail === 'not_configured'
+    ? { source: 'none', needsKey: mailNeedsKey }
+    : { source: 'server' };
 }
 
 function missingPassword(saved: MailSettings['settings'], fields: MailSettingsBody): boolean {

@@ -81,7 +81,7 @@ export function ItemFields(props: ItemFieldsProps): JSX.Element {
       <KindField {...props} />
       {what === 'package' ? null : (
         <>
-          <UrlField {...fields} linkHint={LINK_COPY.urlHint} takesEmbed />
+          <UrlField {...fields} linkHint={LINK_COPY.urlHint} takesEmbed onLink={form.makeLink} />
           {what === 'link' ? <LinkFields {...fields} /> : null}
           <NameFields {...props} />
           <DoneFields {...fields} isFramed={values.openIn === 'frame'} />
