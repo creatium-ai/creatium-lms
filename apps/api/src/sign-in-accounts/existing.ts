@@ -12,6 +12,17 @@ import { accountIfThere, findAccount, type Account } from './users.js';
 const mayMissAuthenticator = (account: Pick<OwnAccount, 'password' | 'twoStepSince'>): boolean =>
   adminMfaRequired(process.env) && account.password && account.twoStepSince === undefined;
 
+async function passFor(
+  call: AdminCall,
+  settings: AccountSettings,
+  id: string,
+  account: OwnAccount,
+): Promise<string | undefined> {
+  const isMissing =
+    mayMissAuthenticator(account) && (await holdsRoleAnyWay(call, id, settings.adminRole));
+  return isMissing ? undefined : signInPass(settings, id);
+}
+
 /**
  * An account that is there already, with a sign-in pass for whoever has just proved that they own
  * it. Only where the sign-in server itself would take an emailed code
@@ -38,15 +49,11 @@ async function standingOf(
   if (!found.confirmed) {
     return { state: 'unproven' };
   }
-  const { adminRole } = settings;
-  const account = await ownAccounts(call, adminRole).look(id);
+  const account = await ownAccounts(call, settings.adminRole).look(id);
   if (!account?.managedHere) {
     return { state: (await holdsRole(call, id, INVITED_ROLE)) ? 'waiting' : 'closed' };
   }
-  const pass =
-    mayMissAuthenticator(account) && (await holdsRoleAnyWay(call, id, adminRole))
-      ? undefined
-      : signInPass(settings, id);
+  const pass = await passFor(call, settings, id, account);
   return { state: 'ready', signInId: id, email, ...(pass ? { signInPass: pass } : {}) };
 }
 
