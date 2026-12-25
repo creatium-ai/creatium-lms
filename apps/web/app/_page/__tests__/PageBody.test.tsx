@@ -63,6 +63,28 @@ describe('a page as it is read', () => {
     expect(of('mark')?.style.getPropertyValue('--highlight-dark')).toMatch(/^#[0-9A-F]{6}$/i);
   });
 
+  it('puts lines where they stand, and lets a learner tick a check list', () => {
+    const page = show(
+      { type: 'paragraph', attrs: { align: 'center', indent: 2 }, content: [text('Middle')] },
+      { type: 'heading', attrs: { level: 2, align: 'end' }, content: [text('Side')] },
+      {
+        type: 'taskList',
+        content: [
+          {
+            type: 'taskItem',
+            attrs: { checked: false },
+            content: [{ type: 'paragraph', content: [text('Call back')] }],
+          },
+        ],
+      },
+    );
+    expect(page.querySelector('[data-align="center"][data-indent="2"]')).toBeTruthy();
+    expect(page.querySelector('h2')?.dataset['align']).toBe('end');
+    const box = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Call back' });
+    box.click();
+    expect(box.checked).toBe(true);
+  });
+
   it('opens a link in a new tab that cannot reach back', () => {
     show({
       type: 'paragraph',

@@ -1,11 +1,12 @@
 import { Blockquote } from '@tiptap/extension-blockquote';
 import { Heading } from '@tiptap/extension-heading';
-import { ListItem } from '@tiptap/extension-list';
+import { ListItem, TaskItem, TaskList } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
 import { BOXES } from './boxes';
 import { LineMark } from './line-here';
+import { LineLooks } from './line-look';
 import { PageButtonNode, PageNoteNode, PagePicture, PageVideoNode } from './nodes';
 import { WORD_MARKS } from './word-marks';
 import { WRITE_COPY } from './write-copy';
@@ -16,6 +17,8 @@ const LEVEL: Readonly<Record<string, 2 | 3>> = { h1: 2, h2: 2, h3: 3, h4: 3, h5:
 const PageHeading = Heading.extend({
   parseHTML: () => Object.entries(LEVEL).map(([tag, level]) => ({ tag, attrs: { level } })),
 }).configure({ levels: [2, 3] });
+
+const IN_LIST = 'paragraph (paragraph | bulletList | orderedList | taskList)*';
 
 /** What the editor knows is what a page can hold. Anything else that is pasted is left out. */
 export const EXTENSIONS = [
@@ -33,13 +36,16 @@ export const EXTENSIONS = [
   }),
   PageHeading,
   Blockquote.extend({ content: 'paragraph+' }),
-  ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
+  ListItem.extend({ content: IN_LIST }),
+  TaskList,
+  TaskItem.extend({ content: IN_LIST }).configure({ nested: true }),
   PagePicture,
   PageVideoNode,
   PageButtonNode,
   PageNoteNode,
   ...BOXES,
   ...WORD_MARKS,
+  LineLooks,
   LineMark,
   // It is there before the first press, too: the styles show it on an empty page only.
   Placeholder.configure({

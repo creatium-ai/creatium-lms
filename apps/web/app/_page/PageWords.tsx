@@ -1,7 +1,8 @@
 'use client';
 
-import type { PageInline, PageList, PageParagraph } from '@open-lms/contracts';
+import type { PageCheckItem, PageInline, PageList, PageParagraph } from '@open-lms/contracts';
 import { Fragment, type JSX, type ReactNode } from 'react';
+import { placed } from './line-look';
 import { marked } from './word-mark';
 
 /** A page never changes while it is read, so a part's place in it is its key. */
@@ -15,15 +16,42 @@ export const Words = ({ content = [] }: { content?: readonly PageInline[] }): JS
   </>
 );
 
-export const Paragraph = ({ content }: PageParagraph): JSX.Element => (
-  <p>{content?.length ? <Words content={content} /> : <br />}</p>
+export const Paragraph = ({ attrs, content }: PageParagraph): JSX.Element => (
+  <p {...placed(attrs)}>{content?.length ? <Words content={content} /> : <br />}</p>
 );
 
-export function List({ type, content }: PageList): JSX.Element {
-  const Tag = type === 'bulletList' ? 'ul' : 'ol';
+const wordsIn = ({ content }: PageCheckItem): string =>
+  content
+    .flatMap((part) => (part.type === 'paragraph' ? (part.content ?? []) : []))
+    .map((part) => (part.type === 'text' ? part.text : ' '))
+    .join('');
+
+/** A learner can tick these for themselves. What they tick is not kept. */
+const Check = ({ item }: { item: PageCheckItem }): JSX.Element => (
+  <li>
+    <label>
+      <input type="checkbox" aria-label={wordsIn(item)} defaultChecked={item.attrs.checked} />
+    </label>
+    <div>
+      <Parts content={item.content} />
+    </div>
+  </li>
+);
+
+export function List(list: PageList): JSX.Element {
+  if (list.type === 'taskList') {
+    return (
+      <ul data-type={list.type}>
+        {list.content.map((item, at) => (
+          <Check key={at} item={item} />
+        ))}
+      </ul>
+    );
+  }
+  const Tag = list.type === 'bulletList' ? 'ul' : 'ol';
   return (
     <Tag>
-      {content.map((item, at) => (
+      {list.content.map((item, at) => (
         <li key={at}>
           <Parts content={item.content} />
         </li>

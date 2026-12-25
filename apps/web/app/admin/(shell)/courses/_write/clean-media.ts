@@ -38,9 +38,11 @@ function buttonOf(attrs: Record<string, unknown>): PageBlock[] {
   return label.trim() && url.success ? [{ type: 'button', attrs: { label, url: url.data } }] : [];
 }
 
-/** A picture, a video or a button. One that is not whole is left out. */
+/** A divider, a picture, a video or a button. One that is not whole is left out. */
 export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
   switch (type) {
+    case 'horizontalRule':
+      return [{ type }];
     case 'image':
       return pictureOf(attrs);
     case 'button':

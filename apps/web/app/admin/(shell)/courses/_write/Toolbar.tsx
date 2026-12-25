@@ -3,6 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { useState, type JSX, type ReactNode } from 'react';
+import { LineTools } from './LineTools';
 import { Tool } from './Tool';
 import type { AddMenuState } from './useAddMenu';
 import { MoreWordTools } from './WordTools';
@@ -33,6 +34,7 @@ const read = ({ editor }: { editor: Editor }) => ({
   underline: editor.isActive('underline'),
   bullets: editor.isActive('bulletList'),
   numbers: editor.isActive('orderedList'),
+  checks: editor.isActive('taskList'),
   link: editor.isActive('link'),
   color: editor.isActive('color'),
   highlight: editor.isActive('highlight'),
@@ -107,6 +109,7 @@ function RestTools({ editor, panel, onPanel, on, rest }: RestToolsProps): JSX.El
       <Group rest={rest}>
         <Tool name="bullets" isOn={on.bullets} onClick={() => go().toggleBulletList().run()} />
         <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
+        <Tool name="checks" isOn={on.checks} onClick={() => go().toggleTaskList().run()} />
         <Tool name="link" isOn={on.link || panel === 'link'} onClick={() => onPanel('link')} />
       </Group>
       <Group rest={rest}>
@@ -150,6 +153,7 @@ export function Toolbar(props: ToolbarProps): JSX.Element {
       </S.More>
       <Group extra={rest}>
         <MoreWordTools editor={editor} />
+        <LineTools editor={editor} />
       </Group>
     </S.Toolbar>
   );

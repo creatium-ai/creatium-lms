@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
 import { PageVideo } from './PageVideo';
+import { placed } from './line-look';
 import { List, Paragraph, Parts, Words } from './PageWords';
 import { isWeb } from './word-mark';
 
@@ -38,6 +39,8 @@ function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pi
 
 function Media({ block, pictureAt }: PartProps): JSX.Element | null {
   switch (block.type) {
+    case 'horizontalRule':
+      return <hr />;
     case 'video':
       return (
         <S.Figure>
@@ -60,7 +63,7 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
 function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): JSX.Element {
   const Tag = attrs.level === 2 ? 'h2' : 'h3';
   return (
-    <Tag>
+    <Tag {...placed(attrs)}>
       <Words content={content} />
     </Tag>
   );
@@ -74,6 +77,7 @@ function Block({ block, pictureAt }: PartProps): JSX.Element {
       return <Heading {...block} />;
     case 'bulletList':
     case 'orderedList':
+    case 'taskList':
       return <List {...block} />;
     case 'blockquote':
       return (
@@ -87,8 +91,6 @@ function Block({ block, pictureAt }: PartProps): JSX.Element {
       return <TableHere {...block} />;
     case 'details':
       return <FoldOut {...block} />;
-    case 'horizontalRule':
-      return <hr />;
     default:
       return <Media block={block} pictureAt={pictureAt} />;
   }

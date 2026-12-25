@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { lineLooks } from './line-look';
 import { CORNER, fold, lead, note, table } from './part-styles';
 import { wordMarks } from './word-colors';
 
@@ -49,6 +50,7 @@ export const pageText = (theme: Theme): CSSObject => ({
   '& p': { margin: '0 0 1em' },
   '& strong': { fontWeight: 600 },
   ...wordMarks(theme),
+  ...lineLooks(theme),
   '& a': { color: lead(theme), textDecoration: 'underline', textUnderlineOffset: 3 },
   '& a:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,
