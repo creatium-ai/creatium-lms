@@ -6,6 +6,7 @@ import {
   type Database,
   type LaunchResult,
 } from '@open-lms/db';
+import { type Log } from '../http/request-context.js';
 import { playbackFor } from '../videos/playback.js';
 import { toAttemptProgress, toContent } from './course-shapes.js';
 
@@ -23,6 +24,7 @@ export async function launchAnswer(
   db: Database,
   owner: Owner,
   { attempt, course, item, launchId }: Launched,
+  log: Log,
 ): Promise<Omit<ItemLaunchResponse, 'scorm' | 'cmi5' | 'lti'> | undefined> {
   const { videoId } = course;
   const files = videoId ? await videoFiles(db, owner.organisationId, [videoId]) : undefined;
@@ -41,6 +43,6 @@ export async function launchAnswer(
     reportEverySeconds: REPORT_EVERY_SECONDS,
     launchId,
     ...(await writtenIn(db, owner, item?.pageId ?? null)),
-    playback: videoId ? await playbackFor(db, request) : null,
+    playback: videoId ? await playbackFor(db, request, log) : null,
   };
 }

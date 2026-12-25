@@ -3,12 +3,7 @@ import { ShellLink } from '../../../admin/_ui/parts';
 import type { CourseRow } from '../../_courses/course-row';
 import { Cover } from './Cover';
 import styles from './courses.module.css';
-
-/** What a card needs to know about which course is the active one. */
-export interface Activity {
-  active: CourseRow | undefined;
-  onMakeActive: (row: CourseRow) => void;
-}
+import type { Activity } from './list-parts';
 
 interface CourseCardProps extends Activity {
   title: string;

@@ -1,8 +1,10 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { askingRealmFile, newRealmFile } from './realm-file.mjs';
 
-const realm = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
+// The sign-in steps are looked at with the code from an authenticator app required.
+const realm = askingRealmFile();
 
 test('the lms realm has a public PKCE web client and no self sign-up', () => {
   assert.equal(realm.realm, 'lms');
@@ -111,6 +113,25 @@ test('the lms realm records admin events with change details', () => {
 const flow = (alias) => realm.authenticationFlows.find((f) => f.alias === alias);
 const config = (step) =>
   realm.authenticatorConfig.find((c) => c.alias === step.authenticatorConfig).config;
+
+test('a new install is made without the code, and says so', () => {
+  const made = newRealmFile();
+  assert.equal(made.attributes['lms.authenticator-step'], 'off');
+  const off = made.authenticationFlows
+    .flatMap((one) => one.authenticationExecutions)
+    .filter((step) => step.requirement === 'DISABLED');
+  assert.deepEqual(
+    off.map((step) => step.flowAlias),
+    [
+      'LMS admin OTP',
+      'LMS voluntary OTP',
+      'LMS SSO admin OTP',
+      'LMS SSO voluntary OTP',
+      'LMS reset code',
+      'LMS reset admin without a code',
+    ],
+  );
+});
 
 test('the bound browser flow requires OTP for lms-admin, including first sign-in', () => {
   assert.equal(realm.browserFlow, 'LMS browser');

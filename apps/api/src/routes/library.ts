@@ -144,6 +144,22 @@ function registerAdd(api: Api, db: () => Database): void {
   });
 }
 
+/** What was sent, as it is stored: an empty description is none. */
+function change(
+  db: Database,
+  actor: Parameters<typeof updateLibraryItem>[1],
+  id: string,
+  { seenUpdatedAt, content, description, ...rest }: UpdateLibraryItemBody,
+) {
+  const changes = {
+    ...rest,
+    ...(description === undefined ? {} : { description: description || null }),
+    ...(content === undefined ? {} : { content: toValues(content) }),
+  };
+  const seen = seenUpdatedAt === undefined ? undefined : new Date(seenUpdatedAt);
+  return updateLibraryItem(db, actor, id, changes, seen);
+}
+
 function registerChange(api: Api, db: () => Database): void {
   /** Changes the library alone. Courses that have the item keep the copy they took. */
   api.route({
@@ -153,17 +169,15 @@ function registerChange(api: Api, db: () => Database): void {
     params: LibraryItemParams,
     body: UpdateLibraryItemBody,
     response: LibraryItem,
-    errors: ['not_found'],
+    errors: ['not_found', 'conflict'],
     handler: async ({ principal, params, body, requestId }) => {
-      const { content, description, ...rest } = body;
-      await requirePage(db(), principal.organisationId, content);
-      return found(
-        await updateLibraryItem(db(), actorOf(principal, requestId), params.libraryItemId, {
-          ...rest,
-          ...(description === undefined ? {} : { description: description || null }),
-          ...(content === undefined ? {} : { content: toValues(content) }),
-        }),
-      );
+      await requirePage(db(), principal.organisationId, body.content);
+      const actor = actorOf(principal, requestId);
+      const item = await change(db(), actor, params.libraryItemId, body);
+      if (item === 'changed_elsewhere') {
+        throw new ApiError('conflict', 'This item was changed since it was read');
+      }
+      return found(item);
     },
   });
 

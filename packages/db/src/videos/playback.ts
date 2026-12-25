@@ -1,5 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { type LearningEvent } from '../courses/events.js';
+import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 
@@ -21,7 +23,13 @@ export type PlaybackRefusal =
   'not_found' | 'not_enrolled' | 'not_published' | 'deactivated' | 'superseded' | 'no_file';
 
 export type PlaybackResult =
-  | ({ status: 'granted'; token: string; expiresAt: Date } & Omit<Granted, 'expiresAt'>)
+  | ({
+      status: 'granted';
+      token: string;
+      expiresAt: Date;
+      /** That the attempt starts over, when its file was replaced. */
+      events: LearningEvent[];
+    } & Omit<Granted, 'expiresAt'>)
   | { status: PlaybackRefusal };
 
 // Who may watch, written once for granting and for every range request. A finished attempt may
@@ -42,7 +50,10 @@ interface Granted {
 }
 
 /** A new address for the attempt's file, for the player of the attempt's current launch. */
-export async function grantPlayback(db: Database, request: PlaybackRequest) {
+export async function grantPlayback(
+  db: Database,
+  request: PlaybackRequest,
+): Promise<PlaybackResult> {
   const token = randomBytes(32).toString('base64url');
   const [granted] = await rowsOf<Granted>(
     db,
@@ -59,21 +70,37 @@ export async function grantPlayback(db: Database, request: PlaybackRequest) {
           (select content_type from videos where id = video_id) as "contentType"`,
   );
   if (granted) {
-    await startOverInAnotherFile(db, request, granted.videoId);
+    const events = await startOverInAnotherFile(db, request, granted.videoId);
     const expiresAt = new Date(granted.expiresAt);
-    return { ...granted, status: 'granted', token, expiresAt } as const;
+    return { ...granted, status: 'granted', token, expiresAt, events };
   }
   return { status: await whyNoPlayback(db, request) };
 }
 
-/** The file was replaced while the player was open: the place in the old one means nothing now. */
-async function startOverInAnotherFile(db: Database, request: PlaybackRequest, videoId: string) {
-  await db.execute(
+/** The file was replaced while the player was open: nothing of the old one means anything now. */
+async function startOverInAnotherFile(
+  db: Database,
+  request: PlaybackRequest,
+  videoId: string,
+): Promise<LearningEvent[]> {
+  const { organisationId, userId, attemptId, launchId } = request;
+  const moved = await rowsOf<{ courseId: string }>(
+    db,
     sql`update attempts
-        set state = (state - 'positionSeconds') || jsonb_build_object('videoId', ${videoId}::text)
-        where id = ${request.attemptId} and state->>'launchId' = ${request.launchId}::text
-          and state->>'videoId' is distinct from ${videoId}::text`,
+        set state = ${STARTED_OVER} || jsonb_build_object('videoId', ${videoId}::text)
+        from enrolments e
+        where attempts.id = ${attemptId} and e.id = attempts.enrolment_id
+          and attempts.state->>'launchId' = ${launchId}::text
+          and ${playsAnother(sql`${videoId}::text`)}
+        returning e.course_id::text as "courseId"`,
   );
+  return moved.map(({ courseId }) => ({
+    type: 'video_replaced',
+    organisationId,
+    userId,
+    courseId,
+    attemptId,
+  }));
 }
 
 interface Standing {

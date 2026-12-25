@@ -10,6 +10,7 @@ export const HOME_COPY = {
   coursesEmptyBody: (takesPackages: boolean): string =>
     `Add a course from ${takesPackages ? 'a link, a video or a package' : 'a link or a video'}, and it shows here.`,
   resultsEmptyBody: 'Courses show here once someone adds them.',
+  teamResultsEmptyBody: 'Courses show here once someone in your teams is enrolled.',
   coursesFailedTitle: 'Courses could not be shown',
   coursesFailedBody: 'Open Courses to try again.',
   resultsFailedBody: 'Open Analytics to try again.',

@@ -198,7 +198,6 @@ it('the parts of a file go with it when another one takes its place', async () =
 
   const now = await open(enrolment);
   expect(await stateOf(now)).not.toHaveProperty('seen');
-  // What was played of the old file still counts, from the start of the new one.
   await watch(now, 90, showing([60, 90]));
-  expect(await stateOf(now)).toMatchObject({ seen: [[0, 90]] });
+  expect(await stateOf(now)).toMatchObject({ seen: [[60, 90]] });
 });

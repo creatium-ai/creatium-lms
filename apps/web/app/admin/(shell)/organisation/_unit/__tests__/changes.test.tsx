@@ -385,6 +385,19 @@ describe('adding a unit', () => {
     });
   });
 
+  it('closes the choice of kind while the team is being saved, as it was sent', async () => {
+    vi.mocked(changeUnitAction).mockReturnValue(Promise.withResolvers<UnitChangeResult>().promise);
+    const { user } = show(UNITS);
+    await user.click(button('Add team'));
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'West');
+    await user.click(screen.getByRole('button', { name: /^Kind/ }));
+    await user.click(button('Add'));
+    const division = screen.getByRole('radio', { name: 'Division' });
+    await user.click(division);
+    expect(isOff(division)).toBe(true);
+    expect(division.getAttribute('aria-checked')).toBe('false');
+  });
+
   it('offers no kinds under a team, which can hold only teams', async () => {
     const team = aUnit({ name: 'Quay team', kind: 'team' });
     const { user } = show([team], { unit: team });

@@ -151,7 +151,8 @@ export interface OldFile {
 
 export interface OldLms {
   connect(code: string): Promise<ConnectMoveResponse>;
-  size(key: string): Promise<MoveSize>;
+  /** `mark`: see `placeOfMark`. */
+  size(key: string, mark?: string): Promise<MoveSize>;
   pause(key: string): Promise<void>;
   rows(key: string, table: string, after: string[] | null): Promise<MoveRows>;
   files(key: string, after: MoveFilesBody['after']): Promise<MoveFiles>;
@@ -209,7 +210,7 @@ export function oldLms(
     });
   return {
     connect: (code) => json(ConnectMoveResponse, 'connect', { code }),
-    size: (key) => json(MoveSize, 'size', { key }),
+    size: (key, mark) => json(MoveSize, 'size', { key, mark }),
     pause: (key) => done('pause', key),
     rows: (key, table, after) => json(MoveRows, 'rows', { key, table, after }),
     files: (key, after) => json(MoveFiles, 'files', { key, after }),

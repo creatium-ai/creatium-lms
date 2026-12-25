@@ -28,6 +28,12 @@ describe('changing an item of the library', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
   });
 
+  it('draws the library again when someone else had changed the item', async () => {
+    vi.mocked(changeLibraryItem).mockResolvedValue({ ok: false, kind: 'conflict' });
+    expect(await changeItem(ID, { title: 'Prices' })).toEqual({ kind: 'conflict' });
+    expect(revalidatePath).toHaveBeenCalledWith('/admin/courses/library');
+  });
+
   it.each([
     ['an id that is none', '../courses', { title: 'Prices' }],
     ['a field it does not have', ID, { owner: 'me' }],

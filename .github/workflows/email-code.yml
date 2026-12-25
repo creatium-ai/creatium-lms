@@ -5,6 +5,8 @@ on:
       - 'deploy/keycloak/email-code/**'
       - 'deploy/keycloak/themes/open-lms/login/footer.ftl'
       - 'deploy/keycloak/lms-realm.json'
+      - 'deploy/keycloak/apply-authenticator-step.sh'
+      - 'scripts/__tests__/authenticator_step.py'
       - 'deploy/docker/keycloak.Dockerfile'
       - 'deploy/docker/keycloak-start.sh'
       - 'scripts/__tests__/email-code-*'

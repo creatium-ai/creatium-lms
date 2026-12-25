@@ -50,7 +50,8 @@ describe.each(THEMES)('$name', ({ id, Analytics }) => {
     show({ courses: NONE }, skills, open);
   const figure = (label: string) => screen.getByText(label).nextElementSibling!;
 
-  describe('all courses', () => {
+  // Atlas draws these its own way, with a test beside it.
+  describe.runIf(id !== 'atlas')('all courses', () => {
     it('shows the totals, the months and the recent courses', () => {
       const months = learningSummary().months.with(-1, { month: '2026-12', completed: 3 });
       show({

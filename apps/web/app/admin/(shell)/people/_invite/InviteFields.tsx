@@ -103,9 +103,6 @@ function TeamField({ form, setup }: FieldProps & { setup: InviteSetup }): JSX.El
   if (setup.teams === 'unknown') {
     return null;
   }
-  if (setup.teams === 'none') {
-    return <S.Quiet>{C.NO_TEAMS}</S.Quiet>;
-  }
   return (
     <RemoteSearchSelect
       label={C.TEAM_LABEL}
@@ -151,16 +148,28 @@ function NoMail({ path }: { path?: string }): JSX.Element {
   );
 }
 
+/** As what, and into which team. With no team to choose, a line under the role says so. */
+function RoleAndTeam(props: FieldProps & { setup: InviteSetup }): JSX.Element {
+  return props.setup.teams === 'none' ? (
+    <S.FieldGroup>
+      <RoleField {...props} />
+      <S.Quiet>{C.NO_TEAMS}</S.Quiet>
+    </S.FieldGroup>
+  ) : (
+    <S.Pair>
+      <RoleField {...props} />
+      <TeamField {...props} />
+    </S.Pair>
+  );
+}
+
 /** Who to invite, as what, and into which team; then any problem that is not about one field. */
 export function InviteFields({ form, setup, field }: InviteFieldsProps): JSX.Element {
   return (
     <>
       {setup.mailReady ? null : <NoMail path={setup.mailPath} />}
       <EmailsField form={form} field={field} />
-      <S.Pair>
-        <RoleField form={form} setup={setup} />
-        <TeamField form={form} setup={setup} />
-      </S.Pair>
+      <RoleAndTeam form={form} setup={setup} />
       {form.state.problem ? <Problem text={form.state.problem} /> : null}
     </>
   );

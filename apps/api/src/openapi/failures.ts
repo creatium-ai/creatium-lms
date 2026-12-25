@@ -41,6 +41,7 @@ const MEANING: Partial<Record<ErrorCode, string>> = {
   video_unreadable: 'the video is damaged, or its length cannot be read.',
   playback_expired: 'the address no longer plays, so ask for a new one.',
   package_refused: 'the package cannot be used, and `details` says why.',
+  move_finishing: 'another LMS is moving here right now, so nothing can be added until it is done.',
   content_unavailable: 'this server is not set up for this kind of course.',
 };
 
