@@ -21,7 +21,8 @@ export type AdminOwnIconName =
   | 'chip'
   | 'openOut'
   | 'help'
-  | 'ask';
+  | 'ask'
+  | 'lifeRing';
 export type AdminIconName = MakerIconName | AdminOwnIconName;
 
 export interface AdminMenuEntry {

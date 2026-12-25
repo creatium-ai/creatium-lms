@@ -11,8 +11,8 @@ import { toRow, type HelpView } from './view';
 export async function helpPage(draw: (view: HelpView) => JSX.Element): Promise<JSX.Element> {
   const support = await loadSupport();
   if (support.ok) {
-    const { writeTo, requests } = support.data;
-    return draw({ writeTo, requests: requests.map((request) => toRow(request)) });
+    const { writeTo, paid, requests } = support.data;
+    return draw({ writeTo, paid, requests: requests.map((request) => toRow(request)) });
   }
   return support.kind === 'not_found' ? (
     <PageNotFound />

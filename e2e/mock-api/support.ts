@@ -23,9 +23,14 @@ const requestsOf = (state: State): SupportRequest[] =>
     asked('Import people from a file', 16),
   ]);
 
+const paid = {
+  price: '$10 a month',
+  includes: ['Help setting up', 'Help moving your courses', 'Calls with our team'],
+};
+
 function read({ state }: Call): Answer {
   const writeTo = state.mail === 'not_configured' ? { writeTo: HELP_ADDRESS } : {};
-  return { status: 200, body: { ...writeTo, requests: requestsOf(state) } };
+  return { status: 200, body: { ...writeTo, paid, requests: requestsOf(state) } };
 }
 
 function ask({ state, body }: Call): Answer {

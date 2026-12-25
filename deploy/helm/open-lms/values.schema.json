@@ -216,6 +216,15 @@
           "type": "string",
           "pattern": "^([^\\s<>@,;]+@[^\\s<>@,;]+)?$"
         },
+        "SUPPORT_PRICE": {
+          "description": "What paid support costs, in your own words.",
+          "type": "string",
+          "maxLength": 40
+        },
+        "SUPPORT_INCLUDES": {
+          "description": "What paid support holds: up to 6 lines, with | between them.",
+          "type": "string"
+        },
         "LMS_PUBLIC_URL": {
           "description": "Public address of the API for LTI tools: https, unless it is localhost.",
           "type": "string",

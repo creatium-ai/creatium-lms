@@ -94,10 +94,11 @@ export function registerSupportRoutes(api: Api, db: () => Database, desk: Suppor
     response: Support,
     errors: ['not_found'],
     handler: async ({ principal }): Promise<Support> => {
-      const { email } = settingsOf(desk);
+      const { email, paid } = settingsOf(desk);
       const rows = await listSupportRequests(db(), principal.organisationId);
       return {
         ...(desk.mailer.configured ? {} : { writeTo: email }),
+        ...(paid && { paid }),
         requests: rows.map((row) => toRequest(row)),
       };
     },

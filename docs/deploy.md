@@ -1664,6 +1664,16 @@ emailed to that address. A reply goes to the admin who asked.
 - If the email does not go out, the question stays in the list, marked "Not sent".
 - A value that is not one address stops the API at start.
 
+To offer paid support as well, set both of these on the API. **Get help** then shows it with its
+price, and **Talk to us** opens the same form. Nothing is paid in the LMS.
+
+| Setting            | What it is                                                      | Example                                |
+| ------------------ | --------------------------------------------------------------- | -------------------------------------- |
+| `SUPPORT_PRICE`    | The price in your own words, up to 40 characters.               | `$10 a month`                          |
+| `SUPPORT_INCLUDES` | What it holds: up to 6 lines of 80 characters, with \| between. | `Help setting up\|Calls with our team` |
+
+In a `.env` file for Compose, put the price in single quotes, so `$` is read as it is.
+
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
