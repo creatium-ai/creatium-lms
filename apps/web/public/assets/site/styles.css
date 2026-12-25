@@ -287,21 +287,6 @@ body {
   height: 36px;
   object-fit: contain;
 }
-#site .hosts .few {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: auto;
-  height: 36px;
-}
-#site .hosts .few img {
-  box-sizing: border-box;
-  width: 23px !important;
-  height: 23px !important;
-  padding: 3px;
-  border-radius: 7px;
-  background: #fff;
-}
 .hand {
   display: flex;
   flex-wrap: wrap;
@@ -358,17 +343,6 @@ body {
   }
   .hosts a:last-child:nth-child(odd) {
     grid-column: 1 / -1;
-  }
-  .hosts a:nth-child(4) .few {
-    display: grid !important;
-    grid-template-columns: repeat(2, 20px);
-    gap: 3px !important;
-    height: auto !important;
-  }
-  .hosts a:nth-child(4) .few img {
-    width: 20px !important;
-    height: 20px !important;
-    padding: 3px;
   }
 }
 .b {
