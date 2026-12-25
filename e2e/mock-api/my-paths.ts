@@ -1,5 +1,6 @@
 // The learner's own learning paths, answered the way the real API answers them.
 import type { MyPath, MyPathDetail, MyPaths } from '@open-lms/contracts';
+import type { MockEnrolment } from './courses.ts';
 import type { Answer } from './learning.ts';
 import type { MockPath } from './my-paths-data.ts';
 import type { Session } from './sessions.ts';
@@ -40,6 +41,18 @@ function summaryOf(session: Session, path: MockPath): MyPath {
 
 /** A path without a published course is hidden from its learners. */
 const isShown = (session: Session, path: MockPath): boolean => coursesOf(session, path).length > 0;
+
+/** The soonest day a path asks for a course that is still to do. Left out when there is none. */
+export function pathDayOf(
+  { paths }: Session,
+  { course, completedAt }: MockEnrolment,
+): { pathDueAt?: string } {
+  const [pathDueAt] = paths
+    .filter(({ courseIds }) => courseIds.includes(course.id))
+    .flatMap(({ dueAt }) => dueAt ?? [])
+    .sort();
+  return completedAt === null && pathDueAt ? { pathDueAt } : {};
+}
 
 /** The caller's paths, soonest due first and those without a date last. */
 export function listPaths(session: Session): Answer {

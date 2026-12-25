@@ -37,7 +37,7 @@ async function latestAfterSync(
     .values({ ...at, clientId, ...box.seal(clientSecret, { ...at, use: 'app' }) });
   await t.db
     .insert(schema.connectorConnections)
-    .values({ ...at, userId, ...box.seal('lasting', { ...at, userId }) });
+    .values({ ...at, userId, coachesMayUse: true, ...box.seal('lasting', { ...at, userId }) });
   const personal = {
     returnUrl: 'https://lms.example.test/connections/return',
     providers: [githubProvider(), jiraProvider()],

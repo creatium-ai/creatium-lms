@@ -103,10 +103,10 @@ describe('next steps', () => {
     expect(link.getAttribute('href')).toBe('/learner');
   });
 
-  it('tells an administrator who just set up a one-time code how to get in', () => {
+  it('says nothing of a one-time code to someone whose role does not wait for one', () => {
     renderInTheme(<StateCard state={state('no_admin_access')} {...PATHS} />);
-    expect(screen.getByText(/Sign out, then sign in again with a new code/)).toBeTruthy();
-    expect(button('Sign out')).toBeTruthy();
+    expect(screen.getByText(/an administrator can give it a role/)).toBeTruthy();
+    expect(screen.queryByText(/code/)).toBeNull();
   });
 
   it.each([

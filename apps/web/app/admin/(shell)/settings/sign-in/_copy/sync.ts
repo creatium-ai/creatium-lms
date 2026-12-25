@@ -61,6 +61,9 @@ export const DONE = { revoked: 'The token was revoked.' } as const;
 
 /** A token by the name it was given, or said to have none. */
 export const nameOf = (label: string | null): string => label ?? NO_NAME;
+/** In a sentence, where one with no name needs the time it was made to be told from another. */
+export const calledBy = (label: string | null, made: string): string =>
+  label ?? `with no name, created ${made}`;
 export const revokeLabel = (name: string): string => `Revoke the token ${name}`;
 export const revokeTitle = (name: string): string => `Revoke the token ${name}?`;
 export const REVOKE_TEXT =

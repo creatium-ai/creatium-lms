@@ -1,86 +1,12 @@
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
-import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import { type Transaction } from '../audit.js';
-import { SAMPLE_ORGANISATION_ID } from '../sample-data/ids.js';
-import * as schema from '../schema.js';
+import { recordAudit, type Transaction } from '../audit.js';
+import { BY_HAND, insertRole } from '../people/roles.js';
+import { organisations, roleAssignments, users } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { countMovedRows, countRows, type MovedCounts } from './count.js';
-import { LEFT_TABLES } from './left-tables.js';
+import { countMovedRows, type MovedCounts } from './count.js';
+import { addedTo, holdAdmin, newLms, type Admin } from './new-lms.js';
 import { type MovedRow } from './read.js';
-import { onlyReadyMade, READY_MADE_TABLES } from './ready-made.js';
-import { MOVED_TABLES } from './tables.js';
-import { type MovedTable } from './types.js';
 import { writeArrivingCompany } from './write.js';
-
-const { organisations, roleAssignments, users } = schema;
-
-/** What a new LMS has once its first admin has signed in and answered the questions of the setup. */
-const OF_A_NEW_LMS: readonly PgTable[] = [
-  organisations,
-  schema.organisationSetups,
-  users,
-  roleAssignments,
-  schema.learnerActivity,
-  schema.auditEvents,
-];
-
-const ofCompany = (table: PgTable): boolean =>
-  getTableConfig(table).columns.some(({ name }) => name === 'organisation_id');
-
-/** The tables that are empty in an LMS nobody has put anything in, apart from ready-made courses. */
-const TO_BE_EMPTY: readonly MovedTable[] = [
-  ...MOVED_TABLES.filter(
-    ({ table }) => !OF_A_NEW_LMS.includes(table) && !READY_MADE_TABLES.includes(table),
-  ),
-  ...LEFT_TABLES.filter(({ is, table }) => is === 'stays' && ofCompany(table)).map(({ table }) => ({
-    table,
-    moves: [],
-  })),
-];
-
-interface Admin {
-  organisationId: string;
-  email: string;
-  subject: string | null;
-}
-
-/** The admin, if they are alone in a company nobody has put anything in. */
-async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefined> {
-  const [admin] = await tx
-    .select({
-      organisationId: users.organisationId,
-      email: users.email,
-      subject: users.externalId,
-    })
-    .from(users)
-    .innerJoin(organisations, eq(organisations.id, users.organisationId))
-    .where(and(eq(users.id, adminId), isNull(organisations.closedAt)))
-    // Until the transaction ends nothing can be added to the company: that needs a key on it.
-    .for('update');
-  if (!admin) {
-    return undefined;
-  }
-  const { organisationId } = admin;
-  const people = await tx.$count(users, eq(users.organisationId, organisationId));
-  const rows = Object.values(await countRows(tx, TO_BE_EMPTY, organisationId));
-  const empty = people === 1 && rows.every((count) => count === 0);
-  return empty && (await onlyReadyMade(tx, organisationId)) ? admin : undefined;
-}
-
-/** The admin of a new LMS, and which companies there are beside their own empty one. */
-async function newLms(tx: Transaction, adminId: string) {
-  const admin = await aloneIn(tx, adminId);
-  if (!admin) {
-    return undefined;
-  }
-  const others = await tx
-    .select({ id: organisations.id })
-    .from(organisations)
-    .where(
-      and(ne(organisations.id, admin.organisationId), ne(organisations.id, SAMPLE_ORGANISATION_ID)),
-    );
-  return { admin, others: others.map(({ id }) => id) };
-}
 
 export type MoveInStarted = 'started' | 'not_empty' | 'address_taken';
 
@@ -128,6 +54,11 @@ export interface MoveInEnd {
   role: string;
   /** What the old LMS counted. */
   counts: MovedCounts;
+  /**
+   * Who `checkMoveIn` found the admin to be in the company that arrives. With it nothing is
+   * checked again: the old LMS has closed for good by then, so the company has to open.
+   */
+  personId?: string;
 }
 
 /**
@@ -136,8 +67,16 @@ export interface MoveInEnd {
  * `not_arriving`: the company is not here, as after a cancel, or it is open already.
  */
 export type MoveInFinished =
-  | { status: 'finished' | 'not_empty' | 'not_the_admin' | 'not_arriving' }
+  | {
+      status: 'finished';
+      /** What was put in the admin's own company after the check, and went with it. */
+      lost?: MovedCounts;
+    }
+  | { status: 'not_empty' | 'not_the_admin' | 'not_arriving' }
   | { status: 'incomplete'; tables: string[] };
+
+type NotReady = Exclude<MoveInFinished, { status: 'finished' }>;
+export type MoveInChecked = { status: 'ready'; personId: string } | NotReady;
 
 /** Holds the company, so no page is written to it between the counting and the opening. */
 async function isArriving(tx: Transaction, organisationId: string): Promise<boolean> {
@@ -149,45 +88,86 @@ async function isArriving(tx: Transaction, organisationId: string): Promise<bool
   return held.length === 1;
 }
 
-async function open(tx: Transaction, admin: Admin, organisationId: string, personId: string) {
+/** A role that a sign-in group gave goes at the first sign-in here, where there are no groups yet. */
+async function keepRole(tx: Transaction, { organisationId, role }: MoveInEnd, userId: string) {
+  const actor = { organisationId, id: null, requestId: null };
+  if (await insertRole(tx, actor, { userId, role, source: BY_HAND })) {
+    await recordAudit(tx, actor, { action: 'role.given', targetId: userId, details: { role } });
+  }
+}
+
+type Ready = { admin: Admin; personId: string };
+
+async function open(tx: Transaction, { admin, personId }: Ready, end: MoveInEnd) {
   // First: a sign-in account belongs to one person at a time.
   await tx.delete(organisations).where(eq(organisations.id, admin.organisationId));
   await tx
     .update(users)
     .set({ externalId: admin.subject, status: 'active' })
     .where(eq(users.id, personId));
+  await keepRole(tx, end, personId);
   await tx
     .update(organisations)
     .set({ closedAt: null })
-    .where(eq(organisations.id, organisationId));
+    .where(eq(organisations.id, end.organisationId));
+}
+
+/** The old LMS is closed for good, so whatever happened here since the check is no reason to stop. */
+async function closedThere(
+  tx: Transaction,
+  end: MoveInEnd,
+  personId: string,
+): Promise<Ready | NotReady> {
+  const admin = await holdAdmin(tx, end.adminId);
+  const arriving = await isArriving(tx, end.organisationId);
+  return admin && arriving ? { admin, personId } : { status: 'not_arriving' };
+}
+
+async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | NotReady> {
+  const { adminId, organisationId, role, counts } = end;
+  // First the admin, whom a cancel at the same moment holds as well: one of the two then waits.
+  const lms = await newLms(tx, adminId);
+  if (!(await isArriving(tx, organisationId))) {
+    return { status: 'not_arriving' };
+  }
+  if (lms?.others.join() !== organisationId) {
+    return { status: 'not_empty' };
+  }
+  const written = await countMovedRows(tx, organisationId);
+  const tables = Object.keys(written).filter((table) => written[table] !== counts[table]);
+  if (tables.length > 0) {
+    return { status: 'incomplete', tables };
+  }
+  const personId = await sameAdmin(tx, organisationId, lms.admin.email, role);
+  return personId ? { admin: lms.admin, personId } : { status: 'not_the_admin' };
 }
 
 /**
  * Opens the company once every row is there. In one step the admin becomes the person they were
- * on the old LMS, and the empty company they began in goes.
+ * on the old LMS, and the company they began in goes. Nobody can add anything to that one since the
+ * check, but what was on its way at that very moment goes with it, and the answer says so.
  */
 export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
-  const { adminId, organisationId, role, counts } = end;
   return db.transaction(async (tx) => {
-    // First the admin, whom a cancel at the same moment holds as well: one of the two then waits.
-    const lms = await newLms(tx, adminId);
-    if (!(await isArriving(tx, organisationId))) {
-      return { status: 'not_arriving' };
+    const { personId } = end;
+    const ready = await (personId ? closedThere(tx, end, personId) : readyToOpen(tx, end));
+    if ('status' in ready) {
+      return ready;
     }
-    if (lms?.others.join() !== organisationId) {
-      return { status: 'not_empty' };
-    }
-    const written = await countMovedRows(tx, organisationId);
-    const tables = Object.keys(written).filter((table) => written[table] !== counts[table]);
-    if (tables.length > 0) {
-      return { status: 'incomplete', tables };
-    }
-    const personId = await sameAdmin(tx, organisationId, lms.admin.email, role);
-    if (!personId) {
-      return { status: 'not_the_admin' };
-    }
-    await open(tx, lms.admin, organisationId, personId);
-    return { status: 'finished' };
+    const lost = await addedTo(tx, ready.admin.organisationId);
+    await open(tx, ready, end);
+    return { status: 'finished', ...(Object.keys(lost).length > 0 && { lost }) };
+  });
+}
+
+/**
+ * What `finishMoveIn` would answer, without opening anything. It is asked before the old LMS
+ * closes for good, because after that the company has to be able to open here.
+ */
+export function checkMoveIn(db: Database, end: MoveInEnd): Promise<MoveInChecked> {
+  return db.transaction(async (tx) => {
+    const ready = await readyToOpen(tx, end);
+    return 'status' in ready ? ready : { status: 'ready', personId: ready.personId };
   });
 }
 

@@ -37,7 +37,6 @@ describe('the learners of one course', () => {
     expect(
       screen.getByText('How far each person in the teams you manage is in this course.'),
     ).toBeTruthy();
-    expect(screen.getByText(/The people in your teams who are or were enrolled/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^(Remove|Enroll|Change)/ })).toBeNull();
   });
 

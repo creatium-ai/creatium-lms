@@ -35,6 +35,10 @@ export const ERROR_CODES = [
   'precondition_failed',
   'package_refused',
   'content_unavailable',
+  /** The company of another LMS is about to take the place of this empty one. */
+  'move_finishing',
+  /** The same, but the old LMS has not answered for a while, or somebody has to look at the move. */
+  'move_waiting',
   /** Storage does not have a file of the company, or not all of it. Asking again is no use. */
   'file_missing',
   'too_many_requests',
@@ -50,6 +54,10 @@ export const ERROR_CODES = [
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
+
+export const MOVE_FINISHING_MESSAGE = 'A move is finishing. Try again in a minute.';
+export const MOVE_WAITING_MESSAGE =
+  'A move is waiting for the old LMS. Go on with the move or cancel it before you change anything here.';
 
 export function companyLimitMessage(
   kind: 'people' | 'storage',

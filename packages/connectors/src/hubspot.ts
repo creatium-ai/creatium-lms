@@ -141,6 +141,7 @@ export function hubspotProvider(): PersonalProvider {
   return {
     id: 'hubspot',
     name: 'HubSpot',
+    kinds: ['account', 'deal'],
     signInUrl: (ask) => signInUrl(SETTINGS, ask),
     finish: (app, answer, signal) => finishSignIn(SETTINGS, app, answer, signal),
     open: (app, token, renewed) => {

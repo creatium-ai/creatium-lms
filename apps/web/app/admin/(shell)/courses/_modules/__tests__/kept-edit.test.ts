@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editOf } from '../edit';
 import { forgetEdit, keepEdit, KEPT_COURSES, readKeptEdit } from '../kept-edit';
-import { theModules } from '../../../../../../test/modules';
+import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 
 const ADMIN = 'an-organisation:a-person';
 const ANOTHER = 'an-organisation:another-person';
@@ -13,6 +13,12 @@ const keepCourses = (count: number): void => {
     keepEdit(ADMIN, course(place), changed(place));
   }
 };
+/** A module whose one item has a description of so many characters. */
+const aModuleOf = (length: number) => ({
+  id: moduleId(9),
+  title: 'Long',
+  items: [anItem(9, 'Notes', { description: 'x'.repeat(length) })],
+});
 const revisionOf = (place: number): number | undefined =>
   readKeptEdit(ADMIN, course(place))?.revision;
 
@@ -64,6 +70,18 @@ describe('the unsaved changes this tab keeps', () => {
     keepCourses(3);
     expect(revisionOf(3)).toBe(3);
     expect(revisionOf(2)).toBeUndefined();
+  });
+
+  it('keeps those of the other courses when those of one are too large for the tab', () => {
+    keepCourses(2);
+    const two = window.sessionStorage.getItem('open-lms.course-content.v2') ?? '';
+    tab(two.length + 10);
+    keepCourses(2);
+    const tooLarge = editOf(theModules({ modules: [aModuleOf(two.length)] }));
+    keepEdit(ADMIN, course(3), tooLarge);
+    expect(revisionOf(3)).toBeUndefined();
+    expect(revisionOf(2)).toBe(2);
+    expect(revisionOf(1)).toBe(1);
   });
 
   it('shows another person none of them, and keeps none for the first', () => {
