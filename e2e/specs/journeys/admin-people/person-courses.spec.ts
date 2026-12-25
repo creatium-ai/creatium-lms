@@ -44,7 +44,7 @@ test('the page opens on how they are doing and what is left to do', async ({
   await test.step('the numbers at the top are those of the two lists', async () => {
     await expect(people.number('Courses done')).toHaveText('5 of 6');
     await expect(people.number('In progress')).toHaveText('0');
-    await expect(people.number('Last active')).not.toBeEmpty();
+    await expect(people.number('Last learned')).not.toBeEmpty();
     await expect(people.coursesTab('To do 1')).toHaveAttribute('aria-selected', 'true');
     await expect(people.courses).toHaveText(['Discovery calls, part 6Not started']);
   });

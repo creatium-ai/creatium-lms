@@ -3,7 +3,7 @@
 import { styled } from '@mui/material/styles';
 import type { PersonLearning } from '@open-lms/contracts';
 import type { JSX, ReactNode } from 'react';
-import { LAST_ACTIVE, NEVER } from '../_copy/people';
+import { LAST_LEARNED, NEVER } from '../_copy/people';
 import { ActiveDay } from '../_list/ActiveDay';
 
 const COPY = {
@@ -61,7 +61,7 @@ export function PersonNumbers({ learning }: { learning: PersonLearning }): JSX.E
   return (
     <Numbers>
       <Courses {...learning} />
-      <One name={LAST_ACTIVE}>
+      <One name={LAST_LEARNED}>
         {lastActiveAt === null ? NEVER : <ActiveDay at={lastActiveAt} />}
       </One>
     </Numbers>

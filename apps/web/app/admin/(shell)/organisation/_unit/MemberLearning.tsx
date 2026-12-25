@@ -17,7 +17,7 @@ function LastActive({ given, lastActiveAt }: PersonLearning): JSX.Element | null
     <>
       {' '}
       <S.Day>
-        <S.Words>{lastActiveAt === null ? '· ' : LEARNING_COPY.active}</S.Words>
+        <S.Words>{lastActiveAt === null ? '· ' : LEARNING_COPY.lastLearned}</S.Words>
         <span>
           {lastActiveAt === null ? (
             LEARNING_COPY.notStarted

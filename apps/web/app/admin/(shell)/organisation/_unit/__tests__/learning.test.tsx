@@ -36,7 +36,7 @@ afterEach(() => {
 describe('how each person of a team is doing', () => {
   it('says the courses done and the day they last learned, with a bar', () => {
     expect(facts({ given: 4, done: 2, lastActiveAt: daysAgo(6) })).toBe(
-      '2 of 4 done · active 6 days ago',
+      '2 of 4 done · last learned 6 days ago',
     );
     expect(bar()?.style.width).toBe('50%');
   });
@@ -53,7 +53,7 @@ describe('how each person of a team is doing', () => {
 
   it('still says when a person learned who has no courses now', () => {
     expect(facts({ given: 0, done: 0, lastActiveAt: daysAgo(0) })).toBe(
-      'No courses · active today',
+      'No courses · last learned today',
     );
   });
 

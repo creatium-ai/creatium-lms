@@ -5,7 +5,7 @@ import { expectSound } from '../../../helpers/sound';
 import { UNITS } from '../../../mock-api/org-tree-data';
 import { OrgTreePage } from '../../../pages/org-tree-page';
 
-const HOW_THEY_DO = /(\d+ of \d+ done|No courses)( · (active .+|not started))?/;
+const HOW_THEY_DO = /(\d+ of \d+ done|No courses)( · (last learned .+|not started))?/;
 const PHONE = 390;
 const WIDTHS = [360, PHONE, 768, 1024, 1280, 1920];
 

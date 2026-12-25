@@ -32,21 +32,21 @@ describe('the first three facts of a person', () => {
     expect(numbers({ given: 27, done: 15, inProgress: 3, lastActiveAt: NOW })).toEqual({
       'Courses done': '15 of 27',
       'In progress': '3',
-      'Last active': 'Today',
+      'Last learned': 'Today',
     });
   });
 
   it('say so of a person without courses who never learned', () => {
     expect(numbers({ given: 0, done: 0, inProgress: 0, lastActiveAt: null })).toEqual({
       Courses: 'None yet',
-      'Last active': 'Never',
+      'Last learned': 'Never',
     });
   });
 
   it('leave out what an older API does not count', () => {
     expect(numbers({ given: 2, done: 1, lastActiveAt: NOW })).toEqual({
       'Courses done': '1 of 2',
-      'Last active': 'Today',
+      'Last learned': 'Today',
     });
   });
 
