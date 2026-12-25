@@ -1,7 +1,7 @@
 import { CompleteSetup, UNNAMED_ORGANISATION, type Setup } from '@open-lms/contracts';
 import { useRef, useState, type RefObject } from 'react';
-import { saveSetup } from './actions';
-import { BRAND } from './copy';
+import { saveSetup, type SaveProblem } from './actions';
+import { BRAND, COPY } from './copy';
 
 export interface NameDraft {
   field: RefObject<HTMLInputElement | null>;
@@ -16,6 +16,14 @@ export interface NameDraft {
 }
 
 const FAILED = { kind: 'failed' } as const;
+/** Trying again cannot help with these. A name that is wrong is said at its field. */
+const WORDS: Record<SaveProblem, string | null> = {
+  name: null,
+  company_changed: COPY.otherLms,
+  refused: COPY.refused,
+  conflict: BRAND.failed,
+  failed: BRAND.failed,
+};
 
 const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? '' : name);
 
@@ -50,7 +58,7 @@ export function useName(company: string, setup: Setup, onSaved: (setup: Setup) =
       onSaved(result.setup);
       return true;
     }
-    setProblem(result.kind === 'name' ? null : BRAND.failed);
+    setProblem(WORDS[result.kind]);
     if (result.kind === 'name') {
       refuse();
     }

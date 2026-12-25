@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { ShellLink } from '../../../admin/_ui/parts';
 import { RetryButton } from '../../../admin/_ui/StateActions';
+import { addedText } from '../../_courses/course-row';
 import type { CourseCard } from '../../_home/model';
 import { coursePath, upskillPath } from '../../_ui/routes';
 import { CardPages } from './CardPages';
@@ -29,7 +30,7 @@ function Card({ course }: { course: CourseCard }): JSX.Element {
         className={styles.dot}
         data-level={course.state}
         role="img"
-        aria-label={STATE[course.state]}
+        aria-label={course.added ? addedText(course.added) : STATE[course.state]}
       />
       <Score score={course.percent} none="Not started yet" />
       <div className={styles.actions}>

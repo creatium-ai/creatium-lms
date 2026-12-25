@@ -1,11 +1,14 @@
 import type { JSX } from 'react';
-import type { CourseRow } from '../../_courses/course-row';
+import { addedText, type CourseRow } from '../../_courses/course-row';
 import { LocalDate } from '../../_courses/LocalDate';
 import type { PathDue } from '../../_courses/path-groups';
 import { longDay } from '../../_learning/model';
 
+/** Finished once, also when a lesson was added since. */
+const wasFinished = ({ state, added }: CourseRow): boolean => state === 'completed' || added > 0;
+
 function State({ row }: { row: CourseRow }): JSX.Element {
-  if (row.state === 'completed') {
+  if (wasFinished(row)) {
     return <>Completed {row.completedAt === null ? null : <LocalDate iso={row.completedAt} />}</>;
   }
   return <>{row.state === 'in_progress' ? `In progress · ${row.percent}%` : 'Not started'}</>;
@@ -30,7 +33,8 @@ export function CourseStatus({ row, due }: { row: CourseRow; due?: PathDue }): J
       <span>
         <State row={row} />
       </span>
-      {due === undefined || row.state === 'completed' ? null : <Due due={due} />}
+      {row.added > 0 ? <strong>{addedText(row.added)}</strong> : null}
+      {due === undefined || wasFinished(row) ? null : <Due due={due} />}
       {row.href === null ? <span>No longer available</span> : null}
     </>
   );

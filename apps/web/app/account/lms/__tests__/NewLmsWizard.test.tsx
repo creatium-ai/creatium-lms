@@ -85,6 +85,17 @@ it('says one line about a taken address, with a free one to try', async () => {
   expect(screen.getAllByText(/address is taken/)).toHaveLength(1);
 });
 
+it('says that the address is of an LMS they already have, not only that it is taken', async () => {
+  suggest.mockResolvedValue('pine-2');
+  create.mockResolvedValue({ ok: false, why: 'yours' });
+  show();
+  await userEvent.type(field(/Address/), 'pine');
+  await send();
+  expect(await screen.findByText(/already have an LMS at this address/)).toBeTruthy();
+  expect(field(/Address/)).toBe(document.activeElement);
+  expect(screen.queryByText(/address is taken/)).toBeNull();
+});
+
 it('says on the step why no more can be made', async () => {
   create.mockResolvedValue({ ok: false, why: 'account_limit' });
   show();
