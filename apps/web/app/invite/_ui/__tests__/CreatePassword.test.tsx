@@ -1,11 +1,15 @@
 import { cleanup, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PasswordResult } from '../../_actions/create-password';
 import * as C from '../copy';
 import { INVITE, NAME, showCreate, TYPED } from './create-password-kit';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
+beforeEach(() => {
+  // jsdom has no scrolling of its own.
+  Element.prototype.scrollIntoView = vi.fn();
+});
 afterEach(cleanup);
 
 const described = (input: HTMLElement): string =>

@@ -33,9 +33,12 @@ const BY_CODE: Partial<Record<ApiFailure['code'], Problem>> = {
 };
 
 /** What to say when an LMS was not made. */
-export function problemOf({ code, paths = [] }: ApiFailure): Problem {
+export function problemOf({ code, paths = [], lmsLimit }: ApiFailure): Problem {
   if (code === 'conflict') {
-    return paths.includes('body.slug') ? 'taken' : 'account_limit';
+    if (paths.includes('body.slug')) {
+      return 'taken';
+    }
+    return paths.includes('companies') ? (lmsLimit ?? 'account_limit') : 'failed';
   }
   if (code === 'validation_failed') {
     return (

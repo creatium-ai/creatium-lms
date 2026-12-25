@@ -7,7 +7,7 @@ export {
   type MoveInStarted,
 } from './arrive.js';
 export { cancelMoveOut, makeMoveCode, readMoveOut, type MoveOut } from './leave.js';
-export { cancelMoveByKey, connectMove, pauseForMove } from './new-server.js';
+export { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from './new-server.js';
 export { type MoveKey } from './key.js';
 export { companiesWithOverdueMove, endOverdueMove } from './overdue.js';
 export {

@@ -72,6 +72,29 @@ test('a labelled link of the library is found with its type', async ({ page, sig
   await expect(courses.dialog.getByRole('listitem').first()).toContainText('Video');
 });
 
+async function checkRotation(page: Page, isMobile: boolean): Promise<void> {
+  const initial = page.viewportSize();
+  if (isMobile || !initial) {
+    return;
+  }
+  const frame = page.locator('main iframe');
+  for (const size of [
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(size);
+    const box = await frame.boundingBox();
+    if (!box) {
+      throw new Error('Video disappeared after rotation');
+    }
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width + 1);
+    expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
+    await expect(page.frameLocator('iframe').getByRole('button')).toHaveText('Playing');
+  }
+  await page.setViewportSize(initial);
+}
+
 test('a learner plays it inside the course page, and finishes it', async ({
   page,
   signInAs,
@@ -97,12 +120,37 @@ test('a learner plays it inside the course page, and finishes it', async ({
   const width = page.viewportSize()?.width ?? 0;
   expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
   expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(16 / 9, 1);
+  await checkRotation(page, isMobile);
   await expectSound(page);
   await expectNoA11yViolations(page);
 
   await learner.button('I have finished').click();
   await expect(learner.itemCompleted).toBeVisible();
   await expect(frame).toBeVisible();
+});
+
+test('an interactive lesson uses the available tablet height', async ({ page, signInAs }) => {
+  const learner = new LearnerModulesPage(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await answerLessons(page);
+  await signInAs('linked-learner');
+  await learner.open(`/courses/${MODULE_COURSES.linked}/items/${itemId('linked', 2)}`);
+  await learner.button('Start the assessment').click();
+  const frame = learner.main.locator('iframe');
+  await expect(frame).toBeVisible();
+  const bounds = await frame.boundingBox();
+  expect(bounds?.height).toBeGreaterThan(760);
+  expect(bounds?.height).toBeLessThanOrEqual(1024);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const next = learner.main.locator('[data-in-reach]');
+  await expect(next).toHaveCSS('position', 'static');
+  const fallback = learner.main.getByRole('link', { name: 'Open it in a new tab.' });
+  const linkBox = await fallback.boundingBox();
+  const actions = await next.boundingBox();
+  if (!linkBox || !actions) {
+    throw new Error('Missing lesson actions');
+  }
+  expect(linkBox.y + linkBox.height).toBeLessThanOrEqual(actions.y);
 });
 
 test('a labelled link for a new tab still opens there', async ({ page, context, signInAs }) => {

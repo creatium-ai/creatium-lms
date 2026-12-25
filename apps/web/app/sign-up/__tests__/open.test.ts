@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { COMPANY_HEADERS } from '@open-lms/contracts';
+import { COMPANY_HEADERS, NewLmsResponse } from '@open-lms/contracts';
 import { NextRequest, type NextResponse } from 'next/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { personWith } from '../../../test/me';
+import { readAnswer } from '../../_api/call';
 import type { MeRequest } from '../../_api/me';
 import { refusedIn } from '../../_lms/wanted-lms';
 import { GET } from '../open/route';
@@ -109,10 +110,13 @@ it.each([
 });
 
 it.each([
-  ['body.slug', 'taken'],
-  ['companies', 'account_limit'],
-])('keeps what they typed and the reason when %s is refused', async (path, why) => {
-  refused('conflict', [path]);
+  ['body.slug', 'full', 'taken'],
+  ['companies', 'account_limit', 'account_limit'],
+  ['companies', 'full', 'full'],
+])('keeps what they typed and the reason for %s (%s)', async (path, message, why) => {
+  const error = { code: 'conflict', details: [{ path, message }] };
+  const reply = Response.json({ error }, { status: 409 });
+  api.postNewLms.mockResolvedValue(await readAnswer(reply, NewLmsResponse));
   const response = await visit();
   expect(target(response)).toBe('/account/lms/new?refused=1');
   const jar = (response as NextResponse).cookies;

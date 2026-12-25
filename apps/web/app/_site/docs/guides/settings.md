@@ -1,0 +1,48 @@
+# Settings
+
+Every setting is a line in one file, `.env`. The full list, with a comment on each, is `.env.example` in the repo.
+
+## Needed
+
+| Setting                   | What it is                                |
+| ------------------------- | ----------------------------------------- |
+| `POSTGRES_PASSWORD`       | The database password                     |
+| `KEYCLOAK_ADMIN_PASSWORD` | The first password of the sign-in service |
+| `BOOTSTRAP_ADMIN_EMAIL`   | The first admin's email                   |
+
+## Your address
+
+| Setting            | What it is                                   |
+| ------------------ | -------------------------------------------- |
+| `LMS_WEB_URL`      | The address people open                      |
+| `KC_HOSTNAME`      | The address of the sign-in service           |
+| `COMPOSE_PROFILES` | Set to `https` to get certificates by itself |
+
+## Your look
+
+| Setting             | What it is                                          |
+| ------------------- | --------------------------------------------------- |
+| `LMS_NAME`          | The name beside the menu and in the browser tab     |
+| `LMS_LOGO`          | Your logo for dark backgrounds, as an https address |
+| `LMS_LOGO_ON_LIGHT` | The same logo for light pages                       |
+
+See [Name, logo and coach](brand.md) for where each one shows.
+
+## Your content
+
+| Setting                | What it is                                      |
+| ---------------------- | ----------------------------------------------- |
+| `VIDEO_MAX_BYTES`      | The largest video, in bytes. Empty means 20 GiB |
+| `SCORM_CONTENT_ORIGIN` | A separate address that SCORM courses play from |
+| `LMS_COACH_URL`        | The coach on the learners' home page            |
+
+## Turn things on
+
+| Setting                                    | What it turns on                                    |
+| ------------------------------------------ | --------------------------------------------------- |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`      | [Emails](email.md) and password resets              |
+| `SIGN_IN_ACCOUNTS_URL` and two more        | [Sign-in accounts from invites](people.md)          |
+| `LMS_PUBLIC_URL`, `LTI_KEY_ENCRYPTION_KEY` | [Coaches and outside tools](outside-tools.md)       |
+| `MCP_ENABLED`                              | [Claude and ChatGPT for learners](ai-assistants.md) |
+
+After a change, run the start command again. `docker compose restart` keeps the old values.

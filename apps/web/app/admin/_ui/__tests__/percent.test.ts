@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { percentOfAll, percentSoFar } from '../percent';
+import { percentOfAll, percentSoFar, shareSoFar } from '../percent';
 
 const EVERY = Array.from({ length: 100 }, (_, percent) => percent);
 
@@ -11,4 +11,5 @@ it('says a whole share as it is, and rounds the others down', () => {
 
 it('never says 100% of what is still going on', () => {
   expect(percentSoFar(1)).toBe(99);
+  expect([0, 0.4, 0.99, 0.996, 1].map(shareSoFar)).toEqual([0, 0.4, 0.99, 0.99, 0.99]);
 });

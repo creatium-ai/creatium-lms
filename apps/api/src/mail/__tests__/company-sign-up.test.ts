@@ -7,6 +7,7 @@ const request = {
   lmsName: 'Example LMS',
   minutes: 15,
   known: false,
+  mayMake: false,
 };
 
 describe('company sign-up mail', () => {
@@ -36,6 +37,17 @@ describe('company sign-up mail', () => {
     expect(mail.html).not.toContain('href=');
   });
 
+  it('tells a known person that the code may also make the company they typed', () => {
+    const mail = companySignUpMessage({ ...request, code: '012345', known: true, mayMake: true });
+    expect(mail.subject).toBe('Your code to sign in and make a new LMS: 012345');
+    expect(mail.text).toContain(
+      'This code signs you in and also makes Windmill & Finch, if your account can have a new LMS. ' +
+        'If you only want to sign in, ignore this code and use the sign-in page.',
+    );
+    expect(mail.html).toContain('Windmill &amp; Finch');
+    expect(mail.html).not.toContain('href=');
+  });
+
   it('keeps untrusted text on one line in the body and out of the headers', () => {
     const mail = companySignUpMessage({
       ...request,
@@ -55,10 +67,12 @@ describe('company sign-up mail', () => {
     'help@elsewhere.test',
     'elsewhere。test',
   ])('never puts a link suggested by the name %s in either part', (name) => {
-    const mail = companySignUpMessage({ ...request, name, code: '123456' });
-    for (const part of [mail.html, mail.text]) {
+    const fresh = companySignUpMessage({ ...request, name, code: '123456' });
+    const mayMake = { known: true, mayMake: true };
+    const known = companySignUpMessage({ ...request, name, code: '123456', ...mayMake });
+    for (const part of [fresh.html, fresh.text, known.html, known.text]) {
       expect(part).not.toContain('elsewhere');
-      expect(part).toContain('create ');
+      expect(part).toMatch(/create |makes /);
       expect(part).toContain('your company');
     }
   });

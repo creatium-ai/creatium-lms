@@ -13,6 +13,8 @@ interface SignUpMail {
   code: string;
   /** The address already belongs to someone. The code signs them in. */
   known: boolean;
+  /** The code of a known person may make the company as well. Whether it does is known later. */
+  mayMake: boolean;
   minutes: number;
 }
 
@@ -47,6 +49,23 @@ const signInWords = ({ code, lmsName, minutes }: SignUpMail): CodeWords => ({
   footer: footer(`you requested to sign in to ${lmsName}`),
 });
 
+// The sign-in after it decides, so these words are true with and without a new LMS.
+const signInAndMakeWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeWords => ({
+  title: `Your code to sign in and make a new LMS: ${code}`,
+  preheader: 'Only want to sign in? Then do not use this code.',
+  purpose: {
+    before: 'You already have an account. This code signs you in and also makes ',
+    strong: companyName(name),
+    after:
+      ', if your account can have a new LMS. ' +
+      'If you only want to sign in, ignore this code and use the sign-in page.',
+  },
+  code,
+  label: 'is your code',
+  expiry: expiry(minutes),
+  footer: footer(`you requested a new LMS on ${lmsName}`),
+});
+
 const signUpWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeWords => ({
   title: `Your sign-up code to ${lmsName}: ${code}`,
   preheader: 'Enter the code on the sign-up page to confirm your email.',
@@ -61,8 +80,15 @@ const signUpWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeWords =>
   footer: footer(`you requested to sign up for ${lmsName}`),
 });
 
+function wordsFor(input: SignUpMail): CodeWords {
+  if (!input.known) {
+    return signUpWords(input);
+  }
+  return input.mayMake ? signInAndMakeWords(input) : signInWords(input);
+}
+
 export function companySignUpMessage(input: SignUpMail): MailMessage {
-  const words = input.known ? signInWords(input) : signUpWords(input);
+  const words = wordsFor(input);
   const text = [
     sentenceText(words.purpose),
     `${words.code}\n${words.label}`,

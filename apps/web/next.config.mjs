@@ -13,7 +13,11 @@ export default {
   logging: { serverFunctions: false },
   transpilePackages: ['@open-lms/ui', '@open-lms/maker-ui'],
   // The text of the front page is read when it is asked for.
-  outputFileTracingIncludes: { '/': ['./app/_site/landing.html'] },
+  outputFileTracingIncludes: {
+    '/': ['./app/_site/landing.html'],
+    '/docs/[[...guide]]': ['./app/_site/docs/**/*.{md,html}'],
+    '/*.txt': ['./app/_site/docs/**/*.md'],
+  },
   // Links from before this page moved to the course it is about.
   redirects: async () => [
     {
@@ -51,6 +55,15 @@ export default {
       headers: [
         { key: 'Referrer-Policy', value: 'same-origin' },
         { key: 'Permissions-Policy', value: 'unload=*' },
+      ],
+    },
+    // No other site may show the app in a frame. The bare address has its own, stricter policy.
+    {
+      source: '/:path+',
+      headers: [
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+        { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
       ],
     },
     // File by file: a rule for the whole folder would also keep the 404 of a missing file for a week.

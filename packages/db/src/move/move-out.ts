@@ -4,9 +4,14 @@ import { type PeopleActor } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
 
 export type Move = typeof moves.$inferSelect;
-type MoveAction = 'move_code_made' | 'move_connected' | 'move_paused' | 'move_canceled';
+type MoveAction =
+  'move_code_made' | 'move_connected' | 'move_paused' | 'move_finished' | 'move_canceled';
 
-export const goingOn = isNull(moves.canceledAt);
+/** Not canceled. A finished one stays the company's move, so nobody can start another. */
+export const current = isNull(moves.canceledAt);
+
+/** Can still be canceled. After the end people work in the new LMS, and never in both. */
+export const goingOn = and(current, isNull(moves.finishedAt));
 
 /** Everything a move does is on record under the admin who made its code. */
 export const recordMove = (
@@ -61,12 +66,15 @@ export const recordMoveGivenUp = (tx: Transaction, organisationId: string): Prom
     { action: 'organisation.move_canceled', targetId: organisationId, details: {} },
   );
 
-/** Ends the move for the operator, who decides about the company themselves. */
+/**
+ * Ends the move for the operator, who decides about the company themselves. Only they can open a
+ * company again whose move was finished.
+ */
 export async function giveUpMove(tx: Transaction, organisationId: string): Promise<void> {
   const ended = await tx
     .update(moves)
     .set({ canceledAt: sql`clock_timestamp()` })
-    .where(and(eq(moves.organisationId, organisationId), goingOn))
+    .where(and(eq(moves.organisationId, organisationId), current))
     .returning({ id: moves.id });
   if (ended.length > 0) {
     await recordMoveGivenUp(tx, organisationId);

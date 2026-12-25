@@ -4,10 +4,10 @@ import type { LinkActivity } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { Stage } from '../_practice/Practice.styles';
-import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeStage';
+import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../../_ui/frame-policy';
 import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Row } from './EmbedPlayer.styles';
-import { frameAddress, tabAddress } from './embed-address';
+import { frameAddress, tabAddress } from '../../_ui/embed-address';
 import { LessonMark } from './LessonMark';
 import { LinkPlayer, useFinish } from './LinkPlayer';
 import { Under } from './look';
@@ -86,27 +86,25 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
   const next = useNextFocus(canFinish);
   return (
-    <>
-      <Under>
-        <Row>
-          {canFinish ? (
-            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
-              I have finished
-            </Button>
-          ) : null}
-          {/* For a site that refuses to be framed: nothing tells this page that one did. */}
-          <span>
-            Nothing showing?{' '}
-            <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
-              Open it in a new tab.
-            </NewTabLink>
-          </span>
-        </Row>
-      </Under>
+    <Under>
+      <Row>
+        {canFinish ? (
+          <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+            I have finished
+          </Button>
+        ) : null}
+        {/* For a site that refuses to be framed: nothing tells this page that one did. */}
+        <span>
+          Nothing showing?{' '}
+          <NewTabLink ref={next} href={tabAddress(url)} target="_blank" rel="noopener noreferrer">
+            Open it in a new tab.
+          </NewTabLink>
+        </span>
+      </Row>
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>
       ) : null}
-    </>
+    </Under>
   );
 }
 
