@@ -6,9 +6,12 @@ import { COURSES_PATH } from '../../../pages/courses-page';
 test.skip(noMockApi, 'signs in through the mock API');
 
 test('"Next: review" cannot be pressed before the page runs', async ({ page, signInAs }) => {
-  const scripts = Promise.withResolvers<undefined>();
+  let release = (): void => undefined;
+  const scripts = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   await page.route('**/_next/static/**/*.js', async (route) => {
-    await scripts.promise;
+    await scripts;
     await route.continue();
   });
   await signInAs('author');
@@ -16,6 +19,6 @@ test('"Next: review" cannot be pressed before the page runs', async ({ page, sig
   const next = page.getByRole('button', { name: 'Next: review' });
   await expect(next).toBeDisabled();
 
-  scripts.resolve(undefined);
+  release();
   await expect(next).toBeEnabled();
 });
