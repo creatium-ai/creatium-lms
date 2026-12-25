@@ -70,6 +70,13 @@ afterEach(() => {
 });
 
 describe('the list of a course', () => {
+  it('names an untitled module by its place in the curriculum', () => {
+    const source = outline();
+    source.modules[1]!.title = 'Untitled';
+    show(ITEMS.objections, source);
+    expect(list().getByRole('button', { name: 'Module 2 0 of 2 done' })).toBeTruthy();
+  });
+
   it('names each item with its kind and state, and marks the open one', () => {
     show(ITEMS.objections);
     expect(list().getByText('1 of 4 done')).toBeTruthy();

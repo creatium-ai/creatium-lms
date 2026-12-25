@@ -1,7 +1,0 @@
-Install this LMS for me: https://github.com/creatium-ai/creatium-lms
-Clone it, then read docs/deploy.md and the guide for the platform I choose.
-Ask me which platform and which web address to use, and the first admin's email.
-Tell me what it will cost before you create anything.
-Create secrets on the machine with `openssl rand -hex 24`. Never print them.
-If a service already exists, stop and read docs/upgrade.md. Never delete a database, disk or volume.
-Never ask me to paste a password or key into this chat.

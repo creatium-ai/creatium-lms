@@ -77,6 +77,29 @@ const reading = (records: RecordConnector['records']): Connectors => {
   return { ...connectors, personal: { returnUrl: RETURN_URL, providers: [{ ...drive, open }] } };
 };
 
+it('does not wait for a slow account before reading the next one', async () => {
+  const grace = await signIn.caller(org);
+  google.files.set('grace', []);
+  await connect(ada, 'ada');
+  await connect(grace, 'grace');
+  let reads = 0;
+  let others: () => void = () => undefined;
+  const othersRead = new Promise<void>((done) => (others = done));
+  await sync(
+    reading(async function* () {
+      reads += 1;
+      if (reads === 1) {
+        await othersRead;
+      } else {
+        others();
+      }
+      yield { kind: 'doc', id: `read ${reads}`, title: 'A plan', allowedPrincipals: [] };
+    }),
+  );
+  expect(reads).toBe(2);
+  expect(await records()).toHaveLength(2);
+});
+
 describe('a sync that goes wrong', () => {
   it('keeps the records and shows failed, then recovers when asked again', async () => {
     await connect(ada, 'ada');

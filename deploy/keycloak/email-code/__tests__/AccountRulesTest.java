@@ -3,21 +3,22 @@ package openlms.signin;
 /** Every combination of facts about an account, checked against the rules in plain words. */
 public final class AccountRulesTest {
   public static void main(String[] args) {
-    for (int bits = 0; bits < 64; bits++) {
-      check(new AccountRules(on(bits, 0), on(bits, 1), on(bits, 2), on(bits, 3), on(bits, 4), on(bits, 5)));
+    for (int bits = 0; bits < 128; bits++) {
+      check(new AccountRules(on(bits, 0), on(bits, 1), on(bits, 2), on(bits, 3), on(bits, 4), on(bits, 5),
+          on(bits, 6)));
     }
-    AccountRules invited = new AccountRules(true, false, false, false, false, false);
+    AccountRules invited = new AccountRules(true, false, false, false, false, false, true);
     assert !invited.mayUseCode() && !invited.mayUsePass() : "no password is not a mark";
-    AccountRules signedUp = new AccountRules(true, false, true, false, false, false);
+    AccountRules signedUp = new AccountRules(true, false, true, false, false, false, true);
     assert signedUp.mayUseCode() && signedUp.mayUsePass();
-    AccountRules linkedLater = new AccountRules(true, false, true, true, false, false);
+    AccountRules linkedLater = new AccountRules(true, false, true, true, false, false, true);
     assert !linkedLater.mayUseCode() && !linkedLater.mayUsePass() : "a link ends the mark";
-    AccountRules required = new AccountRules(true, false, true, false, true, false);
+    AccountRules required = new AccountRules(true, false, true, false, true, false, true);
     assert required.mayUseCode() : "a marked admin has no other way to the authenticator set-up";
-    AccountRules passwordAdmin = new AccountRules(true, true, true, false, true, false);
+    AccountRules passwordAdmin = new AccountRules(true, true, true, false, true, false, true);
     assert !passwordAdmin.mayUseCode() : "with a password, the mailbox must not lead to that set-up";
-    assert new AccountRules(true, true, false, false, true, true).mayUseCode();
-    assert new AccountRules(true, true, false, true, false, false).mayUseCode();
+    assert new AccountRules(true, true, false, false, true, true, true).mayUseCode();
+    assert new AccountRules(true, true, false, true, false, false, true).mayUseCode();
   }
 
   private static boolean on(int bits, int place) {
@@ -37,7 +38,11 @@ public final class AccountRulesTest {
     if (a.password() && a.admin() && !a.secondStep()) {
       assert !a.mayUseCode() : "email alone reached the authenticator set-up: " + a;
     }
-    if (a.usable() && a.password() && !a.admin()) {
+    if (!a.verified()) {
+      assert !a.mayUsePass() : "a pass for an address nobody proved: " + a;
+      assert !a.mayUseCode() || !a.admin() && !a.secondStep() : "a first proof for this account: " + a;
+    }
+    if (a.usable() && a.password() && !a.admin() && (a.verified() || !a.secondStep())) {
       assert a.mayUseCode() : "someone with a password gets both ways: " + a;
     }
   }
