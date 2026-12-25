@@ -22,9 +22,8 @@ export function EditTools({ editor, panel, onPanel }: EditToolsProps): JSX.Eleme
     selector: () => {
       const { doc, selection } = editor.state;
       const all = wordsBetween(doc);
-      return selection.empty
-        ? countText(all)
-        : countText(all, wordsBetween(doc, selection.from, selection.to));
+      const chosen = wordsBetween(doc, selection.from, selection.to);
+      return countText(all, chosen || undefined);
     },
   });
   return (
