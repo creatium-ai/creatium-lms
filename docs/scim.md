@@ -178,10 +178,12 @@ and the original email.
 
 SCIM can manage its own memberships in any group. A person added manually or by a rule can
 still appear after SCIM removes them. `PUT` replaces the SCIM membership list, so
-omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by
-SCIM. Deleting a group removes all of its memberships and leaves the people in place. A group that
-an enrolment rule or a learning path uses is not deleted: the answer is `409` until an admin deletes
-the rule, or no longer assigns the path to the group.
+omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by SCIM,
+or have an `externalId`. For any other group, `PATCH` refuses an `externalId` with `403 mutability`,
+and `PUT` leaves it out and still replaces the members. Deleting a group removes all of its
+memberships and leaves the people in place. A group that an enrolment rule or a learning path uses
+is not deleted: the answer is `409` until an admin deletes the rule, or no longer assigns the path
+to the group.
 
 ## How this is tested
 

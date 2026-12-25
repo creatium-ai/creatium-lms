@@ -1,10 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
-import { seedGroup } from '../../__tests__/groups.js';
+import { groupRow, membershipsOf, seedGroup } from '../../__tests__/groups.js';
 import { scimClient } from '../../__tests__/scim.js';
 
 const PATCH = 'urn:ietf:params:scim:api:messages:2.0:PatchOp';
 const NOT_VALID = 'One or more attribute values are not valid';
+const RENAME = 'Only SCIM-managed groups can be renamed or deleted';
+const EXTERNAL_ID = 'Only SCIM-managed groups can have an externalId';
 // In every wrong value below, to show that none of it comes back.
 const SECRET = 'pat-private';
 const LONG = SECRET.repeat(100);
@@ -97,5 +99,48 @@ describe('a value that is not valid', () => {
   it('has no name when the value is in no attribute', async () => {
     const call = patch(`/Users/${ada}`, { op: 'replace', value: SECRET });
     expect(await detailOf(call)).toBe(NOT_VALID);
+  });
+});
+
+describe('an externalId for a group SCIM did not create', () => {
+  let id: string;
+  let name: string;
+
+  beforeEach(async () => {
+    name = `Made by hand ${crypto.randomUUID()}`;
+    id = await seedGroup(t, org, { name });
+  });
+
+  it('is refused on PATCH with the reason, and nothing else of the request is done', async () => {
+    const res = await patch(
+      `/Groups/${id}`,
+      { op: 'add', path: 'members', value: [{ value: ada }] },
+      { op: 'replace', path: 'externalId', value: 'hr-1' },
+    ).expect(403);
+
+    expect(res.body).toMatchObject({ scimType: 'mutability', detail: EXTERNAL_ID });
+    expect(await membershipsOf(t, id)).toEqual([]);
+    expect(await groupRow(t, id)).toMatchObject({ source: 'manual', sourceId: null });
+  });
+
+  it('is left out on PUT, which still replaces the members', async () => {
+    const body = { displayName: name, externalId: 'hr-1', members: [{ value: ada }] };
+
+    const res = await client.call('put', `/Groups/${id}`, body).expect(200);
+
+    expect(res.body).not.toHaveProperty('externalId');
+    expect(res.body.members).toMatchObject([{ value: ada }]);
+    expect(await membershipsOf(t, id)).toEqual([`${ada} scim`]);
+    expect(await groupRow(t, id)).toMatchObject({ source: 'manual', sourceId: null });
+  });
+
+  it('does not hide that the group cannot be renamed', async () => {
+    const body = { displayName: 'Another name', externalId: 'hr-1' };
+    const put = await client.call('put', `/Groups/${id}`, body).expect(403);
+    const patched = await patch(`/Groups/${id}`, { op: 'replace', value: body }).expect(403);
+    const deleted = await client.call('delete', `/Groups/${id}`).expect(403);
+    for (const res of [put, patched, deleted]) {
+      expect(res.body).toMatchObject({ scimType: 'mutability', detail: RENAME });
+    }
   });
 });

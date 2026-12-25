@@ -36,7 +36,7 @@ export function groupInput(body: unknown) {
 
 export function groupReplacement(body: unknown): ScimGroupChanges {
   const { name, sourceId, memberIds } = groupInput(body);
-  return { name, sourceId, members: [{ op: 'replace', ids: memberIds }] };
+  return { name, sourceId, members: [{ op: 'replace', ids: memberIds }], replaces: true };
 }
 
 type Operation = ReturnType<typeof patchOperations>[number];
