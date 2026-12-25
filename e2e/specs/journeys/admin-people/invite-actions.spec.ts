@@ -143,7 +143,7 @@ test.describe('an invite that is out', () => {
       await invite.menu(LINK_ONLY.name).click();
       await invite.menuItem('Cancel invite').click();
       await cancel.click();
-      await expect(invite.said).toHaveText(`Invite for ${LINK_ONLY.email} cancelled.`);
+      await expect(invite.said).toHaveText(`Invite for ${LINK_ONLY.email} canceled.`);
       await expect(invite.menu(LINK_ONLY.name)).toHaveCount(0);
       await expectSound(page);
     });
@@ -203,7 +203,7 @@ test.describe('the keyboard focus after an invite action', () => {
     await invite.menu(SENT.name).click();
     await invite.menuItem('Cancel invite').click();
     await invite.question.getByRole('button', { name: 'Cancel invite' }).click();
-    await expect(invite.said).toHaveText(`Invite for ${SENT.email} cancelled.`);
+    await expect(invite.said).toHaveText(`Invite for ${SENT.email} canceled.`);
     await expect(invite.question).toHaveCount(0);
     await expect(invite.menu(SENT.name)).toHaveCount(0);
     await expect(invite.saidBox).toBeFocused();
@@ -220,7 +220,7 @@ test.describe('the keyboard focus after an invite action', () => {
     await people.openPerson(INVITE_FIXTURES.sent);
     await invite.card.getByRole('button', { name: 'Cancel invite' }).click();
     await invite.question.getByRole('button', { name: 'Cancel invite' }).click();
-    await expect(invite.said).toHaveText(`Invite for ${SENT.email} cancelled.`);
+    await expect(invite.said).toHaveText(`Invite for ${SENT.email} canceled.`);
     await expect(invite.question).toHaveCount(0);
     await expect(invite.card).toHaveCount(0);
     await expect(invite.saidBox).toBeFocused();

@@ -133,6 +133,42 @@ jobs:
             fi
             grep -F "COMPANY_SIGN_UP_${bad%%=*}" <<< "$output"
           done
+      - name: Validate the ready-made courses file
+        run: |
+          file=$(mktemp)
+          render() { helm template open-lms . --kube-version "$KUBE_VERSION" --set-file "sampleCourses=$file"; }
+          checksum() { grep -F 'checksum/sample-courses:' <<< "$1"; }
+          printf '%s\n' '{"courses": [{"title": "Fire & “safety”: <b> {{ 1 }} \\ # \"now\""}]}' > "$file"
+          given=$(render)
+          kubeconform -strict -summary -kubernetes-version "$KUBE_VERSION" <<< "$given"
+          FILE=$file ruby -ryaml -rjson -e '
+            all = YAML.load_stream(STDIN.read).compact
+            find = ->(kind, name) { all.find { |m| m["kind"] == kind && m.dig("metadata", "name") == name } }
+            text = find.("ConfigMap", "open-lms-sample-courses").dig("data", "sample-courses.json")
+            abort "The file changed on its way" unless text == File.read(ENV["FILE"]).strip
+            api, web = %w[api web].map { |name| find.("Deployment", "open-lms-#{name}").dig("spec", "template", "spec") }
+            volume = api["volumes"].find { |v| v.dig("configMap", "name") == "open-lms-sample-courses" }
+            mount = api.dig("containers", 0, "volumeMounts").find { |m| m["name"] == volume["name"] }
+            path = find.("ConfigMap", "open-lms-api").dig("data", "LMS_SAMPLE_COURSE_FILE")
+            abort "The API is told another path" unless path == "#{mount["mountPath"]}/sample-courses.json"
+            abort "The web app got the file" if web["volumes"].any? { |v| v["configMap"] }
+          ' <<< "$given"
+          # Another file restarts the API, and only the API.
+          test "$(checksum "$given" | wc -l)" = 1
+          printf '%s\n' '{"courses": [{"title": "First aid"}]}' > "$file"
+          test "$(checksum "$given")" != "$(checksum "$(render)")"
+          # Left out, nothing of it is there.
+          : > "$file"
+          test "$(render)" = "$(helm template open-lms . --kube-version "$KUBE_VERSION")"
+          if grep -iE 'sample.course' <<< "$(render)"; then exit 1; fi
+          for bad in '{"courses": [' '[]' '{"course": [{}]}' '{"courses": []}'; do
+            printf '%s' "$bad" > "$file"
+            if output=$(render 2>&1); then
+              echo "Expected Helm to reject $bad" >&2
+              exit 1
+            fi
+            grep -F 'sampleCourses must be' <<< "$output"
+          done
       - name: Validate CI values
         run: |
           helm lint --strict . -f values-ci.yaml --kube-version "$KUBE_VERSION"

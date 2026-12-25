@@ -9,6 +9,7 @@ import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
 import { ReplaceDialog } from './ReplaceDialog';
+import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
 
@@ -16,6 +17,28 @@ export interface AskedProps {
   draft: Draft;
   editor: Editor;
   packages: PackageHost;
+}
+
+interface WriteProps extends Pick<AskedProps, 'draft' | 'editor'> {
+  module: DraftModule;
+  /** Of the lesson, which is there once it has words. */
+  itemKey: string;
+}
+
+function WritePage({ draft, editor, module, itemKey }: WriteProps): JSX.Element {
+  const item = itemAt(draft, itemKey);
+  const stop = () => editor.stopWriting(itemKey, module.key);
+  return (
+    <Writer
+      key={itemKey}
+      title={item?.title ?? ''}
+      pageId={item?.content.kind === 'page' ? item.content.pageId : null}
+      isCopy={item?.libraryItemId !== undefined}
+      onWritten={(written) => editor.written(itemKey, module, written)}
+      onClose={stop}
+      onLeave={stop}
+    />
+  );
 }
 
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
@@ -42,7 +65,9 @@ function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
   );
 }
 
-function AskRemoveModule({ editor, module }: Omit<ItemProps, 'item'>): JSX.Element {
+type ModuleProps = AskedProps & { module: DraftModule };
+
+function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
   const { title, items } = module;
   return (
     <ConfirmDialog
@@ -95,32 +120,41 @@ function AboutItem(props: ItemProps): JSX.Element {
   }
 }
 
+function AboutModule(props: ModuleProps): JSX.Element {
+  const { draft, editor, packages, module } = props;
+  const { asking, close, back } = editor;
+  switch (asking?.kind) {
+    case 'write':
+      return <WritePage {...{ draft, editor, module }} itemKey={asking.key} />;
+    case 'add':
+      return (
+        <ItemDialog
+          {...{ draft, module, packages }}
+          item={null}
+          onSave={editor.addItem}
+          onInto={editor.addInto}
+          onUploaded={editor.uploaded}
+          onWrite={() => editor.write(module.key)}
+          onClose={close}
+          returnFocus={back}
+        />
+      );
+    default:
+      return <AskRemoveModule {...props} />;
+  }
+}
+
 /** The dialog that is open over the list, if one is. */
 export function Asked(props: AskedProps): JSX.Element | null {
-  const { draft, editor, packages } = props;
-  const { asking, close, back } = editor;
+  const { draft, editor } = props;
+  const { asking } = editor;
   if (asking === null) {
     return null;
   }
-  if (asking.kind === 'add' || asking.kind === 'remove_module') {
-    const key = asking.kind === 'add' ? asking.moduleKey : asking.key;
-    const module = draft.find((one) => one.key === key);
-    if (!module) {
-      return null;
-    }
-    return asking.kind === 'add' ? (
-      <ItemDialog
-        {...{ draft, module, packages }}
-        item={null}
-        onSave={editor.addItem}
-        onInto={editor.addInto}
-        onUploaded={editor.uploaded}
-        onClose={close}
-        returnFocus={back}
-      />
-    ) : (
-      <AskRemoveModule {...props} module={module} />
-    );
+  if (asking.kind === 'write' || asking.kind === 'add' || asking.kind === 'remove_module') {
+    const key = asking.kind === 'remove_module' ? asking.key : asking.moduleKey;
+    const about = draft.find((one) => one.key === key);
+    return about ? <AboutModule {...props} module={about} /> : null;
   }
   const item = itemAt(draft, asking.key);
   const module = draft.find(({ key }) => key === placeOf(draft, asking.key)?.moduleKey);

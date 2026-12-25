@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERSON_ID } from '../../../../../../test/people';
 import { cancelInviteAction } from '../../_actions/invite-actions';
-import { INVITE_REFUSED, NOT_SENT } from '../../_copy/invites';
+import { INVITE_REFUSED } from '../../_copy/invites';
 import { askCancel } from '../cancel-outcome';
 
 vi.mock('../../_actions/invite-actions', () => ({ cancelInviteAction: vi.fn() }));
@@ -30,6 +30,10 @@ describe('asking to cancel an invite', () => {
 
   it('says so when the request never left', async () => {
     action.mockRejectedValue(new Error('offline'));
-    expect(await askCancel(PERSON_ID)).toEqual({ kind: 'said', text: NOT_SENT, reload: false });
+    expect(await askCancel(PERSON_ID)).toEqual({
+      kind: 'said',
+      text: INVITE_REFUSED.unreachable,
+      reload: false,
+    });
   });
 });

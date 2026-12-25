@@ -5,8 +5,15 @@ import type { JSX } from 'react';
 import type { CountResult } from '../_actions/assign';
 import type { Failure } from '../_actions/outcome';
 import { DueField } from '../_due/DueField';
-import { ASSIGN_COPY as C, assignFailed, countFailed, countText } from './assign-copy';
-import { AudiencePicker } from './AudiencePicker';
+import {
+  ASSIGN_COPY as C,
+  assignFailed,
+  countFailed,
+  countText,
+  giveHeading,
+  OTHER_DUE,
+} from './assign-copy';
+import { Subject, type AssignSubject } from './AssignSubject';
 import * as S from './styles';
 import { useAssign, type Assign, type OnAssigned } from './useAssign';
 
@@ -43,15 +50,11 @@ function Count({ count, onRetry }: CountProps): JSX.Element {
   );
 }
 
-function Body({ assign }: { assign: Assign }): JSX.Element {
+function Body({ assign, subject }: { assign: Assign; subject: AssignSubject }): JSX.Element {
   const { choice, count, due, failure, saving, choose } = assign;
   return (
     <S.Stack>
-      <AudiencePicker
-        picked={choice?.audience ?? null}
-        disabled={saving}
-        onPick={(audience) => choose({ audience, includeBelow: true })}
-      />
+      <Subject subject={subject} assign={assign} />
       {choice?.audience.kind === 'unit' ? (
         <Checkbox
           label={C.below}
@@ -68,22 +71,28 @@ function Body({ assign }: { assign: Assign }): JSX.Element {
       <DueField withDays due={due} disabled={saving} />
       {failure === null ? null : (
         <Notice tone="warning" role="alert">
-          {assignFailed(failure)}
+          {assignFailed(
+            failure,
+            subject.group === undefined ? OTHER_DUE.inList : OTHER_DUE.fromGroup,
+          )}
         </Notice>
       )}
     </S.Stack>
   );
 }
 
-export interface AssignDialogProps {
-  courseId: string;
+export type AssignDialogProps = AssignSubject & {
   onAssigned: OnAssigned;
   onClose: () => void;
-}
+};
 
-/** Asks which group or team gets the course, and says how many people that is before saving. */
-export function AssignDialog({ courseId, onAssigned, onClose }: AssignDialogProps): JSX.Element {
-  const assign = useAssign(courseId, onAssigned);
+/**
+ * Asks which group or team gets a course, or which course a group gets, and says how many people
+ * that is before saving.
+ */
+export function AssignDialog(props: AssignDialogProps): JSX.Element {
+  const { group, onAssigned, onClose } = props;
+  const assign = useAssign(onAssigned);
   const { count, choice, saving, save, leave } = assign;
   const close = (): void => {
     leave();
@@ -93,7 +102,7 @@ export function AssignDialog({ courseId, onAssigned, onClose }: AssignDialogProp
   return (
     <Dialog
       open
-      title={C.heading}
+      title={group === undefined ? C.heading : giveHeading(group.name)}
       busy={saving}
       onClose={close}
       actions={
@@ -112,7 +121,7 @@ export function AssignDialog({ courseId, onAssigned, onClose }: AssignDialogProp
         </>
       }
     >
-      <Body assign={assign} />
+      <Body assign={assign} subject={props} />
     </Dialog>
   );
 }

@@ -2,6 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { PictureLine } from '../../_list/row-styles';
+import { Head } from '../../_person/layout';
 
 const COMPACT = '@container page (max-width: 719.95px)';
 const FACE = '36px';
@@ -32,4 +33,21 @@ export const QuietActions = styled('div')(({ theme }) => ({
   '& > section > button': { minWidth: 'max-content' },
   // A form or a message takes the line for itself.
   '& > section[data-open], & > section:has([role="alert"], [role="status"])': { flex: '1 0 100%' },
+}));
+
+/** The name and the buttons, which go under it where there is no room beside it. */
+export const HeadRow = styled(Head)({
+  flexWrap: 'wrap',
+  '& > div:first-of-type': { flex: '1 1 14rem' },
+});
+
+export const HeadActions = styled('div')(({ theme }) => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: theme.maker.space.xs,
+}));
+
+/** What came of giving a course. It takes no room until there is something to say. */
+export const SaidRow = styled('div')(({ theme }) => ({
+  '& > :not(:empty)': { marginTop: theme.maker.space.xs },
 }));

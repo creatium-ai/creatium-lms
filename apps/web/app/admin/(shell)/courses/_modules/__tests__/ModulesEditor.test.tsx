@@ -84,6 +84,20 @@ describe('the modules', () => {
     expect(outline().at(-1)).toBe('Next steps: ');
   });
 
+  it('let the first name typed take the place of Untitled', async () => {
+    show(FIRST_DRAFT);
+    await userEvent.click(name(1));
+    await userEvent.keyboard('Next steps');
+    expect(outline()).toEqual(['Next steps: ']);
+  });
+
+  it('keep a name someone gave when its field is pressed', async () => {
+    show();
+    await userEvent.click(name(1));
+    await userEvent.keyboard(' again');
+    expect(outline().at(0)).toMatch(/^The basics again: /);
+  });
+
   it('go back to Untitled when a name is left empty', () => {
     show();
     fireEvent.change(name(1), { target: { value: ' ' } });
