@@ -4,6 +4,7 @@ import { CourseContent, CourseKind, MAX_VIDEO_SECONDS } from './content.js';
 import { CourseCover } from './cover.js';
 import { pageOf, PageQuery } from './paging.js';
 import { ScormLaunch } from './scorm.js';
+import { Stretch } from './seen.js';
 import { Playback, VideoBefore } from './video.js';
 
 const Timestamp = z.iso.datetime();
@@ -49,12 +50,20 @@ export const LaunchResponse = z.object({
 });
 export type LaunchResponse = z.infer<typeof LaunchResponse>;
 
+// Well over what a player keeps: a report is joined, never refused, for a few too many.
+const MAX_SENT_STRETCHES = 1000;
+
 /** `watchedSeconds` is the player's running total, counted on from the launch's `timeSpentSeconds`. */
 export const ProgressReportBody = z.strictObject({
   /** The `launchId` of the launch that started this player. */
   launchId: z.guid(),
   positionSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
   watchedSeconds: z.number().min(0).max(MAX_VIDEO_SECONDS),
+  /**
+   * The parts of the video this player has shown so far. Only parts not seen before add to the
+   * progress. A page from before this leaves it out, and then all its play time counts.
+   */
+  seen: z.array(Stretch).max(MAX_SENT_STRETCHES).optional(),
 });
 export type ProgressReportBody = z.infer<typeof ProgressReportBody>;
 
