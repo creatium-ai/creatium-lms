@@ -67,7 +67,6 @@ describe('the page of one course', () => {
     [{ status: 'late' }, 'People'],
     [{ after: 'c2' }, 'People'],
     [{ team: COURSE_ID }, 'People'],
-    [{ group: 'nonsense' }, 'Course'],
   ])('opens for %j at %s, with the learners it asks for', async (query, tab) => {
     vi.mocked(loadCountsOf).mockResolvedValue(null);
     vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });

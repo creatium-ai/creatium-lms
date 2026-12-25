@@ -38,7 +38,7 @@ it('names a group', async () => {
 });
 
 it('gives the choice without a name while that cannot be read', async () => {
-  vi.mocked(fetchUnit).mockResolvedValue({ ok: false, kind: 'unavailable' });
+  vi.mocked(fetchUnit).mockResolvedValue({ ok: false, kind: 'unavailable', reason: 'network' });
   const chosen = { kind: 'team', id: sales.id } as const;
   expect(await loadAmong(chosen)).toEqual(chosen);
 });

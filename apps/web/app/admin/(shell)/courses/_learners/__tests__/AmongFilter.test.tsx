@@ -54,23 +54,23 @@ interface Shown {
   /** False for a manager of some teams, who may see no groups. */
   groups?: boolean;
 }
-const show = ({ among = null, status = 'all', nobody = false, groups = true }: Shown = {}) =>
-  renderInTheme(
-    <LearnersSection
-      course={{ id: 'c1', title: 'Fire safety' }}
-      view={{
-        kind: 'learners',
-        status,
-        among,
-        rows: nobody ? [] : [toRow(aLearner())],
-        after: null,
-        next: null,
-      }}
-      base={BASE}
-      abilities={{ enrol: false, remove: false, readGroups: groups } as never}
-      everyone={groups}
-    />,
-  );
+const section = ({ among = null, status = 'all', nobody = false, groups = true }: Shown = {}) => (
+  <LearnersSection
+    course={{ id: 'c1', title: 'Fire safety' }}
+    view={{
+      kind: 'learners',
+      status,
+      among,
+      rows: nobody ? [] : [toRow(aLearner())],
+      after: null,
+      next: null,
+    }}
+    base={BASE}
+    abilities={{ enrol: false, remove: false, readGroups: groups } as never}
+    everyone={groups}
+  />
+);
+const show = (shown?: Shown) => renderInTheme(section(shown));
 const picker = (name: RegExp | string = /^Team or group: /) => screen.getByRole('button', { name });
 const push = (to: string) => expect(router.push).toHaveBeenCalledWith(to, { scroll: false });
 const options = async () =>
@@ -213,5 +213,65 @@ describe('nobody in it', () => {
     expect(screen.queryByText(/^Only /)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Show all learners' }));
     push(`${BASE}&status=late`);
+  });
+});
+
+describe('what changes while the page is open', () => {
+  const send = vi.fn<typeof fetch>();
+  beforeEach(() => vi.stubGlobal('fetch', send));
+  afterEach(() => vi.unstubAllGlobals());
+  const exporting = () => userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+
+  it('a new name for the chosen one is on the button and in the line, with the same people', async () => {
+    const north = team('North');
+    serve([], [north]);
+    const { rerender } = show();
+    await userEvent.click(picker());
+    await userEvent.click(await screen.findByRole('option', { name: /^North/ }));
+    const chosen = { ...NIGHT, id: north.id, name: 'North' };
+    rerender(section({ among: chosen }));
+    expect(picker('Team or group: North')).toBe(document.activeElement);
+    rerender(section({ among: { ...chosen, name: 'Far north' } }));
+    expect(picker('Team or group: Far north')).toBeTruthy();
+    expect(screen.getByText(/^Only Far north, /)).toBeTruthy();
+  });
+
+  it('a second choice made before the first is there keeps the first', async () => {
+    const north = team('North');
+    serve([], [north]);
+    const { rerender } = show();
+    await userEvent.click(picker());
+    await userEvent.click(await screen.findByRole('option', { name: /^North/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Show: / }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Overdue' }));
+    expect(router.push).toHaveBeenLastCalledWith(`${BASE}&team=${north.id}&status=late`, {
+      scroll: false,
+    });
+    // The page as it is now decides again, also when it is not what was asked for.
+    rerender(section());
+    await userEvent.click(screen.getByRole('button', { name: /^Show: / }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Done' }));
+    expect(router.push).toHaveBeenLastCalledWith(`${BASE}&status=finished`, { scroll: false });
+  });
+
+  it('a file is of the people on the page, not of a choice that is on its way', async () => {
+    const north = team('North');
+    serve([], [north]);
+    send.mockResolvedValue(new Response(null, { status: 502 }));
+    show({ among: NIGHT });
+    await userEvent.click(picker());
+    await userEvent.click(await screen.findByRole('option', { name: /^North/ }));
+    await exporting();
+    expect(picker('Team or group: Night shift')).toBeTruthy();
+    expect(send.mock.calls).toEqual([[`/admin/analytics/c1/export?status=all&team=${NIGHT.id}`]]);
+  });
+
+  it('no file is made of one that is gone since, and the page says so', async () => {
+    send.mockResolvedValue(new Response(null, { status: 404 }));
+    show({ among: NIGHT });
+    await exporting();
+    const said =
+      'There is no file: this course, team or group is gone, or you cannot see it. Reload the page.';
+    expect(await screen.findByText(said)).toBeTruthy();
   });
 });

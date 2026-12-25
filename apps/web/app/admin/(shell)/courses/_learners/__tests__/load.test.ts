@@ -114,7 +114,9 @@ describe('the learners of one team or group', () => {
   it('are missing with the course, and a problem while it cannot be read', async () => {
     api.mockResolvedValue(GONE);
     expect(await loadLearners(COURSE_ID, undefined, undefined, TEAM)).toEqual({ kind: 'missing' });
-    api.mockResolvedValueOnce(GONE).mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    api
+      .mockResolvedValueOnce(GONE)
+      .mockResolvedValueOnce({ ok: false, kind: 'unavailable', reason: 'network' });
     expect(await loadLearners(COURSE_ID, undefined, undefined, TEAM)).toMatchObject({
       problem: { kind: 'unavailable' },
     });

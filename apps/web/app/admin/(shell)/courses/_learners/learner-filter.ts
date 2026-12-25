@@ -28,14 +28,17 @@ export interface ChosenAmong extends Among {
 
 const { unitId: TeamId, groupId: GroupId } = CourseLearnersQuery.shape;
 
+/** Nobody has this id: a cut or mistyped one leaves an empty list, and never everyone. */
+const NOT_ONE = '00000000-0000-0000-0000-000000000000';
+
 /** The team or group an address asks for. An address with both has its team. */
 export function amongOf(params: { team?: unknown; group?: unknown }): Among | null {
-  const team = TeamId.safeParse(params.team).data;
-  const group = GroupId.safeParse(params.group).data;
-  if (team !== undefined) {
-    return { kind: 'team', id: team };
+  if (params.team) {
+    return { kind: 'team', id: TeamId.safeParse(params.team).data ?? NOT_ONE };
   }
-  return group === undefined ? null : { kind: 'group', id: group };
+  return params.group
+    ? { kind: 'group', id: GroupId.safeParse(params.group).data ?? NOT_ONE }
+    : null;
 }
 
 /** What the API calls the choice. */

@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { noMockApi } from '../../../helpers/mock-api';
+import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { COURSES } from '../../../mock-api/courses-data';
 import { GROUP_FIXTURES } from '../../../mock-api/groups-data';
@@ -144,4 +145,53 @@ test('a manager finds their own teams alone, and no groups', async ({ page, sign
       ).toBeVisible();
     }
   });
+});
+
+test('a group renamed or deleted while the page is open never shows or saves more people', async ({
+  pageExpecting,
+  request,
+  signInAs,
+}) => {
+  const page = await pageExpecting([/^HTTP 404: \S+\/export/, /status of 404/]);
+  const courses = new CoursesPage(page);
+  const token = await signInAs('admin');
+  const id = GROUP_FIXTURES.large;
+  await courses.open(`${REPORT}&group=${id}`);
+  await expect(courses.amongFilter).toHaveAccessibleName('Team or group: All staff');
+  await expect(courses.learnerNames).toHaveCount(50);
+
+  await test.step('a new name is on the next page, with the same people', async () => {
+    await controlPeople(request, token, { op: 'editGroup', id, patch: { name: 'Whole staff' } });
+    await courses.main.getByRole('button', { name: 'Next' }).click();
+    await expect(courses.amongFilter).toHaveAccessibleName('Team or group: Whole staff');
+    await expect(courses.main.getByText('Only Whole staff, a group.')).toBeVisible();
+  });
+
+  await test.step('once it is deleted there is no file, and the page says why', async () => {
+    await controlPeople(request, token, { op: 'removeGroup', id });
+    const saved: unknown[] = [];
+    page.on('download', (file) => saved.push(file));
+    await courses.button('Export CSV').click();
+    await expect(courses.main.getByRole('alert')).toHaveText(
+      'There is no file: this course, team or group is gone, or you cannot see it. Reload the page.',
+    );
+    expect(saved).toEqual([]);
+    await expectSound(page);
+  });
+
+  await test.step('the next page has nobody, and never everyone', async () => {
+    await courses.main.getByRole('button', { name: 'Next' }).click();
+    const words = courses.main.getByText('This team or group is gone, or you cannot see it');
+    await expect(words).toBeVisible();
+    await expect(courses.learnerNames).toHaveCount(0);
+  });
+});
+
+test('a link whose team was cut short shows nobody, not everyone', async ({ page, signInAs }) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(`${REPORT}&team=${UNITS.sales.slice(0, 20)}`);
+  const words = courses.main.getByText('This team or group is gone, or you cannot see it');
+  await expect(words).toBeVisible();
+  await expect(courses.learnerNames).toHaveCount(0);
 });

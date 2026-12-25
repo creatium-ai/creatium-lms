@@ -12,6 +12,8 @@ import {
 const ID = '33333333-3333-4333-8333-333333333301';
 const TEAM = { kind: 'team', id: ID } as const;
 const GROUP = { kind: 'group', id: ID } as const;
+/** What a cut or mistyped id stands for: nobody has it, so the list is empty and never everyone. */
+const NOT_ONE = '00000000-0000-0000-0000-000000000000';
 
 describe('the filter in the address', () => {
   it.each([
@@ -40,8 +42,9 @@ describe('the team or group in the address', () => {
     [{ group: ID }, GROUP],
     [{ team: ID, group: ID }, TEAM],
     [{}, null],
-    [{ team: 'sales' }, null],
-    [{ team: [ID, ID] }, null],
+    [{ team: 'sales' }, { kind: 'team', id: NOT_ONE }],
+    [{ group: ID.slice(0, 20) }, { kind: 'group', id: NOT_ONE }],
+    [{ team: [ID, ID] }, { kind: 'team', id: NOT_ONE }],
     [{ team: '', group: ID }, GROUP],
   ])('%j is read as %j', (params, among) => {
     expect(amongOf(params)).toEqual(among);

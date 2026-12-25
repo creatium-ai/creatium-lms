@@ -54,6 +54,16 @@ describe('the learners of a course as a file', () => {
     ]);
   });
 
+  it('is never everyone for an address whose team or group was cut short', async () => {
+    await get(`?team=${COURSE_ID.slice(0, 20)}`);
+    await get('?group=x');
+    const nobodys = '00000000-0000-0000-0000-000000000000';
+    expect(api.mock.calls).toEqual([
+      [COURSE_ID, { status: 'all', unitId: nobodys }],
+      [COURSE_ID, { status: 'all', groupId: nobodys }],
+    ]);
+  });
+
   it('is refused, unread, to someone who may not open the page', async () => {
     signIn(personWith('author'));
     expect((await get()).status).toBe(403);

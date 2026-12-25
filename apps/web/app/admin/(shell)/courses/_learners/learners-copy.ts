@@ -97,6 +97,7 @@ export const EXPORT_COPY = { label: 'Export CSV', busy: 'Exporting' } as const;
 export const EXPORT_PROBLEMS = {
   too_broad: `One file holds up to ${LEARNERS_FILE_ROWS.toLocaleString('en-US')} people. Show fewer with the filter, then export again.`,
   refused: 'You can no longer export these people. Reload the page to see why.',
+  gone: 'There is no file: this course, team or group is gone, or you cannot see it. Reload the page.',
   failed: 'The file could not be made just now. Try again.',
 } as const satisfies Record<FileProblem, string>;
 
