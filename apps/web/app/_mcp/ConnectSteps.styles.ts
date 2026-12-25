@@ -6,7 +6,7 @@ import { IconTile } from '@open-lms/maker-ui';
 /** The number's circle, and the line of the title beside it: as high as each other. */
 export const NUMBER_SIZE = 28;
 /** Room for "Copy link" with its icon, so that the button of each step is as wide. */
-const COPY_WIDTH = 124;
+const COPY_WIDTH = 136;
 
 export const Steps = styled('ol')(({ theme }) => ({
   display: 'grid',
