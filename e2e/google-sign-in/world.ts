@@ -5,6 +5,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 /** What the tests set up and look at: the database, Keycloak, the mail and the invented Google. */
 
+const API = 'http://localhost:4000';
 const KEYCLOAK = 'http://localhost:8080';
 const GOOGLE = 'http://127.0.0.1:9443';
 const MAIL = 'http://127.0.0.1:8025/api/v1';
@@ -110,6 +111,34 @@ export const linksOf = (account: string): string[] =>
 export const giveService = (alias: string, at: Company) =>
   sql(`insert into sign_in_services (alias, organisation_id) values ('${alias}', '${at.id}')
        on conflict (alias) do update set organisation_id = excluded.organisation_id`);
+
+/** Ties a Google account to an account, as an earlier sign-in with Google did. */
+export function linkTo(googleId: string, subject: string, email: string): void {
+  const hash = createHash('sha256').update(email.toLowerCase()).digest('hex');
+  sql(`insert into google_accounts (google_id, subject, email_hash)
+       values ('${googleId}', '${subject}', '${hash}')`);
+}
+/** What the activity logs say about ties to Google, for every person of the account. */
+export const linkedIn = (subject: string) =>
+  sql(`select e.target_id, e.details, translate(row_to_json(e)::text, '|', '')
+       from audit_events e join users u on u.id = e.target_id
+       where e.action = 'person.google_linked' and u.external_id = ${quoted(subject)}
+       order by e.id`).map(([target = '', details, row]) => ({ target, details, row }));
+
+// The API, as our own web server asks it
+
+/** The status, and the fields of the request that an error names. */
+export async function sendCompany(ticket: string, slug: string) {
+  const answer = await fetch(`${API}/google-sign-in/company`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ticket, name: 'Made Works', slug }),
+  });
+  const fields = [...(await answer.text()).matchAll(/"path":"([^"]*)"/g)].map(([, path]) => path);
+  return { status: answer.status, fields: answer.ok ? [] : fields };
+}
+export const signInPageOf = async ({ slug }: Company): Promise<unknown> =>
+  (await fetch(`${API}/companies/${slug}`)).json();
 
 // Keycloak
 
@@ -250,6 +279,13 @@ export async function thereAndBack(page: Page, from?: string): Promise<void> {
   await throughGoogle(page, from);
   await answered;
   await page.waitForLoadState('networkidle');
+}
+/** What the sign-up page keeps between Google and the company's name. */
+export async function ticketOf(page: Page): Promise<string> {
+  const cookies = await page.context().cookies('http://localhost:3000/sign-up');
+  const kept = cookies.find(({ name }) => name === 'lms_google_company')?.value ?? '';
+  expect(kept, 'the last step of the sign-up').not.toBe('');
+  return (JSON.parse(Buffer.from(kept, 'base64url').toString()) as { ticket: string }).ticket;
 }
 export async function isSignedIn(page: Page): Promise<boolean> {
   const cookies = await page.context().cookies('http://localhost:3000');

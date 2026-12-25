@@ -92,13 +92,18 @@ jobs:
       - run: pnpm --filter @open-lms/e2e exec playwright install --with-deps chromium
       - name: The cases
         id: cases
-        run: pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts ready.spec google.spec
+        run: pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts ready.spec google.spec company.spec
       - name: With two-step sign-in turned on
         if: ${{ !cancelled() && steps.cases.outcome != 'skipped' }}
         run: |
           REQUIRE_ADMIN_MFA=true docker compose up -d --wait keycloak api
           sleep 65
           pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts --output google-sign-in/out/two-step two-step.spec
+      - name: With two tries for the last step of a sign-up
+        if: ${{ !cancelled() && steps.cases.outcome != 'skipped' }}
+        run: |
+          COMPANY_SIGN_UP_CONFIRMS_PER_IP=2 docker compose up -d --wait api
+          pnpm --filter @open-lms/e2e exec playwright test -c google-sign-in/playwright.config.ts --output google-sign-in/out/limit limit.spec
       - name: Without the settings
         if: ${{ !cancelled() && steps.cases.outcome != 'skipped' }}
         run: |
