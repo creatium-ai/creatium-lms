@@ -1,8 +1,9 @@
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { aCoach, aCourse, aToolCourse, COURSE_ID } from '../../../../../../test/courses';
 import { signedInAs } from '../../../../../../test/me';
 import { renderInTheme } from '../../../../../../test/render';
+import { fetchToolChoices } from '../../../../../_api/lti-tools';
 import { loadMe } from '../../../../../_api/me';
 import { loadAssigned } from '../../_assigned/load';
 import { loadCountsOf } from '../../_course/draft-counts';
@@ -16,6 +17,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => `/admin/courses/${COURSE_ID}`,
 }));
+vi.mock('../../../../../_api/lti-tools', () => ({ fetchToolChoices: vi.fn() }));
 vi.mock('../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_assigned/load', () => ({ loadAssigned: vi.fn() }));
 vi.mock('../../_course/draft-counts', () => ({ loadCountsOf: vi.fn() }));
@@ -77,6 +79,19 @@ describe('the page of one course', () => {
     await open();
     expect(screen.getByText('Not visible to 2 learners.')).toBeTruthy();
     expect(screen.getByText('May read: job role')).toBeTruthy();
+  });
+
+  it('reads the outside tools only for a course that opens one', async () => {
+    vi.mocked(fetchToolChoices).mockResolvedValue({ ok: true, data: { items: [] } });
+    vi.mocked(loadAssigned).mockResolvedValue({ kind: 'assigned', rows: [], more: false });
+    await open();
+    expect(fetchToolChoices).not.toHaveBeenCalled();
+    cleanup();
+    vi.mocked(loadCourseView).mockResolvedValue({ kind: 'course', course: aToolCourse() });
+    await open();
+    fireEvent.click(screen.getByRole('tab', { name: /^Details/ }));
+    expect(screen.getByRole('button', { name: 'Change tool' })).toBeTruthy();
+    expect(fetchToolChoices).toHaveBeenCalledTimes(1);
   });
 
   it('says the course is gone when it was deleted between the reads', async () => {

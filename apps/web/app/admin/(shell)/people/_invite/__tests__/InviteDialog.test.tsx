@@ -152,7 +152,9 @@ describe('the invite form', () => {
   it('has one quiet line in place of the team when there are no teams', async () => {
     const dialog = await open({ teams: 'none' });
     expect(dialog.queryByRole('button', { name: TEAM })).toBeNull();
-    expect(dialog.getByText(C.NO_TEAMS)).toBeTruthy();
+    const line = dialog.getByText(C.NO_TEAMS);
+    // Under the role's field. Beside it, the line would start level with the field's name.
+    expect(getComputedStyle(line.parentElement!).gridTemplateColumns).toBe('');
   });
 
   it('says nothing about teams when they could not be read', async () => {

@@ -1,3 +1,5 @@
+import { vimeoPlayer } from './vimeo';
+
 /** Files that a browser plays by itself. */
 const FILE = /\.(?:mp4|m4v|webm)$/i;
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -42,9 +44,14 @@ function startOf({ searchParams }: URL): number {
   return start <= LONGEST ? start : 0;
 }
 
-/** What a frame shows of an address: the player of a YouTube link, whose own page refuses one. */
+/** What a frame shows of an address: the player of a YouTube or Vimeo page, which refuses one. */
 export function frameAddress(address: string): string {
   const url = new URL(address);
+  // An address that is the player already keeps what was set in it.
+  const vimeo = url.hostname === VIMEO_PLAYER ? null : vimeoPlayer(url);
+  if (vimeo !== null) {
+    return vimeo;
+  }
   const id = watched(url);
   if (id === null) {
     return address;

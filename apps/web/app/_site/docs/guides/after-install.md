@@ -31,8 +31,6 @@ bash scripts/first-admin.sh
 
 With a temporary password, you give your name and choose your own password at the first sign-in. Then open the menu under your picture and check that it says **Admin**. Only after that, remove the first admin settings, as **First sign-in** in `docs/deploy.md` describes. On Render, Google Cloud and Railway there is nothing to remove.
 
-We recommend that every admin turns on [two-step sign-in](two-step.md).
-
 ## Finish the setup
 
 The wizard has up to four steps: **Brand**, **Content**, **Email** and **People**. You can skip any of them. It leaves out **Email** when email cannot be set up in the LMS, such as when it is already set on the server.

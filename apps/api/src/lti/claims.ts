@@ -60,7 +60,7 @@ export function launchFor(
     roles: rolesFor(launch, mode),
     person: personFor(launch, mode),
     custom: launch.custom,
-    documentTarget: 'iframe',
+    documentTarget: 'window',
     grades: {
       scope: lti.SUPPORTED_SCOPES,
       lineItems: addresses.lineItems,

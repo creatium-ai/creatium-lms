@@ -91,10 +91,16 @@ const STATUS: Readonly<Record<Status, StatusWord | null>> = {
   deleted: { label: 'Deleted', tone: 'neutral' },
   unknown: null,
 };
-export const partyStatus = (party: AuditParty | null): StatusWord | null =>
-  party === null || (party.name === null && !isUnnamedConnection(party))
-    ? null
-    : STATUS[party.status];
+/** A directory removes people only: anything else was removed by an admin. */
+const REMOVED: StatusWord = { label: 'Removed', tone: 'neutral' };
+
+export const partyStatus = (party: AuditParty | null): StatusWord | null => {
+  if (party === null || (party.name === null && !isUnnamedConnection(party))) {
+    return null;
+  }
+  const { status, type } = party;
+  return status === 'removed' && type !== 'person' ? REMOVED : STATUS[status];
+};
 
 /** True for a person who still has a page of their own. */
 export const hasPage = (party: AuditParty | null): party is AuditParty =>
