@@ -6,8 +6,15 @@ export interface Rule {
   sets: [string, string][];
 }
 
+/** What is read of a style sheet, and how many rules and settings are kept of it. */
+export interface Wanted {
+  isWanted: (name: string) => boolean;
+  most: number;
+}
+
 /** A page has a few thousand rules. Far more is no style sheet of a website. */
-const MOST_RULES = 60_000;
+export const MOST_RULES = 60_000;
+const LONGEST_NAME = 100;
 const DEEPEST = 20;
 /** A style for paper, for another color scheme or for a moment in between is not how a page looks. */
 const NOT_NOW = /@media[^{]*\b(print|prefers-color-scheme:\s*dark)|@(-[a-z]+-)?keyframes/i;
@@ -41,7 +48,7 @@ function skip(css: string, at: number): number {
 function setOf(text: string): [string, string] | undefined {
   const colon = text.indexOf(':');
   const name = text.slice(0, colon).trim().toLowerCase();
-  return colon > 0 && /^[\w-]+$/.test(name)
+  return colon > 0 && name.length <= LONGEST_NAME && /^[\w-]+$/.test(name)
     ? [
         name,
         text
@@ -60,9 +67,19 @@ interface Block extends Rule {
 class Rules {
   readonly closed: Rule[] = [];
   private readonly open: Block[] = [];
+  private kept = 0;
+
+  constructor(private readonly wanted: Wanted) {}
 
   get isFull(): boolean {
-    return this.closed.length >= MOST_RULES || this.open.length >= DEEPEST;
+    return this.kept >= this.wanted.most || this.open.length >= DEEPEST;
+  }
+
+  private keep(block: Block | undefined, set: [string, string] | undefined): void {
+    if (block && set && !block.isIgnored && this.wanted.isWanted(set[0])) {
+      this.kept += 1;
+      block.sets.push(set);
+    }
   }
 
   mark(mark: string, text: string): void {
@@ -73,10 +90,7 @@ class Rules {
       this.open.push({ selector, sets: [], isIgnored });
       return;
     }
-    const set = setOf(text);
-    if (block && set) {
-      block.sets.push(set);
-    }
+    this.keep(block, setOf(text));
     if (mark === '}') {
       this.open.pop();
       if (block && !block.isIgnored && block.sets.length > 0) {
@@ -86,9 +100,11 @@ class Rules {
   }
 }
 
+const ALL: Wanted = { isWanted: () => true, most: MOST_RULES };
+
 /** One pass over the text, whatever is in it. A block inside `@media` counts like any other. */
-export function rulesOf(css: string): Rule[] {
-  const rules = new Rules();
+export function rulesOf(css: string, wanted: Wanted = ALL): Rule[] {
+  const rules = new Rules(wanted);
   let text = '';
   let at = 0;
   while (at < css.length && !rules.isFull) {

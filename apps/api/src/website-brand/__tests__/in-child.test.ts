@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inChild, TooBusy } from '../in-child.js';
+import { inChild } from '../in-child.js';
+import { TooBusy } from '../turns.js';
 
 const url = 'https://plumfield.example/';
 /** Both are longer than any page we fetch, so that they need more than there is. */
@@ -13,7 +14,7 @@ describe('reading beside the server', () => {
     const text = '<link rel="stylesheet" href="/a.css"><style>a{}</style>';
     expect(await inChild('page', { url, text })).toEqual({
       sheets: [`${url}a.css`],
-      styles: ['a{}'],
+      style: 'a{}\n',
     });
   });
 

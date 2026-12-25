@@ -4,11 +4,15 @@ import { type Api } from '../http/route.js';
 import { attemptCap } from '../invites/attempts.js';
 import { toolFetch, type Fetch } from '../lti/tool-fetch.js';
 import { websiteOf } from '../website-brand/address.js';
-import { TooBusy } from '../website-brand/in-child.js';
 import { readBrand } from '../website-brand/read-brand.js';
+import { TooBusy, turns } from '../website-brand/turns.js';
 
 /** For one company. Each reading may ask another website for a good many files. */
 const READS = { most: 10, windowMs: 10 * 60_000 };
+
+/** For the whole server: what a website sends is in memory while it is read. */
+const AT_ONCE = 2;
+const MOST_WAITING = 8;
 
 const onTheInternet = toolFetch({ allowThisMachine: false, publicOnly: true });
 
@@ -22,6 +26,7 @@ function askLater(error: unknown): never {
 /** `fetch`: for tests. */
 export function registerWebsiteBrandRoute(api: Api, fetch: Fetch = onTheInternet): void {
   const reads = attemptCap(READS);
+  const inTurn = turns(AT_ONCE, MOST_WAITING);
   /** Reads a website and proposes a brand from it. Saves nothing. */
   api.route({
     method: 'post',
@@ -43,7 +48,9 @@ export function registerWebsiteBrandRoute(api: Api, fetch: Fetch = onTheInternet
           retryAfterMs: reads.waitMs(principal.organisationId),
         });
       }
-      const brand = await readBrand(fetch, website).catch(askLater);
+      const brand = await inTurn(principal.organisationId, () => readBrand(fetch, website)).catch(
+        askLater,
+      );
       log({ level: 'info', msg: 'website read for a brand', found: brand !== null });
       return { brand };
     },

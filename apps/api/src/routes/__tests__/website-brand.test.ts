@@ -1,10 +1,25 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ErrorBody, WebsiteBrandAnswer } from '@open-lms/contracts';
+import { type AddressRules } from '../../lti/tool-address.js';
+import type * as toolFetchFile from '../../lti/tool-fetch.js';
 import { signedInAs, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { websiteWith } from '../../website-brand/__tests__/website.js';
 import { registerWebsiteBrandRoute } from '../website-brand.js';
+
+// What the route asks for when no test hands it a website.
+const { rules } = vi.hoisted(() => ({ rules: [] as unknown[] }));
+vi.mock('../../lti/tool-fetch.js', async (original) => {
+  const real = await original<typeof toolFetchFile>();
+  return {
+    ...real,
+    toolFetch: (given: AddressRules) => {
+      rules.push(given);
+      return real.toolFetch(given);
+    },
+  };
+});
 
 const PATH = '/admin/brand/website';
 const { fetch } = websiteWith({
@@ -23,15 +38,16 @@ const ADMIN: Principal = {
 };
 
 /** One server, so what one company does is remembered. */
-function server() {
-  let caller = ADMIN;
+function server(website = fetch) {
+  const callers = new Map<string, Principal>();
   const { app } = testApp(
-    (api) => registerWebsiteBrandRoute(api, fetch),
-    (...given) => signedInAs(caller)(...given),
+    (api) => registerWebsiteBrandRoute(api, website),
+    (req) => signedInAs(callers.get(req.headers.authorization ?? '') ?? ADMIN)(req),
   );
   return (address: string, principal = ADMIN) => {
-    caller = principal;
-    return request(app).post(PATH).send({ address });
+    const header = `Bearer ${callers.size}`;
+    callers.set(header, principal);
+    return request(app).post(PATH).set('authorization', header).send({ address });
   };
 }
 
@@ -70,6 +86,33 @@ describe('reading a brand from a website', () => {
       expect(longest).toBeLessThan(1000);
     },
   );
+
+  it('asks only for addresses on the internet', () => {
+    expect(rules).toEqual([{ allowThisMachine: false, publicOnly: true }]);
+  });
+
+  it('reads two websites at a time, and one for each company', async () => {
+    let now = 0;
+    let most = 0;
+    const ask = server(async () => {
+      now += 1;
+      most = Math.max(most, now);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      now -= 1;
+      return new Response(null, { status: 404 });
+    });
+    const company = (at: number) => ({
+      ...ADMIN,
+      organisationId: `0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6c0${at}`,
+    });
+    const statusOf = async (at: number) => (await ask('slow.example', company(at))).status;
+    expect((await Promise.all([statusOf(1), statusOf(1), statusOf(1)])).sort()).toEqual([
+      200, 200, 429,
+    ]);
+    expect(most).toBe(1);
+    expect(await Promise.all([1, 2, 3].map(statusOf))).toEqual([200, 200, 200]);
+    expect(most).toBe(2);
+  });
 
   it('refuses what is no website', async () => {
     const { status, body } = await server()('https://127.0.0.1/admin');

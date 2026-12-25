@@ -2,11 +2,15 @@ import { isIP } from 'node:net';
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 
+/** Longer ones are not asked for. */
+export const LONGEST_ADDRESS = 2000;
+
 /** Whether a website can be there: https, on its own port, under a name and not a number. */
 export function isWebsite(url: URL): boolean {
-  const { protocol, port, username, password, hostname } = url;
+  const { href, protocol, port, username, password, hostname } = url;
   const isNamed = isIP(hostname) === 0 && !hostname.startsWith('[') && hostname.includes('.');
-  return protocol === 'https:' && port === '' && !username && !password && isNamed;
+  const isShort = href.length <= LONGEST_ADDRESS;
+  return isShort && protocol === 'https:' && port === '' && !username && !password && isNamed;
 }
 
 /** The website somebody typed, `yourcompany.com` or a whole address. What follows a ? is left out. */

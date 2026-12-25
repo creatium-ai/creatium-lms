@@ -1,19 +1,18 @@
 import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { type Given, type Found, type Job, type RunJob } from './jobs.js';
+import { TooBusy, turns } from './turns.js';
 
 /** What the website may cost: the time to read it, and the memory. */
 const MOST_MS = 2000;
-const MOST_MB = 128;
+const MOST_MB = 64;
+/** What is new is kept apart from the rest, three times this much. */
+const MOST_NEW_MB = 4;
 /** To load the code, on a very busy server too. */
 const START_MS = 15_000;
 
-/** For the whole server. */
-const AT_ONCE = 2;
-const MOST_WAITING = 8;
-
-/** Too many websites are being read just now. */
-export class TooBusy extends Error {}
+/** For the whole server. Who comes first is settled by the route, for a reading as a whole. */
+const inTurn = turns(2, 8);
 
 const isBuilt = import.meta.url.endsWith('.js');
 const FILE = new URL(isBuilt ? './child.js' : './child-from-source.mjs', import.meta.url);
@@ -21,7 +20,7 @@ const FILE = new URL(isBuilt ? './child.js' : './child-from-source.mjs', import.
 const start = () =>
   fork(fileURLToPath(FILE), [], {
     // Not the flags of the server, which load its tracing.
-    execArgv: [`--max-old-space-size=${MOST_MB}`],
+    execArgv: [`--max-old-space-size=${MOST_MB}`, `--max-semi-space-size=${MOST_NEW_MB}`],
     // It reads the text of strangers, so it knows none of the server's settings. What runs the
     // source asks for a few of the computer's.
     env: isBuilt ? {} : process.env,
@@ -53,39 +52,9 @@ function runOne(job: Job, given: unknown): Promise<unknown> {
   });
 }
 
-let running = 0;
-const waiting: (() => void)[] = [];
-
-async function place(): Promise<void> {
-  if (running < AT_ONCE) {
-    running += 1;
-    return;
-  }
-  if (waiting.length >= MOST_WAITING) {
-    throw new TooBusy();
-  }
-  // Whoever is done hands its place on, so `running` stays as it is.
-  await new Promise<void>((resolve) => waiting.push(resolve));
-}
-
-function leave(): void {
-  const next = waiting.shift();
-  if (next) {
-    next();
-  } else {
-    running -= 1;
-  }
-}
-
 /**
  * Runs a job beside the server, which goes on answering whatever the website sent. In a process
  * and not a thread: a thread that is out of memory can end the whole server with it.
  */
-export const inChild: RunJob = async <J extends Job>(job: J, given: Given<J>) => {
-  await place();
-  try {
-    return (await runOne(job, given)) as Found<J> | undefined;
-  } finally {
-    leave();
-  }
-};
+export const inChild: RunJob = async <J extends Job>(job: J, given: Given<J>) =>
+  (await inTurn({}, () => runOne(job, given))) as Found<J> | undefined;

@@ -1,10 +1,14 @@
+import { LONGEST_ADDRESS } from './address.js';
 import { attributeOf, elementsOf, treeOf, wordsOf, type Element } from './elements.js';
+
+/** For each kind of thing a page can say, so that what is kept of it is always small. */
+export const MOST = { sheets: 8, style: 1_000_000, color: 100 } as const;
 
 export interface Page {
   /** The addresses of the style sheets it links, in order. */
   sheets: string[];
-  /** Its own `<style>` blocks. */
-  styles: string[];
+  /** What is in its own `<style>` blocks. */
+  style: string;
   themeColor?: string;
 }
 
@@ -21,8 +25,9 @@ const READ = new Map<string, Read>([
   [
     'link',
     (element, page, base) => {
-      const sheet = sheetOf(element, base);
-      if (sheet) {
+      const isRoom = page.sheets.length < MOST.sheets;
+      const sheet = isRoom ? sheetOf(element, base) : undefined;
+      if (sheet && sheet.length <= LONGEST_ADDRESS && !page.sheets.includes(sheet)) {
         page.sheets.push(sheet);
       }
     },
@@ -30,8 +35,9 @@ const READ = new Map<string, Read>([
   [
     'style',
     (element, page) => {
-      if (!isForPrint(element)) {
-        page.styles.push(wordsOf(element));
+      const room = MOST.style - page.style.length;
+      if (!isForPrint(element) && room > 0) {
+        page.style += `${wordsOf(element)}\n`.slice(0, room);
       }
     },
   ],
@@ -40,7 +46,7 @@ const READ = new Map<string, Read>([
     (element, page) => {
       const isDark = attributeOf(element, 'media')?.includes('dark');
       if (attributeOf(element, 'name')?.toLowerCase() === 'theme-color' && !isDark) {
-        page.themeColor ??= attributeOf(element, 'content');
+        page.themeColor ??= attributeOf(element, 'content')?.slice(0, MOST.color);
       }
     },
   ],
@@ -48,7 +54,7 @@ const READ = new Map<string, Read>([
 
 /** What a page says about its looks. It is only read: nothing in it runs. */
 export function pageOf({ url, text }: { url: string; text: string }): Page {
-  const page: Page = { sheets: [], styles: [] };
+  const page: Page = { sheets: [], style: '' };
   for (const element of elementsOf(treeOf(text))) {
     READ.get(element.tagName)?.(element, page, url);
   }

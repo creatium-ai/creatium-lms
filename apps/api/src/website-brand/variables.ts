@@ -4,12 +4,15 @@ export const LONGEST = 1000;
 const DEEPEST = 12;
 /** For a whole website. A large one fills in some ten thousand. */
 const MOST_STEPS = 50_000;
+/** Of everything that is filled in, for a whole website. */
+const MOST_FILLED = 1_000_000;
 const VARIABLE = /var\(\s*(--[\w-]+)\s*(?:,([^()]*(?:\([^()]*\)[^()]*)*))?\)/gi;
 
 /** The variables of a page. Each value is filled in once, however often it is used. */
 export class Variables {
   private readonly known = new Map<string, string>();
   private steps = 0;
+  private filledIn = 0;
 
   constructor(readonly said: ReadonlyMap<string, string>) {}
 
@@ -19,12 +22,13 @@ export class Variables {
       return value;
     }
     const known = this.known.get(value);
-    if (known !== undefined || depth > DEEPEST) {
+    if (known !== undefined || depth > DEEPEST || this.filledIn > MOST_FILLED) {
       return known ?? '';
     }
     // Until it is done, so that a variable that names itself finds nothing.
     this.known.set(value, '');
     const filled = this.put(value, depth);
+    this.filledIn += filled.length;
     this.known.set(value, filled);
     return filled;
   }
