@@ -3,6 +3,7 @@
 import { CompleteSetup, type Setup } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import type { ApiFailure } from '../../_api/admin-call';
+import { mayBeDone } from '../../_api/may-be-done';
 import { loadMe } from '../../_api/me';
 import { addSample } from '../../_api/courses';
 import { fetchSetup, putSetup } from '../../_api/setup';
@@ -94,7 +95,8 @@ export async function finishSetup(organisationId: string): Promise<SaveResult> {
   return result;
 }
 
-export type SampleResult = { kind: 'added'; course: string } | { kind: 'refused' | 'failed' };
+export type SampleResult =
+  { kind: 'added'; course: string } | { kind: 'refused' | 'unreachable' | 'failed' };
 
 /** Adds the sample, and answers the id of the course to open first. Asking again adds nothing. */
 export async function addSampleAction(organisationId: string): Promise<SampleResult> {
@@ -103,7 +105,7 @@ export async function addSampleAction(organisationId: string): Promise<SampleRes
   }
   const course = await addSample();
   if (!course.ok) {
-    return { kind: 'failed' };
+    return { kind: mayBeDone(course) ? 'unreachable' : 'failed' };
   }
   revalidatePath(COURSES_PATH);
   return { kind: 'added', course: course.data.id };

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { changeLookAction, changePictureAction } from '../../(shell)/brand/_screen/actions';
 import { shrinkFor } from '../../(shell)/brand/_screen/shrink';
+import { UNSURE_MESSAGE } from '../../_ui/state-copy';
 import { addSampleAction, finishSetup, inviteTeamAction, saveSetup } from '../actions';
 import { setupOpenedCookie } from '../first-visit';
 import {
@@ -221,6 +222,18 @@ it('adds the sample course, and says so when it could not', async () => {
     ['Open the sample course', `/admin/courses/${COURSE}`],
     ['Open my LMS', '/admin'],
   ]);
+});
+
+it.each([
+  ['the browser gets', () => Promise.reject(new Error('private'))],
+  ['the server gets', () => Promise.resolve({ kind: 'unreachable' } as const)],
+])('says that the sample may be there when %s no answer', async (_who, answer) => {
+  vi.mocked(addSampleAction).mockImplementationOnce(answer);
+  openWizard('content');
+  press('Continue');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(UNSURE_MESSAGE));
+  press('Continue');
+  await waitFor(() => expect(heading().textContent).toBe(PEOPLE));
 });
 
 it('takes nothing but the id of a course from the address', () => {

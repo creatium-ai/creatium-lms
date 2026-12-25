@@ -140,6 +140,12 @@ it('shows the sample course in the list once it is there', async () => {
   expect(revalidatePath).toHaveBeenCalledWith('/admin/courses');
 });
 
+it('tells a lost answer about the sample from a no', async () => {
+  const lost = { ok: false, kind: 'unavailable', reason: 'network' } as const;
+  vi.mocked(addSample).mockResolvedValueOnce(lost);
+  expect(await addSampleAction(organisationId)).toEqual({ kind: 'unreachable' });
+});
+
 it('adds and sends nothing once another tab is signed in to another company', async () => {
   const body = { emails: ['jo@example.org'], role: null, unitId: null };
   expect(await addSampleAction('different')).toEqual({ kind: 'refused' });
