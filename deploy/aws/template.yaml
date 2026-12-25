@@ -1,0 +1,371 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Installs Open LMS on one server in your own AWS account, with HTTPS and a copy of your data every
+  day. AWS charges your account for it until you delete the stack. When the stack says
+  CREATE_COMPLETE, open the Outputs tab. It has the link where you create your admin account.
+
+# docs/deploy.md#aws says what this makes, and apps/web/app/_site/docs/guides/aws.md is the guide for
+# customers. AWS only opens a template from S3, so what they get is a copy that pin.sh prints.
+
+Metadata:
+  AWS::CloudFormation::Interface:
+    ParameterGroups:
+      - Label: { default: Your AWS account }
+        Parameters: [Plan]
+      - Label: { default: You can leave these as they are }
+        Parameters: [DiskSize, Zone, Terminal]
+      - Label: { default: Only for later. The guide says when to change them }
+        Parameters: [Server, Copy]
+    ParameterLabels:
+      Plan: { default: 'Which plan did you choose at AWS?' }
+      DiskSize: { default: 'Space for courses, files and people, in GB' }
+      Zone: { default: Availability Zone }
+      Terminal: { default: Open a terminal on the server from AWS }
+      Server: { default: Server }
+      Copy: { default: Start from a copy }
+
+Parameters:
+  Plan:
+    Type: String
+    Default: Free plan
+    AllowedValues: [Free plan, Paid plan]
+    Description: >-
+      The free plan of AWS only allows some servers, so it gets a c7i-flex.large, paid from your
+      credit. On the paid plan a t3.medium does the same for about half the price.
+  DiskSize:
+    Type: Number
+    Default: 20
+    MinValue: 20
+    MaxValue: 1000
+    Description: You can make it bigger later, but not smaller.
+  Zone:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z]{2}(-[a-z]+)+-[0-9][a-z]$'
+    ConstraintDescription: Leave it empty, or type a zone such as us-east-1b.
+    Description: >-
+      Empty lets AWS choose. If the stack fails because the server type is not supported in a zone,
+      type one of the zones that the message names.
+  Terminal:
+    Type: String
+    Default: 'No'
+    AllowedValues: ['No', 'Yes']
+    Description: >-
+      Yes lets people in your AWS account who may use Session Manager run commands on the server. The
+      LMS does not need it.
+  Server:
+    Type: String
+    Default: Running
+    AllowedValues: [Running, Removed, Removed with its disk]
+    Description: >-
+      Removed takes away the server and keeps its data and address. Removed with its disk also takes
+      away the data, after making a last copy of it.
+  Copy:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^snap-[0-9a-f]{8,17}$'
+    ConstraintDescription: Leave it empty, or paste the ID of a snapshot, such as snap-0123456789abcdef0.
+    Description: >-
+      To go back to a copy, the ID of its snapshot. Empty for a new LMS. Leave it as it is
+      afterwards, because AWS refuses a later change to the stack if it is emptied.
+
+Mappings:
+  Install:
+    Files:
+      # The commit whose files and images the server downloads. pin.sh fills it in.
+      Commit: 'main'
+  # Ubuntu 24.04 (amd64, gp3) of 18 December 2026, from https://cloud-images.ubuntu.com/locator/ec2/.
+  # Fixed, because another image means another server, and the newest one changes every few weeks.
+  # An installed stack takes new ones only while its Server is Removed. Not here: regions without
+  # c7i-flex servers.
+  Regions:
+    af-south-1: { Image: ami-0508f9ad3105f4776 }
+    ap-east-1: { Image: ami-0e33ba7dae5eccb3b }
+    ap-east-2: { Image: ami-098c6651876288d40 }
+    ap-northeast-1: { Image: ami-07fdaa95eb85dd108 }
+    ap-northeast-2: { Image: ami-02b1f54355f068a87 }
+    ap-south-1: { Image: ami-01545e17d67f713fd }
+    ap-south-2: { Image: ami-009021b1fbee28d00 }
+    ap-southeast-1: { Image: ami-06244bfa503d00e42 }
+    ap-southeast-2: { Image: ami-08db530dfbc390a60 }
+    ap-southeast-3: { Image: ami-0e2c36fc43aa72c5c }
+    ap-southeast-5: { Image: ami-02cd40715ed264980 }
+    ap-southeast-6: { Image: ami-01c4b25db85e4d58a }
+    ap-southeast-7: { Image: ami-034619b82e96b12da }
+    ca-central-1: { Image: ami-086221b1c1e5e5b85 }
+    eu-central-1: { Image: ami-08c2276ddb0b858b2 }
+    eu-central-2: { Image: ami-0dda47af0dc3cda7c }
+    eu-north-1: { Image: ami-032e9b26bf92f71cf }
+    eu-south-1: { Image: ami-0b940aa2bed297de9 }
+    eu-south-2: { Image: ami-023f36e33c8e30053 }
+    eu-west-1: { Image: ami-06425da233ee9182e }
+    eu-west-2: { Image: ami-0d1eb264ab4a6d9b2 }
+    eu-west-3: { Image: ami-04d8983ffbc0a7d1b }
+    il-central-1: { Image: ami-0141cbfeb78fe453f }
+    me-central-1: { Image: ami-03dff5a76aa7a24dc }
+    mx-central-1: { Image: ami-0afb504d0d6d0c796 }
+    sa-east-1: { Image: ami-04d4eb3f888082bb0 }
+    sa-west-1: { Image: ami-017f48d6a1379a81a }
+    us-east-1: { Image: ami-0bc61800db4b2b4d5 }
+    us-east-2: { Image: ami-09534b9ecd474ef3d }
+    us-west-1: { Image: ami-0bbc6941178e9f0a9 }
+    us-west-2: { Image: ami-067ddc9d55ff2e625 }
+
+Conditions:
+  OnFreePlan: !Equals [!Ref Plan, Free plan]
+  HasServer: !Equals [!Ref Server, Running]
+  HasDisk: !Not [!Equals [!Ref Server, Removed with its disk]]
+  FromCopy: !Not [!Equals [!Ref Copy, '']]
+  HasZone: !Not [!Equals [!Ref Zone, '']]
+  HasTerminal: !Equals [!Ref Terminal, 'Yes']
+
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.80.0.0/24
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+  GatewayOnNetwork:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref Gateway
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.80.0.0/28
+      AvailabilityZone: !If [HasZone, !Ref Zone, !Select [0, !GetAZs '']]
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+  RouteToInternet:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayOnNetwork
+    Properties:
+      RouteTableId: !Ref Routes
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref Gateway
+  RoutesOfSubnet:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref Subnet
+      RouteTableId: !Ref Routes
+  Firewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lets everyone reach the LMS over the web, and nothing else
+      VpcId: !Ref Network
+      SecurityGroupIngress:
+        - {
+            IpProtocol: tcp,
+            FromPort: 80,
+            ToPort: 80,
+            CidrIp: 0.0.0.0/0,
+            Description: Certificates and the way to HTTPS,
+          }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS }
+        - {
+            IpProtocol: udp,
+            FromPort: 443,
+            ToPort: 443,
+            CidrIp: 0.0.0.0/0,
+            Description: HTTPS over HTTP/3,
+          }
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+
+  # The address and the network card are apart from the server, so a new server answers at the same
+  # address, and the internet is there from its first second.
+  Address:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayOnNetwork
+    Properties:
+      Domain: vpc
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+  NetworkCard:
+    Type: AWS::EC2::NetworkInterface
+    Properties:
+      SubnetId: !Ref Subnet
+      GroupSet: [!Ref Firewall]
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+  AddressOnNetworkCard:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt Address.AllocationId
+      NetworkInterfaceId: !Ref NetworkCard
+
+  DataDisk:
+    Type: AWS::EC2::Volume
+    Condition: HasDisk
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      AvailabilityZone: !GetAtt Subnet.AvailabilityZone
+      VolumeType: gp3
+      Size: !Ref DiskSize
+      Encrypted: true
+      SnapshotId: !If [FromCopy, !Ref Copy, !Ref AWS::NoValue]
+      Tags:
+        - { Key: Name, Value: !Ref AWS::StackName }
+        - { Key: open-lms-stack, Value: !Ref AWS::StackId }
+
+  LmsServer:
+    Type: AWS::EC2::Instance
+    Condition: HasServer
+    DependsOn: [RouteToInternet, RoutesOfSubnet, AddressOnNetworkCard]
+    Properties:
+      ImageId: !FindInMap [Regions, !Ref AWS::Region, Image]
+      InstanceType: !If [OnFreePlan, c7i-flex.large, t3.medium]
+      IamInstanceProfile: !If [HasTerminal, !Ref TerminalProfile, !Ref AWS::NoValue]
+      MetadataOptions: { HttpTokens: required, HttpPutResponseHopLimit: 1 }
+      NetworkInterfaces: [{ DeviceIndex: '0', NetworkInterfaceId: !Ref NetworkCard }]
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: { VolumeType: gp3, VolumeSize: 30, Encrypted: true, DeleteOnTermination: true }
+      # Named here and not in a VolumeAttachment: that would pull the disk from a running server.
+      Volumes: [{ Device: /dev/sdf, VolumeId: !Ref DataDisk }]
+      Tags: [{ Key: Name, Value: !Ref AWS::StackName }]
+      # Kept as a file that runs at every start, so that an install that was cut off goes on.
+      UserData:
+        Fn::Base64: !Sub
+          - |
+            #!/bin/bash
+            umask 077
+            boot=/var/lib/cloud/scripts/per-boot/open-lms
+            cat >$boot <<'BOOT'
+            #!/bin/bash
+            export PUBLIC_IP='${Address}' DATA_DISK='${DataDisk}' COPY='${Copy}' SIGNAL_URL='${ReadySignal}' OPEN_LMS_REF='${Commit}'
+            start=/var/lib/open-lms/start.sh
+            mkdir -p /var/lib/open-lms
+            tries=20
+            until [ -s $start ]; do
+              curl -fsSL -m 30 -o $start.new "https://raw.githubusercontent.com/creatium-ai/creatium-lms/$OPEN_LMS_REF/deploy/aws/start.sh" &&
+                mv $start.new $start && break
+              tries=$((tries - 1))
+              if [ $tries = 0 ]; then
+                curl -sS -m 20 -X PUT -H 'Content-Type:' --data-binary '{"Status":"FAILURE","UniqueId":"lms","Data":"none","Reason":"The server could not download the installer from GitHub."}' "$SIGNAL_URL"
+                exit 1
+              fi
+              sleep 10
+            done
+            exec bash $start
+            BOOT
+            chmod 700 $boot
+            exec $boot
+          - Commit: !FindInMap [Install, Files, Commit]
+
+  # The stack is complete only once the server says that the setup page answers.
+  ReadySignal:
+    Type: AWS::CloudFormation::WaitConditionHandle
+    Condition: HasServer
+  LmsIsReady:
+    Type: AWS::CloudFormation::WaitCondition
+    Condition: HasServer
+    DependsOn: LmsServer
+    Properties:
+      Handle: !Ref ReadySignal
+      Timeout: '4500'
+
+  # A copy of the data disk every day, kept for 14 days. By age and not by number, because AWS stops
+  # counting the copies of a disk that is gone, as it is after going back to a copy.
+  DailyCopies:
+    Type: AWS::DLM::LifecyclePolicy
+    Properties:
+      Description: Daily copy of the Open LMS data
+      State: ENABLED
+      ExecutionRoleArn: !GetAtt DailyCopiesRole.Arn
+      PolicyDetails:
+        ResourceTypes: [VOLUME]
+        TargetTags: [{ Key: open-lms-stack, Value: !Ref AWS::StackId }]
+        Schedules:
+          - Name: Daily
+            CreateRule: { Interval: 24, IntervalUnit: HOURS, Times: ['08:00'] }
+            RetainRule: { Interval: 14, IntervalUnit: DAYS }
+            CopyTags: true
+  # Only what copying takes, and only for the disk and the copies of this stack.
+  DailyCopiesRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Lets AWS make and delete the daily copies of the Open LMS data
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: dlm.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref AWS::AccountId } }
+      Policies:
+        - PolicyName: daily-copies
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [ec2:DescribeVolumes, ec2:DescribeSnapshots]
+                Resource: '*'
+              - Effect: Allow
+                Action: ec2:CreateSnapshot
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*
+                Condition: { StringEquals: { aws:ResourceTag/open-lms-stack: !Ref AWS::StackId } }
+              - Effect: Allow
+                Action: [ec2:CreateSnapshot, ec2:CreateTags]
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*
+              - Effect: Allow
+                Action: ec2:DeleteSnapshot
+                Resource: !Sub arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*
+                Condition: { StringEquals: { aws:ResourceTag/open-lms-stack: !Ref AWS::StackId } }
+
+  # Off unless asked for: the least that Session Manager needs. Without it the server has no rights
+  # in the account.
+  TerminalRole:
+    Type: AWS::IAM::Role
+    Condition: HasTerminal
+    Properties:
+      Description: Lets Session Manager open a terminal on the Open LMS server
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - { Effect: Allow, Principal: { Service: ec2.amazonaws.com }, Action: sts:AssumeRole }
+      Policies:
+        - PolicyName: session-manager
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ssm:UpdateInstanceInformation
+                  - ssmmessages:CreateControlChannel
+                  - ssmmessages:CreateDataChannel
+                  - ssmmessages:OpenControlChannel
+                  - ssmmessages:OpenDataChannel
+                Resource: '*'
+  TerminalProfile:
+    Type: AWS::IAM::InstanceProfile
+    Condition: HasTerminal
+    Properties:
+      Roles: [!Ref TerminalRole]
+
+# The server sends its name and the setup code, apart by a space. AWS hands them on as {"lms":"..."},
+# so they are the fourth part between the quotes.
+Outputs:
+  SetupLink:
+    Condition: HasServer
+    Description: >-
+      Open this link to create your admin account. Keep it to yourself until you have. It stops
+      working after that.
+    Value: !Sub
+      - https://${Name}/admin#setup=${Code}
+      - Name: !Select [0, !Split [' ', !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]]]
+        Code: !Select [1, !Split [' ', !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]]]
+  WebAddress:
+    Condition: HasServer
+    Description: Your LMS. Admins sign in at this address with /admin at the end.
+    Value: !Sub
+      - https://${Name}
+      - Name: !Select [0, !Split [' ', !Select [3, !Split ['"', !GetAtt LmsIsReady.Data]]]]

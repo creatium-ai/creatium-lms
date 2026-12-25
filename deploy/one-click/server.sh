@@ -1,7 +1,8 @@
 #!/bin/bash
 # Installs Open LMS from ready images on a new Ubuntu or Debian server, with HTTPS. For trials.
-# deploy/google-cloud/install.sh runs it as the server's startup script. On another cloud, paste
-# this into the "user data" or "startup script" box when you create the server:
+# deploy/google-cloud/install.sh runs it as the server's startup script, and deploy/aws/start.sh runs
+# it on AWS. On another cloud, paste this into the "user data" or "startup script" box when you
+# create the server:
 #
 #   #!/bin/bash
 #   export SETUP_CODE=<16 or more letters and digits that nobody can guess>
@@ -23,9 +24,14 @@ main() {
   local dir=${OPEN_LMS_DIR:-/opt/open-lms}
   local source=${OPEN_LMS_SOURCE:-https://raw.githubusercontent.com/creatium-ai/creatium-lms/${OPEN_LMS_REF:-main}}
 
-  # Google Cloud passes these on to the installer that waits. Elsewhere nothing answers there.
+  # Whoever runs this can name a file for how far it is, as AWS does. Google Cloud passes it on to
+  # the installer that waits. Elsewhere nothing answers there.
   report() {
     echo "$(date -u +%T) $1: $2"
+    if [[ -n "${REPORT_FILE:-}" ]]; then
+      echo "$1 $2" >"$REPORT_FILE"
+      return
+    fi
     curl -fsS -m 3 -X PUT -H 'Metadata-Flavor: Google' --data "$1 $2" -o /dev/null \
       http://metadata.google.internal/computeMetadata/v1/instance/guest-attributes/open-lms/status 2>/dev/null || true
   }
@@ -57,7 +63,10 @@ main() {
   [[ "$code" =~ ^[A-Za-z0-9]{16,200}$ ]] || fail "Set SETUP_CODE to 16 or more letters and digits."
   command -v apt-get >/dev/null || fail "This needs Ubuntu or Debian."
   (( $(awk '/^MemTotal:/ {print $2}' /proc/meminfo) > 3500000 )) || fail "The server needs at least 4 GB of memory."
-  (( $(df --output=avail -k / | tail -1) > 15000000 )) || fail "The server needs at least 15 GB of free disk space."
+  # An install that was cut off has taken much of that space itself, and goes on with what is left.
+  if [[ ! -e "$dir/secrets-made" ]] || ! docker compose version >/dev/null 2>&1; then
+    (( $(df --output=avail -k / | tail -1) > 15000000 )) || fail "The server needs at least 15 GB of free disk space."
+  fi
 
   report working "Installing Docker"
   apt-get -qq -o DPkg::Lock::Timeout=600 update
@@ -118,19 +127,37 @@ YAML
     chmod 600 .env # some versions of sed give the new file the usual permissions
     printf '%s=%s\n' "$1" "$2" >>.env
   }
-  if [[ ! -e secrets-made ]]; then
+  has() { grep -qs "^$1=." .env; }
+  # secrets-made lists the secrets that were made. An empty one is from before it did, when there were
+  # only the first seven. One that a newer compose file asks for goes in `later`.
+  local first='SERVICE_PASSWORD_DB SERVICE_PASSWORD_FILES SERVICE_PASSWORD_KEYCLOAK SERVICE_PASSWORD_FIRSTADMIN
+    SERVICE_PASSWORD_INVITES SERVICE_REALBASE64_INSTALLKEY LTI_KEY_ENCRYPTION_KEY'
+  local later='' name made=''
+  if [[ -e secrets-made ]]; then
+    made=$(<secrets-made)
+    made=${made:-$first}
+  else
     (umask 077 && : >.env)
-    local name
-    for name in DB FILES KEYCLOAK FIRSTADMIN INVITES; do
-      put "SERVICE_PASSWORD_$name" "$(openssl rand -hex 24)"
-    done
-    put SERVICE_REALBASE64_INSTALLKEY "$(openssl rand -base64 32)"
-    put LTI_KEY_ENCRYPTION_KEY "$(openssl rand -base64 32)"
-    put BOOTSTRAP_ADMIN_EMAIL made-in-the-browser
-    put OPEN_LMS_VERSION "${OPEN_LMS_VERSION:-main}"
-    put COMPOSE_PROJECT_NAME open-lms
-    touch secrets-made
   fi
+  for name in $first $later; do
+    if has "$name"; then continue; fi
+    # The data is locked with the old one, so another would only hide what is wrong.
+    if grep -qw "$name" <<<"$made"; then
+      fail "The settings of this LMS have lost $name, and its data cannot be used without it. Go back to a backup."
+    fi
+    case "$name" in
+      SERVICE_PASSWORD_*) put "$name" "$(openssl rand -hex 24)" ;;
+      *) put "$name" "$(openssl rand -base64 32)" ;;
+    esac
+  done
+  has BOOTSTRAP_ADMIN_EMAIL || put BOOTSTRAP_ADMIN_EMAIL made-in-the-browser
+  has OPEN_LMS_VERSION || put OPEN_LMS_VERSION "${OPEN_LMS_VERSION:-main}"
+  has COMPOSE_PROJECT_NAME || put COMPOSE_PROJECT_NAME open-lms
+  sync .env # before the list, or a power cut could look like a lost secret
+  printf '%s\n' $first $later >secrets-made.new
+  mv secrets-made.new secrets-made
+  # The files above are of one commit, so on the disk of an older LMS the images must follow too.
+  if [[ -n "${OPEN_LMS_VERSION:-}" ]]; then put OPEN_LMS_VERSION "$OPEN_LMS_VERSION"; fi
   put SETUP_CODE "$code"
   # Changes of your own go in own.yml, which nothing here writes to.
   local files=docker-compose.yml:server.yml
