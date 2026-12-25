@@ -11,7 +11,7 @@ export interface ToSignInProps {
   returnTo: string;
   /** Who is signing in, as a hint for the sign-in page. Left out when it is not known. */
   email?: string;
-  /** Only after company sign-up. May travel with the email in a POST body only. */
+  /** Only right after company sign-up or joining by invite. May travel with the email in a POST body only. */
   signInPass?: string;
   label: string;
   /** The press says yes to an invite, so our own server has to hear of it: see invite-consent. */
@@ -50,7 +50,7 @@ export function ToSignIn({
       <input type="hidden" name="returnTo" value={returnTo} />
       {email === undefined ? null : <input type="hidden" name="email" value={email} />}
       {email && signInPass && <input type="hidden" name="signInPass" value={signInPass} />}
-      <Button type="submit" endIcon={<ArrowRightIcon />}>
+      <Button type="submit" size="lg" endIcon={<ArrowRightIcon />}>
         {label}
       </Button>
     </ActionForm>

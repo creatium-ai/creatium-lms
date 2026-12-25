@@ -13,6 +13,9 @@ export function newLinkSecret(): LinkSecret {
   return { value, hash: hashOf(value) };
 }
 
-/** Where the web app answers an invite. `webOrigin` is the install's public address. */
-export const inviteUrl = (webOrigin: string, secret: LinkSecret): string =>
-  `${webOrigin}/invite/${secret.value}`;
+/**
+ * Where the web app answers an invite. `webOrigin` is the install's public address. A company with
+ * an address of its own gets it in the link; the link opens without it all the same.
+ */
+export const inviteUrl = (webOrigin: string, secret: LinkSecret, company?: string): string =>
+  `${webOrigin}${company === undefined ? '' : `/${company}`}/invite/${secret.value}`;

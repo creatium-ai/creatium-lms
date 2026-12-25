@@ -1,6 +1,7 @@
-import { and, eq, gt, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { openOrganisation } from '../company-access.js';
 import { organisations, personInvites, roleAssignments, users } from '../schema.js';
+import { mayTakeName } from '../first-sign-in.js';
 import { type Database } from '../sign-in.js';
 import { isLive } from './end.js';
 import { type AcceptedLink, type InviteSummary, type OpenInvite } from './types.js';
@@ -22,7 +23,10 @@ export async function findOpenInvite(
         personId: users.id,
         organisationId: users.organisationId,
         organisationName: organisations.name,
+        organisationSlug: organisations.slug,
         email: users.email,
+        displayName: users.displayName,
+        takesName: sql<boolean>`${mayTakeName}`,
       },
       held: { role: roleAssignments.role, orgUnitId: roleAssignments.orgUnitId },
     })
@@ -101,13 +105,13 @@ export async function invitesOf(
   return held;
 }
 
-export async function organisationNameOf(
+export async function organisationOf(
   db: Database,
   organisationId: string,
-): Promise<string | undefined> {
+): Promise<{ name: string; slug: string | null } | undefined> {
   const [found] = await db
-    .select({ name: organisations.name })
+    .select({ name: organisations.name, slug: organisations.slug })
     .from(organisations)
     .where(eq(organisations.id, organisationId));
-  return found?.name;
+  return found;
 }

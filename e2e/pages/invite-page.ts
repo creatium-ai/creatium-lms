@@ -108,8 +108,8 @@ export class InvitePage {
 
   // The page behind a link
 
-  openLink(part: string): Promise<Response | null> {
-    return this.page.goto(`/invite/${part}`);
+  openLink(part: string, company = ''): Promise<Response | null> {
+    return this.page.goto(`${company && `/${company}`}/invite/${part}`);
   }
 
   get heading(): Locator {
@@ -118,30 +118,30 @@ export class InvitePage {
 
   /** The text under the heading. */
   get lead(): Locator {
-    return this.heading.locator('xpath=following-sibling::p[1]');
+    return this.heading.locator('xpath=following-sibling::*[1]');
   }
 
   get continueButton(): Locator {
     return this.page.getByRole('button', { name: 'Continue to sign in', exact: true });
   }
 
-  // Creating a first password on the page behind a link
+  // Joining on the page behind a link
 
-  get password(): Locator {
-    return this.page.getByLabel('Password', { exact: true });
+  get name(): Locator {
+    return this.page.getByLabel('Your name', { exact: true });
   }
 
-  get confirm(): Locator {
-    return this.page.getByLabel('Confirm password', { exact: true });
+  get password(): Locator {
+    return this.page.getByLabel(/^Password( \(optional\))?$/);
   }
 
   /** The button inside a field that shows what was typed there, or hides it again. */
-  reveal(does: 'Show' | 'Hide', field: 'password' | 'confirmed password'): Locator {
-    return this.page.getByRole('button', { name: `${does} ${field}`, exact: true });
+  reveal(does: 'Show' | 'Hide'): Locator {
+    return this.page.getByRole('button', { name: `${does} password`, exact: true });
   }
 
-  get createButton(): Locator {
-    return this.page.getByRole('button', { name: 'Create password', exact: true });
+  get joinButton(): Locator {
+    return this.page.getByRole('button', { name: 'Continue', exact: true });
   }
 
   /** A problem that is no field's fault. Next.js keeps an alert of its own outside the main. */
@@ -157,8 +157,8 @@ export class InvitePage {
     return this.page.getByRole('button', { name: 'Sign in', exact: true });
   }
 
-  async typePasswords(password: string, confirm = password): Promise<void> {
+  async fill(name: string, password: string): Promise<void> {
+    await this.name.fill(name);
     await this.password.fill(password);
-    await this.confirm.fill(confirm);
   }
 }
