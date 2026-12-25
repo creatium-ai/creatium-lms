@@ -1,5 +1,5 @@
 {
-  "id": "97b0c9e5-d5f6-4f46-9ffb-4666fd0ef8d5",
+  "id": "cbde92bf-8226-4b17-8d36-40e466e78d92",
   "prevId": "19c626c9-1ca1-4e23-8a9b-401c6def411e",
   "version": "7",
   "dialect": "postgresql",
@@ -212,7 +212,7 @@
           "type": "text[]",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{}'"
+          "default": "'{\"people\",\"progress\"}'"
         },
         "version": {
           "name": "version",
