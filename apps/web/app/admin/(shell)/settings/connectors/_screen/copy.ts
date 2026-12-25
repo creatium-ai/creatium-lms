@@ -1,20 +1,18 @@
+import { UNREACHABLE } from '../../../people/_copy/reasons';
 import type { ConnectorChange } from '../_actions/change';
 import type { Source } from './sources';
 
-export type ShownChange = ConnectorChange | { kind: 'not_sent' };
-
-const PROBLEMS: Readonly<Record<Exclude<ShownChange['kind'], 'done'>, string>> = {
+const PROBLEMS: Readonly<Record<Exclude<ConnectorChange['kind'], 'done'>, string>> = {
   invalid: 'Enter the client ID and the client secret, without spaces.',
   refused: 'You can no longer change connectors. Ask another admin.',
   changed:
     'Someone else changed or removed this meanwhile, so nothing was done. Load the page again to see it as it is now.',
   signed_out: 'You were signed out, or your account changed. Load the page again.',
-  unreachable: 'No answer came, so this may or may not be saved. Load the page again to see.',
+  unreachable: UNREACHABLE,
   failed: 'Something went wrong and nothing was changed. Try again.',
-  not_sent: 'The server could not be reached. Check your connection, then try again.',
 };
 
-export const problemText = ({ kind }: ShownChange): string | null =>
+export const problemText = ({ kind }: ConnectorChange): string | null =>
   kind === 'done' ? null : PROBLEMS[kind];
 
 const READS: ReadonlyMap<string, string> = new Map([

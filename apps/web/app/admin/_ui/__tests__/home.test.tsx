@@ -183,8 +183,10 @@ describe('recent activity, for a person who may read the audit log', () => {
     id: 'a',
     at: new Date(TUESDAY_MORNING.getTime() - 12 * 60_000).toISOString(),
     who: 'Asha Rao',
+    whoMadeAt: null,
     did: 'gave',
     to: 'Li Wei',
+    toMadeAt: null,
     after: 'the Manager role',
     href: '/admin/people/li',
     mark: { icon: 'shieldCheck', ends: false },
@@ -218,6 +220,16 @@ describe('recent activity, for a person who may read the audit log', () => {
     const sync = { ...ROW, who: 'Head office directory', automatic: true };
     const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [sync] }));
     expect(activity.getByRole('listitem').textContent).toMatch(/^Head office directory gave/);
+  });
+
+  it('shows when a directory connection with no name was made', async () => {
+    const at = '2026-12-01T09:00:00.000Z';
+    const sync = { ...ROW, who: 'Directory connection made', whoMadeAt: at, automatic: true };
+    const made = { ...ROW, id: 'b', to: 'made', toMadeAt: at, href: null };
+    const activity = await openWith(Promise.resolve({ kind: 'ok', rows: [sync, made] }));
+    const [first, second] = activity.getAllByRole('listitem').map((item) => item.textContent);
+    expect(first).toMatch(/^Directory connection made 1 Dec.* \d\d:\d\d gave Li Wei/);
+    expect(second).toMatch(/^ARAsha Rao gave made 1 Dec.* \d\d:\d\d the Manager role/);
   });
 
   it('says so when nothing has changed yet', async () => {
