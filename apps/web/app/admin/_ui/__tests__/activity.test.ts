@@ -219,6 +219,8 @@ describe('an audit record as a sentence', () => {
     ['course.updated', 'Asha Rao changed Safety basics'],
     ['course.published', 'Asha Rao published Safety basics'],
     ['course.unpublished', 'Asha Rao unpublished Safety basics'],
+    ['course.restored', 'Asha Rao restored Safety basics'],
+    ['course.deleted_for_good', 'Asha Rao deleted Safety basics for good'],
     ['course.scorm_package_added', 'Asha Rao added a SCORM package to Safety basics'],
     ['course.cmi5_package_added', 'Asha Rao added a cmi5 package to Safety basics'],
     ['course.modules_changed', 'Asha Rao changed the modules of Safety basics'],
@@ -231,6 +233,9 @@ describe('an audit record as a sentence', () => {
     const subject = { ...PERSON, type: 'course', name: null };
     expect(sentence(event({ action: 'course.deleted', subject }))).toBe(
       'Asha Rao deleted a course',
+    );
+    expect(sentence(event({ action: 'course.deleted_for_good', subject }))).toBe(
+      'Asha Rao deleted a course for good',
     );
   });
 

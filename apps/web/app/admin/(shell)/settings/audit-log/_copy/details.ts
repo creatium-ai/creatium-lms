@@ -138,6 +138,8 @@ const DETAILS: Readonly<Record<string, (value: string[], units: UnitNames) => st
   scormVersion: ([version]) => `SCORM ${version}`,
   account: ([account = '']) => `Sign-in account ${account}`,
   itemId: () => 'For one item of the course',
+  ruleIds: (rules) => `Enrollment rules removed: ${rules.join(', ')}`,
+  pathIds: (paths) => `Taken out of learning paths: ${paths.join(', ')}`,
   ...MEMBERSHIP_DETAILS,
 };
 
@@ -180,12 +182,15 @@ function coversText([kind = '']: string[], subject: AuditParty): string {
   return `${what}: ${COVERS[kind] ?? kind}`;
 }
 
+const TAKEN_ALONG: readonly string[] = ['ruleIds', 'pathIds'];
+
 // A count of nobody and nothing says nothing.
 const isSaid = (details: AuditEvent['details'], key: string): boolean =>
   !UNSAID.includes(key) &&
   !MODULE_COUNTS.has(key) &&
   !isUnchanged(details, key) &&
-  !(PEOPLE_COUNTS.includes(key) && details[key] === NONE);
+  !(PEOPLE_COUNTS.includes(key) && details[key] === NONE) &&
+  !(TAKEN_ALONG.includes(key) && details[key]?.length === 0);
 
 export function detailLines(
   { details, subject, within }: Pick<AuditEvent, 'details' | 'subject' | 'within'>,
