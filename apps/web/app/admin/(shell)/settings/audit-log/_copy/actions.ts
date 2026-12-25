@@ -18,6 +18,7 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'person.password_changed': 'Changed a password',
   'person.two_step_on': 'Turned on two-step sign-in',
   'person.two_step_off': 'Turned off two-step sign-in',
+  'person.google_linked': 'Connected a Google account',
   'person.removed': 'Removed a person',
   'person.restored': 'Restored a person',
   'role.given': 'Gave a role',

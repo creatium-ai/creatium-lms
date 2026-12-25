@@ -52,12 +52,16 @@ export async function openAccount(
   { db }: GoogleDeps,
   google: GooglePerson,
   { signInId: subject, email, signInPass }: Ready,
-  invited: { byInvite?: true } = {},
+  /** The person an invite was made for, when they came in by its link. */
+  invited?: string,
 ): Promise<GoogleSignInResponse> {
-  if (await companySignsIn(db, { subject, email, ...invited })) {
+  if (await companySignsIn(db, { subject, email, byInvite: invited !== undefined })) {
     return REFUSED;
   }
-  if (!signInPass || !(await linkGoogle(db, { googleId: google.id, subject, email }))) {
+  if (
+    !signInPass ||
+    !(await linkGoogle(db, { googleId: google.id, subject, email, personId: invited }))
+  ) {
     return { kind: 'code', email };
   }
   return { kind: 'sign_in', email, signInPass };

@@ -34,6 +34,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'person.password_changed': ['person', {}],
   'person.two_step_on': ['person', {}],
   'person.two_step_off': ['person', {}],
+  'person.google_linked': ['person', {}],
   'person.removed': ['person', {}],
   'person.restored': ['person', {}],
   'person.created': ['person', {}],

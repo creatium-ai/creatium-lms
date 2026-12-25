@@ -7,7 +7,7 @@ import {
 } from '@open-lms/contracts';
 import { type Database } from '@open-lms/db';
 import { signInWithGoogle } from '../google-sign-in/account.js';
-import { makeCompany, nextOnSignUp } from '../google-sign-in/company.js';
+import { accountOf, makeCompany, nextOnSignUp } from '../google-sign-in/company.js';
 import { joinWithGoogle } from '../google-sign-in/invite.js';
 import { type GooglePerson } from '../google-sign-in/provider.js';
 import { depsOf, orDown, type GoogleSignIn } from '../google-sign-in/start.js';
@@ -31,7 +31,8 @@ async function onSignUp(
     return next.answer;
   }
   const email = next.make === 'account' ? person.email : next.make.email;
-  return { kind: 'company', email, ticket: ticketFor(settings.clientSecret, person) };
+  const ticket = ticketFor(settings.clientSecret, { person, account: accountOf(next.make) });
+  return { kind: 'company', email, ticket };
 }
 
 async function answerTo(
@@ -60,12 +61,12 @@ function registerCompany(api: Api, db: () => Database, google: GoogleSignIn, sig
     body: GoogleCompanyBody,
     response: GoogleCompanyResponse,
     handler: ({ body: { ticket, ...company }, clientAddress, log }) => {
-      google.limitAddress(clientAddress);
-      const person = readTicket(google.settings.clientSecret, ticket);
-      if (person) {
-        google.limitAccount(person.id);
+      signUp.limits.confirm(clientAddress);
+      const held = readTicket(google.settings.clientSecret, ticket);
+      if (held) {
+        google.limitAccount(held.person.id);
       }
-      return orDown(() => makeCompany({ ...depsOf(google, db()), signUp, log }, person, company));
+      return orDown(() => makeCompany({ ...depsOf(google, db()), signUp, log }, held, company));
     },
   });
 }
