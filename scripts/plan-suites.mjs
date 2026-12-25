@@ -173,6 +173,7 @@ export const SUITES = {
   'email-code': [
     'deploy/keycloak/email-code/**',
     'deploy/keycloak/themes/open-lms/login/footer.ftl',
+    'deploy/keycloak/themes/open-lms/login/login-otp.ftl',
     'deploy/keycloak/lms-realm.json',
     'deploy/docker/keycloak.Dockerfile',
     'deploy/docker/keycloak-start.sh',

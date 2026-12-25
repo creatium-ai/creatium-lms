@@ -562,6 +562,14 @@ def someone_made_admin_in_the_meantime():
     assert "isn't right" in said(browser), "the code let a new admin in"
 
 
+def require_next_step(page, *, after_email):
+    otp.require_challenge(page)
+    assert "One more step" in page.text, "the second step has no title of its own"
+    assert "Lost your phone?" in page.text, "no help for someone without the phone"
+    assert ("Your email code worked." in page.text) == after_email, "wrong words about the email"
+    assert "nter the code from your authenticator app." in page.text
+
+
 def an_admin_needs_the_second_step():
     """an admin must enter the code from their app after either a pass or an emailed code"""
     email, password, user = person("admin")
@@ -575,12 +583,13 @@ def an_admin_needs_the_second_step():
     used = totp(secret, at)
     require_signed_in(attempt, attempt.session.submit(totp=used, userLabel="CI"))
     challenge, _ = post_pass(email, sign_in_pass(user))
-    otp.require_challenge(challenge.page)
+    require_next_step(challenge.page, after_email=False)
     challenge, _ = by_password(email)
-    otp.require_challenge(challenge.submit(username=email, password=password))
+    page = challenge.submit(username=email, password=password)
+    require_next_step(page, after_email=False)
     browser, attempt = ask(email)
     browser.submit(code=code_for(email))
-    assert "otp" in browser.page.inputs, "the second step was not asked"
+    require_next_step(browser.page, after_email=True)
     assert "totp" not in browser.page.inputs, "a second step could be set up"
     require_signed_in(attempt, browser.submit(otp=otp.fresh_code(secret, at, used)))
     assert len(mails_to(email)) == 1, "a pass sent another mail"

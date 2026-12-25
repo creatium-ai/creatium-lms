@@ -43,6 +43,23 @@ says('the second step asks for the code of the authenticator app', {
   invalidTotpMessage: "That code isn't right. Enter the newest one from your authenticator app.",
 });
 
+says('the second step has its own title, says what to do, and helps without the phone', {
+  nextStepTitle: 'One more step',
+  nextStep: 'Enter the code from your authenticator app.',
+  nextStepAfterEmail: 'Your email code worked. Now enter the code from your authenticator app.',
+  nextStepNoPhone: 'Lost your phone? Ask your administrator.',
+});
+
+test("the page of the second step listens to the emailed-code add-on's own note", () => {
+  const page = readFileSync('deploy/keycloak/themes/open-lms/login/login-otp.ftl', 'utf8');
+  const form = 'deploy/keycloak/email-code/java/openlms/signin/EmailCodeForm.java';
+  const [, note] = readFileSync(form, 'utf8').match(/setAttribute\("(lmsEmailCode\w+)"/) ?? [];
+  assert.ok(note && page.includes(`${note}!false`), 'the same name in both');
+  for (const [key] of page.matchAll(/(?<=")nextStep\w*(?=")/g)) {
+    assert.ok(messages.has(key), key);
+  }
+});
+
 test('a locked account gets the same answer as a wrong code', () => {
   for (const kind of ['Temporarily', 'Permanently']) {
     assert.equal(say(`account${kind}DisabledMessageTotp`), say('invalidTotpMessage'));

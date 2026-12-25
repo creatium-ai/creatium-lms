@@ -270,6 +270,8 @@ final class EmailCodeForm extends UsernamePasswordForm {
       FirstProof.take(context.getSession(), context.getRealm(), person);
     }
     context.getEvent().user(person).detail(Details.USERNAME, person.getUsername());
+    // Only for a page drawn in this same request: the theme's login-otp.ftl says the code was right.
+    context.form().setAttribute("lmsEmailCodeRight", true);
     context.success();
   }
 

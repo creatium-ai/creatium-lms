@@ -129,7 +129,13 @@ body:has(#kc-form-login) #kc-header-wrapper p {
   text-wrap: balance;
 }
 
-:is(#kc-header-wrapper p:last-of-type, #lms-code-sent, #kc-info-wrapper, .instruction) {
+:is(
+  #kc-header-wrapper p:last-of-type,
+  #lms-code-sent,
+  #lms-next-step,
+  #kc-info-wrapper,
+  .instruction
+) {
   margin: 6px 0 0;
   color: var(--lms-ink-soft);
   font-size: 14px;
@@ -164,7 +170,12 @@ body:has(#kc-form-login) .pf-v5-c-login__main-header {
   padding: 18px 0 0;
 }
 
-.pf-v5-c-login__main-body:has(#lms-code-sent, #kc-reset-password-form, .instruction) {
+.pf-v5-c-login__main-body:has(
+  #lms-code-sent,
+  #lms-next-step,
+  #kc-reset-password-form,
+  .instruction
+) {
   padding-top: 0;
 }
 
@@ -471,12 +482,16 @@ a.pf-v5-c-button.pf-m-secondary {
   content: '';
 }
 
-#lms-code-nothing {
+:is(#lms-code-nothing, #lms-no-phone) {
   margin: 6px 0 0;
   color: var(--lms-ink-soft);
   font-size: 13px;
   text-align: center;
   line-height: 1.45;
+}
+
+#lms-no-phone {
+  margin-top: 18px;
 }
 
 /* The tip of the "Start again" button, drawn like the web app's own tooltips. */
@@ -592,7 +607,9 @@ a.pf-v5-c-button.pf-m-secondary {
     min-height: 44px;
   }
 
-  .pf-v5-c-login__main-body:not(:has(#lms-code-sent, #kc-reset-password-form, .instruction)) {
+  .pf-v5-c-login__main-body:not(
+    :has(#lms-code-sent, #lms-next-step, #kc-reset-password-form, .instruction)
+  ) {
     padding-top: 12px;
   }
 }
