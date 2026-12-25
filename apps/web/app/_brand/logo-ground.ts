@@ -1,5 +1,5 @@
 import { contrastRatio, rgbToHex } from '@open-lms/maker-ui';
-import { CREAM } from '../../_brand/color';
+import { CREAM } from './color';
 import { useFromLogo } from './use-from-logo';
 
 const SOLID = 200;
