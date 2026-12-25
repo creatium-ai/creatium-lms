@@ -28,7 +28,16 @@ vi.mock('../../_cover/defaults', () => ({
 const OWN = '/admin/courses/library/own';
 const NONE: ListView = {
   kind: 'courses',
-  state: { q: null, status: null, type: null, category: null, after: null, look: 'cards' },
+  state: {
+    q: null,
+    status: null,
+    type: null,
+    category: null,
+    after: null,
+    page: null,
+    look: 'cards',
+    size: 25,
+  },
   courses: [],
   next: null,
   recovered: false,
