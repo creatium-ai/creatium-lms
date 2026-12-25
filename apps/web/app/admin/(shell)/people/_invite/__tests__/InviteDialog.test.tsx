@@ -393,7 +393,7 @@ describe('the results', () => {
     async (_what, result) => {
       await show(result);
       const line = results().getByText(
-        "New people also need a sign-in account, unless your organisation's own sign-in already knows them.",
+        "New people also need a sign-in account, unless your organization's own sign-in already knows them.",
       );
       const list = results().getByRole('list', { name: C.RESULTS_LIST });
       expect(line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

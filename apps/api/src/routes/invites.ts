@@ -1,7 +1,7 @@
 import {
   InviteOpenParams,
   InviteOpenResponse,
-  InvitePasswordBody,
+  InviteJoinBody,
   InvitePasswordResponse,
   INVITE_PASSWORD_ERRORS,
   InviteResendResponse,
@@ -14,10 +14,11 @@ import {
 import { type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { type Log } from '../http/request-context.js';
+import { passwordRule } from '../company-sign-up/password-rule.js';
 import { type Making } from '../invites/account-state.js';
 import { attemptCap } from '../invites/attempts.js';
 import { sharedByKey } from '../invites/shared-work.js';
-import { chooseFirstPassword, type PasswordGuard } from '../invites/password.js';
+import { joinThroughLink, type PasswordGuard } from '../invites/password.js';
 import {
   cancelInviteOf,
   inviteMany,
@@ -77,7 +78,9 @@ function registerSending(api: Api, db: () => Database, setup: InviteSetup): void
 
 // Whoever holds the link has not signed in yet, so there is nobody to ask for a permission.
 function registerLinkRoutes(api: Api, db: () => Database, setup: InviteSetup): void {
-  const { accounts } = setup;
+  const { accounts, webOrigin } = setup;
+  // Without its own address the API cannot see the sign-in page, so a password is asked for.
+  const rule = passwordRule(webOrigin === undefined ? {} : accounts, webOrigin ?? '');
   const guard: PasswordGuard = {
     tries: attemptCap(setup.passwordTries),
     oneAtATime: atMostAtOnce(1),
@@ -93,21 +96,23 @@ function registerLinkRoutes(api: Api, db: () => Database, setup: InviteSetup): v
     params: InviteOpenParams,
     response: InviteOpenResponse,
     cacheControl: 'no-store',
-    handler: ({ params, log }) => openInvite({ db: db(), log, accounts, making }, params.token),
+    handler: ({ params, log }) =>
+      openInvite({ db: db(), log, accounts, making, rule }, params.token),
   });
 
-  // The link is the proof here too. It sets a first password and never replaces one.
+  // The link is the proof here too. It gives an account its first way in and never another.
+  // The path is from when a password was the only one.
   api.route({
     method: 'post',
     path: '/invites/open/:token/password',
     access: 'public',
     params: InviteOpenParams,
-    body: InvitePasswordBody,
+    body: InviteJoinBody,
     response: InvitePasswordResponse,
     cacheControl: 'no-store',
     errors: INVITE_PASSWORD_ERRORS,
     handler: ({ params, body, log }) =>
-      chooseFirstPassword({ db: db(), log, accounts, guard }, params.token, body.password),
+      joinThroughLink({ db: db(), log, accounts, guard, rule }, params.token, body),
   });
 }
 

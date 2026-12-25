@@ -43,7 +43,7 @@ export const ROLE_WORDS: Readonly<Record<Role, RoleWords>> = {
   },
 };
 
-const START = 'Create a password, add your name, and you can start.';
+const START = 'Add your name and you can start.';
 const CODE =
   'Have an authenticator app ready on your phone. You may be asked to scan a QR code the first time you sign in.';
 

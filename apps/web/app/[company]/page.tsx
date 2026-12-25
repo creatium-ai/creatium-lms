@@ -4,6 +4,7 @@ import { tabTitle } from '../(learner)/_home/brand';
 import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
+import { companyBrand } from '../_api/company-brand';
 import { loadMe, type Me, type MeResult } from '../_api/me';
 import { readMyLms } from '../_api/my-lms';
 import { openLmsPath } from '../_lms/paths';
@@ -74,9 +75,5 @@ export default async function CompanyPage({ params }: PageProps) {
   if (who.kind !== 'signed_out') {
     redirect(await wayOn(who, company));
   }
-  const { name, logo, look, signIn } = result.data;
-  const base = `/learner-api/companies/${company}`;
-  const picture = logo && `${base}/logo?v=${logo.version}`;
-  const photo = signIn && `${base}/sign-in?v=${signIn.version}`;
-  return signInPage(true, { name, picture, look, photo, showName: true });
+  return signInPage(true, companyBrand(company, result.data));
 }

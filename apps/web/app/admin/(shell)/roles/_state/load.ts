@@ -1,11 +1,10 @@
 import 'server-only';
-import { type Person, type Role } from '@open-lms/contracts';
+import { NO_ROLE, type Person, type Role } from '@open-lms/contracts';
 import type { ApiFailure } from '../../../../_api/admin-call';
 import { fetchPeople } from '../../../../_api/people';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../_list/problem';
 import { ROLES_IN_ORDER } from '../../people/_copy/roles';
 import { countQuery, holdersQuery, type RolesState } from './address';
-import { countLearners } from './learners';
 import { hasNoUnits, loadUnit, type UnitView } from './load-unit';
 
 /** How many hold a role across the organisation, as far as one page can tell. */
@@ -24,8 +23,8 @@ export type HoldersView =
 export interface RolesView {
   state: RolesState;
   counts: RoleCount[];
-  /** How many can learn; null when they could not be counted. */
-  learners: number | null;
+  /** The people with no role: whom the people list shows under Learners. */
+  learners: Omit<RoleCount, 'role'>;
   holders: HoldersView;
   /** Null when no unit was chosen. */
   unit: UnitView | null;
@@ -33,7 +32,7 @@ export interface RolesView {
   noUnits: boolean;
 }
 
-async function countOf(role: Role): Promise<RoleCount> {
+async function countOf<R extends Role | typeof NO_ROLE>(role: R) {
   const answer = await fetchPeople(countQuery(role));
   return answer.ok
     ? { role, count: answer.data.items.length, more: answer.data.nextCursor !== null }
@@ -63,7 +62,7 @@ function retryFirstPage(
 export async function loadRoles(state: RolesState): Promise<RolesView> {
   const [counts, learners, holders, unit, noUnits] = await Promise.all([
     Promise.all(ROLES_IN_ORDER.map(countOf)),
-    countLearners(),
+    countOf(NO_ROLE),
     holdersOf(state),
     state.unit === null ? Promise.resolve(null) : loadUnit(state.unit),
     // A chosen unit is proof that there is one.

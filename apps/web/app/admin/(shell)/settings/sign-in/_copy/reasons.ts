@@ -2,8 +2,8 @@
 export const CHANGE_REASONS = {
   duplicate: 'This group already gives that role. Choose another role, or another group.',
   change_refused:
-    'The role was not changed. This group may already give that role, or the change would leave your organisation with no admin.',
-  last_admin: 'This mapping gives your organisation its only admin, so it cannot be removed.',
+    'The role was not changed. This group may already give that role, or the change would leave your organization with no admin.',
+  last_admin: 'This mapping gives your organization its only admin, so it cannot be removed.',
   not_allowed:
     'You are not allowed to make this change. A change that takes away your own access to roles is refused too.',
   gone: 'This no longer exists. Someone else may have removed it.',

@@ -98,7 +98,7 @@ describe('GET /invites/open/:token for an invite whose account could not be made
     expect(made).toMatchObject([
       { username: first.email, emailVerified: true, enabled: true, credentials: [] },
     ]);
-    expect(chosen.body).toEqual({ account: 'ready' });
+    expect(chosen.body).toEqual({ account: 'ready', signInPass: expect.any(String) });
     expect(principal.id).toBe(first.personId);
     expect((await inviteRows(w, first.personId))[0].acceptedAt).toBeInstanceOf(Date);
   });

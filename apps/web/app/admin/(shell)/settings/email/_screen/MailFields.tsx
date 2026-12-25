@@ -7,6 +7,13 @@ import type { MailField } from './change';
 import * as C from './copy';
 import type { MailForm } from './useMailForm';
 
+function example({ provider }: MailForm, field: MailField): string {
+  if (field === 'password') {
+    return provider === OTHER ? 'Your password' : 'Your app password';
+  }
+  return C.EXAMPLES[field];
+}
+
 function input(form: MailForm, field: MailField) {
   const { answer } = form;
   const invalid = answer?.kind === 'invalid' && answer.fields.includes(field);
@@ -15,6 +22,7 @@ function input(form: MailForm, field: MailField) {
     spellCheck: false,
     readOnly: form.doing !== null,
     value: form.values[field],
+    placeholder: example(form, field),
     error: invalid ? C.FIELD_ERRORS[field] : undefined,
     onChange: (event: React.ChangeEvent<HTMLInputElement>) => form.type(field, event.target.value),
   };

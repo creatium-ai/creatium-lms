@@ -14,7 +14,11 @@ interface PersonProps {
 /** The name as it reads: with its pencil one button, or plain text for who cannot change it. */
 function Name({ own, nameButton }: PersonProps): JSX.Element {
   const { person: styles } = useLook();
-  const text = <span className={styles.name}>{own.name}</span>;
+  const text = (
+    <span className={styles.name} title={own.name}>
+      {own.name}
+    </span>
+  );
   if (!useAccount()?.canChangeName) {
     return <p className={styles.line}>{text}</p>;
   }
@@ -37,7 +41,12 @@ export function Person({ own, nameButton }: PersonProps): JSX.Element {
   const { person: styles } = useLook();
   const account = useAccount();
   const email = account === null || account.email === own.name ? null : account.email;
-  const below = email === null ? null : <p className={styles.email}>{email}</p>;
+  const below =
+    email === null ? null : (
+      <p className={styles.email} title={email}>
+        {email}
+      </p>
+    );
   return (
     <div className={styles.person} data-alone={email === null || undefined}>
       <span className={styles.face}>

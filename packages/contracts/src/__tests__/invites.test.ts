@@ -258,8 +258,12 @@ describe('choosing the first password', () => {
     }
   });
 
-  it('names the password as the route helper names a field of the body', () => {
-    expect(INVITE_PASSWORD_PATHS).toEqual({ password: 'body.password', account: 'account' });
+  it('names both fields as the route helper names a field of the body', () => {
+    expect(INVITE_PASSWORD_PATHS).toEqual({
+      name: 'body.name',
+      password: 'body.password',
+      account: 'account',
+    });
   });
 });
 

@@ -114,7 +114,7 @@ const KIND: Readonly<Record<string, string>> = {
 };
 
 const NAMELESS: Readonly<Record<string, string>> = {
-  organisation: 'this organisation',
+  organisation: 'this organization',
   person: 'a person',
   group: 'a group',
   group_role_mapping: 'a sign-in group',

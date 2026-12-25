@@ -29,6 +29,8 @@ addIpv4(never, '224.0.0.0', 4);
 addIpv4(never, '240.0.0.0', 4);
 never.addAddress('::', IPV6);
 never.addSubnet('ff00::', 8, IPV6);
+// Only for translators inside a network. No tool has such an address.
+never.addSubnet('::ffff:0:0:0', 96, IPV6);
 // Link-local, where clouds hand a server its own passwords, and the clouds that put that elsewhere.
 addIpv4(never, '169.254.0.0', 16);
 never.addSubnet('fe80::', 10, IPV6);
