@@ -103,15 +103,12 @@ export const TYPE_OPTIONS = [
   { value: 'cmi5', label: 'cmi5' },
 ] as const;
 
-export const LOOK_OPTIONS = [
-  { value: 'cards', label: 'Cards' },
-  { value: 'list', label: 'List' },
-] as const;
-
 export const LIST_COPY = {
   search: 'Search courses by title',
   searchHint: 'Search courses',
   look: 'Show courses as',
+  cards: 'Cards',
+  list: 'List',
   status: 'Status',
   type: 'Type',
   grid: 'Courses',
@@ -121,9 +118,6 @@ export const LIST_COPY = {
   moreCategories: 'More categories',
   noCategory: 'Other courses',
   seeAll: 'See all',
-  filters: 'Filters',
-  view: 'View',
-  done: 'Done',
   pages: 'Pages of courses',
   emptyTitle: 'No courses yet',
   emptyBody: 'Name a course and add lessons to it, and it shows here.',

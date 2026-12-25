@@ -12,7 +12,7 @@ import type { ActivityResult } from './activity';
 import { ActivityList } from './ActivityList';
 import { AdminIcon } from './AdminIcon';
 import { greetingFor, HOME_COPY, leadFor } from './home-copy';
-import { courseLine } from './home-courses';
+import { homeCardText } from './home-courses';
 import { HomeBanner } from './HomeBanner';
 import { RowsCard, Section, SectionHead, SectionTitle, SeeAll } from './home-styles';
 import { Card, PageStack } from './parts';
@@ -89,7 +89,7 @@ function Courses(props: {
           />
         </Card>
       ) : (
-        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} lineOf={courseLine} />
+        <CourseGrid courses={courses} oneRow busy={false} hrefOf={hrefOf} textOf={homeCardText} />
       )}
     </HomeSection>
   );

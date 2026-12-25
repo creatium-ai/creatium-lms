@@ -19,6 +19,7 @@ import type { ListView } from './load';
 import { useListNavigation } from './navigation';
 import { Pager } from './Pager';
 import * as S from './styles';
+import { useCardText, type TextOf } from './useCardText';
 
 type CoursesView = Extract<ListView, { kind: 'courses' }>;
 
@@ -65,15 +66,16 @@ interface CoursesProps {
   view: CoursesView;
   busy: boolean;
   hrefOf: Area['hrefOf'];
+  textOf: TextOf;
   at: RefObject<HTMLElement | null>;
 }
 
-function Courses({ view, busy, hrefOf, at }: CoursesProps): JSX.Element {
+function Courses({ view, busy, hrefOf, textOf, at }: CoursesProps): JSX.Element {
   const shared = { courses: view.courses, busy, hrefOf };
   return view.state.look === 'list' ? (
     <CourseTable ref={at as RefObject<HTMLDivElement>} {...shared} />
   ) : (
-    <CourseGrid ref={at as RefObject<HTMLUListElement>} {...shared} />
+    <CourseGrid ref={at as RefObject<HTMLUListElement>} {...shared} textOf={textOf} />
   );
 }
 
@@ -141,6 +143,7 @@ function ListNotices({ recovered, refusedSearch, deleted }: ListNoticesProps): J
 function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JSX.Element {
   const { base, hrefOf } = area;
   const { pending, go } = useListNavigation(view.state, base);
+  const textOf = useCardText(view);
   const { courses, paged } = useFocusAfterPaging(view.state.after);
   useUsedAddress(view, refusedSearch || deleted, base);
   const onPage = (after: string | null) => {
@@ -162,14 +165,14 @@ function CourseList({ view, area, refusedSearch, deleted }: CourseListProps): JS
           state={view.state}
           base={base}
           busy={pending}
-          hrefOf={hrefOf}
+          {...{ hrefOf, textOf }}
         />
       ) : (
         <>
           {view.courses.length === 0 ? (
             <Empty view={view} area={area} />
           ) : (
-            <Courses view={view} busy={pending} hrefOf={hrefOf} at={courses} />
+            <Courses view={view} busy={pending} at={courses} {...{ hrefOf, textOf }} />
           )}
           <Pages view={view} base={base} pending={pending} onPage={onPage} />
         </>

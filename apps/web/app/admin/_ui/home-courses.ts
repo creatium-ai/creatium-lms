@@ -1,22 +1,14 @@
-import { hiddenText, learnersText } from '../(shell)/courses/_copy/hidden';
-import type { CourseLine } from '../(shell)/courses/_list/CourseGrid';
+import { hiddenText, learnersText, together } from '../(shell)/courses/_copy/hidden';
+import { cardText } from '../(shell)/courses/_copy/courses';
+import type { CourseText } from '../(shell)/courses/_list/CourseGrid';
 import type { HomeCourse } from '../(shell)/courses/_list/load';
-import { percentOfAll } from './percent';
-
-/** Kept on one line, so a narrow card breaks between the two figures and not inside one. */
-const together = (words: string): string => words.replaceAll(' ', '\u00a0');
-
-/** Rounded down, so it says 100% only when everyone is done, and 0% only when nobody is. */
-function percentDone(completed: number, learners: number): number {
-  const percent = percentOfAll(completed, learners);
-  return completed > 0 ? Math.max(1, percent) : percent;
-}
+import { percentDone } from './percent';
 
 /**
  * What Home says under a course's type and state: how many learn it and how far they are, when
  * that is known. The bar shows once someone is done; until then its room stays empty.
  */
-export function courseLine(course: HomeCourse): CourseLine {
+export function courseLine(course: HomeCourse): Pick<CourseText, 'note' | 'progress'> {
   const { counts } = course;
   if (counts === null) {
     return {};
@@ -36,3 +28,9 @@ export function courseLine(course: HomeCourse): CourseLine {
     progress: completed > 0 ? completed / learners : null,
   };
 }
+
+/** All that a card on Home says of a course: its type and state, then its numbers. */
+export const homeCardText = (course: HomeCourse): CourseText => ({
+  ...cardText(course),
+  ...courseLine(course),
+});
