@@ -31,6 +31,8 @@ export const ERROR_CODES = [
   'notice_outdated',
   'not_enrolled',
   'course_not_published',
+  /** Its lessons open in order, and one before this lesson is not completed yet. */
+  'opens_after',
   'launch_superseded',
   'precondition_failed',
   'package_refused',

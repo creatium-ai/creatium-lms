@@ -11,6 +11,8 @@ export const REFUSED: Record<LaunchRefusal | AttemptRefusal, () => ApiError> = {
   wrong_rule: () => new ApiError('conflict', 'This course is not completed this way'),
   changed: () => new ApiError('conflict', 'The course changed just now. Try again.'),
   item_not_found: () => new ApiError('not_found', 'There is no such item in this course'),
+  opens_after: () =>
+    new ApiError('opens_after', 'This lesson opens after the ones before it are completed'),
   wrong_kind: () => new ApiError('conflict', 'This course is not opened this way'),
   superseded: () =>
     new ApiError('launch_superseded', 'This course was opened again, so this player stops here'),

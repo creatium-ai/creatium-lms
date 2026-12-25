@@ -463,6 +463,13 @@
       "when": 1798195757355,
       "tag": "0065_search_without_accents",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798211982486,
+      "tag": "0066_lessons_open_in_order",
+      "breakpoints": true
     }
   ]
 }

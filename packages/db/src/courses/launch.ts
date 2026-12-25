@@ -20,6 +20,7 @@ export interface LaunchRequest {
 
 /**
  * `changed`: something moved between the write and the look at why; asking again settles it.
+ * `opens_after`: the lesson opens in order, and one before it is not completed yet.
  * `wrong_kind`: the course is not one of the caller's `kinds`, so nothing was started.
  */
 export type LaunchRefusal =
@@ -29,7 +30,8 @@ export type LaunchRefusal =
   | 'deactivated'
   | 'changed'
   | 'wrong_kind'
-  | 'item_not_found';
+  | 'item_not_found'
+  | 'opens_after';
 
 /**
  * What a launch opens: the course itself, or `item` of a course made of modules. `launchId` names
