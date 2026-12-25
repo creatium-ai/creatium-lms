@@ -71,9 +71,9 @@ export const DragLead = styled(Lead)(({ theme }) => ({
 }));
 
 /** The name and the description side by side where the screen is wide but short. */
-export const Fields = styled('div')(({ theme }) => ({
+export const Fields = styled('div')({
   display: 'grid',
   gap: 20,
   minWidth: 0,
   [SHORT_SCREEN]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'start' },
-}));
+});
