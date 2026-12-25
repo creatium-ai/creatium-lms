@@ -1,4 +1,4 @@
-import type { PageBlock } from '@open-lms/contracts';
+import type { PageBlock, PageParagraph } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../test/render';
@@ -78,7 +78,7 @@ describe('a page as it is read', () => {
   });
 
   it('draws a note with its lines and lists', () => {
-    const line = { type: 'paragraph', content: [text('Listen')] } as const;
+    const line: PageParagraph = { type: 'paragraph', content: [text('Listen')] };
     show({
       type: 'note',
       content: [line, { type: 'bulletList', content: [{ type: 'listItem', content: [line] }] }],
