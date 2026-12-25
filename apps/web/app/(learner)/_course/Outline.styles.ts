@@ -15,6 +15,8 @@ const ABOVE_PLAYER = 40;
 const ALONE = 960;
 const GAP = 24;
 const PHONE_GAP = 16;
+/** The least room between the menu and the way back, and under the player. */
+const CLEAR = 48;
 const goesOn = keyframes({ from: { maskSize: '100% 100%' } });
 
 /** The lesson page of a light theme: clear white glass, and the corners of its stage and buttons. */
@@ -30,15 +32,23 @@ export const Split = styled('div')({
   gridTemplateColumns: ONE_COLUMN,
   gap: GAP,
   minWidth: 0,
-  marginTop: GAP,
+  marginBlock: CLEAR,
   // Without a list a player as wide as the page would push its own title off the screen.
   '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
-  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginTop: 8 },
+  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginBlock: '10px 0' },
   [CURRICULUM_BESIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
     '&:has(> nav)': {
       gridTemplateColumns: 'minmax(0, 1fr) clamp(280px, 30%, 344px)',
+      // The player and its title are in the middle of what the window has left. The list reaches
+      // into the room below them and has no say in it, so opening a module moves nothing.
+      gridTemplateRows: `minmax(${CLEAR}px, 1fr) auto minmax(${CLEAR}px, 1fr)`,
+      rowGap: 0,
+      flex: '1 0 auto',
       alignItems: 'start',
+      marginBlock: 0,
+      '& > :first-child': { gridRow: 2 },
+      '& > nav': { gridRow: '2 / -1' },
     },
   },
 });
@@ -73,7 +83,7 @@ export const besidePlayer = (theme: Theme) => ({
     // Level with the player, below the way back.
     marginTop: ABOVE_PLAYER,
     top: theme.maker.space.md,
-    maxHeight: `calc(100svh - ${theme.maker.space.md * 2}px)`,
+    maxHeight: `min(100% - ${ABOVE_PLAYER + GAP}px, 100svh - ${theme.maker.space.md * 2}px)`,
     overflowY: 'auto' as const,
     overscrollBehavior: 'contain',
     scrollbarWidth: 'thin' as const,

@@ -86,7 +86,7 @@ function CurriculumShape(): JSX.Element {
 export function LessonShape(): JSX.Element {
   const { loading: styles } = useLook();
   return (
-    <Split>
+    <Split data-lesson-page>
       <Column>
         <span className={styles.back}>
           <Line width="120px" />

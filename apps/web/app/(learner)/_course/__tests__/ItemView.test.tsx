@@ -44,9 +44,11 @@ const under = () => screen.getByRole('heading', { level: 1 }).nextElementSibling
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 const press = (name: string | RegExp) =>
   act(async () => void fireEvent.click(screen.getByRole('button', { name })));
-const started = (itemId: string) =>
+const started = (itemId: string, attempt: Parameters<typeof attemptProgress>[0] = {}) =>
   changed(outline(), (item) =>
-    item.id === itemId ? { ...item, state: 'in_progress', attempt: attemptProgress() } : item,
+    item.id === itemId
+      ? { ...item, state: 'in_progress', attempt: attemptProgress(attempt) }
+      : item,
   );
 const finished = () => ({
   ...changed(outline(), done),
@@ -142,8 +144,8 @@ describe('one item', () => {
     show(ITEMS.objections);
     expect(screen.getByText('Watch 90% to complete')).toBeTruthy();
     cleanup();
-    show(ITEMS.objections, started(ITEMS.objections));
-    expect(screen.getByText(/^You've watched \d+ of 12 min$/)).toBeTruthy();
+    show(ITEMS.objections, started(ITEMS.objections, { progress: 0.5 }));
+    expect(screen.getByText("You've watched 6 of 12 min")).toBeTruthy();
     cleanup();
     show(ITEMS.welcome);
     expect(under()).toBe('Next: Price objections');

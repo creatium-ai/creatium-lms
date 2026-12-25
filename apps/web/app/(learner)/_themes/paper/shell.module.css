@@ -503,6 +503,18 @@
   }
 }
 
+/* A lesson has all of the room under the menu, and stands in the middle of it. */
+@media (width >= 700px) {
+  .main:has([data-lesson-page]) {
+    padding-top: 0;
+    margin-bottom: -56px;
+  }
+
+  .main :has(> [data-lesson-page]) {
+    flex: 1 0 auto;
+  }
+}
+
 /* With nobody known, the message is the whole page: in the middle, whatever its size. */
 .shell[data-menu='off'] .main {
   justify-content: center;

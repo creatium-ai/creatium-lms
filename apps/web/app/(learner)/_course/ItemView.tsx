@@ -148,7 +148,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
       {isFramed ? (
         <Opened {...open} />
       ) : (
-        <Split>
+        <Split data-lesson-page>
           <OpenItem {...open} />
           <Beside outline={outline} item={open.place.item} />
         </Split>
