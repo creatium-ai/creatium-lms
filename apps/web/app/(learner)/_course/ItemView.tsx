@@ -71,6 +71,13 @@ function AddedLater({ outline, place }: { outline: MyOutline; place: Place }): J
   ) : null;
 }
 
+const ItemTitle = ({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element => (
+  <Title>
+    <h1>{isSingle(outline) ? outline.title : place.item.title}</h1>
+    <Where outline={outline} place={place} />
+  </Title>
+);
+
 interface OpenItemProps extends Pick<ItemViewProps, 'paths'> {
   live: Live<MyOutline>;
   place: Place;
@@ -121,15 +128,16 @@ function OpenItem(props: OpenItemProps): JSX.Element {
   const { item } = place;
   const single = isSingle(outline);
   const text = about ?? item.description;
+  // What is played has its title under it. What is read begins with it.
+  const isRead = item.kind === 'page';
+  const title = <ItemTitle outline={outline} place={place} />;
   return (
     <Column>
       {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
+      {isRead ? title : null}
       <Opened {...props} />
       <TitleRow>
-        <Title>
-          <h1>{single ? outline.title : item.title}</h1>
-          <Where outline={outline} place={place} />
-        </Title>
+        {isRead ? <span /> : title}
         {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />

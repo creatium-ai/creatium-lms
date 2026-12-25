@@ -16,8 +16,8 @@ import {
 function columnsOf(content: LibraryContentValues) {
   // The library has no LTI tools and no uploaded videos, and its table has no column for either.
   const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns(content);
-  const { kind, contentUrl } = content;
-  return { ...columns, ...linkColumns(content), kind, contentUrl };
+  const { kind, contentUrl, pageId = null } = content;
+  return { ...columns, ...linkColumns(content), kind, contentUrl, pageId };
 }
 
 export const addLibraryItem = (

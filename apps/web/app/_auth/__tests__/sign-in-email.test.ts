@@ -198,3 +198,31 @@ it('goes on with a plain redirect when no email was typed', async () => {
 it('takes the form from our own pages only', async () => {
   expect((await send({ email: 'ada@example.test' }, 'cross-site')).status).toBe(403);
 });
+
+describe('a sign-in that started on a company page', () => {
+  const COMPANY = 'lms_company=north-1';
+  const start = (returnTo: string) =>
+    GET(new NextRequest(`${WEB}/auth/sign-in?${new URLSearchParams({ returnTo })}`));
+
+  it.each(['/north-1', '/north-1?setup=1', '/north-1/courses/7'])(
+    'names the company in the address of the next page, from %s',
+    async (returnTo) => {
+      vi.stubEnv('COMPANY_ADDRESSES', 'true');
+      const typed = await (await send({ email: 'ada@example.test', returnTo })).text();
+      expect(typed).toContain(`<form method="post" action="${KEYCLOAK}?${COMPANY}">`);
+      expect(start(returnTo).headers.get('location')).toContain(`&${COMPANY}`);
+    },
+  );
+
+  it.each([
+    ['the admin area', '/admin/people', 'true'],
+    ['the home page', '/', 'true'],
+    ['something that is no company address', '/North_1', 'true'],
+    ['an install without company addresses', '/north-1', undefined],
+  ])('names none for %s', async (_, returnTo, addresses) => {
+    vi.stubEnv('COMPANY_ADDRESSES', addresses);
+    const typed = await (await send({ email: 'ada@example.test', returnTo })).text();
+    expect(typed).toContain(`<form method="post" action="${KEYCLOAK}">`);
+    expect(start(returnTo).headers.get('location')).not.toContain('lms_company');
+  });
+});

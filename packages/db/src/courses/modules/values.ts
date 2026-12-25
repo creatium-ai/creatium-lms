@@ -17,12 +17,17 @@ export type CourseItemKindName = CourseItemRow['kind'];
 export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> &
   LinkShown & {
     kind: CourseItemKindName;
+    /** Only a page has one, and no address. */
+    pageId?: string | null;
   };
 
-export function itemColumns({ kind, ...content }: ItemContentValues) {
+export function itemColumns({ kind, pageId = null, ...content }: ItemContentValues) {
   const { ltiToolId: _tool, videoId: _file, ...columns } = placedColumns({ kind, ...content });
-  return { ...columns, ...linkColumns(content), kind };
+  return { ...columns, ...linkColumns(content), kind, pageId };
 }
+
+/** What is not at an address of its own: it was uploaded, or written here. */
+const WITHOUT_ADDRESS: readonly CourseKindName[] = ['scorm', 'cmi5', 'page'];
 
 interface Playing {
   kind: CourseKindName;
@@ -35,14 +40,14 @@ export function canBeItem<T extends Playing>(
 ): content is T & { kind: CourseItemKindName } {
   const { kind, contentUrl } = content;
   const known = (schema.ITEM_KINDS as readonly CourseKindName[]).includes(kind);
-  return known && (contentUrl !== null || kind === 'scorm' || kind === 'cmi5');
+  return known && (contentUrl !== null || WITHOUT_ADDRESS.includes(kind));
 }
 
 /**
  * The kinds a learner can open as an item. A coach or roleplay opens only as a whole course yet,
  * so with one as an item nobody could finish the course.
  */
-export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5'] as const;
+export const OPENED_ITEM_KINDS = ['link', 'video', 'scorm', 'cmi5', 'page'] as const;
 
 const canBeOpened = ({ kind }: { kind: CourseKindName }): boolean =>
   (OPENED_ITEM_KINDS as readonly CourseKindName[]).includes(kind);
@@ -70,7 +75,7 @@ export interface ItemValues {
   kind: CourseItemKindName;
   title: string;
   description: string | null;
-  /** Null for an uploaded package. */
+  /** Null for an uploaded package and a page. */
   contentUrl: string | null;
   completionRule: CourseItemRow['completionRule'];
   completionPercent: number | null;
@@ -84,6 +89,8 @@ export interface ItemValues {
   openIn: LinkOpeningName;
   /** Only a framed roleplay, coach or simulation can. */
   mayRecord: boolean;
+  /** Only a page has one: what is written in it. */
+  pageId: string | null;
 }
 
 export interface StoredItem extends ItemValues {

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PERSON_ID } from '../../../../../../test/people';
 import { resendInviteAction } from '../../_actions/invite-actions';
 import type { ResendResult } from '../../_actions/invites';
-import { INVITE_REFUSED, LINK_BECAUSE, NOT_SENT, waitCopy } from '../../_copy/invites';
+import { INVITE_REFUSED, LINK_BECAUSE, waitCopy } from '../../_copy/invites';
 import { askResend, resentOf } from '../resend-outcome';
 
 vi.mock('../../_actions/invite-actions', () => ({ resendInviteAction: vi.fn() }));
@@ -61,7 +61,6 @@ describe('what a resend ended as', () => {
       refusedFor('failed', 'req-1'),
       { kind: 'said', text: `${INVITE_REFUSED.failed} Reference: req-1` },
     ],
-    ['it was never sent', { kind: 'not_sent' }, { kind: 'said', text: NOT_SENT }],
   ] as const)('when %s', (_what, result, outcome) => {
     expect(resentOf(result)).toMatchObject(outcome);
   });
@@ -87,6 +86,9 @@ describe('asking for a resend', () => {
 
   it('says so when the request never left', async () => {
     action.mockRejectedValue(new Error('offline'));
-    expect(await askResend(PERSON_ID)).toMatchObject({ kind: 'said', text: NOT_SENT });
+    expect(await askResend(PERSON_ID)).toMatchObject({
+      kind: 'said',
+      text: INVITE_REFUSED.unreachable,
+    });
   });
 });

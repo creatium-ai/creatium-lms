@@ -3,6 +3,7 @@
 import type {
   ADMIN_ROLES as ContractAdminRoles,
   ANY_ADMIN as ContractAnyAdmin,
+  ANY_MANAGER as ContractAnyManager,
   PEOPLE_LIMITS as ContractLimits,
   PERMISSIONS as ContractPermissions,
   ROLES as ContractRoles,
@@ -127,6 +128,8 @@ const isAfter = (person: Person, after: Position | undefined): boolean =>
 export const NO_ROLE = 'none';
 /** In the same filter: whoever holds either of the admin roles. */
 export const ANY_ADMIN = 'any_admin' satisfies typeof ContractAnyAdmin;
+/** In the same filter: managers of everything or of a unit, picked out by `pickedByUnitRole`. */
+export const ANY_MANAGER = 'any_manager' satisfies typeof ContractAnyManager;
 
 function holdsAsked(person: Person, role: string | undefined): boolean {
   if (role === NO_ROLE) {
@@ -135,7 +138,7 @@ function holdsAsked(person: Person, role: string | undefined): boolean {
   if (role === ANY_ADMIN) {
     return roleNames(person).some(isAdminRole);
   }
-  return role === undefined || roleNames(person).includes(role);
+  return role === undefined || role === ANY_MANAGER || roleNames(person).includes(role);
 }
 
 function matches(person: Person, filter: PeopleFilter): boolean {

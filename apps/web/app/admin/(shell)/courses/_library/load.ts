@@ -1,8 +1,8 @@
 import 'server-only';
-import type { LibraryContent } from '@open-lms/contracts';
 import { fetchLibrary, type LibraryItem } from '../../../../_api/library';
 import type { LinkShown } from '../../../../_api/link-activity';
 import { loadPage, type PageLoad } from '../../../_list/load-page';
+import type { LinkedContent } from './copy';
 import {
   ANY_ARCHIVED_QUERY,
   isFiltered,
@@ -18,8 +18,10 @@ export interface LibraryCard {
   title: string;
   description: string | null;
   kind: ShownLibraryKind;
-  /** What it opens. Missing for a type newer than this build, which cannot be changed here. */
-  content?: LibraryContent;
+  /** What is written in it, for a page: the card opens it to go on writing. */
+  pageId?: string;
+  /** What it opens. Missing for a page, and for a type newer than this build. */
+  content?: LinkedContent;
   /** What a link is, when it is more than a page. */
   activity?: LinkShown['activity'];
   thumbnailUrl: string | null;
@@ -44,12 +46,19 @@ export type LibraryView = PageLoad<LibraryState, LibraryCard> & {
 const courseOf = ({ courseId, coverPhoto, coverVersion }: LibraryItem) =>
   courseId ? { courseId, coverPhoto, coverVersion } : {};
 
+const contentOf = ({ content }: LibraryItem) => {
+  if (content.kind === 'other') {
+    return {};
+  }
+  return content.kind === 'page' ? { pageId: content.pageId } : { content };
+};
+
 export const toLibraryCard = (item: LibraryItem): LibraryCard => ({
   id: item.id,
   title: item.title,
   description: item.description?.trim() || null,
   kind: item.content.kind,
-  ...(item.content.kind === 'other' ? {} : { content: item.content }),
+  ...contentOf(item),
   ...(item.content.kind === 'link' && item.content.activity
     ? { activity: item.content.activity }
     : {}),

@@ -2,7 +2,7 @@
 import type { Person } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
-import { aPerson, held } from '../../../../../../test/people';
+import { aListedPerson, aPerson, held } from '../../../../../../test/people';
 import type { Me } from '../../../../../_api/me';
 import { fetchPeople } from '../../../../../_api/people';
 import type { ListState } from '../list-state';
@@ -19,7 +19,7 @@ const BAD_CURSOR: Failure = { ok: false, kind: 'invalid', paths: ['query.cursor'
 const page = (people = [aPerson()], nextCursor: string | null = null): Answer => ({
   ok: true,
   data: {
-    items: people.map((one) => ({ ...one, teams: { items: [], total: 0 }, learning: null })),
+    items: people.map((one) => aListedPerson({ ...one, learning: null })),
     nextCursor,
   },
 });
@@ -64,6 +64,7 @@ describe('one page of people', () => {
       'invite',
       'learning',
       'name',
+      'over',
       'roles',
       'status',
       'teams',

@@ -9,6 +9,11 @@ import type { LibraryCard, LibraryView } from '../../load';
 const actions = vi.hoisted(() => ({ changeItemAction: vi.fn(), archiveItemAction: vi.fn() }));
 vi.mock('../actions', () => actions);
 vi.mock('../../actions', () => ({ addItemAction: vi.fn() }));
+vi.mock('../../../_write/Writer', () => ({
+  Writer: ({ title, pageId }: { title: string; pageId: string }) => (
+    <p data-testid="writer">{`${title} ${pageId}`}</p>
+  ),
+}));
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../../test/next-navigation')).navigationMock,
@@ -75,6 +80,25 @@ describe('the actions of an item', () => {
     renderInTheme(<LibraryScreen view={view([newer])} />);
     await userEvent.click(menu());
     expect(names()).toEqual(['Archive']);
+  });
+});
+
+describe('a page that was written here', () => {
+  const { content: _, ...rest } = PAGE;
+  const written: LibraryCard = { ...rest, kind: 'page', pageId: 'page-1' };
+  const writer = () => screen.getByTestId('writer').textContent;
+
+  it('opens to be written from its card', async () => {
+    renderInTheme(<LibraryScreen view={view([written])} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Our pricing page/ }));
+    expect(writer()).toBe('Our pricing page page-1');
+  });
+
+  it('opens to be written from Edit, too', async () => {
+    renderInTheme(<LibraryScreen view={view([written])} />);
+    await choose('Edit');
+    expect(writer()).toBe('Our pricing page page-1');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

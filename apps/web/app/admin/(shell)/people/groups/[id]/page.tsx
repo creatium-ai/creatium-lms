@@ -1,6 +1,7 @@
 import { adminPage, adminTitle } from '../../../../_guard/admin-page';
 import { PageRefused } from '../../../../_ui/pages';
 import type { AddressParams } from '../../../../_list/search-state';
+import { abilitiesOf } from '../../../courses/_course/abilities';
 import { GroupScreen } from '../_group/GroupScreen';
 import { loadGroupView } from '../_group/load';
 import { membersSearchRefused, parseMembersState } from '../_list/list-state';
@@ -24,6 +25,7 @@ export default adminPage('people', async ({ me }, props: PageProps | undefined) 
     <GroupScreen
       view={view}
       canManage={me.permissions.includes('people.manage')}
+      canGiveCourse={abilitiesOf(me.permissions).enrol && me.permissions.includes('courses.manage')}
       refusedSearch={membersSearchRefused(query)}
       created={query.created === '1'}
     />
