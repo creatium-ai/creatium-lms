@@ -3,7 +3,7 @@
 import type { PersonLearning } from '@open-lms/contracts';
 import { Meter } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { NO_COURSES, NOT_STARTED } from '../../people/_copy/people';
+import { NO_COURSES } from '../../people/_copy/people';
 import { ActiveDay } from '../../people/_list/ActiveDay';
 import { LEARNING_COPY } from '../_copy/people';
 import * as S from './learning-styles';
@@ -19,7 +19,11 @@ function LastActive({ given, lastActiveAt }: PersonLearning): JSX.Element | null
       <S.Day>
         <S.Words>{lastActiveAt === null ? '· ' : LEARNING_COPY.active}</S.Words>
         <span>
-          {lastActiveAt === null ? NOT_STARTED.toLowerCase() : <ActiveDay at={lastActiveAt} />}
+          {lastActiveAt === null ? (
+            LEARNING_COPY.notStarted
+          ) : (
+            <ActiveDay at={lastActiveAt} inSentence />
+          )}
         </span>
       </S.Day>
     </>

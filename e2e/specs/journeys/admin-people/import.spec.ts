@@ -41,7 +41,7 @@ test.describe('importing people from a CSV file', () => {
 
     await test.step('Import CSV is next to Invite people', async () => {
       await people.openList();
-      await people.button('Import CSV').click();
+      await people.openImport();
       await expect(file.heading('Import people')).toBeVisible();
       await expect(page).toHaveTitle('Import people · Your LMS admin');
       await expectSound(page);
@@ -175,6 +175,7 @@ test.describe('importing people from a CSV file', () => {
     await signInAs('manager');
     await people.openList();
     await expect(people.button('Import CSV')).toHaveCount(0);
+    await expect(people.button('More ways to add people')).toHaveCount(0);
     await file.open();
     await expect(people.heading('You do not have access to this page')).toBeVisible();
     await expect(file.main.locator('input[type="file"]')).toHaveCount(0);

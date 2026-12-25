@@ -1,6 +1,6 @@
 /**
  * What is pasted, before the editor reads it. The editor takes only what a page can hold, so this
- * is about the two places where a word processor writes a thing in a way of its own.
+ * is about the places where another program writes a thing in a way of its own.
  */
 
 /** Google Docs puts everything it copies in one `<b>` that is not bold. */
@@ -78,6 +78,32 @@ function wordLists(body: HTMLElement): void {
   }
 }
 
+const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
+const BETWEEN_CELLS = ' | ';
+
+/**
+ * A spreadsheet writes the words of a cell with nothing around them, so a page, which holds no
+ * tables, would run them all together. Each row becomes a line. Cells with lines of their own, as
+ * Word writes them, keep those.
+ */
+function tableRows(body: HTMLElement): void {
+  for (const row of body.querySelectorAll('tr')) {
+    const cells = [...row.cells];
+    if (cells.some((cell) => cell.querySelector(BLOCKS))) {
+      continue;
+    }
+    const line = row.ownerDocument.createElement('p');
+    for (const { childNodes, textContent } of cells) {
+      if (textContent.trim() !== '') {
+        line.append(...(line.hasChildNodes() ? [BETWEEN_CELLS] : []), ...childNodes);
+      }
+    }
+    const home = row.ownerDocument.createElement('td');
+    home.append(...(line.hasChildNodes() ? [line] : []));
+    row.replaceChildren(home);
+  }
+}
+
 /** Read as a document of its own, where nothing in it runs or loads. */
 const bodyOf = (html: string): HTMLElement =>
   new DOMParser().parseFromString(html, 'text/html').body;
@@ -107,6 +133,7 @@ export function cleanPaste(html: string): string {
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);
+  tableRows(body);
   return body.innerHTML;
 }
 

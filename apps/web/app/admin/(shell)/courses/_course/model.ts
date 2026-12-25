@@ -118,5 +118,9 @@ export const mayReadPath = (id: string): string => `${coursePath(id)}/may-read`;
 
 export const coursePath = (id: string): string => `/admin/courses/${encodeURIComponent(id)}`;
 
-/** The page learners open the course on. */
-export const learnerPath = (id: string): string => `/courses/${encodeURIComponent(id)}`;
+/**
+ * The page learners open the course on. Where a company has its own address, the link has it too,
+ * so that sign-in shows its look.
+ */
+export const learnerPath = (id: string, address: string | null = null): string =>
+  `${address === null ? '' : `/${address}`}/courses/${encodeURIComponent(id)}`;

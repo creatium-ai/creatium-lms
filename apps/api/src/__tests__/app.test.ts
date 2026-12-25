@@ -404,6 +404,7 @@ describe('the routes', () => {
         over: 'unit',
       },
       'get /library-items': 'courses.manage',
+      'get /library-items/:libraryItemId': 'courses.manage',
       'post /library-items': 'courses.manage',
       'patch /library-items/:libraryItemId': 'courses.manage',
       'post /library-items/:libraryItemId/archive': 'courses.manage',

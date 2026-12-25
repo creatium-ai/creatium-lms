@@ -27,11 +27,17 @@ export interface MockConnection {
   /** False when the admins added no connector at all. */
   offered: boolean;
   connected: boolean;
+  /** The learner's yes to coaches using what is read. */
+  coachesMayUse: boolean;
   /** The one-time state of the sign-in under way. */
   state: string | null;
 }
 
-function stateOf(provider: string, name: string, connected: boolean): ConnectorState {
+function stateOf(
+  provider: string,
+  name: string,
+  { connected, coachesMayUse }: Pick<MockConnection, 'connected' | 'coachesMayUse'>,
+): ConnectorState {
   const at = connected ? NOW : null;
   return {
     provider,
@@ -41,15 +47,17 @@ function stateOf(provider: string, name: string, connected: boolean): ConnectorS
     connectedAt: at,
     lastSyncedAt: at,
     records: connected ? 42 : 0,
+    coachesMayUse: provider.endsWith('_calendar') ? null : coachesMayUse,
   };
 }
 
-export function listConnections({ offered, connected }: MockConnection): Answer {
-  if (!offered) {
+export function listConnections(connection: MockConnection): Answer {
+  if (!connection.offered) {
     return { ok: true, body: { items: [] } satisfies ConnectorList };
   }
-  const others = Object.entries(OTHERS).map(([id, name]) => stateOf(id, name, false));
-  const body: ConnectorList = { items: [stateOf(PROVIDER, NAME, connected), ...others] };
+  const none = { connected: false, coachesMayUse: false };
+  const others = Object.entries(OTHERS).map(([id, name]) => stateOf(id, name, none));
+  const body: ConnectorList = { items: [stateOf(PROVIDER, NAME, connection), ...others] };
   return { ok: true, body };
 }
 
@@ -69,6 +77,8 @@ export function finishSignIn(connection: MockConnection, body: unknown): Answer 
   }
   connection.state = null;
   connection.connected = true;
+  // The page always shows the line about coaches where it shows Connect.
+  connection.coachesMayUse = true;
   return { ok: true, body: { provider: PROVIDER, name: NAME } };
 }
 
@@ -77,6 +87,15 @@ export function disconnect(connection: MockConnection, provider: string): Answer
     return NOT_FOUND;
   }
   connection.connected = false;
+  connection.coachesMayUse = false;
+  return { ok: true, body: null };
+}
+
+export function answerCoaches(connection: MockConnection, provider: string, body: unknown): Answer {
+  if (provider !== PROVIDER || !connection.connected) {
+    return NOT_FOUND;
+  }
+  connection.coachesMayUse = (body as { allowed?: unknown } | null)?.allowed === true;
   return { ok: true, body: null };
 }
 

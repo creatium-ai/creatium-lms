@@ -97,7 +97,7 @@ arrive is almost always DNS or a closed port 80. Fix that before you try again, 
 Encrypt limits how often it answers a name.
 
 **What the proxy opens.** The web app, sign-in for the `lms` realm, and the API's addresses for other
-systems: `/scim/v2`, `/mcp`, `/lti` and the two under `/.well-known`. Those are on the LMS's own
+systems: `/scim/v2`, `/mcp`, `/lti`, `/move` and the two under `/.well-known`. Those are on the LMS's own
 name, and one more on the sign-in name [tells an assistant its client ID](#ai-assistants-mcp). So use `https://learn.example.org/scim/v2` for `SCIM_BASE_URL`,
 `https://learn.example.org/mcp` for `MCP_RESOURCE_URL` and `https://learn.example.org` for
 `LMS_PUBLIC_URL`. The rest of the API stays private.
@@ -570,7 +570,7 @@ Compose the command can finish inside the container after you press Ctrl+C.
 Step 4 is only for an install that [requires a one-time code](#require-it-of-every-admin).
 
 1. Open `<web URL>/admin`, select **Sign in** and use the email address and temporary password.
-2. Enter your first and last names. The LMS takes your name from here at the first sign-in.
+2. Enter your name. The LMS takes your name from here at the first sign-in.
 3. Choose your own password.
 4. If you are shown a QR code, scan it in an authenticator app and enter the code it shows.
    Setting up the app does not open the admin pages yet, so the LMS sends you back for a code. Wait for a **fresh code** in the app and enter it. If you are not asked, sign out and sign in
@@ -1110,6 +1110,37 @@ This is being built and cannot be used yet. An LMS is paused while it is copied,
 changes in the middle. `MOVE_PAUSE_HOURS` on the API is the most hours that may take: a whole number
 from 1 to 168, and 12 when it is not set. After that the LMS opens again by itself and the move ends.
 With any other value the API does not start.
+
+| Setting on the API | Default | Effect                                                                                                                                      |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOVE_OUT`         | `false` | An LMS of this server can move to another one                                                                                               |
+| `MOVE_IN`          | `false` | This server can take in an LMS. It also needs [file storage](#private-storage) and `CONNECTOR_SECRETS_KEY`, which locks the key of the move |
+
+The new server calls the API of the old one at `/move` on the old LMS's own address. The HTTPS proxy
+of Compose and the all-in-one container pass it on. With another proxy, send `/move/*` to the API.
+With Helm, add `/move` to the API's paths on the same host as the web app:
+
+```yaml
+ingress:
+  web:
+    hosts: [{ host: lms.example.com, paths: [/] }]
+  api:
+    hosts: [{ host: lms.example.com, paths: [/move] }]
+```
+
+The new server needs [email](#email-invites) before the copy starts: it sends the admin one email
+and starts only when the mail server takes it.
+
+**If the old server never comes back.** At the very end the new LMS waits until the old one has closed
+for good. If that one is gone, the new LMS stays read-only and says that it is waiting. Everything
+is copied and checked by then. Whoever runs the new server can open it, with the address of the LMS:
+
+```bash
+pnpm --filter @open-lms/db db:companies move-open north-school
+```
+
+Do this only when the old LMS is really gone. If it comes back, there are two of them and what people
+do in one is not in the other. The command asks for the address again, or takes `--yes`.
 
 ### Several LMSs with one account
 

@@ -17,7 +17,7 @@ export const PEOPLE_COPY = {
 };
 
 /** What joins a member's count of courses and the day they last learned into one line. */
-export const LEARNING_COPY = { done: ' done', active: '· active ' };
+export const LEARNING_COPY = { done: ' done', active: '· active ', notStarted: 'not started' };
 
 export const MANAGERS_COPY = {
   title: 'Managers',

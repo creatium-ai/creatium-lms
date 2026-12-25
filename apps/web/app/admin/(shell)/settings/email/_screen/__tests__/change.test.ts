@@ -97,4 +97,15 @@ describe('email changes', () => {
     expect(await runMailAction({ do: 'test', body })).toEqual({ kind });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [{ do: 'save', body }, 'unreachable'],
+    [{ do: 'remove' }, 'unreachable'],
+    [{ do: 'test', body }, 'test_unreachable'],
+  ] as const)('tells a lost answer to %o from a no', async (input, kind) => {
+    send.mockRejectedValueOnce(new TypeError('fetch failed'));
+    expect(await runMailAction(input)).toEqual({ kind });
+    refuse(500, 'internal');
+    expect(await runMailAction(input)).toEqual({ kind: 'failed' });
+  });
 });

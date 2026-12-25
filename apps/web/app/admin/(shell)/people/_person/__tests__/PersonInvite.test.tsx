@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lesserAdmin, personWith } from '../../../../../../test/me';
 import { aPerson, held } from '../../../../../../test/people';
 import { renderInTheme } from '../../../../../../test/render';
+import { changePersonAction } from '../../_actions/actions';
 import { cancelInviteAction, resendInviteAction } from '../../_actions/invite-actions';
 import * as C from '../../_copy/invites';
 import { PersonScreen } from '../PersonScreen';
@@ -222,5 +223,41 @@ describe('cancelling it from the page', () => {
     await userEvent.click(button(C.CANCEL_INVITE));
     await userEvent.click(confirm().getByRole('button', { name: C.KEEP_INVITE }));
     await waitFor(() => expect(document.activeElement).toBe(button(C.CANCEL_INVITE)));
+  });
+});
+
+describe('what was said about an invite', () => {
+  const change = vi.mocked(changePersonAction);
+  const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+  async function sentAgain(): Promise<string> {
+    resend.mockResolvedValue({ kind: 'resent', mail: 'sent', link: null, nextResendAt: at(1) });
+    const person = invitedPerson();
+    show(person);
+    await click(C.RESEND_INVITE);
+    const said = C.resentCopy(person.email);
+    expect(screen.getByText(said)).toBeTruthy();
+    return said;
+  }
+
+  it('goes when the person gets a role, which ends the invite', async () => {
+    const said = await sentAgain();
+    change.mockResolvedValue({
+      kind: 'done',
+      person: invitedPerson({ invite: null, roles: [held('manager')] }),
+    });
+    await click('Change roles');
+    await userEvent.click(screen.getByRole('switch', { name: /^Manager/ }));
+    await userEvent.click(confirm().getByRole('button', { name: 'Give role' }));
+    await waitFor(() => expect(change).toHaveBeenCalled());
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
+  it('goes as soon as another change is on its way', async () => {
+    const said = await sentAgain();
+    change.mockReturnValue(new Promise(() => {}));
+    await click('Deactivate');
+    await userEvent.click(confirm().getByRole('button', { name: 'Deactivate' }));
+    expect(screen.queryByText(said)).toBeNull();
   });
 });

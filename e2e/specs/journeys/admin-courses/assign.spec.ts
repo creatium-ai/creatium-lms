@@ -72,7 +72,9 @@ test('an admin assigns a course to a group and a team, then takes it from the gr
     await courses.dialogButton('Save').click();
     await expect(courses.assigned.getByText('Group • Due 12 Jan 2999')).toBeVisible();
     await courses.openTab('People');
-    await expect(courses.learners.getByText(/Due 12 Jan 2999/).first()).toBeVisible();
+    const farid = await courses.openLearner('Farid Haddad');
+    await expect(farid.getByText('12 Jan 2999')).toBeVisible();
+    await courses.dialogButton('Close').click();
     await courses.openTab('Details');
   });
 

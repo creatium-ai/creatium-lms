@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { type PersonalProvider } from '@open-lms/connectors';
 import { webAddress } from '../../config.js';
 import { type Log } from '../../http/request-context.js';
+import { readyMadeFrom, type ReadyMadeApps } from './ready-made.js';
 import { INSTALL_KEY_BYTES, secretBox, type SecretBox } from './secret-box.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -16,6 +17,8 @@ export interface PersonalConnectors {
   /** The page of the web app that providers send people back to. */
   returnUrl: string;
   providers: readonly PersonalProvider[];
+  /** Used by every organisation that turned one on without an app of its own. */
+  readyMade?: ReadyMadeApps;
 }
 
 /** What the connector routes and the sync need. */
@@ -110,8 +113,9 @@ export async function loadConnectors(env: Env, log: Log): Promise<LoadedConnecto
     const box = await boxFrom(env);
     const returnUrl = returnUrlFrom(env);
     const providers = await allProviders();
-    log({ level: 'info', msg: 'connectors on' });
-    const personal = returnUrl === undefined ? undefined : { returnUrl, providers };
+    const readyMade = readyMadeFrom(env, log);
+    log({ level: 'info', msg: 'connectors on', readyMade: [...readyMade.keys()] });
+    const personal = returnUrl === undefined ? undefined : { returnUrl, providers, readyMade };
     return { on: { box, personal }, broken: false };
   } catch (err) {
     log({ level: 'error', msg: `${(err as Error).message}. Connectors are off until then.` });

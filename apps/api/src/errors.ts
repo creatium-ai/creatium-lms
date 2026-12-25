@@ -32,6 +32,7 @@ const STATUS: Record<ErrorCode, number> = {
   package_refused: 422,
   content_unavailable: 503,
   move_finishing: 409,
+  move_waiting: 409,
   file_missing: 422,
   too_many_requests: 429,
   launch_unavailable: 409,
@@ -48,15 +49,18 @@ const STATUS: Record<ErrorCode, number> = {
 /** An error the caller is told about. Anything else thrown is answered as `internal`. */
 export class ApiError extends Error {
   readonly status: number;
+  /** Told in the `Retry-After` header. */
+  readonly retryAfterMs?: number;
 
   constructor(
     readonly code: ErrorCode,
     message: string,
     readonly details?: ErrorDetail[],
-    options?: ErrorOptions,
+    options?: ErrorOptions & { retryAfterMs?: number },
   ) {
     super(message, options);
     this.status = STATUS[code];
+    this.retryAfterMs = options?.retryAfterMs;
   }
 }
 

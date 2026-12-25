@@ -1,122 +1,86 @@
 'use client';
 
+import { ADMIN_ROLES, type PeopleRoleFilter } from '@open-lms/contracts';
 import type { JSX } from 'react';
-import { COURSES_DONE, NO_COURSES, NOT_STARTED, STATUS_COPY, teamsLine } from '../_copy/people';
-import { LEARNER, roleLabel, roleOver } from '../_copy/roles';
+import { VisuallyHidden } from '../../../_ui/parts';
+import { INVITED, NO_INVITE } from '../_copy/invites';
+import { NEVER, STATUS_COPY } from '../_copy/people';
+import { LEARNER, roleLabel } from '../_copy/roles';
 import { InvitedWhen } from '../_invite/InvitedWhen';
 import { ActiveDay } from './ActiveDay';
-import type { Learning, PersonRow } from './load';
+import type { PersonRow } from './load';
 import * as S from './styles';
 
 export interface PersonProps {
   person: PersonRow;
 }
 
-/** The roles a person holds, a pill each; with none stored they are a learner, as everyone is. */
-export function RolePills({ person }: PersonProps): JSX.Element {
-  const held = [...person.roles, ...person.over.map(({ role }) => role)];
-  const roles = held.length > 0 ? held : [null];
+export interface RoleProps extends PersonProps {
+  /** The role the list was narrowed to: it is why they are in it, so it is said first. */
+  picked: PeopleRoleFilter | null;
+}
+
+/** With no role stored they are a learner, as everyone is. */
+function rolesOf({ person, picked }: RoleProps): string[] {
+  const held = person.roles.length > 0 ? person.roles.map(roleLabel) : [LEARNER];
+  const first = held.filter((label) => picked !== null && label === roleLabel(picked));
+  return [...new Set([...first, ...held])];
+}
+
+/** The strongest role and how many more: "Creator +1". A screen reader hears each of them. */
+export function RoleWord(props: RoleProps): JSX.Element {
+  const { person } = props;
+  const roles = rolesOf(props);
+  const isAdmin = ADMIN_ROLES.some((role) => person.roles.includes(role));
   return (
-    <S.RowRoles>
-      {roles.map((role) => (
-        <S.RolePill key={role ?? LEARNER} data-admin={role === 'admin' || undefined}>
-          {role === null ? LEARNER : roleLabel(role)}
-        </S.RolePill>
-      ))}
-    </S.RowRoles>
-  );
-}
-
-/** Which teams a role is over, for a person who holds one over some of them only. */
-export function RoleTeams({ person }: PersonProps): JSX.Element | null {
-  return person.over.length === 0 ? null : (
-    <S.RoleTeams data-teams>
-      {person.over.map((held) => (
-        <S.FactLine key={held.role}>{`${roleOver(held.role)} ${teamsLine(held)}`}</S.FactLine>
-      ))}
-    </S.RoleTeams>
-  );
-}
-
-interface LastActiveProps {
-  at: string;
-  day: string;
-  /** Other words come before it. */
-  follows: boolean;
-}
-
-/** The day they last learned. */
-function LastActive({ at, day, follows }: LastActiveProps): JSX.Element {
-  return (
-    <>
-      {follows ? 'active ' : 'Active '}
-      <ActiveDay at={at} day={day} />
-    </>
-  );
-}
-
-/** "3 of 4 courses done"; null for a person who was given none. */
-const coursesDone = ({ given, done }: Learning): string | null =>
-  given > 0 ? `${done} of ${given} ${COURSES_DONE}` : null;
-
-/** How many of their courses are done and when they last learned, as one short line. */
-function LearningLine({ learning }: { learning: Learning }): JSX.Element {
-  const { lastActive } = learning;
-  const done = coursesDone(learning);
-  const count = done === null ? '' : `${done}, `;
-  if (lastActive !== null) {
-    return (
-      <>
-        {count}
-        <LastActive {...lastActive} follows={count !== ''} />
-      </>
-    );
-  }
-  return <>{count === '' ? NO_COURSES : `${count}${NOT_STARTED.toLowerCase()}`}</>;
-}
-
-/** How they are doing or, for who cannot learn now, why not. */
-function StateLine({ person }: PersonProps): JSX.Element {
-  const { status, learning, invite } = person;
-  const { label } = STATUS_COPY[status];
-  const done = learning && coursesDone(learning);
-  if (status === 'invited') {
-    return (
-      <S.FactLine>
-        {label} · <InvitedWhen invite={invite} />
-        {done === null ? null : ` · ${done}`}
-      </S.FactLine>
-    );
-  }
-  if (learning === null) {
-    return <S.FactLine>{label}</S.FactLine>;
-  }
-  if (status === 'active') {
-    return (
-      <S.FactLine>
-        <LearningLine learning={learning} />
-      </S.FactLine>
-    );
-  }
-  return (
-    <S.FactLine>
-      {label}
-      {done === null ? null : `, ${done}`}
-      {learning.lastActive ? (
+    <S.Word data-tone={isAdmin ? 'good' : undefined}>
+      {roles.length === 1 ? (
+        roles[0]
+      ) : (
         <>
-          , last <LastActive {...learning.lastActive} follows />
+          <span aria-hidden="true">{`${roles[0]} +${roles.length - 1}`}</span>
+          <VisuallyHidden>{roles.join(', ')}</VisuallyHidden>
         </>
-      ) : null}
-    </S.FactLine>
+      )}
+    </S.Word>
   );
 }
 
-/** What is said of a person besides who they are: their teams, then how they are doing. */
-export function RowFacts({ person }: PersonProps): JSX.Element {
-  return (
-    <S.RowFacts>
-      {person.teams.names.length > 0 ? <S.FactLine>{teamsLine(person.teams)}</S.FactLine> : null}
-      <StateLine person={person} />
-    </S.RowFacts>
+/** What matters more about a person than their role; null for who can sign in. */
+function stateOf({ status, invite }: PersonRow): { word: string; bad: boolean } | null {
+  if (status === 'active') {
+    return null;
+  }
+  if (status === 'deactivated') {
+    return { word: STATUS_COPY.deactivated.label, bad: false };
+  }
+  if (invite === null) {
+    return { word: NO_INVITE, bad: false };
+  }
+  return invite.problem ? { word: invite.text, bad: true } : { word: INVITED, bad: false };
+}
+
+/** The one word a phone has room for. A screen reader hears the role as well. */
+export function ShortWord(props: RoleProps): JSX.Element {
+  const state = stateOf(props.person);
+  return state === null ? (
+    <RoleWord {...props} />
+  ) : (
+    <S.Word data-tone={state.bad ? 'bad' : undefined}>
+      {state.word}
+      <VisuallyHidden>{`, ${rolesOf(props).join(', ')}`}</VisuallyHidden>
+    </S.Word>
   );
+}
+
+/** When they were last active or, for who cannot learn now, why not. */
+export function ActiveWord({ person }: PersonProps): JSX.Element {
+  const { status, learning, invite } = person;
+  if (status === 'invited') {
+    return <InvitedWhen invite={invite} />;
+  }
+  if (status === 'deactivated' || learning === null) {
+    return <span>{STATUS_COPY[status].label}</span>;
+  }
+  return learning.lastActive ? <ActiveDay {...learning.lastActive} /> : <span>{NEVER}</span>;
 }

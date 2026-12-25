@@ -75,10 +75,14 @@ async function bring(run: Omit<MoveInRun, 'read'>): Promise<void> {
   await clearOwnFiles(deps, organisationId);
 }
 
-/** Nobody writes these files any more: the server that did has let go. */
+/**
+ * Nobody writes these files any more: the server that did has let go. This one asks before each
+ * delete whether the arrival is still its own. If it stood still for longer than its minute,
+ * another server may have cleared up, and the same company may be arriving again.
+ */
 async function clearUp({ db, store }: MoveInDeps, { arrivingId }: Arrival, who: Worker) {
   if (arrivingId) {
-    await clearFiles(store, arrivingId);
+    await clearFiles(store, arrivingId, () => keepArrival(db, who));
   }
   await forgetArrival(db, who);
 }

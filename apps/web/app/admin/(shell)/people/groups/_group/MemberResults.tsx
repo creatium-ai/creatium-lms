@@ -46,7 +46,7 @@ function Unusual({ member, groupSource }: OneMember): JSX.Element | null {
       {status === 'active' ? null : (
         <Lozenge tone={STATUS_COPY[status].tone}>{statusLine(status)}</Lozenge>
       )}
-      {held === null ? null : <S.FactLine>{held}</S.FactLine>}
+      {held === null ? null : <span>{held}</span>}
     </MemberFacts>
   );
 }

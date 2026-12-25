@@ -1108,8 +1108,10 @@ h2 {
     }
   }
   @media (max-width: 560px) {
-    .acts {
-      display: grid;
+    /* Two beside each other where their words fit, or else one below the other. */
+    .acts > .act {
+      flex: 1 0 auto;
+      min-width: max-content;
     }
     .act {
       justify-content: center;
@@ -2034,7 +2036,6 @@ h2 {
       font-size: 21px;
     }
     .acts {
-      grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin: 20px 0 26px;
     }
@@ -2044,7 +2045,7 @@ h2 {
       font-size: 14px;
     }
     .split {
-      grid-column: 1/-1;
+      flex: 1 0 100%;
     }
     .note {
       margin-top: 16px !important;

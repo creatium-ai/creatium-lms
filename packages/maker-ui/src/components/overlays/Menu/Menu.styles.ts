@@ -14,7 +14,7 @@ export const MenuPaper = styled('div')(({ theme }) => {
     boxSizing: 'border-box',
     minWidth: additive.overlay.menuMinWidth,
     maxWidth: `calc(100vw - ${additive.overlay.viewportGap * 2}px)`,
-    maxHeight: `min(420px, calc(100dvh - ${additive.overlay.viewportGap * 2}px))`,
+    maxHeight: `min(480px, calc(100dvh - ${additive.overlay.viewportGap * 2}px))`,
     overflowY: 'auto',
     padding: space.xxs,
     background: surface.overlay,
@@ -75,6 +75,8 @@ export const MenuRow = styled('button')(({ theme }) => {
       outline: `${focusRing.width}px solid ${border.focused}`,
       outlineOffset: -focusRing.width,
     },
+    // The check of the choice that holds stands at the end of the row.
+    '&[aria-checked] > svg:last-child': { marginInlineStart: 'auto' },
     '&[data-danger="true"], &[data-danger="true"] svg': { color: status.error.fg },
     '&[aria-disabled="true"]': { color: input.color.disabledText, cursor: 'default' },
     '&[aria-disabled="true"]:hover': { background: 'none' },
@@ -107,6 +109,20 @@ export const MenuLabel = styled('div')(({ theme }) => ({
   minHeight: theme.maker.controlHeight.md,
   padding: `0 ${theme.maker.space.sm}px`,
   color: theme.maker.text.primary,
+}));
+
+/** The entries under one heading, with a thin line over them. */
+export const MenuGroup = styled('div')(({ theme }) => ({
+  display: 'grid',
+  gap: 2,
+  marginTop: theme.maker.space.xxs,
+  borderTop: `1px solid ${theme.maker.border.default}`,
+}));
+
+export const MenuHeading = styled('div')(({ theme }) => ({
+  ...theme.typography.caption,
+  padding: `${theme.maker.space.xs}px ${theme.maker.space.sm}px 0`,
+  color: theme.maker.text.secondary,
 }));
 
 export const MenuSeparator = styled('div')(({ theme }) => ({

@@ -51,14 +51,33 @@ export const ConnectorAppSeen = z.strictObject({
 });
 export type ConnectorAppSeen = z.infer<typeof ConnectorAppSeen>;
 
+/**
+ * The providers that whoever runs the server can set up a ready-made app for. HubSpot and Salesforce
+ * limit an app that other companies use, so there each company makes its own.
+ */
+export const READY_MADE_PROVIDERS = [
+  'google_drive',
+  'onedrive',
+  'notion',
+  'google_calendar',
+  'outlook_calendar',
+  'jira',
+  'linear',
+  'github',
+] as const;
+
 /** A provider people can sign in to once its app is saved. Never holds the secret. */
 export const ConnectorAppState = z.object({
   provider: z.string(),
   name: z.string(),
   /** What the admin enters at the provider as the redirect address. */
   returnUrl: z.string(),
-  /** Null until an app is saved. */
+  /** The organisation's own app. Null when it has none. */
   clientId: z.string().nullable(),
+  /** The server has a ready-made app for it, so turning it on needs no details. */
+  readyMade: z.boolean(),
+  /** Whose app people sign in through; null while it is off. */
+  uses: z.enum(['own', 'ready_made']).nullable(),
   savedAt: z.iso.datetime().nullable(),
   /** How many people connected their account. */
   people: z.number().int(),
@@ -69,6 +88,22 @@ export type ConnectorAppState = z.infer<typeof ConnectorAppState>;
 
 export const ConnectorAppList = z.object({ items: z.array(ConnectorAppState) });
 export type ConnectorAppList = z.infer<typeof ConnectorAppList>;
+
+/**
+ * The version of the line beside Connect that says coaches and roleplays may use the names and
+ * links of what is read. Raise it when that line changes its meaning.
+ */
+export const COACHES_NOTICE = 'v1';
+
+/** Sent by a page that showed the line. Without the current version, connecting is not a yes. */
+export const ConnectorSignInQuery = z.strictObject({
+  coachesNotice: z.string().max(20).optional(),
+});
+export type ConnectorSignInQuery = z.infer<typeof ConnectorSignInQuery>;
+
+/** The person's own yes or no for one connection. */
+export const CoachesMayUseBody = z.strictObject({ allowed: z.boolean() });
+export type CoachesMayUseBody = z.infer<typeof CoachesMayUseBody>;
 
 /** Where to send the browser so that the person can sign in. */
 export const ConnectorSignIn = z.object({ url: z.url() });
@@ -109,6 +144,8 @@ export const ConnectorState = z.object({
   lastSyncedAt: z.iso.datetime().nullable(),
   /** How many titles and links are held. */
   records: z.number().int(),
+  /** Whether coaches and roleplays may use them; null for one they get nothing from. */
+  coachesMayUse: z.boolean().nullable(),
 });
 export type ConnectorState = z.infer<typeof ConnectorState>;
 

@@ -101,6 +101,7 @@ export const sentCopy = (when: string): string => `Sent ${when}`;
 export const LINK_EXPIRED = 'Link expired';
 /** The same in a list row, under a status that says nothing of an invite. */
 export const invitedCopy = (when: string): string => `Invited ${when}`;
+export const INVITED = 'Invited';
 export const INVITE_EXPIRED = 'Invite expired';
 export const NO_INVITE = 'No invite';
 export const INVITE_SECTION = 'Invite';
@@ -131,7 +132,6 @@ export const NOT_INVITED_YET = 'This person has no invite.';
 export const ranOutCopy = (when: string): string => `Link ran out ${when}`;
 export const EXPIRED_HELP = 'Send the invite again to make a new link.';
 
-export const menuLabel = (name: string): string => `Invite actions for ${name}`;
 export const cancelTitle = (name: string): string => `Cancel the invite for ${name}?`;
 export const CANCEL_MESSAGE =
   'Their invite link stops working and their account is deactivated. To bring them back, reactivate them first, then send the invite.';

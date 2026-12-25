@@ -1,7 +1,6 @@
 // @vitest-environment node
 import type { ListedPerson } from '@open-lms/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { personWith } from '../../../../../../test/me';
 import { aListedPerson } from '../../../../../../test/people';
 import { fetchPeople } from '../../../../../_api/people';
 import type { ListState } from '../list-state';
@@ -20,7 +19,7 @@ describe('what the list adds to each person', () => {
   it('hands on the names of their teams, and how many more there are', async () => {
     const items = ['Finance', 'Sales', 'Support'].map((name) => ({ id: aListedPerson().id, name }));
     answers(aListedPerson({ teams: { items, total: 5 } }), aListedPerson());
-    expect(await loadList(FIRST, personWith('admin'))).toMatchObject({
+    expect(await loadList(FIRST)).toMatchObject({
       people: [
         { teams: { names: ['Finance', 'Sales', 'Support'], more: 2 } },
         { teams: { names: [], more: 0 } },
@@ -28,18 +27,18 @@ describe('what the list adds to each person', () => {
     });
   });
 
-  it('hands on how far they are, and nothing where the viewer may not see it', async () => {
+  it('hands on when they were last active, and nothing where the viewer may not see it', async () => {
     const lastActiveAt = new Date().toISOString();
     answers(
       aListedPerson({ learning: { given: 6, done: 5, lastActiveAt } }),
       aListedPerson({ learning: null }),
       aListedPerson(),
     );
-    expect(await loadList(FIRST, personWith('admin'))).toMatchObject({
+    expect(await loadList(FIRST)).toMatchObject({
       people: [
-        { learning: { given: 6, done: 5, lastActive: { at: lastActiveAt, day: 'Today' } } },
+        { learning: { lastActive: { at: lastActiveAt, day: 'Today' } } },
         { learning: null },
-        { learning: { given: 0, done: 0, lastActive: null } },
+        { learning: { lastActive: null } },
       ],
     });
   });
