@@ -22,7 +22,7 @@ export function TableColGroup<Row>({
     <colgroup>
       {layout.selectable ? <col style={{ width: 48 }} /> : null}
       {columns.map((column) => (
-        <col key={column.key} style={{ width: toCss(column.width) }} />
+        <col key={column.key} data-column={column.key} style={{ width: toCss(column.width) }} />
       ))}
       {layout.actions ? <col style={{ width: 56 }} /> : null}
     </colgroup>

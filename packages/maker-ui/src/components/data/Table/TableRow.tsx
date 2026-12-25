@@ -51,6 +51,7 @@ export function TableRow<Row>(props: TableRowProps<Row>): JSX.Element {
       {columns.map((column) => (
         <BodyCell
           key={column.key}
+          data-column={column.key}
           data-align={cellAlign(column.align)}
           data-pinned={column.pinned || undefined}
         >
