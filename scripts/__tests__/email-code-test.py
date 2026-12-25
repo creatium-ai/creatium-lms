@@ -389,6 +389,18 @@ def a_marked_account_needs_no_password():
     require_signed_in(attempt, browser.submit(code=code_for(email)))
 
 
+def the_password_page_leads_back_to_a_code():
+    """a person without a password who asked for its page is offered a code there, also after a try"""
+    email, _ = without_password("no-password")
+    browser, attempt = by_password(email)
+    assert "lms-use-code" in browser.page.text, "the password page does not offer a code"
+    browser.submit(username=email, password="a guess")
+    assert "password" in browser.page.inputs, "a wrong password left the password page"
+    assert "lms-use-code" in browser.page.text, "no way back to a code after a wrong password"
+    browser.submit(useCode="1")
+    require_signed_in(attempt, browser.submit(code=code_for(email)))
+
+
 def the_mark_is_not_enough_on_its_own():
     """a marked account that is linked, closed or marked only through a group gets no code"""
     linked, user = without_password("marked-linked")
@@ -642,6 +654,7 @@ run(
         an_unproven_admin_gets_no_code,
         only_an_administrator_changes_an_email,
         a_marked_account_needs_no_password,
+        the_password_page_leads_back_to_a_code,
         the_mark_is_not_enough_on_its_own,
         someone_known_proves_it_again,
         an_admin_without_a_second_step_gets_no_code,
