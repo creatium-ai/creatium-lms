@@ -10,6 +10,7 @@ import {
   cancelMoveByKey,
   cancelMoveOut,
   connectMove,
+  finishMoveOut,
   makeMoveCode,
   pauseForMove,
   readMoveOut,
@@ -23,7 +24,14 @@ import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
 import { hashOf, newLinkSecret } from '../invites/link.js';
 import { actorOf } from '../people/answer.js';
-import { fromNewLms, keyOf, limitTries, noMove, type SlowDown } from '../move/from-new-lms.js';
+import {
+  fromNewLms,
+  keyOf,
+  limitTries,
+  noMove,
+  sentOr,
+  type SlowDown,
+} from '../move/from-new-lms.js';
 import { peoplePolicy } from '../people/policy.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { registerMoveSendRoutes } from './move-send.js';
@@ -37,6 +45,10 @@ const forbidden = () => new ApiError('forbidden', 'You are not allowed to do thi
 /** One sentence for every reason, so nobody learns which codes there are. */
 const wrongCode = () =>
   new ApiError('not_found', 'This code does not work. Make a new one in your old LMS.');
+
+/** Nobody may take this for a canceled move: the new LMS has the only copy in use. */
+const alreadyFinished = () =>
+  new ApiError('conflict', 'This move is finished. The old LMS stays closed, so keep the new one.');
 
 function statusOf(move: MoveOut | undefined): MoveOutStatus {
   if (!move) {
@@ -110,6 +122,7 @@ function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): vo
       body: MoveKeyBody,
       response: z.null(),
       status: 204,
+      errors: [...fromNewLms.errors, 'conflict'],
       handler: async ({ body, clientAddress, requestId }) => {
         slowDown(clientAddress);
         if ((await act(keyOf(body), requestId)) === 'unknown') {
@@ -119,7 +132,16 @@ function registerKeyRoutes(api: Api, db: () => Database, slowDown: SlowDown): vo
       },
     });
   byKey('/move/pause', (key, requestId) => pauseForMove(db(), key, { requestId, policy }));
-  byKey('/move/cancel', ({ keyHash }, requestId) => cancelMoveByKey(db(), keyHash, requestId));
+  byKey('/move/finish', async (key, requestId) =>
+    sentOr(await finishMoveOut(db(), key, { requestId, policy })),
+  );
+  byKey('/move/cancel', async ({ keyHash }, requestId) => {
+    const answer = await cancelMoveByKey(db(), keyHash, requestId);
+    if (answer === 'finished') {
+      throw alreadyFinished();
+    }
+    return answer;
+  });
 }
 
 /** For the new LMS. It has no account here: the code, and then the key, say what it may do. */

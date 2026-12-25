@@ -5,7 +5,7 @@ import { openRealPostgres, type RealPostgres } from '../../__tests__/real-postgr
 import { seedOrganisation, seedPerson, type TestDb } from '../../__tests__/test-db.js';
 import * as schema from '../../schema.js';
 import { makeMoveCode, readMoveOut } from '../leave.js';
-import { cancelMoveByKey, connectMove, pauseForMove } from '../new-server.js';
+import { cancelMoveByKey, connectMove, finishMoveOut, pauseForMove } from '../new-server.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const FROM = { requestId: 'new-lms', policy: anyone };
@@ -75,6 +75,23 @@ describe.skipIf(!url)('a move asked for twice at the same moment, on real Postgr
       .from(auditEvents)
       .where(eq(auditEvents.organisationId, admin.organisationId));
     expect(told.filter(({ action }) => action === 'organisation.move_paused')).toHaveLength(20);
+  });
+
+  it('is either finished or canceled when both are asked at once, and never half of each', async () => {
+    const mine = eq(schema.organisations.id, admin.organisationId);
+    for (let i = 0; i < 20; i += 1) {
+      const key = (await connect(await makeCode())) as string;
+      await pauseForMove(db, { keyHash: key, pauseHours: 12 }, FROM);
+      const [finished, canceled] = await Promise.all([
+        finishMoveOut(db, { keyHash: key, pauseHours: 12 }, FROM),
+        cancelMoveByKey(db, key, 'new-lms'),
+      ]);
+      expect(canceled).toBe(finished === 'finished' ? 'finished' : 'canceled');
+      expect((await closedAt()) !== null).toBe(finished === 'finished');
+      // As the operator would, for the next round.
+      await db.update(schema.companyMoves).set({ canceledAt: new Date() });
+      await db.update(schema.organisations).set({ closedAt: null }).where(mine);
+    }
   });
 
   it('never leaves the company closed when a pause and a cancel meet', async () => {

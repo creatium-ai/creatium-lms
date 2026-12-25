@@ -37,6 +37,13 @@ export const Column = styled('div')(({ theme }) => ({
   gap: theme.maker.space.md,
   minWidth: 0,
   '& button': { borderRadius: 99 },
+  // Keep navigation below the player and its fallback link, including during rotation.
+  '@media (width < 700px)': {
+    '&:has(iframe, video, [data-film]) [data-in-reach]': {
+      position: 'static',
+      flex: '1 1 100%',
+    },
+  },
 }));
 
 export const GLASS = {

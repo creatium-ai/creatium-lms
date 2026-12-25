@@ -980,7 +980,7 @@ docker compose -f deploy/compose/docker-compose.yml --env-file .env run --rm api
 ```
 
 The list shows name, address, people counted toward the limit, storage in bytes, creation
-time in UTC and whether each company is open or closed. A dash means the company has
+time in UTC and whether each company is open or closed, also when it moved to another LMS. A dash means the company has
 no address yet. [Set its address](#company-addresses) before using the command.
 Use the address alone, without a slash. To close, type it again at the prompt or add
 `--yes` for unattended use. Each change and its audit event are saved together.
@@ -1419,7 +1419,8 @@ stop once the old one is gone.
 
 1. Move the value of `LTI_KEY_ENCRYPTION_KEY` to `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`, put a new one
    in its place and restart the API.
-2. As an admin, call `POST /admin/lti/keys/rotate`.
+2. As an admin, call `POST /admin/lti/keys/rotate`. Where companies sign themselves up, all of them
+   use this key, so this call works only while `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` is set.
 3. Ten minutes later the new signing key is in use. Empty `LTI_KEY_ENCRYPTION_KEY_PREVIOUS` and
    restart the API.
 
@@ -1646,7 +1647,8 @@ Without them, invites often land in spam.
 ## Sign in with an emailed code
 
 People enter their email address, get a 6-digit code by email and sign in with it. The password stays
-one click away, and the password page has **Email me a code instead**. This is off by default.
+one click away: **Use your password** opens the password page and sends no code. That page has **Email me a
+code instead**. This is off by default.
 
 1. Set up the [mail server on Keycloak](#turn-it-on), as for forgotten passwords.
 2. Set `LMS_EMAIL_CODE=true` on Keycloak. On Compose, also set
@@ -1676,6 +1678,8 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **To change their password or authenticator** people sign in again first. That code goes only to the
   address of the account they are signed in to.
 - **Keycloak's own administrators** always use their password.
+- **Use your password** stands on the LMS's own sign-in page for everyone, whether they have one or not. It needs
+  our Keycloak image from the same version or later. With an older one it stands only on Keycloak's page.
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
