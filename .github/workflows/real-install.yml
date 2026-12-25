@@ -122,6 +122,10 @@ jobs:
             sleep 3
           done
           offered
+          # Keycloak asks any other host for an encrypted connection, and the catcher has none.
+          docker compose exec -T -e KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" keycloak \
+            /opt/keycloak/bin/kcadm.sh update realms/lms -s 'smtpServer.starttls="false"' \
+            --no-config --server http://localhost:8080 --realm master --user admin
           # The web app and the API keep what the sign-in page offers for a minute.
           sleep 65
       - run: pnpm --filter @open-lms/e2e test:e2e:real-install emailed-codes
