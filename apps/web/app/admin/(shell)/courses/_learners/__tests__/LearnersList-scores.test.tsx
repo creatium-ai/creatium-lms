@@ -34,7 +34,7 @@ describe('the scores in the list of learners', () => {
   it('have no column while nobody on the page has one', () => {
     show(NONE);
     expect(headers()).not.toContain('Score');
-    expect(captions()).toEqual(['34% done • Time spent: 10 min • Enrolled 2 Nov 2026']);
+    expect(captions()).toEqual(['34% done · Time spent: 10 min']);
   });
 
   it('stand right after the progress', () => {
@@ -49,7 +49,7 @@ describe('the scores in the list of learners', () => {
       'Last active',
       'Enrolled',
     ]);
-    expect(captions()[0]).toMatch(/^34% done • Score: 85%, passed • Due .+ • Time spent/);
+    expect(captions()[0]).toMatch(/^34% done · Score: 85%, passed · due 12 Jan 2027 · Time spent/);
   });
 
   it('are one score, several behind a button, or an empty cell', () => {

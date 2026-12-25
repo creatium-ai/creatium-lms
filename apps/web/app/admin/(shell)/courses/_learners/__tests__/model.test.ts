@@ -72,10 +72,10 @@ describe('a learner in the report', () => {
 
   it('says when it is due, and offers only a date of their own to change', () => {
     const [own, dueAt] = ['2027-02-20T23:59:59.000Z', '2027-01-12T23:59:59.000Z'];
-    expect(toRow(aLearner())).toMatchObject({ due: null, own: { due: { kind: 'none' } } });
+    expect(toRow(aLearner())).toMatchObject({ dueAt: null, own: { due: { kind: 'none' } } });
     const row = toRow(aLearner({ ownDueAt: own, dueAt, overdue: true }));
     expect(row).toMatchObject({
-      due: 'Due 12 Jan 2027',
+      dueAt,
       overdue: true,
       own: { due: { kind: 'fixed', at: own }, note: expect.stringContaining('12 Jan 2027') },
     });

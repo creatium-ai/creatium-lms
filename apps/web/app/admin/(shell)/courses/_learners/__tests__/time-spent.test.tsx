@@ -30,16 +30,13 @@ describe('the time spent in the list of learners', () => {
   it('is left out where nothing measured any, as for a link', () => {
     show(OPENED);
     expect(headers()).toEqual(['Learner', 'Progress', 'Last active', 'Enrolled']);
-    expect(captions()).toEqual(['Started • Enrolled 2 Nov 2026']);
+    expect(captions()).toEqual(['Started']);
   });
 
   it('is there as soon as one person has some', () => {
     show(WATCHED, OPENED);
     expect(headers()).toContain(TIME);
-    expect(captions()).toEqual([
-      '34% done • Time spent: 10 min • Enrolled 2 Nov 2026',
-      'Started • Enrolled 2 Nov 2026',
-    ]);
+    expect(captions()).toEqual(['34% done · Time spent: 10 min', 'Started']);
     expect(screen.getByRole('row', { name: /Asha Rao/ }).textContent).toContain('None');
   });
 });
