@@ -24,12 +24,13 @@ const NONE: ListView = {
   next: null,
   recovered: false,
   categories: [],
+  sections: null,
 };
 const PROBLEM: ListView = {
   kind: 'problem',
   state: NONE.state,
-  problem: { kind: 'unavailable' },
-} as ListView;
+  problem: { kind: 'unavailable', reason: 'network' },
+};
 
 const add = () => screen.getByRole('button', { name: 'Add to library' });
 const chooser = () => within(screen.getByRole('dialog', { name: 'What do you want to add?' }));
