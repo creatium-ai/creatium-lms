@@ -80,7 +80,8 @@ export const maker = {
     shell: {
       railWidth: 88,
       railItemWidth: 72,
-      railLabel: { fontSize: 13, lineHeight: 1.2 },
+      // No higher than at 12px, so the whole menu still fits a low window without scrolling.
+      railLabel: { fontSize: 13, lineHeight: 1.1 },
       badge: { size: 20, fontSize: 13 },
       wide: { titleSize: 36, titleLine: 1.12, gap: 40 },
     },
