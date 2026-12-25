@@ -33,7 +33,9 @@ test.describe('the connectors learners may use', () => {
       await expectNoA11yViolations(page);
       await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
       await expect(
-        shell.main.getByText('Google Drive is added. Learners can connect it.'),
+        shell.main.getByText(
+          'Google Drive is added. Connect your own account to check that it works.',
+        ),
       ).toBeVisible();
       await expect(actions('Google Drive')).toBeVisible();
       await expect(shell.main.getByRole('status')).toBeFocused();
@@ -42,7 +44,9 @@ test.describe('the connectors learners may use', () => {
 
     await test.step('connects Linear with one press, through the ready-made app', async () => {
       await button('Connect Linear').click();
-      await expect(shell.main.getByText('Linear is added. Learners can connect it.')).toBeVisible();
+      await expect(
+        shell.main.getByText('Linear is added. Connect your own account to check that it works.'),
+      ).toBeVisible();
       await expect(button('Turn off Linear')).toBeVisible();
       await expect(page.getByRole('dialog')).toBeHidden();
       await button('Use your own apps').click();

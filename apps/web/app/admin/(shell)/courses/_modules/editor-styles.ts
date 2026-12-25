@@ -3,7 +3,6 @@
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { IconTile, SHORT_SCREEN } from '@open-lms/maker-ui';
 import { Card } from '../../../_ui/parts';
-import { Thumb as SmallThumb } from '../_outline/outline-styles';
 
 // Steps of the editor's own width, as the menu beside it takes a different part of each screen.
 const M = '@container modules (min-width: 560px)';
@@ -85,13 +84,6 @@ export const Head = styled('div')({
     gridTemplateColumns: 'auto minmax(0, 1fr) auto',
     gridTemplateAreas: '"grip name menu"',
   },
-});
-
-/** An item's picture, larger than in the curriculum: this is the page where it is worked on. */
-export const Thumb = styled(SmallThumb)({
-  width: 72,
-  borderRadius: 12,
-  [M]: { width: 112, borderRadius: 14 },
 });
 
 /**

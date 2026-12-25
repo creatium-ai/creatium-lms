@@ -40,6 +40,7 @@ Without a wildcard certificate you can use one plain name. All packages then sha
 A SCORM package can hold a whole course. Add it to a module, and every lesson in it becomes a lesson of its own, with its own progress and score. Lessons at the top of the package go in that module. Each folder at the top becomes a new module after it.
 
 - Uploading the course again adds new lessons and leaves the old ones as they are. Remove the old ones yourself, or replace one lesson with a package that holds just that lesson.
+- Lessons the package marks as hidden are left out, and you are told so.
 - Rules about the order of lessons are not followed. Learners can open them in any order.
 - A module holds up to 100 lessons, and a course up to 200 lessons and 50 modules.
 - A cmi5 package can hold one lesson.

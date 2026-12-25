@@ -11,7 +11,7 @@ const ROOMY = '@container page (min-width: 720px)';
 export const Toolbar = styled('div')(({ theme }) => ({
   display: 'grid',
   // The search keeps room for a name on the narrowest phone, and the menu gives way.
-  gridTemplateColumns: 'minmax(144px, 1fr) auto',
+  gridTemplateColumns: 'minmax(152px, 1fr) auto',
   // The menu's button is as tall as the search.
   alignItems: 'stretch',
   gap: theme.maker.space.xs,
