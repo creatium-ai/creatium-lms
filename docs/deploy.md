@@ -1578,7 +1578,8 @@ and sending an invite again answer that the web address is not set, and at start
   `false` for STARTTLS on 465. Most servers need neither.
 
 The server's certificate must be valid for `SMTP_HOST` and come from an authority the API image
-trusts. No setting turns that check off.
+trusts. No setting turns that check off. An email that fails for it has a reason that starts with
+`ETLS` in the API log.
 
 ### Keep the password in a secret
 

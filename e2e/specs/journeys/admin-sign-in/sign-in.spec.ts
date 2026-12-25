@@ -162,7 +162,7 @@ test.describe('the sign-in settings', () => {
     const create = main(page).getByRole('button', { name: 'Create token' });
     await atEverySize(page, async () => {
       await expect(mappings(page)).toHaveCount(4);
-      await expect(tokens(page)).toHaveCount(2);
+      await expect(tokens(page)).toHaveCount(3);
       await create.scrollIntoViewIfNeeded();
       await expect(create).toBeInViewport({ ratio: 0.98 });
     });
