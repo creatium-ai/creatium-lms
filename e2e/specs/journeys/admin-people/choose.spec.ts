@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import { controlCourses } from '../../../helpers/courses-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
 import { PeoplePage } from '../../../pages/people-page';
@@ -84,13 +85,13 @@ test.describe('choosing several people', () => {
 
     await test.step('enrolling says how many, and a second time who was already in', async () => {
       await enroll(page);
-      await expect(dialog(page)).toContainText('3 enrolled.');
+      await expect(dialog(page)).toContainText(`3 enrolled in ${COURSE}.`);
       await expectSound(page);
       await dialog(page).getByRole('button', { name: 'Done' }).click();
       await expect(bar(page)).toHaveCount(0);
       await ticks(people).nth(0).check();
       await enroll(page);
-      await expect(dialog(page)).toContainText('1 was already in.');
+      await expect(dialog(page)).toContainText(`1 was already in ${COURSE}.`);
       await dialog(page).getByRole('button', { name: 'Done' }).click();
     });
 
@@ -99,17 +100,93 @@ test.describe('choosing several people', () => {
       await bar(page).getByRole('button', { name: 'Add to a group' }).click();
       await pickIn(page, 'Group', GROUP);
       await dialog(page).getByRole('button', { name: 'Add to group' }).click();
-      await expect(dialog(page)).toContainText('1 added.');
+      await expect(dialog(page)).toContainText(`1 added to ${GROUP}.`);
       await expectSound(page);
       await dialog(page).getByRole('button', { name: 'Done' }).click();
     });
 
     await test.step('another search drops the ticks', async () => {
       await ticks(people).nth(0).check();
-      await people.search.fill('sato');
+      if (isMobile) {
+        await people.search.fill('sato');
+      } else {
+        // From a tablet up the bar stands where the search is: the address asks instead.
+        await people.openList('?q=sato');
+      }
       await expect(page).toHaveURL(/q=sato/);
       await expect(bar(page)).toHaveCount(0);
     });
+  });
+
+  test('nothing moves when somebody is ticked, from a tablet up', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a phone has the bar at its foot');
+    const people = new PeoplePage(page);
+    await signInAs('it-admin');
+    for (const width of [768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await people.openList();
+      const top = async (): Promise<number | undefined> =>
+        (await people.rows.first().boundingBox())?.y;
+      const before = await top();
+      await ticks(people).nth(0).check();
+      await expect(bar(page)).toBeVisible();
+      await expect(people.search).toBeHidden();
+      expect(await top(), `the first row at ${width}`).toBe(before);
+      await expectSound(page);
+      await bar(page).getByRole('button', { name: 'Clear' }).click();
+      await expect(people.search).toBeVisible();
+      await expect(people.results).toBeFocused();
+    }
+  });
+
+  test('on a narrow phone the buttons share a line and the last row clears the bar', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'the bar at the foot is for phones');
+    const people = new PeoplePage(page);
+    await signInAs('it-admin');
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 700 });
+      await people.openList();
+      await ticks(people).nth(0).check();
+      const enrollBox = await bar(page)
+        .getByRole('button', { name: 'Enroll in a course' })
+        .boundingBox();
+      const groupBox = await bar(page)
+        .getByRole('button', { name: 'Add to a group' })
+        .boundingBox();
+      expect(enrollBox?.y, `one line at ${width}`).toBe(groupBox?.y);
+      expect(groupBox?.height, `words on one line at ${width}`).toBeLessThanOrEqual(48);
+      await expectBarAtTheFoot(page, people);
+      await expectSound(page);
+    }
+  });
+
+  test('those who could not be enrolled are named, and can be tried again', async ({
+    page,
+    signInAs,
+    request,
+  }) => {
+    const people = new PeoplePage(page);
+    const token = await signInAs('it-admin');
+    await controlCourses(request, token, { op: 'refuse_enrolment' });
+    await people.openList();
+    await ticks(people).nth(0).check();
+    await ticks(people).nth(1).check();
+    await enroll(page);
+    await expect(dialog(page)).toContainText(`1 enrolled in ${COURSE}, 1 could not be enrolled.`);
+    await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+    await expectSound(page);
+    await dialog(page).getByRole('button', { name: 'Try again' }).click();
+    await expect(dialog(page)).toContainText(`2 enrolled in ${COURSE}.`);
+    await page.keyboard.press('Escape');
+    await expect(bar(page)).toHaveCount(0);
   });
 
   test('an auditor gets no ticks', async ({ page, signInAs }) => {

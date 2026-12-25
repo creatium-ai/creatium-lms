@@ -71,6 +71,8 @@ export type CoursesControl =
   | { op: 'draft'; id: string; title: string }
   /** Some people were tested in two of the courses. */
   | { op: 'score' }
+  /** The next enrolment asked for fails, once. */
+  | { op: 'refuse_enrolment' }
   | { op: 'file' };
 
 type CoursePicture = BrandPicture;
@@ -83,6 +85,7 @@ interface State {
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
+  refuseNext: boolean;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
   /** The uploaded pictures, by course. */
   pictures: Map<string, CoursePicture>;
@@ -159,6 +162,7 @@ function stateFor(token: string): State {
     rules: [],
     byRule: new Set(),
     failure: null,
+    refuseNext: false,
     pictures: new Map(),
     log: [],
   };
@@ -309,6 +313,14 @@ const rowOf = ({ state }: Call, course: Course, userId: string | undefined) =>
 
 const shown = (call: Call, row: Enrolled): Enrolled =>
   withDue(bookOf(call), call.state.courses, row);
+
+function refusedOnce(state: State): Answer | null {
+  if (!state.refuseNext) {
+    return null;
+  }
+  state.refuseNext = false;
+  return failure(FAILED.broken);
+}
 
 /** As the API says it: nothing changes for who was enrolled by hand with this due date already. */
 const changes = (call: Call, row: Enrolled, dueAt: Enrolled['ownDueAt']): boolean =>
@@ -574,7 +586,8 @@ const ROUTES: readonly Route[] = [
     method: 'PUT',
     pattern: at(`${ONE}\\/enrolments\\/([^/]+)`),
     access: ENROL,
-    run: (call, [id, userId]) => withCourse(call, id, (course) => enrol(call, course, userId)),
+    run: (call, [id, userId]) =>
+      refusedOnce(call.state) ?? withCourse(call, id, (course) => enrol(call, course, userId)),
   },
   {
     method: 'PATCH',
@@ -733,6 +746,8 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
     fileCourses(state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
+  } else if (command.op === 'refuse_enrolment') {
+    state.refuseNext = true;
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
   } else if (command.op === 'add_module') {
