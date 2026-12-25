@@ -4,13 +4,13 @@ import { Button } from '@open-lms/maker-ui';
 import { useCallback, useState, type JSX } from 'react';
 import { VisuallyHidden } from '../../admin/_ui/parts';
 import type { PackageOpening } from '../_player/package-launch';
-import type { CoverNote } from './package-copy';
+import { NOT_DONE_YET, WAITS_FOR_TOOL, type CoverNote } from './package-copy';
 import { Actions, Lines, Panel, PanelTitle } from './CourseView.styles';
 import { Focused } from './Focused';
 import { OpenLink } from './Package.styles';
 import type { OpenPackageProps } from './PackageStage';
 import { ProgressBar } from './ProgressBar';
-import { shareOf } from './use-course';
+import { shareOf, type Playable } from './use-course';
 import { useNamedOrigin } from './use-named-origin';
 import { useWatch } from './use-watch';
 import { useWords } from './words';
@@ -78,13 +78,30 @@ function NotOpenedYet({ opening, onOpen }: OpenerProps): JSX.Element {
   );
 }
 
-function Opened({ onAgain }: { onAgain: () => void }): JSX.Element {
+const COMES_WITH_YOU = 'Your progress here is brought up to date when you come back to this page.';
+
+/** What is known while it is open. Only a result moves the attempt at an outside tool on. */
+function useStanding({ course, state, attempt }: Playable): string {
+  const lastActivityAt = attempt?.lastActivityAt;
+  const [launchedAt] = useState(lastActivityAt);
+  if (course.kind !== 'lti' || state === 'completed') {
+    return COMES_WITH_YOU;
+  }
+  return lastActivityAt === launchedAt ? WAITS_FOR_TOOL : NOT_DONE_YET;
+}
+
+interface OpenedProps {
+  standing: string;
+  onAgain: () => void;
+}
+
+function Opened({ standing, onAgain }: OpenedProps): JSX.Element {
   const say = useWords();
   return (
     <>
       <PanelTitle>{say('The course is open in another tab')}</PanelTitle>
       <Lines>
-        <p>Your progress here is brought up to date when you come back to this page.</p>
+        <p>{say(standing)}</p>
         <p>{say('If you closed that tab, or it did not open, you can open the course again.')}</p>
       </Lines>
       <Actions>
@@ -105,11 +122,12 @@ export function PackageWindow({ opening, course, live }: OpenPackageProps): JSX.
   // For as long as this shows, as the browser reads it only once it has begun to follow the form.
   useNamedOrigin(opening.form !== null);
   const { attempt } = live.course;
+  const standing = useStanding(live.course);
   return (
     <Focused key={String(opened)}>
       <Panel>
         {opened ? (
-          <Opened onAgain={begin} />
+          <Opened standing={standing} onAgain={begin} />
         ) : (
           <NotOpenedYet opening={opening} onOpen={() => setOpened(true)} />
         )}

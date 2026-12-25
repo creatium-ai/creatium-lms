@@ -17,6 +17,16 @@ export const CONTINUE_HERE = 'Continue here';
 export const HOW_IT_COUNTS =
   'The course keeps track of how far you are, and says when you have completed it.';
 
+/** The same of an outside tool, which says nothing until its result. */
+export const DONE_BY_TOOL = 'This course is done when the tool sends your result.';
+
+export const WAITS_FOR_TOOL =
+  'Waiting for your result from the tool. It shows here when you come back to this page.';
+
+/** A test begun, or work that somebody still has to grade. */
+export const NOT_DONE_YET =
+  'The tool has sent a result, but says that the course is not done yet. It shows here once it is.';
+
 interface Note {
   tone: 'info' | 'warning';
   text: string;
