@@ -3,7 +3,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { useId, useState, type KeyboardEvent } from 'react';
-import { ADD_NAMES, choicesFor, stepTo, type AddName } from './add-choices';
+import { choicesFor, stepTo, type AddName } from './add-choices';
 import { lineHere } from './line-here';
 
 /** Opened by its button, it has the focus. Opened by a slash, the words keep it. */
@@ -12,7 +12,7 @@ type Way = 'button' | 'slash';
 const read = ({ editor }: { editor: Editor }) => lineHere(editor.state);
 
 /** What is open, and of what. */
-function useOpen(editor: Editor) {
+function useOpen(editor: Editor, all: readonly AddName[]) {
   const line = useEditorState({ editor, selector: read });
   const [isPressed, setPressed] = useState(false);
   /** The line whose slash is only a slash: the menu was closed on it. */
@@ -21,7 +21,7 @@ function useOpen(editor: Editor) {
   if (line.typed === null && closedAt !== null) {
     setClosedAt(null);
   }
-  const names = isSlash && !isPressed ? choicesFor(line.typed ?? '') : [...ADD_NAMES];
+  const names = isSlash && !isPressed ? choicesFor(line.typed ?? '', all) : all;
   const slash = isSlash && names.length > 0 ? 'slash' : null;
   const way: Way | null = isPressed ? 'button' : slash;
   const close = () => {
@@ -41,9 +41,9 @@ function takeKey(event: KeyboardEvent, onKey: (key: string) => boolean): void {
 }
 
 /** The menu that puts something on the page, by its button or by a slash on an empty line. */
-export function useAddMenu(editor: Editor, put: (name: AddName) => void) {
+export function useAddMenu(editor: Editor, all: readonly AddName[], put: (name: AddName) => void) {
   const id = useId();
-  const { line, names, way, setPressed, close } = useOpen(editor);
+  const { line, names, way, setPressed, close } = useOpen(editor, all);
   const [chosen, setChosen] = useState<AddName | null>(null);
   const at = Math.max(0, chosen === null ? 0 : names.indexOf(chosen));
   const choose = (name: AddName) => {

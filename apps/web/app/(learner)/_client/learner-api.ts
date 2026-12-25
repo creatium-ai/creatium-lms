@@ -5,6 +5,7 @@ import {
   FinishedSignIn,
   type FinishSignInBody,
   ItemLaunchResponse,
+  ItemPage,
   LaunchResponse,
   type LaunchResultBody,
   LaunchResultResponse,
@@ -111,6 +112,10 @@ export const launch = (courseId: string): Promise<ClientResult<LaunchResponse>> 
 
 export const readOutline = (courseId: string): Promise<ClientResult<MyOutline>> =>
   callLearnerApi({ method: 'GET', path: `/me/courses/${courseId}/outline`, shape: MyOutline });
+
+/** The words around the package of an item. `at` is the item's address under `/me/courses/`. */
+export const readItemPage = (at: string): Promise<ClientResult<ItemPage>> =>
+  callLearnerApi({ method: 'GET', path: `/me/courses/${at}/page`, shape: ItemPage });
 
 export const launchItem = (
   courseId: string,

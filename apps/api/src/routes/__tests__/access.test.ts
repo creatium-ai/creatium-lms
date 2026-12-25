@@ -30,8 +30,9 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['delete', '/courses/:courseId/picture', 'courses.manage'],
   ['get', '/courses/:courseId/modules', 'courses.manage'],
   ['put', '/courses/:courseId/modules', 'courses.manage'],
-  // A picture in a page that the learner reads.
+  // What is written around a package, and a picture in a page that the learner reads.
   ['get', '/me/courses/:courseId/items/:itemId/pictures/:pictureId', 'signed-in'],
+  ['get', '/me/courses/:courseId/items/:itemId/page', 'signed-in'],
   ['patch', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['put', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],
   ['delete', '/courses/:courseId/enrolments/:userId', 'enrolments.manage'],

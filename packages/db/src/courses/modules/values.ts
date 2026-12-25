@@ -17,7 +17,7 @@ export type CourseItemKindName = CourseItemRow['kind'];
 export type ItemContentValues = Omit<PlacedContent, 'kind' | 'ltiToolId'> &
   LinkShown & {
     kind: CourseItemKindName;
-    /** Only a page has one, and no address. */
+    /** A page has one, and a SCORM package can: what is written around it. */
     pageId?: string | null;
   };
 
@@ -89,7 +89,7 @@ export interface ItemValues {
   openIn: LinkOpeningName;
   /** Only a framed roleplay, coach or simulation can. */
   mayRecord: boolean;
-  /** Only a page has one: what is written in it. */
+  /** What is written in a page, or around a SCORM package. */
   pageId: string | null;
 }
 

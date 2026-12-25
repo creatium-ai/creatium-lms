@@ -112,7 +112,7 @@ const toFile = (video: VideoRow): VideoFile => ({
 /** What a course, or an item of one, plays. `file` is its uploaded video, when it has one. */
 export function toContent(course: ContentColumns, file?: VideoRow): CourseContent | null {
   if (course.kind === 'scorm' || course.kind === 'cmi5') {
-    return { kind: course.kind };
+    return { kind: course.kind, ...(course.pageId && { pageId: course.pageId }) };
   }
   if (course.kind === 'page') {
     return course.pageId ? { kind: 'page', pageId: course.pageId } : null;

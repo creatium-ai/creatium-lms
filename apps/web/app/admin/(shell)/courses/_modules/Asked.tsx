@@ -5,11 +5,13 @@ import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { AddDialog } from './_add/AddDialog';
 import { itemAt, placeOf } from './changes';
-import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
+import { isPackage, pageOf, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
+import { PackInPage } from './PackInPage';
 import { ReplaceDialog } from './ReplaceDialog';
+import type { PackageAsk, Packing } from '../_write/packing';
 import { Writer } from '../_write/Writer';
 import type { Editor } from './useEditor';
 import type { PackageHost } from './usePackageItem';
@@ -20,21 +22,34 @@ export interface AskedProps {
   packages: PackageHost;
 }
 
-interface WriteProps extends Pick<AskedProps, 'draft' | 'editor'> {
+interface WriteProps extends AskedProps {
   module: DraftModule;
   /** Of the lesson, which is there once it has words. */
   itemKey: string;
 }
 
-function WritePage({ draft, editor, module, itemKey }: WriteProps): JSX.Element {
+/** One that people opened as a page alone stays one. */
+function usePacking({ draft, editor, packages, itemKey }: WriteProps): Packing {
+  const takesPackages = useTakesPackages();
   const item = itemAt(draft, itemKey);
+  const has = item?.content.kind === 'scorm';
+  const canAdd = takesPackages && (has || item?.started !== true);
+  const ask = (asked: PackageAsk) =>
+    item ? <PackInPage {...{ draft, item, editor, packages }} {...asked} /> : null;
+  return { has, ...(canAdd ? { ask } : {}) };
+}
+
+function WritePage(props: WriteProps): JSX.Element {
+  const { draft, editor, module, itemKey } = props;
+  const item = itemAt(draft, itemKey);
+  const packing = usePacking(props);
   const stop = () => editor.stopWriting(itemKey, module.key);
   return (
     <Writer
-      key={itemKey}
       title={item?.title ?? ''}
-      pageId={item?.content.kind === 'page' ? item.content.pageId : null}
+      pageId={item ? pageOf(item.content) : null}
       isCopy={item?.libraryItemId !== undefined}
+      packing={packing}
       onWritten={(written) => editor.written(itemKey, module, written)}
       onClose={stop}
       onLeave={stop}
@@ -118,7 +133,7 @@ function AboutModule(props: ModuleProps): JSX.Element {
   const { asking, close, back } = editor;
   switch (asking?.kind) {
     case 'write':
-      return <WritePage {...{ draft, editor, module }} itemKey={asking.key} />;
+      return <WritePage {...{ draft, editor, module, packages }} itemKey={asking.key} />;
     case 'add':
       return (
         <AddDialog

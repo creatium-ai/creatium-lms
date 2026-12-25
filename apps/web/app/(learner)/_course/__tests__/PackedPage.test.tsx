@@ -1,0 +1,82 @@
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { resetNavigation } from '../../../../test/next-navigation';
+import { changed, ITEMS, outline } from '../../../../test/outline';
+import { renderInTheme } from '../../../../test/render';
+import { launchItem, readItemPage, readOutline } from '../../_client/learner-api';
+import { ItemView } from '../ItemView';
+
+vi.mock('next/navigation', async () => {
+  const { navigation: one, navigationMock } = await import('../../../../test/next-navigation');
+  return { ...navigationMock, useRouter: () => one };
+});
+vi.mock('../../_client/learner-api', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../../_client/learner-api')),
+  readOutline: vi.fn(),
+  readItemPage: vi.fn(),
+  launchItem: vi.fn(),
+}));
+
+const says = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] }) as const;
+const START = 'Start the item';
+const answers = (...content: unknown[]) =>
+  vi.mocked(readItemPage).mockResolvedValue({
+    ok: true,
+    data: { page: { type: 'doc', content } },
+  } as never);
+
+const show = () => {
+  const source = changed(outline(), (item) =>
+    item.id === ITEMS.game ? { ...item, hasPage: true } : item,
+  );
+  const paths = { signInPath: null, signOutPath: null };
+  return act(async () => {
+    renderInTheme(<ItemView outline={source} itemId={ITEMS.game} paths={paths} />);
+  });
+};
+const follows = (one: Element, other: Element) =>
+  one.compareDocumentPosition(other) === Node.DOCUMENT_POSITION_FOLLOWING;
+
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', () => new EventTarget());
+  resetNavigation('/');
+  [launchItem, readItemPage].forEach((call) => vi.mocked(call).mockReset());
+  vi.mocked(readOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('shows the words with the package in its place, and starts nothing by itself', async () => {
+  answers(says('Read this first'), { type: 'package' }, says('And this after'));
+  await show();
+  const before = await screen.findByText('Read this first');
+  const start = screen.getByRole('button', { name: START });
+  expect(follows(before, start)).toBe(true);
+  expect(follows(start, screen.getByText('And this after'))).toBe(true);
+  expect(screen.queryByRole('button', { name: 'I have finished' })).toBeNull();
+  expect(launchItem).not.toHaveBeenCalled();
+  vi.mocked(launchItem).mockReturnValue(new Promise(() => undefined));
+  fireEvent.click(start);
+  // It asks the other tabs first whether it is open there.
+  await waitFor(() => expect(launchItem).toHaveBeenCalledOnce(), { timeout: 5000 });
+});
+
+it('has the package after the words where the page does not say its place', async () => {
+  answers(says('Only words'));
+  await show();
+  const words = await screen.findByText('Only words');
+  expect(follows(words, screen.getByRole('button', { name: START }))).toBe(true);
+});
+
+it('can be opened again when no answer came', async () => {
+  const failure = { code: 'internal', status: 500, requestId: null };
+  vi.mocked(readItemPage).mockResolvedValueOnce({ ok: false, failure });
+  await show();
+  answers(says('Here now'));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  });
+  expect(await screen.findByText('Here now')).toBeTruthy();
+});

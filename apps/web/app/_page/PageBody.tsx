@@ -1,7 +1,7 @@
 'use client';
 
 import type { PageBlock, PageButton, PageDoc, PagePicture } from '@open-lms/contracts';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { EmbedHere } from './EmbedHere';
 import { FoldOut, Note, TableHere } from './PageBoxes';
 import * as S from './page-styles';
@@ -12,9 +12,11 @@ export interface PageBodyProps {
   doc: PageDoc;
   /** The address of a picture here: a learner's is not that of its author. */
   pictureAt: (pictureId: string) => string;
+  /** The package of the lesson, for its place in the page. Without it nothing is drawn there. */
+  packaged?: ReactNode;
 }
 
-type PartProps = Pick<PageBodyProps, 'pictureAt'> & { block: PageBlock };
+type PartProps = Pick<PageBodyProps, 'pictureAt' | 'packaged'> & { block: PageBlock };
 
 /** A link only to a web page, as for the links among the words. */
 const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
@@ -36,7 +38,7 @@ function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pi
   );
 }
 
-function Media({ block, pictureAt }: PartProps): JSX.Element | null {
+function Media({ block, pictureAt, packaged }: PartProps): JSX.Element | null {
   switch (block.type) {
     case 'video':
       return (
@@ -58,6 +60,8 @@ function Media({ block, pictureAt }: PartProps): JSX.Element | null {
           <ButtonTo {...block.attrs} />
         </S.Figure>
       );
+    case 'package':
+      return packaged ? <S.Packaged>{packaged}</S.Packaged> : null;
     default:
       return null;
   }
@@ -72,7 +76,7 @@ function Heading({ attrs, content }: Extract<PageBlock, { type: 'heading' }>): J
   );
 }
 
-function Block({ block, pictureAt }: PartProps): JSX.Element {
+function Block({ block, ...around }: PartProps): JSX.Element {
   switch (block.type) {
     case 'paragraph':
       return <Paragraph {...block} />;
@@ -96,15 +100,15 @@ function Block({ block, pictureAt }: PartProps): JSX.Element {
     case 'horizontalRule':
       return <hr />;
     default:
-      return <Media block={block} pictureAt={pictureAt} />;
+      return <Media block={block} {...around} />;
   }
 }
 
 /** What someone wrote as a lesson, drawn part by part. Nothing in it is ever read as HTML. */
-export const PageBody = ({ doc, pictureAt }: PageBodyProps): JSX.Element => (
+export const PageBody = ({ doc, ...around }: PageBodyProps): JSX.Element => (
   <S.PageText>
     {doc.content.map((block, at) => (
-      <Block key={at} block={block} pictureAt={pictureAt} />
+      <Block key={at} block={block} {...around} />
     ))}
   </S.PageText>
 );

@@ -53,6 +53,29 @@ describe('changing the list', () => {
     expect(after(change)).toBe(expected);
   });
 
+  const PAGED = { kind: 'scorm', pageId: 'p1' } as const;
+  const write = (content: DraftItem['content']): Change => ({
+    do: 'change_item',
+    home: { key: 'm1', title: 'Module m1' },
+    item: item('a', { content }),
+  });
+  const contentOf = (draft: Draft) => draft[0]?.items.map(({ content }) => content)[0];
+
+  it('changes the page around a package, and takes the package out of it', () => {
+    const packed = [module('m1', item('a', { content: PAGED }))];
+    const next = { ...PAGED, pageId: 'p2' };
+    expect(contentOf(applyChange(packed, write(next)))).toEqual(next);
+    const alone = { kind: 'page', pageId: 'p1' } as const;
+    expect(contentOf(applyChange(packed, write(alone)))).toEqual(alone);
+    const plain = [module('m1', item('a', { content: { kind: 'scorm' } }))];
+    expect(contentOf(applyChange(plain, write(alone)))).toEqual({ kind: 'scorm' });
+  });
+
+  it('keeps the words when a lesson with a package in it was taken out meanwhile', () => {
+    const again = applyChange([module('m1')], write(PAGED));
+    expect(again[0]?.items).toMatchObject([{ id: null, content: { kind: 'page', pageId: 'p1' } }]);
+  });
+
   it('removes an item, and a module with its items', () => {
     expect(after(removeItem('a'))).toBe('m1: b | m2: c');
     expect(after(remove('m1', item('a'), item('b')))).toBe('m2: c');

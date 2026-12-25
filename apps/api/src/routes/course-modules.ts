@@ -43,6 +43,7 @@ const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
   kind_in_use: conflict('People have started this item, so its kind cannot change'),
   no_such_page: () => new ApiError('not_found', 'There is no such page'),
+  no_package: conflict('This item has no package, so upload one first'),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
 
@@ -89,7 +90,7 @@ export async function toCourseModules(
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
 const toItemContent = (content: ItemContentInput): ItemContentValues =>
-  content.kind === 'page'
+  content.kind === 'page' || content.kind === 'scorm'
     ? toPageValues(content)
     : {
         ...toContentValues(content),

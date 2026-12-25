@@ -1,6 +1,6 @@
 'use client';
 
-import type { LessonPage, PageDoc } from '@open-lms/contracts';
+import { hasPackage, type LessonPage, type PageDoc } from '@open-lms/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PAGE_CALLS } from './pages-client';
 import { Saver } from './saver';
@@ -14,6 +14,8 @@ const EMPTY_DOC: PageDoc = { type: 'doc', content: [] };
 export interface Written {
   title: string;
   pageId: string;
+  /** The page says where a package plays. */
+  hasPackage?: true;
 }
 
 export interface WritingOptions {
@@ -72,7 +74,10 @@ function useTelling(options: WritingOptions, title: string) {
   const told = useRef<Written | null>(null);
   const tell = useCallback(() => {
     const { pageId, doc, title: typed, options: latest } = now.current;
-    const written = pageId === null ? null : { title: titleOf(typed, doc), pageId };
+    const written: Written | null =
+      pageId === null
+        ? null
+        : { title: titleOf(typed, doc), pageId, ...(hasPackage(doc) && { hasPackage: true }) };
     if (written && JSON.stringify(written) !== JSON.stringify(told.current)) {
       told.current = written;
       latest.onWritten(written);
@@ -80,6 +85,24 @@ function useTelling(options: WritingOptions, title: string) {
   }, []);
   return { now, tell };
 }
+
+type Now = ReturnType<typeof useTelling>;
+
+/** Keeps everything, also an empty page when `isForced`. False when something could not be. */
+const useKeep = (saver: Saver, { now, tell }: Now) =>
+  useCallback(
+    async (isForced: boolean) => {
+      const { doc, title, pageId } = now.current;
+      // Only a title so far is a lesson too, and so is an empty page that something is put in.
+      if (pageId === null && !saver.isDue && (isForced || title.trim() !== '')) {
+        saver.write(doc);
+      }
+      const isKept = await saver.flush();
+      tell();
+      return isKept;
+    },
+    [saver, now, tell],
+  );
 
 /** The title and the words while they are written, and keeping them. */
 export function useWriting(options: WritingOptions) {
@@ -111,18 +134,8 @@ export function useWriting(options: WritingOptions) {
     },
     [saver, now],
   );
-  /** Keeps everything. False when something could not be: then the screen stays. */
-  const finish = useCallback(async () => {
-    const { doc, title: typed, pageId } = now.current;
-    // Only a title so far is a lesson too.
-    if (pageId === null && !saver.isDue && typed.trim() !== '') {
-      saver.write(doc);
-    }
-    const isKept = await saver.flush();
-    tell();
-    return isKept;
-  }, [saver, now, tell]);
-  return { title, setTitle, state, saver, write, finish, start: page?.doc ?? EMPTY_DOC };
+  const keep = useKeep(saver, { now, tell });
+  return { title, setTitle, state, saver, write, keep, start: page?.doc ?? EMPTY_DOC };
 }
 
 export type Writing = ReturnType<typeof useWriting>;

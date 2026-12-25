@@ -14,6 +14,7 @@ import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules 
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
+import { haveAllPackages } from './own-packages.js';
 import { withOwnPages } from './own-pages.js';
 import { nextRevision } from './revision.js';
 import {
@@ -39,6 +40,7 @@ export interface SavedModules {
  * `modules_changed`: someone saved after the author read them. `started`: the course was never
  * divided, and now cannot be. `not_an_item`: it plays something that is not an item yet.
  * `unknown`: an id is not one of this course's. `no_such_page`: a page is not the company's.
+ * `no_package`: an item was sent as a package and none was uploaded to it.
  */
 export type SaveRefusal =
   | 'not_found'
@@ -48,7 +50,8 @@ export type SaveRefusal =
   | 'unknown'
   | 'kind_in_use'
   | 'not_launchable'
-  | 'no_such_page';
+  | 'no_such_page'
+  | 'no_package';
 
 /**
  * `counts` is null when the list was the same as before, so nothing was written. `finished` is how
@@ -116,6 +119,23 @@ function prepare(
 const pagesOf = ({ items }: ModulePlan): string[] =>
   [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
 
+/** Why what an item names cannot be played. */
+async function missingFor(
+  tx: Transaction,
+  { organisationId, published }: CourseRow,
+  { plan, modules }: Ready,
+  held: HeldItems,
+): Promise<SaveRefusal | undefined> {
+  if (published && !canBePublished(modules)) {
+    return 'not_launchable';
+  }
+  if (!(await haveAllPages(tx, organisationId, pagesOf(plan)))) {
+    return 'no_such_page';
+  }
+  const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
+  return (await haveAllPackages(tx, plan.items, playedBefore)) ? undefined : 'no_package';
+}
+
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
@@ -146,6 +166,13 @@ async function write(
   return { course: saved, ...(finished > 0 && { finished }) };
 }
 
+const recordChange = (tx: Transaction, actor: AuditActor, id: string, counts: ModuleCounts) =>
+  recordAudit(tx, actor, {
+    action: 'course.modules_changed',
+    targetId: id,
+    details: countsToRecord(counts),
+  });
+
 async function saveInto(
   tx: Transaction,
   actor: AuditActor,
@@ -172,19 +199,16 @@ async function saveInto(
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  if (course.published && !canBePublished(ready.modules)) {
-    return { status: 'not_launchable' };
-  }
-  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
-    return { status: 'no_such_page' };
+  const missing = await missingFor(tx, course, ready, held);
+  if (missing) {
+    return { status: missing };
   }
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };
   }
   const saved = await write(tx, course, await withOwnPages(tx, ready.plan), held);
   const counts = countsOf(ready.plan);
-  const details = countsToRecord(counts);
-  await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
+  await recordChange(tx, actor, course.id, counts);
   return { status: 'saved', ...saved, counts };
 }
 
