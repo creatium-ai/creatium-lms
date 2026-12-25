@@ -1,4 +1,9 @@
-import type { AuditEvent, AuditParty, Permission } from '@open-lms/contracts';
+import {
+  AUDIT_ACTIONS,
+  type AuditEvent,
+  type AuditParty,
+  type Permission,
+} from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { anAuditEvent } from '../../../../../../../test/audit';
 import { PERSON_ID } from '../../../../../../../test/people';
@@ -79,6 +84,24 @@ describe('what the sentence does not say', () => {
     const gone = row({ ...deleted, details: { groupPath: '/Staff/Editors', role: 'author' } });
     expect(said(gone)).toBe('Maria Santos removed the role of the sign-in group /Staff/Editors');
     expect(gone.facts).toEqual(['Role: Creator']);
+  });
+
+  it.each([
+    ['removed', 'removed by directory', ['person.removed']],
+    ['deactivated', 'deactivated', []],
+  ] as const)(
+    'is said of a person who is %s, but for the record of just that',
+    (status, note, unsaid) => {
+      const subject = party('person', 'Rosa Lind', status);
+      const notes = AUDIT_ACTIONS.map((action) => row({ action, subject, details: {} }).toNote);
+      expect(AUDIT_ACTIONS.filter((_, index) => notes[index] !== note)).toEqual(unsaid);
+      expect(notes.filter((said) => said !== note)).toEqual(unsaid.map(() => null));
+    },
+  );
+
+  it('is said of a removed person who came back and was turned off', () => {
+    const subject = party('person', 'Rosa Lind', 'deactivated');
+    expect(row({ action: 'person.removed', subject, details: {} }).toNote).toBe('deactivated');
   });
 
   it('is that a directory connection made the change, and that it is gone', () => {

@@ -39,7 +39,8 @@ test.describe('the audit log', () => {
     });
 
     await test.step('people and connections that are gone are still named', async () => {
-      await expect(rows.nth(1)).toContainText('Ines Moreau (removed by directory)');
+      await expect(rows.nth(1)).toContainText('Head office directory removed Ines Moreau');
+      await expect(rows.nth(1)).not.toContainText('removed by directory');
       await expect(rows.nth(4)).toContainText('Elena Petrova (deactivated)');
       await expect(rows.nth(5)).toContainText('Trial directory (disconnected)');
       await expect(rows.nth(7)).toContainText('a deleted person');
