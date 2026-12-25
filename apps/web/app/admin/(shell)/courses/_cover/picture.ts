@@ -33,7 +33,10 @@ export const defaultPhotoOf = (title: string): Photo | undefined =>
 export const photoNamed = (name: string | null | undefined): Photo | undefined =>
   DEFAULT_PICTURES.find((photo) => photo.name === name);
 
-/** With the upload tile they fill two rows of three; so do one fewer and the person's own. */
+/**
+ * With the upload tile they fill two rows of three. The person's own picture, or one more tile,
+ * takes the place of one.
+ */
 export const PHOTOS = 5;
 
 /** For an `<img>`: the picture, and what of it stays in view when it is one of ours. */

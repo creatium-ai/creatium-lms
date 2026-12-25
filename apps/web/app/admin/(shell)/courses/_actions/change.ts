@@ -65,8 +65,12 @@ const BROKEN = { kind: 'failed', requestId: null } as const;
  * The photo a new course starts with, also when nobody chose one: stored, so that a new name does
  * not change its picture later.
  */
-const photoFor = ({ coverPhoto, title }: z.infer<typeof Values>): CoverPhoto | undefined =>
-  coverPhoto || defaultPhotoOf(title)?.name;
+function photoFor({ coverPhoto, title }: z.infer<typeof Values>) {
+  return coverPhoto
+    ? { coverPhoto }
+    : // A company can have a picture made for each course nobody chose one for.
+      { coverPhoto: defaultPhotoOf(title)?.name, coverIsDefault: true };
+}
 
 function done(id: string): SaveResult {
   revalidatePath(COURSES_PATH);
@@ -84,7 +88,7 @@ export async function addCourse(input: unknown): Promise<SaveResult> {
   if (!checked.ok) {
     return { kind: 'invalid', errors: checked.errors };
   }
-  const answer = await createCourse({ ...checked.body, coverPhoto: photoFor(values.data) });
+  const answer = await createCourse({ ...checked.body, ...photoFor(values.data) });
   if (answer.ok) {
     return done(answer.data.id);
   }
@@ -108,7 +112,7 @@ export async function addToolCourse(input: unknown, tool: unknown): Promise<Save
   const answer = await createCourse({
     ...checked.body,
     content,
-    coverPhoto: photoFor(values.data),
+    ...photoFor(values.data),
   });
   if (answer.ok) {
     return done(answer.data.id);

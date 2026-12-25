@@ -1,6 +1,7 @@
 // The course, enrolment and progress routes of the mock API: the same paths, statuses and error
 // codes as the real one. Each access token has its own copy, so tests do not see each other.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type {
   BrandPicture,
@@ -24,6 +25,7 @@ import {
   saveModules,
   stored,
 } from './admin-modules.ts';
+import { hasOpenAiKey, wantsPictures } from './ai-provider.ts';
 import { failure, type Answer, type SentCode } from './answers.ts';
 import { changeOwnDue, changeRuleDue, daysFromNow, removeOwn, withDue } from './course-due.ts';
 import {
@@ -88,6 +90,8 @@ interface State {
   byRule: Set<string>;
   refuseNext: boolean;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
+  /** Pictures being made, by course: how often each was asked about. */
+  making: Map<string, number>;
   /** The uploaded pictures, by course. */
   pictures: Map<string, CoursePicture>;
   /** Every request served, as "METHOD path?query". */
@@ -99,7 +103,7 @@ interface Call {
   mine: ReadonlySet<string> | null;
   state: State;
   query: URLSearchParams;
-  body: Partial<Course> & { due?: DueDate };
+  body: Partial<Course> & { due?: DueDate; coverIsDefault?: boolean };
 }
 interface Route {
   method: string;
@@ -114,6 +118,14 @@ const CONTROL_PATH = '/__courses/control';
 const LOG_PATH = '/__courses/log';
 const CREATED = 201;
 const DEFAULT_LIMIT = 25;
+const ASKS_BEFORE_MADE = 2;
+/** What the mock "makes" for every course: one of the default photos. */
+const MADE = readFileSync(
+  new URL(
+    '../../apps/web/app/admin/(shell)/courses/_cover/photos/desk-forest.webp',
+    import.meta.url,
+  ),
+).toString('base64');
 const GRACE = { id: FIXTURES.plain, displayName: 'Grace Mbeki', email: 'grace.mbeki@example.org' };
 // Days from today, by place in the crowded course. The first two have not completed it.
 const DUE_IN: Readonly<Record<number, number>> = { 0: -4, 1: 19, 2: -4 };
@@ -165,6 +177,7 @@ function stateFor(token: string): State {
     failure: null,
     refuseNext: false,
     pictures: new Map(),
+    making: new Map(),
     log: [],
   };
   states.set(token, fresh);
@@ -256,12 +269,41 @@ function readPicture({ state }: Call, { id, coverVersion }: Course): Answer {
   return picture && coverVersion !== null ? ok(picture) : failure('not_found');
 }
 
-function savePicture({ token, state, body }: Call, course: Course): Answer {
-  const { contentType, data } = body as unknown as PictureBody;
+const savePicture = (call: Call, course: Course): Answer =>
+  storePicture(call, course, call.body as unknown as PictureBody);
+
+function storePicture({ token, state }: Call, course: Course, picture: PictureBody): Answer {
+  const { contentType, data } = picture;
   const version = randomUUID();
   state.pictures.set(course.id, { version, contentType, data });
   const cover = { thumbnailUrl: null, coverPhoto: null, coverVersion: version };
   return ok(counted(token, Object.assign(course, cover)));
+}
+
+/** Where a made picture stands. The third time it is asked about, it is there. */
+function readMaking(call: Call, course: Course): Answer {
+  const { token, state } = call;
+  const available = hasOpenAiKey(token);
+  const asks = state.making.get(course.id);
+  if (asks === undefined) {
+    return ok({ available, state: course.coverVersion ? 'made' : 'none', problem: null });
+  }
+  if (asks < ASKS_BEFORE_MADE) {
+    state.making.set(course.id, asks + 1);
+    return ok({ available, state: 'making', problem: null });
+  }
+  state.making.delete(course.id);
+  storePicture(call, course, { contentType: 'image/webp', data: MADE });
+  return ok({ available, state: 'made', problem: null });
+}
+
+/** Calls nobody: the picture it "makes" is one of the default photos. */
+function startMaking({ token, state }: Call, course: Course): Answer {
+  if (!hasOpenAiKey(token)) {
+    return ok({ available: false, state: 'failed', problem: 'not_set_up' });
+  }
+  state.making.set(course.id, 0);
+  return ok({ available: true, state: 'making', problem: null });
 }
 
 function change(call: Call, course: Course): Answer {
@@ -387,10 +429,13 @@ function newCourse(body: Call['body']): Course {
   };
 }
 
-function create({ state, body }: Call): Answer {
+function create({ token, state, body }: Call): Answer {
   const course = newCourse(body);
   state.courses.push(course);
   state.made.add(course.id);
+  if (body.coverIsDefault && wantsPictures(token)) {
+    state.making.set(course.id, 0);
+  }
   return ok(course, CREATED);
 }
 
@@ -558,6 +603,18 @@ const ROUTES: readonly Route[] = [
     pattern: at(`${ONE}\\/picture`),
     access: MANAGE,
     run: (call, [id]) => withCourse(call, id, (course) => savePicture(call, course)),
+  },
+  {
+    method: 'GET',
+    pattern: at(`${ONE}\\/picture\\/make`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => readMaking(call, course)),
+  },
+  {
+    method: 'POST',
+    pattern: at(`${ONE}\\/picture\\/make`),
+    access: MANAGE,
+    run: (call, [id]) => withCourse(call, id, (course) => startMaking(call, course)),
   },
   {
     method: 'GET',

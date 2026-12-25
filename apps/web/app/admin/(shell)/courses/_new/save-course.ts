@@ -63,7 +63,10 @@ async function makeCourse(course: CourseToSave): Promise<Made> {
     return before;
   }
   course.markSent(course.values.title.trim());
-  const result = await addCourseAction(course.values).catch((): SaveResult => LOST);
+  // With a photo named, the API does not make one while the person's own is on its way.
+  const { values, picture } = course;
+  const sent = picture === null ? values : withPhoto(values, values.title);
+  const result = await addCourseAction(sent).catch((): SaveResult => LOST);
   if (result.kind === 'saved') {
     course.markMade(result.id);
     return { id: result.id, isNew: true };

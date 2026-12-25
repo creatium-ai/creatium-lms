@@ -12,6 +12,7 @@ import {
 import { signedInAs } from '../../../../../../../test/me';
 import { renderInTheme } from '../../../../../../../test/render';
 import type { Course } from '../../../../../../_api/course-shape';
+import { fetchMadePicture } from '../../../../../../_api/made-pictures';
 import { loadMe } from '../../../../../../_api/me';
 import { loadCourseView } from '../../../_course/load';
 import EditPage from '../page';
@@ -22,6 +23,12 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../../../../../_api/courses', () => ({ loadCategoryNames: async () => ['Sales'] }));
+vi.mock('../../../../../../_api/made-pictures', () => ({
+  fetchMadePicture: vi.fn(async () => ({
+    ok: true,
+    data: { available: false, state: 'none', problem: null },
+  })),
+}));
 vi.mock('../../../_course/load', () => ({ loadCourseView: vi.fn() }));
 vi.mock('../../../_actions/actions', () => ({ changeCourseAction: vi.fn() }));
 
@@ -38,6 +45,17 @@ describe('the page that changes a course', () => {
     renderInTheme(await open());
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
     expect(screen.getByRole('textbox', { name: /^Address/ })).toBeTruthy();
+    expect(fetchMadePicture).toHaveBeenCalledWith(COURSE_ID);
+  });
+
+  it('still opens for editing when the picture service cannot be reached', async () => {
+    vi.mocked(fetchMadePicture).mockResolvedValueOnce({
+      ok: false,
+      kind: 'unavailable',
+      reason: 'network',
+    });
+    renderInTheme(await open());
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 
   it.each([
