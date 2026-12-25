@@ -164,6 +164,7 @@ export const Buttons = styled('div')(({ theme }) => ({
   flexWrap: 'wrap',
   alignItems: 'center',
   gap: theme.maker.space.sm,
-  '& > button': { minHeight: 44, height: 'auto' },
+  // What is imported can be too long for one line of a phone, and none of it may be cut.
+  '& > button': { minHeight: 44, height: 'auto', paddingBlock: 8, whiteSpace: 'normal' },
   [PHONE]: { '& > button': { flex: '1 1 auto', minHeight: 48 } },
 }));
