@@ -1,19 +1,23 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { beside } from '../../../../_page/beside';
 import { pageText } from '../../../../_page/page-styles';
 import { writtenBoxes } from './node-styles';
 import { TARGET } from './write-styles';
 
-/** The page while it is written: as it is read, with what only its author sees. */
-export const Words = styled('div')(({ theme }) => ({
-  position: 'relative',
-  // Room for the colors under the tools of a table.
+/** Under the tools of a table. */
+const roomForColors = (theme: Theme): CSSObject => ({
   '&:has([data-coloring]) .ProseMirror > .tableWrapper.is-here': {
     marginBottom: 112,
     [theme.breakpoints.down('sm')]: { marginBottom: 210 },
   },
+});
+
+/** The page while it is written: as it is read, with what only its author sees. */
+export const Words = styled('div')(({ theme }) => ({
+  position: 'relative',
+  ...roomForColors(theme),
   '& .ProseMirror': {
     ...pageText(theme),
     minHeight: '46dvh',
