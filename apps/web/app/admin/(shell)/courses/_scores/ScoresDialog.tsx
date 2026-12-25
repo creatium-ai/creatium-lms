@@ -2,6 +2,7 @@ import { Dialog, Table, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { SCORES_COPY as C, type Score } from './score-words';
 import { ScoreText } from './ScoreText';
+import * as S from './styles';
 
 const COLUMNS: TableColumn<Score>[] = [
   { key: 'lesson', header: C.lesson, cell: (score) => score.lesson },
@@ -20,13 +21,15 @@ interface ScoresDialogProps {
 export function ScoresDialog({ scores, title, onClose }: ScoresDialogProps): JSX.Element {
   return (
     <Dialog open title={title} phone="sheet" onClose={onClose}>
-      <Table
-        caption={title}
-        columns={COLUMNS}
-        rows={scores}
-        getRowId={({ key }) => key}
-        minWidth={NARROWEST}
-      />
+      <S.FullHeight>
+        <Table
+          caption={title}
+          columns={COLUMNS}
+          rows={scores}
+          getRowId={({ key }) => key}
+          minWidth={NARROWEST}
+        />
+      </S.FullHeight>
     </Dialog>
   );
 }

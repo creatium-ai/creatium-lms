@@ -12,6 +12,9 @@ export const Line = styled('span')(({ theme }) => ({
   fontVariantNumeric: 'tabular-nums',
 }));
 
+/** The dialog scrolls its content. A table alone would shrink to the dialog and hide its last rows. */
+export const FullHeight = styled('div')({ minHeight: 'max-content', minWidth: 0 });
+
 /** As tall as a line of text, so a row with several scores stands as high as the others. */
 export const Open = styled('button')(({ theme }) => ({
   ...touchArea(LINE),
