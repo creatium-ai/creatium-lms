@@ -1,7 +1,7 @@
 'use client';
 
 import { MAX_DESCRIPTION_LENGTH, MAX_EMBED_LENGTH, MAX_TITLE_LENGTH } from '@open-lms/contracts';
-import { Notice, RadioGroup, TextField } from '@open-lms/maker-ui';
+import { Notice, RadioGroup, Switch, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { CategoryField } from './CategoryField';
 import { isKeepingFile, type FieldErrors, type FormRules, type FormValues } from './course-form';
@@ -159,12 +159,26 @@ export function DetailFields(props: FieldsProps): JSX.Element {
   );
 }
 
+/** For a course of modules alone: a single thing has no lessons to put in order. */
+function OrderField({ values, set, disabled }: FieldsProps): JSX.Element | null {
+  return values.inOrder === undefined ? null : (
+    <Switch
+      label={C.inOrder}
+      description={C.inOrderHint}
+      checked={values.inOrder}
+      disabled={disabled}
+      onChange={(inOrder) => set({ inOrder })}
+    />
+  );
+}
+
 /** Every field of a course, as the page that changes one shows them. */
 export function CourseFields(props: FieldsProps & { rules: FormRules }): JSX.Element {
   const { rules, ...fields } = props;
   return (
     <>
       <DetailFields {...fields} />
+      <OrderField {...fields} />
       {rules.contentFixed ? null : <ContentFields {...fields} rules={rules} />}
     </>
   );
