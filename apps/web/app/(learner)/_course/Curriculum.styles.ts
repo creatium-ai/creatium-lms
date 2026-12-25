@@ -19,7 +19,7 @@ const CENTER = 'center';
 const COMPACT = '@media (width < 1200px)';
 const COMPACT_BOX = 36;
 const NAME = { fontWeight: 500, letterSpacing: '-0.015em' };
-const SMALL = { fontSize: 14, fontWeight: 400, lineHeight: '20px', letterSpacing: 0 };
+const SMALL = { fontSize: 14, fontWeight: 'var(--words-weight, 400)', lineHeight: '20px', letterSpacing: 0 };
 
 const focusRing = (theme: Theme) => ({
   outline: `2px solid ${theme.maker.border.focused}`,

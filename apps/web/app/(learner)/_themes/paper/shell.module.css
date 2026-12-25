@@ -39,6 +39,8 @@
   --button-small: 8px;
   --button-medium: 10px;
   --button-large: 12px;
+  --words-weight: 450;
+  --title-spacing: -0.03em;
   --gap: 12px;
   --tabs: 64px;
   /* What a course teaches is shown here: see `Outcomes`. */
@@ -321,7 +323,7 @@
   font-size: 28px;
   font-weight: 500;
   line-height: 1.15;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
 }
 
@@ -329,7 +331,7 @@
   max-width: 420px;
   margin: 12px 0 24px;
   font-size: 16px;
-  font-weight: 400;
+  font-weight: 450;
   line-height: 22px;
   color: var(--ink-soft);
 }

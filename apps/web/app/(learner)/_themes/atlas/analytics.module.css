@@ -46,7 +46,7 @@
   font-size: 26px;
   font-weight: 500;
   line-height: 32px;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   color: var(--teal);
 }
 
@@ -57,7 +57,7 @@
 .stats small {
   margin-left: 2px;
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 450;
   color: var(--ink-soft);
 }
 
