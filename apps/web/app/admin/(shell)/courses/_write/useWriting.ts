@@ -28,17 +28,36 @@ export interface WritingOptions {
 const titleOf = (typed: string, doc: PageDoc): string =>
   (typed.trim() || firstHeading(doc).trim() || WRITE_COPY.untitled).slice(0, MAX_TITLE);
 
-/** A browser asks before it closes a tab with words that are not kept yet. */
+/** Part of the browser's Navigation API, which not every browser has. */
+interface Leaving extends Event {
+  navigationType: 'push' | 'reload' | 'replace' | 'traverse';
+}
+const navigationOf = (from: Window): EventTarget | undefined =>
+  (from as Window & { navigation?: EventTarget }).navigation;
+
+/**
+ * A browser asks before it closes a tab with words that are not kept yet. Back asks only when they
+ * could not be kept: otherwise they are saved on the way out.
+ */
 function useLeaveWarning(saver: Saver): void {
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => (saver.isDue ? event.preventDefault() : undefined);
     const save = () => (document.visibilityState === 'hidden' ? void saver.flush() : undefined);
+    const ask = (event: Event) => {
+      const isBack = (event as Leaving).navigationType === 'traverse' && event.cancelable;
+      if (isBack && saver.isStuck && !window.confirm(WRITE_COPY.leaveAsk)) {
+        event.preventDefault();
+      }
+    };
+    const navigation = navigationOf(window);
+    navigation?.addEventListener('navigate', ask);
     window.addEventListener('beforeunload', warn);
     document.addEventListener('visibilitychange', save);
     return () => {
       window.removeEventListener('beforeunload', warn);
       document.removeEventListener('visibilitychange', save);
-      saver.stop();
+      navigation?.removeEventListener('navigate', ask);
+      saver.leave();
     };
   }, [saver]);
 }
