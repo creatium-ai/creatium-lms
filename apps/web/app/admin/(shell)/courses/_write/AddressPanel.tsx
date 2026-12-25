@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { Button } from '@open-lms/maker-ui';
 import { useId, useState, type FormEvent, type JSX } from 'react';
 import { linkOf, videoOf } from './addresses';
-import { putBlock } from './put-block';
+import { putPart } from './put';
 import type { Panel } from './Toolbar';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './write-styles';
@@ -22,7 +22,7 @@ function putLink(editor: Editor, href: string): void {
 }
 
 const putVideo = (editor: Editor, url: string): void =>
-  putBlock(editor, { type: 'video', attrs: { url } });
+  putPart(editor, { type: 'video', attrs: { url } });
 
 const KINDS = {
   link: { label: C.linkAddress, hint: 'https://', bad: C.linkBad, read: linkOf, put: putLink },
