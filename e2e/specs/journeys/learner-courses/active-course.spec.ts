@@ -34,6 +34,10 @@ const activeIn = (page: Page): Locator =>
 const saved = (page: Page): Promise<Response> =>
   page.waitForResponse((answer) => answer.url().endsWith('/me/active-course') && answer.ok());
 
+/** The answer to a choice, also when it was not kept. */
+const answered = (page: Page): Promise<Response> =>
+  page.waitForResponse((answer) => answer.url().endsWith('/me/active-course'));
+
 /** Makes the first course that is not the active one active, and says which one it was. */
 async function pickAnother(page: Page, learner: LearnerPage): Promise<string> {
   const pick = learner.button(/^Make active: /).first();
@@ -96,7 +100,7 @@ test.describe('the active course in the account', () => {
     await learner.open();
     await expect(learner.courseLink(last)).toHaveCount(0);
     await learner.button('Show more courses').click();
-    await learner.button(`Make active: ${last}`).click();
+    await Promise.all([saved(page), learner.button(`Make active: ${last}`).click()]);
     await expect(learner.activeCourse).toContainText(last);
 
     await signInAgain(page, signIn);
@@ -129,7 +133,7 @@ test.describe('the active course in the account', () => {
     const token = await signIn();
     const learner = new LearnerPage(page);
     await learner.open();
-    await learner.button('Make active: Lifting safely').click();
+    await Promise.all([saved(page), learner.button('Make active: Lifting safely').click()]);
     await expect.poll(() => choicesSaved(request, token)).toBe(1);
     await change(request, token, { action: 'remove', courseId: COURSE_IDS.lifting });
 
@@ -161,7 +165,7 @@ test.describe('the active course in the account', () => {
     await change(request, token, { action: 'no-choices' });
     const learner = new LearnerPage(page);
     await learner.open();
-    await learner.button('Make active: Lifting safely').click();
+    await Promise.all([answered(page), learner.button('Make active: Lifting safely').click()]);
     await page.reload();
     await expect(activeIn(page)).toContainText('Lifting safely');
     await expect(page.getByText(DOUBT)).toHaveCount(0);
