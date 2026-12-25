@@ -144,6 +144,7 @@ input.find:not(:placeholder-shown) {
 .cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr;
 }
 
 .card {
@@ -192,6 +193,12 @@ input.find:not(:placeholder-shown) {
   line-height: 22px;
   letter-spacing: -0.015em;
   color: var(--teal);
+}
+
+/* Over the link that covers the card, so that the pointer can rest on the title. */
+.text b {
+  position: relative;
+  z-index: 1;
 }
 
 /* All of the card opens the course; "Make active" lies over it. */
