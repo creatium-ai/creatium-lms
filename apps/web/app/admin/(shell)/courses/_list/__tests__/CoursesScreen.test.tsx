@@ -31,6 +31,8 @@ const FIRST: ListState = {
   type: null,
   category: null,
   after: null,
+  page: null,
+  size: 25,
   look: 'cards',
 };
 const PRICE: CourseCard = {
@@ -243,15 +245,10 @@ describe('the courses list', () => {
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
   });
 
-  it('pages on with the cursor, and says how many are on the page', async () => {
-    show(view({ next: 'n1' }));
+  it('offers the first page to a saved link that says no page, and does not guess one', async () => {
+    show(view({ state: { ...FIRST, after: 'n9' }, total: 60 }));
     expect(screen.getByText('2 courses on this page')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(router.push).toHaveBeenLastCalledWith('/admin/courses?after=n1', { scroll: false });
-  });
-
-  it('offers the first page when it does not know the page before', async () => {
-    show(view({ state: { ...FIRST, after: 'n9' } }));
+    expect(screen.queryByText(/^Page \d/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'First page' }));
     expect(router.push).toHaveBeenLastCalledWith('/admin/courses', { scroll: false });
   });

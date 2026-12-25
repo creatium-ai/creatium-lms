@@ -62,6 +62,43 @@ test('what is assigned on its own is one more filter of the library', async ({
   });
 });
 
+test('something is added from the view of what is assigned on its own', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  const title = 'Team handbook';
+  const library = new LibraryPage(page);
+  await signInAs('admin');
+  await library.open(OWN_PATH);
+  const add = library.button('Add to library');
+  if (isMobile) {
+    await expectTouchTarget(add, 'add to library');
+  }
+
+  await test.step('an item goes to the library, and the words lead there', async () => {
+    await library.startItem();
+    await library.field('Link').fill('https://example.org/handbook');
+    await library.field('Title').fill(title);
+    await library.dialogButton('Add to library').click();
+    await expect(library.main.getByText(`${title} is in the library.`)).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
+    await expect(add).toBeFocused();
+    await expectSound(page);
+    await library.main.getByRole('link', { name: 'Go to the library' }).click();
+    await expect(page).toHaveURL(new RegExp(`${LIBRARY_PATH}$`));
+    await expect(library.cards.first()).toContainText(title);
+  });
+
+  await test.step('what is assigned on its own has a page of its own', async () => {
+    await library.open(OWN_PATH);
+    await add.click();
+    await expectSound(page);
+    await library.choice('Assessment').click();
+    await expect(library.main.getByRole('heading', { level: 1 })).not.toHaveText('Library');
+  });
+});
+
 interface Box {
   x: number;
   y: number;

@@ -42,8 +42,8 @@ export const List = styled('div')(({ theme }) => ({
   minWidth: 0,
   overflowWrap: 'anywhere',
   '& > ul': { width: '100%' },
-  '& > ul b': { fontSize: 15.5, lineHeight: 1.3 },
-  '& > ul small': { fontSize: 13.5 },
+  '& > ul b': { fontSize: 16, lineHeight: 1.3 },
+  '& > ul small': { fontSize: 14 },
   '& > :not(ul)': { marginBlock: theme.maker.space.xs },
   '&:focus': { outline: 'none' },
 }));

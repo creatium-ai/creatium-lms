@@ -149,13 +149,14 @@ export const Title = styled('textarea')(({ theme }) => ({
   fontSize: 36,
   fontWeight: 500,
   lineHeight: 1.2,
-  letterSpacing: '-0.04em',
+  letterSpacing: '-0.03em',
   color: theme.maker.scale.teal['700'],
   '&::placeholder': { color: theme.maker.text.secondary, opacity: 0.6 },
   [theme.breakpoints.down('sm')]: { fontSize: 28 },
 }));
 
 export const Words = styled('div')(({ theme }) => ({
+  position: 'relative',
   '& .ProseMirror': {
     ...pageText(theme),
     minHeight: '46dvh',
@@ -172,6 +173,8 @@ export const Words = styled('div')(({ theme }) => ({
       color: theme.maker.text.secondary,
       pointerEvents: 'none',
     },
+    // The button to add something is at the start of the line.
+    [theme.breakpoints.down('sm')]: { '& > .is-here': { paddingInlineStart: TARGET + 12 } },
   },
 }));
 
