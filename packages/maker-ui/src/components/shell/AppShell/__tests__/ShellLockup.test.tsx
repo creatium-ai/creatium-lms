@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import type { AnchorHTMLAttributes, JSX } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderMaker } from '../../../../test/render';
+import { makerAdditiveTokens } from '../../../../theme/tokens';
 import { ShellLockup } from '../ShellLockup';
 
 describe('ShellLockup', () => {
@@ -18,7 +19,9 @@ describe('ShellLockup', () => {
     const { rerender } = renderMaker(<ShellLockup {...mark} />);
     const usual = tile();
     rerender(<ShellLockup {...mark} isOnLight />);
-    expect(tile()).toBe('rgb(253, 251, 247)');
+    expect(screen.getByText('◆')).toHaveStyle({
+      backgroundColor: makerAdditiveTokens.shell.onRail,
+    });
     expect(usual).not.toBe(tile());
   });
 
