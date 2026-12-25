@@ -1,26 +1,17 @@
 import { scorePercent, type LearnerProgress, type ReportedScore } from '@open-lms/contracts';
-import { toCsv, type CsvRow } from '../http/csv.js';
+import { toCsv } from '../http/csv.js';
 
-const HEADER = [
-  'Name',
-  'Team',
-  'Status',
-  'Enrolled (UTC)',
-  'Due (UTC)',
-  'Late',
-  'Finished (UTC)',
-  'Score',
-];
 const NO_NAME = 'Name not given';
 const DECIMALS = 2;
 const DAY_LENGTH = 'YYYY-MM-DD'.length;
 
 /** One person of the file, with the names of the teams that whoever takes it may see. */
-export type LearnerOfFile = LearnerProgress & { teams: readonly string[] };
+export type LearnerOfFile = Omit<LearnerProgress, 'ownDueAt'> & { teams: readonly string[] };
+export type LearnerOfAllFile = LearnerOfFile & { course: { title: string } };
 
 const dayOf = (at: string | null): string | null => at && at.slice(0, DAY_LENGTH);
 
-function statusOf({ removedAt, completedAt, attempt }: LearnerProgress): string {
+function statusOf({ removedAt, completedAt, attempt }: LearnerOfFile): string {
   if (removedAt !== null) {
     return 'Removed';
   }
@@ -45,17 +36,32 @@ function scoreOf(score: ReportedScore): string {
   return `${item === null ? '' : `${item.title}: `}${said}${final ? '' : ' so far'}`;
 }
 
-const rowOf = (learner: LearnerOfFile): CsvRow => [
-  learner.displayName ?? learner.email ?? NO_NAME,
-  learner.teams.join('; '),
-  statusOf(learner),
-  dayOf(learner.enrolledAt),
-  dayOf(learner.dueAt),
-  learner.overdue ? 'Yes' : 'No',
-  dayOf(learner.completedAt),
-  learner.scores.map(scoreOf).join('; '),
+type Column<T> = readonly [name: string, cell: (learner: T) => string | null];
+
+const WHO: Column<LearnerOfFile>[] = [
+  ['Name', ({ displayName, email }) => displayName ?? email ?? NO_NAME],
+  ['Team', ({ teams }) => teams.join('; ')],
 ];
+const COURSE: Column<LearnerOfAllFile> = ['Course', ({ course }) => course.title];
+const HOW_FAR: Column<LearnerOfFile>[] = [
+  ['Status', statusOf],
+  ['Enrolled (UTC)', ({ enrolledAt }) => dayOf(enrolledAt)],
+  ['Due (UTC)', ({ dueAt }) => dayOf(dueAt)],
+  ['Late', ({ overdue }) => (overdue ? 'Yes' : 'No')],
+  ['Finished (UTC)', ({ completedAt }) => dayOf(completedAt)],
+  ['Score', ({ scores }) => scores.map(scoreOf).join('; ')],
+];
+
+const fileOf = <T>(columns: readonly Column<T>[], learners: readonly T[]): string =>
+  toCsv(
+    columns.map(([name]) => name),
+    learners.map((learner) => columns.map(([, cell]) => cell(learner))),
+  );
 
 /** The learners of a course as a CSV file, in the order of the list. */
 export const learnersCsv = (learners: readonly LearnerOfFile[]): string =>
-  toCsv(HEADER, learners.map(rowOf));
+  fileOf([...WHO, ...HOW_FAR], learners);
+
+/** The learners of every course, a line for each person and course. */
+export const allLearnersCsv = (learners: readonly LearnerOfAllFile[]): string =>
+  fileOf([...WHO, COURSE, ...HOW_FAR], learners);

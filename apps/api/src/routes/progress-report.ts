@@ -1,5 +1,7 @@
+import { type Request, type Response } from 'express';
 import { z } from 'zod';
 import {
+  AllLearnersFileQuery,
   CourseLearnersQuery,
   CourseParams,
   CourseProgress,
@@ -13,6 +15,7 @@ import {
 import {
   countCourseProgress,
   listPersonCourses,
+  recordAllLearnersFile,
   recordLearnersFile,
   unitVisible,
   type Database,
@@ -23,7 +26,7 @@ import { ApiError } from '../errors.js';
 import { CSV_TYPE, sendCsv } from '../http/csv.js';
 import { overUnits, type Api } from '../http/route.js';
 import { actorOf, NO_SUCH_PERSON } from '../people/answer.js';
-import { learnersFile } from '../progress/learners-file.js';
+import { allLearnersFile, learnersFile } from '../progress/learners-file.js';
 import { learnersPage, progressPage } from '../progress/learners-page.js';
 import { coursePage } from './course-page.js';
 import { EnrolmentListKey } from './course-shapes.js';
@@ -33,14 +36,18 @@ import { noUnit } from './org-tree-answers.js';
 // no name, no count and no course that only others have.
 const ACCESS = overUnits('progress.read');
 
+async function mustSee(db: Database, scope: UnitScope, unit: string | undefined): Promise<void> {
+  if (unit !== undefined && !(await unitVisible(db, scope, unit))) {
+    throw noUnit();
+  }
+}
+
 async function reportPage(
   db: Database,
   scope: UnitScope,
   { unit, ...query }: ReportCourseListQuery,
 ) {
-  if (unit !== undefined && !(await unitVisible(db, scope, unit))) {
-    throw noUnit();
-  }
+  await mustSee(db, scope, unit);
   const { items, nextCursor } = await coursePage(db, scope.organisationId, query, scope);
   const ids = items.map((course) => course.id);
   const countsOf = await countCourseProgress(db, scope, ids, unit);
@@ -84,6 +91,15 @@ function registerCourseReports(api: Api, db: () => Database): void {
   });
 }
 
+const A_FILE = {
+  response: z.string(),
+  sends: [CSV_TYPE],
+  statuses: [200],
+  send: (csv: string, _req: Request, res: Response) =>
+    Promise.resolve(sendCsv(res, 'learners.csv', csv)),
+  cacheControl: 'no-store',
+} as const;
+
 /** The same people as the list, for the same readers, as one file. That one took it is recorded. */
 function registerLearnersFile(api: Api, db: () => Database): void {
   api.route({
@@ -92,16 +108,31 @@ function registerLearnersFile(api: Api, db: () => Database): void {
     access: ACCESS,
     params: CourseParams,
     query: LearnersFileQuery,
-    response: z.string(),
+    ...A_FILE,
     errors: ['not_found'],
-    sends: [CSV_TYPE],
-    statuses: [200],
-    send: (csv, _req, res) => Promise.resolve(sendCsv(res, 'learners.csv', csv)),
-    cacheControl: 'no-store',
     handler: async ({ principal, scope, params: { courseId }, query, requestId }) => {
       const { csv, rows } = await learnersFile(db(), { scope, courseId, status: query.status });
       const details = { filter: query.status, rows: String(rows) };
       await recordLearnersFile(db(), actorOf(principal, requestId), courseId, details);
+      return csv;
+    },
+  });
+}
+
+/** The people of every course, or of one team in every course, as one file. */
+function registerAllLearnersFile(api: Api, db: () => Database): void {
+  api.route({
+    method: 'get',
+    path: '/progress/learners/export',
+    access: ACCESS,
+    query: AllLearnersFileQuery,
+    ...A_FILE,
+    errors: ['not_found'],
+    handler: async ({ principal, scope, query: { status, unit }, requestId }) => {
+      await mustSee(db(), scope, unit);
+      const { csv, rows } = await allLearnersFile(db(), { scope, unitId: unit, status });
+      const details = { filter: status, lines: String(rows), unitId: unit };
+      await recordAllLearnersFile(db(), actorOf(principal, requestId), details);
       return csv;
     },
   });
@@ -135,5 +166,6 @@ function registerPersonReport(api: Api, db: () => Database): void {
 export function registerProgressReportRoutes(api: Api, db: () => Database): void {
   registerCourseReports(api, db);
   registerLearnersFile(api, db);
+  registerAllLearnersFile(api, db);
   registerPersonReport(api, db);
 }
