@@ -6,6 +6,8 @@ import { Card } from '../../../_ui/parts';
 
 const WRAP = 'anywhere';
 
+/** Room for things side by side. */
+export const ROOMY = '@container page (min-width: 560px)';
 // Room for the table at its narrowest and the card around it.
 const TABLE_CONTENT = '@container page (min-width: 760px)';
 
@@ -33,36 +35,11 @@ export const TableOnly = styled(Card)(({ theme }) => ({
   '& thead th': { background: 'none', borderBottomColor: theme.maker.scale.stone['300'] },
 }));
 
-export const More = styled('details')(({ theme }) => ({
-  minWidth: 0,
-  '& > summary': {
-    ...theme.typography.label,
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: theme.maker.space.xs,
-    minHeight: 44,
-    borderRadius: theme.maker.corner.controlSm,
-    color: theme.maker.scale.teal['700'],
-    cursor: 'pointer',
-    listStyle: 'none',
-    '&::-webkit-details-marker': { display: 'none' },
-    '&:focus-visible': { outline: `2px solid ${theme.maker.border.focused}`, outlineOffset: 2 },
-  },
-  '&[open] > summary > svg': { transform: 'rotate(180deg)' },
-}));
-
-export const MoreBody = styled('div')(({ theme }) => ({
-  display: 'grid',
-  gap: theme.maker.space.lg,
-  marginTop: theme.maker.space.sm,
-  minWidth: 0,
-}));
-
 /** Two cards side by side, one above the other on a phone. */
 export const Pair = styled('div')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.lg,
-  '@container page (min-width: 560px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+  [ROOMY]: { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
 }));
 
 export const Chain = styled('ul')(({ theme }) => ({
@@ -107,8 +84,6 @@ export const Mark = styled('span')(({ theme }) => ({
   background: theme.maker.scale.teal['600'],
   color: theme.maker.surface.card,
 }));
-
-export const Muted = styled('span')(({ theme }) => ({ color: theme.maker.text.secondary }));
 
 export const NoMark = styled('span')(({ theme }) => ({ color: theme.maker.scale.stone['400'] }));
 
@@ -157,7 +132,15 @@ export const Email = styled(Small)({
   whiteSpace: 'nowrap',
 });
 
-export const WhoText = styled('div')({ display: 'grid', minWidth: 0 });
+export const WhoText = styled('div')({
+  display: 'grid',
+  minWidth: 0,
+  // For a thumb the name is taller to press than to look at, so the email stays close to it.
+  '@media (pointer: coarse)': {
+    '& a': { position: 'relative', minHeight: 24 },
+    '& a::after': { content: '""', position: 'absolute', inset: '-10px 0' },
+  },
+});
 
 export const NameLine = styled('span')(({ theme }) => ({
   display: 'flex',

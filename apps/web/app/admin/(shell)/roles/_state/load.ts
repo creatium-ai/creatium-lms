@@ -4,7 +4,7 @@ import type { ApiFailure } from '../../../../_api/admin-call';
 import { fetchPeople } from '../../../../_api/people';
 import { onlyTheCursor, problemOf, type ListProblem } from '../../../_list/problem';
 import { ROLES_IN_ORDER } from '../../people/_copy/roles';
-import { countQuery, holdersQuery, type RolesState } from './address';
+import { countQuery, holdersQuery, showsUnits, type RoleChoice, type RolesState } from './address';
 import { hasNoUnits, loadUnit, type UnitView } from './load-unit';
 
 /** How many hold a role across the organisation, as far as one page can tell. */
@@ -32,7 +32,7 @@ export interface RolesView {
   noUnits: boolean;
 }
 
-async function countOf<R extends Role | typeof NO_ROLE>(role: R) {
+async function countOf<R extends RoleChoice>(role: R) {
   const answer = await fetchPeople(countQuery(role));
   return answer.ok
     ? { role, count: answer.data.items.length, more: answer.data.nextCursor !== null }
@@ -58,18 +58,27 @@ function retryFirstPage(
     : { kind: 'problem', problem: problemOf(failure) };
 }
 
+/** The managers of a unit are read only where they are shown. */
+async function unitsOf(state: RolesState): Promise<Pick<RolesView, 'unit' | 'noUnits'>> {
+  if (!showsUnits(state)) {
+    return { unit: null, noUnits: false };
+  }
+  // A chosen unit is proof that there is one.
+  return state.unit === null
+    ? { unit: null, noUnits: await hasNoUnits() }
+    : { unit: await loadUnit(state.unit), noUnits: false };
+}
+
 /** Everything the roles page shows, read in parallel. */
 export async function loadRoles(state: RolesState): Promise<RolesView> {
-  const [counts, learners, holders, unit, noUnits] = await Promise.all([
+  const [counts, learners, holders, units] = await Promise.all([
     Promise.all(ROLES_IN_ORDER.map(countOf)),
     countOf(NO_ROLE),
     holdersOf(state),
-    state.unit === null ? Promise.resolve(null) : loadUnit(state.unit),
-    // A chosen unit is proof that there is one.
-    state.unit === null ? hasNoUnits() : false,
+    unitsOf(state),
   ]);
   // The address named a page that is gone, so what is shown is the first.
   const recovered = holders.kind === 'people' && holders.recovered;
   const shown = recovered ? { ...state, after: null } : state;
-  return { state: shown, counts, learners, holders, unit, noUnits };
+  return { state: shown, counts, learners, holders, ...units };
 }
