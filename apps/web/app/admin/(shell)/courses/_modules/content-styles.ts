@@ -44,6 +44,8 @@ export const Bar = styled('div')(({ theme }) => ({
  * enough, the path to the course would lie under it.
  */
 export const Head = styled('div')(({ theme }) => ({
+  // Without this the page's grid makes it as wide as the course's whole name in the path.
+  minWidth: 0,
   // The way out is in the other corner: the path wraps before it.
   '& nav': { paddingRight: 56 },
   [`@media (min-width: ${theme.breakpoints.values.md}px) and (max-width: 1399.95px) and (min-height: 500px)`]:

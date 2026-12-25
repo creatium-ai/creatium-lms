@@ -1,13 +1,16 @@
+import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
-import { noMockApi } from '../../../helpers/mock-api';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
-import { COURSES, GENERATED_IDS } from '../../../mock-api/courses-data';
+import { noMockApi } from '../../../helpers/mock-api';
+import { GENERATED_IDS } from '../../../mock-api/courses-data';
+import { MOCK_API_PORT } from '../../../mock-api/personas';
 import { ModulesPage } from '../../../pages/modules-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
 // Published and made of modules: its content page is headed by the path to the course.
 const COURSE = GENERATED_IDS[1] ?? '';
+const API = `http://localhost:${MOCK_API_PORT}/courses`;
 
 for (const width of [768, 1024, 1366]) {
   test(`at ${width} wide the LMS's name is not drawn over the path`, async ({ page, signInAs }) => {
@@ -27,23 +30,44 @@ for (const width of [768, 1024, 1366]) {
   });
 }
 
+/** A published course of this name, in the data of this one test. */
+async function publishedCourse(
+  request: APIRequestContext,
+  token: string,
+  title: string,
+): Promise<string> {
+  const headers = { authorization: `Bearer ${token}` };
+  const link = 'https://learn.example.org/page';
+  const content = { kind: 'link', url: link, completionRule: 'on_confirm' };
+  const made = await request.post(API, { headers, data: { title, content } });
+  const { id } = (await made.json()) as { id: string };
+  expect((await request.post(`${API}/${id}/publish`, { headers })).ok()).toBe(true);
+  return id;
+}
+
+const worded = (length: number): string =>
+  'Handling price questions with care '.repeat(8).slice(0, length).trim();
+
 const NAMES = [
-  { name: 'a short', id: COURSE },
-  { name: 'a very long', id: COURSES.longTitle },
+  { named: 'a short name', title: 'Giving feedback' },
+  { named: 'a name of 60 letters', title: worded(60) },
+  { named: 'a name of 190 letters', title: worded(190) },
+  { named: 'a name of one very long word', title: 'Donaudampfschiff'.repeat(10) },
 ];
 
-for (const { name, id } of NAMES) {
-  for (const width of [360, 390, 768]) {
-    test(`at ${width} wide the path to ${name} course name keeps clear of the close button`, async ({
+for (const { named, title } of NAMES) {
+  for (const width of [360, 390, 768, 1024, 1366]) {
+    test(`at ${width} wide the editor of a course with ${named} fits`, async ({
       page,
+      request,
       signInAs,
     }) => {
       await page.setViewportSize({ width, height: 800 });
-      await signInAs('author');
-      await new ModulesPage(page).open(id);
-      const close = await page
-        .getByRole('link', { name: 'Leave this course', exact: true })
-        .boundingBox();
+      const token = await signInAs('author');
+      await new ModulesPage(page).open(await publishedCourse(request, token, title));
+      await expect(page.getByRole('button', { name: 'Save changes' })).toBeInViewport({ ratio: 1 });
+      await expectNoHorizontalOverflow(page);
+      const close = await page.getByRole('link', { name: 'Leave this course' }).boundingBox();
       const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
       await expect(crumbs).toHaveCount(3);
       for (const crumb of await crumbs.all()) {
@@ -56,7 +80,6 @@ for (const { name, id } of NAMES) {
             box.y + box.height <= close.y);
         expect(isClear).toBe(true);
       }
-      await expectNoHorizontalOverflow(page);
     });
   }
 }
