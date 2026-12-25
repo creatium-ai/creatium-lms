@@ -61,6 +61,7 @@ export function BrandFields({ logo, ...rest }: BrandFieldsProps): JSX.Element {
     <S.Groups>
       <ThemeField
         themes={themes}
+        look={brand.look}
         value={brand.theme}
         live={brand.liveTheme}
         onChange={brand.setTheme}

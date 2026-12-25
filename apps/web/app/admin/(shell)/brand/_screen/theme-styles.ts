@@ -2,6 +2,8 @@
 
 import { styled } from '@mui/material/styles';
 
+const PICTURE_RADIUS = 16;
+
 /** Side by side. On a phone one below the other, each with its name beside its picture. */
 export const Tiles = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -36,21 +38,32 @@ export const Tile = styled('label')(({ theme }) => {
       opacity: 0,
       cursor: 'inherit',
     },
-    '& img': {
+    '& > svg': {
       display: 'block',
       width: '100%',
       height: 'auto',
-      borderRadius: 16,
+      borderRadius: PICTURE_RADIUS,
       boxShadow: `0 0 0 1px ${border.default}`,
     },
-    '&:hover img': { boxShadow: `0 0 0 1px ${border.input}` },
-    '& input:checked ~ img': { boxShadow: `0 0 0 3px ${border.selected}` },
-    '& input:focus-visible ~ img': {
+    '&:hover > svg': { boxShadow: `0 0 0 1px ${border.input}` },
+    // Off the picture, so it is as clear around a dark one. Forced colors keep an outline.
+    '& input:checked ~ svg': { outline: `3px solid ${border.selected}`, outlineOffset: 3 },
+    '&:has(input:focus-visible)': {
       outline: `${focusRing.width}px solid ${border.focused}`,
-      outlineOffset: 5,
+      outlineOffset: 8,
+      borderRadius: PICTURE_RADIUS,
     },
   };
 });
+
+/** Beside or below the picture. */
+export const About = styled('span')({ display: 'block', minWidth: 0, paddingInline: 4 });
+
+export const Line = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'block',
+  color: theme.maker.text.secondary,
+}));
 
 export const Name = styled('span')(({ theme }) => ({
   ...theme.typography.cardTitle,
@@ -60,8 +73,7 @@ export const Name = styled('span')(({ theme }) => ({
   justifyContent: 'space-between',
   gap: `0 ${theme.maker.space.xs}px`,
   minWidth: 0,
-  minHeight: 44,
-  paddingInline: 4,
+  minHeight: 36,
   color: theme.maker.text.primary,
 }));
 
@@ -73,5 +85,5 @@ export const Check = styled('span')(({ theme }) => ({
   borderRadius: '50%',
   color: theme.maker.text.onAction,
   background: theme.maker.surface.selected,
-  'input:checked ~ * > &': { display: 'grid' },
+  'input:checked ~ * &': { display: 'grid' },
 }));

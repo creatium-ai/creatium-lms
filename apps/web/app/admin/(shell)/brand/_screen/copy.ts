@@ -1,3 +1,4 @@
+import type { LearnerThemeId } from '@open-lms/contracts';
 import type { PictureKind } from '../../../../_api/brand';
 import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
 import type { ChangeFailure, PictureFailure } from './change';
@@ -25,6 +26,13 @@ export const COPY = {
   unreadable: 'This file could not be used. Choose an SVG, PNG, JPG or WebP picture.',
   tooLarge: 'This picture is too large to open here. Make it smaller, then choose it again.',
 } as const;
+
+/** What each learner theme is like. */
+export const THEME_LINES: Readonly<Record<LearnerThemeId, string>> = {
+  paper: 'Light and calm. The course comes first.',
+  studio: 'Dark, like a room. The coach comes first.',
+  atlas: 'Light, like a board. The overview comes first.',
+};
 
 /** What each picture is called, beside it. */
 export const PICTURE_NAMES = {
