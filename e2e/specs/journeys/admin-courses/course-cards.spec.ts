@@ -3,14 +3,16 @@ import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
+import { linesOf } from '../../../helpers/one-line';
 import { expectSound } from '../../../helpers/sound';
-import { CLASS, SMALL_CLASSES } from '../../../mock-api/courses-data';
-import { CoursesPage, COURSES_PATH } from '../../../pages/courses-page';
+import { cutOff } from '../../../helpers/table-fit';
+import { CLASS } from '../../../mock-api/courses-data';
+import { CoursesPage, COURSES_PATH, OWN_PATH } from '../../../pages/courses-page';
 
 const LONG = 240_000;
-const [LEARNERS, DONE] = SMALL_CLASSES[CLASS.title] ?? [0, 0];
-const LEARN = new RegExp(`1 module · ${LEARNERS}\\slearners`);
-const SHARE = new RegExp(`^${Math.floor((DONE * 100) / LEARNERS)}%\\sdone$`);
+/** Three of the 25 in this class are deactivated, and do not count. 19 of the others are done. */
+const LEARN = /1 module · 22\slearners/;
+const SHARE = /^86%\sdone$/;
 const DRAFT = 'Discovery calls, part 1';
 /** How far things may stand apart and still look level. */
 const SLACK_PX = 1;
@@ -55,7 +57,7 @@ test('a card says how many learn the course and how far they are, or that it is 
   });
 
   await test.step('a title too long for a card ends after two lines', async () => {
-    await courses.open(`${COURSES_PATH}?q=Handling Donau`);
+    await courses.open(`${OWN_PATH}?q=Handling Donau`);
     const title = courses.main.getByTitle(/^Handling Donau/);
     await expect(title).toBeVisible();
     const lines = await title.evaluate(
@@ -121,5 +123,43 @@ test('the cards and the row above them fit at every size', async ({ page, signIn
     expect(Math.abs((await middleOf(card.getByText(SHARE))) - facts)).toBeLessThanOrEqual(SLACK_PX);
     const status = await middleOf(courses.filter('Status'));
     expect(Math.abs((await middleOf(courses.look('List'))) - status)).toBeLessThanOrEqual(SLACK_PX);
+  });
+});
+
+test('the facts of a card stay on one line, and are read out in full', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'sets its own sizes');
+  test.setTimeout(LONG);
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.open(OWN_PATH);
+  const facts = courses.course('Data privacy').getByText(/^Web page · 110\slearners$/);
+  await atEverySize(page, async () => {
+    await expect(facts).toBeVisible();
+    expect(await linesOf(facts)).toEqual([1]);
+  });
+});
+
+test('as rows, no column is cut off and no date breaks at any size', async ({
+  page,
+  signInAs,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'sets its own sizes');
+  test.setTimeout(LONG);
+  const courses = new CoursesPage(page);
+  const table = courses.main.getByRole('table', { name: 'Courses' });
+  await signInAs('admin');
+  await courses.open(`${COURSES_PATH}?view=list`);
+  await atEverySize(page, async () => {
+    await expect(table.or(courses.cards.first())).toBeVisible();
+    if (await table.isVisible()) {
+      expect(await cutOff(table), 'cut off').toBeLessThanOrEqual(0);
+      const dates = await linesOf(table.locator('tbody time'));
+      expect(Math.max(...dates), 'lines of a date').toBe(1);
+    }
   });
 });

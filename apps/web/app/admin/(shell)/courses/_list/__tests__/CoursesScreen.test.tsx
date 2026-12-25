@@ -115,9 +115,11 @@ describe('the courses list', () => {
 
   it('says in a row on which day of the reader’s own a course changed', () => {
     vi.stubEnv('TZ', 'Asia/Kolkata');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T10:00:00.000Z') });
     show(view({ state: { ...FIRST, look: 'list' } }));
     const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
-    expect(row.getByText('2 Nov 2026')).toBeTruthy();
+    expect(row.getByText('2 Nov')).toBeTruthy();
+    vi.useRealTimers();
     vi.unstubAllEnvs();
   });
 
