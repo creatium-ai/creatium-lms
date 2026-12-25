@@ -78,6 +78,20 @@ capabilities:
   drop: ["ALL"]
 {{- end -}}
 
+{{/*
+The ready-made courses, exactly as they were given. A mistake in the JSON stops the release here,
+as the API would only write it to its log. The API checks the courses themselves.
+*/}}
+{{- define "open-lms.sampleCourses" -}}
+{{- with trim .Values.sampleCourses -}}
+{{- $file := fromJson . -}}
+{{- if not (and (kindIs "slice" $file.courses) $file.courses) -}}
+{{- fail "sampleCourses must be the text of a JSON file with a list of courses. See docs/deploy.md, \"Ready-made courses for every company\"" -}}
+{{- end -}}
+{{- . -}}
+{{- end -}}
+{{- end -}}
+
 {{/* The public web address: webUrl, else the first web host of the ingress. */}}
 {{- define "open-lms.webUrl" -}}
 {{- if .Values.webUrl -}}
@@ -105,6 +119,9 @@ LMS_NAME: {{ .root.Values.learner.name | quote }}
 {{- end }}
 {{- if and (get $config "SMTP_HOST") (not (get $config "LMS_WEB_URL")) }}
 {{- fail "Mail settings under config need the web address: set webUrl, a host in ingress.web.hosts, or config.LMS_WEB_URL" }}
+{{- end }}
+{{- if include "open-lms.sampleCourses" .root }}
+LMS_SAMPLE_COURSE_FILE: /run/config/sample-courses.json
 {{- end }}
 {{ toYaml $config }}
 {{- else }}

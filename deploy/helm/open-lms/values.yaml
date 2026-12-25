@@ -87,6 +87,10 @@ config:
   LOG_LEVEL: info # Pino log level.
   OTEL_EXPORTER_OTLP_ENDPOINT: '' # OTLP/HTTP base URL. Empty disables tracing.
 
+# Ready-made courses for every company, as the text of a JSON file. Empty adds none.
+# Pass the file with --set-file sampleCourses=sample-courses.json. See docs/deploy.md.
+sampleCourses: ''
+
 # What learners see. These reach the web pods as LMS_NAME, LMS_LOGO*, LMS_SIGN_IN_*,
 # LEARNER_THEME and LMS_COACH_*. The API gets LMS_NAME too, to name the MCP connector.
 learner:
