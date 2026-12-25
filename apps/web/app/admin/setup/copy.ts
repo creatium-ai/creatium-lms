@@ -93,6 +93,8 @@ export const PEOPLE = {
   bad: (email: string) => `${email} is not an email address. Remove it or type it again.`,
   added: (count: number) => (count === 1 ? '1 email added' : `${count} emails added`),
   refused: 'Your account may not invite people. Press Skip to go on.',
+  unclear:
+    'We did not get a clear answer from the server, so some invites may have been created. Look in People before you try again.',
 } as const;
 
 export const READY = {
