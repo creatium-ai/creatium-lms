@@ -11,11 +11,13 @@ Three checks, the first admin, then the setup wizard.
 curl -fsS http://127.0.0.1:8333/lms
 ```
 
-3. Open your web address with `/admin` at the end. You should see the sign-in page. On a new Render or Railway install, you see **Create your admin account** instead.
+3. Open your web address with `/admin` at the end. You should see the sign-in page. On a new Render, Google Cloud or Railway install, you see **Create your admin account** instead.
 
 ## Create the first admin
 
 **On Render and Railway,** open your web address and create the account there. Do it right away: until then, anyone who finds the address can.
+
+**On Google Cloud,** open the link that the install shows at the end. Nobody can create the account without it.
 
 **On Coolify and Dokploy,** the install already made the account. [The guide](coolify-dokploy.md#sign-in-for-the-first-time) says where its password is.
 
@@ -27,7 +29,7 @@ curl -fsS http://127.0.0.1:8333/lms
 bash scripts/first-admin.sh
 ```
 
-With a temporary password, you give your name and choose your own password at the first sign-in. Then open the menu under your picture and check that it says **Admin**. Only after that, remove the first admin settings, as **First sign-in** in `docs/deploy.md` describes. On Render and Railway there is nothing to remove.
+With a temporary password, you give your name and choose your own password at the first sign-in. Then open the menu under your picture and check that it says **Admin**. Only after that, remove the first admin settings, as **First sign-in** in `docs/deploy.md` describes. On Render, Google Cloud and Railway there is nothing to remove.
 
 We recommend that every admin turns on [two-step sign-in](two-step.md).
 
