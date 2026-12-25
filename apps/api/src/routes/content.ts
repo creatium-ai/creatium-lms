@@ -3,6 +3,7 @@ import { type Api } from '../http/route.js';
 import { type LtiContext } from '../lti/context.js';
 import { type ScormContent } from '../scorm/launch.js';
 import { registerCmi5PackageRoutes } from './cmi5-packages.js';
+import { registerCourseForAssistants } from './course-for-assistants.js';
 import { registerCourseModuleRoutes } from './course-modules.js';
 import { registerCoursePictureRoutes } from './course-pictures.js';
 import { registerCourseRoutes } from './courses.js';
@@ -10,6 +11,7 @@ import { registerEnrolmentRuleRoutes } from './enrolment-rules.js';
 import { registerEnrolmentRoutes } from './enrolments.js';
 import { registerLearningPathRoutes } from './learning-paths.js';
 import { registerLearningRoutes } from './learning.js';
+import { registerLessonPageMarkdown } from './lesson-page-markdown.js';
 import { registerLessonPageRoutes } from './lesson-pages.js';
 import { registerMyPathRoutes } from './my-paths.js';
 import { registerPackagesStatusRoute } from './packages-status.js';
@@ -28,10 +30,12 @@ export function registerContentRoutes(
   { scorm, ...sample }: { scorm?: ScormContent } & SampleOptions,
 ): void {
   registerSampleCourseRoute(api, db, sample);
-  registerCourseRoutes(api, db, lti);
+  registerCourseRoutes(api, db, lti, sample.webOrigin);
   registerCoursePictureRoutes(api, db);
   registerCourseModuleRoutes(api, db, lti);
+  registerCourseForAssistants(api, db, sample.webOrigin);
   registerLessonPageRoutes(api, db);
+  registerLessonPageMarkdown(api, db);
   registerEnrolmentRoutes(api, db);
   registerPackagesStatusRoute(api, scorm !== undefined);
   registerScormPackageRoutes(api, db, scorm?.store);
