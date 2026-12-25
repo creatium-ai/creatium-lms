@@ -96,7 +96,7 @@ test.describe('the active course in the account', () => {
     await learner.open();
     await expect(learner.courseLink(last)).toHaveCount(0);
     await learner.button('Show more courses').click();
-    await learner.button(`Make active: ${last}`).click();
+    await Promise.all([saved(page), learner.button(`Make active: ${last}`).click()]);
     await expect(learner.activeCourse).toContainText(last);
 
     await signInAgain(page, signIn);
