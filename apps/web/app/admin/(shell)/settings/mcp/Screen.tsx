@@ -7,7 +7,7 @@ import type { ShellEntry } from '../../../_ui/shell-model';
 import { Controls } from './Controls';
 import { Guide } from './Guide';
 
-const FACT = 'Learners connect these to their own learning data.';
+const FACT = 'People connect these to what they may see and do here.';
 
 type View = { settings: McpSettings } | { problem: ListProblem };
 export function Screen({ entry, view }: { entry: ShellEntry; view: View }) {

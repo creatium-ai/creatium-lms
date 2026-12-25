@@ -1,66 +1,56 @@
 'use client';
 
-import {
-  Button,
-  Dialog,
-  IconTile,
-  InlineCode,
-  Notice,
-  PanelCard,
-  PersonIcon,
-  ShieldIcon,
-  SlidersIcon,
-} from '@open-lms/maker-ui';
-import { useId, useState, type JSX } from 'react';
-import { ASSISTANT_CLIENTS } from '../../../../_mcp/assistants.data';
-import { LIMITS, PARTS, SUMMARY, TITLE, type GuideStep } from './guide.data';
+import type { Theme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { Button, ChevronLeftIcon, Dialog, Notice, ShieldIcon, UsersIcon } from '@open-lms/maker-ui';
+import { useState, type JSX } from 'react';
+import { VIEWS, type GuideView } from './guide.data';
 import * as S from './Guide.styles';
+import { HowItWorks } from './HowItWorks';
+import { WhoConnects } from './WhoConnects';
 
-const ICONS = { admin: <SlidersIcon />, learner: <PersonIcon /> };
+const SIDES = {
+  how: { body: <HowItWorks />, icon: <UsersIcon size={16} /> },
+  who: { body: <WhoConnects />, icon: <ChevronLeftIcon size={16} /> },
+} satisfies Record<GuideView, unknown>;
 
-const ClientIds = (): JSX.Element => (
-  <S.Clients>
-    {Object.values(ASSISTANT_CLIENTS).map(({ name, clientId }) => (
-      <div key={clientId}>
-        <dt>{name}</dt>
-        <dd>
-          <InlineCode size="md">{clientId}</InlineCode>
-        </dd>
-      </div>
-    ))}
-  </S.Clients>
-);
+interface GuideDialogProps {
+  onClose: () => void;
+}
 
-const Step = ({ title, detail, clientIds }: GuideStep): JSX.Element => (
-  <S.Step>
-    <div>
-      <strong>{title}</strong>
-      <S.Detail>{detail}</S.Detail>
-      {clientIds ? <ClientIds /> : null}
-    </div>
-  </S.Step>
-);
-
-function Part({ icon, title, steps }: Omit<(typeof PARTS)[number], 'key'> & { icon: JSX.Element }) {
-  const id = useId();
+/** How connecting works, or who does it where: one at a time, so that neither has to scroll. */
+function GuideDialog({ onClose }: GuideDialogProps): JSX.Element {
+  const [view, setView] = useState<GuideView>('how');
+  const isPhone = useMediaQuery<Theme>((theme) => theme.breakpoints.down('sm'), { noSsr: true });
+  const { title, summary, note, other, toOther } = VIEWS[view];
+  const { body, icon } = SIDES[view];
+  const turn = (
+    <Button variant="secondary" fullWidth={isPhone} startIcon={icon} onClick={() => setView(other)}>
+      {toOther}
+    </Button>
+  );
   return (
-    <PanelCard outerSx={{ padding: 0 }}>
-      <S.Part aria-labelledby={id}>
-        <S.Heading>
-          <IconTile aria-hidden="true">{icon}</IconTile>
-          <h3 id={id}>{title}</h3>
-        </S.Heading>
-        <S.Steps>
-          {steps.map((step) => (
-            <Step key={step.title} {...step} />
-          ))}
-        </S.Steps>
-      </S.Part>
-    </PanelCard>
+    <Dialog
+      open
+      onClose={onClose}
+      title={title}
+      description={summary}
+      headerActions={isPhone ? undefined : turn}
+      size="lg"
+      phone="sheet"
+    >
+      <S.Body>
+        {isPhone ? turn : null}
+        {body}
+        <Notice tone="info" icon={<ShieldIcon />}>
+          {note}
+        </Notice>
+      </S.Body>
+    </Dialog>
   );
 }
 
-/** What an admin sets up, and what a learner then goes through to connect an assistant. */
+/** What an admin sets up, what a person then goes through, and where each role starts. */
 export function Guide(): JSX.Element {
   const [open, setOpen] = useState(false);
   return (
@@ -68,24 +58,7 @@ export function Guide(): JSX.Element {
       <Button variant="secondary" onClick={() => setOpen(true)}>
         Guide
       </Button>
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title={TITLE}
-        description={SUMMARY}
-        size="lg"
-      >
-        <S.Body>
-          <S.Parts>
-            {PARTS.map(({ key, ...part }) => (
-              <Part key={key} icon={ICONS[key]} {...part} />
-            ))}
-          </S.Parts>
-          <Notice tone="info" icon={<ShieldIcon />}>
-            {LIMITS}
-          </Notice>
-        </S.Body>
-      </Dialog>
+      {open ? <GuideDialog onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

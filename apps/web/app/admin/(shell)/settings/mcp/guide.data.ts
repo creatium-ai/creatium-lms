@@ -1,5 +1,21 @@
-export const TITLE = 'How connecting works';
-export const SUMMARY = 'You set it up once. Each learner then connects their own account.';
+/** The two sides of the guide, and the way from each to the other. */
+export const VIEWS = {
+  how: {
+    title: 'How connecting works',
+    summary: 'Set up once. Then each person connects.',
+    note: 'Each person gets only what their role allows. Nothing is published without them.',
+    other: 'who',
+    toOther: 'Who connects where',
+  },
+  who: {
+    title: 'Who connects where',
+    summary: 'One link for everyone.',
+    note: 'In the profile menu they choose “Connect Claude or ChatGPT”.',
+    other: 'how',
+    toOther: 'How it works',
+  },
+} as const;
+export type GuideView = keyof typeof VIEWS;
 
 export interface GuideStep {
   title: string;
@@ -9,7 +25,7 @@ export interface GuideStep {
 }
 
 interface GuidePart {
-  key: 'admin' | 'learner';
+  key: 'admin' | 'person';
   title: string;
   steps: readonly GuideStep[];
 }
@@ -23,25 +39,46 @@ export const PARTS: readonly GuidePart[] = [
       { title: 'Turn on access', detail: 'Assistants, then each one.' },
       {
         title: 'Add the LMS for everyone',
-        detail: 'Optional. Learners start at step 3.',
+        detail: 'Optional. People start at step 3.',
       },
-      { title: 'Stop it any time', detail: 'Turn an assistant off on this page.' },
+      { title: 'Stop it any time', detail: 'Turn off an assistant or a group of tools.' },
     ],
   },
   {
-    key: 'learner',
-    title: 'What each learner does',
+    key: 'person',
+    title: 'What each person does',
     steps: [
-      { title: 'Get the connection link', detail: 'You give it to them. It is on this page.' },
+      { title: 'Copy the link', detail: 'From their profile menu, or from you.' },
       {
         title: 'Add it in Claude or ChatGPT',
-        detail: 'Usually the link is enough. If not, enter this client ID and no secret:',
+        detail: 'Under custom connectors. If asked, enter this client ID and no secret:',
         clientIds: true,
       },
       { title: 'Sign in and allow access', detail: 'With their own LMS account.' },
-      { title: 'Ask about their learning', detail: '“Which courses are unfinished?”' },
+      { title: 'Ask for something', detail: '“Who is late in my team?”' },
     ],
   },
 ];
 
-export const LIMITS = 'Read only. A learner shares just their own profile, courses and progress.';
+interface GuideRole {
+  key: 'admins' | 'staff';
+  who: string;
+  where: string;
+  asks: string;
+}
+
+export const WHO_COLUMNS = { who: 'Who', where: 'Where', asks: 'Can ask about' };
+export const ROLES: readonly GuideRole[] = [
+  {
+    key: 'admins',
+    who: 'Admins',
+    where: 'Profile menu, or Settings\u00a0›\u00a0MCP',
+    asks: 'Courses, people, teams and reports',
+  },
+  {
+    key: 'staff',
+    who: 'Managers and creators',
+    where: 'Profile menu in the admin area',
+    asks: 'Their own teams, or the courses they make',
+  },
+];

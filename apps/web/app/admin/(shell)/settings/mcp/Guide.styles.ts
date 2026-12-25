@@ -22,36 +22,6 @@ export const Heading = styled('div')(({ theme }) => ({
   '& h3': { ...theme.typography.h5, margin: 0 },
 }));
 
-export const Steps = styled('ol')(({ theme }) => ({
-  display: 'grid',
-  gap: theme.maker.space.md,
-  margin: 0,
-  padding: 0,
-  listStyle: 'none',
-  counterReset: 'step',
-}));
-
-export const Step = styled('li')(({ theme }) => ({
-  display: 'grid',
-  gridTemplateColumns: '24px minmax(0, 1fr)',
-  columnGap: theme.maker.space.md,
-  counterIncrement: 'step',
-  ...theme.typography.bodySm,
-  '&::before': {
-    display: 'grid',
-    placeItems: 'center',
-    width: 24,
-    height: 24,
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: '50%',
-    content: 'counter(step)',
-    ...theme.typography.caption,
-  },
-  '& strong': { display: 'block', ...theme.typography.h6 },
-}));
-
-export const Detail = styled('span')(({ theme }) => ({ color: theme.maker.text.secondary }));
-
 export const Clients = styled('dl')(({ theme }) => ({
   display: 'grid',
   gap: theme.maker.space.xs,
