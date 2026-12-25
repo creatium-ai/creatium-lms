@@ -35,10 +35,11 @@ test.describe('the home in Atlas', () => {
     await signInAs('modules-learner');
     await learner.open('/learner');
     await expect(cardsOf(page)).toHaveCount(4);
-    const completed = learner.button('Completed');
-    await expectTouchTarget(completed, 'Completed');
-    await completed.click();
-    await expect(cardsOf(page)).toHaveCount(1);
+    const begun = learner.button('In progress');
+    await expectTouchTarget(begun, 'In progress');
+    await begun.click();
+    // The one not started is gone. The finished one has a new lesson, so it is in progress again.
+    await expect(cardsOf(page)).toHaveCount(3);
     await cardsOf(page).getByRole('link', { name: 'Data privacy basics' }).click();
     await expect(learner.heading('Data privacy basics')).toBeVisible();
   });

@@ -33,17 +33,29 @@ function Day({ word, iso }: { word: string; iso: string }): JSX.Element {
   );
 }
 
+const Due = ({ iso }: { iso: string }): JSX.Element => (
+  <span className={styles.fact} data-due>
+    <Day word="due" iso={iso} />
+  </span>
+);
+
 /** The one small fact beside the state: how far, by when, or when it was done. */
 function Fact({ course }: { course: CardCourse }): JSX.Element | null {
   const { percent, completedAt, added } = course;
   const due = dueOf(course);
-  if (completedAt !== undefined) {
-    return <Day word="on" iso={completedAt} />;
-  }
   if (due !== undefined) {
-    return <Day word="due" iso={due} />;
+    return <Due iso={due} />;
   }
-  return percent === null || added || course.state === 'completed' ? null : <>{percent}%</>;
+  if (completedAt !== undefined) {
+    return (
+      <span className={styles.fact}>
+        <Day word="on" iso={completedAt} />
+      </span>
+    );
+  }
+  return percent === null || added || course.state === 'completed' ? null : (
+    <span className={styles.fact}>{percent}%</span>
+  );
 }
 
 interface BoardCardProps {
@@ -52,13 +64,16 @@ interface BoardCardProps {
   id?: string;
   /** The course the home is open on. */
   isActive?: boolean;
+  /** Also say by when to finish one that is well on its way. */
+  hasEveryDay?: boolean;
   /** What a page adds to the card. */
   children?: ReactNode;
 }
 
 /** A course: its picture, its name and its state. All of it opens the course. */
-export function BoardCard({ course, id, isActive, children }: BoardCardProps): JSX.Element {
-  const { title, cover, href } = course;
+export function BoardCard(props: BoardCardProps): JSX.Element {
+  const { course, id, isActive, hasEveryDay = false, children } = props;
+  const { title, cover, href, due } = course;
   const tone = toneOf(course);
   return (
     <li className={styles.card} data-course={id} aria-current={isActive || undefined}>
@@ -67,9 +82,8 @@ export function BoardCard({ course, id, isActive, children }: BoardCardProps): J
       {href === null ? <p className={styles.gone}>no longer available</p> : null}
       <div className={styles.low}>
         {tone === null ? null : <StateBadge tone={tone} added={course.added} />}
-        <span className={styles.fact} data-due={dueOf(course) !== undefined || undefined}>
-          <Fact course={course} />
-        </span>
+        <Fact course={course} />
+        {hasEveryDay && tone === 'in_progress' && due ? <Due iso={due.at} /> : null}
       </div>
       {children}
     </li>

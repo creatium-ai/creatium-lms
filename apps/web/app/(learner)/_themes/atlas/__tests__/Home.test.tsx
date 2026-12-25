@@ -143,7 +143,7 @@ describe('the numbers', () => {
 });
 
 describe('the courses', () => {
-  it('each say their state with one fact, the late one first', () => {
+  it('each say their state with one fact, the open one first', () => {
     show();
     expect(cards()).toEqual([
       'Fire safetyIn progress40%',
