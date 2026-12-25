@@ -87,7 +87,7 @@ describe('who connects where', () => {
       [
         'Managers and creators',
         'Profile menu in the admin area',
-        'Their own teams, or all courses',
+        'Their teams or everyone, or all courses',
       ],
       ['Auditors', 'Profile menu in the admin area', 'Everyone, and all reports'],
     ]);

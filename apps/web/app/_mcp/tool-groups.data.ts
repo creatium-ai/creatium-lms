@@ -15,7 +15,8 @@ interface ToolGroupWords {
 const PEOPLE_WHO = 'Managers and admins';
 const PEOPLE_LINE = {
   // Auditors stand here: beside the others they would not fit a phone.
-  company: 'Managers see only their own teams, auditors see everyone.',
+  company:
+    'Team managers see their teams and those below. Company-wide managers and auditors see everyone.',
   own: 'Only the people you may see here',
 } as const;
 
