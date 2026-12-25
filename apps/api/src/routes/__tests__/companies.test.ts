@@ -121,6 +121,7 @@ it('keeps the signed-in organisation when its learner visits another company add
   const server = createApp({ db: t.db, authenticate: signedInAs({ ...PERSON, organisationId }) });
   const mine = await get(server, '/me/brand', 200);
   expect(mine).toEqual({
+    name: 'Green Hill',
     look: LOOK,
     logo: { version },
     background: { version: expect.any(String) },

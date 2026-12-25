@@ -182,6 +182,14 @@ describe('the document of the real app', () => {
     },
   );
 
+  it('describes the mail settings and the limit on test emails', () => {
+    const mail = paths['/admin/mail'];
+    expect(mail.put.responses['409']['x-error-codes']).toEqual(['company_changed', 'conflict']);
+    expect(mail.delete.responses['409']['x-error-codes']).toEqual(['company_changed', 'conflict']);
+    const test = paths['/admin/mail/test'].post;
+    expect(test.responses['429']['x-error-codes']).toEqual(['too_many_requests']);
+  });
+
   it('lists what connecting a provider can fail with', () => {
     const { responses } = paths['/admin/connector-apps/{provider}'].put;
     expect(responses['404']['x-error-codes']).toEqual(['not_found']);

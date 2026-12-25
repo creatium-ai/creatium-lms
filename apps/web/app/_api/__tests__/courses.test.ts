@@ -6,6 +6,7 @@ import {
   enrolPerson,
   fetchCourse,
   fetchCourseLearners,
+  deleteCourse,
   fetchCourses,
   fetchReportCourses,
   removeEnrolment,
@@ -126,6 +127,14 @@ describe('the courses API: changes', () => {
       ok: false,
       kind: 'conflict',
     });
+  });
+
+  it('deletes a course, and says a refused delete is a conflict', async () => {
+    const gone = answering(200, { id: COURSE_ID });
+    expect(await deleteCourse(COURSE_ID, session(gone))).toMatchObject({ ok: true });
+    expect(request(gone)).toEqual(['DELETE', ONE]);
+    const kept = answering(409, { error: { code: 'conflict', message: 'x', requestId: 'r' } });
+    expect(await deleteCourse(COURSE_ID, session(kept))).toMatchObject({ kind: 'conflict' });
   });
 
   it('enrols and removes one person', async () => {

@@ -45,7 +45,7 @@ function unitRolesIn(rows: RoleRow[]): UnitRoleRow[] {
 }
 
 // Oldest link first. It never changes once made, so "the first" is the same one for good.
-async function signInRows(db: Database, subject: string) {
+export async function signInRows(db: Database, subject: string) {
   return db
     .select({
       closedAt: organisations.closedAt,
@@ -81,19 +81,27 @@ export type WhichOrganisation =
   | 'only'
   /** The one the browser last opened. Taken only when the account may use it, else the first it may. */
   | { opened: string | undefined }
-  /** This one and no other, for a sign-in service that speaks for one organisation. */
-  | { in: string };
+  /**
+   * This one and no other, for a sign-in service that speaks for one organisation. With `alone`
+   * only when the account has no other.
+   */
+  | { in: string; alone?: true };
+
+const isOne = (rows: Rows): boolean => rows.every((row) => row.id === rows[0].id);
 
 const usable = ({ closedAt, status }: Rows[number]): boolean =>
   closedAt === null && status !== 'deactivated';
 
+const needsOne = (which: WhichOrganisation): boolean =>
+  which === 'only' || (typeof which === 'object' && 'in' in which && which.alone === true);
+
 /** The row that says who the account is on this request. */
 function chosenRow(rows: Rows, which: WhichOrganisation): Rows[number] | undefined {
-  if (which === 'first') {
-    return rows[0];
+  if (needsOne(which) && !isOne(rows)) {
+    return undefined;
   }
-  if (which === 'only') {
-    return rows.every((row) => row.id === rows[0].id) ? rows[0] : undefined;
+  if (typeof which === 'string') {
+    return rows[0];
   }
   const mine = 'in' in which ? rows.filter((row) => row.organisationId === which.in) : rows;
   const open = mine.filter(usable);
@@ -112,7 +120,7 @@ function rowsOfOne(rows: Rows, which: WhichOrganisation): Rows {
   return rows.filter((row) => row.id === chosen?.id);
 }
 
-function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
+export function personIn(all: Rows, rows: Rows): SignedInPerson | undefined {
   if (rows.length === 0) {
     return undefined;
   }

@@ -4,8 +4,8 @@ import { INSTALL_KEY_BYTES, secretBox, type SecretBox } from './secret-box.js';
 export type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * One key for every secret the install keeps: connector keys and AI provider keys. The name is
- * from when connectors were the only ones.
+ * The same key seals connector keys, AI provider keys and the mail password.
+ * Its name is from when connectors were the only ones.
  */
 export const INSTALL_KEY_VAR = 'CONNECTOR_SECRETS_KEY';
 const PREVIOUS_KEY_VAR = 'CONNECTOR_SECRETS_PREVIOUS_KEY';

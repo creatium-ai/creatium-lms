@@ -32,6 +32,7 @@ export * from './lists.js';
 export * from './modules/index.js';
 export { findMyCourse, type MyCourse, type MyCourseResult } from './my-course.js';
 export { readMySummary, type MySummary } from './my-summary.js';
+export * from './package-leftovers.js';
 export { type Page } from './paging.js';
 export * from './person-courses.js';
 export * from './progress-counts.js';

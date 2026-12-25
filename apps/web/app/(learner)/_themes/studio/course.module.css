@@ -1,278 +1,225 @@
+/* A course: a dark block with its name and the tabs, and one list under it. */
 .course {
-  gap: 16px;
-}
+  --panel: rgb(var(--tint, 10 8 7) / 57%);
 
-.head h1 {
-  overflow-wrap: break-word;
-}
-
-.filter,
-.percent,
-.facts {
-  display: none;
-}
-
-.summary {
-  font-size: 14px;
-  line-height: 20px;
-  text-wrap: balance;
-}
-
-.summary + .finished {
-  margin-top: 8px;
-}
-
-.finished {
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.finished p:first-child {
-  font-weight: 500;
-}
-
-.steps {
-  display: flex;
-  gap: min(6px, 1%);
-  margin-top: 14px;
-}
-
-.steps i {
-  flex: 1;
-  height: 4px;
-  background: rgb(255 255 255 / 22%);
-  border-radius: 4px;
-}
-
-.steps i[data-done='true'] {
-  background: #fff;
-}
-
-.ends {
-  display: flex;
-  justify-content: space-between;
-  margin: 8px 0 12px;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--ink-soft);
-}
-
-.go {
-  width: 100%;
-  min-height: 44px;
-  font-size: 15px;
-  border-radius: var(--corner-small);
-}
-
-.modules {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.module h2 {
-  font-size: inherit;
-  font-weight: inherit;
-}
-
-.module button,
-.module .toggle {
-  display: flex;
-  gap: 16px;
+  gap: 12px;
   align-items: center;
-  width: 100%;
-  min-height: 56px;
-  padding: 8px 0;
-  text-align: left;
+  width: min(100%, 720px);
+  min-height: 435px;
+  padding: 24px 12px;
 }
 
-.module button b,
-.module .toggle b {
-  font-size: 15px;
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  width: 100%;
+  max-width: 661px;
+  min-height: 142px;
+  padding: 24px;
+  /* Glass on glass: the panel's own color lies under it once more. */
+  background: linear-gradient(rgb(0 0 0 / 58%) 0 0), var(--panel);
+  border-radius: 16px;
+}
+
+.name {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgb(255 255 255 / 75%);
+}
+
+.name h1 {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 28px;
+}
+
+.name p,
+.note {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+  color: #cfcfcf;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tabs button,
+.tabs span {
+  position: relative;
+  min-height: 38px;
+  padding: 8px 16px;
+  font-size: 14px;
   font-weight: 400;
   line-height: 20px;
+  color: #fafafa;
+  border: 1px solid #fff;
+  border-radius: 40px;
 }
 
-.module svg {
+/* Slim to look at, but 44px tall to press. */
+.tabs button::after,
+.start::after,
+.play::after {
+  position: absolute;
+  inset: -4px;
+  content: '';
+}
+
+.tabs button:hover {
+  background: rgb(255 255 255 / 10%);
+}
+
+.tabs button[aria-pressed='true'] {
+  color: var(--on-solid, #0a0a0a);
+  background: var(--solid, #fff);
+  border-color: var(--solid, #fff);
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 672px;
+}
+
+.rows h2 {
+  padding: 0 16px;
+  margin: 4px 0 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+  color: #cfcfcf;
+}
+
+.row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 66px;
+  padding: 8px 12px;
+  background: linear-gradient(rgb(255 255 255 / 12%) 0 0), var(--panel);
+  border-radius: 10px;
+}
+
+.number {
+  display: grid;
   flex: none;
-  fill: none;
-  stroke: var(--ink-soft);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.module[data-open='true'] svg {
-  rotate: 180deg;
-}
-
-/* The modules and their lessons are one list. */
-.module,
-.module .item {
-  border-top: 1px solid var(--line);
-}
-
-.module ul[hidden] {
-  display: none;
-}
-
-/* Start and Open here have the corners of every other button. */
-.item > a {
-  border-radius: var(--corner-small);
-}
-
-.done,
-.later {
-  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
   font-size: 14px;
-  color: var(--ink-soft);
+  font-weight: 400;
+  background: rgb(0 0 0 / 50%);
+  border-radius: 50%;
 }
 
-@media (width < 700px) {
-  .later {
-    flex: 0 1 auto;
-    max-width: 96px;
-    text-align: right;
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.note {
+  flex: 0 1 auto;
+  text-align: right;
+}
+
+.start,
+.play {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 87px;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--on-solid, #0a0a0a);
+  background: var(--solid, #fff);
+  border-radius: 40px;
+  transition: scale 200ms ease-in-out;
+}
+
+.play {
+  width: 36px;
+}
+
+.empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 240px;
+  font-size: 18px;
+  font-weight: 400;
+  color: rgb(255 255 255 / 90%);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start:hover {
+    scale: 1.05;
   }
 
-  .item > :first-child {
-    display: none;
-  }
-
-  .module ul {
-    padding-left: 16px;
-  }
-
-  .module:last-child {
-    margin-bottom: -8px;
+  .play:hover {
+    scale: 1.1;
   }
 }
 
-/* The title and the modules are on the left and the details on the right. The page still reads
-   title, details, modules, which is the order a phone shows. */
 @media (width >= 700px) {
   .course {
-    display: grid;
-    grid-template-rows: auto 1fr;
-    grid-template-columns: minmax(0, 1fr) clamp(230px, 29vw, 330px);
-    gap: 0 clamp(20px, 3.4vw, 48px);
+    --panel: rgb(var(--tint, 10 8 7) / 57%);
+
+    padding: 24px;
   }
 
-  .head {
-    grid-area: 1 / 1;
-  }
-
-  .head h1 {
-    font-size: 26px;
-    line-height: 32px;
-  }
-
-  .filter {
-    display: flex;
-    min-width: 0;
-    padding-top: 16px;
-    margin-top: 16px;
-    border-top: 1px solid var(--line);
-  }
-
-  .side {
-    display: flex;
-    flex-direction: column;
-    grid-area: 1 / 2 / 3 / 3;
-    gap: 20px;
-    align-self: start;
-    /* Its first line stands level with the title. */
-    padding-top: 5px;
-  }
-
-  .summary {
-    font-size: 15px;
-    line-height: 22px;
-    text-wrap: wrap;
-  }
-
-  .percent {
-    display: block;
-    font-size: 52px;
-    font-weight: 200;
-    line-height: 1;
-    letter-spacing: -0.03em;
-  }
-
-  .percent small {
-    margin-left: 8px;
-    font-size: 22px;
-  }
-
-  .summary + .finished {
-    margin: 0;
-  }
-
-  .finished {
-    font-size: 15px;
-    line-height: 22px;
-  }
-
-  /* A long name of a module ends in dots on its button; the list below has all of it. */
-  .filter button {
-    max-width: 100%;
-  }
-
-  .filter span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .steps,
-  .ends {
-    display: none;
-  }
-
-  .facts {
-    display: block;
-    margin: 0;
-    font-size: 15px;
-    line-height: 20px;
-  }
-
-  .facts div {
-    display: flex;
+  .tabs {
     gap: 12px;
-    justify-content: space-between;
-    padding: 11px 0;
-    border-top: 1px solid rgb(255 255 255 / 16%);
   }
 
-  .facts dt {
-    color: var(--ink-soft);
+  .row {
+    gap: 16px;
+    padding: 8px 16px;
+  }
+}
+
+/* On the smallest phones the name keeps its room: what is said about it goes under it. */
+@media (width < 380px) {
+  .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
   }
 
-  .facts dd {
-    margin: 0;
+  .number,
+  .start,
+  .play {
+    grid-row: 1 / span 2;
   }
 
-  .go {
-    min-height: 46px;
-    font-size: 15px;
+  .start,
+  .play {
+    grid-column: 3;
   }
 
-  .modules {
-    grid-area: 2 / 1;
-    align-content: start;
-    margin-top: 16px;
+  .title:nth-last-child(2) {
+    grid-row: 1 / span 2;
   }
 
-  .module[data-picked='false'] {
-    display: none;
-  }
-
-  .item > a {
-    min-width: 96px;
-  }
-
-  .done {
-    font-size: 15px;
-    font-weight: 500;
-    color: var(--ink);
+  .note {
+    grid-row: 2;
+    grid-column: 2;
+    text-align: left;
   }
 }

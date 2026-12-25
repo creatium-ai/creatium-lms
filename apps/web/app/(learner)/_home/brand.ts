@@ -1,4 +1,5 @@
 import 'server-only';
+import { companyAddresses } from '../../_api/company';
 import { PRODUCT_NAME } from '../../admin/_ui/brand';
 import { usesSample } from './uses-sample';
 
@@ -30,13 +31,24 @@ function logoPicture(setting: 'LMS_LOGO' | 'LMS_LOGO_ON_LIGHT'): string | null {
 export const logoOnLight = (): string | null => logoPicture('LMS_LOGO_ON_LIGHT');
 
 /**
- * The name and logo of this install, from `LMS_NAME` and `LMS_LOGO`. On a light page the logo
- * made for light pages comes first.
+ * `LMS_NAME`, else the name of the company that is open. A site for many companies is not named
+ * after its own: there the company comes first.
  */
-export function brandOf(ground: Ground = 'dark'): Brand {
-  const picture = (ground === 'light' ? logoOnLight() : null) ?? logoPicture('LMS_LOGO');
-  const name = process.env.LMS_NAME?.trim();
-  if (name) {
+function ownName(company: string | null): string | null {
+  const install = process.env.LMS_NAME?.trim() || null;
+  return companyAddresses() ? (company ?? install) : (install ?? company);
+}
+
+/**
+ * What stands beside the menu for people of `company`, which is null when it is not known or has no
+ * name yet. The logo is that of the install, `LMS_LOGO`. On a light page the one made for light
+ * pages comes first. On a site for many companies it is not the company's, so its name is written.
+ */
+export function brandOf(ground: Ground = 'dark', company: string | null = null): Brand {
+  const install = (ground === 'light' ? logoOnLight() : null) ?? logoPicture('LMS_LOGO');
+  const picture = company !== null && companyAddresses() ? null : install;
+  const name = ownName(company);
+  if (name !== null) {
     return { logo: name, picture, owner: name };
   }
   return {
@@ -48,5 +60,5 @@ export function brandOf(ground: Ground = 'dark'): Brand {
 }
 
 /** The browser-tab title of a learner page. */
-export const tabTitle = (page: string): string =>
-  `${page} · ${process.env.LMS_NAME?.trim() || PRODUCT_NAME}`;
+export const tabTitle = (page: string, company: string | null = null): string =>
+  `${page} · ${ownName(company) ?? PRODUCT_NAME}`;

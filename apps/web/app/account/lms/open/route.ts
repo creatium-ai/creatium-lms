@@ -1,18 +1,32 @@
 import type { NextRequest } from 'next/server';
 import { readMyLms } from '../../../_api/my-lms';
 import { sendTo } from '../../../_auth/answers';
+import { wantedHome } from '../../../_lms/after-sign-in';
 import { enter, whoIn } from '../../../_lms/enter';
-import { MY_LMS_PATH } from '../../../_lms/paths';
+import { MY_LMS_PATH, OPEN_SETUP } from '../../../_lms/paths';
+import { newLmsSetup } from '../../../admin/setup/steps';
+
+/** Our own lists open an LMS by its id. A link on another site must not choose for the person. */
+const chosenElsewhere = (request: NextRequest): boolean =>
+  request.nextUrl.searchParams.has('id') && request.headers.get('sec-fetch-site') === 'cross-site';
 
 /**
- * Opens one of the account's own LMSs. A plain address, so another site can send a person here:
- * all it can do is open an LMS they belong to, and pages of the one before refuse to go on.
+ * Opens one of the account's own LMSs, by its id or by its company address. An address can come
+ * from anywhere, as the company's own page can: it opens only an LMS the person belongs to.
  */
 export async function GET(request: NextRequest): Promise<Response> {
+  if (chosenElsewhere(request)) {
+    return sendTo(MY_LMS_PATH);
+  }
   const asked = request.nextUrl.searchParams;
   const [id, address] = [asked.get('id'), asked.get('address')];
+  const [setup, isNew] = OPEN_SETUP;
+  const setupAt = asked.get(setup) === isNew ? newLmsSetup : undefined;
   const mine = await readMyLms();
   const lms =
     mine.ok && mine.data.items.find((one) => (id === null ? one.slug === address : one.id === id));
-  return lms ? enter(await whoIn({ open: lms.id })) : sendTo(MY_LMS_PATH);
+  if (!lms) {
+    return sendTo(MY_LMS_PATH);
+  }
+  return enter(await whoIn({ open: lms.id }), wantedHome(Object.fromEntries(asked)), setupAt);
 }

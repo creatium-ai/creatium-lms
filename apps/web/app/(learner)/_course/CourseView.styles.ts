@@ -20,6 +20,8 @@ export const Description = styled('p')(({ theme }) => ({
   color: theme.maker.text.secondary,
   whiteSpace: 'pre-line',
   overflowWrap: 'anywhere',
+  // A phone shows the lesson and what to press.
+  [theme.breakpoints.down('sm')]: { display: 'none' },
 }));
 
 /** What stands in the place of the player, in the same frame. */
@@ -84,6 +86,9 @@ export const Title = styled('div')(({ theme }) => ({
     [theme.breakpoints.up('md')]: { fontSize: 30 },
   },
   '& p': { ...theme.typography.body, margin: '6px 0 0', color: theme.maker.text.secondary },
+  '& p b': { fontWeight: 500, color: TEAL },
+  // On a phone the way back above the player already names the course.
+  '@media (width < 700px)': { '& [data-wide]': { display: 'none' } },
 }));
 
 export const DoneBanner = styled('div')(({ theme }) => ({

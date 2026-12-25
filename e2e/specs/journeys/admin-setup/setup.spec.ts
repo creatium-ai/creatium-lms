@@ -3,6 +3,7 @@ import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
+import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
 import { HOME_HEADING } from '../../../pages/admin-shell-page';
 
@@ -98,4 +99,32 @@ test('someone who makes their own course finds it as the next thing to do', asyn
   await press(page, 'Skip', 'Your LMS is ready');
   await page.getByRole('link', { name: 'Create my course' }).click();
   await expect(page).toHaveURL(/\/admin\/courses\/new/);
+});
+
+test('a company without email can set it up on the way, or skip it', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  // The mock knows the mail settings only of an admin among its listed people.
+  const token = await signInAs('it-admin');
+  await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
+  await page.goto('/admin/setup?step=content');
+  await press(page, 'Skip', 'Send email from your company');
+  for (const width of [1440, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNoHorizontalOverflow(page);
+  }
+  await expectSound(page);
+  await expectNoA11yViolations(page);
+  await press(page, 'Skip', 'Invite your team');
+  await expect(page.getByText('You get a link to copy for each person.')).toBeVisible();
+  await press(page, 'Back', 'Send email from your company');
+
+  await page.getByLabel('Email address', { exact: true }).fill('courses@example.org');
+  await page.getByLabel('App password', { exact: true }).fill('only for the mock');
+  await page.getByRole('button', { name: 'Send me a test email' }).click();
+  await expect(page.getByRole('status')).toContainText('Test email sent');
+  await press(page, 'Continue', 'Invite your team');
+  await expect(page.getByText('They get an email with a link to join.')).toBeVisible();
 });

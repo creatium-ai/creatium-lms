@@ -121,6 +121,32 @@ describe('ensureFor', () => {
   });
 });
 
+describe('company sign-up', () => {
+  const disabled = { ...ADA, enabled: false };
+
+  it.each([
+    ['email', disabled, ADA],
+    ['id', ADA, disabled],
+  ])(
+    'gives no id or pass when the %s lookup finds a disabled account',
+    async (_by, listed, user) => {
+      const w = world(ok([listed]), ok(user), ok([{ type: 'password' }]), ok([]), ok([]));
+
+      expect(await w.accounts.passFor!(EMAIL)).toBeUndefined();
+    },
+  );
+
+  it('does not claim a disabled account even with proof of the mailbox', async () => {
+    const person = { ...PERSON, mailboxProven: true } as const;
+    const code = world(ok([disabled]), ok([]), ok([]), ok([{ name: BY_CODE_ROLE }]));
+    const password = world(ok([disabled]), ok([]), ok([]), ok(undefined, 204));
+    const refused = { ok: false, refused: 'ready' };
+
+    expect(await code.accounts.byCode.open(person)).toEqual(refused);
+    expect(await password.accounts.firstPassword.choose(person, PASSWORD)).toEqual(refused);
+  });
+});
+
 describe('firstPassword.stateOf', () => {
   it.each([
     ['none', 'the server knows no such address', [ok([])]],

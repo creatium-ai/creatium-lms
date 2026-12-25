@@ -1,5 +1,5 @@
 import type { LearnerProfile, MyLearningSummary } from '@open-lms/contracts';
-import { percentOf } from '../_courses/course-row';
+import { percentSoFar } from '../../admin/_ui/percent';
 import type { CourseTotals, SkillProgress, Upskill } from './model';
 
 const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
@@ -25,7 +25,7 @@ export function totalsOf({
       id: courseId,
       title,
       at: lastActivityAt,
-      percent: state === 'completed' ? null : percentOf(progress),
+      percent: state === 'completed' ? null : percentSoFar(progress),
     })),
   };
 }

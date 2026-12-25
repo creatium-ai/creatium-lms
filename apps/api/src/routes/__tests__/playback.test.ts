@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { LaunchResponse } from '@open-lms/contracts';
+import { LaunchResponse, MyCourse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
 import { deactivate, seedCourse, seedCourseFile, VIDEO_CONTENT } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
@@ -264,4 +264,62 @@ it('keeps enrolment as the only way in: an author who is not enrolled cannot lau
   const author = await w.actor(['author']);
   expect(codeOf(await author.call('post', `/me/courses/${courseId}/launch`))).toBe('not_enrolled');
   expect(await w.db.select().from(enrolments).where(eq(enrolments.userId, author.id))).toEqual([]);
+});
+
+describe('a picture of the video before it starts', () => {
+  async function toWatch() {
+    const courseId = await seedCourse(w.db, w.org, { ...VIDEO_CONTENT, published: false });
+    const video = await seedCourseFile(w.db, w.org, courseId);
+    await w.db.update(videos).set({ byteSize: FILE.length }).where(eq(videos.id, video.id));
+    await w.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    const contentType = 'application/octet-stream';
+    await store.put(video.storageKey, Readable.from([FILE]), { length: FILE.length, contentType });
+    const learner = await w.actor(['learner']);
+    await admin.call('put', `/courses/${courseId}/enrolments/${learner.id}`);
+    return { learner, courseId, path: `/me/courses/${courseId}/video-preview` };
+  }
+
+  it('answers the file to whoever may watch it, and starts no attempt', async () => {
+    const { learner, courseId, path } = await toWatch();
+    const res = await learner.call('get', path);
+    expect(res.status).toBe(200);
+    expect(res.headers).toMatchObject({
+      'accept-ranges': 'bytes',
+      'cache-control': 'no-store',
+      'content-type': 'video/mp4',
+    });
+    const seen = MyCourse.parse((await learner.call('get', `/me/courses/${courseId}`)).body);
+    expect(seen).toMatchObject({ state: 'not_started', attempt: null });
+    expect(seen.course.video).toEqual({ uploaded: true, resumeAtSeconds: 0 });
+  });
+
+  it('leaves the launch of an open player as it is', async () => {
+    const { learner, courseId, launch } = await watching();
+    await learner.call('get', `/me/courses/${courseId}/video-preview`);
+    const at = `/me/attempts/${launch.attempt.attemptId}/playback`;
+    const renewed = await learner.call('post', at, { launchId: launch.launchId });
+    expect(renewed.status).toBe(200);
+  });
+
+  // Whoever reads progress or manages courses watches as a learner does: only when enrolled.
+  it.each(['learner', 'auditor', 'admin'] as const)(
+    'tells a person with the role %s who is not enrolled that there is nothing',
+    async (role) => {
+      const { path } = await toWatch();
+      const refused = await (await w.actor([role])).call('get', path);
+      expect(refused.status).toBe(404);
+      expect(codeOf(refused)).toBe('not_found');
+    },
+  );
+
+  it('needs a sign-in, and ends with the enrollment and with the course being published', async () => {
+    const { learner, courseId, path } = await toWatch();
+    expect((await request(w.server).get(path)).status).toBe(401);
+    await w.db.update(courses).set({ published: false }).where(eq(courses.id, courseId));
+    expect((await learner.call('get', path)).status).toBe(404);
+    await w.db.update(courses).set({ published: true }).where(eq(courses.id, courseId));
+    expect((await learner.call('get', path)).status).toBe(200);
+    await admin.call('delete', `/courses/${courseId}/enrolments/${learner.id}`);
+    expect((await learner.call('get', path)).status).toBe(404);
+  });
 });

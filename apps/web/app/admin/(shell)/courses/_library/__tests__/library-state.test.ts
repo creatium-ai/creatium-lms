@@ -8,7 +8,7 @@ import {
   withFilters,
 } from '../library-state';
 
-const FIRST = { q: null, type: null, after: null, all: false };
+const FIRST = { q: null, type: null, after: null, all: false, archived: false };
 
 describe('the address of the library', () => {
   it('starts with the first few items', () => {
@@ -18,13 +18,28 @@ describe('the address of the library', () => {
   });
 
   it('reads back what it wrote', () => {
-    const state = { q: 'price talk', type: 'coach', after: 'abc', all: true } as const;
+    const state = {
+      q: 'price talk',
+      type: 'coach',
+      after: 'abc',
+      all: true,
+      archived: false,
+    } as const;
     const href = libraryHref(state);
     expect(href).toBe('/admin/courses/library?q=price+talk&type=coach&show=all&after=abc');
     expect(parseLibraryState(Object.fromEntries(new URLSearchParams(href.split('?')[1])))).toEqual(
       state,
     );
     expect(libraryApiQuery(state)).toBe('search=price+talk&kind=coach&cursor=abc&limit=24');
+  });
+
+  it('keeps that it is what was archived, and asks the API for that', () => {
+    const state = { ...FIRST, archived: true };
+    expect(libraryHref(state)).toBe('/admin/courses/library?archived=1');
+    expect(parseLibraryState({ archived: '1' })).toEqual(state);
+    expect(libraryApiQuery(state)).toBe('archived=true&limit=6');
+    expect(withFilters({ ...state, all: true }, { archived: false })).toEqual(FIRST);
+    expect(isFiltered(state)).toBe(false);
   });
 
   it('is the full list when it names a page', () => {
@@ -39,8 +54,8 @@ describe('the address of the library', () => {
   });
 
   it('starts again with the first few after a new search or type', () => {
-    const changed = withFilters({ q: 'a', type: null, after: 'abc', all: true }, { type: 'video' });
-    expect(changed).toEqual({ q: 'a', type: 'video', after: null, all: false });
+    const changed = withFilters({ ...FIRST, q: 'a', after: 'abc', all: true }, { type: 'video' });
+    expect(changed).toEqual({ ...FIRST, q: 'a', type: 'video' });
     expect([isFiltered(changed), isFiltered(FIRST)]).toEqual([true, false]);
   });
 });

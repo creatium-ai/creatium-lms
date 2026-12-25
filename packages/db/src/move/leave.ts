@@ -5,7 +5,7 @@ import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import { companyMoves as moves } from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { endMove, goingOn, recordMove } from './move-out.js';
+import { endMove, goingOn, recordMove, type Move } from './move-out.js';
 
 export interface MoveOut {
   codeExpiresAt: Date;
@@ -33,12 +33,12 @@ export async function readMoveOut(
   return found;
 }
 
-async function endCurrent(tx: Transaction, organisationId: string): Promise<boolean> {
+async function endCurrent(tx: Transaction, organisationId: string): Promise<Move | undefined> {
   const [current] = await tx.select().from(moves).where(ofCompany(organisationId)).for('update');
   if (current) {
     await endMove(tx, current);
   }
-  return current !== undefined;
+  return current;
 }
 
 export interface NewCode {
@@ -62,7 +62,11 @@ export function makeMoveCode(
       return undefined;
     }
     await holdOpenCompany(tx, organisationId, 'no key update');
-    await endCurrent(tx, organisationId);
+    const before = await endCurrent(tx, organisationId);
+    // A code that nobody used is only replaced. With a new LMS there was a move, and it ends here.
+    if (before?.connectedAt) {
+      await recordMove(tx, actor, 'move_canceled');
+    }
     const [made] = await tx
       .insert(moves)
       .values({

@@ -21,6 +21,9 @@ import { registerVideoRoutes } from './videos/register.js';
 import { invitesOf } from './my-lms/shared-accounts.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
+import { type MailAdmin } from './modules/mail-settings/settings.js';
+import { startMail } from './mail/start.js';
+import { registerMailRoutes } from './routes/mail.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
@@ -38,6 +41,7 @@ import { registerLaunchRoutes, scoringOf, type LaunchOptions } from './routes/la
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
 import { registerMoveOutRoutes } from './routes/move-out.js';
+import { registerPausedMoveRoutes } from './routes/paused-move.js';
 import { registerMyAccountRoutes } from './routes/my-account.js';
 import { registerMyConnectorRoutes } from './routes/my-connectors.js';
 import { registerOpenApiRoutes } from './routes/openapi.js';
@@ -84,10 +88,21 @@ export interface AppOptions extends LaunchOptions {
   scorm?: ScormContent;
   /** How invites go out. Without it no mail is sent and each invite's link is answered instead. */
   invites?: Partial<InviteSetup>;
+  /** The install's mailer and the key that opens its saved password. */
+  mail?: MailAdmin;
   /** The ready courses each new company is given. Unset: only the built-in sample, on request. */
   sampleCourses?: SampleCourses;
   /** Lets the first visitor of a new install create its admin. Off unless FIRST_ADMIN_PAGE is true. */
   firstAdminPage?: FirstAdminPage;
+}
+
+type WithMail = AppOptions & Required<Pick<AppOptions, 'mail'>>;
+
+/** Every email goes out through one mailer: the install's own, or the one given for invites. */
+function withMail(given: AppOptions): WithMail {
+  const mail = given.mail ?? { mailer: startMail({}) };
+  const mailer = given.mail?.mailer ?? given.invites?.mailer ?? mail.mailer;
+  return { ...given, mail, invites: { ...given.invites, mailer } };
 }
 
 // Declared with or without a database, so the route list is the same however the app starts.
@@ -114,7 +129,7 @@ function registerDataRoutes(
   api: Api,
   db: () => Database,
   lti: () => LtiContext,
-  options: AppOptions,
+  options: WithMail,
 ): void {
   const { scorm, sampleCourses } = options;
   const invites = invitesOf(db, options);
@@ -146,6 +161,7 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
+  registerMailRoutes(api, db, options.mail);
 }
 
 /** The connector routes exist only while connectors are on. */
@@ -159,7 +175,8 @@ function registerConnectors(api: Api, options: AppOptions): void {
   registerMyConnectorRoutes(api, db, connectors);
 }
 
-export function createApp(options: AppOptions = {}): Express {
+export function createApp(given: AppOptions = {}): Express {
+  const options = withMail(given);
   const { logger } = options;
   const app = express();
   app.use(assignRequestId);
@@ -183,7 +200,8 @@ export function createApp(options: AppOptions = {}): Express {
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
   registerDataRoutes(api, databaseOf(options), lti, options);
   registerCompanyRoutes(api, databaseOf(options), app);
-  registerMoveOutRoutes(api, databaseOf(options));
+  registerMoveOutRoutes(api, databaseOf(options), options.media);
+  registerPausedMoveRoutes(app, databaseOf(options), options.authenticate, log);
   registerConnectors(api, options);
   registerVideoRoutes(api, databaseOf(options), options);
   mountScim(app, databaseOf(options), log, options.scimBaseUrl);

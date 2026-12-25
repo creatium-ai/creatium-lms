@@ -2,9 +2,10 @@ import { expect, it } from 'vitest';
 import config from '../next.config.mjs';
 
 it('answers for an uploaded video beside the other learner addresses', async () => {
-  expect(await config.rewrites?.()).toEqual([
-    { source: '/learner-api/media/videos/:token', destination: '/api/media/videos/:token' },
-  ]);
+  expect(await config.rewrites?.()).toContainEqual({
+    source: '/learner-api/media/videos/:token',
+    destination: '/api/media/videos/:token',
+  });
 });
 
 it.each([
@@ -14,6 +15,14 @@ it.each([
 ])('leads on from the old address of %s', async (_, source, destination) => {
   const redirects = await config.redirects?.();
   expect(redirects).toContainEqual({ source, destination, permanent: false });
+});
+
+it('keeps only the front page files that exist', async () => {
+  const kept = ((await config.headers?.()) ?? []).filter(({ headers }) =>
+    headers.some(({ key }) => key === 'Cache-Control'),
+  );
+  expect(kept.map(({ source }) => source)).toContain('/assets/site/img/dusk.webp');
+  expect(kept.filter(({ source }) => /[:*(]/.test(source))).toEqual([]);
 });
 
 async function onEveryPage() {

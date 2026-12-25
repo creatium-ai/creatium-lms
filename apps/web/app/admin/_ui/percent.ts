@@ -1,10 +1,14 @@
 const WHOLE = 100;
+const MOST_SO_FAR = 0.99;
 
 /** `part` of `all` in whole percent, rounded down: 100% only when it is everything. */
 export const percentOfAll = (part: number, all: number): number =>
   // Multiplied first: 29 / 100 * 100 comes out a little under 29.
   Math.floor((part * WHOLE) / all);
 
-/** How far someone is, from a share of 0 to 1. Until they are done they never read 100%. */
+/** How far someone is who is not done, 0 to 1, for a bar: a course can report all of it before. */
+export const shareSoFar = (share: number): number => Math.min(MOST_SO_FAR, share);
+
+/** The same in whole percent, for the words. Until they are done they never read 100%. */
 export const percentSoFar = (share: number): number =>
-  Math.min(WHOLE - 1, Math.floor(share * WHOLE + Number.EPSILON * WHOLE));
+  Math.floor(shareSoFar(share) * WHOLE + Number.EPSILON * WHOLE);

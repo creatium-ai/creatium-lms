@@ -397,8 +397,29 @@
     {
       "idx": 56,
       "version": "7",
-      "when": 1798145114546,
-      "tag": "0056_signed_launches",
+      "when": 1798147645496,
+      "tag": "0056_mail_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798149993493,
+      "tag": "0057_company_sign_up_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798154079714,
+      "tag": "0058_package_leftovers",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798159753221,
+      "tag": "0059_signed_launches",
       "breakpoints": true
     }
   ]

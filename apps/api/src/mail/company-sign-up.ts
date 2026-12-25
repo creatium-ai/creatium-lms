@@ -1,18 +1,20 @@
+import { codeHtml, type CodeWords } from './code-html.js';
 import { oneLine } from './escape.js';
-import { noticeHtml, type MailWords } from './invite-html.js';
 import { inviteColours } from './invite-message.js';
 import { type MailMessage } from './mailer.js';
 import { sentenceText } from './sentence.js';
 
 interface SignUpMail {
   email: string;
+  /** The company to make. */
   name: string;
-  slug: string;
-  /** The install's configured public origin. */
-  webOrigin: string;
+  /** What this install calls itself. */
+  lmsName: string;
   code: string;
   /** The address already belongs to someone. The code signs them in. */
   known: boolean;
+  /** The code of a known person may make the company as well. Whether it does is known later. */
+  mayMake: boolean;
   minutes: number;
 }
 
@@ -22,60 +24,81 @@ function companyName(value: string): string {
   return /[@。]|[.:]\S|[\\/]{2}/u.test(name.normalize('NFKC')) ? 'your company' : name;
 }
 
-const GREETING = 'Hi there,';
-const FOOTER = [
+const footer = (asked: string): string[] => [
   'This is an automated message. Please do not reply.',
-  'If you didn’t request this, you can ignore this email.',
+  `You’re receiving this email because ${asked}.`,
+  'If you did not request this, please ignore this email. Never share the code with anyone.',
 ];
 
-const expiry = ({ minutes }: SignUpMail) => {
-  const lifetime = minutes === 1 ? '1 minute' : `${minutes} minutes`;
-  return { before: `This code expires in ${lifetime}. Don’t share it with anyone.` };
-};
+const expiry = (minutes: number): string[] => [
+  `Your code is valid for ${minutes === 1 ? '1 minute' : `${minutes} minutes`}.`,
+  'After that, please request a new one.',
+];
 
-const signInWords = (input: SignUpMail): MailWords => ({
-  title: 'Your sign-in code',
+const signInWords = ({ code, lmsName, minutes }: SignUpMail): CodeWords => ({
+  title: `Your sign-in code to ${lmsName}: ${code}`,
   preheader: 'Enter the code on the page where you asked for it.',
-  greeting: GREETING,
-  message: { before: 'Your sign-in code is ', strong: input.code, after: '.' },
-  details: [
-    { before: 'You already have an account. Enter the code where you asked for it to sign in.' },
-    expiry(input),
-  ],
-  footer: FOOTER,
+  purpose: {
+    before: 'You already have an account. Use this code to sign in to ',
+    strong: lmsName,
+    after: '.',
+  },
+  code,
+  label: 'is your sign-in code',
+  expiry: expiry(minutes),
+  footer: footer(`you requested to sign in to ${lmsName}`),
 });
 
-function signUpWords(input: SignUpMail): MailWords {
-  const address = `${input.webOrigin}/${encodeURIComponent(oneLine(input.slug))}`;
-  return {
-    title: 'Your company sign-up code',
-    preheader: 'Enter the code on the sign-up page to confirm your email.',
-    greeting: GREETING,
-    message: { before: 'Your sign-up code is ', strong: input.code, after: '.' },
-    details: [
-      {
-        before: 'Enter it on the sign-up page to create ',
-        strong: companyName(input.name),
-        after: '.',
-      },
-      { before: `Your company address will be ${address}` },
-      expiry(input),
-    ],
-    footer: FOOTER,
-  };
+// The sign-in after it decides, so these words are true with and without a new LMS.
+const signInAndMakeWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeWords => ({
+  title: `Your code to sign in and make a new LMS: ${code}`,
+  preheader: 'Only want to sign in? Then do not use this code.',
+  purpose: {
+    before: 'You already have an account. This code signs you in and also makes ',
+    strong: companyName(name),
+    after:
+      ', if your account can have a new LMS. ' +
+      'If you only want to sign in, ignore this code and use the sign-in page.',
+  },
+  code,
+  label: 'is your code',
+  expiry: expiry(minutes),
+  footer: footer(`you requested a new LMS on ${lmsName}`),
+});
+
+const signUpWords = ({ code, lmsName, minutes, name }: SignUpMail): CodeWords => ({
+  title: `Your sign-up code to ${lmsName}: ${code}`,
+  preheader: 'Enter the code on the sign-up page to confirm your email.',
+  purpose: {
+    before: 'Use this code to create ',
+    strong: companyName(name),
+    after: ` on ${lmsName}.`,
+  },
+  code,
+  label: 'is your sign-up code',
+  expiry: expiry(minutes),
+  footer: footer(`you requested to sign up for ${lmsName}`),
+});
+
+function wordsFor(input: SignUpMail): CodeWords {
+  if (!input.known) {
+    return signUpWords(input);
+  }
+  return input.mayMake ? signInAndMakeWords(input) : signInWords(input);
 }
 
 export function companySignUpMessage(input: SignUpMail): MailMessage {
-  const words = input.known ? signInWords(input) : signUpWords(input);
+  const words = wordsFor(input);
   const text = [
-    words.greeting,
-    ...[words.message, ...words.details].map(sentenceText),
-    words.footer.join(' '),
+    sentenceText(words.purpose),
+    `${words.code}\n${words.label}`,
+    words.expiry.join('\n'),
+    words.footer.join('\n'),
   ].join('\n\n');
   return {
     to: oneLine(input.email),
-    subject: words.title,
-    html: noticeHtml(words, inviteColours(undefined)),
+    subject: oneLine(words.title),
+    html: codeHtml(words, inviteColours(undefined)),
     text,
   };
 }

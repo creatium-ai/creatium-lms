@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { NextRequest } from 'next/server';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { OPEN_LMS_COOKIE } from '../../_lms/open-cookie';
 import { GET, POST } from '../../auth/sign-in/route';
 import { ATTEMPT_COOKIE, unpackAttempts } from '../attempt';
 import { keptSignInWays } from '../kept-sign-in-ways';
 import type { SignInWays } from '../sign-in-ways';
+import { REFRESH_TOKEN_COOKIE } from '../token-cookies';
 
 vi.mock('../kept-sign-in-ways', () => ({ keptSignInWays: vi.fn() }));
 
@@ -23,13 +25,16 @@ beforeEach(() => {
     signInPass: true,
   });
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
-const send = (fields: Record<string, string>, site = 'same-origin') =>
+const send = (fields: Record<string, string>, site = 'same-origin', cookie = '') =>
   POST(
     new NextRequest(`${WEB}/auth/sign-in`, {
       method: 'POST',
-      headers: { 'sec-fetch-site': site },
+      headers: { 'sec-fetch-site': site, cookie },
       body: new URLSearchParams(fields),
     }),
   );
@@ -74,6 +79,56 @@ it('posts a sign-up pass to Keycloak without reusing an existing sign-in', async
   expect(attempt?.returnTo).toBe('/admin');
   expect(page).toContain(`name="state" value="${attempt?.state}"`);
   expect(page).toContain('name="code_challenge_method" value="S256"');
+});
+
+describe('in a browser where somebody is signed in', () => {
+  const SIGNED_IN = `${REFRESH_TOKEN_COOKIE}=old-session; ${OPEN_LMS_COOKIE}=old-lms`;
+  const form = { email: 'ada@example.test', returnTo: '/admin' };
+  const keycloak = vi.fn<typeof fetch>();
+  const gone = (response: Response) =>
+    response.headers
+      .getSetCookie()
+      .filter((line) => /=;.*Max-Age=0/i.test(line))
+      .join();
+
+  beforeEach(() => {
+    keycloak.mockReset().mockImplementation(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', keycloak);
+  });
+
+  it('signs them out before a sign-up pass goes to Keycloak', async () => {
+    const response = await send({ ...form, signInPass: PASS }, 'same-origin', SIGNED_IN);
+    expect(keycloak).toHaveBeenCalledOnce();
+    const [address, asked] = keycloak.mock.calls[0] ?? [];
+    expect(String(address)).toMatch(/\/protocol\/openid-connect\/logout$/);
+    expect(String(asked?.body)).toContain('refresh_token=old-session');
+    expect(gone(response)).toContain(`${REFRESH_TOKEN_COOKIE}=`);
+    expect(gone(response)).toContain(`${OPEN_LMS_COOKIE}=`);
+    expect(attemptIn(response)?.returnTo).toBe('/admin');
+    expect(await response.text()).toContain(`name="lms_sign_in_pass" value="${PASS}"`);
+  });
+
+  it.each([
+    ['without a pass', form],
+    ['with a malformed pass', { ...form, signInPass: 'invalid' }],
+  ])('leaves them signed in %s', async (_, fields) => {
+    const response = await send(fields, 'same-origin', SIGNED_IN);
+    expect(keycloak).not.toHaveBeenCalled();
+    expect(gone(response)).toBe('');
+  });
+
+  it('leaves them signed in when another site sends the form', async () => {
+    const response = await send({ ...form, signInPass: PASS }, 'cross-site', SIGNED_IN);
+    expect(response.status).toBe(403);
+    expect(keycloak).not.toHaveBeenCalled();
+  });
+
+  it('goes on when Keycloak cannot end their session', async () => {
+    keycloak.mockRejectedValue(new Error('down'));
+    const response = await send({ ...form, signInPass: PASS }, 'same-origin', SIGNED_IN);
+    expect(response.status).toBe(200);
+    expect(gone(response)).toBe('');
+  });
 });
 
 it('never accepts a pass from a query string or sends it without an email', async () => {

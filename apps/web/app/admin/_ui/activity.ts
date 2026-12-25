@@ -8,6 +8,7 @@ import {
   MEMBERSHIP_DID,
   type AfterName,
 } from './membership-words';
+import { ORGANISATION_DID } from './organisation-words';
 import { changedThemselves, OWN_SIGN_IN_DID } from './own-account-words';
 import { providerLabel } from './providers';
 
@@ -53,15 +54,7 @@ const DID: Readonly<Record<string, string>> = {
   'group_role_mapping.deleted': 'removed the role of',
   'scim_token.created': 'created',
   'scim_token.revoked': 'turned off',
-  'organisation.closed': 'closed',
-  'organisation.reopened': 'reopened',
-  'organisation.setup_completed': 'completed setup for',
-  'organisation.renamed': 'changed the name of',
-  'organisation.move_code_made': 'made a move code for',
-  'organisation.move_connected': 'connected a new server to',
-  'organisation.move_paused': 'paused',
-  'organisation.move_canceled': 'canceled the move of',
-  'organisation.account_released': 'released a sign-in account of',
+  ...ORGANISATION_DID,
   'course.created': 'created',
   'course.updated': 'changed',
   'course.published': 'published',
@@ -93,6 +86,8 @@ const DID: Readonly<Record<string, string>> = {
   'lti_tool.changed': 'changed',
   'lti_tool.removed': 'removed',
   'lti_key.rotated': 'replaced',
+  'mail_settings.saved': 'changed the mail server for',
+  'mail_settings.removed': 'removed the mail server for',
   'ai_provider.saved': 'changed the AI settings for',
   'ai_provider.removed': 'removed the key for',
   'ai_provider.chosen': 'chose the AI provider',

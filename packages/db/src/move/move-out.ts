@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { type PeopleActor } from '../people/types.js';
 import { companyMoves as moves, organisations } from '../schema.js';
@@ -36,4 +36,39 @@ export async function endMove(tx: Transaction, move: Move): Promise<void> {
         sql`${organisations.closedAt} = (select paused_at from company_moves where id = ${move.id})`,
       ),
     );
+}
+
+/** Whether a move that is still going on has closed the company. The caller holds the company. */
+export async function isPausedForMove(tx: Transaction, organisationId: string): Promise<boolean> {
+  const paused = and(eq(moves.organisationId, organisationId), goingOn, isNotNull(moves.pausedAt));
+  return (await tx.$count(moves, paused)) > 0;
+}
+
+/** Holds the company before its move, like everywhere else, whether it is open or not. */
+export async function holdCompany(tx: Transaction, organisationId: string): Promise<void> {
+  await tx
+    .select({ id: organisations.id })
+    .from(organisations)
+    .where(eq(organisations.id, organisationId))
+    .for('no key update');
+}
+
+/** For a move that no person of the company ended. */
+export const recordMoveGivenUp = (tx: Transaction, organisationId: string): Promise<void> =>
+  recordAudit(
+    tx,
+    { organisationId, id: null, requestId: null },
+    { action: 'organisation.move_canceled', targetId: organisationId, details: {} },
+  );
+
+/** Ends the move for the operator, who decides about the company themselves. */
+export async function giveUpMove(tx: Transaction, organisationId: string): Promise<void> {
+  const ended = await tx
+    .update(moves)
+    .set({ canceledAt: sql`clock_timestamp()` })
+    .where(and(eq(moves.organisationId, organisationId), goingOn))
+    .returning({ id: moves.id });
+  if (ended.length > 0) {
+    await recordMoveGivenUp(tx, organisationId);
+  }
 }

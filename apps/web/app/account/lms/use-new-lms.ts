@@ -1,63 +1,41 @@
 'use client';
 
-import type { PictureBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
-import { STANDARD_LOOK } from '../../_brand/palette';
+import { leaveForGood } from '../../_lms/leave';
 import { openLmsPath } from '../../_lms/paths';
-import { lookOf } from '../../admin/_brand/pick-color';
-import { shrinkFor } from '../../admin/(shell)/brand/_screen/shrink';
+import type { RefusedLms } from '../../_lms/wanted-lms';
 import { useAddress } from '../../start/useAddress';
 import { createLmsAction, type Created } from './actions';
 import type { Problem } from './copy';
 
-interface Fields {
-  name: string;
-  color: string;
-  logo: PictureBody | null;
+/** This page leaves the history, so the browser's own Back cannot end up here and make another. */
+const setUp = (id: string): void => leaveForGood(openLmsPath({ id }, { setup: true }));
+
+const send = (name: string, slug: string, tried: readonly string[]): Promise<Created> =>
+  createLmsAction({ name, slug }, tried).catch((): Created => ({ ok: false, why: 'unknown' }));
+
+/** The address, and those of every press that got no clear answer: an LMS may be there already. */
+function useTriedAddress(name: string, editing: boolean, first?: string) {
+  const { slug, edit, alternative } = useAddress(name, editing, first);
+  const [tried, setTried] = useState<readonly string[]>([]);
+  const keep = (): void => {
+    // Checked again, it would be taken by the LMS that was just made.
+    setTried((before) => [...new Set([...before, slug])]);
+    edit(slug);
+  };
+  return { slug, edit, alternative: tried.includes(slug) ? undefined : alternative, tried, keep };
 }
 
-const START: Fields = {
-  name: '',
-  color: STANDARD_LOOK.mainColor,
-  logo: null,
-};
-
-/** Leaves this page for the new LMS, whole: nothing of the one before may stay in the tab. */
-const open = (id: string): void => window.location.assign(openLmsPath({ id }));
-
-/** What is typed, and what is wrong with it. */
-function useFields() {
-  const [fields, setFields] = useState(START);
-  const [problem, setProblem] = useState<Problem>();
-  const update = (changes: Partial<Fields>): void => {
-    setProblem(undefined);
-    setFields((now) => ({ ...now, ...changes }));
-  };
-  const pick = async (file: File): Promise<void> => {
-    const logo = await shrinkFor('logo', file);
-    if (logo) {
-      update({ logo });
-    } else {
-      setProblem('logo');
-    }
-  };
-  return { fields, problem, setProblem, update, pick };
-}
-
-const send = ({ name, color, logo }: Fields, slug: string): Promise<Created> =>
-  createLmsAction({
-    name,
-    slug,
-    ...(color === START.color ? {} : { look: lookOf(color) }),
-    ...(logo ? { logo } : {}),
-  }).catch((): Created => ({ ok: false, why: 'unknown' }));
-
-/** What is typed for a new LMS, and what came of making it. */
-export function useNewLms() {
-  const { fields, problem, setProblem, update, pick } = useFields();
+/**
+ * What is typed for a new LMS, and what came of making it. `refused` is what they typed on the
+ * sign-up page, and why it was not made.
+ */
+export function useNewLms(refused?: RefusedLms) {
+  const [name, setName] = useState(refused?.name ?? '');
+  const [problem, setProblem] = useState<Problem | undefined>(refused?.why);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const address = useAddress(fields.name, !busy);
+  const address = useTriedAddress(name, !busy, refused?.slug);
   const create = async (): Promise<void> => {
     if (sending.current) {
       return;
@@ -65,21 +43,31 @@ export function useNewLms() {
     sending.current = true;
     setBusy(true);
     setProblem(undefined);
-    const result = await send(fields, address.slug);
+    const result = await send(name, address.slug, address.tried);
     if (result.ok) {
       // Stays busy until the new LMS is on the screen.
-      open(result.id);
+      setUp(result.id);
       return;
     }
     sending.current = false;
     setBusy(false);
     setProblem(result.why);
+    if (result.why === 'unknown') {
+      address.keep();
+    }
   };
-  const edit = (slug: string): void => {
+  const change = (into: (value: string) => void) => (value: string) => {
     setProblem(undefined);
-    address.edit(slug);
+    into(value);
   };
-  return { ...fields, address: { ...address, edit }, problem, busy, update, pick, create };
+  return {
+    name,
+    rename: change(setName),
+    address: { ...address, edit: change(address.edit) },
+    problem,
+    busy,
+    create,
+  };
 }
 
 export type NewLms = ReturnType<typeof useNewLms>;

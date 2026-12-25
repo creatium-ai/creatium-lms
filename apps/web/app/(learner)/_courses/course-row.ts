@@ -1,5 +1,6 @@
 import { ACTIVITY_LABEL, type LinkShown } from '../../_api/link-activity';
 import type { MyCourse, MyCourseKind } from '../../_api/my-course';
+import { percentSoFar } from '../../admin/_ui/percent';
 import { coverOf } from './cover';
 import { coursePath } from '../_ui/routes';
 
@@ -66,10 +67,19 @@ export function durationText(seconds: number | null): string | null {
   return parts.filter(Boolean).join(' ');
 }
 
-/** The server's 0 to 1 as a whole percent, rounded down so 100 only shows when it is all done. */
-export function percentOf(progress: number): number {
-  return Math.min(FULL, Math.max(0, Math.floor(progress * FULL)));
+/** A place in a video, or its length, as a player shows it: "3:20" or "1:05:09". */
+export function clockText(seconds: number): string {
+  const whole = Math.floor(seconds);
+  const hours = Math.floor(whole / (MINUTE * MINUTE));
+  const minutes = Math.floor(whole / MINUTE) % MINUTE;
+  const two = (part: number): string => String(part).padStart(2, '0');
+  const rest = two(whole % MINUTE);
+  return hours > 0 ? `${hours}:${two(minutes)}:${rest}` : `${minutes}:${rest}`;
 }
+
+/** How far, from 0 to 1, as a whole percent rounded down. Only 1, which is done, reads 100. */
+export const percentOf = (share: number): number =>
+  share >= 1 ? FULL : Math.max(0, percentSoFar(share));
 
 function kindOf({ course, itemCounts, state }: MyCourse): string | null {
   if (itemCounts !== undefined) {
@@ -86,7 +96,7 @@ function stateOf(item: MyCourse): Pick<CourseRow, 'state' | 'percent' | 'complet
   const started = state === 'in_progress';
   return {
     state,
-    percent: started ? percentOf(item.attempt?.progress ?? 0) : null,
+    percent: started ? percentSoFar(item.attempt?.progress ?? 0) : null,
     completedAt: started ? null : (item.completedAt ?? item.attempt?.completedAt ?? null),
   };
 }

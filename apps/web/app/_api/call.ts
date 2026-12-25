@@ -19,6 +19,7 @@ export interface ApiFailure {
   requestId: string | null;
   /** What the API refused, as `body.email` or `query.cursor`, when it said. */
   paths?: string[];
+  lmsLimit?: 'full' | 'account_limit';
   /** Only for a company limit. Never pass a server's own words to the page. */
   limit?: number;
   refused?: number;
@@ -64,7 +65,7 @@ const FailureBody = z.object({
     limit: z.int().positive().optional().catch(undefined),
     refused: z.int().positive().optional().catch(undefined),
     details: z
-      .array(z.object({ path: z.string() }))
+      .array(z.object({ path: z.string(), message: z.unknown().optional() }))
       .optional()
       .catch(undefined),
   }),
@@ -139,6 +140,11 @@ export async function readAnswer<T>(
   return readFailure(response.status, json, headerId);
 }
 
+function lmsLimitOf({ details }: z.infer<typeof FailureBody>['error']): ApiFailure['lmsLimit'] {
+  const reason = details?.find(({ path }) => path === 'companies')?.message;
+  return reason === 'full' || reason === 'account_limit' ? reason : undefined;
+}
+
 function readFailure<T>(status: number, json: unknown, headerId: string | null): ApiResult<T> {
   const parsed = FailureBody.safeParse(json);
   if (!parsed.success) {
@@ -148,6 +154,10 @@ function readFailure<T>(status: number, json: unknown, headerId: string | null):
   const requestId = toSafeReference(error.requestId ?? headerId);
   const paths = error.details?.map((detail) => detail.path);
   const code = knownCode(error.code);
+  const lmsLimit = lmsLimitOf(error);
+  if (code === 'conflict' && lmsLimit) {
+    return { ok: false, failure: { code, status, requestId, paths, lmsLimit } };
+  }
   if (
     status === 409 &&
     error.limit &&

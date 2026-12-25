@@ -35,6 +35,15 @@ describe('the modules beside the course', () => {
     ]);
   });
 
+  it('is not all of a module while a lesson in it is not completed', () => {
+    const full = changed(outline(), (item) => ({
+      ...item,
+      state: 'in_progress',
+      attempt: attemptProgress({ progress: 1 }),
+    }));
+    expect(cardsOf(full).map(([, , percent]) => percent)).toEqual([99, 99]);
+  });
+
   it('has no current one in a finished course, also when a lesson was added since', () => {
     const states = cardsOf(
       outline({ state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' }),

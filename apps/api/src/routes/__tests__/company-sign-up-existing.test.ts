@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CompanySignInPass, CompanySignUpResponse } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
@@ -76,12 +77,13 @@ const inTheLms = async () => seedPerson(t.db, await seedOrganisation(t.db), { em
 type App = ReturnType<typeof server>;
 
 /** Asks for a code and reads it from the mail. */
-async function mailed(app: App) {
+async function mailed(app: App, name = 'ash') {
   const before = mailer.sent.length;
-  const company = { name: 'Ash', slug: `ash-${serial}`, email };
+  const company = { name: 'Ash', slug: `${name}-${serial}`, email };
   const { body } = await localRequest(app, 'post', START, company);
   await vi.waitFor(() => expect(mailer.sent.length).toBeGreaterThan(before));
   const { id } = CompanySignUpResponse.parse(body);
+  expect(body).toEqual({ id });
   return { id, code: /\b\d{6}\b/.exec(mailer.sent[before].text)?.[0] };
 }
 
@@ -154,14 +156,6 @@ describe('the right code from someone who has an account', () => {
     expect((await typedTheCode()).answer.body).toEqual({ existing: true });
   });
 
-  it('signs in an account that has not been to the LMS yet, and makes no company', async () => {
-    account();
-    const before = await companies();
-    const { answer } = await typedTheCode();
-    expect(answer.body).toEqual({ existing: true, signInPass: expect.any(String) });
-    expect(await companies()).toBe(before);
-  });
-
   it('does not lose them when the sign-in server is silent', async () => {
     await inTheLms();
     const app = server();
@@ -191,5 +185,114 @@ describe('the right code from someone who has an account', () => {
     // The right one leads to the usual sign-in, which has its own limits and lock.
     const app = server();
     expect((await type(app, await mailed(app))).body).toEqual({ existing: true });
+  });
+});
+
+describe('the right code from an account that is in no LMS', () => {
+  const peopleOf = async (subject: string) =>
+    t.db.select().from(schema.users).where(eq(schema.users.externalId, subject));
+
+  it('makes the company they typed with them as its admin, and signs them in', async () => {
+    const { id } = account();
+    const kept = structuredClone(keycloak.users);
+    const { answer, check } = await typedTheCode();
+    expect(answer.body).toEqual({ existing: true, signInPass: expect.any(String) });
+
+    const [person, ...others] = await peopleOf(id);
+    expect(person).toMatchObject({ email, status: 'active' });
+    expect(others).toEqual([]);
+    const { organisationId } = person;
+    const { organisations, organisationSetups, roleAssignments } = schema;
+    expect(
+      await t.db.select().from(organisations).where(eq(organisations.id, organisationId)),
+    ).toMatchObject([{ name: 'Ash', slug: `ash-${serial}` }]);
+    expect(
+      await t.db.select().from(roleAssignments).where(eq(roleAssignments.userId, person.id)),
+    ).toMatchObject([{ role: 'it_admin', orgUnitId: null }]);
+    // Their first visit opens the setup.
+    expect(
+      await t.db
+        .select()
+        .from(organisationSetups)
+        .where(eq(organisationSetups.organisationId, organisationId)),
+    ).toEqual([]);
+    expect(keycloak.users).toEqual(kept);
+    expect(writes()).toEqual([]);
+
+    // The code is used up, and a new sign-up finds them in it.
+    const before = await companies();
+    expect((await check()).status).toBe(400);
+    const app = server();
+    expect((await type(app, await mailed(app, 'elm'))).body).toMatchObject({ existing: true });
+    expect(await companies()).toBe(before);
+  });
+
+  it('makes it too where the code alone may not sign them in', async () => {
+    keycloak.offersCode = false;
+    const { id } = account();
+    expect((await typedTheCode()).answer.body).toEqual({ existing: true });
+    expect(await peopleOf(id)).toHaveLength(1);
+  });
+
+  it.each([
+    ['is linked to a company or Google', { links: [{ identityProvider: 'company' }] }],
+    ['comes from a directory', { federationLink: 'ldap-1' }],
+    ['has an address that is not confirmed', { emailVerified: false }],
+    ['is disabled', { enabled: false }],
+    ['is disabled and signs in by code', { enabled: false, credentials: [], roles: [MARK] }],
+  ])('makes nothing when the account %s', async (_why, facts) => {
+    account(facts);
+    const before = await companies();
+    const app = server();
+    const { id, code } = await mailed(app);
+    const wrong = code === '100000' ? '200000' : '100000';
+    expect(await type(app, { id, code: wrong })).toMatchObject({
+      status: 400,
+      body: { error: { code: 'validation_failed', details: [{ path: 'body.code' }] } },
+    });
+    expect((await type(app, { id, code })).body).toEqual({ existing: true });
+    expect(await companies()).toBe(before);
+    expect(writes()).toEqual([]);
+  });
+
+  it.each(['with', 'without'])('makes nothing for a kept account %s a company', async (which) => {
+    const { id } = account();
+    const organisationId = which === 'with' ? await seedOrganisation(t.db) : null;
+    await t.db
+      .insert(schema.vouchedAccounts)
+      .values({ subject: id, alias: 'school', organisationId });
+    const before = await companies();
+
+    const { answer } = await typedTheCode();
+    expect(await companies()).toBe(before);
+    expect(await peopleOf(id)).toEqual([]);
+    expect(answer.body).toEqual({ existing: true });
+  });
+
+  it('makes nothing for a person whose email was changed since they joined', async () => {
+    const { id } = account();
+    const older = { email: `was-${email}`, externalId: id };
+    await seedPerson(t.db, await seedOrganisation(t.db), older);
+    const before = await companies();
+    expect((await typedTheCode()).answer.body).toMatchObject({ existing: true });
+    expect(await companies()).toBe(before);
+  });
+
+  it('says so when the address went to someone else, or no more companies fit', async () => {
+    const { id } = account();
+    const app = server();
+    const typed = await mailed(app);
+    await t.db.insert(schema.organisations).values({ name: 'Ash', slug: `ash-${serial}` });
+    expect(await type(app, typed)).toMatchObject({
+      status: 409,
+      body: { error: { details: [{ path: 'body.slug', message: `ash-${serial}-2` }] } },
+    });
+    vi.stubEnv('COMPANY_SIGN_UP_MAX_COMPANIES', '1');
+    const full = server();
+    expect(await type(full, await mailed(full, 'oak'))).toMatchObject({
+      status: 409,
+      body: { error: { details: [{ path: 'companies' }] } },
+    });
+    expect(await peopleOf(id)).toEqual([]);
   });
 });

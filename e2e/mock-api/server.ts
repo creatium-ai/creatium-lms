@@ -16,6 +16,7 @@ import { answerInviteLink, isInviteLinkPath } from './invite-password.ts';
 import { answerLibrary, isLibraryPath } from './library.ts';
 import { answerLtiTools, isLtiToolsPath } from './lti-tools.ts';
 import { answerMcp } from './mcp.ts';
+import { answerMyLms, enterOpenLms, isMyLmsPath, personIn } from './my-lms.ts';
 import { answerMySignIn } from './my-sign-in.ts';
 import { answerLearner } from './learner-routes.ts';
 import { answerPaths, isPathsPath } from './learning-paths.ts';
@@ -75,7 +76,7 @@ function answerMe(req: IncomingMessage, res: ServerResponse): void {
   } else if (Object.hasOwn(PEOPLE, key)) {
     const persona = PEOPLE[key as keyof typeof PEOPLE];
     const displayName = sessionFor(token)?.displayName ?? persona.displayName;
-    send(res, 200, { ...meNow(token, persona), displayName });
+    send(res, 200, personIn(token, { ...meNow(token, persona), displayName }));
   } else if (Object.hasOwn(FAILURES, key)) {
     fail(res, FAILURES[key as keyof typeof FAILURES]);
   } else {
@@ -106,6 +107,7 @@ interface Area {
 
 /** The first one that holds the path answers. */
 const AREAS: readonly Area[] = [
+  { holds: isMyLmsPath, answer: answerMyLms },
   { holds: isPeoplePath, answer: answerPeople },
   { holds: isAiCoachPath, answer: answerAiCoach },
   { holds: isBrandPath, answer: answerBrand },
@@ -154,6 +156,7 @@ function answer(req: IncomingMessage, res: ServerResponse, url: URL): void {
 
 const server = createServer((req, res) => {
   const url = urlOf(req);
+  enterOpenLms(req);
   const delay = delayOf(req, url);
   if (delay > 0) {
     setTimeout(() => answer(req, res, url), delay);

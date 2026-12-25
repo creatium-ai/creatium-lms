@@ -18,7 +18,7 @@ test.describe('a course that plays an uploaded video', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('video-learner');
     await learner.openCourse(COURSE);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.position()).toBeGreaterThan(1);
     const address = (await learner.address()) ?? '';
     expect(address).toMatch(/^\/learner-api\/media\/videos\/[\w-]+$/);
@@ -52,6 +52,34 @@ test.describe('a course that plays an uploaded video', () => {
     });
   });
 
+  test('shows a frame of the file before the press, which starts and counts nothing', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    const token = await signInAs('video-learner');
+    await learner.openCourse(COURSE);
+    await expect(learner.still).toHaveAttribute('data-shown', 'true');
+    await expect(learner.main.locator('img')).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await expectNoA11yViolations(page);
+    const before = await stored(request, token, COURSE);
+    expect(before.calls.launch).toBe(0);
+    expect(before.attempt).toBeNull();
+
+    await test.step('the keyboard plays it in the same place', async () => {
+      const play = learner.button('Play video');
+      const cover = await play.locator('..').boundingBox();
+      await play.focus();
+      await page.keyboard.press('Enter');
+      await expect(learner.video).toBeVisible();
+      const player = await learner.video.boundingBox();
+      expect(player?.width).toBeCloseTo(cover?.width ?? 0, 0);
+      expect(player?.height).toBeCloseTo(cover?.height ?? 0, 0);
+    });
+  });
+
   test('carries on over an address that runs out, while playing and after a pause', async ({
     page,
     request,
@@ -61,7 +89,7 @@ test.describe('a course that plays an uploaded video', () => {
     const token = await signInAs('video-learner');
     await change(request, token, { action: 'short-playback', count: 6 });
     await learner.openCourse(COURSE);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     const first = await learner.address();
 
@@ -94,7 +122,7 @@ test.describe('a course that plays an uploaded video', () => {
     const token = await signInAs('video-learner');
     await change(request, token, { action: 'short-playback', count: 8 });
     await learner.openCourse(COURSE);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await learner.seekTo(30);
     await expect.poll(() => learner.position()).toBeGreaterThan(30);
@@ -119,7 +147,7 @@ test.describe('a course that plays an uploaded video', () => {
     await change(request, token, { action: 'slow-reports' });
     await change(request, token, { action: 'short-playback', count: 8 });
     await learner.openCourse(COURSE);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     const address = (await learner.address()) ?? '';
     await change(request, token, { action: 'remove', courseId: COURSE });
@@ -138,7 +166,7 @@ test.describe('a course that plays an uploaded video', () => {
     await page.setViewportSize(UPRIGHT);
     await signInAs('video-learner');
     await learner.openCourse(COURSE);
-    await learner.button('Start the video').click();
+    await learner.button('Play video').click();
     await expect.poll(() => learner.position()).toBeGreaterThan(0);
     const address = await learner.address();
     for (const size of [ON_ITS_SIDE, UPRIGHT]) {

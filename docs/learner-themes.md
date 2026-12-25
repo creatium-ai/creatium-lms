@@ -65,9 +65,21 @@ the install decides again. When the brand cannot be read, a learner keeps the th
 
 ## Name the install
 
-Set `LMS_NAME` to show your organisation's name beside the menu, in the footer and in the browser
-tab. AI assistants get it for the connector, with "LMS" after it: `Acme` becomes "Acme LMS"
-([MCP server](architecture/mcp-server.md)). A connector that was added before the name changed can keep its old name until it is added again.
+Without any setting, learners see the name an admin gave the company, during setup or later in Settings,
+beside the menu, in the footer and in the browser tab. Until there is one they see "Your LMS".
+
+On a site for many companies (`COMPANY_ADDRESSES=true`) each company's learners see their own company:
+its logo, or else its name. The settings below are then for the site, on pages where nobody has signed in.
+
+Set `LMS_NAME` to show another name than the company's in those places. Emails with a code and the
+[AI connector](architecture/mcp-server.md) use it with "LMS" at the end: `Acme` becomes "Acme LMS", and
+"Acme LMS" stays as it is. A connector that was added before the name changed can keep its old name until it is added again.
+
+Our Keycloak image also needs `LMS_NAME`. At each start it makes that the **Display name** of the `lms` realm,
+which its emails use. Empty keeps the name the realm has. The **HTML Display name** is never changed.
+Compose and the one-container image pass the name on. On Render, Railway and CapRover, set it on `web`,
+`api` and `auth` and redeploy them. With Helm, give your
+[own Keycloak](../deploy/helm/README.md#4-set-up-keycloak) the same name as `learner.name`.
 
 Set `LMS_LOGO` to show a logo beside the menu in place of the name. Give the https address of a
 picture that reads well on dark glass for the Room theme, or on light paper for the Paper theme, or a path on this
@@ -103,7 +115,29 @@ must start with `https://` and can't be a page of this LMS.
 Every change is in the audit log, by the name of the field and not its value.
 
 Docker Compose passes these and `LEARNER_THEME` from `.env`. The Helm chart takes them as
-`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+`learner.name`, `learner.logo`, `learner.logoOnLight`, `learner.frontPage.enabled`, `.mark` and `.link`, `learner.signInTitle`, `learner.signInText`, `learner.coach.url`, `.name` and `.image`, and `learner.theme`.
+
+## Show a front page
+
+Set `LMS_FRONT_PAGE=true` on the web app to show visitors a page about the LMS at its bare address, `/`.
+It is off by default, and `/` then leads to sign-in. With it on:
+
+- Someone who is signed in still goes straight to their LMS from `/`. Everyone can sign in at `/sign-in`,
+  and each company keeps [its own address](deploy.md#company-addresses).
+- The main button is **Sign up** while [companies can sign themselves up](deploy.md#let-a-company-sign-itself-up).
+  Otherwise it is **Log in**.
+- The page shows `LMS_NAME`, `LMS_LOGO_ON_LIGHT` at the top and `LMS_LOGO` at the bottom, each with
+  "LMS" beside it. Without a logo it shows a book and the name.
+- `LMS_FRONT_PAGE_MARK` is a small square logo for the browser tab and the round picture: an https
+  address, or a path on this site. `LMS_FRONT_PAGE_LINK` is the https address of your own website, for the footer.
+- Its docs are at `/docs`. `/llms.txt`, `/llms-full.txt` and `/install-prompt.txt` hold them as text for AI assistants.
+- Search engines may list the front page and the docs, and nothing else: every other page answers with
+  `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a
+  test server out of search engines, add `X-Robots-Tag: noindex` to every answer in the proxy.
+
+The page is about this open-source project. To change its words, edit
+[`landing.html`](../apps/web/app/_site/landing.html) and build your own image. The guides are in
+[`_site/docs/guides`](../apps/web/app/_site/docs/guides), in the order of [`menu.ts`](../apps/web/app/_site/docs/menu.ts).
 
 ## Change the brand
 

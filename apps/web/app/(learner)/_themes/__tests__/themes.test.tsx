@@ -35,7 +35,10 @@ interface Own {
   skillLevel: number;
   active: () => HTMLElement | null;
   finished: string;
+  /** What a course says that was finished before some of its items were added. */
   added: RegExp;
+  /** The button of an item that is open, but not the next one. */
+  later: string;
 }
 const OWN: Readonly<Record<LearnerThemeId, Own>> = {
   paper: {
@@ -46,7 +49,8 @@ const OWN: Readonly<Record<LearnerThemeId, Own>> = {
     skillLevel: 3,
     active: () => document.querySelector<HTMLElement>('[data-course][aria-current="true"]'),
     finished: 'Done',
-    added: /3 lessons were added since then/,
+    added: /3 lessons were added since then.*The course stays completed\./,
+    later: 'Open Ask the sales coach',
   },
   studio: {
     menu: [
@@ -56,7 +60,8 @@ const OWN: Readonly<Record<LearnerThemeId, Own>> = {
     skillLevel: 2,
     active: () => screen.getByRole('region', { name: 'Active course' }),
     finished: 'Finished',
-    added: /3 items were added since then/,
+    added: /^Completed on 8 Dec 2026 · \d+ of \d+ done$/,
+    later: 'Start Ask the sales coach',
   },
 };
 const BRAND = { logo: 'Example', picture: null, owner: 'Example' };
@@ -117,9 +122,11 @@ describe.each(THEMES)('$name', ({ id, Shell, Home }) => {
 describe.each(THEMES)('$name, the other screens', (theme) => {
   const own = OWN[theme.id];
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-  /** Every module starts closed. */
+  /** Where modules fold, every one starts closed. */
   const openModules = () =>
-    screen.getAllByRole('button', { expanded: false }).forEach((module) => fireEvent.click(module));
+    screen
+      .queryAllByRole('button', { expanded: false })
+      .forEach((module) => fireEvent.click(module));
 
   it('swaps the active course, and shows finished ones on their own', () => {
     renderInTheme(<theme.Courses first={SAMPLE_COURSE_LIST} />);
@@ -140,7 +147,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     expect(
       screen.getByRole('link', { name: 'Start Renewal call with a tough buyer' }),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open Ask the sales coach' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: own.later })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Pricing check/ })).toBeNull();
   });
 
@@ -158,9 +165,11 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
       <theme.Course course={{ ...course!, finishedOn: '2026-12-08T12:00:00.000Z' }} />,
     );
     expect(screen.getByText('8 Dec 2026')).toBeTruthy();
-    expect(screen.getByText(own.added).textContent).toContain('The course stays completed.');
+    const said = (_: string, node: Element | null) =>
+      node?.tagName === 'P' && own.added.test(node.textContent);
+    expect(screen.getByText(said)).toBeTruthy();
     rerender(<theme.Course course={SAMPLE_COURSES.at(-1)!} />);
-    expect(screen.queryByText(/added since then/)).toBeNull();
+    expect(screen.queryByText(said)).toBeNull();
   });
 
   it('lists what helps with a skill by kind, and says when there is none', () => {

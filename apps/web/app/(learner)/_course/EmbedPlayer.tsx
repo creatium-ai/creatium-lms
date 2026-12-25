@@ -6,9 +6,11 @@ import { useEffect, useRef, type JSX } from 'react';
 import { Stage } from '../_practice/Practice.styles';
 import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeStage';
 import { Actions, Lines, Panel } from './CourseView.styles';
-import { EmbedFrame, Under } from './EmbedPlayer.styles';
+import { EmbedFrame, Row } from './EmbedPlayer.styles';
 import { frameAddress, tabAddress } from './embed-address';
+import { LessonMark } from './LessonMark';
 import { LinkPlayer, useFinish } from './LinkPlayer';
+import { Under } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
@@ -42,6 +44,7 @@ function Cover({ course, embed }: { course: Playable; embed: Embed }): JSX.Eleme
   const line = ruleLine(course);
   return (
     <Panel>
+      <LessonMark course={course} />
       <Actions>
         <Button
           size="lg"
@@ -83,8 +86,8 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
   const canFinish = course.completion?.rule === 'on_confirm' && state === 'in_progress';
   const next = useNextFocus(canFinish);
   return (
-    <>
-      <Under>
+    <Under>
+      <Row>
         {canFinish ? (
           <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
             I have finished
@@ -97,11 +100,11 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
             Open it in a new tab.
           </NewTabLink>
         </span>
-      </Under>
+      </Row>
       {finish.status === 'failed' ? (
         <Notice tone="warning">That did not save. Try again.</Notice>
       ) : null}
-    </>
+    </Under>
   );
 }
 
