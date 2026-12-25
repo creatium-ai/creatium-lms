@@ -114,6 +114,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'enrolment.added': ['person', { courseId: ID }],
   'enrolment.removed': ['person', { courseId: ID, keptBy: 'rule' }],
   'enrolment.due_changed': ['person', { courseId: ID, due: 'fixed' }],
+  'enrolment.exported': ['organisation', { filter: 'late', lines: '3', unitId: ID }],
   'enrolment_rule.created': ['course', RULE],
   'enrolment_rule.deleted': ['course', RULE],
   'enrolment_rule.due_changed': ['course', { ...RULE, due: 'relative' }],
@@ -279,6 +280,19 @@ describe('the details of a record', () => {
     ['newer', '2', ['Only: newer', '2 people in the file']],
   ])('says which learners were saved as a file (%s)', (filter, rows, lines) => {
     expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);
+  });
+
+  it('says which learners of every course were saved as a file, and of which team', () => {
+    expect(linesOf({ filter: 'late', lines: '1' }, {}, 'organisation')).toEqual([
+      'Only people who are overdue',
+      '1 line in the file',
+    ]);
+    const ofOneTeam = { filter: 'all', lines: '12', unitId: 'u1' };
+    expect(linesOf(ofOneTeam, { u1: 'Sales' }, 'organisation')).toEqual([
+      'Everyone, now or before',
+      '12 lines in the file',
+      'Where: Sales',
+    ]);
   });
 
   it('says what changed about a course in its own words', () => {
