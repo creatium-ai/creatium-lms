@@ -152,3 +152,8 @@ export const QuietButton = styled(TouchButton)({
   justifySelf: 'start',
   '&&:not(:disabled)': { color: WARNING.strong },
 });
+
+/** Turns an account off, in the red of what takes something away, or on again. */
+export const AccountButton = styled(TouchButton)(({ theme }) => ({
+  '&&[data-danger]:not(:disabled)': { color: theme.maker.status.error.fg },
+}));
