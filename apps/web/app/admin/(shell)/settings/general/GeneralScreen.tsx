@@ -33,6 +33,7 @@ const MESSAGES: Readonly<Record<Exclude<SaveProblem, 'name'> | 'saved', Message>
   conflict: failed(PROBLEMS.conflict),
   company_changed: failed(PROBLEMS.company_changed),
   refused: failed(PROBLEMS.refused),
+  unreachable: failed(PROBLEMS.unreachable),
   failed: failed(PROBLEMS.failed),
 };
 

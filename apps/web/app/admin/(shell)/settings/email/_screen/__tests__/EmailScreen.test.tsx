@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { mailAction } from '../actions';
 import { EmailScreen } from '../EmailScreen';
 
@@ -289,6 +290,19 @@ describe('clear feedback', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(field('Sender name').value).toBe('Changed');
     expect(field('Sender name').readOnly).toBe(false);
+  });
+
+  it('says that a save may have worked when no answer came, and keeps the password to try again', async () => {
+    action.mockRejectedValue(new Error('no answer'));
+    show(saved());
+    type('App password', 'for the test');
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(UNSURE_MESSAGE);
+    expect(field('App password').value).toBe('for the test');
+    await press(testEmail);
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /test email may have been sent\. Check your inbox/,
+    );
   });
 
   it.each([

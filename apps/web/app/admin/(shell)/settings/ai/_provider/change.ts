@@ -14,6 +14,8 @@ import {
   removeAiProvider,
   saveAiProvider,
 } from '../../../../../_api/ai-provider';
+import { mayBeDone } from '../../../../../_api/may-be-done';
+import { lost } from './lost';
 
 const AI_PATH = '/admin/settings/ai';
 
@@ -25,6 +27,8 @@ export type AiProviderFailure =
   | { kind: 'refused' }
   /** Something changed since the page was opened. */
   | { kind: 'stale' }
+  /** No clear answer came, so it may or may not have been saved. */
+  | { kind: 'unreachable' }
   | { kind: 'failed' };
 export type AiProviderAnswer =
   | { kind: 'saved'; settings: AiProviderSettings }
@@ -43,7 +47,10 @@ const FIELDS: readonly AiField[] = ['key', 'model', 'endpoint'];
 const fieldsIn = (paths: readonly string[]): AiField[] =>
   FIELDS.filter((field) => paths.includes(`body.${field}`));
 
-function failureOf(failure: ApiFailure): AiProviderFailure {
+function failureOf(failure: ApiFailure, what: AiProviderAction['do']): AiProviderFailure {
+  if (mayBeDone(failure)) {
+    return lost(what);
+  }
   switch (failure.kind) {
     case 'invalid':
       return { kind: 'invalid', fields: fieldsIn(failure.paths) };
@@ -78,11 +85,13 @@ export async function runAiProvider(raw: unknown): Promise<AiProviderAnswer> {
   const { data } = input;
   if (data.do === 'check') {
     const checked = await checkAiProvider(data.provider, data.body);
-    return checked.ok ? { kind: 'checked', result: checked.data.result } : failureOf(checked);
+    return checked.ok
+      ? { kind: 'checked', result: checked.data.result }
+      : failureOf(checked, data.do);
   }
   const saved = await change(data);
   if (!saved.ok) {
-    return failureOf(saved);
+    return failureOf(saved, data.do);
   }
   revalidatePath(AI_PATH);
   return { kind: 'saved', settings: saved.data };

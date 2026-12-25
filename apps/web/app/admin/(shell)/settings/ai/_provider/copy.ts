@@ -6,6 +6,7 @@ import {
   type AiProviderState,
   type SavedAiKey,
 } from '@open-lms/contracts';
+import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import type { AiField, AiProviderFailure } from './change';
 
 export const TITLE = 'AI provider';
@@ -64,6 +65,7 @@ export const FAILURES: Readonly<Record<AiProviderFailure['kind'], string>> = {
   invalid: 'Check the fields marked above.',
   refused: 'You were signed out, or may no longer change this.',
   stale: 'Something changed since you opened this page. Reload to see it.',
+  unreachable: UNSURE_MESSAGE,
   failed: FAILED,
 };
 
