@@ -12,7 +12,7 @@ lets the server call services outside it.
 
 `CREATIUM_API_URL` changes where Creatium is called. Leave it out unless Creatium gives you another
 address. Only an https address at `creatium.com` is accepted: with any other, Creatium is off and
-the log says so.
+the log says so, and `/ready` shows `"creatium": false`.
 
 ## Connect
 
