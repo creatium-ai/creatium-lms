@@ -4,7 +4,7 @@ Every guide to Creatium LMS, by what you want to do. The short ones, with steps 
 [the website](https://lms.creatium.com/docs). The ones under [Details](#details) are here, for whoever
 runs the server.
 
-**New here?** Read [how it works](https://lms.creatium.com/docs/how-it-works), then
+**New here?** Start with [your first hour](getting-started.md), then
 [choose where it runs](#install).
 
 ## Install
