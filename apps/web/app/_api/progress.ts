@@ -1,6 +1,8 @@
 import 'server-only';
-import { LearningSummary, UnitProgressList } from '@open-lms/contracts';
+import { LearningSummary, UnitProgressList, type AllLearnersFileQuery } from '@open-lms/contracts';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import type { ApiCallContext, ApiResult as AnswerOf } from './call';
+import { callApiFile } from './call-file';
 
 /** Learning over a period, for the people this person may see. `query` is the API's own. */
 export const fetchLearningSummary = (
@@ -15,3 +17,10 @@ export const fetchUnitProgress = (
   session?: ApiSession,
 ): Promise<ApiResult<UnitProgressList>> =>
   callAdminApi({ path: `/progress/units?${query}`, shape: UnitProgressList }, session);
+
+/** The learners of every course, or of one team in every course, as a CSV file. */
+export const fetchAllLearnersCsv = (
+  query: AllLearnersFileQuery,
+  context?: ApiCallContext,
+): Promise<AnswerOf<ArrayBuffer>> =>
+  callApiFile({ method: 'GET', path: '/progress/learners/export', query }, context);
