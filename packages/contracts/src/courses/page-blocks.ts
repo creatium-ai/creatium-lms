@@ -20,10 +20,19 @@ export const PAGE_HEADING_LEVELS = [2, 3] as const;
 /** How much of the page a picture takes. One without a size is as large as it can be. */
 export const PICTURE_SIZES = ['small', 'medium', 'full'] as const;
 export type PictureSize = (typeof PICTURE_SIZES)[number];
+/** Beside the words, which go around it. Without one, a picture has its lines to itself. */
+export const PICTURE_SIDES = ['start', 'end'] as const;
+export type PictureSide = (typeof PICTURE_SIDES)[number];
 
 export interface PagePicture {
   type: 'image';
-  attrs: { pictureId: string; alt: string; size?: PictureSize; caption?: string };
+  attrs: {
+    pictureId: string;
+    alt: string;
+    size?: PictureSize;
+    side?: PictureSide;
+    caption?: string;
+  };
 }
 export interface PageButton {
   type: 'button';
@@ -64,6 +73,7 @@ const picture = z.strictObject({
     pictureId: z.guid(),
     alt: PageText.max(MAX_PICTURE_TEXT_LENGTH).or(z.literal('')),
     size: z.enum(PICTURE_SIZES).optional(),
+    side: z.enum(PICTURE_SIDES).optional(),
     caption: PageText.max(MAX_PICTURE_TEXT_LENGTH).optional(),
   }),
 });

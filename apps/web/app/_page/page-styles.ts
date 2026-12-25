@@ -1,6 +1,7 @@
 'use client';
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
+import { beside } from './beside';
 import { lineLooks } from './line-look';
 import { CORNER, fold, lead, note, table } from './part-styles';
 import { wordMarks } from './word-colors';
@@ -75,7 +76,7 @@ export const pageText = (theme: Theme): CSSObject => ({
   '& > :last-child': { marginBottom: 0 },
 });
 
-export const PageText = styled('div')(({ theme }) => pageText(theme));
+export const PageText = styled('div')(({ theme }) => ({ ...pageText(theme), ...beside(theme) }));
 
 /** A picture or a video, with the same room above and under it. */
 export const Figure = styled('figure')({ margin: '1.5em 0' });

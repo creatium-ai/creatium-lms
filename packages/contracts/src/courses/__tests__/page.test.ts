@@ -97,6 +97,11 @@ describe('how words look', () => {
   });
 });
 
+it('takes a picture beside the words, on a side it knows', () => {
+  expect(takes(doc(picture({ size: 'small', side: 'end' })))).toBe(true);
+  expect(takes(doc(picture({ side: 'left' })))).toBe(false);
+});
+
 describe('how lines stand', () => {
   const line = (attrs: unknown) => takes(doc({ type: 'paragraph', attrs }));
   const checks = (attrs: unknown) =>

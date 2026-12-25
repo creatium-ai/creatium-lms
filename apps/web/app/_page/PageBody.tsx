@@ -28,9 +28,9 @@ const ButtonTo = ({ label, url }: PageButton['attrs']): JSX.Element =>
   );
 
 function PictureHere({ attrs, pictureAt }: PagePicture & Pick<PageBodyProps, 'pictureAt'>) {
-  const { pictureId, alt, size, caption } = attrs;
+  const { pictureId, alt, size, side, caption } = attrs;
   return (
-    <S.Figure>
+    <S.Figure data-side={side} data-size={size}>
       <S.Picture src={pictureAt(pictureId)} alt={alt} data-size={size} loading="lazy" />
       {caption ? <S.Caption>{caption}</S.Caption> : null}
     </S.Figure>
