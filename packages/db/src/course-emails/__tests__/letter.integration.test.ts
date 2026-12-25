@@ -4,12 +4,13 @@ import { seedCourse, unnamed } from '../../__tests__/course-seeds.js';
 import { seedAssignment, seedPath } from '../../__tests__/learning-paths.js';
 import { openTestDb, seedPerson, type OpenTestDb } from '../../__tests__/test-db.js';
 import { enrolByHand } from '../../courses/enrol-by-hand.js';
-import { type TakenEmail } from '../../mail-queue/index.js';
+import { dropEmail, emailSent, endOverdueEmails, type TakenEmail } from '../../mail-queue/index.js';
 import * as schema from '../../schema.js';
 import { readCourseLetter } from '../letter.js';
-import { companyWithEmails, give, next, takeAway, tenMinutesLater } from './world.js';
+import { COURSE_ASSIGNED } from '../settings.js';
+import { companyWithEmails, give, next, takeAway, tenMinutesLater, waitingFor } from './world.js';
 
-const { courseEmailSettings, enrolments, mailQueue, organisations, users } = schema;
+const { courseEmailSettings, courses, enrolments, mailQueue, organisations, users } = schema;
 const DAY = 86_400_000;
 
 let t: OpenTestDb;
@@ -118,5 +119,59 @@ describe('right before it is sent', () => {
     const email = await taken();
     await change();
     expect(await readCourseLetter(t.db, email)).toBeUndefined();
+  });
+
+  const publish = (course: string, published: boolean) =>
+    t.db.update(courses).set({ published }).where(eq(courses.id, course));
+  /** Every server does so each minute. */
+  const nextAfterALook = async () => {
+    await endOverdueEmails(t.db, [COURSE_ASSIGNED]);
+    return next(t.db);
+  };
+  /** The next email has this course only, and there is none after it. */
+  const goesOutOnce = async (course: string) => {
+    const email = await nextAfterALook();
+    expect((await readCourseLetter(t.db, email!))?.courses).toMatchObject([{ id: course }]);
+    await emailSent(t.db, email!);
+    expect(await nextAfterALook()).toBeUndefined();
+  };
+
+  it('says nothing of a course that is not published any more, until it is again', async () => {
+    const course = await give(t.db, org, someone);
+    const email = await taken();
+    await publish(course, false);
+    expect(await readCourseLetter(t.db, email)).toBeUndefined();
+    await dropEmail(t.db, email);
+    expect(await nextAfterALook()).toBeUndefined();
+    await publish(course, true);
+    await goesOutOnce(course);
+  });
+
+  it('tells of the other course now, and of that one once it is published again', async () => {
+    const [gone, stays] = [await give(t.db, org, someone), await give(t.db, org, someone)];
+    const email = await taken();
+    await publish(gone, false);
+    const letter = await readCourseLetter(t.db, email);
+    expect(letter?.courses.map(({ id }) => id)).toEqual([stays]);
+    await emailSent(t.db, email);
+    expect(await waitingFor(t.db, someone)).toEqual([gone]);
+    expect(await nextAfterALook()).toBeUndefined();
+    await publish(gone, true);
+    await goesOutOnce(gone);
+  });
+
+  it.each([
+    ['somebody is deactivated', users, { status: 'deactivated', deactivatedAt: new Date() }],
+    ['the company is closed', organisations, { closedAt: new Date() }],
+  ] as const)('keeps it for a day when %s', async (_why, table, values) => {
+    const course = await give(t.db, org, someone);
+    const email = await taken();
+    await t.db
+      .update(table)
+      .set(values)
+      .where(eq(table.id, table === users ? someone : org));
+    expect(await readCourseLetter(t.db, email)).toBeUndefined();
+    await dropEmail(t.db, email);
+    expect(await waitingFor(t.db, someone)).toEqual([course]);
   });
 });

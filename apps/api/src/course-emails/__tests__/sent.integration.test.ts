@@ -11,7 +11,7 @@ import { queueMail } from '../../mail-queue/writers.js';
 
 // From an admin who gives a course, through the API, to the email at a real mail server.
 const ORIGIN = 'https://learn.example.test';
-const { mailQueue, mailQueueTurn, organisations, users } = schema;
+const { courses, mailQueue, mailQueueTurn, organisations, users } = schema;
 
 let catcher: Catcher;
 let mailer: SmtpMailer;
@@ -93,6 +93,30 @@ it('names five courses given together in one email', async () => {
   for (const title of titles) {
     expect(catcher.mails[0].parts['text/plain']).toContain(title);
   }
+});
+
+it('leaves out a course unpublished at the last moment, and sends it once it is back', async () => {
+  const [gone] = [await give('Gone'), await give('Stays')];
+  const publish = (published: boolean) =>
+    world.db.update(courses).set({ published }).where(eq(courses.id, gone));
+  await minutesGoBy(10);
+  const { writers, ...queue } = queueMail(mailer, ORIGIN);
+  const late = Object.entries(writers).map(([kind, write]) => {
+    const unpublishFirst: typeof write = async (db, email) => {
+      await publish(false);
+      return write(db, email);
+    };
+    return [kind, unpublishFirst] as const;
+  });
+  const setup = { db: world.db, log: silentLog, ...queue, writers: Object.fromEntries(late) };
+  await lookAtMailQueue(setup, new AbortController().signal);
+  await look();
+  const subjects = () => catcher.mails.map(({ subject }) => subject);
+  expect(subjects()).toEqual(['You have a new course: Stays']);
+  await publish(true);
+  await look();
+  await look();
+  expect(subjects()).toEqual(['You have a new course: Stays', 'You have a new course: Gone']);
 });
 
 it('arrives after the mail server was down', async () => {

@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { dueOfEnrolment, pathDayOfEnrolment, type DueJson } from '../courses/due.js';
 import { rowsOf } from '../courses/raw.js';
-import { type TakenEmail } from '../mail-queue/index.js';
+import { putBackEmails, type TakenEmail } from '../mail-queue/index.js';
 import { type Database } from '../sign-in.js';
 
 export interface LetterCourse {
@@ -48,12 +48,15 @@ const byDay = (one: LetterCourse, other: LetterCourse): number => {
 /**
  * Who the email goes to and the courses in it, or nothing when there is nothing left to say. Asked
  * right before sending: they still have the course, did not complete it and are not deactivated, and
- * the company still has these emails on. The queue itself waits for an open company and course.
+ * the company still has these emails on. A course that is not published any more goes back to the
+ * queue first, and has an email of its own once it is.
  */
 export async function readCourseLetter(
   db: Database,
-  { claim, userId }: TakenEmail,
+  taken: TakenEmail,
 ): Promise<CourseLetter | undefined> {
+  await putBackEmails(db, taken);
+  const { claim, userId } = taken;
   const rows = await rowsOf<Row>(
     db,
     sql`select c.id::text as "id", c.title, u.email, u.display_name as "name",

@@ -17,15 +17,16 @@ again.
 - People added by hand or from a file get it after their invite was emailed. When no invite could be
   emailed, they get it once they sign in.
 - People from a directory (SCIM) do not wait for an invite.
-- An email about a course that is not published waits until it is. It goes out about a minute later.
+- An email about a course that is not published waits until it is, also when that changes right before
+  sending. It goes out about a minute later, and the other courses do not wait for it.
 
 ## Who gets none
 
 This is checked again right before sending.
 
-- People whose account is turned off, and anyone in a company that is closed.
+- Anyone whose account is turned off, or whose company is closed. When that is undone within a day, the
+  email still goes out.
 - People who completed the course, or lost it before the email went out.
-- Anyone, once the company was closed for a day before the email went out.
 - Anyone, for a course they got while this was off. So turning it on, or upgrading, sends nothing
   about the past.
 - Anyone, for the courses that come with sample data or with a company that
@@ -36,12 +37,13 @@ Turning it off also drops the emails that still wait.
 ## On the server
 
 The emails wait in the [mail queue](mail-queue.md): up to 30 a minute from each API server, and tried
-again for 12 hours when the mail server is down, and for up to 41 hours when it refuses them. The page says how many people an email has not gone
-out to in the last 7 days, and how many it may not have reached. The API log says why.
+again for 12 hours when the mail server is down, and for up to 41 hours when it refuses them. The page
+says how many people an email has not gone out to in the last 7 days, and how many it may not have
+reached. The API log says why.
 
 ## For developers
 
-Two triggers on `enrolments` (`course_emails_added` and `course_emails_restored`) add
-the row, in the transaction that gives the course. So they also see what the rules do inside the
+Two triggers on `enrolments` (`course_emails_added` and `course_emails_restored`) add the row, in the
+transaction that gives the course. So they also see what the rules do inside the
 database. `readCourseLetter` in `packages/db/src/course-emails` reads what the email says when it is
 sent.

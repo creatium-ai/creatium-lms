@@ -8,9 +8,10 @@ import {
   type OpenTestDb,
 } from '../../__tests__/test-db.js';
 import { type PeopleActor } from '../../people/types.js';
+import { emailFailed } from '../../mail-queue/index.js';
 import { mailQueue } from '../../schema.js';
 import { countNotEmailed, courseEmailsOn, turnCourseEmails } from '../settings.js';
-import { give, waitingFor } from './world.js';
+import { give, next, tenMinutesLater, waitingFor } from './world.js';
 
 const access = policy('roles');
 let t: OpenTestDb;
@@ -62,6 +63,18 @@ it('turned off, what waits is never sent, not even when it is on again', async (
   expect(await waitingFor(t.db, someone)).toEqual([]);
 });
 
+it('turned off while an email is on its way, it is not tried again', async () => {
+  const someone = await seedPerson(t.db, org, { status: 'active' });
+  await turn(true);
+  await give(t.db, org, someone);
+  await tenMinutesLater(t.db, org);
+  const email = (await next(t.db))!;
+  await turn(false);
+  await turn(true);
+  await emailFailed(t.db, email, { failure: 'EENVELOPE 451', is: 'later' });
+  expect(await waitingFor(t.db, someone)).toEqual([]);
+});
+
 it('counts the people an email of the last week did not go out to, or may not have reached', async () => {
   const [one, two, three] = await Promise.all([1, 2, 3].map(() => seedPerson(t.db, org)));
   const row = (userId: string, values: Partial<typeof mailQueue.$inferInsert>) => ({
@@ -77,6 +90,7 @@ it('counts the people an email of the last week did not go out to, or may not ha
       row(two, { giveUpAt: new Date() }),
       ...[one, two, three].map((userId) => row(userId, { state: 'unsure', endedAt })),
       row(three, {}),
+      row(three, { state: 'failed', failure: 'DEACTIVATED', endedAt }),
       row(three, { state: 'sent', endedAt }),
       row(three, { state: 'failed', kind: 'other', endedAt }),
       row(three, { state: 'failed', endedAt, createdAt: new Date(Date.now() - 8 * 86_400_000) }),

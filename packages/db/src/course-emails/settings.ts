@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { recordAudit, type Transaction } from '../audit.js';
 import { openScene } from '../people/change.js';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
@@ -17,7 +17,10 @@ export async function courseEmailsOn(db: Database, organisationId: string): Prom
   return rows.length > 0;
 }
 
-/** False when it was so already. What still waits when it is turned off is never sent. */
+/**
+ * False when it was so already. What is not over when it is turned off is gone, also what a server
+ * took just now: that would wait again when the mail server does not take it.
+ */
 async function turn(tx: Transaction, organisationId: string, on: boolean): Promise<boolean> {
   if (on) {
     const added = await tx
@@ -37,7 +40,7 @@ async function turn(tx: Transaction, organisationId: string, on: boolean): Promi
       and(
         eq(mailQueue.organisationId, organisationId),
         eq(mailQueue.kind, COURSE_ASSIGNED),
-        eq(mailQueue.state, 'waiting'),
+        isNull(mailQueue.endedAt),
       ),
     );
   return removed.length > 0;
@@ -68,16 +71,17 @@ export function turnCourseEmails(
 
 /** So many people, of the emails of the last week. */
 export interface NotEmailed {
-  /** Given up, or still tried again. */
+  /** Given up, or still tried again. Not somebody who is deactivated: they are to get none. */
   notSent: number;
   /** The mail server may have it, and never said so. It is not sent again. */
   unsure: number;
 }
 
 export async function countNotEmailed(db: Database, organisationId: string): Promise<NotEmailed> {
-  const { state, giveUpAt, kind, createdAt, userId } = mailQueue;
+  const { state, failure, giveUpAt, kind, createdAt, userId } = mailQueue;
   const people = sql`count(distinct ${userId})`;
-  const notSent = sql`${state} = 'failed' or (${state} = 'waiting' and ${giveUpAt} is not null)`;
+  const givenUp = sql`${state} = 'failed' and ${failure} is distinct from 'DEACTIVATED'`;
+  const notSent = sql`(${givenUp}) or (${state} = 'waiting' and ${giveUpAt} is not null)`;
   const [counted] = await db
     .select({
       notSent: sql<number>`(${people} filter (where ${notSent}))::int`,
