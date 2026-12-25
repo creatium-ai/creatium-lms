@@ -122,7 +122,6 @@ export const MenuGroup = styled('div')(({ theme }) => ({
 export const MenuHeading = styled('div')(({ theme }) => ({
   ...theme.typography.caption,
   maxWidth: TITLE_MAX_WIDTH,
-  boxSizing: 'border-box',
   overflowWrap: 'anywhere',
   padding: `${theme.maker.space.xs}px ${theme.maker.space.sm}px 0`,
   color: theme.maker.text.secondary,
