@@ -80,7 +80,7 @@ test('a change that another admin made meanwhile is not written over', async ({
   await page.getByRole('switch', { name: 'Courses', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Turn off' }).click();
   await expect(page.getByText('Another admin changed these settings.')).toBeVisible();
-  await page.getByRole('link', { name: 'Reload' }).click();
+  await page.getByRole('button', { name: 'Reload' }).click();
   await expect(page.getByRole('switch', { name: 'Own learning' })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Courses', exact: true })).toBeChecked();
 });

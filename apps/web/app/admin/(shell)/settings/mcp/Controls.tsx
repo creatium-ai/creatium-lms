@@ -1,7 +1,8 @@
 'use client';
 
 import type { McpSettings } from '@open-lms/contracts';
-import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
+import { Button, ConfirmDialog, Notice } from '@open-lms/maker-ui';
+import { reloadPage } from '../../../../_lms/leave';
 import { AccessCards } from './AccessCards';
 import { Access } from './AccessCards.styles';
 import { consequence } from './consequence';
@@ -16,8 +17,15 @@ export function Controls({ settings }: { settings: McpSettings }) {
   return (
     <>
       {error ? (
-        <Notice tone="warning">
-          <span role="alert">{error}</span> <a href="/admin/settings/mcp">Reload</a>
+        <Notice
+          tone="warning"
+          action={
+            <Button size="sm" variant="secondary" onClick={reloadPage}>
+              Reload
+            </Button>
+          }
+        >
+          <span role="alert">{error}</span>
         </Notice>
       ) : null}
       {current.serverEnabled ? (
