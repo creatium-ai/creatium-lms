@@ -99,11 +99,7 @@ export async function beginAs(
   { signInPass, ...typed }: Omit<Typed, 'signInPass'> & { signInPass?: unknown },
 ): Promise<NextResponse> {
   const pass = typed.email ? await supportedPass(signInPass) : undefined;
-  const response = begin(request, settings, returnTo, {
-    ...typed,
-    company: companyNamed(typed.company),
-    signInPass: pass,
-  });
+  const response = begin(request, settings, returnTo, { ...typed, signInPass: pass });
   if (pass) {
     await signOutForPass(request, settings, response);
   }
