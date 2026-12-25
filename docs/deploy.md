@@ -1561,6 +1561,9 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
+   If you registered them with an earlier version,
+   [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
+   manage courses read what they share.
 4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under

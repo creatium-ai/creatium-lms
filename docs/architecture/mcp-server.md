@@ -387,6 +387,8 @@ not host a sign-in page, accept passwords or issue tokens.
    scopes. Offline sessions keep the realm's limits
    ([session length](../deploy.md#session-length)).
    A different existing configuration stops registration for administrator review.
+   After an upgrade that is often the text of the consent screen:
+   [update the consent text](#update-the-consent-text).
    The web client must never be granted this scope.
 3. Route the MCP endpoint and its discovery URL to the API. Set `MCP_ENABLED=true`.
    A request without credentials receives a 401 Bearer challenge pointing at
@@ -407,6 +409,28 @@ not host a sign-in page, accept passwords or issue tokens.
    learner goes through each tool's normal access checks. An assistant cannot select a
    different principal. Callers of the existing manual token flow must switch to an
    assistant token before upgrading an enabled deployment.
+
+### Update the consent text
+
+The consent screen names what an assistant can read. For people who manage courses that includes
+their organization's courses, with other authors' unpublished drafts. An `mcp:read` scope that was
+registered before this says only "Read my LMS account, skills, courses and progress". The script
+never changes a scope that exists, so do this once, before you turn on the new version:
+
+1. In the Keycloak console, choose the realm, then **Client scopes**, then **mcp:read**.
+2. Put this in **Consent screen text**, exactly, and choose **Save**:
+
+   ```text
+   Read my LMS account, skills, courses and progress. If I manage courses, also read my organization's courses, including other authors' unpublished drafts.
+   ```
+
+3. Run the registration command again for each assistant. It ends without an error when the scope
+   and the client are as they should be.
+
+New connections show the new text. Keycloak doesn't ask people again who agreed before. To ask
+everyone again, delete the clients `lms-claude` and `lms-chatgpt` under **Clients** and register
+them again: that also takes back what people agreed to, so each of them has to connect again. For
+one person, open **Users**, the person, then **Consents**, and choose **Revoke**.
 
 ### Roles and sign-in groups
 

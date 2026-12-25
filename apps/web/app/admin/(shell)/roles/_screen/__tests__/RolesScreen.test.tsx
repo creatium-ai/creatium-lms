@@ -421,7 +421,9 @@ describe('giving a role', () => {
       await removeFarid();
       await answered('status', /no longer has/);
       await pick(removed);
-      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      // The Remove question can still be animating out. Only the new question proves it worked.
+      const name = 'Give Farid Haddad the Creator role?';
+      expect(screen.getByRole('alertdialog', { name })).toBeTruthy();
     });
 
     it('clears each time, though the same sentence is said twice', async () => {
@@ -460,5 +462,37 @@ describe('giving a role', () => {
       description: (described) => described.includes('This person already has this role.'),
     });
     expect(field).not.toBeNull();
+  });
+});
+
+describe('the role of a manager, before it is given', () => {
+  const NOTE =
+    'They will see everyone\u2019s progress. For one team only, use Managers over a unit below.';
+  const note = (): HTMLElement | undefined =>
+    screen.queryAllByText((_text, node) => node?.textContent === NOTE)[0];
+
+  it('says what a manager over a unit sees less of', () => {
+    show('manager', people());
+    expect(screen.getByText('Sees how everyone is doing, or only their own teams.')).toBeTruthy();
+  });
+
+  it('says beside the button that everyone is seen, with a link to the units', async () => {
+    show('manager', people());
+    await click(screen.getByRole('button', { name: 'Give this role' }));
+    expect(note()).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Managers over a unit' });
+    expect(link.getAttribute('href')).toBe('#managers-over-a-unit');
+  });
+
+  it.each([
+    ['another role', 'author', ADMIN],
+    ['someone who cannot give it', 'manager', viewerWith('auditor')],
+  ] as const)('says nothing of it for %s', async (_case, role, viewer) => {
+    show(role, people(), viewer);
+    const open = screen.queryByRole('button', { name: 'Give this role' });
+    if (open) {
+      await click(open);
+    }
+    expect(note()).toBeUndefined();
   });
 });

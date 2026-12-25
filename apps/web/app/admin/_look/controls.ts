@@ -1,10 +1,13 @@
 import type { CSSObject, Theme } from '@mui/material/styles';
 import type { MakerSkin } from '@open-lms/maker-ui';
+import { WARNING } from '../../_brand/warning';
 
 const PILL = 999;
 const LIVE = '&:hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])';
-const HEIGHT = { sm: 34, md: 40, lg: 44 } as const;
+const HEIGHT = { sm: 34, md: 40, lg: 48 } as const;
 const SIDES = { sm: 14, md: 20, lg: 24 } as const;
+/** Buttons are squarish, and only they are: a larger one is a little rounder. */
+const CORNER = { sm: 8, md: 10, lg: 12 } as const;
 
 function main({ maker }: Theme): CSSObject {
   const { action } = maker.surface;
@@ -27,14 +30,13 @@ function quiet({ maker }: Theme): CSSObject {
 }
 
 // What cannot be taken back is brown, not red: a warning without the alarm.
-function warn({ maker }: Theme): CSSObject {
-  const brown = maker.scale.gold['800'];
+function warn(): CSSObject {
   return {
-    backgroundColor: brown,
+    backgroundColor: WARNING.strong,
     backgroundImage: 'none',
     borderColor: 'transparent',
-    [LIVE]: { backgroundColor: maker.scale.gold['700'], backgroundImage: 'none' },
-    '&:active': { backgroundColor: brown, backgroundImage: 'none', boxShadow: 'none' },
+    [LIVE]: { backgroundColor: WARNING.words, backgroundImage: 'none' },
+    '&:active': { backgroundColor: WARNING.strong, backgroundImage: 'none', boxShadow: 'none' },
   };
 }
 
@@ -54,7 +56,7 @@ const button: MakerSkin['button'] = (theme, { variant, size }) => {
   return {
     ...paint,
     height: HEIGHT[key],
-    borderRadius: PILL,
+    borderRadius: CORNER[key],
     ...(variant === 'tertiary' ? {} : { paddingInline: SIDES[key] }),
     [OFF]: {
       backgroundColor: variant === 'tertiary' ? 'transparent' : surface.disabled,
@@ -114,8 +116,6 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
 
 /** Where the text of every field starts, so that fields under each other line up. */
 const TEXT_START = 16;
-const IN_TOOLBAR = '[role="search"] &&';
-const PILLED = { borderRadius: PILL };
 
 export const controlSkin: MakerSkin = {
   button,
@@ -130,7 +130,7 @@ export const controlSkin: MakerSkin = {
     background: maker.surface.card,
     '&[aria-pressed="true"]': { borderColor: 'transparent', fontWeight: 600 },
   }),
-  field: () => ({ paddingInline: TEXT_START, [IN_TOOLBAR]: PILLED }),
-  select: () => ({ paddingInline: `${TEXT_START}px 12px`, [IN_TOOLBAR]: PILLED }),
+  field: () => ({ paddingInline: TEXT_START }),
+  select: () => ({ paddingInline: `${TEXT_START}px 12px` }),
   textArea: () => ({ paddingInlineStart: TEXT_START }),
 };

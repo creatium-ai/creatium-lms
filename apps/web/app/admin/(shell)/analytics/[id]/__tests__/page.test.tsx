@@ -37,12 +37,14 @@ describe('the learners of one course', () => {
     expect(
       screen.getByText('How far each person in the teams you manage is in this course.'),
     ).toBeTruthy();
+    expect(screen.getByText('People of your teams who are enrolled, now or before.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^(Remove|Enroll|Change)/ })).toBeNull();
   });
 
   it('are everyone for a manager across the organization', async () => {
     await open(personWith('manager'));
     expect(screen.getByText('How far each person is in this course.')).toBeTruthy();
+    expect(screen.getByText('Everyone enrolled, now or before.')).toBeTruthy();
     expect(screen.queryByText(/your teams/)).toBeNull();
   });
 
