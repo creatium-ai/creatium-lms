@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
+import type { Persona } from '../../../mock-api/personas';
 import { pickLogo, publishBrand, setColor, type LogoShape } from '../../../helpers/brand';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
@@ -13,6 +14,7 @@ const SHAPES = {
   square: { width: 200, height: 200 },
   tall: { width: 100, height: 300 },
 };
+const MIXED = { ...SHAPES.wide, color: '#14213D', words: '#FFFFFF' };
 
 const groundUnder = (logo: Locator): Promise<string> =>
   logo.evaluate((image) => getComputedStyle(image.parentElement as HTMLElement).backgroundColor);
@@ -25,6 +27,7 @@ const TILES: [string, LogoShape, 'light' | 'the menu’s own'][] = [
   ['a wide blue logo', { ...SHAPES.wide, color: BLUE }, 'light'],
   ['a square black logo', { ...SHAPES.square, color: '#000000' }, 'light'],
   ['a wide white logo', { ...SHAPES.wide, color: '#FFFFFF' }, 'the menu’s own'],
+  ['a dark mark with white words', MIXED, 'the menu’s own'],
 ];
 for (const [name, shape, tile] of TILES) {
   test(`${name} is seen in the admin, in a menu that is blue`, async ({ page, signInAs }) => {
@@ -95,5 +98,43 @@ for (const theme of ['Paper', 'Room']) {
         });
       });
     }
+  });
+}
+
+type SignInAs = (persona: Persona) => Promise<string>;
+
+/** Publishes the logo for learners of the Room theme, and opens a page of theirs. */
+async function inTheRoom(page: Page, signInAs: SignInAs, logo: LogoShape): Promise<Locator> {
+  await signInAs('it-admin');
+  await page.goto('/admin/brand');
+  await pickLogo(page, logo);
+  const paper = page.getByRole('radio', { name: 'Paper' });
+  if (await paper.isChecked()) {
+    await paper.focus();
+    await page.keyboard.press('ArrowRight');
+  }
+  await publishBrand(page);
+  await signInAs('learner');
+  await page.goto('/courses');
+  return page.locator('header img').first();
+}
+
+const UNDER: [string, LogoShape, 'a light tile' | 'nothing'][] = [
+  ['a dark logo', { ...SHAPES.wide, color: '#14213D' }, 'a light tile'],
+  ['a white logo', { ...SHAPES.wide, color: '#FFFFFF' }, 'nothing'],
+  ['a dark mark with white words', MIXED, 'nothing'],
+];
+for (const [name, shape, under] of UNDER) {
+  test(`in the dark Room, ${name} has ${under} under it`, async ({ page, signInAs }) => {
+    test.slow();
+    const logo = await inTheRoom(page, signInAs, shape);
+    await atEverySize(page, async () => {
+      await expect(logo).toBeVisible();
+      const ground = expect.poll(() =>
+        logo.evaluate((image) => getComputedStyle(image).backgroundColor),
+      );
+      await (under === 'a light tile' ? ground.toBe(LIGHT) : ground.not.toBe(LIGHT));
+      await expectClearOfMenu(page, logo);
+    });
   });
 }

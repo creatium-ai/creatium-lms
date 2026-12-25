@@ -5,15 +5,17 @@ export interface LogoShape {
   width: number;
   height: number;
   color: string;
+  /** The color of its words, where they differ from the mark's. */
+  words?: string;
 }
 
 /** A logo with nothing behind it, as most companies have one. */
-const drawn = ({ width, height, color }: LogoShape): Buffer =>
+const drawn = ({ width, height, color, words = color }: LogoShape): Buffer =>
   Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" ` +
       `height="${height}"><circle cx="${height / 2}" cy="${height / 2}" r="${Math.min(width, height) * 0.45}" ` +
       `fill="${color}"/><rect x="${height}" y="${height * 0.3}" width="${Math.max(0, width - height)}" ` +
-      `height="${height * 0.4}" fill="${color}"/></svg>`,
+      `height="${height * 0.4}" fill="${words}"/></svg>`,
   );
 
 /** On the Brand page: picks a logo, which is not published yet. */
