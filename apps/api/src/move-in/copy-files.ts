@@ -2,12 +2,29 @@ import { Readable } from 'node:stream';
 import { readMovedFiles, type Database, type MovedFile, type MovedFileName } from '@open-lms/db';
 import { type MediaStore } from '../storage/media-store.js';
 import { inParts } from './in-parts.js';
-import { OldLmsTrouble, type OldFile, type OldLms } from './old-lms.js';
-import { patiently, type Patience } from './patiently.js';
+import { OldLmsTrouble, type OldFile, type OldLms, type Trouble } from './old-lms.js';
+import { patiently, type Enough, type Patience } from './patiently.js';
 
 const MIB = 1024 * 1024;
 /** Storage takes at most this many parts of one file. */
 const MOST_PARTS = 10_000;
+/** The other storage or this one may be restarting. After this, somebody has to look. */
+const STUCK_MS = 15 * 60_000;
+
+/**
+ * One file keeps the whole move from going on, and which one. `file_missing`: the old LMS says
+ * that it lost it. `file_stuck`: it did not get from there to the storage here for a long time.
+ */
+export class FileStopped extends Error {
+  constructor(
+    readonly trouble: 'file_missing' | 'file_stuck',
+    readonly file: MovedFileName,
+    options?: ErrorOptions,
+  ) {
+    super(`a file could not be copied: ${trouble}, ${file.of} ${file.id}`, options);
+    this.name = 'FileStopped';
+  }
+}
 
 export interface FilesCopy {
   db: Database;
@@ -19,6 +36,8 @@ export interface FilesCopy {
   /** Called after each file. A restart goes on after it. */
   reached: (after: MovedFileName) => Promise<void>;
   partBytes?: number;
+  /** For tests. */
+  stuckMs?: number;
 }
 
 /**
@@ -90,12 +109,13 @@ async function join({ store }: FilesCopy, { key, size }: MovedFile, { id }: Uplo
 /** In parts, so that a file that breaks off goes on from its last whole part. */
 async function copyLarge(copy: FilesCopy, file: MovedFile, partBytes: number): Promise<void> {
   const { store, patience } = copy;
-  const id = await patiently(() => flowing(() => store.start(file.key)), patience);
+  const enough: Enough = { afterMs: copy.stuckMs ?? STUCK_MS };
+  const id = await patiently(() => flowing(() => store.start(file.key)), patience, enough);
   const upload: Upload = { id, partBytes, done: 0 };
   const rest = async () =>
     sendParts(copy, file, upload, await open(copy, file, upload.done * partBytes));
   try {
-    await patiently(() => flowing(rest), patience);
+    await patiently(() => flowing(rest), patience, { ...enough, at: () => upload.done });
     await join(copy, file, upload);
   } catch (err) {
     // What is left behind is only space, and the reason to stop is worth more.
@@ -105,16 +125,36 @@ async function copyLarge(copy: FilesCopy, file: MovedFile, partBytes: number): P
 }
 
 /** A file only gets its place in storage when it is whole, so one that is there is copied. */
-async function copyFile(copy: FilesCopy, file: MovedFile): Promise<void> {
+async function bring(copy: FilesCopy, file: MovedFile): Promise<void> {
   const { store, patience, partBytes = 16 * MIB, organisationId } = copy;
+  const enough: Enough = { afterMs: copy.stuckMs ?? STUCK_MS };
   requireOwnPlace(file, organisationId);
-  if ((await patiently(() => flowing(() => store.sizeOf(file.key)), patience)) === file.size) {
+  const has = await patiently(() => flowing(() => store.sizeOf(file.key)), patience, enough);
+  if (has === file.size) {
     return;
   }
   const part = Math.max(partBytes, Math.ceil(file.size / MOST_PARTS));
   await (file.size > part
     ? copyLarge(copy, file, part)
-    : patiently(() => flowing(() => copySmall(copy, file)), patience));
+    : patiently(() => flowing(() => copySmall(copy, file)), patience, enough));
+}
+
+const STOPS: Partial<Record<Trouble, FileStopped['trouble']>> = {
+  file_missing: 'file_missing',
+  later: 'file_stuck',
+};
+
+async function copyFile(copy: FilesCopy, file: MovedFile): Promise<void> {
+  try {
+    await bring(copy, file);
+  } catch (cause) {
+    const trouble = cause instanceof OldLmsTrouble && STOPS[cause.trouble];
+    if (!trouble || copy.patience.signal.aborted) {
+      throw cause;
+    }
+    const { of, id, path } = file;
+    throw new FileStopped(trouble, { of, id, path }, { cause });
+  }
 }
 
 /** Copies the files that the copied rows name, one after the other, from after `from` on. */
