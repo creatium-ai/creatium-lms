@@ -143,8 +143,6 @@ test.describe('whose mailbox it is', () => {
     ['Google says it is verified, as text', { claims: { email_verified: 'false' } }],
     ['Google says nothing about it', { claims: { email_verified: null } }],
     ['the mailbox is not kept by Google', { hd: undefined }],
-    ['another Workspace is named', { hd: 'other.example.org' }],
-    ['only the end of the domain is right', { hd: 'ample.com' }],
     ['the Workspace is empty', { hd: '' }],
   ] as const) {
     test(`Google alone does not sign in when ${what}`, async ({ page }) => {
@@ -156,6 +154,13 @@ test.describe('whose mailbox it is', () => {
       expect(await isSignedIn(page)).toBe(false);
     });
   }
+
+  test('a Workspace with several domains may name another one', async ({ page }) => {
+    const { email, sub, id } = await known();
+    await googleSays({ email, sub, hd: 'main.example.org' });
+    await throughGoogle(page);
+    await enters(page, id);
+  });
 
   test('an address at Google itself needs no Workspace', async ({ page }) => {
     // Shorter than Google allows, so that it can belong to nobody.

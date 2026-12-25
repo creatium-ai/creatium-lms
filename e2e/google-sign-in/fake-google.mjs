@@ -107,6 +107,7 @@ const pkceFits = (challenge, verifier) =>
 /**
  * @param clientId, clientSecret what the LMS was given
  * @param redirectUris the only addresses it sends a browser back to, as at Google
+ * @param issuer who its tokens say they are from. `self`: this server's own address.
  * @param tls key and certificate for GOOGLE_HOSTS. Without them it speaks plain HTTP.
  */
 export async function startFakeGoogle({
@@ -114,6 +115,7 @@ export async function startFakeGoogle({
   clientSecret,
   redirectUris,
   tls,
+  issuer = GOOGLE_ISSUER,
   port = 0,
   controlPort = 0,
   host = '127.0.0.1',
@@ -177,7 +179,7 @@ export async function startFakeGoogle({
     const { sub, email, email_verified, name, given_name, family_name, hd, lifetime } = who;
     const person = { sub, email, email_verified, name, given_name, family_name, hd };
     const payload = {
-      iss: GOOGLE_ISSUER,
+      iss: issuer === 'self' ? `http://127.0.0.1:${server.address().port}` : issuer,
       azp: clientId,
       aud: clientId,
       ...person,
@@ -263,8 +265,10 @@ export async function startFakeGoogle({
           scopes_supported: ['openid', 'email', 'profile'],
           code_challenge_methods_supported: ['plain', 'S256'],
         });
+      case '/certs':
       case '/oauth2/v3/certs':
         return json(response, 200, { keys: [good.jwk] });
+      case '/authorize':
       case '/o/oauth2/v2/auth':
       case '/o/oauth2/auth':
         return authorize(response, url);
