@@ -1,6 +1,7 @@
 export * from './active-course.js';
 export * from './attempt.js';
 export * from './cmi5.js';
+export * from './completion-mark.js';
 export * from './content.js';
 export * from './course.js';
 export * from './cover.js';

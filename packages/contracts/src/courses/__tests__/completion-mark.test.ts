@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+import { LearnerProgress, MyCourse, MyProgress } from '../attempt.js';
+import { MarkCompleteBody, MAX_MARK_REASON } from '../completion-mark.js';
+
+const REASON = 'Attended the class on site';
+const takes = (body: unknown) => MarkCompleteBody.safeParse(body).success;
+
+describe('MarkCompleteBody', () => {
+  it('takes a day and a reason, without the space around it', () => {
+    expect(MarkCompleteBody.parse({ day: '2026-12-01', reason: `  ${REASON} ` })).toEqual({
+      day: '2026-12-01',
+      reason: REASON,
+    });
+  });
+
+  it.each([
+    ['no reason', { day: '2026-12-01' }],
+    ['an empty reason', { day: '2026-12-01', reason: '   ' }],
+    ['a reason that is too long', { day: '2026-12-01', reason: 'a'.repeat(MAX_MARK_REASON + 1) }],
+    ['a reason on two lines', { day: '2026-12-01', reason: 'one\ntwo' }],
+    ['no day', { reason: REASON }],
+    ['a day that does not exist', { day: '2026-02-30', reason: REASON }],
+    ['a time in place of a day', { day: '2026-12-01T10:00:00Z', reason: REASON }],
+    ['a day of a year mistyped', { day: '0026-12-01', reason: REASON }],
+    ['a score', { day: '2026-12-01', reason: REASON, score: 1 }],
+  ])('refuses %s', (_what, body) => {
+    expect(takes(body)).toBe(false);
+  });
+
+  it('takes the longest reason', () => {
+    expect(takes({ day: '2000-01-01', reason: 'a'.repeat(MAX_MARK_REASON) })).toBe(true);
+  });
+});
+
+const ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const AT = '2026-12-01T10:00:00.000Z';
+const mark = { byName: 'A trainer', reason: REASON };
+
+describe('a mark in the answers', () => {
+  it('says who and why to a progress reader', () => {
+    const item = LearnerProgress.parse({
+      enrolmentId: ID,
+      userId: ID,
+      displayName: null,
+      email: null,
+      enrolledAt: AT,
+      removedAt: null,
+      completedAt: AT,
+      dueAt: null,
+      overdue: false,
+      byHand: true,
+      ownDueAt: null,
+      completionMark: mark,
+      attempt: null,
+      scores: [],
+    });
+    expect(item.completionMark).toEqual(mark);
+  });
+
+  it('keeps who and why from the learner, who hears only that it was by hand', () => {
+    const course = {
+      id: ID,
+      title: 'Safety',
+      description: null,
+      objectives: [],
+      coverPhoto: null,
+      coverVersion: null,
+      kind: null,
+      durationSeconds: null,
+      linkHost: null,
+      completion: null,
+    };
+    const own = {
+      state: 'completed',
+      completedAt: AT,
+      completedByHand: true,
+      completionMark: mark,
+      attempt: null,
+    };
+    const mine = MyCourse.parse({
+      ...own,
+      enrolmentId: ID,
+      enrolledAt: AT,
+      dueAt: null,
+      available: true,
+      course,
+    });
+    const progress = MyProgress.parse({ ...own, courseId: ID });
+    for (const answer of [mine, progress]) {
+      expect(answer).toMatchObject({ completedByHand: true });
+      expect(JSON.stringify(answer)).not.toContain(REASON);
+      expect(JSON.stringify(answer)).not.toContain(mark.byName);
+    }
+  });
+});

@@ -93,6 +93,22 @@ const enrolmentTaken = ({ courseId, keptBy }: EnrolmentTaken): EnrolmentTaken =>
   ...(keptBy === undefined ? {} : { keptBy: oneOf(KEEPERS, keptBy, 'what keeps them') }),
 });
 
+/** `reason` is what the person who marked wrote: the only free text of a change that is kept. */
+export type MarkedComplete = { courseId: string; day: string; reason: string };
+export type MarkRemoved = { courseId: string };
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_REASON = 200;
+
+function markedComplete({ courseId, day, reason }: MarkedComplete): MarkedComplete {
+  if (!DAY.test(day) || reason === '' || reason.length > MAX_REASON) {
+    throw new Error('audit: a mark is recorded with its day and a short reason');
+  }
+  return { courseId: id(courseId), day, reason };
+}
+
+const markRemoved = ({ courseId }: MarkRemoved): MarkRemoved => ({ courseId: id(courseId) });
+
 const none = (): Record<string, never> => ({});
 const courseChange = ({ changed }: CourseChange): CourseChange => ({
   changed: changed.map((field) => oneOf(COURSE_FIELDS, field, 'a changed field')),
@@ -110,6 +126,8 @@ export interface CourseAudit {
   'enrolment.added': EnrolmentGiven;
   'enrolment.removed': EnrolmentTaken;
   'enrolment.due_changed': EnrolmentGiven;
+  'enrolment.marked_complete': MarkedComplete;
+  'enrolment.mark_removed': MarkRemoved;
   'enrolment_rule.created': RuleOnCourse;
   'enrolment_rule.deleted': RuleOnCourse;
   'enrolment_rule.due_changed': RuleOnCourse;
@@ -127,6 +145,8 @@ export const COURSE_DETAILS = {
   'enrolment.added': enrolmentGiven,
   'enrolment.removed': enrolmentTaken,
   'enrolment.due_changed': enrolmentGiven,
+  'enrolment.marked_complete': markedComplete,
+  'enrolment.mark_removed': markRemoved,
   'enrolment_rule.created': ruleOnCourse,
   'enrolment_rule.deleted': ruleOnCourse,
   'enrolment_rule.due_changed': ruleOnCourse,
@@ -144,6 +164,8 @@ export const COURSE_TARGETS = {
   'enrolment.added': 'person',
   'enrolment.removed': 'person',
   'enrolment.due_changed': 'person',
+  'enrolment.marked_complete': 'person',
+  'enrolment.mark_removed': 'person',
   'enrolment_rule.created': 'course',
   'enrolment_rule.deleted': 'course',
   'enrolment_rule.due_changed': 'course',
