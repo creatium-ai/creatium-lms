@@ -265,7 +265,8 @@ describe('a video course before it starts', () => {
   it('shows how far the server says the learner is', () => {
     show(myCourse({ state: 'in_progress', attempt: attemptProgress({ progress: 0.4 }) }));
     expect(bar().getAttribute('aria-valuenow')).toBe('40');
-    expect(screen.getByText('· 40% watched')).toBeTruthy();
+    expect(screen.getByText("You've watched 4 of 12 min")).toBeTruthy();
+    expect(screen.getByText(/^Watch 90% to complete\. Only time/)).toBeTruthy();
   });
 
   const course = (over: Partial<MyCourse['course']>): MyCourse =>
@@ -288,7 +289,7 @@ describe('a video course before it starts', () => {
 
   it('marks a completed one as done, with no rule and no line under it', () => {
     show(myCourse({ state: 'completed', completedAt: DONE }));
-    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.getByText('Completed')).toBeTruthy();
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.queryByText(/to complete/)).toBeNull();
   });
@@ -788,7 +789,7 @@ describe('how much is left, once the course is completed', () => {
 
   it('is nothing on the cover either', () => {
     show(myCourse({ state: 'completed', completedAt: DONE, attempt: DONE_SHORT }));
-    expect(screen.getByText('Done')).toBeTruthy();
+    expect(screen.getByText('Completed')).toBeTruthy();
     expect(screen.queryByRole('progressbar', { name: 'Your progress' })).toBeNull();
     expect(screen.queryByText(/Completes at|to complete/)).toBeNull();
   });

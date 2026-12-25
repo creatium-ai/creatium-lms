@@ -8,6 +8,12 @@ import { TEAL } from './tones';
 /** Above the player: the way back, quiet beside the lesson itself. */
 export const Back = styled(ActionLink)({
   justifySelf: 'start',
+  gap: 6,
+  // Slim to look at, but as tall as a thumb needs: the room around it is less by as much.
+  marginBlock: '-8px -14px',
+  fontSize: 15,
+  fontWeight: 500,
+  lineHeight: '22px',
   color: TEAL,
   textDecoration: 'none',
   '&:hover': { textDecoration: 'underline' },
@@ -60,35 +66,6 @@ export const Quiet = styled('p')(({ theme }) => ({
   margin: 0,
   minHeight: '1.5em',
   color: theme.maker.text.secondary,
-}));
-
-/** Under the player: what it is called on the left, where to go next on the right. */
-export const TitleRow = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexWrap: 'wrap',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-  gap: `${theme.maker.space.md}px ${theme.maker.space.lg}px`,
-  minWidth: 0,
-}));
-
-export const Title = styled('div')(({ theme }) => ({
-  flex: '1 1 260px',
-  minWidth: 0,
-  overflowWrap: 'anywhere',
-  '& h1': {
-    margin: 0,
-    fontSize: 26,
-    fontWeight: 500,
-    lineHeight: 1.2,
-    letterSpacing: '-0.04em',
-    color: TEAL,
-    [theme.breakpoints.up('md')]: { fontSize: 30 },
-  },
-  '& p': { ...theme.typography.body, margin: '6px 0 0', color: theme.maker.text.secondary },
-  '& p b': { fontWeight: 500, color: TEAL },
-  // On a phone the way back above the player already names the course.
-  '@media (width < 700px)': { '& [data-wide]': { display: 'none' } },
 }));
 
 export const DoneBanner = styled('div')(({ theme }) => ({

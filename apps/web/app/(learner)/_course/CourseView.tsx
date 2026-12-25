@@ -9,8 +9,9 @@ import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
-import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
+import { Description, DoneBanner, Outcome } from './CourseView.styles';
 import { OneLesson } from './Curriculum';
+import { LessonCard, watchLineOf } from './LessonCard';
 import { useLessonFrame, type LessonFrameProps } from './look';
 import { Outcomes } from './Outcomes';
 import { Column, Split } from './Outline.styles';
@@ -77,17 +78,14 @@ interface PageProps {
 /** The player with its title and what it came to, and how far it is beside them. */
 function Page({ course, objectives, children }: PageProps): JSX.Element {
   return (
-    <Split>
+    <Split data-lesson-page>
       <Column>
         <BackLink />
         {children}
-        <TitleRow>
-          <Title>
-            <h1>{course.course.title}</h1>
-            <p>{facts(course)}</p>
-          </Title>
-        </TitleRow>
-        <Completed course={course} />
+        <LessonCard title={course.course.title}>
+          {watchLineOf(course) ?? <p>{facts(course)}</p>}
+          <Completed course={course} />
+        </LessonCard>
         {course.course.description ? <Description>{course.course.description}</Description> : null}
         <Outcomes objectives={objectives} />
       </Column>

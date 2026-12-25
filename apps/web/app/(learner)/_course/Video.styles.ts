@@ -12,6 +12,7 @@ const silent = (gap: number) => ({
 
 /** The glass frame of a lesson that is not playing: its words and buttons stand in the middle. */
 export const restingFrame = (theme: Theme) => ({
+  position: 'relative' as const,
   display: 'flex',
   flexDirection: 'column' as const,
   alignItems: 'center',

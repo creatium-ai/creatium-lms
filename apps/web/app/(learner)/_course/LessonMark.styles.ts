@@ -1,9 +1,9 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { TEAL } from './tones';
+import { GOLD, ON_GOLD, TEAL } from './tones';
 
-const SIZE = 56;
+const SIZE = 60;
 
 export const Mark = styled('div')(({ theme }) => ({
   ...theme.typography.sectionTitle,
@@ -19,8 +19,8 @@ export const Mark = styled('div')(({ theme }) => ({
     placeItems: 'center',
     width: SIZE,
     height: SIZE,
-    color: TEAL,
-    background: 'var(--gold-tint)',
+    color: ON_GOLD,
+    background: GOLD,
     borderRadius: '50%',
   },
 }));

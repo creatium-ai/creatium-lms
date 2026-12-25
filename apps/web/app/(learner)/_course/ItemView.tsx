@@ -6,11 +6,12 @@ import type { MyItem, MyOutline } from '../../_api/my-outline';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, itemLabel } from '../_courses/course-row';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
-import { AfterItem, Steps } from './AfterItem';
+import { AfterItem, endsAt, Steps } from './AfterItem';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
-import { Description, Title, TitleRow } from './CourseView.styles';
+import { Description } from './CourseView.styles';
+import { LessonCard, watchLineOf } from './LessonCard';
 import { useLessonFrame } from './look';
-import { isSingle, itemsOf, placeOf, type Place } from './outline-model';
+import { isSingle, itemsOf, placeOf, playableOf, type Place } from './outline-model';
 import { Outcomes } from './Outcomes';
 import { Curriculum, OneLesson } from './Curriculum';
 import { Column, Split } from './Outline.styles';
@@ -33,19 +34,23 @@ export interface ItemViewProps {
 
 const linkTo = ({ title, courseId }: MyOutline) => ({ title, href: coursePath(courseId) });
 
-/** Under the title: where it is in the course. Alone, what it is. */
-function Where({ outline, place: { item } }: { outline: MyOutline; place: Place }): JSX.Element {
+/** Under the title: how far a video is, then what comes next. Else where it is, or alone, what it is. */
+function Where({ outline, place }: { outline: MyOutline; place: Place }): JSX.Element {
+  const { item, next } = place;
+  const watch = watchLineOf(playableOf(outline, item));
+  if (watch !== null) {
+    return watch;
+  }
   const all = itemsOf(outline);
   if (all.length === 1) {
     const facts = [itemLabel(item), durationText(item.durationSeconds)];
     return <p>{facts.filter(Boolean).join(' · ')}</p>;
   }
+  if (item.state === 'completed' && next !== null && !endsAt({ outline, place })) {
+    return <p>Next: {next.title}</p>;
+  }
   return (
     <p>
-      <span data-wide>
-        <b>{outline.title}</b>
-        {' · '}
-      </span>
       Lesson {all.indexOf(item) + 1} of {all.length}
     </p>
   );
@@ -109,14 +114,13 @@ function OpenItem(props: OpenItemProps): JSX.Element {
     <Column>
       {single ? <BackLink /> : <BackLink {...linkTo(outline)} />}
       <Opened {...props} />
-      <TitleRow>
-        <Title>
-          <h1>{single ? outline.title : item.title}</h1>
-          <Where outline={outline} place={place} />
-        </Title>
-        <Steps outline={outline} place={place} />
-      </TitleRow>
-      <AfterItem outline={outline} place={place} />
+      <LessonCard
+        title={single ? outline.title : item.title}
+        steps={<Steps outline={outline} place={place} />}
+      >
+        <Where outline={outline} place={place} />
+        <AfterItem outline={outline} place={place} />
+      </LessonCard>
       {text ? <Description>{text}</Description> : null}
       {single ? <Outcomes objectives={outline.objectives} /> : null}
     </Column>
@@ -144,7 +148,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
       {isFramed ? (
         <Opened {...open} />
       ) : (
-        <Split>
+        <Split data-lesson-page>
           <OpenItem {...open} />
           <Beside outline={outline} item={open.place.item} />
         </Split>

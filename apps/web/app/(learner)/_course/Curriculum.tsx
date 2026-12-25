@@ -1,18 +1,19 @@
 'use client';
 
-import { CheckIcon, ChevronDownIcon } from '@open-lms/maker-ui';
 import { useId, useState, type JSX } from 'react';
 import type { MyModule, MyOutline } from '../../_api/my-outline';
 import { VisuallyHidden } from '../../admin/_ui/parts';
+import { percentOfAll } from '../../admin/_ui/percent';
 import { percentOf } from '../_courses/course-row';
 import { itemPath } from '../_ui/routes';
 import { Aside, ModuleTitle, Name, Number, Rows } from './Curriculum.styles';
 import { CurriculumRow, type Lesson } from './CurriculumRow';
 import { CurriculumSheet } from './CurriculumSheet';
+import { DownIcon, TickIcon } from './lesson-icons';
 import { doneIn, itemsOf, visibleModules } from './outline-model';
 import { shareOf } from './use-course';
 
-const CHECK = 16;
+const CHECK = { size: 16, strokeWidth: 2.4 };
 
 interface ModuleProps {
   module: MyModule;
@@ -31,7 +32,7 @@ function ModuleName({ module, number }: Pick<ModuleProps, 'module' | 'number'>):
   return (
     <>
       <Number data-done={all} aria-hidden="true">
-        {all ? <CheckIcon size={CHECK} /> : number}
+        {all ? <TickIcon {...CHECK} /> : number}
       </Number>
       <Name>{module.title}</Name>{' '}
       <Aside>
@@ -65,7 +66,7 @@ function Module({ module, number, courseId, currentId, alone }: ModuleProps): JS
             onClick={() => setOpen(!open)}
           >
             {name}
-            <ChevronDownIcon />
+            <DownIcon size={17} strokeWidth={1.7} />
           </button>
         )}
       </ModuleTitle>
@@ -92,9 +93,20 @@ interface CurriculumProps {
 export function Curriculum({ outline, currentId }: CurriculumProps): JSX.Element {
   const items = itemsOf(outline);
   const done = doneIn(items);
+  const total = items.length;
   const modules = visibleModules(outline.modules);
+  const progress = (
+    <>
+      {done} of {total} lessons<VisuallyHidden> done</VisuallyHidden>
+    </>
+  );
   return (
-    <CurriculumSheet value={done / items.length} progress={`${done} of ${items.length} done`}>
+    <CurriculumSheet
+      title={outline.title}
+      value={done / total}
+      percent={percentOfAll(done, total)}
+      progress={progress}
+    >
       {modules.map((module, index) => (
         <Module
           key={module.id}
@@ -114,10 +126,16 @@ const progressOf = (lesson: Lesson): string =>
 
 /** The same sheet for a course of one lesson: how far it is, and that lesson. */
 export function OneLesson({ lesson, href }: { lesson: Lesson; href: string }): JSX.Element {
+  const value = shareOf(lesson);
   return (
-    <CurriculumSheet value={shareOf(lesson)} progress={progressOf(lesson)}>
+    <CurriculumSheet
+      title={lesson.title}
+      value={value}
+      percent={percentOf(value)}
+      progress={progressOf(lesson)}
+    >
       <Rows>
-        <CurriculumRow lesson={lesson} href={href} isCurrent isOnly />
+        <CurriculumRow lesson={lesson} href={href} isCurrent />
       </Rows>
     </CurriculumSheet>
   );

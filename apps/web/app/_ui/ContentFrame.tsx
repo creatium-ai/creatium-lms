@@ -17,9 +17,10 @@ export const fitsScreen = (gap: number) => ({
   aspectRatio: WIDE,
 });
 
+/** A page can name one corner for all sizes, as `--stage-corner`. */
 export const frameCorner = (theme: Theme) => ({
-  borderRadius: 24,
-  [theme.breakpoints.up('md')]: { borderRadius: 32 },
+  borderRadius: 'var(--stage-corner, 24px)',
+  [theme.breakpoints.up('md')]: { borderRadius: 'var(--stage-corner, 32px)' },
 });
 
 /** Presentation only. Each player owns its launch, origin policy, permissions and progress. */

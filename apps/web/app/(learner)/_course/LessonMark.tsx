@@ -1,33 +1,42 @@
 'use client';
 
-import { BookIcon, ChatIcon, FileIcon, PlayIcon, TargetIcon, UsersIcon } from '@open-lms/maker-ui';
+import { UsersIcon, type MakerIconComponent } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { LinkActivity } from '@open-lms/contracts';
 import type { LinkShown } from '../../_api/link-activity';
 import type { MyCourseKind } from '../../_api/my-course';
 import { PanelTitle } from './CourseView.styles';
+import { CompletedTag } from './DoneMark';
+import {
+  ArticleIcon,
+  BookletIcon,
+  CheckedIcon,
+  OutsideIcon,
+  TalkIcon,
+  VideoIcon,
+} from './lesson-icons';
 import { Mark } from './LessonMark.styles';
 import { useLessonFrame } from './look';
 import type { Playable } from './use-course';
 
-const LESSON_ICONS: Readonly<Record<MyCourseKind | LinkActivity, typeof BookIcon>> = {
-  link: FileIcon,
-  video: PlayIcon,
-  coach: ChatIcon,
+const LESSON_ICONS: Readonly<Record<MyCourseKind | LinkActivity, MakerIconComponent>> = {
+  link: ArticleIcon,
+  video: VideoIcon,
+  coach: TalkIcon,
   roleplay: UsersIcon,
-  lti: TargetIcon,
-  assessment: TargetIcon,
-  simulation: TargetIcon,
-  scorm: BookIcon,
-  cmi5: BookIcon,
-  other: BookIcon,
+  lti: OutsideIcon,
+  assessment: CheckedIcon,
+  simulation: BookletIcon,
+  scorm: BookletIcon,
+  cmi5: BookletIcon,
+  other: BookletIcon,
 };
 
 /** A link that is more than a page looks like what it is. */
 export const iconOf = ({
   kind,
   activity,
-}: { kind: MyCourseKind | null } & LinkShown): typeof BookIcon =>
+}: { kind: MyCourseKind | null } & LinkShown): MakerIconComponent =>
   LESSON_ICONS[activity ?? kind ?? 'other'];
 
 interface LessonMarkProps {
@@ -37,7 +46,8 @@ interface LessonMarkProps {
 }
 
 /** What a lesson that is not a video looks like before it opens: its icon and its name. */
-export function LessonMark({ course: { course }, plain }: LessonMarkProps): JSX.Element | null {
+export function LessonMark({ course: lesson, plain }: LessonMarkProps): JSX.Element | null {
+  const { course, state } = lesson;
   const isFramed = useLessonFrame() !== null;
   const Icon = iconOf(course);
   if (isFramed) {
@@ -45,11 +55,14 @@ export function LessonMark({ course: { course }, plain }: LessonMarkProps): JSX.
   }
   // The page's own heading under the player says the name to a screen reader.
   return (
-    <Mark aria-hidden="true">
-      <span>
-        <Icon size={26} />
-      </span>
-      {course.title}
-    </Mark>
+    <>
+      {state === 'completed' ? <CompletedTag /> : null}
+      <Mark aria-hidden="true">
+        <span>
+          <Icon size={28} strokeWidth={1.5} />
+        </span>
+        {course.title}
+      </Mark>
+    </>
   );
 }

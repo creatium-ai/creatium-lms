@@ -1,14 +1,13 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { FILL, TEAL } from './tones';
+import { BELOW_TABLET } from './Outline.styles';
+import { FILL, GOLD, ON_GOLD, ON_TEAL, TEAL, tealAt } from './tones';
 import { fitsScreen, frameCorner } from '../../_ui/ContentFrame';
 
 const DISC = 'clamp(50px, 16vw, 84px)';
-// Over a picture nobody chose the colors of, only a see-through white stays quiet on all of them.
-const UNWATCHED = 'rgb(255 255 255 / 34%)';
-const PAPER = 'var(--glass-solid, #fff)';
-const DARK = '12 52 57';
+const LINE = 7;
+const PHONE_LINE = 6;
 
 /** The place the video will play in: as large as the player that takes it over. */
 export const CoverFrame = styled('div')(({ theme }) => ({
@@ -73,86 +72,50 @@ export const Disc = styled('span')({
   placeItems: CENTER,
   width: DISC,
   height: DISC,
-  color: TEAL,
-  background: PAPER,
+  color: ON_GOLD,
+  background: GOLD,
   borderRadius: '50%',
-  '& svg': { width: '46%', height: '46%' },
-  '&[data-solid] svg *': { fill: 'currentColor' },
+  '& svg': { width: '43%', height: '43%' },
+  '&[data-solid] svg': { width: '47.6%', height: '47.6%' },
+  '&[data-solid] svg *': { fill: 'currentColor', stroke: 'none' },
 });
 
-/** In the corner once it is done. The press goes through it. */
-export const Tag = styled('span')(({ theme }) => ({
-  ...theme.typography.label,
+/** Over the picture, at its bottom. The press goes through it. */
+export const Tag = styled('span')({
   position: 'absolute',
-  top: 16,
-  left: 16,
-  display: 'inline-flex',
-  alignItems: CENTER,
-  gap: 6,
-  padding: '5px 12px',
-  color: TEAL,
-  background: PAPER,
-  borderRadius: 99,
-  pointerEvents: 'none',
-  [theme.breakpoints.down('sm')]: {
-    ...theme.typography.caption,
-    top: 10,
-    left: 10,
-    padding: '3px 9px',
-  },
-}));
-
-/** Along the bottom of the picture: where it goes on, how far it is and how long it takes. */
-export const Foot = styled('div')(({ theme }) => ({
-  ...theme.typography.body,
-  position: 'absolute',
-  inset: 'auto 0 0',
+  bottom: 18,
+  left: 18,
   display: 'flex',
   alignItems: CENTER,
-  gap: 14,
-  padding: '56px 24px 20px',
+  height: 32,
+  padding: '0 13px',
+  fontSize: 13.5,
+  fontWeight: 500,
+  lineHeight: '22px',
+  letterSpacing: 0,
   fontVariantNumeric: 'tabular-nums',
-  color: '#fff',
-  background: `linear-gradient(transparent, rgb(${DARK} / 76%) 62%, rgb(${DARK} / 88%))`,
+  color: ON_TEAL,
+  background: tealAt(92),
+  borderRadius: 8,
   pointerEvents: 'none',
-  '& > :last-child': { marginInlineStart: 'auto' },
-  [theme.breakpoints.down('sm')]: {
-    ...theme.typography.caption,
-    gap: 10,
-    padding: '32px 14px 10px',
+  '&[data-end]': { right: 18, left: 'auto' },
+  [BELOW_TABLET]: {
+    bottom: 16,
+    left: 12,
+    height: 27,
+    padding: '0 10px',
+    fontSize: 12.5,
+    '&[data-end]': { right: 12 },
   },
-}));
-
-export const Watched = styled('span')({
-  flex: 1,
-  height: 5,
-  overflow: 'hidden',
-  background: UNWATCHED,
-  borderRadius: 5,
-  '& > span': { display: 'block', height: WHOLE, background: 'var(--gold-soft)', borderRadius: 5 },
 });
 
-/** One short line under the picture, which opens for the rest of the rule. */
-export const Rule = styled('details')(({ theme }) => ({
-  ...theme.typography.body,
-  color: theme.maker.text.secondary,
-  '& summary': {
-    display: 'inline-flex',
-    alignItems: CENTER,
-    gap: 6,
-    minHeight: 44,
-    listStyle: 'none',
-    cursor: 'pointer',
-    borderRadius: theme.maker.corner.controlSm,
-  },
-  // The line on the picture says it too.
-  '@media (width < 360px)': { '& summary span': { display: 'none' } },
-  '& summary::-webkit-details-marker': { display: 'none' },
-  '& summary:focus-visible': {
-    outline: `2px solid ${theme.maker.border.focused}`,
-    outlineOffset: 2,
-  },
-  '&[open] summary svg': { transform: 'rotate(180deg)' },
-  '& p': { margin: 0 },
-  [theme.breakpoints.down('sm')]: theme.typography.bodySm,
-}));
+/** Along the whole bottom edge of the picture. */
+export const Watched = styled('span')({
+  position: 'absolute',
+  inset: 'auto 0 0',
+  height: LINE,
+  background: TEAL,
+  pointerEvents: 'none',
+  '& > span': { display: 'block', height: WHOLE, background: GOLD },
+  [BELOW_TABLET]: { height: PHONE_LINE },
+});
