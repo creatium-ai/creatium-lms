@@ -30,7 +30,7 @@ export function PageNote({ values, addressId, disabled, onLink }: PageNoteProps)
     </Button>
   ) : undefined;
   return (
-    <Said role="status">
+    <Said aria-live="polite">
       {isPageForFile(values) ? (
         <Notice tone="warning" action={action}>
           {C.note}
