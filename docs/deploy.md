@@ -1599,6 +1599,8 @@ clear those variables on the API and restart it. Any settings saved in the LMS a
 Keycloak. They still need `SMTP_*` and `MAIL_FROM` on the `auth` service. See
 [Forgotten passwords](#forgotten-passwords).
 
+With email set up, an admin can also [email learners about new courses](course-emails.md).
+
 An invite gives a person their place in the LMS. It makes their sign-in account too only when
 [that is set up](#accounts-made-by-an-invite). Otherwise, unless your organisation's own sign-in
 (school or company) already knows them, an administrator of the bundled sign-in server

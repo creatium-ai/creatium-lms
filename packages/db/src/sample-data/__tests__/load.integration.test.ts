@@ -209,6 +209,7 @@ describe('loading', () => {
       lti_access_tokens: 0,
       lti_subjects: 0,
       // None: the sample sends nobody an email.
+      course_email_settings: 0,
       mail_queue: 0,
       // None: an organisation without a row has the defaults.
       mcp_settings: 0,

@@ -164,7 +164,7 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
-  registerMailRoutes(api, db, options.mail);
+  registerMailRoutes(api, db, options.mail, invites);
 }
 
 /** The launch routes exist only on an install that holds a launch key. */

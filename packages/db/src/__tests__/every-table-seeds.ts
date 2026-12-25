@@ -221,6 +221,7 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   await db
     .insert(schema.mcpSettings)
     .values({ organisationId: org, enabled: true, chatgpt: false, claude: true, version: 1 });
+  await db.insert(schema.courseEmailSettings).values({ organisationId: org });
   // One for the whole server, so they are there already when a second company is seeded.
   await db.insert(schema.mailQueueTurn).values({}).onConflictDoNothing();
   await db
