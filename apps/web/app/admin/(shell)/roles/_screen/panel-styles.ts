@@ -46,7 +46,7 @@ export const Lines = styled('ul')(({ theme }) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.maker.space.sm,
-    minHeight: 40,
+    paddingBlock: theme.maker.space.sm,
     color: theme.maker.text.primary,
   },
   '& > li + li': { borderTop: `1px solid ${theme.maker.border.default}` },
