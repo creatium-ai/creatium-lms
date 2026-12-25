@@ -156,6 +156,32 @@ describe('a course that is a tool as a whole', () => {
   });
 });
 
+describe('the address a tool lesson opens at', () => {
+  const HTTP = 'http://tool.example.test/launch';
+  const refused = { status: 'tool_not_openable', at: { module: 0, item: 1 } };
+
+  it('has to be https, whether it is its own, its tool’s or from the library', async () => {
+    const plain = (await seedLtiTool(t.db, org, { targetLinkUri: HTTP })).id;
+    const libraryItemId = await seedLibraryItem(t.db, org, {
+      ...toolItem(toolId),
+      contentUrl: HTTP,
+    });
+    for (const item of [lesson(toolId, HTTP), lesson(plain, ''), { libraryItemId }]) {
+      const courseId = await draft();
+      expect(await save(courseId, [page, item])).toEqual(refused);
+      expect(await itemsOf(courseId)).toEqual([]);
+    }
+  });
+
+  it('may be another one where the install says so', async () => {
+    const courseId = await draft();
+    const modules = [{ title: 'One', items: [lesson(toolId, HTTP)] }];
+    const saved = { courseId, revision: 0, modules, mayOpenAt: () => true };
+    const result = await saveCourseModules(t.db, unnamed(org), saved);
+    expect(result).toMatchObject({ status: 'saved' });
+  });
+});
+
 describe('a tool lesson from the library', () => {
   it('is copied with its tool, and is no longer the one from there with another tool', async () => {
     const libraryItemId = await seedLibraryItem(t.db, org, toolItem(toolId));

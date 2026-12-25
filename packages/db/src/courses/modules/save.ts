@@ -15,7 +15,7 @@ import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
 import { haveAllPages } from '../../lesson-pages/read.js';
 import { withOwnPages } from './own-pages.js';
-import { withLiveTools } from './tools.js';
+import { type MayOpenAt, overHttps, withLiveTools } from './tools.js';
 import { nextRevision } from './revision.js';
 import {
   canBeFirstItem,
@@ -34,6 +34,8 @@ export interface SavedModules {
   /** The one the author started from. */
   revision: number;
   modules: SentModule[];
+  /** The addresses this install opens a tool at. Left out: only https. */
+  mayOpenAt?: MayOpenAt;
 }
 
 /**
@@ -54,12 +56,13 @@ export type SaveRefusal =
 /**
  * `counts` is null when the list was the same as before, so nothing was written. `finished` is how
  * many people the new list finished, left out when nobody. `no_such_tool`: the tool of that item is
- * not registered, or was removed.
+ * not registered, or was removed. `tool_not_openable`: that item would open it at an address that
+ * `mayOpenAt` refuses.
  */
 export type SaveModulesResult =
   | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
-  | { status: 'not_offered' | 'no_such_tool'; at: NotOffered }
+  | { status: 'not_offered' | 'no_such_tool' | 'tool_not_openable'; at: NotOffered }
   | { status: SaveRefusal };
 
 type HeldItems = ReadonlyMap<string, ReadItem>;
@@ -152,14 +155,13 @@ async function write(
 async function completed(
   tx: Transaction,
   organisationId: string,
-  sent: readonly SentModule[],
+  { modules: sent, mayOpenAt = overHttps }: SavedModules,
 ): Promise<CopiedModule[] | Extract<SaveModulesResult, { at: NotOffered }>> {
   const copied = await copiedIn(tx, organisationId, sent);
   if (!Array.isArray(copied)) {
     return { status: 'not_offered', at: copied };
   }
-  const withTools = await withLiveTools(tx, organisationId, copied);
-  return Array.isArray(withTools) ? withTools : { status: 'no_such_tool', at: withTools };
+  return withLiveTools(tx, organisationId, copied, mayOpenAt);
 }
 
 // One that was there before stays while the course is unpublished: its author can take it out.
@@ -170,14 +172,14 @@ async function saveInto(
   tx: Transaction,
   actor: AuditActor,
   course: CourseRow,
-  { revision, modules: sent }: SavedModules,
+  saved: SavedModules,
 ): Promise<SaveModulesResult> {
   const current = await readModules(tx, course);
-  const refused = refusalBefore(course, current, revision);
+  const refused = refusalBefore(course, current, saved.revision);
   if (refused) {
     return { status: refused };
   }
-  const complete = await completed(tx, course.organisationId, sent);
+  const complete = await completed(tx, course.organisationId, saved);
   if (!Array.isArray(complete)) {
     return complete;
   }
@@ -200,11 +202,11 @@ async function saveInto(
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };
   }
-  const saved = await write(tx, course, await withOwnPages(tx, ready.plan), held);
+  const written = await write(tx, course, await withOwnPages(tx, ready.plan), held);
   const counts = countsOf(ready.plan);
   const details = countsToRecord(counts);
   await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
-  return { status: 'saved', ...saved, counts };
+  return { status: 'saved', ...written, counts };
 }
 
 /** Makes the modules of a course the ones sent: all of it, or nothing. */

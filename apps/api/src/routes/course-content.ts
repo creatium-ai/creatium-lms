@@ -18,28 +18,34 @@ export const noSuchTool = (at = 'content'): ApiError =>
 
 type SentContent = CourseContentInput | ItemContentInput | LibraryContentInput;
 
-/**
- * An LTI launch hands over a signed token, so it goes to an https address like the tool's own.
- * Content without one takes the tool's, which may date from when http was allowed.
- */
+/** A launch hands over a signed token, so it goes to https, unless the install allows http. */
+export const mayOpenAt =
+  (lti: () => LtiContext) =>
+  (url: string): boolean =>
+    new URL(url).protocol !== 'http:' || lti().settings.allowHttpTools;
+
+/** What was sent has an http address, or takes that of a tool from when http was allowed. */
+export const notOverHttps = (hasAddress: boolean, at = 'content'): ApiError =>
+  new ApiError('validation_failed', 'An LTI tool opens over https', [
+    hasAddress
+      ? { path: `${at}.url`, message: 'Give an https address' }
+      : { path: `${at}.toolId`, message: 'This tool has an http address; change it first' },
+  ]);
+
+/** Refuses a course or a library item that would open its tool over http. */
 export async function requireHttps(
   db: () => Database,
   { organisationId }: { organisationId: string },
   content: SentContent | undefined,
   lti: () => LtiContext,
-  at = 'content',
 ): Promise<void> {
   if (content?.kind !== 'lti') {
     return;
   }
   const url =
     content.url ?? (await findLtiTool(db(), organisationId, content.toolId))?.targetLinkUri;
-  if (url && new URL(url).protocol === 'http:' && !lti().settings.allowHttpTools) {
-    throw new ApiError('validation_failed', 'An LTI tool opens over https', [
-      content.url
-        ? { path: `${at}.url`, message: 'Give an https address' }
-        : { path: `${at}.toolId`, message: 'This tool has an http address; change it first' },
-    ]);
+  if (url && !mayOpenAt(lti)(url)) {
+    throw notOverHttps(content.url !== undefined);
   }
 }
 
