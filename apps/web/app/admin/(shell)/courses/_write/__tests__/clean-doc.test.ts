@@ -50,6 +50,8 @@ const PARTS: PageBlock[] = [
   { type: 'image', attrs: { pictureId: PICTURE, alt: 'A desk' } },
   { type: 'image', attrs: { pictureId: PICTURE, alt: '', size: 'small', caption: 'By hand' } },
   { type: 'video', attrs: { url: 'https://videos.example.org/1' } },
+  { type: 'embed', attrs: { url: 'https://example.org/chart', title: 'Calls', height: 'tall' } },
+  { type: 'embed', attrs: { url: 'https://example.org/map', title: 'Map' } },
   { type: 'button', attrs: { label: 'Practice', url: 'https://example.org/practice' } },
   { type: 'note', content: [line('Listen'), list] },
   {

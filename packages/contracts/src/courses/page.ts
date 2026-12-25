@@ -8,6 +8,8 @@ export * from './page-blocks.js';
 export const MAX_PAGE_LENGTH = 200_000;
 export const MAX_PAGE_PICTURES = 50;
 export const MAX_PAGE_VIDEOS = 20;
+export const MAX_PAGE_EMBEDS = 10;
+
 /** What someone wrote: a tree of named parts. It is never HTML, and nothing in it is. */
 export interface PageDoc {
   type: 'doc';
@@ -16,14 +18,14 @@ export interface PageDoc {
 
 const docWith = (
   href: z.ZodType<string, string>,
-  video: z.ZodType<string, string>,
+  framed: z.ZodType<string, string>,
 ): z.ZodType<PageDoc, PageDoc> =>
-  z.strictObject({ type: z.literal('doc'), content: z.array(blockWith(href, video)) });
+  z.strictObject({ type: z.literal('doc'), content: z.array(blockWith(href, framed)) });
 
 const countOf = ({ content }: PageDoc, type: PageBlock['type']): number =>
   content.filter((block) => block.type === type).length;
 
-/** A browser shows no http page inside an https one, and a video plays inside the page. */
+/** A browser shows no http page inside an https one, and videos and embeds are inside the page. */
 export const PageVideoUrl = ContentUrl.refine((url) => url.startsWith('https:'), {
   message: 'Give an https address',
 });
@@ -32,7 +34,8 @@ export const PageVideoUrl = ContentUrl.refine((url) => url.startsWith('https:'),
 export const PageDocInput = docWith(ContentUrl, PageVideoUrl)
   .refine((doc) => JSON.stringify(doc).length <= MAX_PAGE_LENGTH, 'The page is too long')
   .refine((doc) => countOf(doc, 'image') <= MAX_PAGE_PICTURES, 'The page has too many pictures')
-  .refine((doc) => countOf(doc, 'video') <= MAX_PAGE_VIDEOS, 'The page has too many videos');
+  .refine((doc) => countOf(doc, 'video') <= MAX_PAGE_VIDEOS, 'The page has too many videos')
+  .refine((doc) => countOf(doc, 'embed') <= MAX_PAGE_EMBEDS, 'The page has too many embeds');
 
 /**
  * A page as it is kept. It is read by this shape each time it is sent on, so a row that did not
@@ -41,7 +44,7 @@ export const PageDocInput = docWith(ContentUrl, PageVideoUrl)
  */
 export const PageDoc = docWith(
   z.string().regex(/^https?:\/\//i, 'Not the address of a web page'),
-  z.string().regex(/^https:\/\//i, 'Not the https address of a video'),
+  z.string().regex(/^https:\/\//i, 'Not an https address'),
 );
 
 export const pagePictures = ({ content }: PageDoc): string[] => [
