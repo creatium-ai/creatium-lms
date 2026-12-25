@@ -39,10 +39,11 @@ async function seedPeople(w: World, { org, sales }: Tree): Promise<Record<Who, A
   };
 }
 
-async function turn(admin: Actor, id: McpToolGroup, on: boolean) {
+/** Moves the switch of one group, as the settings page does. */
+async function turn(admin: Actor, group: McpToolGroup, on: boolean) {
   const now = McpSettings.parse((await admin.call('get', '/admin/mcp')).body);
   const { enabled, claude, chatgpt, version } = now;
-  const body = { enabled, claude, chatgpt, version, groups: [{ id, on }] };
+  const body = { enabled, claude, chatgpt, version, groups: [{ id: group, on }] };
   expect((await admin.call('patch', '/admin/mcp', body)).status).toBe(200);
 }
 

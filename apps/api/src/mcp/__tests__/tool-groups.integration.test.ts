@@ -166,6 +166,16 @@ describe('the settings of the groups', () => {
     );
   });
 
+  it('leave people off when a page from before their tools saves another group', async () => {
+    const { admin, turnOff, turnOn, settings } = await company();
+    const assistant = await assistantOf(admin);
+    await turnOff('courses');
+    expect(idsOf((await settings()).groups?.filter(({ on }) => on))).toEqual(['learning']);
+    expect(await assistant.tools()).toEqual(sorted(LEARNING));
+    await turnOn('people');
+    expect(await assistant.tools()).toContain('find_people');
+  });
+
   it('stay as they are when an older page saves without them', async () => {
     const { admin, turnOff, settings } = await company();
     const { version } = await turnOff('courses');

@@ -3,8 +3,9 @@
 Learners can use their LMS from AI assistants such as Claude and ChatGPT. The API serves the
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
-People who make courses can also have it read the courses of their company, drafts too. Admins and
-managers can have it find people, groups and teams, and read how their learning goes.
+People who make courses can also have it read the courses of their company, drafts too. Once an
+admin turns that on, admins and managers can have it find people, groups and teams, and read how
+their learning goes.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -123,8 +124,8 @@ and a call by name is "not found".
 | `get_course_content`    | `GET /courses/:courseId/content`     | Details, modules and lessons in order, and the revision of the course and pages |
 | `get_lesson_page`       | `GET /lesson-pages/:pageId/markdown` | One written page as Markdown, with its revision                                 |
 
-Six more read people, groups and teams. Admins and managers of the whole company have all six. The
-manager of a team has the four that know about teams, and sees only their own teams and the people
+Six more read people, groups and teams. They are the group `people`, which is off until an admin turns
+it on. Then admins and managers of the whole company have all six. The manager of a team has the four that know about teams, and sees only their own teams and the people
 in them.
 
 | Tool                 | Route                        | Who             | What the assistant gets                                                 |
@@ -350,10 +351,11 @@ data already shared. Discovery remains public on an enabled installation.
   roles, job role, teams, and skill levels, targets and gaps. Course tools also share enrolments,
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
-  published or not. For admins and managers it is also names, emails, roles, groups and teams of the
-  people they may see, and how each of them does in their courses: progress, dates, time spent and
-  scores. An admin can turn each of these off on its own, as each group of tools has a switch. Turn
-  MCP on only where the rest may leave the install for the assistants people use.
+  published or not. Once an admin turns on the tools for people, it is also names, emails, roles,
+  groups and teams of the people that admins and managers may see. Once an admin turns on the tools
+  for progress, it is also how each of them does in their courses: progress, dates, time spent and
+  scores. Each group of tools has a switch of its own. Turn MCP on only where the rest may leave the
+  install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in
   routes, even when a token also names the web audience. Existing web clients retain their
