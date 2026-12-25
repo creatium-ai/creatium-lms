@@ -1,0 +1,162 @@
+import { and, count, eq, isNull } from 'drizzle-orm';
+import { type Transaction } from '../../audit.js';
+import {
+  courses,
+  courseSurveys,
+  enrolments,
+  surveyAnswers,
+  surveyAsked,
+  type SurveyAnswersJson,
+  type SurveyQuestionJson,
+} from '../../schema.js';
+import { type Database } from '../../sign-in.js';
+import { type SurveySettings } from './settings.js';
+
+/** The same number as SURVEY_GROUP in @open-lms/contracts; an API test keeps them equal. */
+export const SHOWN_TOGETHER = 3;
+
+export interface MySurveyKey {
+  organisationId: string;
+  userId: string;
+  courseId: string;
+}
+export type GivenAnswer = { questionId: string } & SurveyAnswersJson[string];
+export interface SurveySent {
+  /** What the learner was told about their name. */
+  withNames: boolean;
+  answers: readonly GivenAnswer[];
+}
+export type MySurveyResult =
+  | { status: 'found'; survey: Omit<SurveySettings, 'enabled'> | null }
+  | { status: 'not_found' | 'not_enrolled' };
+/** `closed`: nothing is asked of this person now. `changed`: not what they were shown. */
+export type SurveyDone = 'done' | 'not_found' | 'not_enrolled' | 'closed' | 'changed';
+
+async function findAsked(db: Database | Transaction, key: MySurveyKey) {
+  const [row] = await db
+    .select({
+      enrolmentId: enrolments.id,
+      completedAt: enrolments.completedAt,
+      outcome: surveyAsked.outcome,
+      enabled: courseSurveys.enabled,
+      withNames: courseSurveys.withNames,
+      questions: courseSurveys.questions,
+    })
+    .from(courses)
+    .leftJoin(
+      enrolments,
+      and(
+        eq(enrolments.courseId, courses.id),
+        eq(enrolments.userId, key.userId),
+        isNull(enrolments.removedAt),
+      ),
+    )
+    .leftJoin(surveyAsked, eq(surveyAsked.enrolmentId, enrolments.id))
+    .leftJoin(courseSurveys, eq(courseSurveys.courseId, courses.id))
+    .where(and(eq(courses.id, key.courseId), eq(courses.organisationId, key.organisationId)));
+  if (!row) {
+    return { status: 'not_found' } as const;
+  }
+  const { enrolmentId, completedAt, outcome, enabled, withNames, questions } = row;
+  if (enrolmentId === null) {
+    return { status: 'not_enrolled' } as const;
+  }
+  const survey =
+    completedAt && enabled && questions ? { withNames: withNames === true, questions } : null;
+  return { status: 'found', enrolmentId, outcome, survey } as const;
+}
+
+/** What a person is asked about a course they finished, until they send or skip it. */
+export async function findMySurvey(db: Database, key: MySurveyKey): Promise<MySurveyResult> {
+  const asked = await findAsked(db, key);
+  return asked.status === 'found'
+    ? { status: 'found', survey: asked.outcome === null ? asked.survey : null }
+    : asked;
+}
+
+function fits(questions: readonly SurveyQuestionJson[], answer: GivenAnswer): boolean {
+  const question = questions.find(({ id }) => id === answer.questionId);
+  if ('optionId' in answer) {
+    return question?.options.some(({ id }) => id === answer.optionId) ?? false;
+  }
+  return question?.kind === ('stars' in answer ? 'stars' : 'text');
+}
+
+const byQuestion = (answers: readonly GivenAnswer[]): SurveyAnswersJson =>
+  Object.fromEntries(answers.map(({ questionId, ...value }) => [questionId, value]));
+
+/** With enough of them waiting, all are shown at once: none can be told to be the latest. */
+async function showWaiting(tx: Transaction, courseId: string): Promise<void> {
+  const waiting = and(eq(surveyAnswers.courseId, courseId), eq(surveyAnswers.shown, false));
+  const [{ people }] = await tx.select({ people: count() }).from(surveyAnswers).where(waiting);
+  if (people >= SHOWN_TOGETHER) {
+    await tx.update(surveyAnswers).set({ shown: true }).where(waiting);
+  }
+}
+
+async function keepAnswers(
+  tx: Transaction,
+  { organisationId, courseId, userId }: MySurveyKey,
+  { withNames, answers }: SurveySent,
+): Promise<void> {
+  await tx.insert(surveyAnswers).values({
+    organisationId,
+    courseId,
+    ...(withNames ? { userId, answeredAt: new Date() } : {}),
+    shown: withNames,
+    answers: byQuestion(answers),
+  });
+  if (!withNames) {
+    await showWaiting(tx, courseId);
+  }
+}
+
+/**
+ * Held to the end: two people who send at once are counted one after the other, and the choice about
+ * names stays as it was read.
+ */
+async function holdSurvey(tx: Transaction, key: MySurveyKey): Promise<void> {
+  const { courseId, organisationId } = courseSurveys;
+  await tx
+    .select({ courseId })
+    .from(courseSurveys)
+    .where(and(eq(courseId, key.courseId), eq(organisationId, key.organisationId)))
+    .for('update');
+}
+
+/** Without `sent`, the person skips it. Asked again after either, it is done and changes nothing. */
+export const finishMySurvey = (
+  db: Database,
+  key: MySurveyKey,
+  sent?: SurveySent,
+): Promise<SurveyDone> =>
+  db.transaction(async (tx) => {
+    await holdSurvey(tx, key);
+    const asked = await findAsked(tx, key);
+    if (asked.status !== 'found') {
+      return asked.status;
+    }
+    const { enrolmentId, outcome, survey } = asked;
+    if (outcome !== null) {
+      return 'done';
+    }
+    if (survey === null) {
+      return 'closed';
+    }
+    const isAsShown =
+      !sent ||
+      (sent.withNames === survey.withNames &&
+        sent.answers.every((answer) => fits(survey.questions, answer)));
+    if (!isAsShown) {
+      return 'changed';
+    }
+    await tx.insert(surveyAsked).values({
+      enrolmentId,
+      organisationId: key.organisationId,
+      outcome: sent ? 'sent' : 'skipped',
+    });
+    if (sent) {
+      await keepAnswers(tx, key, sent);
+    }
+    return 'done';
+  });

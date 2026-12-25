@@ -188,6 +188,10 @@ describe('loading', () => {
       admin_home_pictures: 0,
       brand_logos: 0,
       course_pictures: 0,
+      // None yet: a course asks for feedback once its author says so.
+      course_surveys: 0,
+      survey_asked: 0,
+      survey_answers: 0,
       ai_coaches: 0,
       brand_looks: 0,
       learning_paths: 0,

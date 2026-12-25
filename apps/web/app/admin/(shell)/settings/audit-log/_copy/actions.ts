@@ -52,6 +52,7 @@ const ACTIONS: Readonly<Record<AuditAction, string>> = {
   'video_upload.cancelled': 'Canceled the upload of a video',
   'video_upload.refused': 'Could not upload a video',
   'course.modules_changed': 'Changed the modules of a course',
+  'course.survey_changed': 'Changed the feedback a course asks for',
   'enrolment.added': 'Enrolled a person in a course',
   'enrolment.removed': 'Took back an enrollment',
   'enrolment.due_changed': 'Changed the due date of a person in a course',
