@@ -1,6 +1,6 @@
 'use client';
 
-import { styled } from '@mui/material/styles';
+import { styled, type Theme } from '@mui/material/styles';
 
 /** The learners. It takes focus after a page change, so it has no outline of its own. */
 export const Stack = styled('div')(({ theme }) => ({
@@ -16,11 +16,34 @@ export const Section = styled('section')(({ theme }) => ({
   '& > :not(:empty) + *': { marginTop: theme.maker.space.md },
 }));
 
-/** Enrolling, where the page has no picture to offer it on. */
+/** Whom the list shows, the file, and enrolling where the page has no picture to offer it on. */
 export const Head = styled('div')(({ theme }) => ({
   display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
   justifyContent: 'flex-end',
-  [theme.breakpoints.down('sm')]: { '& > *': { flex: 1, minHeight: 44 } },
+  gap: theme.maker.space.sm,
+  [theme.breakpoints.down('sm')]: { '& > button': { flex: '1 1 100%', minHeight: 44 } },
+}));
+
+/** On a phone the filter and the file each have half of the row. */
+const half = (theme: Theme) => ({
+  [theme.breakpoints.down('sm')]: {
+    flex: '1 1 0',
+    minWidth: 0,
+    '& button': { width: '100%', maxWidth: 'none', paddingInline: 12 },
+  },
+});
+
+export const Filter = styled('div')(({ theme }) => ({
+  marginInlineEnd: 'auto',
+  ...half(theme),
+}));
+
+/** Wide enough for the words of both states, so nothing moves while a file is made. */
+export const Export = styled('div')(({ theme }) => ({
+  '& button': { minWidth: 152 },
+  ...half(theme),
 }));
 
 /** The word, then a short bar. A phone has the bar first, so the words end on one line. */

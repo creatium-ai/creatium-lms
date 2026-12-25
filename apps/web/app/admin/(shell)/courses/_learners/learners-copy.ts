@@ -1,3 +1,5 @@
+import { LEARNERS_FILE_ROWS, type LearnerStatus } from '@open-lms/contracts';
+import type { FileProblem } from '../../../_ui/useFileExport';
 import type { ListProblem } from '../_list/load';
 
 export const LEARNERS_COPY = {
@@ -34,6 +36,29 @@ export const LEARNERS_COPY = {
   removeBody:
     'They can no longer open the course. What they did so far is kept, and comes back if you enroll them again.',
 } as const;
+
+/** The words of the list, not those of the API. */
+export const STATUS_WORDS: Readonly<Record<LearnerStatus, string>> = {
+  all: 'All learners',
+  finished: 'Done',
+  late: 'Overdue',
+  not_finished: 'Not done',
+};
+
+/** Why a filter leaves nobody. */
+export const NOBODY: Readonly<Record<Exclude<LearnerStatus, 'all'>, string>> = {
+  finished: 'Nobody is done yet',
+  late: 'Nobody is overdue',
+  not_finished: 'Nobody still has this to do',
+};
+export const SHOW_ALL = 'Show all learners';
+
+export const EXPORT_COPY = { label: 'Export CSV', busy: 'Exporting' } as const;
+export const EXPORT_PROBLEMS = {
+  too_broad: `One file holds up to ${LEARNERS_FILE_ROWS.toLocaleString('en-US')} people. Show fewer with the filter, then export again.`,
+  refused: 'You can no longer export these people. Reload the page to see why.',
+  failed: 'The file could not be made just now. Try again.',
+} as const satisfies Record<FileProblem, string>;
 
 export const learnersCount = (count: number): string =>
   count === 1 ? '1 learner on this page' : `${count} learners on this page`;

@@ -22,7 +22,7 @@ const show = ({ after = null, next = null, rows = [], can = false }: Page = {}) 
   renderInTheme(
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
-      view={{ kind: 'learners', rows, after, next }}
+      view={{ kind: 'learners', status: 'all', rows, after, next }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: can, remove: can } as never}
     />,

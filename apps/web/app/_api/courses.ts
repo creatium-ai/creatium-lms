@@ -5,11 +5,14 @@ import {
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
+  type LearnerStatus,
   type OwnDueDate,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
 import { cache } from 'react';
 import { callAdminApi, type ApiResult, type ApiSession } from './admin-call';
+import type { ApiResult as AnswerOf } from './call';
+import { callApiFile } from './call-file';
 import { CategoryPage, Course, CoursePage } from './course-shape';
 
 const COURSES = '/courses';
@@ -131,3 +134,10 @@ export const fetchCourseLearners = (
   session?: ApiSession,
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
+
+/** The same people as a CSV file, narrowed by the list's own filter. */
+export const fetchLearnersCsv = (
+  id: string,
+  status: LearnerStatus,
+): Promise<AnswerOf<ArrayBuffer>> =>
+  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query: { status } });

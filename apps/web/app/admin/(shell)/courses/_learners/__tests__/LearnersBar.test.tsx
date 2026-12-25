@@ -1,0 +1,159 @@
+import type { LearnerStatus } from '@open-lms/contracts';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aLearner } from '../../../../../../test/courses';
+import { renderInTheme } from '../../../../../../test/render';
+import { LearnersSection } from '../LearnersSection';
+import type { LearnersView } from '../load';
+import { toRow } from '../model';
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/admin/courses/c1',
+}));
+vi.mock('../../_actions/actions', () => ({}));
+
+interface Shown {
+  status?: LearnerStatus;
+  after?: string | null;
+  nobody?: boolean;
+  enrol?: boolean;
+  problem?: boolean;
+}
+function section({ status = 'all', after = null, nobody, enrol = false, problem }: Shown = {}) {
+  const rows = nobody ? [] : [toRow(aLearner())];
+  const learners = { kind: 'learners', status, rows, after, next: null } as const;
+  const failed = { kind: 'problem', problem: { kind: 'forbidden' } } as const;
+  const view: LearnersView = problem ? failed : learners;
+  return (
+    <LearnersSection
+      course={{ id: 'c1', title: 'Fire safety' }}
+      view={view}
+      base="/admin/analytics/c1?course=Fire+safety"
+      abilities={{ enrol, remove: false } as never}
+    />
+  );
+}
+const show = (shown?: Shown) => renderInTheme(section(shown));
+const filter = () => screen.queryByRole('button', { name: /^Show: / });
+const exporting = () => screen.queryByRole<HTMLButtonElement>('button', { name: 'Export CSV' });
+const push = (to: string) => expect(router.push).toHaveBeenCalledWith(to, { scroll: false });
+
+const send = vi.fn<typeof fetch>();
+const saved: string[] = [];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  saved.length = 0;
+  vi.stubGlobal('fetch', send);
+  vi.stubGlobal(
+    'URL',
+    Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }),
+  );
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push(this.download);
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('the filter of the learners', () => {
+  it('says whom the list shows, and marks that choice', async () => {
+    show({ status: 'late' });
+    await userEvent.click(filter()!);
+    const choices = screen.getAllByRole('menuitemradio');
+    expect(choices.map((one) => one.textContent)).toEqual([
+      'All learners',
+      'Done',
+      'Overdue',
+      'Not done',
+    ]);
+    expect(filter()?.getAttribute('aria-label')).toBe('Show: Overdue');
+    expect(choices.map((one) => one.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'false',
+      'true',
+      'false',
+    ]);
+  });
+
+  it('goes to the first page of what was chosen, and keeps the rest of the address', async () => {
+    show({ after: 'c9' });
+    await userEvent.click(filter()!);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Overdue' }));
+    push('/admin/analytics/c1?course=Fire+safety&status=late');
+  });
+
+  it.each([
+    ['finished', 'Nobody is done yet'],
+    ['late', 'Nobody is overdue'],
+    ['not_finished', 'Nobody still has this to do'],
+  ] as const)('says that nobody is %s, and leads back to everyone', async (status, words) => {
+    show({ status, nobody: true });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText('Nobody is enrolled yet')).toBeNull();
+    expect(exporting()?.disabled).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Show all learners' }));
+    push('/admin/analytics/c1?course=Fire+safety');
+  });
+
+  it('is not there while nobody was ever enrolled, or when the list could not be read', () => {
+    show({ nobody: true, enrol: true });
+    expect([filter(), exporting()]).toEqual([null, null]);
+    expect(screen.getByRole('button', { name: 'Enroll people' })).toBeTruthy();
+    cleanup();
+    show({ problem: true });
+    expect([filter(), exporting()]).toEqual([null, null]);
+  });
+
+  it('is kept by the pages of the list', () => {
+    show({ status: 'late', after: 'c9', nobody: true });
+    const back = screen.getByRole('link', { name: 'Go to the first page' });
+    expect(back.getAttribute('href')).toBe('/admin/analytics/c1?course=Fire+safety&status=late');
+  });
+});
+
+describe('Export CSV', () => {
+  it('saves everyone the filter leaves, named after the course and the day', async () => {
+    send.mockResolvedValue(new Response('a'));
+    show({ status: 'late', after: 'c9' });
+    await userEvent.click(exporting()!);
+    await waitFor(() =>
+      expect(saved).toEqual([expect.stringMatching(/^Fire safety-\d{4}-\d{2}-\d{2}\.csv$/)]),
+    );
+    expect(send.mock.calls).toEqual([['/admin/analytics/c1/export?status=late']]);
+  });
+
+  it('says that it is being made, and is not asked for twice', async () => {
+    let answer = (_: Response): void => undefined;
+    send.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show();
+    await userEvent.click(exporting()!);
+    const busy = screen.getByRole('button', { name: 'Exporting' });
+    await userEvent.click(busy);
+    expect(send).toHaveBeenCalledTimes(1);
+    answer(new Response('a'));
+    await waitFor(() => expect(exporting()).toBeTruthy());
+  });
+
+  it.each([
+    [400, 'One file holds up to 10,000 people. Show fewer with the filter, then export again.'],
+    [403, 'You can no longer export these people. Reload the page to see why.'],
+    [502, 'The file could not be made just now. Try again.'],
+  ])('says why there is no file after a %i, until the filter changes', async (status, words) => {
+    send.mockResolvedValue(new Response(null, { status }));
+    const { rerender } = show();
+    await userEvent.click(exporting()!);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
+    expect(saved).toEqual([]);
+    rerender(section({ status: 'late' }));
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+});

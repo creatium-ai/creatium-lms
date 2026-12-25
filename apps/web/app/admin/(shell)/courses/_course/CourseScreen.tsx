@@ -80,8 +80,8 @@ export interface CourseScreenProps {
   counts?: LearnerCounts | null;
   /** The same number for a published course, which the page does not wait for. */
   learnerCount?: Promise<number | undefined>;
-  /** The address asks for a later page of the learners, whether or not it could be read. */
-  laterLearners?: boolean;
+  /** The address asks for a later page of the learners or a filter, whether or not it could be read. */
+  atLearners?: boolean;
   abilities: Abilities;
   mark: Mark;
   /** The company's own address, for the link that is copied. */
@@ -115,9 +115,9 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
   );
 }
 
-/** Enrolling and a later page of the learners both open the page at its people. */
-const firstTab = ({ mark, laterLearners }: OneCourseProps): CourseTab =>
-  mark === 'enrol' || laterLearners ? 'people' : 'course';
+/** Enrolling, and a later page or a filter of the learners, open the page at its people. */
+const firstTab = ({ mark, atLearners }: OneCourseProps): CourseTab =>
+  mark === 'enrol' || atLearners ? 'people' : 'course';
 
 /** How many learners it has, or will turn out to have. */
 const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?? counts?.learners;
@@ -128,7 +128,10 @@ const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?
  */
 function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
   const list = props.learners;
-  const isWhole = list?.kind === 'learners' && list.after === null && list.next === null;
+  if (list?.kind !== 'learners' || list.status !== 'all') {
+    return numberOf(props);
+  }
+  const isWhole = list.after === null && list.next === null;
   return isWhole ? list.rows.length : numberOf(props);
 }
 
