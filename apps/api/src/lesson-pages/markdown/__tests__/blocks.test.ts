@@ -1,7 +1,7 @@
 import { MAX_PAGE_LENGTH, PageDoc } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { pageBlocks } from '../blocks.js';
-import { br, ESCAPED, FORMS, li, link, ol, p, text, ul } from './forms.js';
+import { br, ESCAPED, FORMS, li, link, ol, p, SIDE_BY_SIDE, text, ul } from './forms.js';
 
 const KEPT = 'not shown here, kept as it is';
 const page = (...content: unknown[]) => ({ type: 'doc', content });
@@ -11,6 +11,11 @@ describe('a page as Markdown', () => {
   it.each(FORMS)('writes $name', ({ block, markdown }) => {
     expect(PageDoc.safeParse(page(block)).success).toBe(true);
     expect(one(block)).toBe(markdown);
+  });
+
+  it.each(SIDE_BY_SIDE)('writes blocks side by side: $name', ({ blocks, markdown }) => {
+    expect(PageDoc.safeParse(page(...blocks)).success).toBe(true);
+    expect(pageBlocks(page(...blocks)).join('\n\n')).toBe(markdown);
   });
 
   it('gives a page block by block, in order, and nothing for an empty one', () => {

@@ -168,6 +168,7 @@ a backslash before it, so a sign without one is always ours. There is never HTML
 | Link                           | `[words](https://…)`                                            |
 | Hard break                     | A backslash at the end of the line, also in a heading           |
 | List, numbered list, quote     | `-`, `1.`, `>`; what is in a list item is indented to its words |
+| Two lists of one kind in a row | The second has the other mark, `*` or `1)`, and so on in turn   |
 | Line                           | `---`                                                           |
 | Picture                        | `![description](picture:<pictureId>)`                           |
 | Video                          | `@[video](https://…)`                                           |

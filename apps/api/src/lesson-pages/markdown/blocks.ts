@@ -3,8 +3,14 @@ import { addressOf, escapeText, isWebAddress } from './escape.js';
 import { inlineMarkdown } from './inline.js';
 import { noteFor, notesOnOthers, type PageNode, toNode } from './nodes.js';
 
+/** Where a block stands: how many lists it is in, and whether a list needs the other mark. */
+interface Place {
+  depth: number;
+  other: boolean;
+}
+
 /** Undefined for what cannot be written, such as a video without an address. */
-type Write = (node: PageNode, depth: number) => string | undefined;
+type Write = (node: PageNode, place: Place) => string | undefined;
 
 interface Kind {
   write: Write;
@@ -32,32 +38,39 @@ const heading: Write = ({ attrs, content }) => {
   return level && `${'#'.repeat(level)} ${words}`.trimEnd();
 };
 
-const quote: Write = ({ content }, depth) =>
-  indented(content.map((one) => blockMarkdown(one, depth)).join('\n\n'), '> ', '> ');
+const quote: Write = ({ content }, { depth }) =>
+  indented(
+    written(content, depth)
+      .map(({ markdown }) => markdown)
+      .join('\n\n'),
+    '> ',
+    '> ',
+  );
 
 /** A list right under a paragraph stays close to it. Everything else is an empty line apart. */
 function listItem(value: unknown, depth: number): string {
-  const parts = toNode(value).content.map((one) => ({
-    list: LISTS.has(toNode(one).type),
-    markdown: blockMarkdown(one, depth),
-  }));
-  return parts.reduce((all, { list, markdown }, at) => {
-    const close = list && at > 0 && !parts[at - 1].list;
+  const parts = written(toNode(value).content, depth);
+  return parts.reduce((all, { type, markdown }, at) => {
+    const close = LISTS.has(type) && at > 0 && !LISTS.has(parts[at - 1].type);
     return at === 0 ? markdown : all + (close ? '\n' : '\n\n') + markdown;
   }, '');
 }
 
+type Marker = (at: number) => string;
+
 const list =
-  (markerAt: (at: number) => string): Write =>
-  ({ content }, depth) =>
-    depth >= MAX_LIST_DEPTH
+  (marker: Marker, otherMarker: Marker): Write =>
+  ({ content }, { depth, other }) => {
+    const items = content.map((item, at) => {
+      const mark = (other ? otherMarker : marker)(at);
+      return { item, mark, under: ' '.repeat(mark.length) };
+    });
+    return depth >= MAX_LIST_DEPTH
       ? undefined
-      : content
-          .map((item, at) => {
-            const marker = markerAt(at);
-            return indented(listItem(item, depth + 1), marker, ' '.repeat(marker.length));
-          })
+      : items
+          .map(({ item, mark, under }) => indented(listItem(item, depth + 1), mark, under))
           .join('\n');
+  };
 
 const picture: Write = ({ attrs: { pictureId, alt } }) =>
   typeof pictureId === 'string' && PICTURE_ID.test(pictureId)
@@ -71,8 +84,24 @@ const video: Write = ({ attrs: { url } }) =>
 const KINDS = new Map<string, Kind>([
   ['paragraph', { write: paragraph }],
   ['heading', { write: heading, attrs: ['level'] }],
-  ['bulletList', { write: list(() => '- ') }],
-  ['orderedList', { write: list((at) => `${at + 1}. `) }],
+  [
+    'bulletList',
+    {
+      write: list(
+        () => '- ',
+        () => '* ',
+      ),
+    },
+  ],
+  [
+    'orderedList',
+    {
+      write: list(
+        (at) => `${at + 1}. `,
+        (at) => `${at + 1}) `,
+      ),
+    },
+  ],
   ['blockquote', { write: quote }],
   ['horizontalRule', { write: () => '---' }],
   ['image', { write: picture, attrs: ['pictureId', 'alt'] }],
@@ -80,15 +109,27 @@ const KINDS = new Map<string, Kind>([
 ]);
 const LISTS = new Set(['bulletList', 'orderedList']);
 
-function blockMarkdown(value: unknown, depth: number): string {
-  const node = toNode(value);
+function blockMarkdown(node: PageNode, place: Place): string {
   const kind = KINDS.get(node.type);
-  const markdown = kind?.write(node, depth);
+  const markdown = kind?.write(node, place);
   return markdown === undefined
     ? noteFor(node.type)
     : markdown + notesOnOthers(node, kind?.attrs ?? []);
 }
 
+/**
+ * Blocks side by side. Two lists of one kind in a row would be read as one, so they take turns
+ * with their mark.
+ */
+function written(content: readonly unknown[], depth: number) {
+  let before = { type: '', other: false };
+  return content.map(toNode).map((node) => {
+    const other = LISTS.has(node.type) && node.type === before.type && !before.other;
+    before = { type: node.type, other };
+    return { type: node.type, markdown: blockMarkdown(node, { depth, other }) };
+  });
+}
+
 /** Each block of a page as Markdown, in order. Pure, and it never throws on what is kept. */
 export const pageBlocks = (doc: unknown): string[] =>
-  toNode(doc).content.map((block) => blockMarkdown(block, 0));
+  written(toNode(doc).content, 0).map(({ markdown }) => markdown);

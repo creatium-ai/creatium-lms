@@ -114,6 +114,16 @@ export const FORMS: Form[] = [
     markdown: '- a\n\n  b\n- c',
   },
   {
+    name: 'two lists side by side, the second with the other mark',
+    block: ul(li(p(text('a')), ul(li(p(text('b')))), ul(li(p(text('c')))), ul(li(p(text('d')))))),
+    markdown: '- a\n  - b\n\n  * c\n\n  - d',
+  },
+  {
+    name: 'two numbered lists side by side, the second with the other mark',
+    block: ul(li(p(text('a')), ol(li(p(text('b')))), ol(li(p(text('c'))), li(p(text('d')))))),
+    markdown: '- a\n  1. b\n\n  1) c\n  2) d',
+  },
+  {
     name: 'a quote',
     block: { type: 'blockquote', content: [p(text('a')), p(text('b'), br, text('c'))] },
     markdown: '> a\n>\n> b\\\n> c',
@@ -133,6 +143,31 @@ export const FORMS: Form[] = [
     name: 'a video',
     block: { type: 'video', attrs: { url: 'https://example.org/watch?v=1' } },
     markdown: '@[video](https://example.org/watch?v=1)',
+  },
+];
+
+/** Blocks whose form depends on the one before. The rows above show the same within a list. */
+export const SIDE_BY_SIDE: { name: string; blocks: PageBlock[]; markdown: string }[] = [
+  {
+    name: 'lists of the same kind take turns with their mark',
+    blocks: [ul(li(p(text('a')))), ul(li(p(text('b')))), ul(li(p(text('c'))))],
+    markdown: '- a\n\n* b\n\n- c',
+  },
+  {
+    name: 'numbered lists take turns with theirs',
+    blocks: [ol(li(p(text('a')))), ol(li(p(text('b')))), ol(li(p(text('c'))))],
+    markdown: '1. a\n\n1) b\n\n1. c',
+  },
+  {
+    name: 'a list after one of the other kind, or after a paragraph, starts with the first mark',
+    blocks: [
+      ul(li(p(text('a')))),
+      ol(li(p(text('b')))),
+      ul(li(p(text('c')))),
+      p(text('d')),
+      ul(li(p(text('e')))),
+    ],
+    markdown: '- a\n\n1. b\n\n- c\n\nd\n\n- e',
   },
 ];
 
