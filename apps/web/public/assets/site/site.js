@@ -1,9 +1,8 @@
 // Small helpers on top of ready-made pages. Without JavaScript every page can still be read.
 const $ = (s) => document.querySelector(s);
-const base = document.documentElement.dataset.base;
 const guide = document.documentElement.dataset.guide;
 const text = async (path) => {
-  const answer = await fetch(base + path);
+  const answer = await fetch(path);
   if (!answer.ok) throw Error(answer.status);
   return answer.text();
 };
@@ -44,7 +43,7 @@ async function raw() {
     $('#toc').hidden = false;
     return;
   }
-  const source = await text(`docs/${guide}.md`);
+  const source = await text(`/docs/${guide}.md`);
   pop(false);
   const acts = md.querySelector('.acts').outerHTML;
   page = md.innerHTML;
@@ -60,7 +59,7 @@ async function find() {
   const hits = $('.hits');
   const q = box.querySelector('input').value.trim().toLowerCase();
   try {
-    index ??= JSON.parse(await text('docs/search.json'));
+    index ??= JSON.parse(await text('/docs/search.json'));
   } catch {
     hits.innerHTML = '<p>Search did not load. Try again.</p>';
     return;
@@ -80,7 +79,7 @@ async function find() {
     ...found.slice(0, 12).map(([g, part, line]) => {
       const a = document.createElement('a'),
         small = document.createElement('small');
-      a.href = `${base}docs/${g.path}${part ? `#${part[1]}` : ''}`;
+      a.href = `${g.path}${part ? `#${part[1]}` : ''}`;
       small.textContent = line;
       a.append(g.title + (part ? ` · ${part[0]}` : ''), small);
       return a;
@@ -161,9 +160,9 @@ addEventListener('click', (e) => {
       b.textContent = 'This did not load';
     });
   if (d.copy) copy(b, () => document.getElementById(d.copy).textContent);
-  if ('one' in d) copy(b, () => text(`docs/${guide}.md`));
-  if ('all' in d) copy(b, () => text('llms-full.txt'));
-  if ('prompt' in d) copy(b, () => text('install-prompt.txt'));
+  if ('one' in d) copy(b, () => text(`/docs/${guide}.md`));
+  if ('all' in d) copy(b, () => text('/llms-full.txt'));
+  if ('prompt' in d) copy(b, () => text('/install-prompt.txt'));
 });
 
 // Marks where you are in "On this page"

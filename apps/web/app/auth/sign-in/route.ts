@@ -11,6 +11,7 @@ import {
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { authorizationUrl, endSession, type SignInHints } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
+import { smallForm } from '../../_auth/small-form';
 import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
 import { agreeToInvite } from '../../_lms/invite-consent';
 import { forgetLms } from '../../_lms/open-lms';
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (settings === null) {
     return sendToProblem('not_configured');
   }
-  const form = await request.formData().catch(() => null);
+  const form = await smallForm(request);
   const field = (name: string): string => {
     const value = form?.get(name);
     return typeof value === 'string' ? value.trim() : '';
