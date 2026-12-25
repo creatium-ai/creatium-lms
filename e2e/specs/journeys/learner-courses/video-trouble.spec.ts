@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { APIRequestContext, Browser, Page } from '@playwright/test';
 import { ACCESS_TOKEN_COOKIE } from '../../../fixtures/test';
 import { collectPageProblems } from '../../../fixtures/page-problems';
 import { expect, test } from '../../../fixtures/learner';
@@ -15,6 +15,31 @@ const failed = (status: number): RegExp[] => [
 
 const ELSEWHERE = 'This course was opened again somewhere else, so time here is no longer counted.';
 
+/** Where this learner left the video, and how long they had watched by then. */
+const RESUMED_AT = 20;
+const CLOSE_SECONDS = 0.5;
+
+/** The video's own time: a slow machine can hold a video still that says it is playing. */
+const playsPast = (learner: LearnerPage, seconds: number): Promise<void> =>
+  expect.poll(() => learner.position()).toBeGreaterThan(seconds);
+
+/** What the paused video played was counted: all of it, and only once. */
+async function expectPlayCounted(
+  learner: LearnerPage,
+  request: APIRequestContext,
+  token: string,
+): Promise<void> {
+  const played = (await learner.position()) - RESUMED_AT;
+  const attempt = async () => (await stored(request, token, COURSE_IDS.fire)).attempt;
+  // The pause's own report may still be on its way.
+  await expect
+    .poll(async () => ((await attempt())?.timeSpentSeconds ?? 0) - RESUMED_AT)
+    .toBeGreaterThanOrEqual(played - CLOSE_SECONDS);
+  // The server credits no more than the time that passed, so a double count shows in the claim.
+  const claimed = ((await attempt())?.claimedSeconds ?? 0) - RESUMED_AT;
+  expect(claimed).toBeLessThanOrEqual(played + CLOSE_SECONDS);
+}
+
 test.describe('a video course when things go wrong', () => {
   test('offline and back: retries quietly, then carries on with no time lost or doubled', async ({
     context,
@@ -26,7 +51,6 @@ test.describe('a video course when things go wrong', () => {
     const learner = new LearnerPage(page);
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
-    const started = Date.now();
     await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
 
@@ -37,17 +61,10 @@ test.describe('a video course when things go wrong', () => {
     await context.setOffline(false);
     await expect(learner.main.getByText(NOT_SAVED)).toHaveCount(0, { timeout: 10_000 });
 
-    await page.waitForTimeout(2000);
+    await playsPast(learner, RESUMED_AT + 4);
     await learner.pause();
-    const wall = (Date.now() - started) / 1000;
-    await expect
-      .poll(async () => (await stored(request, token, COURSE_IDS.fire)).attempt?.claimedSeconds)
-      .toBeGreaterThan(24);
-    const credited =
-      ((await stored(request, token, COURSE_IDS.fire)).attempt?.timeSpentSeconds ?? 0) - 20;
     // Not doubled by the retries, and the time played offline is not lost.
-    expect(credited).toBeLessThanOrEqual(wall + 1);
-    expect(credited).toBeGreaterThanOrEqual(wall - 3);
+    await expectPlayCounted(learner, request, token);
   });
 
   test('the API failing for a while: retries, and the message goes once a report saves', async ({
@@ -148,24 +165,19 @@ test.describe('a video course when things go wrong', () => {
     const token = await signInAs('learner');
     await learner.openCourse(COURSE_IDS.fire);
     await change(request, token, { action: 'lose-answers', count: 1 });
-    const started = Date.now();
     await learner.button('Resume video').click();
     await expect.poll(() => learner.isPaused()).toBe(false);
     await expect(learner.main.getByText(NOT_SAVED)).toBeVisible({ timeout: 10_000 });
     await expect(learner.main.getByText(NOT_SAVED)).toHaveCount(0, { timeout: 10_000 });
-    await page.waitForTimeout(1000);
+    await playsPast(learner, RESUMED_AT + 2);
     await learner.pause();
-    const wall = (Date.now() - started) / 1000;
-    // The pause's own report may still be on its way, so both are read until they agree.
+    await expectPlayCounted(learner, request, token);
+    // One more report may still be on its way, so both are read until they agree.
     await expect(async () => {
       const spent = (await stored(request, token, COURSE_IDS.fire)).attempt?.timeSpentSeconds ?? 0;
       const shown = String(Math.floor((spent / 60) * 100));
       await expect(learner.progressBar).toHaveAttribute('aria-valuenow', shown, { timeout: 500 });
     }).toPass({ timeout: 10_000 });
-    const saved = (await stored(request, token, COURSE_IDS.fire)).attempt;
-    const credited = (saved?.timeSpentSeconds ?? 0) - 20;
-    expect(credited).toBeLessThanOrEqual(wall + 1);
-    expect(credited).toBeGreaterThanOrEqual(wall - 3);
   });
 });
 

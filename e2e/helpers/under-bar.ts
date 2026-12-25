@@ -22,11 +22,16 @@ export const isBehindBar = (control: Edges, bar: Edges): boolean =>
 
 /**
  * Runs in the page. True when a scroll to the middle of the window brings the whole control out,
- * large enough to press and with nothing over it. The page is left where it stood.
+ * large enough to press and with nothing over it. The page is left where it stood, and so is every
+ * box around the control that scrolls by itself, such as a wide table.
  */
 export function isFreeOnceScrolled(control: Element, smallest: number): boolean {
   const INSIDE = 2;
   const { scrollX, scrollY } = window;
+  const stood: [Element, number, number][] = [];
+  for (let box = control.parentElement; box !== null; box = box.parentElement) {
+    stood.push([box, box.scrollLeft, box.scrollTop]);
+  }
   control.scrollIntoView({ block: 'center', behavior: 'instant' });
   const { left, right, top, bottom, width, height } = control.getBoundingClientRect();
   const across = (left + right) / 2;
@@ -39,6 +44,9 @@ export function isFreeOnceScrolled(control: Element, smallest: number): boolean 
     [across, bottom - INSIDE],
   ];
   const isInFront = points.every(([x, y]) => control.contains(document.elementFromPoint(x, y)));
+  for (const [box, left, top] of stood) {
+    box.scrollTo({ left, top, behavior: 'instant' });
+  }
   window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
   return isInFront && width >= smallest && height >= smallest;
 }
