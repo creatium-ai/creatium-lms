@@ -49,15 +49,18 @@ const STATUS: Record<ErrorCode, number> = {
 /** An error the caller is told about. Anything else thrown is answered as `internal`. */
 export class ApiError extends Error {
   readonly status: number;
+  /** Told in the `Retry-After` header. */
+  readonly retryAfterMs?: number;
 
   constructor(
     readonly code: ErrorCode,
     message: string,
     readonly details?: ErrorDetail[],
-    options?: ErrorOptions,
+    options?: ErrorOptions & { retryAfterMs?: number },
   ) {
     super(message, options);
     this.status = STATUS[code];
+    this.retryAfterMs = options?.retryAfterMs;
   }
 }
 

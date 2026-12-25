@@ -15,9 +15,8 @@ export const generateMetadata = adminTitle('people');
 export default adminPage('people', async ({ me }, props: PageProps | undefined) => {
   const params = (await props?.searchParams) ?? {};
   const canInvite = me.permissions.includes('people.manage');
-  const viewer = { id: me.id, permissions: me.permissions };
   const [view, invite] = await Promise.all([
-    loadList(parseListState(params), viewer),
+    loadList(parseListState(params)),
     canInvite ? loadInviteSetup(me) : null,
   ]);
   return (

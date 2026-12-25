@@ -62,26 +62,37 @@ async function tellOld(old: OldLms, key: string, { log }: MoveInDeps): Promise<b
   }
 }
 
-/** Asks how much there is, and refuses an LMS that this one cannot take a company from. */
-async function sizeOfOld(old: OldLms, key: string, { store, log }: MoveInDeps): Promise<MoveSize> {
+/**
+ * A small file in our own storage, for as long as `ask` runs: an old LMS that sees it too keeps
+ * its files in the same place.
+ */
+async function withMark<T>(
+  { store, log }: MoveInDeps,
+  ask: (mark: string) => Promise<T>,
+): Promise<T> {
   const mark = randomUUID();
   const place = placeOfMark(mark);
   const kept = { length: 1, contentType: 'application/octet-stream' };
   await fromStorage(() => store.put(place, Readable.from([Buffer.from('x')]), kept));
   try {
-    const size = await asked(() => old.size(key, mark));
-    if (size.layout !== movedLayout()) {
-      throw otherVersion();
-    }
-    if (size.sameStorage) {
-      throw sameStorage();
-    }
-    return size;
+    return await ask(mark);
   } finally {
     await store.deletePrefix(place).catch((err: unknown) => {
       log({ level: 'warn', msg: 'a mark is still in storage', place, error: reasonOf(err) });
     });
   }
+}
+
+/** Asks how much there is, and refuses an LMS that this one cannot take a company from. */
+async function sizeOfOld(old: OldLms, key: string, mark: string): Promise<MoveSize> {
+  const size = await asked(() => old.size(key, mark));
+  if (size.layout !== movedLayout()) {
+    throw otherVersion();
+  }
+  if (size.sameStorage) {
+    throw sameStorage();
+  }
+  return size;
 }
 
 export interface Admin {
@@ -91,14 +102,15 @@ export interface Admin {
 
 /**
  * Trades the code for the key of the move, and keeps that sealed. Nothing is paused or copied yet.
- * The code works once, so whatever can be refused without it is refused before.
+ * The code works once, so whatever can be refused without it is refused before, also when our own
+ * storage does not work.
  */
 export async function connectOldLms(
   deps: MoveInDeps,
   { id: adminId, organisationId }: Admin,
   { address, code }: MoveInBody,
 ): Promise<void> {
-  const { db, box, rules } = deps;
+  const { db, rules } = deps;
   const origin = await asked(() => Promise.resolve().then(() => originOf(address, rules)));
   const arrival = await readArrival(db, organisationId);
   if (arrival) {
@@ -107,11 +119,27 @@ export async function connectOldLms(
   if (!(await isNewLms(db, adminId))) {
     throw MOVE_REFUSED.not_empty();
   }
-  const old = oldLms(origin, rules);
+  const whose = { organisationId, origin };
+  await withMark(deps, (mark) => useCode(deps, { whose, adminId, code, mark }));
+}
+
+interface Connecting {
+  whose: Pick<Arrival, 'organisationId' | 'origin'>;
+  adminId: string;
+  code: string;
+  mark: string;
+}
+
+/** From here on the code is used up. If anything goes wrong, the old LMS is told to forget it. */
+async function useCode(
+  deps: MoveInDeps,
+  { whose, adminId, code, mark }: Connecting,
+): Promise<void> {
+  const { db, box, rules } = deps;
+  const old = oldLms(whose.origin, rules);
   const { key, company } = await asked(() => old.connect(code));
   try {
-    const { rows: counts, files, bytes } = await sizeOfOld(old, key, deps);
-    const whose = { organisationId, origin };
+    const { rows: counts, files, bytes } = await sizeOfOld(old, key, mark);
     const sealed = box.seal(key, keyOwner(whose));
     const size = { counts, files, bytes, company };
     const saved = await saveArrival(db, { ...whose, adminId, ...size, ...sealed });

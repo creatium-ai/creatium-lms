@@ -17,6 +17,7 @@ export interface OrganisationAudit {
   'organisation.move_paused': Record<string, never>;
   'organisation.move_finished': Record<string, never>;
   'organisation.move_canceled': Record<string, never>;
+  'organisation.moved_here': Record<string, never>;
   /** The operator let an account of the company's own sign-in service open other LMSs again. */
   'organisation.account_released': Released;
   'organisation.setup_completed': SetupChange;
@@ -33,6 +34,7 @@ export const ORGANISATION_DETAILS = {
   'organisation.move_paused': none,
   'organisation.move_finished': none,
   'organisation.move_canceled': none,
+  'organisation.moved_here': none,
   // Some directories have the user name in the id. That is left out.
   'organisation.account_released': ({ account = '' }: Released): Released =>
     UUID.test(account) ? { account } : {},
@@ -50,6 +52,7 @@ export const ORGANISATION_TARGETS = {
   'organisation.move_paused': 'organisation',
   'organisation.move_finished': 'organisation',
   'organisation.move_canceled': 'organisation',
+  'organisation.moved_here': 'organisation',
   'organisation.account_released': 'organisation',
   'organisation.setup_completed': 'organisation',
 } as const satisfies Record<keyof OrganisationAudit, string>;

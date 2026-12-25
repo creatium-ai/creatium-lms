@@ -110,9 +110,6 @@ const INVITE_ENDS = 'Their open invite stops working. Send a new one after this.
 export const andTheirInvite = (message: string, { invite }: Pick<Person, 'invite'>): string =>
   invite ? `${message} ${INVITE_ENDS}` : message;
 
-/** The people who hold a role, for a filter: "Admins". */
-export const roleGroupLabel = (role: Role): string => `${ROLE_LABELS[role]}s`;
-
 export function roleLabel(name: string): string {
   const role = known(name);
   return role ? ROLE_LABELS[role] : name;

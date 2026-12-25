@@ -165,12 +165,228 @@ body {
     padding: 72px 0 calc(clamp(400px, 72vw, 620px) - 24px);
   }
 }
-@media (min-width: 640px) and (max-width: 1099px) {
-  .ways {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 14px;
+}
+.go a,
+.ours .b {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 1px solid rgba(16, 69, 75, 0.35);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--teal);
+  font-weight: 500;
+  text-decoration: none;
+}
+.go .main {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+}
+
+/* the two ways to run it */
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr));
+  gap: clamp(24px, 2.4vw, 40px);
+}
+.way {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  box-sizing: border-box;
+  min-height: clamp(440px, 31vw, 520px);
+  padding: clamp(28px, 2.8vw, 48px);
+  border: 1px solid #f0e7d8;
+  border-radius: 32px;
+  background: var(--card);
+}
+.way h3,
+.way p {
+  position: relative;
+  margin: 0;
+}
+.way h3 {
+  color: var(--soft);
+  font-size: 17px;
+  font-weight: 500;
+}
+.way .price {
+  padding: 14px 0 12px;
+  color: var(--teal);
+  font-size: clamp(52px, 5vw, 76px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.way .price small {
+  padding-left: 12px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  opacity: 0.88;
+}
+/* in the corner, so the words of both cards stand on the same lines */
+.way .note {
+  position: absolute;
+  top: clamp(24px, 2.5vw, 43px);
+  right: clamp(28px, 2.8vw, 48px);
+  padding: 4px 12px;
+  border-radius: 10px;
+  background: #e0a63a;
+  color: var(--deep);
+  font-size: 14px;
+  font-weight: 500;
+}
+.what {
+  color: var(--soft);
+  font-size: 17px;
+}
+.hosts {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 12px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 32px;
+}
+.hosts a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+  min-height: 124px;
+  border-radius: 20px;
+  background: #f7edde;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.hosts small {
+  position: absolute;
+  top: -11px;
+  right: 10px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: #e0a63a;
+  color: var(--deep);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.hosts .soon {
+  background: #dfe9e4;
+}
+.hosts img {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  padding-top: 18px;
+  font-size: 15px;
+}
+.hand a {
+  padding: 8px 0;
+  text-underline-offset: 4px;
+}
+.ours {
+  border: 0;
+  background: var(--teal);
+}
+.ours h3,
+.ours .price,
+.ours .what {
+  color: #fff;
+}
+.ours .photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 76% 50%;
+}
+.ours:before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(11, 47, 53, 0.95),
+    rgba(11, 47, 53, 0.82) 42%,
+    rgba(11, 47, 53, 0.1) 78%
+  );
+}
+.ours > :not(.photo) {
+  z-index: 1;
+}
+.ours .b {
+  position: relative;
+  margin-top: auto;
+  border: 0;
+  background: #fff;
+}
+/* four in a row need the width of a large screen */
+@media (max-width: 1320px) {
+  .hosts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
-  .ways > .card:nth-child(3) {
-    grid-column: 1/-1;
+}
+@media (max-width: 640px) {
+  .ours {
+    --words: 150px;
+  }
+  /* next to the button */
+  .way .note {
+    top: auto;
+    right: 24px;
+    bottom: 32px;
+  }
+  /* the words stand above the photo, not on it */
+  .ours .photo {
+    top: var(--words);
+    height: calc(100% - var(--words));
+    object-position: 80% 30%;
+  }
+  .ours:before {
+    background: linear-gradient(
+      #0b2f35 var(--words),
+      rgba(11, 47, 53, 0.72) calc(var(--words) + 50px),
+      rgba(11, 47, 53, 0.08) calc(var(--words) + 130px),
+      rgba(11, 47, 53, 0.4)
+    );
+  }
+}
+/* above the button, where both do not fit side by side */
+@media (max-width: 380px) {
+  .way .note {
+    right: auto;
+    bottom: 86px;
+    left: 24px;
+  }
+}
+/* here the price takes two lines */
+@media (max-width: 339px) {
+  .ours {
+    --words: 206px;
   }
 }
 .b {
@@ -1108,8 +1324,10 @@ h2 {
     }
   }
   @media (max-width: 560px) {
-    .acts {
-      display: grid;
+    /* Two beside each other where their words fit, or else one below the other. */
+    .acts > .act {
+      flex: 1 0 auto;
+      min-width: max-content;
     }
     .act {
       justify-content: center;
@@ -1911,8 +2129,11 @@ h2 {
     border-radius: 24px !important;
     gap: 10px !important;
   }
-  #site .card:nth-child(3) {
-    min-height: 300px !important;
+  #site .ours {
+    min-height: 430px !important;
+  }
+  #site .way .price {
+    font-size: 56px !important;
   }
   #site .card p,
   #site section p {
@@ -1990,6 +2211,11 @@ h2 {
     font-size: 14px !important;
   }
 }
+@media (max-width: 380px) {
+  #site .ours {
+    min-height: 540px !important;
+  }
+}
 @media (max-width: 560px) {
   #docs-view {
     font-size: 15px;
@@ -2034,7 +2260,6 @@ h2 {
       font-size: 21px;
     }
     .acts {
-      grid-template-columns: 1fr 1fr;
       gap: 8px;
       margin: 20px 0 26px;
     }
@@ -2044,7 +2269,7 @@ h2 {
       font-size: 14px;
     }
     .split {
-      grid-column: 1/-1;
+      flex: 1 0 100%;
     }
     .note {
       margin-top: 16px !important;

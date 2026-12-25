@@ -1,4 +1,4 @@
-import { CHANGED_MESSAGE } from '../../../_ui/state-copy';
+import { CHANGED_MESSAGE, UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { SaveProblem } from '../../../setup/actions';
 
 export const COPY = {
@@ -15,5 +15,6 @@ export const PROBLEMS: Readonly<Record<SaveProblem, string>> = {
   conflict: 'Someone else changed this. Reload the page and try again.',
   company_changed: CHANGED_MESSAGE,
   refused: 'Your account may not change this. Ask an administrator.',
+  unreachable: UNSURE_MESSAGE,
   failed: 'It could not be saved. Try again in a moment.',
 };

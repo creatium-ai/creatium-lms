@@ -108,7 +108,7 @@ if (!storage) {
   logger.warn('S3_ENDPOINT (or S3_HOST) and S3_BUCKET are not set. Videos cannot be uploaded.');
 }
 const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
-const moveIn = moveInDeps(process.env, { db, aiProviders, media, log: logTo(logger) });
+const moveIn = moveInDeps(process.env, { db, aiProviders, media, mailer, log: logTo(logger) });
 const app = createApp({
   db,
   moveIn,

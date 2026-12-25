@@ -3,7 +3,11 @@ import { ConnectorAppBody } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { ApiFailure, ApiResult } from '../../../../../_api/admin-call';
-import { removeConnectorApp, saveConnectorApp } from '../../../../../_api/connector-apps';
+import {
+  chooseReadyMadeApp,
+  removeConnectorApp,
+  saveConnectorApp,
+} from '../../../../../_api/connector-apps';
 
 export type ConnectorChange =
   | { kind: 'done' }
@@ -67,6 +71,18 @@ export async function turnOn(
   return body.success
     ? outcomeOf(await saveConnectorApp(id.data, seen.data, body.data))
     : { kind: 'invalid' };
+}
+
+/** Lets people connect through the server's ready-made app. */
+export async function turnOnReadyMade(
+  provider: unknown,
+  savedAt: unknown,
+): Promise<ConnectorChange> {
+  const id = Provider.safeParse(provider);
+  const seen = SavedAt.safeParse(savedAt);
+  return id.success && seen.success
+    ? outcomeOf(await chooseReadyMadeApp(id.data, seen.data))
+    : { kind: 'failed' };
 }
 
 /** Takes a provider away from everyone. */

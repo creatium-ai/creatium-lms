@@ -21,9 +21,9 @@ vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const THEMES = [
+  { id: 'atlas', name: 'Atlas', picture: '/standard.webp' },
   { id: 'paper', name: 'Paper', picture: '/standard.webp' },
   { id: 'studio', name: 'Room', picture: '/room.webp' },
-  { id: 'atlas', name: 'Atlas', picture: '/standard.webp' },
 ] as const;
 const BODY = { contentType: 'image/webp', data: 'UklGRg==' } as const;
 const PICKED = 'data:image/webp;base64,UklGRg==';
@@ -35,7 +35,7 @@ const show = (current: Partial<BrandView> = {}) =>
     <BrandScreen
       current={{ ...NONE, ...current }}
       themes={THEMES}
-      fallback="paper"
+      fallback="atlas"
       logo="/original.svg"
       ownAddress
     />,
@@ -182,7 +182,7 @@ describe('the Brand page', () => {
 
   it('has no sign-in picture where companies have no address of their own', () => {
     renderInTheme(
-      <BrandScreen current={NONE} themes={THEMES} fallback="paper" logo="/original.svg" />,
+      <BrandScreen current={NONE} themes={THEMES} fallback="atlas" logo="/original.svg" />,
     );
     expect(button(`Change ${signIn}`)).toBeNull();
     expect(button(`Change ${background}`)).toBeTruthy();
@@ -261,7 +261,7 @@ describe('the learner theme', () => {
     show();
     const group = within(screen.getByRole('radiogroup', { name: COPY.theme }));
     expect(group.getAllByRole('radio')).toHaveLength(THEMES.length);
-    expect([radio('Paper').checked, radio('Room').checked]).toEqual([true, false]);
+    expect([radio('Atlas').checked, radio('Room').checked]).toEqual([true, false]);
     cleanup();
     show({ theme: 'studio' });
     expect(radio('Room').checked).toBe(true);
@@ -284,9 +284,9 @@ describe('the learner theme', () => {
 
   it('is picked with the arrow keys, and has nothing to publish once it is back', async () => {
     show();
-    radio('Paper').focus();
+    radio('Atlas').focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(radio('Room').checked).toBe(true);
+    expect(radio('Paper').checked).toBe(true);
     expect(button(COPY.publish)?.disabled).toBe(false);
     await userEvent.keyboard('{ArrowLeft}');
     expect(button(COPY.publish)?.disabled).toBe(true);

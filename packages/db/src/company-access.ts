@@ -42,7 +42,7 @@ export async function holdOpenCompany(
 
 /** The company of another LMS is about to open here, and this empty one goes then. */
 export class MoveFinishingError extends Error {
-  /** `waits`: it does not go on by itself soon, so trying again in a minute is no use. */
+  /** `waits`: for the old LMS, which may not come back, so trying again in a minute is no use. */
   constructor(readonly waits: boolean) {
     super('A move to this LMS is finishing');
   }
@@ -63,7 +63,8 @@ export async function requireNoMoveFinishing(
       ),
     );
   if (row?.step) {
-    throw new MoveFinishingError(row.trouble !== null);
+    // The old LMS is closed for good by the time of `opening`: only this server is needed then.
+    throw new MoveFinishingError(row.step === 'finishing' && row.trouble !== null);
   }
 }
 
