@@ -35,7 +35,6 @@ vi.mock('../../(shell)/brand/_screen/actions', () => ({
   changePictureAction: vi.fn(),
 }));
 vi.mock('../../(shell)/brand/_screen/shrink', () => ({ shrinkFor: vi.fn() }));
-vi.mock('../../(shell)/brand/_screen/why-not', () => ({ whyNot: async () => 'unreadable' }));
 
 const CONTENT = 'Start with a course';
 const COURSE = '5b1f6a0e-6d0f-4b43-8a51-0c6a1c7a0002';
