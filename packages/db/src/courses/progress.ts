@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { type Database } from '../sign-in.js';
+import { AN_ITEM, THE_COURSE, type Content } from './attempt-content.js';
 import {
   ATTEMPT_COLUMNS,
   changeAttempt,
@@ -9,6 +10,7 @@ import {
   type AttemptState,
 } from './attempt-state.js';
 import { holdAttempt } from './items/total.js';
+import { whilePlaying } from './played-file.js';
 import { rowsOf } from './raw.js';
 import { seenWith, type AddSeen, type SeenParts } from './seen.js';
 
@@ -22,27 +24,6 @@ const GRACE_SECONDS = 1;
 const requiredSeconds = ({ row }: Content): SQL => sql`greatest(
   ${row}.duration_seconds * ${row}.completion_percent / 100.0 - ${GRACE_SECONDS},
   ${row}.duration_seconds * ${row}.completion_percent / 200.0)`;
-
-/** What an attempt is at: the course itself, or one item of it. `row` holds its kind and rule. */
-interface Content {
-  row: SQL;
-  tables: SQL;
-  isIt: SQL;
-  isThere: SQL;
-}
-
-const THE_COURSE: Content = {
-  row: sql`c`,
-  tables: sql`courses c`,
-  isIt: sql`c.id = e.course_id and attempts.item_id is null`,
-  isThere: sql`c.published`,
-};
-const AN_ITEM: Content = {
-  row: sql`i`,
-  tables: sql`courses c, course_items i`,
-  isIt: sql`c.id = e.course_id and i.id = attempts.item_id`,
-  isThere: sql`(c.published and i.removed_at is null)`,
-};
 
 export interface AttemptOwner {
   organisationId: string;
@@ -187,7 +168,8 @@ function recorded(report: ProgressReport, content: Content, seen: SeenParts | un
     greatest(extract(epoch from now() - attempts.last_activity_at)::float8, 0),
     ${MAX_CREDIT_SECONDS}::float8))`;
   // Playing a part again takes time and shows nothing new.
-  const counted = seen ? sql`least(${credited}, ${seen.seconds}::float8)` : credited;
+  const shown = seen ? sql`least(${credited}, ${seen.seconds}::float8)` : credited;
+  const counted = whilePlaying(content.file, shown);
   const kept = seen
     ? sql` || jsonb_build_object('seen', ${JSON.stringify(seen.stretches)}::jsonb)`
     : sql``;
