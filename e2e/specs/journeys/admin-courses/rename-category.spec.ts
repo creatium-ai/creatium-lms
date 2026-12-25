@@ -2,6 +2,7 @@ import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, renameElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -102,6 +103,34 @@ test('a course form that was open keeps its course under the new name', async ({
   await courses.open();
   await expect(courses.section('Field sales')).toBeVisible();
   await expect(courses.section('Sales')).toHaveCount(0);
+});
+
+test('saving again after a lost answer asks, when the category it chose was renamed since', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const courses = new CoursesPage(page);
+  const token = await signInAs('admin');
+  await controlCourses(request, token, { op: 'file' });
+  const edit = `${COURSES_PATH}/${CLASS.id}/edit`;
+  await courses.open(edit);
+  await courses.button('Leadership').click();
+  const answerAgain = await loseAnswers(page, edit);
+  await courses.button('Save changes').click();
+  await expect(courses.main.getByText(/could not be reached/)).toBeVisible();
+  await answerAgain();
+  await renameElsewhere(request, token, { from: 'Leadership', to: 'Coaching' });
+
+  await courses.button('Save changes').click();
+  await expect(courses.main.getByText(/^This course is in “Coaching” now/)).toBeVisible();
+  await expect(courses.button('Coaching')).toHaveAttribute('aria-pressed', 'true');
+  await expectSound(page);
+  await courses.button('Save changes').click();
+  await expect(courses.main.getByText(/could not be reached|now, so nothing/)).toHaveCount(0);
+  await courses.open();
+  await expect(courses.section('Coaching')).toBeVisible();
+  await expect(courses.section('Leadership')).toHaveCount(0);
 });
 
 test('the headings and the dialog fit every size', async ({
