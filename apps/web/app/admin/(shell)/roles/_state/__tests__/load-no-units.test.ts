@@ -16,7 +16,7 @@ const found = (count: number) => ({
   ok: true as const,
   data: { items: Array.from({ length: count }, () => ({}) as never), nextCursor: null },
 });
-const state = (unit: string | null = null): RolesState => ({ role: 'admin', after: null, unit });
+const state = (unit: string | null = null): RolesState => ({ role: 'manager', after: null, unit });
 
 beforeEach(() => {
   units.mockReset();

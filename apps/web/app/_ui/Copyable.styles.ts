@@ -33,3 +33,9 @@ export const CopyValue = styled('code')(({ theme }) => ({
   color: theme.maker.text.primary,
   overflowWrap: 'anywhere',
 }));
+
+export const Failed = styled('p')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  margin: 0,
+  color: theme.maker.text.secondary,
+}));

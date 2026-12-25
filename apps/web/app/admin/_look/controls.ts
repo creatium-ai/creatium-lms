@@ -114,6 +114,9 @@ const tab: MakerSkin['tab'] = ({ maker, typography }) => {
   };
 };
 
+/** Where the text of every field starts, so that fields under each other line up. */
+const TEXT_START = 16;
+
 export const controlSkin: MakerSkin = {
   button,
   tabs,
@@ -127,6 +130,7 @@ export const controlSkin: MakerSkin = {
     background: maker.surface.card,
     '&[aria-pressed="true"]': { borderColor: 'transparent', fontWeight: 600 },
   }),
-  field: () => ({ paddingInline: 16 }),
-  select: () => ({ paddingInline: '16px 12px' }),
+  field: () => ({ paddingInline: TEXT_START }),
+  select: () => ({ paddingInline: `${TEXT_START}px 12px` }),
+  textArea: () => ({ paddingInlineStart: TEXT_START }),
 };

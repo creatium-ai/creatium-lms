@@ -249,20 +249,25 @@ For a public address with HTTPS, follow
 
 ## How it works
 
+From the first lesson to the last check mark:
+
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/how-it-works-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/images/how-it-works-phone.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-it-works-dark.svg">
+  <img src="docs/images/how-it-works.svg" width="100%" alt="Five steps. Add lessons: videos, pages, SCORM, a coach or a roleplay. Build a course: put the lessons in modules, in your order. Assign it to people, a team or a group, with a due date. People learn on a laptop or a phone. See progress: who has started and who has finished.">
+</picture>
+
+### What runs on your server
+
 A few services, and people only ever see one web address.
 
-```mermaid
-flowchart TB
-    people["Learners, creators, managers and admins"] --> web["Web app<br/>the pages people open"]
-    web --> api["API<br/>the rules and every connection"]
-    web --> signin["Keycloak<br/>sign-in"]
-    api --> db[("PostgreSQL<br/>courses, people, progress")]
-    api --> files[("File store<br/>videos and packages")]
-    api --> cache[("Valkey<br/>short-lived data")]
-    signin --> db
-    directory["Your directory<br/>optional"] -.-> api
-    api -.-> tools["Coaches, tools and email<br/>optional"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark) and (max-width: 600px)" srcset="docs/images/what-runs-phone-dark.svg">
+  <source media="(max-width: 600px)" srcset="docs/images/what-runs-phone.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/what-runs-dark.svg">
+  <img src="docs/images/what-runs.svg" width="100%" alt="Learners, creators, managers and admins open one web address. On your server, the web app and sign-in talk to the API, which keeps its data in a database, a file store and a cache. Your directory, email, coaches and tools, and assistants are optional, and off until you turn them on.">
+</picture>
 
 | Part           | What it does                                        | Made with                              |
 | -------------- | --------------------------------------------------- | -------------------------------------- |

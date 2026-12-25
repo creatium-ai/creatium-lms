@@ -2,7 +2,7 @@ import { type WebsiteBrand } from '@open-lms/contracts';
 import { type Fetch } from '../lti/tool-fetch.js';
 import { inChild } from './in-child.js';
 import { MOST_CSS, type RunJob } from './jobs.js';
-import { LIMITS, websiteReader } from './website-files.js';
+import { readText, websiteReader } from './website-files.js';
 
 /** The texts in order, up to `most` characters together. */
 function firstOf(texts: readonly string[], most: number): string[] {
@@ -24,13 +24,13 @@ export async function readBrand(
   run: RunJob = inChild,
 ): Promise<WebsiteBrand | null> {
   const read = websiteReader(fetch);
-  const file = await read(website, 'text/html', LIMITS.pageBytes);
+  const file = await readText(read, website, 'text/html');
   const page = file && (await run('page', { url: file.url.href, text: file.text }));
   if (!page) {
     return null;
   }
   const sheets = await Promise.all(
-    page.sheets.map((sheet) => read(new URL(sheet), 'text/css', LIMITS.sheetBytes)),
+    page.sheets.map((sheet) => readText(read, new URL(sheet), 'text/css')),
   );
   const texts = firstOf([...sheets.map((sheet) => sheet?.text ?? ''), page.style], MOST_CSS);
   return (await run('brand', { texts, themeColor: page.themeColor })) ?? null;
