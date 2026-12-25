@@ -19,21 +19,17 @@ export const PEOPLE_LIMITS = {
 // The database cannot store a NUL, and nobody means a line break in a name or a search.
 const NO_CONTROL_CHARACTERS = /^[^\p{Cc}]*$/u;
 
-const text = (max: number) =>
-  z
-    .string()
-    .trim()
-    .min(1)
-    .max(max)
-    .regex(NO_CONTROL_CHARACTERS, 'Control characters are not allowed');
+const text = (max: number, typed = z.string()) =>
+  typed.trim().min(1).max(max).regex(NO_CONTROL_CHARACTERS, 'Control characters are not allowed');
 
 // Direction overrides and isolates turn the text around a name, and nobody can see them. Marks and
 // joiners stay: names are written with them.
 const DIRECTION_OVERRIDES = /[\u202A-\u202E\u2066-\u2069]/g;
-const DisplayName = z
-  .string()
-  .transform((name) => name.replace(DIRECTION_OVERRIDES, ''))
-  .pipe(text(PEOPLE_LIMITS.displayName));
+// An overwrite keeps it a plain string with its limits in the API's document, and runs before them.
+const DisplayName = text(
+  PEOPLE_LIMITS.displayName,
+  z.string().overwrite((name) => name.replace(DIRECTION_OVERRIDES, '')),
+);
 const Email = z.string().trim().toLowerCase().max(PEOPLE_LIMITS.email).pipe(z.email());
 // Any id Postgres can hold, in lower case so the same person is the same id however it was typed.
 const PersonId = z.guid().toLowerCase();

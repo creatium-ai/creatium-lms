@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   ListedPerson,
   NewPersonBody,
@@ -215,6 +216,11 @@ describe('hidden direction characters in a name', () => {
   it('are taken out of a new name and of a changed one', () => {
     expect(nameOf(`Ana ${OVERRIDES}Lima`)).toBe('Ana Lima');
     expect(PersonChangesBody.parse({ displayName: '\u202Egnp.exe' }).displayName).toBe('gnp.exe');
+  });
+
+  it('leave the length limits where the API document reads them', () => {
+    const { properties } = z.toJSONSchema(NewPersonBody, { io: 'input' });
+    expect(properties?.displayName).toMatchObject({ type: 'string', minLength: 1, maxLength: 200 });
   });
 
   it('leave no name when there is nothing else', () => {
