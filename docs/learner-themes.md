@@ -135,6 +135,7 @@ It is off by default, and `/` then leads to sign-in. With it on:
 - `LMS_HOSTED_PRICE` is what you charge to run the LMS for a company, as in `$3 per learner per year`.
   The page says it only while companies can sign themselves up. It takes no payment. Empty says no price.
   A line under it can follow a `|`, as in `$3 per learner per year|Free while we launch`.
+  In a `.env` file, put the whole value in single quotes, or Compose reads `$3` as a variable.
 - Its docs are at `/docs`. `/llms.txt`, `/llms-full.txt` and `/install-prompt.txt` hold them as text for AI assistants.
 - Search engines may list the front page and the docs, and nothing else: every other page answers with
   `X-Robots-Tag: noindex`. `/robots.txt` and `/sitemap.xml` use the address in `LMS_WEB_URL`. To keep a
