@@ -2,7 +2,7 @@ import 'server-only';
 import { GroupsQuery } from '@open-lms/contracts';
 import { fetchGroups } from '../../../../../_api/groups';
 import { NOTHING, PICK_LIMIT, searchFor, startFor, type Found } from '../../_pick/find';
-import { keptBy } from '../_group/rules';
+import { keptBy, MANUAL } from '../_group/rules';
 
 export interface HandGroup {
   id: string;
@@ -22,11 +22,14 @@ export async function findHandGroups(text: unknown, after: unknown): Promise<Fou
   if (start === null) {
     return { kind: 'failed' };
   }
-  const query = new URLSearchParams({ ...search, ...start, limit: String(PICK_LIMIT) }).toString();
-  const answer = await fetchGroups(query);
+  const page = { source: MANUAL, limit: String(PICK_LIMIT) };
+  const answer = await fetchGroups(
+    new URLSearchParams({ ...search, ...start, ...page }).toString(),
+  );
   if (!answer.ok) {
     return { kind: 'failed' };
   }
+  // An API from before `source` sends the synced ones too.
   const items = answer.data.items
     .filter(({ source }) => keptBy(source) === 'hand')
     .map(({ id, name }) => ({ id, name }));

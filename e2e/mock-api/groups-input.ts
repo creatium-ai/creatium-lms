@@ -2,7 +2,7 @@
 import type { ErrorDetail } from '@open-lms/contracts';
 import { GROUP_LIMITS, type GroupFields, type GroupsFilter } from './groups-rules.ts';
 import { bad, failed, readCursor, readId, type Read } from './people-input.ts';
-import type { Position } from './people-rules.ts';
+import { BY_HAND, type Position } from './people-rules.ts';
 
 const CONTROL = /\p{Cc}/u;
 const CONTROL_BUT_LINES = /[^\P{Cc}\t\n\r]/u;
@@ -82,6 +82,12 @@ function searchOf(query: URLSearchParams): Read<string | undefined> {
   return wrong ? failed(bad('query.q')) : { ok: true, value: q };
 }
 
+function sourceOf(query: URLSearchParams): Read<string | undefined> {
+  const source = query.get('source') ?? undefined;
+  const fits = source === undefined || source === BY_HAND;
+  return fits ? { ok: true, value: source } : failed(bad('query.source'));
+}
+
 function limitOf(query: URLSearchParams): Read<number> {
   const limit = Number(query.get('limit') ?? GROUP_LIMITS.defaultPageSize);
   const fits = Number.isInteger(limit) && limit >= 1 && limit <= GROUP_LIMITS.pageSize;
@@ -106,8 +112,10 @@ export function readGroupsQuery(
 ): Read<GroupsFilter> {
   const total = query.get('total') === 'true';
   const [q, limit, after] = [searchOf(query), limitOf(query), afterOf(query, read)];
-  if (q.ok && limit.ok && after.ok) {
-    return { ok: true, value: { q: q.value, limit: limit.value, after: after.value, total } };
+  const source = sourceOf(query);
+  if (q.ok && limit.ok && after.ok && source.ok) {
+    const value = { q: q.value, source: source.value, limit: limit.value, after: after.value };
+    return { ok: true, value: { ...value, total } };
   }
-  return failed(...[q, limit, after].flatMap((read) => (read.ok ? [] : read.details)));
+  return failed(...[q, limit, after, source].flatMap((read) => (read.ok ? [] : read.details)));
 }
