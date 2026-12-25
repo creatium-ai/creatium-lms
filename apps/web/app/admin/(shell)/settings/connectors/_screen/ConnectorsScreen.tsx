@@ -11,7 +11,6 @@ import { SettingsPageTop, SettingsStack } from '../../../../_ui/settings';
 import type { ShellEntry } from '../../../../_ui/shell-model';
 import { turnOnReadyMadeAction } from '../_actions/actions';
 import { addedText } from './copy';
-import { Problem } from './Problem';
 import { Remove } from './Remove';
 import { SetUp } from './SetUp';
 import { SourceList } from './SourceList';
@@ -113,7 +112,9 @@ function useTurnOn(say: (message: string) => void) {
       return result;
     });
   };
-  return { turningOn: busy ? (source?.id ?? null) : null, problem, turnOn };
+  const id = source?.id ?? null;
+  const notTurnedOn = problem === null || id === null ? null : { id, problem };
+  return { turningOn: busy ? id : null, notTurnedOn, turnOn };
 }
 
 function Dialogs({ asking, back, close, done }: ReturnType<typeof useAsking>): JSX.Element | null {
@@ -127,7 +128,7 @@ function Dialogs({ asking, back, close, done }: ReturnType<typeof useAsking>): J
 function Sources({ entry, sources }: PartProps & { sources: readonly Source[] }): JSX.Element {
   const state = useAsking();
   const { news, newsLine, ask, say } = state;
-  const { turningOn, problem, turnOn } = useTurnOn(say);
+  const { turningOn, notTurnedOn, turnOn } = useTurnOn(say);
   const [ownApps, setOwnApps] = useState(false);
   return (
     <Page entry={entry}>
@@ -141,12 +142,12 @@ function Sources({ entry, sources }: PartProps & { sources: readonly Source[] })
           sources={sources}
           ownApps={ownApps}
           turningOn={turningOn}
+          notTurnedOn={notTurnedOn}
           onTurnOn={turnOn}
           onSetUp={(source) => ask({ what: 'set_up', source })}
           onRemove={(source) => ask({ what: 'remove', source })}
         />
       )}
-      <Problem text={problem} />
       {sources.some(({ readyMade }) => readyMade) ? (
         <div>
           <Button variant="tertiary" edge="start" onClick={() => setOwnApps(!ownApps)}>
