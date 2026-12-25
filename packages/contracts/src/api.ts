@@ -57,7 +57,7 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 
 export const MOVE_FINISHING_MESSAGE = 'A move is finishing. Try again in a minute.';
 export const MOVE_WAITING_MESSAGE =
-  'A move is waiting for the old LMS. Go on with the move or cancel it before you change anything here.';
+  'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
 
 export function companyLimitMessage(
   kind: 'people' | 'storage',
