@@ -13,6 +13,11 @@
   --on-gold-on-teal: var(--on-gold);
   --gold-tint: rgb(243 210 139 / 50%);
   --number: #7e5f2c;
+  /* What asks for attention, such as "Overdue". Never a brand's own: it would look like "Done". */
+  --warning: #e2bc6a;
+  --warning-soft: #f3d084;
+  --on-warning: #10454b;
+  --warning-ink: #7e5f2c;
   --paper: #fcf5ea;
   --veil: color-mix(in srgb, var(--paper) 90%, transparent);
   --cream: #f8ebd0;

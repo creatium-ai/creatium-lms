@@ -141,6 +141,10 @@ input.find:not(:placeholder-shown) {
   color: var(--number);
 }
 
+.status > strong[data-late] {
+  color: var(--warning-ink);
+}
+
 .cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

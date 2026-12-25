@@ -96,8 +96,11 @@ test('an admin sees each change before it is made, and the same file then change
     await file.choose('email,team\ngrace.mbeki@example.org,Support');
     await expect(file.lines(CHANGES)).toHaveText([/Team: Sales.*Support/]);
     await expect(file.main.getByText(/loses the courses they have only through/)).toBeVisible();
+    // The result reads the people again. Leaving before that is done would cut it off.
+    const isRead = page.waitForEvent('requestfinished', (sent) => /[?&]_rsc=/.test(sent.url()));
     await file.button('Change 1 person').click();
     await expect(file.heading('1 person changed')).toBeFocused();
+    await isRead;
   });
 
   await test.step('the list shows the new name and role', async () => {
@@ -138,6 +141,13 @@ test('the changes fit every size', async ({ page, signInAs }) => {
   await file.open();
   await file.updateToo.check();
   const long = 'Wolfeschlegelsteinhausenbergerdorff'.repeat(5);
-  await file.choose(`${FILE}\r\nmateo.silva@example.org,${long},Help desk,Manager`);
-  await atEverySize(page, async () => expect(file.lines(CHANGES)).toHaveCount(5));
+  const more = `mateo.silva@example.org,${long},Help desk,Manager\r\nnew.person@example.org,,,\r\nx,,,`;
+  await file.choose(`${FILE}\r\n${more}`);
+  // Too long for one line of the smallest phone, where it was cut.
+  const add = file.button('Add 2 people, change 5, leave out 2 lines');
+  await atEverySize(page, async () => {
+    await expect(file.lines(CHANGES)).toHaveCount(5);
+    const box = await add.boundingBox();
+    expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
 });
