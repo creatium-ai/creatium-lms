@@ -28,6 +28,8 @@ export const Tile = styled('label')(({ theme }) => {
       gap: theme.maker.space.sm,
       alignItems: 'center',
     },
+    // Room beside it for a name and its mark on one line.
+    '@media (max-width: 359.95px)': { gridTemplateColumns: '88px minmax(0, 1fr)' },
     // Over the whole tile and unseen, so a screen reader's focus is drawn around all of it.
     '& input': {
       position: 'absolute',

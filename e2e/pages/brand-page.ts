@@ -34,6 +34,13 @@ export class BrandPage {
     return this.theme.getByRole('radio', { name, exact: true });
   }
 
+  /** The sample picture of a look, and all that belongs to it. */
+  tile(name: string): Locator {
+    return this.theme.locator('label', {
+      has: this.page.getByRole('radio', { name, exact: true }),
+    });
+  }
+
   /** Where every card of the page starts, from the top of the page. */
   cardTops(): Promise<number[]> {
     return this.page

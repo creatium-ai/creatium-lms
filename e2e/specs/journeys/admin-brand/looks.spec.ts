@@ -1,0 +1,76 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../../fixtures/test';
+import { publishBrand, setColor } from '../../../helpers/brand';
+import { atEverySize } from '../../../helpers/every-size';
+import { noMockApi } from '../../../helpers/mock-api';
+import { colorAt, distance, fillOf } from '../../../helpers/pixels';
+import { BrandPage } from '../../../pages/brand-page';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+const LINES = {
+  Paper: 'Light and calm. The course comes first.',
+  Room: 'Dark, like a room. The coach comes first.',
+  Atlas: 'Light, like a board. The overview comes first.',
+};
+/** What a small picture of a page may be off from the page. */
+const NEAR = 12;
+
+const outlineOf = (brand: BrandPage, name: string) =>
+  brand
+    .tile(name)
+    .locator('> svg')
+    .evaluate((picture) => getComputedStyle(picture).outlineStyle);
+
+test('each look says in one line what it is like, and the chosen one is clear', async ({
+  page,
+  signInAs,
+}) => {
+  const brand = new BrandPage(page);
+  await signInAs('it-admin');
+  await brand.open();
+  await brand.look('Room').check({ force: true });
+  await atEverySize(page, async () => {
+    for (const [name, line] of Object.entries(LINES)) {
+      await expect(brand.look(name)).toHaveAccessibleDescription(line);
+      await expect(brand.tile(name).getByText(line)).toBeVisible();
+    }
+    expect(await outlineOf(brand, 'Room')).toBe('solid');
+    expect(await outlineOf(brand, 'Paper')).toBe('none');
+  });
+  await test.step('also with forced colors', async () => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(await outlineOf(brand, 'Room')).toBe('solid');
+    await expect(brand.tile('Paper').locator('> svg')).toBeVisible();
+  });
+});
+
+/** The button that goes on with a course, on the learner's Home. */
+const continueOn = (page: Page) =>
+  page.getByRole('main').getByRole('link', { name: 'Continue' }).first();
+
+/** A point on that button in each sample picture, beside its words. */
+const BUTTONS = [
+  { name: 'Paper', across: 0.12, down: 0.618 },
+  { name: 'Atlas', across: 0.116, down: 0.38 },
+];
+
+for (const { name, across, down } of BUTTONS) {
+  test(`the picture of ${name} has the color learners get`, async ({ page, signInAs }) => {
+    const brand = new BrandPage(page);
+    await signInAs('it-admin');
+    await brand.open();
+    const picture = brand.tile(name).locator('> svg');
+    const before = await colorAt(picture, across, down);
+    await setColor(page, '#7A1F2B');
+    await brand.look(name).check({ force: true });
+    await brand.scrollTo('top');
+    const drawn = await colorAt(picture, across, down);
+    expect(distance(drawn, before), 'it follows the chosen color at once').toBeGreaterThan(NEAR);
+    await publishBrand(page);
+
+    await signInAs('modules-learner');
+    await page.goto('/learner');
+    expect(distance(drawn, await fillOf(continueOn(page)))).toBeLessThanOrEqual(NEAR);
+  });
+}
