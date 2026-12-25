@@ -55,7 +55,7 @@ describe('one page of courses', () => {
   it('asks for those that open one thing of their own in place of the rest', async () => {
     answers(page());
     await loadList(FIRST, false, true);
-    expect(fetchCourses).toHaveBeenCalledWith('single=true&limit=25&total=true');
+    expect(fetchCourses).toHaveBeenCalledWith('single=true&limit=25');
     expect(loadCourseCategories).toHaveBeenCalledWith(true);
   });
 
@@ -67,7 +67,7 @@ describe('one page of courses', () => {
 
   it('hands on each course as a card, with the next page', async () => {
     answers(page('next-1', 144));
-    expect(await loadList(FIRST, false)).toMatchObject({
+    expect(await loadList({ ...FIRST, status: 'published' }, false)).toMatchObject({
       kind: 'courses',
       courses: [{ id: aCourse().id, title: 'Handling price objections', kind: 'link' }],
       next: 'next-1',
@@ -118,6 +118,15 @@ describe('the courses by category', () => {
     for (const state of [LATER, { ...FIRST, after: 'c' }, { ...FIRST, look: 'list' as const }]) {
       expect(await loadList(state, false)).toMatchObject({ categories: ['Sales'], sections: null });
     }
+  });
+
+  it('already say how many there are, so nobody counts them again', async () => {
+    vi.mocked(loadCourseCategories).mockResolvedValueOnce([sales, others]);
+    vi.mocked(loadCourseCategories).mockResolvedValueOnce([{ ...others, count: 144 }]);
+    answers(page(), page('next-1'));
+    expect(await loadList(FIRST, false)).toMatchObject({ total: 10 });
+    expect(await loadList(FIRST, false)).toMatchObject({ sections: null, total: 144 });
+    expect(String(vi.mocked(fetchCourses).mock.calls)).not.toContain('total');
   });
 
   it('are left out when no course has one, or they could not be read', async () => {
