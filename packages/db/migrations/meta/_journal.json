@@ -477,6 +477,13 @@
       "when": 1798214902735,
       "tag": "0067_google_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1798217829458,
+      "tag": "0068_mail_queue",
+      "breakpoints": true
     }
   ]
 }
