@@ -29,6 +29,12 @@ import { listPaths, readPath } from './my-paths.ts';
 import { readSummary } from './my-summary.ts';
 import { withItems, type MockEnrolment } from './courses.ts';
 import { launchItem, readOutline } from './outline.ts';
+import {
+  answerCalendar,
+  endCalendarLink,
+  makeCalendarLink,
+  readCalendarLink,
+} from './calendar-link.ts';
 import { readOwnName, saveOwnName } from './own-name.ts';
 import { readOwnSignIn, saveOwnPassword, turnOffOwnTwoStep } from './own-sign-in.ts';
 import { answerPackage } from './package-content.ts';
@@ -66,7 +72,16 @@ interface Route {
 const withId = (run: (call: Call) => Answer) => (call: Call) =>
   new RegExp(`^${ID}$`).test(call.id) ? run(call) : NOT_VALID;
 
+const CALENDAR_ROUTES: readonly Route[] = (
+  [
+    ['GET', (c) => readCalendarLink(c.session)],
+    ['POST', (c) => makeCalendarLink(c.session, c.body)],
+    ['DELETE', (c) => endCalendarLink(c.session)],
+  ] as const satisfies readonly [Route['method'], Route['run']][]
+).map(([method, run]) => ({ method, run, path: /^\/me\/calendar-link$/, name: 'calendarLink' }));
+
 const ROUTES: readonly Route[] = [
+  ...CALENDAR_ROUTES,
   { method: 'GET', path: /^\/me\/name$/, name: 'readName', run: (c) => readOwnName(c.session) },
   {
     method: 'PUT',
@@ -374,6 +389,7 @@ export function answerLearner(req: IncomingMessage, res: ServerResponse, url: UR
     return true;
   }
   return (
+    answerCalendar(req, res, url) ||
     answerCoach(res, url) ||
     answerUploaded(req, res, url) ||
     answerPreview(req, res, url, sessionFor(tokenOf(req.headers.authorization))) ||
