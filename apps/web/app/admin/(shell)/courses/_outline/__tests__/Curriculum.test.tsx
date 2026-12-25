@@ -52,6 +52,12 @@ describe('one item of the curriculum', () => {
     expect(iconIn(row)).toBeNull();
   });
 
+  it('has a sign for its kind and no picture: only a course has one', () => {
+    const row = rowOf(aVideo());
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('svg')).toBeTruthy();
+  });
+
   it('calls a page a web page, and says when it is done in a full thought', () => {
     const row = rowOf(aCourse());
     expect(within(row).getByText('Web page')).toBeTruthy();

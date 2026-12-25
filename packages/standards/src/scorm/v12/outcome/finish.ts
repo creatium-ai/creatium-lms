@@ -19,14 +19,19 @@ function statusWhenNeverSet(settings: ResolvedSettings): LessonStatus {
   return settings.mode === 'browse' ? 'browsed' : 'completed';
 }
 
+/** The learner left part-way, so the score so far is no result to judge. */
+const isPartWay = ({ lessonStatus, exit }: Scorm12AttemptState): boolean =>
+  lessonStatus === 'incomplete' && exit === 'suspend';
+
 function finalStatus(state: Scorm12AttemptState, settings: ResolvedSettings): LessonStatus {
   const status =
     state.lessonStatus === 'not attempted' ? statusWhenNeverSet(settings) : state.lessonStatus;
   const graded = settings.mode === 'normal' && settings.credit === 'credit';
-  if (!graded || settings.masteryScore === null || state.score.raw === '') {
+  const { masteryScore } = settings;
+  if (!graded || masteryScore === null || state.score.raw === '' || isPartWay(state)) {
     return status;
   }
-  return Number(state.score.raw) >= settings.masteryScore ? 'passed' : 'failed';
+  return Number(state.score.raw) >= masteryScore ? 'passed' : 'failed';
 }
 
 export function finishWith(

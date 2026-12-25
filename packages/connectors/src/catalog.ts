@@ -1,6 +1,7 @@
 import {
   accessWith,
   finishSignIn,
+  refusesApp,
   revokeToken,
   signInUrl,
   type Access,
@@ -178,6 +179,7 @@ export function catalogProvider(source: CatalogSource): PersonalProvider {
     kinds: source.kinds,
     signInUrl: (ask) => signInUrl(settings, ask),
     finish: (app, answer, signal) => finishSignIn(settings, app, answer, signal),
+    refusesApp: (app, returnUrl, signal) => refusesApp(settings, app, returnUrl, signal),
     open: (app, token, renewed) => ({
       check: async (signal) => {
         const access = await accessWith(settings, app, token, { signal, renewed });

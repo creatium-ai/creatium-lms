@@ -7,7 +7,7 @@ import { PERSON, testApp } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { type Api } from '../../http/route.js';
 import { createMcpServer } from '../server.js';
-import { prepareTools, sourcesOf } from '../tools.js';
+import { asText, prepareTools, sourcesOf } from '../tools.js';
 
 const Ok = z.object({ ok: z.boolean() });
 const ok = () => ({ ok: true });
@@ -116,4 +116,9 @@ describe('the arguments of a call', () => {
   it('are empty when the call sends none', () => {
     expect(sourcesOf('/me', undefined)).toEqual({ params: {}, query: {} });
   });
+});
+
+it('sends yes and no as text, as the query of a request has them', () => {
+  const args = asText({ published: false, limit: 5, search: 'a' });
+  expect(args).toEqual({ published: 'false', limit: 5, search: 'a' });
 });

@@ -22,9 +22,24 @@ describe('the roles address', () => {
   });
 
   it('reads a role, a page and a unit', () => {
-    expect(parseRolesState({ role: 'author', after: 'abc', unit: UNIT })).toEqual(
-      state({ role: 'author', after: 'abc', unit: UNIT }),
+    expect(parseRolesState({ role: 'manager', after: 'abc', unit: UNIT })).toEqual(
+      state({ role: 'manager', after: 'abc', unit: UNIT }),
     );
+  });
+
+  it('reads and writes the learners, who have no role', () => {
+    expect(parseRolesState({ role: 'none' }).role).toBe('none');
+    expect(rolesHref(state({ role: 'none' }))).toBe('/admin/roles?role=none');
+    expect(holdersQuery(state({ role: 'none' }))).toBe('role=none&limit=50');
+  });
+
+  it('opens the managers for a link from before, which names a unit and no role', () => {
+    expect(parseRolesState({ unit: UNIT })).toEqual(state({ role: 'manager', unit: UNIT }));
+  });
+
+  it('has a unit only with the managers', () => {
+    expect(parseRolesState({ role: 'author', unit: UNIT }).unit).toBeNull();
+    expect(rolesHref(state({ role: 'author', unit: UNIT }))).toBe('/admin/roles?role=author');
   });
 
   it.each([
@@ -62,9 +77,10 @@ describe('the roles address', () => {
 
   it('leads straight to the managers of one unit, wherever they sit on the page', () => {
     const href = unitManagersHref(UNIT);
-    expect(href).toBe(`/admin/roles?unit=${UNIT}#managers-over-a-unit`);
+    expect(href).toBe(`/admin/roles?role=manager&unit=${UNIT}#managers-over-a-unit`);
     const params = Object.fromEntries(new URL(href, 'http://web').searchParams);
-    expect(parseRolesState(params)).toEqual(state({ unit: UNIT }));
+    expect(parseRolesState(params)).toEqual(state({ role: 'manager', unit: UNIT }));
+    expect(unitManagersHref(null)).toBe('/admin/roles?role=manager#managers-over-a-unit');
   });
 
   it('asks for and counts every admin, whichever of the two roles they hold', () => {

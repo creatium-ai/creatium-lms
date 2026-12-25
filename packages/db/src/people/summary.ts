@@ -1,5 +1,6 @@
-import { and, asc, count, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, eq, exists, inArray, isNull, lte, sql } from 'drizzle-orm';
 import {
+  attempts,
   courses,
   enrolments,
   learnerActivity,
@@ -79,8 +80,19 @@ export async function teamsOf(
 export interface LearningOfPerson {
   given: number;
   done: number;
+  /** Opened at least once and not done. */
+  inProgress: number;
   lastActiveAt: Date | null;
 }
+
+// An attempt at the course as a whole: every enrolment has one from its first opening on.
+const opened = (db: Database) =>
+  exists(
+    db
+      .select({ id: attempts.id })
+      .from(attempts)
+      .where(and(eq(attempts.enrolmentId, enrolments.id), isNull(attempts.itemId))),
+  );
 
 // Counted as the overview's completion rate is: a removed enrolment and an unpublished course are
 // left out.
@@ -90,6 +102,10 @@ const standingOf = (db: Database, organisationId: string, userIds: readonly stri
       userId: enrolments.userId,
       given: count().as('given'),
       done: count(enrolments.completedAt).as('done'),
+      inProgress:
+        sql<number>`count(*) filter (where ${enrolments.completedAt} is null and ${opened(db)})`
+          .mapWith(Number)
+          .as('in_progress'),
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -122,6 +138,7 @@ export async function learningOf(
       userId: users.id,
       given: standing.given,
       done: standing.done,
+      inProgress: standing.inProgress,
       lastActiveAt: learnerActivity.lastActiveAt,
     })
     .from(users)
@@ -135,9 +152,9 @@ export async function learningOf(
       ),
     );
   return new Map(
-    rows.map(({ userId, given, done, lastActiveAt }) => [
+    rows.map(({ userId, given, done, inProgress, lastActiveAt }) => [
       userId,
-      { given: given ?? 0, done: done ?? 0, lastActiveAt },
+      { given: given ?? 0, done: done ?? 0, inProgress: inProgress ?? 0, lastActiveAt },
     ]),
   );
 }
