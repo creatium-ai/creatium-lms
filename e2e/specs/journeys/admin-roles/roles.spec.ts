@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
-import { expectTouchTarget } from '../../../helpers/targets';
+import { expectNoSharedTaps, expectTouchTarget } from '../../../helpers/targets';
 import { UNITS } from '../../../mock-api/org-tree-data';
 
 const ROLES_PATH = '/admin/roles';
@@ -111,6 +111,30 @@ test.describe('the roles screen', () => {
       await expect(learners.getByRole('button')).toHaveCount(0);
       await expectSound(page);
     });
+  });
+
+  test('a name stands close to its email, and still takes a thumb', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    await signInAs('it-admin');
+    await open(page, '?role=author');
+    const holders = main(page).getByRole('list', { name: 'People with the Creator role' });
+    const name = holders.getByRole('link').first();
+    const [nameBox, emailBox] = await Promise.all([
+      name.boundingBox(),
+      holders
+        .getByText(/@example\.org$/)
+        .first()
+        .boundingBox(),
+    ]);
+    const middle = (box: typeof nameBox): number => box!.y + box!.height / 2;
+    expect(middle(emailBox) - middle(nameBox), 'from line to line').toBeLessThanOrEqual(24);
+    if (isMobile) {
+      await expectTouchTarget(name, 'a name');
+      await expectNoSharedTaps(holders.locator('a, button').filter({ visible: true }));
+    }
   });
 
   test('an admin gives a role after saying yes, then removes it', async ({ page, signInAs }) => {

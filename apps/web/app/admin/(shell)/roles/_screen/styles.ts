@@ -132,7 +132,15 @@ export const Email = styled(Small)({
   whiteSpace: 'nowrap',
 });
 
-export const WhoText = styled('div')({ display: 'grid', minWidth: 0 });
+export const WhoText = styled('div')({
+  display: 'grid',
+  minWidth: 0,
+  // For a thumb the name is taller to press than to look at, so the email stays close to it.
+  '@media (pointer: coarse)': {
+    '& a': { position: 'relative', minHeight: 24 },
+    '& a::after': { content: '""', position: 'absolute', inset: '-10px 0' },
+  },
+});
 
 export const NameLine = styled('span')(({ theme }) => ({
   display: 'flex',

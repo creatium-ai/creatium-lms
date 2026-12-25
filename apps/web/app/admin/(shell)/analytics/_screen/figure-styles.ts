@@ -8,6 +8,9 @@ import { FADED, WIDE } from './styles';
 /** The figures and the chart under them, as far apart as the page's own blocks. */
 export const Learning = styled('section')({ display: 'grid', gap: 'inherit', minWidth: 0 });
 
+/** The figures with the line on what is counted close under them, since it is about them. */
+export const Counted = styled('div')({ minWidth: 0 });
+
 /** Four in a row, or two and two. */
 export const Figures = styled('dl')(({ theme }) => ({
   ...summaryRow(theme),

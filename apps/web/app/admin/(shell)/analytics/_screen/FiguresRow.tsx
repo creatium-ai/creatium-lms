@@ -29,18 +29,20 @@ export function FiguresRow({ view, days, busy }: FiguresRowProps): JSX.Element {
   return (
     <S.Learning aria-label={FIGURES} aria-busy={busy || undefined}>
       <VisuallyHidden as="h2">{FIGURES}</VisuallyHidden>
-      <S.Figures data-busy={busy}>
-        {figuresOf(view.summary, days).map(({ label, value, note }) => (
-          <S.FigureCard key={label}>
-            <S.Label>{label}</S.Label>
-            <S.Value>{value}</S.Value>
-            <S.Note>{note}</S.Note>
-          </S.FigureCard>
-        ))}
-      </S.Figures>
-      <More title={WHAT_COUNTS_TITLE}>
-        <S.WhatCounts>{WHAT_COUNTS}</S.WhatCounts>
-      </More>
+      <S.Counted>
+        <S.Figures data-busy={busy}>
+          {figuresOf(view.summary, days).map(({ label, value, note }) => (
+            <S.FigureCard key={label}>
+              <S.Label>{label}</S.Label>
+              <S.Value>{value}</S.Value>
+              <S.Note>{note}</S.Note>
+            </S.FigureCard>
+          ))}
+        </S.Figures>
+        <More title={WHAT_COUNTS_TITLE}>
+          <S.WhatCounts>{WHAT_COUNTS}</S.WhatCounts>
+        </More>
+      </S.Counted>
       <ActivityChart daily={view.summary.daily} busy={busy} />
     </S.Learning>
   );

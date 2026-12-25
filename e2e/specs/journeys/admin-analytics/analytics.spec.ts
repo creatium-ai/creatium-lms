@@ -49,6 +49,11 @@ test('an admin reads the figures for a period and opens the learners of a course
     if (isMobile) {
       await expectTouchTarget(fold, 'What is counted');
     }
+    const [figures, line] = await Promise.all([
+      courses.main.locator('dl').boundingBox(),
+      fold.boundingBox(),
+    ]);
+    expect(line!.y - (figures!.y + figures!.height), 'close under them').toBeLessThanOrEqual(12);
     await fold.click();
     await expect(whatCounts).toBeVisible();
     await expectSound(page);
