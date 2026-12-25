@@ -101,6 +101,8 @@ describe('a page as it is read', () => {
     expect(page.querySelector('td')?.colSpan).toBe(2);
     expect(page.querySelectorAll('col')).toHaveLength(2);
     expect(page.querySelector('col')?.style.width).toBe('120px');
+    // The column without a width keeps some room on a phone.
+    expect(page.querySelector('table')?.style.minWidth).toBe('216px');
     expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
   });
 
