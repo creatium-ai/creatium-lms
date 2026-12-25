@@ -137,8 +137,8 @@ the four that know about teams, and sees only their own teams and the people in 
 | `list_teams`         | `GET /org-units`             | Over a team too | ID, name, division or team, the teams above it, and how many are inside |
 | `list_team_members`  | `GET /org-units/:id/members` | Over a team too | ID, name, email and status of each person, and the IDs of their teams   |
 
-Five more read how learning goes, for the same people: admins and managers of the whole company, and
-the manager of a team for that team and those below it.
+Five more read how learning goes, for the same people: admins, managers of the whole company and
+auditors, and the manager of a team for that team and those below it.
 
 | Tool                   | Route                                      | What the assistant gets                                                                         |
 | ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------- |

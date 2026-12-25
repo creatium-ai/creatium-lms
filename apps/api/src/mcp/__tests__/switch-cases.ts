@@ -23,7 +23,7 @@ interface SwitchCases<T extends string> {
   theirs: RegExp;
 }
 
-type Who = 'admin' | 'manager' | 'creator' | 'learner' | 'stranger';
+type Who = 'admin' | 'auditor' | 'manager' | 'creator' | 'learner' | 'stranger';
 
 /** One person of each kind; the manager holds Sales, and the stranger runs another company. */
 async function seedPeople(w: World, { org, sales }: Tree): Promise<Record<Who, Actor>> {
@@ -32,6 +32,8 @@ async function seedPeople(w: World, { org, sales }: Tree): Promise<Record<Who, A
   await w.db.insert(schema.roleAssignments).values(role);
   return {
     admin: await w.actor(['admin'], org),
+    // Offered to nobody new, but kept by those who hold it.
+    auditor: await w.actor(['auditor'], org),
     manager,
     creator: await w.actor(['author'], org),
     learner: await w.actor([], org),
@@ -82,6 +84,7 @@ export function describeSwitch<T extends string>(cases: SwitchCases<T>): void {
 
   const has: [Who, readonly T[]][] = [
     ['admin', tools],
+    ['auditor', tools],
     ['manager', ofATeam],
     ['creator', []],
     ['learner', []],
