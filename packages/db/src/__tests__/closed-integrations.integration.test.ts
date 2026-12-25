@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { allAiKeys } from '../ai-provider.js';
+import { allCreatiumKeys } from '../creatium.js';
 import { claimDueConnection, removeEndedConnections, saveSync } from '../connectors/index.js';
 import { setPublished } from '../courses/authoring.js';
 import { findCmi5File, findCmi5Session } from '../courses/cmi5/session.js';
@@ -13,7 +14,7 @@ import {
   findPendingLtiLaunch,
   spendLtiAuth,
 } from '../lti/index.js';
-import { aiProviderKeys, connectorConnections, organisations } from '../schema.js';
+import { aiProviderKeys, connectorConnections, creatiumKeys, organisations } from '../schema.js';
 import { grantPlayback, mediaFor } from '../videos/playback.js';
 import { launchCmi5, seedCmi5Package } from './cmi5-seeds.js';
 import { seedEnrolment, unnamed } from './course-seeds.js';
@@ -122,6 +123,7 @@ it('skips connector work and key rotation, including the result of a sync alread
     await db
       .insert(aiProviderKeys)
       .values({ ...row, provider: 'google', lastFour: 'test', inUse: false, model: 'test' });
+    await db.insert(creatiumKeys).values({ ...row, lastFour: 'test' });
   }
   const running = await claimDueConnection(db);
   expect(running?.organisationId).toBe(first);
@@ -132,6 +134,7 @@ it('skips connector work and key rotation, including the result of a sync alread
   expect(await saveSync(db, running!, [])).toBe(false);
   expect((await removeEndedConnections(db)).map((r) => r.organisationId)).toEqual([second]);
   expect((await allAiKeys(db)).map((r) => r.organisationId)).toEqual([second]);
+  expect((await allCreatiumKeys(db)).map((r) => r.organisationId)).toEqual([second]);
   expect((await claimDueConnection(db))?.organisationId).toBe(second);
   expect(await claimDueConnection(db)).toBeUndefined();
 });

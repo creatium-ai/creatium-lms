@@ -3,6 +3,7 @@ import { AI_COACH_DETAILS, AI_COACH_TARGETS, type AiCoachAudit } from './audit-a
 import { BRAND_DETAILS, BRAND_TARGETS, type BrandAudit } from './audit-brand.js';
 import { CONNECTOR_DETAILS, CONNECTOR_TARGETS, type ConnectorDetails } from './audit-connectors.js';
 import * as ai from './audit-ai-provider.js';
+import * as creatium from './audit-creatium.js';
 import { type ContextPolicyChange, contextPolicyChange } from './audit-context.js';
 import * as emails from './audit-course-emails.js';
 import { GROUP_DETAILS, GROUP_TARGETS, type GroupAuditDetails } from './audit-groups.js';
@@ -45,6 +46,7 @@ export interface AuditDetails
     ai.AiProviderDetails,
     CourseAudit,
     emails.CourseEmailsAudit,
+    creatium.CreatiumAudit,
     GroupAuditDetails,
     LibraryAudit,
     LtiAuditDetails,
@@ -126,6 +128,7 @@ const DETAILS: { [A in AuditAction]: (given: AuditDetails[A]) => AuditDetails[A]
   ...UNIT_DETAILS,
   ...CONNECTOR_DETAILS,
   ...ai.AI_PROVIDER_DETAILS,
+  ...creatium.CREATIUM_DETAILS,
 };
 
 const MAPPING = 'group_role_mapping';
@@ -166,6 +169,7 @@ const TARGET_TYPE: Record<AuditAction, string> = {
   ...UNIT_TARGETS,
   ...CONNECTOR_TARGETS,
   ...ai.AI_PROVIDER_TARGETS,
+  ...creatium.CREATIUM_TARGETS,
 };
 
 /** Every action the writer records, and every kind of target, for readers and their tests. */

@@ -8,6 +8,7 @@ import * as schema from './schema.js';
 
 export { schema };
 export * from './ai-provider.js';
+export * from './creatium.js';
 export * from './audit.js';
 export * from './course-emails/index.js';
 export * from './due-reminders/index.js';
