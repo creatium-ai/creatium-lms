@@ -50,19 +50,41 @@ async function expectOneRow(filter: Locator, file: Locator, width: number): Prom
 /** Who the list is of: on the filter's line and centered on it, or whole and under the row. */
 async function expectLead(lead: Locator, filter: Locator, list: Locator): Promise<void> {
   const [words, menu, { width }] = [await boxOf(lead), await boxOf(filter), await boxOf(list)];
-  expect(await linesOf(lead), 'on one line').toEqual([1]);
   if (width < ROOMY) {
     expect(words.y, 'under the row').toBeGreaterThanOrEqual(menu.y + menu.height);
     return;
   }
+  expect(await linesOf(lead), 'on one line').toEqual([1]);
   const middle = (box: typeof words) => box.y + box.height / 2;
   expect(Math.abs(middle(words) - middle(menu)), 'off the middle').toBeLessThan(1.5);
   expect(words.x - (menu.x + menu.width), 'gap after the filter').toBeCloseTo(12, 0);
 }
 
-for (const [name, open] of [
-  ['the People tab', (courses: CoursesPage) => courses.openCourse(COURSES.crowded)],
-  ['Analytics', (courses: CoursesPage) => courses.open(REPORT)],
+const EVERYONE = 'Everyone enrolled, now or before.';
+const TEAMS = 'People of your teams who are enrolled, now or before.';
+
+for (const { name, who, words, open } of [
+  {
+    name: 'the People tab',
+    who: 'admin',
+    words: EVERYONE,
+    open: async (courses: CoursesPage) => {
+      await courses.openCourse(COURSES.crowded);
+      await courses.openTab('People');
+    },
+  },
+  {
+    name: 'Analytics',
+    who: 'admin',
+    words: EVERYONE,
+    open: (courses: CoursesPage) => courses.open(REPORT),
+  },
+  {
+    name: 'Analytics for a manager of teams',
+    who: 'unit-manager',
+    words: TEAMS,
+    open: (courses: CoursesPage) => courses.open(REPORT),
+  },
 ] as const) {
   test(`the filter and the file share one row at every size: ${name}`, async ({
     page,
@@ -70,18 +92,18 @@ for (const [name, open] of [
   }) => {
     test.slow();
     const courses = new CoursesPage(page);
-    await signInAs('admin');
+    await signInAs(who);
     await open(courses);
-    if (name === 'the People tab') {
-      await courses.openTab('People');
-    }
     await expect(courses.learnerNames.first()).toBeVisible();
     const file = courses.button('Export CSV');
     const section = courses.main.getByRole('region', { name: 'Learners' });
-    const lead = courses.main.getByText('Everyone enrolled, now or before.');
+    const lead = courses.main.getByText(words);
     await atEverySize(page, async () => {
       await expectOneRow(courses.learnerFilter, file, page.viewportSize()!.width);
       await expectLead(lead, courses.learnerFilter, section);
+      if (words === EVERYONE) {
+        expect(await linesOf(lead), 'the short line never breaks').toEqual([1]);
+      }
     });
   });
 }
