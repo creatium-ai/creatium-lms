@@ -2,7 +2,7 @@
 
 import { ConfirmDialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { CONNECTED } from '../../_connections/connection-copy';
+import { COACHES_LINE, COACHES_SWITCH, CONNECTED } from '../../_connections/connection-copy';
 import { useConnections, type Connections } from '../../_connections/use-connections';
 import type { Connector } from '../../_learning/model';
 import type { SettingsProps } from '../types';
@@ -14,8 +14,31 @@ interface ConnectorRowProps {
   onLeave: () => void;
 }
 
+function CoachSwitch({ connector, connections }: Omit<ConnectorRowProps, 'onLeave'>) {
+  const { settings: styles } = useLook();
+  const { busy, share } = connections;
+  const { coachesMayUse, name } = connector;
+  if (coachesMayUse === null) {
+    return null;
+  }
+  return (
+    <label className={styles.share}>
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={`${COACHES_SWITCH}: ${name}`}
+        checked={coachesMayUse}
+        // Not `disabled`, which would drop the keyboard focus from the switch just used.
+        aria-disabled={busy !== null}
+        onChange={() => (busy === null ? void share(connector, !coachesMayUse) : undefined)}
+      />
+      {COACHES_SWITCH}
+    </label>
+  );
+}
+
 /** Only the name, and what needs the person. The rest is a press away, so the list stays short. */
-function About({ connector }: { connector: Connector }): JSX.Element {
+function About({ connector, connections }: Omit<ConnectorRowProps, 'onLeave'>): JSX.Element {
   const { settings: styles, ui } = useLook();
   const { name, text, logo, state, detail } = connector;
   const [open, setOpen] = useState(false);
@@ -39,6 +62,7 @@ function About({ connector }: { connector: Connector }): JSX.Element {
         {state !== null && (open || state !== CONNECTED) ? <span>{state}</span> : null}
         {open ? <span>{text}</span> : null}
         {open && detail !== null ? <span>{detail}</span> : null}
+        {open ? <CoachSwitch connector={connector} connections={connections} /> : null}
       </span>
     </>
   );
@@ -54,7 +78,7 @@ function ConnectorRow({ connector, connections, onLeave }: ConnectorRowProps): J
   const action = connected ? 'Disconnect' : 'Connect';
   return (
     <li className={connectors.row}>
-      <About connector={connector} />
+      <About connector={connector} connections={connections} />
       <span className={styles.actions}>
         {reconnect ? (
           <button
@@ -123,6 +147,34 @@ function LeaveQuestion({ connector, busy, onLeave, onClose }: LeaveQuestionProps
   );
 }
 
+interface OfferedProps {
+  connections: Connections;
+  onLeave: (connector: Connector) => void;
+}
+
+function Offered({ connections, onLeave }: OfferedProps): JSX.Element {
+  const { connectors: css } = useLook();
+  const { items } = connections;
+  return (
+    <>
+      {/* In sight wherever a Connect button is, because pressing one is a yes to this. */}
+      {items.every(({ connected }) => connected) ? null : (
+        <p className={css.none}>{COACHES_LINE}</p>
+      )}
+      <ul className={css.list} aria-label="Connectors">
+        {items.map((connector) => (
+          <ConnectorRow
+            key={connector.id}
+            connector={connector}
+            connections={connections}
+            onLeave={() => onLeave(connector)}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
 type ConnectorsProps = Pick<SettingsProps, 'connectors' | 'justConnected'>;
 
 /** The person's own accounts: connect one, see how it is doing, disconnect it. */
@@ -143,16 +195,7 @@ export function Connectors({ connectors, justConnected }: ConnectorsProps): JSX.
       {connectors.length === 0 ? (
         <p className={css.none}>Your admin has not turned on any connectors yet.</p>
       ) : (
-        <ul className={css.list} aria-label="Connectors">
-          {connections.items.map((connector) => (
-            <ConnectorRow
-              key={connector.id}
-              connector={connector}
-              connections={connections}
-              onLeave={() => setLeaving(connector)}
-            />
-          ))}
-        </ul>
+        <Offered connections={connections} onLeave={setLeaving} />
       )}
       <LeaveQuestion
         connector={leaving}

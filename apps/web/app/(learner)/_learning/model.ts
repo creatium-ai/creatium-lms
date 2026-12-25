@@ -134,6 +134,8 @@ export interface Connector {
   reconnect: boolean;
   /** The first read is running, so the state changes by itself. */
   reading: boolean;
+  /** Whether coaches may use what is read; null when there is nothing to decide. */
+  coachesMayUse: boolean | null;
 }
 
 export interface UpskillItem {

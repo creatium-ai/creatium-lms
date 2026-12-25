@@ -42,7 +42,7 @@ const logoOf = (provider: string): string =>
 
 /** How a connection is doing, in the learner's words. */
 function statusOf(item: ConnectorState): Pick<Connector, 'state' | 'detail'> {
-  const { name, status, problem, records } = item;
+  const { name, status, problem, records, coachesMayUse } = item;
   switch (status) {
     case 'not_connected':
       return { state: null, detail: null };
@@ -51,7 +51,7 @@ function statusOf(item: ConnectorState): Pick<Connector, 'state' | 'detail'> {
     case 'connected':
       return {
         state: CONNECTED,
-        detail: `${records} ${records === 1 ? 'name' : 'names'} kept, shown to you only.`,
+        detail: `${records} ${records === 1 ? 'name' : 'names'} kept, ${coachesMayUse ? 'for you and your coaches' : 'shown to you only'}.`,
       };
     case 'needs_reconnecting':
       return {
@@ -78,6 +78,7 @@ export const connectorOf = (item: ConnectorState): Connector => ({
   connected: item.status !== 'not_connected',
   reconnect: item.status === 'needs_reconnecting',
   reading: item.status === 'syncing',
+  coachesMayUse: item.status === 'not_connected' ? null : item.coachesMayUse,
   ...statusOf(item),
 });
 
@@ -86,6 +87,7 @@ export const notConnected = (item: Connector): Connector => ({
   connected: false,
   reconnect: false,
   reading: false,
+  coachesMayUse: null,
   state: null,
   detail: null,
 });
@@ -96,6 +98,18 @@ export function startFailure({ code }: ClientFailure, name: string): string {
     ? `${name} can no longer be connected here. Ask your admin.`
     : `${name} could not be opened. Try again.`;
 }
+
+/** Said above the Connect buttons, so that connecting is a yes. Its version is COACHES_NOTICE. */
+export const COACHES_LINE =
+  'Once connected, coaches and roleplays may use the names and links. You can turn this off.';
+
+/** The switch on a connected account. */
+export const COACHES_SWITCH = 'Coaches and roleplays may use these';
+export const coachesSaid = (name: string, allowed: boolean): string =>
+  allowed
+    ? `Coaches and roleplays may use ${name}.`
+    : `Coaches and roleplays no longer use ${name}.`;
+export const COACHES_FAILURE = 'That was not saved. Try again.';
 
 export const removeFailure = (name: string): string =>
   `${name} could not be disconnected. Try again.`;
