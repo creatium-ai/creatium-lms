@@ -57,6 +57,7 @@ interface AddRow {
  * so a delete at the same moment is either seen (no such group, no such person) or waits: the
  * foreign keys are never refused. Rows go in by id, so two overlapping lists cannot block each
  * other. A row that is already there is left as it is, which is what makes a repeat harmless.
+ * Only a directory may add a deactivated person: it does not send them again once they are back.
  */
 function addStatement(organisationId: string, groupId: string, ids: string[], source: Writer): SQL {
   return sql`
@@ -82,7 +83,7 @@ function addStatement(organisationId: string, groupId: string, ids: string[], so
       insert into group_members (group_id, user_id, organisation_id, source)
       select grp.id, people.id, ${organisationId}::uuid, ${source}
       from grp cross join people
-      where people.status <> 'deactivated'
+      ${source === 'scim' ? sql`` : sql`where people.status <> 'deactivated'`}
       order by people.id
       on conflict do nothing
       returning user_id

@@ -42,6 +42,8 @@ function refusal(error: unknown): never {
       throw notFound();
     case 'not_owned':
       throw new ScimError(403, 'mutability', 'Only SCIM-managed groups can be renamed or deleted');
+    case 'external_id_not_owned':
+      throw new ScimError(403, 'mutability', 'Only SCIM-managed groups can have an externalId');
     case 'conflict':
       throw new ScimError(409, 'uniqueness', 'A group already uses that displayName or externalId');
     case 'invalid_member':
@@ -54,6 +56,24 @@ function refusal(error: unknown): never {
       );
   }
 }
+
+// A few are enough to look up in the directory. The body's parser let nothing through but ids.
+const LOGGED_IDS = 10;
+
+const memberRefusal =
+  ({ log, params }: ScimContext) =>
+  (error: unknown): never => {
+    if (error instanceof ScimGroupRefused && error.reason === 'invalid_member') {
+      log({
+        level: 'warn',
+        msg: 'SCIM members refused',
+        groupId: params.id,
+        people: error.personIds.length,
+        personIds: error.personIds.slice(0, LOGGED_IDS),
+      });
+    }
+    return refusal(error);
+  };
 
 function resource(baseUrl: string, group: ScimGroup) {
   return {
@@ -122,7 +142,7 @@ function update(read: typeof groupPatch) {
       groupId(params),
       read(body),
       versionGuard(ctx),
-    ).catch(refusal);
+    ).catch(memberRefusal(ctx));
     return project(resource(baseUrl, group));
   };
 }
@@ -133,9 +153,10 @@ export function registerGroups(api: ScimApi): void {
   api.route(
     'post',
     '/Groups',
-    async ({ db, actor, baseUrl, body, query }) => {
+    async (ctx) => {
+      const { db, actor, baseUrl, body, query } = ctx;
       const project = projection(query, GROUP_SCHEMA);
-      const group = await createScimGroup(db, actor, groupInput(body)).catch(refusal);
+      const group = await createScimGroup(db, actor, groupInput(body)).catch(memberRefusal(ctx));
       return project(resource(baseUrl, group));
     },
     201,

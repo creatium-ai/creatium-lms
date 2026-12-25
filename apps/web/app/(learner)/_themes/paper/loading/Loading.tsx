@@ -8,6 +8,7 @@ import { CourseLoading } from './CourseLoading';
 import { CoursesLoading } from './CoursesLoading';
 import { HomeLoading } from './HomeLoading';
 import { ItemLoading } from './ItemLoading';
+import { NoCoursesLoading } from './NoCoursesLoading';
 import { SettingsLoading } from './SettingsLoading';
 import { UpskillLoading } from './UpskillLoading';
 
@@ -22,12 +23,16 @@ const SCREENS: Readonly<Record<LoadingScreen, ComponentType<Omit<LoadingProps, '
   notice: NoticeLoading,
 };
 
-/** A page known to be empty is only a small card. With a coach the home is more than that. */
-const shapeOf = ({ screen, hasCoach }: LoadingProps): LoadingScreen =>
-  isKnownEmpty(screen) && !(screen === 'home' && hasCoach) ? 'notice' : screen;
+/** A page known to be empty has a shape of its own. */
+function shapeOf(screen: LoadingScreen): (typeof SCREENS)[LoadingScreen] {
+  if (!isKnownEmpty(screen)) {
+    return SCREENS[screen];
+  }
+  return screen === 'home' || screen === 'courses' ? NoCoursesLoading : NoticeLoading;
+}
 
 export function Loading({ screen, ...rest }: LoadingProps): JSX.Element {
-  const Screen = SCREENS[shapeOf({ screen, ...rest })];
+  const Screen = shapeOf(screen);
   return (
     <LoadingPage>
       <Screen {...rest} />
