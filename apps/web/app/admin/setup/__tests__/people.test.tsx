@@ -142,12 +142,12 @@ it('says so when another tab has changed the company, and invites nobody', async
   expect(finishSetup).not.toHaveBeenCalled();
 });
 
-it('keeps the addresses when they could not be sent', async () => {
+it('keeps the addresses when no answer comes back, and says some may be invited', async () => {
   vi.mocked(inviteTeamAction).mockRejectedValueOnce(new Error('private'));
   openWizard('people');
   fireEvent.change(field(), { target: { value: 'jo@example.org' } });
   press('Send invites');
-  await waitFor(() => expect(screen.getByRole('alert').textContent).not.toBe(''));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('may have been'));
   expect(screen.getByRole('alert').textContent).not.toContain('private');
   expect(inList()).toEqual(['jo@example.org']);
 });
