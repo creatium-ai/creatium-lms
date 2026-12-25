@@ -19,7 +19,7 @@ import { type LaunchKey } from './modules/context/launch-keys.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
 import { registerVideoRoutes } from './videos/register.js';
-import { invitesOf } from './my-lms/shared-accounts.js';
+import { registerWaysIn } from './my-lms/ways-in.js';
 import { type ReadinessChecks } from './readiness.js';
 import { registerAiProviderRoutes } from './routes/ai-provider.js';
 import { type MailAdmin } from './modules/mail-settings/settings.js';
@@ -38,7 +38,6 @@ import { registerContextPolicyRoutes } from './routes/context-policy.js';
 import { registerFirstAdminRoutes } from './routes/first-admin.js';
 import { registerGroupRoleMappingRoutes } from './routes/group-role-mappings.js';
 import { registerGroupRoutes } from './routes/groups.js';
-import { registerInviteRoutes } from './routes/invites.js';
 import { registerLaunchKeyRoutes } from './routes/launch-keys.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerLtiToolRoutes } from './routes/lti-tools.js';
@@ -139,13 +138,11 @@ const notWorking = (options: AppOptions): string[] => [
 function registerDataRoutes(
   api: Api,
   db: () => Database,
-  lti: () => LtiContext,
+  { lti, invites }: { lti: () => LtiContext; invites: InviteSetup },
   options: WithMail,
 ): void {
   const { scorm, sampleCourses } = options;
-  const invites = invitesOf(db, options);
   registerPeopleRoutes(api, db, invites);
-  registerInviteRoutes(api, db, invites);
   if (options.firstAdminPage) {
     registerFirstAdminRoutes(api, db, options.firstAdminPage, sampleCourses);
   }
@@ -212,12 +209,13 @@ export function createApp(given: AppOptions = {}): Express {
   const api = createApi(app, authenticate, log, checkNoMoveFinishing(options.db));
   registerStatusRoutes(api, options.readiness, notWorking(options));
   registerLaunchRoutes(api, options);
-  registerManyLms(api, databaseOf(options), options, log);
+  const signUp = registerManyLms(api, databaseOf(options), options, log);
   registerConnection(api, databaseOf(options), options.mcp);
   registerMcpSettings(api, databaseOf(options), options.mcp?.resource);
   registerOpenApiRoutes(api);
   const lti = ltiContext(databaseOf(options), options.lti ?? ltiFromEnv(), log);
-  registerDataRoutes(api, databaseOf(options), lti, options);
+  const invites = registerWaysIn(api, databaseOf(options), options, { signUp, log });
+  registerDataRoutes(api, databaseOf(options), { lti, invites }, options);
   registerCompanyRoutes(api, databaseOf(options), app);
   registerMoveOutRoutes(api, databaseOf(options), options.media);
   registerMoveInRoutes(api, options.moveIn);

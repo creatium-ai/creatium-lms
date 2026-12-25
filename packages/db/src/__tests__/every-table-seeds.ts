@@ -243,6 +243,9 @@ export async function seedEveryTable(db: TestDb): Promise<string> {
   const service = { alias: `sso-${org}`, organisationId: org };
   await db.insert(schema.signInServices).values(service);
   await db.insert(schema.vouchedAccounts).values({ ...service, subject: `account-${org}` });
+  await db
+    .insert(schema.googleAccounts)
+    .values({ googleId: `google-${org}`, subject: `account-${org}`, emailHash: 'x' });
   await db.insert(schema.companySignUps).values({
     id: randomUUID(),
     organisationId: org,
