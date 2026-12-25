@@ -16,6 +16,12 @@ const bodyOf = (from: Readable, length?: number): RawBody => ({
   open: (via) => (via ? from.pipe(via) : from),
 });
 
+/** Fails as a request does: what it is read through is closed, and with it the watch over it. */
+const failing = (reason: Error): RawBody => ({
+  length: undefined,
+  open: (via = new PassThrough()) => via.destroy(reason),
+});
+
 const upTo = (maxBytes: number, owner = 'a company') => ({ maxBytes, owner });
 
 async function keep(from = chunks(1, 10), rules: Partial<UploadRules> = {}) {
@@ -56,8 +62,7 @@ describe('receiving an upload', () => {
   it('makes room again when the sender leaves or the upload runs over the limit', async () => {
     await keep();
     await keep();
-    const open = () => new PassThrough().destroy(new Error('gone'));
-    await expect(receiveUpload({ length: undefined, open }, upTo(100))).rejects.toThrow('gone');
+    await expect(receiveUpload(failing(new Error('gone')), upTo(100))).rejects.toThrow('gone');
     expect(await refusalOf(receiveUpload(bodyOf(chunks(2, 60)), upTo(100)))).toBe('too_large');
     await keep();
     await expect(keep()).rejects.toMatchObject({ code: 'too_many_requests' });
@@ -117,8 +122,7 @@ describe('receiving an upload', () => {
 
   it('says that there may be no room when the disk is full', async () => {
     const full = Object.assign(new Error('write'), { code: 'ENOSPC' });
-    const open = () => new Readable({ read: (): void => undefined }).destroy(full);
-    await expect(receiveUpload({ length: 5, open }, upTo(10))).rejects.toMatchObject({
+    await expect(receiveUpload(failing(full), upTo(10))).rejects.toMatchObject({
       code: 'storage_unavailable',
     });
   });
