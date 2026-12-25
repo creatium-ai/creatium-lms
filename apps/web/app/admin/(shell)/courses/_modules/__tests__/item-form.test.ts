@@ -96,3 +96,13 @@ describe('an item as typed', () => {
     });
   });
 });
+
+describe('an address that is too long', () => {
+  it('is told it is too long, not that it is no address', () => {
+    const url = `https://learn.example.org/${'a'.repeat(3000)}`;
+    expect(checkItem({ ...EMPTY_ITEM, url }, null, 'k')).toEqual({
+      ok: false,
+      errors: { url: FIELD_ERRORS.urlTooLong },
+    });
+  });
+});

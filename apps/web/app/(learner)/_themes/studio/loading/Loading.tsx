@@ -2,6 +2,7 @@
 
 import type { ComponentType, JSX } from 'react';
 import { isKnownEmpty } from '../../known-empty';
+import { useHasOpenCoach } from '../../_shared/CoachTalk';
 import type { LoadingProps, LoadingScreen } from '../../types';
 import { AnalyticsLoading, LoadingPage, NoticeLoading } from '../parts';
 import { CourseLoading } from './CourseLoading';
@@ -26,11 +27,14 @@ const SCREENS: Readonly<Record<LoadingScreen, ComponentType<Omit<LoadingProps, '
 const shapeOf = ({ screen, hasCoach }: LoadingProps): LoadingScreen =>
   isKnownEmpty(screen) && !(screen === 'home' && hasCoach) ? 'notice' : screen;
 
-export function Loading({ screen, ...rest }: LoadingProps): JSX.Element {
-  const Screen = SCREENS[shapeOf({ screen, ...rest })];
+/** The home leaves out a coach that is not connected, so its place is not drawn here either. */
+export function Loading({ screen, hasCoach: mayHaveCoach = false }: LoadingProps): JSX.Element {
+  const isOpen = useHasOpenCoach();
+  const hasCoach = mayHaveCoach && isOpen;
+  const Screen = SCREENS[shapeOf({ screen, hasCoach })];
   return (
     <LoadingPage>
-      <Screen {...rest} />
+      <Screen hasCoach={hasCoach} />
     </LoadingPage>
   );
 }

@@ -308,3 +308,21 @@ describe('the courses that are assigned on their own', () => {
     expect(screen.getByText('Nothing is assigned on its own')).toBeTruthy();
   });
 });
+
+describe('a page of the list that has nothing on it', () => {
+  const emptied = view({ courses: [], state: { ...FIRST, q: 'price', after: 'c2' } });
+
+  it('says the page is empty, not that nothing matches, and leads to the first page', () => {
+    show(emptied);
+    expect(screen.getByText('This page is empty')).toBeTruthy();
+    expect(screen.queryByText('No courses match')).toBeNull();
+    const back = screen.getByRole('link', { name: 'Go to the first page' });
+    expect(back.getAttribute('href')).toBe('/admin/courses?q=price');
+  });
+
+  it('does not say there are no courses yet', () => {
+    show(view({ courses: [], state: { ...FIRST, after: 'c2' } }));
+    expect(screen.queryByText('No courses yet')).toBeNull();
+    expect(screen.getByText('This page is empty')).toBeTruthy();
+  });
+});
