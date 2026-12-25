@@ -10,5 +10,3 @@ export const Way = styled(EditButton)(({ theme }) => ({
   textAlign: 'start',
   '& > svg': { flex: 'none' },
 }));
-
-export const Body = styled('div')(({ theme }) => ({ display: 'grid', gap: theme.maker.space.lg }));

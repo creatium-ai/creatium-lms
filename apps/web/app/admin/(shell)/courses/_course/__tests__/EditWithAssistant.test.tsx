@@ -69,15 +69,17 @@ describe('editing a course with an assistant', () => {
     expect(edit()).toBeTruthy();
   });
 
-  it('says how in a dialog, with an example of this course, and promises no more', () => {
+  it('says how in a dialog, with an example of this course, and names no button that is not there', () => {
     show();
     const dialog = open();
     expect(dialog.getByRole('heading', { name: 'Edit with Claude or ChatGPT' })).toBeTruthy();
-    expect(dialog.getByText('Connect once. Then ask for changes in your own words.')).toBeTruthy();
+    expect(
+      dialog.getByText('Connect once, then ask for changes. Publishing stays here.'),
+    ).toBeTruthy();
     expect(dialog.getAllByRole('listitem')).toHaveLength(3);
     expect(dialog.getByText(OFFER.url)).toBeTruthy();
     expect(dialog.getByText('Make lesson 2 of “Onboarding” shorter')).toBeTruthy();
-    expect(dialog.getByText('Publishing stays here.')).toBeTruthy();
+    // There is no such button yet.
     expect(dialog.queryByText(/Apply/)).toBeNull();
   });
 

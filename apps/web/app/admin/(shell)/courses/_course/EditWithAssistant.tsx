@@ -1,13 +1,13 @@
 'use client';
 
-import { Button, Dialog, Notice } from '@open-lms/maker-ui';
+import { Button, Dialog } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
 import { namesOf } from '../../../../_mcp/assistants.data';
 import { ConnectSteps } from '../../../../_mcp/ConnectSteps';
 import { AdminIcon } from '../../../_ui/AdminIcon';
 import { EDIT_WITH, exampleFor } from '../_copy/edit-with-assistant';
 import type { AssistantOffer } from './assistants';
-import * as S from './EditWithAssistant.styles';
+import { Way } from './EditWithAssistant.styles';
 
 export interface EditWithAssistantProps extends AssistantOffer {
   /** The course the example is about. */
@@ -23,10 +23,10 @@ export function EditWithAssistant(props: EditWithAssistantProps): JSX.Element {
   const close = () => setOpen(false);
   return (
     <>
-      <S.Way type="button" onClick={() => setOpen(true)}>
+      <Way type="button" onClick={() => setOpen(true)}>
         <AdminIcon name="sparkle" size={18} />
         {name}
-      </S.Way>
+      </Way>
       <Dialog
         open={open}
         onClose={close}
@@ -36,10 +36,7 @@ export function EditWithAssistant(props: EditWithAssistantProps): JSX.Element {
         phone="sheet"
         actions={<Button onClick={close}>{EDIT_WITH.done}</Button>}
       >
-        <S.Body>
-          <ConnectSteps url={url} assistants={assistants} example={exampleFor(title, lessons)} />
-          <Notice tone="info">{EDIT_WITH.limit}</Notice>
-        </S.Body>
+        <ConnectSteps url={url} assistants={assistants} example={exampleFor(title, lessons)} />
       </Dialog>
     </>
   );
