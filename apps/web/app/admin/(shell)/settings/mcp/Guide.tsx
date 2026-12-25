@@ -1,21 +1,15 @@
 'use client';
 
-import type { McpGroupSetting } from '@open-lms/contracts';
 import type { Theme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Button, ChevronLeftIcon, Dialog, Notice, ShieldIcon, UsersIcon } from '@open-lms/maker-ui';
 import { useState, type JSX } from 'react';
-import { offText, VIEWS, type GuideView } from './guide.data';
+import { offText, VIEWS, type GuideProps, type GuideView } from './guide.data';
 import * as S from './Guide.styles';
 import { HowItWorks } from './HowItWorks';
 import { WhoConnects } from './WhoConnects';
 
 const ICONS = { how: <UsersIcon size={16} />, who: <ChevronLeftIcon size={16} /> };
-
-export interface GuideProps {
-  /** The groups of tools with their switch. Left out by an older API. */
-  groups?: readonly McpGroupSetting[];
-}
 
 interface GuideDialogProps extends GuideProps {
   onClose: () => void;
@@ -49,7 +43,7 @@ function GuideDialog({ groups, onClose }: GuideDialogProps): JSX.Element {
     >
       <S.Body>
         {isPhone ? turn : null}
-        {view === 'how' ? <HowItWorks off={off} /> : <WhoConnects />}
+        {view === 'how' ? <HowItWorks groups={groups} /> : <WhoConnects />}
         <Notice tone="info" icon={<ShieldIcon />}>
           {note}
           {view === 'who' && off ? <div>{off}</div> : null}

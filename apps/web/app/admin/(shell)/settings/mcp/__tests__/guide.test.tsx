@@ -2,7 +2,8 @@ import { McpToolGroup } from '@open-lms/contracts';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
-import { Guide, type GuideProps } from '../Guide';
+import { Guide } from '../Guide';
+import type { GuideProps } from '../guide.data';
 
 afterEach(cleanup);
 
@@ -101,9 +102,22 @@ describe('who connects where', () => {
   });
 });
 
+const groups = (...off: McpToolGroup[]) =>
+  McpToolGroup.options.map((id) => ({ id, on: !off.includes(id), tools: [] }));
+
+it.each([
+  ['a company starts', groups('people', 'progress'), 'Which of my courses are still drafts?'],
+  ['progress is off', groups('progress'), 'Who is in my team?'],
+  ['all are on', groups(), 'Who is late in my team?'],
+  ['an older API has no groups', undefined, 'Which of my courses are unfinished?'],
+])('suggests a question that gets an answer when %s', (_, given, question) => {
+  const step = within(open({ groups: given }))
+    .getByText('Ask for something')
+    .closest('li');
+  expect(step?.textContent).toContain(`“${question}”`);
+});
+
 describe('groups of tools that are off', () => {
-  const groups = (...off: McpToolGroup[]) =>
-    McpToolGroup.options.map((id) => ({ id, on: !off.includes(id), tools: [] }));
   const OFF = /Off until you turn/;
   const line = () => screen.getByText(OFF).textContent;
 

@@ -1,4 +1,5 @@
 import type { McpGroupSetting } from '@open-lms/contracts';
+import { askWith } from '../../../../_mcp/connect-card.data';
 import { TOOL_GROUPS } from '../../../../_mcp/tool-groups.data';
 
 /** The two sides of the guide, and the way from each to the other. */
@@ -20,13 +21,29 @@ export const VIEWS = {
 } as const;
 export type GuideView = keyof typeof VIEWS;
 
+type Groups = readonly McpGroupSetting[];
+
+export interface GuideProps {
+  /** The groups of tools with their switch. Left out by an older API. */
+  groups?: Groups;
+}
+
+/** What nobody can ask about yet, whatever their role allows. Null when that is nothing. */
+export function offText(groups: Groups = []): string | null {
+  const names = groups.filter(({ on }) => !on).map(({ id }) => TOOL_GROUPS[id].name);
+  const them = names.length === 1 ? 'it' : 'them';
+  return names.length > 0 ? `Off until you turn ${them} on: ${names.join(', ')}.` : null;
+}
+
+const exampleFor = (groups?: Groups): string => `“${askWith(groups?.filter(({ on }) => on))}”`;
+
 export interface GuideStep {
   title: string;
-  detail: string;
+  detail?: string;
   /** Lists the client IDs under the step that needs them. */
   clientIds?: boolean;
-  /** Names the groups of tools that are off here, beside the step that turns them on. */
-  groupsOff?: boolean;
+  /** What depends on the groups of tools that are on. */
+  says?: (groups?: Groups) => string | null;
 }
 
 interface GuidePart {
@@ -41,7 +58,7 @@ export const PARTS: readonly GuidePart[] = [
     title: 'What you do',
     steps: [
       { title: 'Register Claude and ChatGPT', detail: 'Your server team does this once.' },
-      { title: 'Turn on access', detail: 'Assistants, then each one.', groupsOff: true },
+      { title: 'Turn on access', detail: 'Assistants, then each one.', says: offText },
       {
         title: 'Add the LMS for everyone',
         detail: 'Optional. People start at step 3.',
@@ -60,7 +77,7 @@ export const PARTS: readonly GuidePart[] = [
         clientIds: true,
       },
       { title: 'Sign in and allow access', detail: 'With their own LMS account.' },
-      { title: 'Ask for something', detail: '“Who is late in my team?”' },
+      { title: 'Ask for something', says: exampleFor },
     ],
   },
 ];
@@ -87,10 +104,3 @@ export const ROLES: readonly GuideRole[] = [
     asks: 'Their own teams, or the courses they make',
   },
 ];
-
-/** What nobody can ask about yet, whatever their role allows. Null when that is nothing. */
-export function offText(groups: readonly McpGroupSetting[] = []): string | null {
-  const names = groups.filter(({ on }) => !on).map(({ id }) => TOOL_GROUPS[id].name);
-  const them = names.length === 1 ? 'it' : 'them';
-  return names.length > 0 ? `Off until you turn ${them} on: ${names.join(', ')}.` : null;
-}
