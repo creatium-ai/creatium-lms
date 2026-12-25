@@ -1,0 +1,56 @@
+import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { openOrganisation } from '../company-access.js';
+import { cmi5Packages, packageLeftovers, scormPackages } from '../schema.js';
+import { type Database } from '../sign-in.js';
+
+export interface PackageLeftover {
+  storagePrefix: string;
+  organisationId: string;
+}
+
+/**
+ * Where up to `limit` deleted packages of open companies still have files. A company that is
+ * closed keeps everything. Not a place some package uses: a company that moves in brings its own.
+ */
+export function packageLeftoversOf(db: Database, limit = 50): Promise<PackageLeftover[]> {
+  const usedBy = (table: typeof scormPackages | typeof cmi5Packages) =>
+    db
+      .select({ id: table.id })
+      .from(table)
+      .where(eq(table.storagePrefix, packageLeftovers.storagePrefix));
+  return db
+    .select({
+      storagePrefix: packageLeftovers.storagePrefix,
+      organisationId: packageLeftovers.organisationId,
+    })
+    .from(packageLeftovers)
+    .where(
+      and(
+        openOrganisation(packageLeftovers.organisationId),
+        notExists(usedBy(scormPackages)),
+        notExists(usedBy(cmi5Packages)),
+      ),
+    )
+    .orderBy(asc(packageLeftovers.removedAt))
+    .limit(limit);
+}
+
+/** After storage has let go of the files. */
+export async function forgetPackageLeftovers(
+  db: Database,
+  storagePrefixes: readonly string[],
+): Promise<void> {
+  if (storagePrefixes.length > 0) {
+    await db
+      .delete(packageLeftovers)
+      .where(inArray(packageLeftovers.storagePrefix, [...storagePrefixes]));
+  }
+}
+
+/** Puts one that could not be removed behind the others, so it never keeps them waiting. */
+export async function postponePackageLeftover(db: Database, storagePrefix: string): Promise<void> {
+  await db
+    .update(packageLeftovers)
+    .set({ removedAt: sql`now()` })
+    .where(eq(packageLeftovers.storagePrefix, storagePrefix));
+}

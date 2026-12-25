@@ -62,7 +62,7 @@ export function Lesson({ title, lesson, back, children }: LessonFrameProps): JSX
   const talks = TALKS.has(lesson.course.activity ?? lesson.course.kind);
   return (
     <div className={styles.lesson} data-lesson>
-      <ShellLink className={styles.behind} href={back.href} tabIndex={-1} aria-hidden="true" />
+      <div className={styles.behind} />
       <div className={styles.window} data-talks={talks || undefined}>
         <h1 className={styles.title}>{title}</h1>
         <Leave talks={talks} back={back} />
