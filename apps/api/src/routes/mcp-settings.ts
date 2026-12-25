@@ -17,8 +17,11 @@ const path = '/admin/mcp';
 
 type Saved = Omit<UpdateMcpSettings, 'groupsOff'> & { groupsOff: McpToolGroup[] };
 
+/** The groups this server has a tool of: all that an admin is shown. */
+const groupsOf = (tools: Api['tools']) => groupsWith(tools.map(({ mcp }) => mcp.name));
+
 const withSwitch = (tools: Api['tools'], groupsOff: readonly McpToolGroup[]): McpGroupSetting[] =>
-  groupsWith(tools.map(({ mcp }) => mcp.name)).map((group) => ({
+  groupsOf(tools).map((group) => ({
     ...group,
     on: !groupsOff.includes(group.id),
   }));
@@ -52,7 +55,8 @@ export function registerMcpSettings(api: Api, db: () => Database, resource?: str
       if (!resource) {
         throw new ApiError('forbidden', 'MCP is disabled on this server');
       }
-      const result = await updateMcpSettings(db(), actorOf(principal, requestId), policy, body);
+      const input = { ...body, groupsShown: groupsOf(api.tools).map(({ id }) => id) };
+      const result = await updateMcpSettings(db(), actorOf(principal, requestId), policy, input);
       if (result.status === 'not_allowed') {
         throw refusalOf('not_allowed');
       }

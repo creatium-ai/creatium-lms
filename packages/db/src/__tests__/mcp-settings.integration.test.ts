@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getMcpSettings, type McpSettingsInput, updateMcpSettings } from '../mcp-settings.js';
-import { roleAssignments } from '../schema.js';
+import { MCP_TOOL_GROUPS, roleAssignments, type McpToolGroupName } from '../schema.js';
 import { pageOf } from './audit-log.js';
 import { policy, seedActor, auditAbout } from './people.js';
 import { openTestDb, seedOrganisation, type OpenTestDb } from './test-db.js';
@@ -12,7 +12,14 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 const access = policy('roles');
-const defaults = { enabled: true, chatgpt: true, claude: true, groupsOff: [], version: 0 };
+const defaults = {
+  enabled: true,
+  chatgpt: true,
+  claude: true,
+  // They show other people's data, so an admin turns them on.
+  groupsOff: ['people', 'progress'] as McpToolGroupName[],
+  version: 0,
+};
 
 it('preserves existing access until configured and scopes preferences and audit to one organisation', async () => {
   const { db } = t;
@@ -95,29 +102,31 @@ describe('the groups of tools that are off', () => {
       }
       return result.settings;
     };
+    /** A save by an admin who was shown every group. */
+    const move = (input: McpSettingsInput) => save({ ...input, groupsShown: MCP_TOOL_GROUPS });
     const details = async () => (await auditAbout(db, org)).map((event) => event.details);
-    return { org, save, details };
+    return { org, save, move, details };
   }
 
   it('are kept in one order, and the record says which were turned off and on', async () => {
-    const { org, save, details } = await world();
-    const saved = await save({ ...defaults, groupsOff: ['progress', 'courses'] });
+    const { org, move, details } = await world();
+    const saved = await move({ ...defaults, groupsOff: ['progress', 'courses'] });
     expect(saved).toEqual({ ...defaults, groupsOff: ['courses', 'progress'], version: 1 });
     expect(await getMcpSettings(t.db, org)).toEqual(saved);
 
-    await save({ ...saved, groupsOff: ['courses', 'people'] });
+    await move({ ...saved, groupsOff: ['courses', 'people'] });
 
     expect(await details()).toEqual(
       expect.arrayContaining([
-        { changed: ['tools'], toolsOff: ['courses', 'progress'] },
+        { changed: ['tools'], toolsOff: ['courses'], toolsOn: ['people'] },
         { changed: ['tools'], toolsOff: ['people'], toolsOn: ['progress'] },
       ]),
     );
   });
 
   it('stay as they are for a caller that does not name them', async () => {
-    const { save, details } = await world();
-    const first = await save({ ...defaults, groupsOff: ['people'] });
+    const { save, move, details } = await world();
+    const first = await move({ ...defaults, groupsOff: ['people'] });
     const { groupsOff: _groups, ...older } = first;
     const saved = await save({ ...older, claude: false });
     expect(saved).toEqual({ ...first, claude: false, version: 2 });
@@ -125,18 +134,47 @@ describe('the groups of tools that are off', () => {
   });
 
   it('are no change when the same ones are named in another order', async () => {
-    const { save, details } = await world();
-    const saved = await save({ ...defaults, groupsOff: ['learning', 'people'] });
-    expect(await save({ ...saved, groupsOff: ['people', 'learning'] })).toEqual(saved);
+    const { move, details } = await world();
+    const saved = await move({ ...defaults, groupsOff: ['learning', 'people'] });
+    expect(await move({ ...saved, groupsOff: ['people', 'learning'] })).toEqual(saved);
     expect(await details()).toHaveLength(1);
   });
 
-  it('are none for an organisation that saved its settings before there were groups', async () => {
+  it('start with those that show other people, also in a row that does not name them', async () => {
     const org = await seedOrganisation(t.db);
+    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual(['people', 'progress']);
     await t.db.execute(
       sql`insert into mcp_settings (organisation_id, enabled, chatgpt, claude, version)
           values (${org}, true, true, false, 3)`,
     );
-    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual([]);
+    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual(['people', 'progress']);
+  });
+
+  it('are on once an admin who is shown them turns them on, and the record says only that', async () => {
+    const { org, move, details } = await world();
+    await move({ ...defaults, groupsOff: ['progress'] });
+    expect((await getMcpSettings(t.db, org)).groupsOff).toEqual(['progress']);
+    expect(await details()).toEqual([{ changed: ['tools'], toolsOn: ['people'] }]);
+  });
+
+  it('keep the state they had when the admin was not shown them, whatever the save says', async () => {
+    const { save, move, details } = await world();
+    const groupsShown = ['learning', 'courses'] as const;
+
+    const first = await save({ ...defaults, groupsOff: ['courses'], groupsShown });
+    expect(first.groupsOff).toEqual(['courses', 'people', 'progress']);
+    expect(await details()).toEqual([{ changed: ['tools'], toolsOff: ['courses'] }]);
+
+    const on = await move({ ...first, groupsOff: ['progress'] });
+    const last = await save({ ...on, groupsOff: ['people'], groupsShown });
+    expect(last).toEqual(on);
+    expect(await details()).toHaveLength(2);
+  });
+
+  it('do not move at all for a caller that does not say what was shown', async () => {
+    const { save, details } = await world();
+    const saved = await save({ ...defaults, groupsOff: ['learning'] });
+    expect(saved).toEqual(defaults);
+    expect(await details()).toEqual([]);
   });
 });

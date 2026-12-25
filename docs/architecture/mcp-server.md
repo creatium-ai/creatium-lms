@@ -324,9 +324,14 @@ Clients keep their saved preferences when the organization switch is off.
 Saving the same preferences at the current version leaves the version and audit log unchanged.
 During rolling upgrades, wait until every API replica enforces the policy before changing access.
 
-**Groups of tools.** `groupsOff` names every group that is off. Left out, as an older web app does,
-the groups stay as they are. What is stored is the groups that are off, so a group that is new in a
-release is on by itself. A tool of a group that is off isn't listed, and a call by name is "not found",
+**Groups of tools.** `learning` and `courses` start on. `people` and `progress` start off for every
+organisation, also for one that had assistants on before there were groups: they show an assistant
+other people's names and results, so an admin turns them on. `MCP_GROUPS_OFF_AT_FIRST` in
+`packages/db/src/schema/mcp-settings.ts` is the one place that says so.
+
+`groupsOff` names every group that is off. Left out, as an older web app does, the groups stay as
+they are. A group that has no tool on this server isn't in the answer, so a save can't name it: it
+keeps the state it had, and is never turned on unseen. A tool of a group that is off isn't listed, and a call by name is "not found",
 the same as for a tool that doesn't exist. It works from the next request, with the token the assistant
 already has. The pages of the LMS don't change. The audit event names the groups turned off and on, and
 the line `mcp settings saved` in the log has the ids of those that are off.
