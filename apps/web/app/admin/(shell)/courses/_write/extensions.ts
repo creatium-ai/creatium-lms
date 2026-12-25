@@ -4,6 +4,7 @@ import { ListItem } from '@tiptap/extension-list';
 import { Placeholder } from '@tiptap/extensions';
 import { StarterKit } from '@tiptap/starter-kit';
 import { linkOf } from './addresses';
+import { LineMark } from './line-here';
 import { PagePicture, PageVideoNode } from './nodes';
 import { WRITE_COPY } from './write-copy';
 
@@ -35,6 +36,7 @@ export const EXTENSIONS = [
   ListItem.extend({ content: 'paragraph (paragraph | bulletList | orderedList)*' }),
   PagePicture,
   PageVideoNode,
+  LineMark,
   // It is there before the first press, too: the styles show it on an empty page only.
   Placeholder.configure({
     placeholder: WRITE_COPY.placeholder,

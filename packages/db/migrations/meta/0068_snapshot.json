@@ -1,5 +1,5 @@
 {
-  "id": "d6893d9d-6e48-44bd-9ff7-0d0ff5964ef4",
+  "id": "e43adfc4-8ca3-49de-96d6-d28679c2ba7f",
   "prevId": "2f635805-1b7a-4ab5-9dbd-be415de50d5c",
   "version": "7",
   "dialect": "postgresql",
@@ -206,13 +206,6 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
-        },
-        "groups_off": {
-          "name": "groups_off",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"people\",\"progress\"}'"
         },
         "version": {
           "name": "version",
@@ -3678,6 +3671,16 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'::uuid[]"
+        },
+        "words": {
+          "name": "words",
+          "type": "tsvector",
+          "primaryKey": false,
+          "notNull": false,
+          "generated": {
+            "as": "to_tsvector('simple'::regconfig, left(translate(regexp_replace(normalize(regexp_replace((jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? (@.type == \"paragraph\" || @.type == \"heading\" || @.type == \"blockquote\" || @.type == \"bulletList\" || @.type == \"orderedList\" || @.type == \"note\" || @.type == \"table\" || @.type == \"details\").** ? (@.type == \"text\" && @.text.type() == \"string\").text', '{}', true) || jsonb_path_query_array(\"lesson_pages\".\"doc\", 'strict $.content[*] ? ((@.type == \"image\" || @.type == \"button\" || @.type == \"embed\") && @.attrs.type() == \"object\").attrs.keyvalue() ? ((@.key == \"alt\" || @.key == \"caption\" || @.key == \"label\" || @.key == \"title\") && @.value.type() == \"string\").value', '{}', true))::text, '\\\\u[0-9a-f]{4}|\\\\.|[!-/:-@\\[-`{-~]', ' ', 'g'), NFD), '[\\u0300-\\u036f\\u0591-\\u05bd\\u05bf\\u05c1\\u05c2\\u05c4\\u05c5\\u05c7\\u0610-\\u061a\\u064b-\\u065f\\u0670\\u06d6-\\u06dc\\u06df-\\u06e4\\u06e7\\u06e8\\u06ea-\\u06ed]', '', 'g'), 'øØłŁđĐı', 'oOlLdDi'), 200000))",
+            "type": "stored"
+          }
         },
         "revision": {
           "name": "revision",
