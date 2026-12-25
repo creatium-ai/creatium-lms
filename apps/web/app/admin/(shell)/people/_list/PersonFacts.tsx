@@ -1,7 +1,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useIsClient } from '../../settings/audit-log/_screen/useIsClient';
+import { useIsClient } from '../../../../_ui/useIsClient';
 import { COURSES_DONE, NO_COURSES, NOT_STARTED, STATUS_COPY, teamsLine } from '../_copy/people';
 import { LEARNER, roleLabel, roleOver } from '../_copy/roles';
 import { InvitedWhen } from '../_invite/InvitedWhen';

@@ -56,6 +56,9 @@ export const EDITOR_COPY = {
   moveTitle: 'Move to another module',
   move: 'Move',
   removeItemTitle: (title: string): string => `Remove ${quoted(title)}?`,
+  /** Of what someone has opened: the page is not told whether they finished it. */
+  openedItem: 'People who finished it may see their progress go down.',
+  openedModule: 'People who finished a lesson in it may see their progress go down.',
   removePackage: (takesPackages: boolean): string =>
     takesPackages
       ? 'You would have to upload its package again to get it back.'

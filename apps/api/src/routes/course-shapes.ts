@@ -180,12 +180,17 @@ export function toAttemptProgress(attempt: AttemptState): AttemptProgress {
 export const toAttemptProgressOrNull = (attempt: AttemptState | null): AttemptProgress | null =>
   attempt === null ? null : toAttemptProgress(attempt);
 
+/** Left out where the course has none. */
+export const toPathDay = ({ pathDueAt }: Pick<MyCourseRow, 'pathDueAt'>): { pathDueAt?: string } =>
+  pathDueAt ? { pathDueAt: iso(pathDueAt) } : {};
+
 export function toMyCourse(item: MyCourseRow): MyCourse {
   return {
     enrolmentId: item.enrolmentId,
     enrolledAt: iso(item.enrolledAt),
     completedAt: isoOrNull(item.completedAt),
     dueAt: isoOrNull(item.dueAt),
+    ...toPathDay(item),
     state: item.state,
     available: item.available,
     course: item.course,

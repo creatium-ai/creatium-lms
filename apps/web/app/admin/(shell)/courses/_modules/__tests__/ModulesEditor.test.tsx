@@ -1,6 +1,8 @@
+import { MakerProvider } from '@open-lms/maker-ui';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
@@ -45,6 +47,10 @@ function Held({ start, ...props }: { start: Draft } & Partial<ModulesEditorProps
 
 const show = (start = draftOf(theModules()), props: Partial<ModulesEditorProps> = {}) =>
   renderInTheme(<Held start={start} {...props} />);
+type SavedItem = ReturnType<typeof anItem>;
+/** One module with these lessons. */
+const opened = (...items: SavedItem[]) =>
+  draftOf({ modules: [{ id: moduleId(1), title: 'One', items }] });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const type = (name: RegExp, value: string) =>
@@ -69,6 +75,28 @@ beforeEach(() => {
   library.findItemsAction.mockResolvedValue({ kind: 'found', items: [GUIDE], next: null });
 });
 afterEach(cleanup);
+
+describe('the page as the server draws it, where nothing would hear a press', () => {
+  const pressable = (html: string) => {
+    const drawn = document.createElement('div');
+    drawn.innerHTML = html;
+    return [...drawn.querySelectorAll('button')].filter(({ disabled }) => !disabled);
+  };
+
+  it.each([
+    ['with lessons', draftOf(theModules())],
+    ['with nothing in it yet', FIRST_DRAFT],
+  ])('has no button that can be pressed in a course %s', (_name, start) => {
+    const page = <MakerProvider>{<Held start={start} />}</MakerProvider>;
+    expect(pressable(renderToString(page)).map((each) => each.textContent)).toEqual([]);
+  });
+
+  it('can be used once it runs', () => {
+    show();
+    const add = screen.getAllByRole<HTMLButtonElement>('button', { name: /^Add lesson/ });
+    expect(add.map(({ disabled }) => disabled)).toEqual(add.map(() => false));
+  });
+});
 
 describe('the modules', () => {
   it('get a new one at the end, with its name ready to be typed', async () => {
@@ -277,6 +305,41 @@ describe('the items of a module', () => {
     await fromMenu(C.itemActions('Data safety'), C.remove);
     expect(screen.getByText(C.removePackage(true))).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
+  });
+
+  it('say first that progress can go down, once people have opened them', async () => {
+    show(opened(anItem(1, 'Opened', { started: true }), anItem(2, 'New')));
+    await fromMenu(C.itemActions('Opened'), C.remove);
+    expect(screen.getByRole('alertdialog').textContent).toContain(C.openedItem);
+    expect(outline()).toEqual(['One: Opened, New']);
+    await press(C.remove);
+    expect(outline()).toEqual(['One: New']);
+  });
+
+  it('say both of a package that people have opened', async () => {
+    show(opened(anItem(1, 'Game', { started: true, content: { kind: 'scorm' } })));
+    await fromMenu(C.itemActions('Game'), C.remove);
+    const question = screen.getByRole('alertdialog').textContent;
+    expect(question).toContain(`${C.openedItem} ${C.removePackage(true)}`);
+  });
+});
+
+describe('a module that is taken out', () => {
+  const askFor = async (...items: SavedItem[]) => {
+    show(opened(...items));
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    return screen.getByRole('alertdialog').textContent;
+  };
+
+  it('says that progress can go down when people have opened a lesson in it', async () => {
+    const question = await askFor(anItem(1, 'New'), anItem(2, 'Opened', { started: true }));
+    expect(question).toContain(`${C.removeModule(2)} ${C.openedModule}`);
+  });
+
+  it('says nothing of progress while nobody has', async () => {
+    const question = await askFor(anItem(1, 'New'));
+    expect(question).toContain(C.removeModule(1));
+    expect(question).not.toContain('progress');
   });
 });
 

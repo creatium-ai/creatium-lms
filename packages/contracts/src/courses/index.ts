@@ -11,4 +11,5 @@ export * from './my-summary.js';
 export * from './page.js';
 export * from './paging.js';
 export * from './scorm.js';
+export * from './seen.js';
 export * from './video.js';

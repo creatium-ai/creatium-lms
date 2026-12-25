@@ -1,0 +1,90 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import type { Course } from '../../../../_api/course-shape';
+import { changeToolAction } from '../_actions/actions';
+import type { ChangeToolResult } from '../_actions/tool';
+import { refusalOf, type Refusal } from './refusal';
+
+/** How many people are enrolled. Undefined when that is not known to this person. */
+export type Learners = number | undefined | Promise<number | undefined>;
+
+interface Opened {
+  toolId: string;
+  url: string;
+}
+const openedBy = ({ content }: Course): Opened =>
+  content?.kind === 'lti' ? { toolId: content.toolId, url: content.url } : { toolId: '', url: '' };
+
+type Step = 'form' | 'question' | null;
+
+/** Sends the chosen tool, and holds what came of it. */
+function useSend(courseId: string) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState<Refusal>({});
+  const [isDone, setIsDone] = useState(false);
+  const send = async (chosen: Opened): Promise<boolean> => {
+    setBusy(true);
+    const result = await changeToolAction(courseId, chosen).catch((): ChangeToolResult => ({
+      kind: 'unreachable',
+    }));
+    setBusy(false);
+    if (result.kind !== 'saved') {
+      setRefusal(refusalOf(result));
+      return false;
+    }
+    setIsDone(true);
+    router.refresh();
+    return true;
+  };
+  const forget = () => {
+    setRefusal({});
+    setIsDone(false);
+  };
+  return { busy, setBusy, refusal, isDone, send, forget };
+}
+
+/** Another tool for a course, or another link in the same one, with a question where scores go. */
+export function useChangeTool(course: Course, learners: Learners) {
+  const now = openedBy(course);
+  const [step, setStep] = useState<Step>(null);
+  const [chosen, setChosen] = useState(now);
+  const { setBusy, send, forget, ...sent } = useSend(course.id);
+
+  const open = () => {
+    forget();
+    setChosen(now);
+    setStep('form');
+  };
+  // A link belongs to one tool: another tool starts at its own, and the first gets its link back.
+  const choose = (toolId: string) =>
+    setChosen({ toolId, url: toolId === now.toolId ? now.url : '' });
+  const confirm = async () => setStep((await send(chosen)) ? null : 'form');
+
+  /** Scores stay with the tool that sent them, so only another tool hides them from anybody. */
+  const mayHideScores = async () => {
+    if (chosen.toolId === now.toolId) {
+      return false;
+    }
+    setBusy(true);
+    const enrolled = await Promise.resolve(learners).catch(() => undefined);
+    setBusy(false);
+    return enrolled !== 0;
+  };
+  const submit = async () => {
+    forget();
+    if (chosen.toolId === now.toolId && chosen.url === now.url) {
+      setStep(null);
+    } else if (await mayHideScores()) {
+      setStep('question');
+    } else {
+      await confirm();
+    }
+  };
+  const link = (url: string) => setChosen({ ...chosen, url });
+  return { ...sent, step, setStep, chosen, open, choose, link, submit, confirm };
+}
+
+export type ChangingTool = ReturnType<typeof useChangeTool>;

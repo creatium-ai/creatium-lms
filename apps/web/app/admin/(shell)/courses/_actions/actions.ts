@@ -36,6 +36,7 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import { changeTool, type ChangeToolResult } from './tool';
 import type { Found } from '../../people/_pick/find';
 import type { Enrolled } from '../_enrol/rounds';
 
@@ -51,6 +52,10 @@ export async function addToolCourseAction(values: unknown, toolId: unknown): Pro
 
 export async function changeCourseAction(id: string, input: unknown): Promise<SaveResult> {
   return changeCourse(id, input);
+}
+
+export async function changeToolAction(id: string, tool: unknown): Promise<ChangeToolResult> {
+  return changeTool(id, tool);
 }
 
 export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {

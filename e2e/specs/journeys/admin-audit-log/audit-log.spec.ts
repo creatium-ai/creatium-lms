@@ -49,6 +49,12 @@ test.describe('the audit log', () => {
       await expect(rows.nth(7)).toContainText('A deleted person');
     });
 
+    await test.step('a tool an admin removed is not said to be removed by a directory', async () => {
+      const tool = rows.filter({ hasText: 'Practice coach' });
+      await expect(tool).toContainText('Removed');
+      await expect(tool).not.toContainText('directory');
+    });
+
     await test.step('details name what changed, never the values', async () => {
       await expect(rows.nth(3)).toContainText('Changed: name, email');
     });

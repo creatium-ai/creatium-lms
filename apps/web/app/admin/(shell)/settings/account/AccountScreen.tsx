@@ -52,7 +52,27 @@ const stateOf = (has: boolean | null, yes: string, no: string): string =>
 
 type Opened = 'password' | 'off' | null;
 
-/** The two rows. Only what this person may change has a button. */
+function TwoStep(
+  props: Omit<SettingsProps, 'signIn'> & { twoStep: NonNullable<MySignIn['twoStep']> },
+): JSX.Element {
+  const { twoStep, turnOnHref, onAsk } = props;
+  return (
+    <Setting icon="lock" name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
+      {twoStep.on && twoStep.canTurnOff ? (
+        <TouchButton variant="secondary" onClick={() => onAsk('off')}>
+          {C.turnOff}
+        </TouchButton>
+      ) : null}
+      {!twoStep.on && twoStep.canTurnOn ? (
+        <TouchButton variant="secondary" onClick={() => window.location.assign(turnOnHref)}>
+          {C.turnOn}
+        </TouchButton>
+      ) : null}
+    </Setting>
+  );
+}
+
+/** One row for each way. Only what this person may change has a button. */
 function Settings(props: SettingsProps): JSX.Element {
   const { signIn, turnOnHref, onAsk } = props;
   const { password, twoStep } = signIn;
@@ -69,18 +89,7 @@ function Settings(props: SettingsProps): JSX.Element {
           </TouchButton>
         ) : null}
       </Setting>
-      <Setting icon="lock" name={C.twoStep} state={stateOf(twoStep.on, C.on, C.off)}>
-        {twoStep.on && twoStep.canTurnOff ? (
-          <TouchButton variant="secondary" onClick={() => onAsk('off')}>
-            {C.turnOff}
-          </TouchButton>
-        ) : null}
-        {!twoStep.on && twoStep.canTurnOn ? (
-          <TouchButton variant="secondary" onClick={() => window.location.assign(turnOnHref)}>
-            {C.turnOn}
-          </TouchButton>
-        ) : null}
-      </Setting>
+      {twoStep ? <TwoStep twoStep={twoStep} turnOnHref={turnOnHref} onAsk={onAsk} /> : null}
     </Rows>
   );
 }
@@ -122,7 +131,7 @@ export interface AccountScreenProps {
   children?: ReactNode;
 }
 
-/** One card: the password, and the second step. */
+/** One card: the password, and the second step where the install has one. */
 export function AccountScreen(props: AccountScreenProps): JSX.Element {
   const { entry, initial, addresses, openPassword } = props;
   const { signIn, open, said, close, ask, saved } = useAccount(initial, openPassword);
