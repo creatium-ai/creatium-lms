@@ -1,0 +1,141 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../../../fixtures/test';
+import { courseRequests } from '../../../helpers/courses-api';
+import { atEverySize } from '../../../helpers/every-size';
+import { noMockApi } from '../../../helpers/mock-api';
+import { expectSound } from '../../../helpers/sound';
+import { expectTouchTarget } from '../../../helpers/targets';
+import { toolCourses } from '../../../helpers/tool-course-api';
+import { COURSES } from '../../../mock-api/courses-data';
+import { FIXTURES } from '../../../mock-api/people-data';
+import { CoursesPage } from '../../../pages/courses-page';
+
+const CHANGE = 'Change tool';
+const OLD = 'Quiz tool';
+const NEW = 'Practice coach';
+const EFFECT = 'Scores from the old tool will no longer be shown.';
+const DONE = 'The course now opens what you chose.';
+
+test.skip(noMockApi, 'the tools and the courses that open them are made in the mock API');
+
+const form = (page: Page) => page.getByRole('dialog', { name: 'Change the outside tool' });
+const question = (page: Page) => page.getByRole('alertdialog', { name: `Open ${NEW} instead?` });
+const tool = (page: Page) => form(page).getByRole('combobox', { name: 'Outside tool' });
+const link = (page: Page) => form(page).getByRole('textbox', { name: 'Link for this course' });
+const save = (page: Page) => form(page).getByRole('button', { name: 'Save' });
+
+async function chooseNew(page: Page): Promise<void> {
+  await tool(page).click();
+  await page.getByRole('option', { name: NEW }).click();
+}
+
+/** Opens the details of a new course that opens the old tool. */
+async function opened(
+  {
+    page,
+    request,
+    token,
+  }: { page: Page; request: Parameters<typeof toolCourses>[0]; token: string },
+  userIds: readonly string[] = [],
+) {
+  const { addTool, addCourse } = toolCourses(request, token);
+  const id = await addCourse((await addTool(OLD)).id, 'Practice call', userIds);
+  const courses = new CoursesPage(page);
+  await courses.openCourse(id);
+  await courses.openTab('Details');
+  return { courses, id };
+}
+
+test('a course people are enrolled in gets another tool after a question', async ({
+  page,
+  signInAs,
+  request,
+  isMobile,
+}) => {
+  const token = await signInAs('it-admin');
+  const { courses, id } = await opened({ page, request, token }, [FIXTURES.plain]);
+  const patches = async () =>
+    (await courseRequests(request, token)).filter((line) => line === `PATCH /courses/${id}`);
+  if (isMobile) {
+    await expectTouchTarget(courses.button(CHANGE), CHANGE);
+  }
+  await courses.button(CHANGE).click();
+  await expect(tool(page)).toContainText(OLD);
+  await chooseNew(page);
+  await expect(link(page)).toHaveValue('');
+  await save(page).click();
+
+  await expect(question(page)).toContainText(EFFECT);
+  await expect(question(page)).toContainText('Completed courses stay completed.');
+  await expectSound(page);
+  await question(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(tool(page)).toContainText(NEW);
+  expect(await patches()).toEqual([]);
+
+  await save(page).click();
+  await question(page).getByRole('button', { name: CHANGE }).click();
+  await expect(courses.main.getByText(DONE)).toBeVisible();
+  expect(await patches()).toHaveLength(1);
+  await expectSound(page);
+
+  await page.reload();
+  await courses.openTab('Details');
+  await courses.button(CHANGE).click();
+  await expect(tool(page)).toContainText(NEW);
+});
+
+test('nothing is asked for a draft without people, or for another link in the same tool', async ({
+  page,
+  signInAs,
+  request,
+}) => {
+  const token = await signInAs('it-admin');
+  const { courses } = await opened({ page, request, token });
+  await courses.button(CHANGE).click();
+  await chooseNew(page);
+  await save(page).click();
+  await expect(courses.main.getByText(DONE)).toBeVisible();
+
+  const enrolled = await opened({ page, request, token }, [FIXTURES.plain]);
+  await enrolled.courses.button(CHANGE).click();
+  await link(page).fill('part two');
+  await save(page).click();
+  await expect(form(page)).toContainText('Enter a full web address that starts with https://.');
+  await expectSound(page);
+  await link(page).fill('https://quiz.example.org/part-2');
+  await save(page).click();
+  await expect(courses.main.getByText(DONE)).toBeVisible();
+  await page.reload();
+  await courses.openTab('Details');
+  await courses.button(CHANGE).click();
+  await expect(tool(page)).toContainText(OLD);
+  await expect(link(page)).toHaveValue('https://quiz.example.org/part-2');
+});
+
+test('a course that opens something else has no tool to change', async ({ page, signInAs }) => {
+  const courses = new CoursesPage(page);
+  await signInAs('admin');
+  await courses.openCourse(COURSES.link);
+  await courses.openTab('Details');
+  await expect(courses.button('Delete course')).toBeVisible();
+  await expect(courses.button(CHANGE)).toHaveCount(0);
+});
+
+test('the form and the question fit every size', async ({ page, signInAs, request }) => {
+  test.slow();
+  const token = await signInAs('it-admin');
+  const { courses } = await opened({ page, request, token }, [FIXTURES.plain]);
+  await atEverySize(page, async () => {
+    await expect(courses.button(CHANGE)).toBeVisible();
+  });
+  await courses.button(CHANGE).click();
+  await atEverySize(page, async () => {
+    await expect(link(page)).toBeInViewport({ ratio: 1 });
+    await expect(save(page)).toBeInViewport({ ratio: 1 });
+  });
+  await chooseNew(page);
+  await save(page).click();
+  await atEverySize(page, async () => {
+    await expect(question(page).getByRole('button', { name: CHANGE })).toBeInViewport({ ratio: 1 });
+  });
+});

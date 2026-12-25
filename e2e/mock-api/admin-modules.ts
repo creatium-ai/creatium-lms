@@ -44,14 +44,19 @@ const itemsOf = (modules: readonly CourseModule[]): CourseItem[] =>
 const opens = (content: CourseContent | null): boolean =>
   content !== null && (content.kind !== 'video' || content.durationSeconds !== null);
 
+/** Without an address of the course the real API fills in the tool's own. */
+const withAddress = (content: Extract<CourseContent, { kind: 'lti' }>): CourseContent => ({
+  ...content,
+  url: content.url || 'https://coach.example.org/lti/launch',
+});
+
 /** The API always says whether a video is a file. One sent without an address keeps its file. */
 export function stored(
   content: Course['content'] | undefined,
   before: Course['content'] = null,
 ): Course['content'] {
   if (content?.kind === 'lti') {
-    // The real API fills in the tool's own launch address.
-    return { ...content, url: 'https://coach.example.org/lti/launch' };
+    return withAddress(content);
   }
   if (content?.kind !== 'video') {
     return content ?? null;
