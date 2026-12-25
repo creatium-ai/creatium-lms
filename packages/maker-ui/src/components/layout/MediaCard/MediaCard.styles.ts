@@ -90,6 +90,8 @@ export const CardName = styled('span')(
     [theme.breakpoints.up('md')]: { margin: `18px ${SIDES.md} 16px` },
     color: theme.maker.text.primary,
     overflowWrap: 'anywhere',
+    // Cut only where the card gives a number of lines.
+    '&[data-cut]': { display: '-webkit-box', WebkitBoxOrient: 'vertical', overflow: 'hidden' },
   }),
   skin('mediaName'),
 );

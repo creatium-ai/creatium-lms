@@ -13,6 +13,10 @@ export type ConnectorChange =
   | { kind: 'done' }
   /** What was typed is empty or holds a space. */
   | { kind: 'invalid' }
+  /** The provider does not know this client ID with this secret. */
+  | { kind: 'unknown_app' }
+  /** The same, for the ready-made app of the server. */
+  | { kind: 'broken_ready_made' }
   | { kind: 'refused' }
   /** It is not as the page showed it: someone else changed or removed it. */
   | { kind: 'changed' }
@@ -25,10 +29,14 @@ const PAGE = '/admin/settings/connectors';
 const SavedAt = z.iso.datetime().nullable();
 const Provider = z.string().regex(/^[a-z0-9_]{1,64}$/);
 
+const whatIsWrong = (paths: readonly string[]): ConnectorChange => ({
+  kind: paths.includes('app') ? 'unknown_app' : 'invalid',
+});
+
 function whyNot(failure: ApiFailure): ConnectorChange {
   switch (failure.kind) {
     case 'invalid':
-      return { kind: 'invalid' };
+      return whatIsWrong(failure.paths);
     case 'forbidden':
       return { kind: 'refused' };
     case 'signed_out':
@@ -80,9 +88,11 @@ export async function turnOnReadyMade(
 ): Promise<ConnectorChange> {
   const id = Provider.safeParse(provider);
   const seen = SavedAt.safeParse(savedAt);
-  return id.success && seen.success
-    ? outcomeOf(await chooseReadyMadeApp(id.data, seen.data))
-    : { kind: 'failed' };
+  if (!id.success || !seen.success) {
+    return { kind: 'failed' };
+  }
+  const outcome = outcomeOf(await chooseReadyMadeApp(id.data, seen.data));
+  return outcome.kind === 'unknown_app' ? { kind: 'broken_ready_made' } : outcome;
 }
 
 /** Takes a provider away from everyone. */
