@@ -11,6 +11,7 @@ import { ColorDots } from '../_brand/ColorDots';
 import * as B from './brand-styles';
 import { BRAND as C } from './copy';
 import { LmsPreview, type LmsPreviewProps } from './LmsPreview';
+import { allNotSaved } from './not-saved';
 import * as S from './setup-styles';
 import { StepFrame, type StepBase } from './StepFrame';
 import type { NameDraft } from './useName';
@@ -119,8 +120,10 @@ function Preview({ brand, name, preview, standard, busy }: PreviewProps): JSX.El
 }
 
 /** Why it was not saved, and that Skip loses none of it. */
-function whyNot({ message, notSaved }: SetupBrand, name: NameDraft | null): ReactNode {
+function whyNot(brand: SetupBrand, name: NameDraft | null): ReactNode {
+  const { message } = brand;
   const failed = message?.tone === 'failed' ? message : null;
+  const notSaved = allNotSaved(name, brand.notSaved);
   const why = name?.problem ?? (failed && <Failure message={failed} />);
   const isKept = notSaved.length > 0 && !failed?.reload;
   return (

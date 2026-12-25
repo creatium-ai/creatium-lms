@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import {
   ListedPerson,
   NewPersonBody,
@@ -205,5 +206,34 @@ describe('Person', () => {
     expect(ListedPerson.parse(listed)).toEqual(listed);
     expect(ok(ListedPerson, person)).toBe(false);
     expect(ok(ListedPerson, { ...listed, learning: { given: 6, done: 5 } })).toBe(false);
+  });
+});
+
+describe('hidden direction characters in a name', () => {
+  const OVERRIDES = '\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069';
+  const nameOf = (displayName: string) =>
+    NewPersonBody.safeParse({ email: 'ana@example.org', displayName }).data?.displayName;
+
+  it('are taken out of a new name and of a changed one', () => {
+    expect(nameOf(`Ana ${OVERRIDES}Lima`)).toBe('Ana Lima');
+    expect(PersonChangesBody.parse({ displayName: '\u202Egnp.exe' }).displayName).toBe('gnp.exe');
+  });
+
+  it('leave the length limits where the API document reads them', () => {
+    const { properties } = z.toJSONSchema(NewPersonBody, { io: 'input' });
+    expect(properties?.displayName).toMatchObject({ type: 'string', minLength: 1, maxLength: 200 });
+  });
+
+  it('leave no name when there is nothing else', () => {
+    expect(nameOf(` ${OVERRIDES} `)).toBeUndefined();
+  });
+
+  it.each([
+    ['a Persian joiner', 'علی\u200Cرضا'],
+    ['a joined emoji', 'Sam 👩\u200D💻'],
+    ['direction marks', 'דנה\u200F Cohen\u200E'],
+    ['an Arabic letter mark', 'سارة\u061C'],
+  ])('keep %s', (_what, name) => {
+    expect(nameOf(name)).toBe(name);
   });
 });

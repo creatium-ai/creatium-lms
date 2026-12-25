@@ -1,10 +1,15 @@
-import { type CourseModules, MAX_COURSE_ITEMS, MAX_MODULE_ITEMS } from '@open-lms/contracts';
+import {
+  type CourseModules,
+  MAX_COURSE_ITEMS,
+  MAX_COURSE_MODULES,
+  MAX_MODULE_ITEMS,
+} from '@open-lms/contracts';
 import {
   type Database,
   findCourse,
   findCourseModules,
+  type LessonsRefusal,
   type PackageTarget,
-  type PlaceRefusal,
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { toCourseModules } from './course-modules.js';
@@ -24,12 +29,16 @@ const REFUSED = {
     new ApiError('module_full', `A module holds at most ${MAX_MODULE_ITEMS} items`),
   course_full: () =>
     new ApiError('course_full', `A course holds at most ${MAX_COURSE_ITEMS} items`),
+  modules_full: () => {
+    const message = `Its folders become modules, and a course holds at most ${MAX_COURSE_MODULES}`;
+    return new ApiError('package_refused', message, [{ path: 'too_many_modules', message }]);
+  },
 };
 
-export const refusedPlace = (status: PlaceRefusal): ApiError =>
+export const refusedPlace = (status: LessonsRefusal): ApiError =>
   status in REFUSED
     ? REFUSED[status as keyof typeof REFUSED]()
-    : refusedChange(status as Exclude<PlaceRefusal, keyof typeof REFUSED>);
+    : refusedChange(status as Exclude<LessonsRefusal, keyof typeof REFUSED>);
 
 /** The course as its modules, for an answer. */
 export async function modulesNow(

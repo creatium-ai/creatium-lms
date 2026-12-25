@@ -15,6 +15,13 @@ it('sorts what was noticed by who it is for', () => {
   expect(sorted.technical).toEqual(['missing-title', 'toString']);
 });
 
+it('takes rules about the order of lessons for rules, in SCORM 1.2 too', () => {
+  expect(sortWarnings(['prerequisites-not-enforced'])).toMatchObject({
+    rules: true,
+    technical: [],
+  });
+});
+
 it('says once what several codes mean alike', () => {
   expect(sortWarnings(['launch-on-web', 'href-on-web']).told).toHaveLength(1);
 });

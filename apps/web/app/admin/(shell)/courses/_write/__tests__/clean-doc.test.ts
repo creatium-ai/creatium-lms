@@ -61,11 +61,12 @@ describe('what the editor holds', () => {
 });
 
 describe('a note', () => {
-  it('goes around the line with the cursor, and off again', () => {
+  it('goes around the line with the cursor, and off again with Backspace', () => {
     open(line('Listen')).commands.focus('end');
     putNote(editor);
     expect(kept()).toEqual([{ type: 'note', content: [line('Listen')] }]);
-    putNote(editor);
+    editor.commands.focus('start');
+    editor.commands.keyboardShortcut('Backspace');
     expect(kept()).toEqual([line('Listen')]);
   });
 

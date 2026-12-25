@@ -1,0 +1,1 @@
+ALTER TABLE "connector_records" ADD COLUMN "position" integer DEFAULT 0 NOT NULL;
