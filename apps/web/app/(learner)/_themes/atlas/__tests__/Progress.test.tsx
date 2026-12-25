@@ -36,9 +36,7 @@ const numbers = () =>
     .getAllByRole('term')
     .map((term) => `${term.textContent} ${term.nextElementSibling?.textContent}`);
 
-beforeEach(() =>
-  vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00.000Z'), toFake: ['Date'] }),
-);
+beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-22T10:00:00.000Z'), toFake: ['Date'] }));
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
