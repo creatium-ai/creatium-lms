@@ -1,5 +1,6 @@
 import { CHANGED_MESSAGE, CLOSED_MESSAGE, DEACTIVATED_MESSAGE } from '../../../../_ui/state-copy';
 import type { ChangeFailure } from '../../../brand/_screen/change';
+import { COPY as BRAND_COPY } from '../../../brand/_screen/copy';
 
 export const COPY = {
   save: 'Save',
@@ -17,6 +18,7 @@ export const COPY = {
   choosePicture: 'Choose a picture',
   removePicture: 'Remove',
   unreadable: 'This file could not be read as a picture. Choose an SVG, PNG, JPG or WebP file.',
+  tooLarge: BRAND_COPY.tooLarge,
 } as const;
 
 const FAILURES: Readonly<Record<ChangeFailure, string>> = {
