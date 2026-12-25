@@ -89,7 +89,7 @@ interface State {
   rules: EnrolmentRule[];
   /** See RuleBook. */
   byRule: Set<string>;
-  tooMany?: true;
+  tooMany: boolean;
   refuseNext: boolean;
   failure: Extract<CoursesControl, { op: 'fail' }>['mode'];
   /** The uploaded pictures, by course. */
@@ -168,6 +168,7 @@ function stateFor(token: string): State {
     byRule: new Set(),
     failure: null,
     refuseNext: false,
+    tooMany: false,
     pictures: new Map(),
     log: [],
   };
@@ -770,6 +771,13 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer | null> {
   return failure('not_found');
 }
 
+/** The commands that only turn something on. */
+const SWITCHES = { too_many: 'tooMany', refuse_enrolment: 'refuseNext' } as const;
+
+const isSwitch = (
+  command: CoursesControl,
+): command is Extract<CoursesControl, { op: keyof typeof SWITCHES }> => command.op in SWITCHES;
+
 async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const token = url.searchParams.get('token') ?? '';
   const state = stateFor(token);
@@ -779,14 +787,12 @@ async function answerControl(req: IncomingMessage, url: URL): Promise<Answer> {
   const command = (await readJson(req)) as CoursesControl;
   if (command.op === 'fail') {
     state.failure = command.mode;
-  } else if (command.op === 'too_many') {
-    state.tooMany = true;
+  } else if (isSwitch(command)) {
+    state[SWITCHES[command.op]] = true;
   } else if (command.op === 'file') {
     fileCourses(state.courses);
   } else if (command.op === 'draft') {
     state.courses.push({ ...newCourse({ title: command.title }), id: command.id });
-  } else if (command.op === 'refuse_enrolment') {
-    state.refuseNext = true;
   } else if (command.op === 'score') {
     state.enrolments.push(...scoredClasses([GRACE, ...peopleNow(token).slice(-CROWD)]));
   } else if (command.op === 'add_module') {
