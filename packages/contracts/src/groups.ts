@@ -86,8 +86,13 @@ const page = {
 
 const search = searchText(GROUP_LIMITS.search).optional();
 
-/** `q` finds a few letters anywhere in the name. */
-export const GroupsQuery = z.object({ q: search, ...page, total: AskTotal });
+/** `q` finds a few letters anywhere in the name. `source`: only the groups made by hand. */
+export const GroupsQuery = z.object({
+  q: search,
+  source: z.literal('manual').optional(),
+  ...page,
+  total: AskTotal,
+});
 export type GroupsQuery = z.infer<typeof GroupsQuery>;
 
 /** `q` finds a few letters anywhere in a member's name or email. */

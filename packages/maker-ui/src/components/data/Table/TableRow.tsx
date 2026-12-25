@@ -1,5 +1,5 @@
 import type { JSX, ReactNode } from 'react';
-import { Checkbox } from '../../inputs/Checkbox';
+import { RowTick } from '../shared/RowTick';
 import { rowActivation } from './rowActivation';
 import { BodyCell, BodyRow, ControlCell } from './Table.styles';
 import type { TableColumn } from './Table.types';
@@ -28,10 +28,11 @@ function SelectCell({
 }) {
   return (
     <ControlCell data-control="select">
-      <Checkbox
-        aria-label={`Select ${label}`}
+      <RowTick
+        label={`Select ${label}`}
         checked={selection.isSelected(id)}
         onChange={() => selection.toggle(id)}
+        unavailable={selection.unavailable(id)}
       />
     </ControlCell>
   );
