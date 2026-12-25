@@ -19,7 +19,7 @@ type FieldsProps = Pick<ItemForm, 'values' | 'errors' | 'set' | 'makeLink' | 'bu
 
 const LENGTH_HINT = 'library-item-length-hint';
 
-function LengthField({ values, errors, set }: FieldsProps): JSX.Element {
+function LengthField({ values, errors, set, busy }: FieldsProps): JSX.Element {
   return (
     <S.Length aria-describedby={LENGTH_HINT}>
       <S.Legend>{C.length}</S.Legend>
@@ -30,6 +30,7 @@ function LengthField({ values, errors, set }: FieldsProps): JSX.Element {
           inputMode="numeric"
           value={values.minutes}
           error={errors.length}
+          readOnly={busy}
           onChange={(event) => set({ minutes: event.target.value })}
         />
         <TextField
@@ -37,6 +38,7 @@ function LengthField({ values, errors, set }: FieldsProps): JSX.Element {
           inputMode="numeric"
           value={values.seconds}
           aria-invalid={errors.length ? true : undefined}
+          readOnly={busy}
           onChange={(event) => set({ seconds: event.target.value })}
         />
       </S.Pair>
@@ -45,7 +47,7 @@ function LengthField({ values, errors, set }: FieldsProps): JSX.Element {
   );
 }
 
-function TargetField({ values, errors, set }: FieldsProps): JSX.Element {
+function TargetField({ values, errors, set, busy }: FieldsProps): JSX.Element {
   return (
     <TextField
       id={itemFieldId('targetId')}
@@ -55,6 +57,7 @@ function TargetField({ values, errors, set }: FieldsProps): JSX.Element {
       autoComplete="off"
       value={values.targetId}
       error={errors.targetId}
+      readOnly={busy}
       onChange={(event) => set({ targetId: event.target.value })}
     />
   );
@@ -77,7 +80,9 @@ function ContentFields(props: FieldsProps): JSX.Element {
         maxLength={MAX_EMBED_LENGTH}
         value={values.url}
         error={errors.url}
-        onPaste={pasteEmbed((url) => set({ url }))}
+        // A read-only field still hears a paste.
+        onPaste={busy ? undefined : pasteEmbed((url) => set({ url }))}
+        readOnly={busy}
         onChange={(event) => set({ url: event.target.value })}
       />
       <PageNote {...{ values, addressId }} disabled={busy} onLink={makeLink} />
@@ -88,9 +93,9 @@ function ContentFields(props: FieldsProps): JSX.Element {
   );
 }
 
-/** Every field of a library item. Text can go on being typed while it is saved. */
+/** Every field of a library item. Text is read-only during a save, so the focus stays. */
 export function ItemFields(props: FieldsProps): JSX.Element {
-  const { values, errors, set } = props;
+  const { values, errors, set, busy } = props;
   return (
     <>
       <ContentFields {...props} />
@@ -102,6 +107,7 @@ export function ItemFields(props: FieldsProps): JSX.Element {
         maxLength={MAX_TITLE_LENGTH}
         value={values.title}
         error={errors.title}
+        readOnly={busy}
         onChange={(event) => set({ title: event.target.value })}
       />
       <TextArea
@@ -112,6 +118,7 @@ export function ItemFields(props: FieldsProps): JSX.Element {
         rows={2}
         value={values.description}
         error={errors.description}
+        readOnly={busy}
         onChange={(event) => set({ description: event.target.value })}
       />
     </>
