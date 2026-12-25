@@ -18,6 +18,8 @@ export const Find = styled('div')({
   flex: '1 1 400px',
   justifyContent: 'flex-end',
   gap: 12,
+  // Beside the many filters of the library it can do with less.
+  '&[data-short]': { flexBasis: 320 },
   // A type to filter by takes the room of one more menu.
   '&[data-full]': { flexBasis: 620 },
   minWidth: 0,
@@ -25,7 +27,7 @@ export const Find = styled('div')({
   '& > :not(button)': { flex: '0 1 260px', minWidth: 0 },
   '&[data-alone]': { flexBasis: 240, maxWidth: 260 },
   '@media (max-width: 759.95px)': {
-    '&, &[data-alone], &[data-full]': { flexBasis: '100%', maxWidth: 'none' },
+    '&, &[data-alone], &[data-short], &[data-full]': { flexBasis: '100%', maxWidth: 'none' },
     flexWrap: 'wrap',
     '& > :not(button)': { flex: '1 1 100%' },
     // Beside the search on a phone, so the two menus share the row under it.

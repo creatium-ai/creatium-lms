@@ -2,7 +2,7 @@
 
 import { MAX_SEARCH_LENGTH } from '@open-lms/contracts';
 import { SearchField, Select } from '@open-lms/maker-ui';
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { LIST_COPY, STATUS_OPTIONS, TYPE_OPTIONS } from '../_copy/courses';
 import { OWN_PATH, parseListState, withFilters, type Filters, type ListState } from './list-state';
 import { LookSwitch } from './LookSwitch';
@@ -137,17 +137,20 @@ export interface CourseToolbarProps {
   go: ListNavigation['go'];
   categories: readonly string[];
   hasTypes: boolean;
+  /** Stands before the rest. */
+  lead?: ReactNode;
 }
 
 /** The categories, the filters, the search box and how the courses are shown. Each change is a new address, from its first page. */
 export function CourseToolbar(props: CourseToolbarProps): JSX.Element {
-  const { state, go, categories, hasTypes } = props;
+  const { state, go, categories, hasTypes, lead } = props;
   const change: Change = (filters, how) =>
     go((asked: ListState) => withFilters(asked, filters), how);
   // Typing replaces the address, so Back does not step through every letter.
   const { text, search } = useSearchBox(state.q, (q) => change({ q }, 'replace'));
   return (
     <S.Toolbar role="search">
+      {lead}
       {categories.length > 0 ? (
         <Categories names={categories} chosen={state.category} change={change} />
       ) : null}

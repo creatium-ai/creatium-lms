@@ -302,14 +302,21 @@ describe('the courses list', () => {
 describe('the courses that are assigned on their own', () => {
   const OWN = '/admin/courses/library/own';
 
-  it('stand under the library, and open on their own pages', () => {
+  it('are a filter of the library, and open on their own pages', () => {
     showOwn(view());
-    expect(screen.getByRole('heading', { level: 1, name: 'Assigned on their own' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Library' }).getAttribute('href')).toBe(
-      '/admin/courses/library',
-    );
+    expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'On their own', pressed: true })).toBeTruthy();
     expect(grid().getAllByRole('link')[0]?.getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
     expect(screen.queryByRole('button', { name: 'New course' })).toBeNull();
+  });
+
+  it('lead back to the rest of the library, with the search that is on', async () => {
+    const { rerender } = showOwn(view());
+    await userEvent.click(screen.getByRole('button', { name: 'Videos' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/library?type=video');
+    rerender(<CoursesScreen area="own" view={view({ state: { ...FIRST, q: 'price' } })} />);
+    await userEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(router.push).toHaveBeenLastCalledWith('/admin/courses/library?q=price');
   });
 
   it('are filtered by type, where a page is called a web page as everywhere else', async () => {

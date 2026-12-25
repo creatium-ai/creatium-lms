@@ -132,9 +132,7 @@ export const LIST_COPY = {
 
 /** Courses from before every course was made of modules, and tools and packages until they fit one. */
 export const OWN_COPY = {
-  title: 'Assigned on their own',
   intro: 'Each of these opens one thing and is assigned to people by itself.',
-  library: 'Library',
   emptyTitle: 'Nothing is assigned on its own',
   emptyBody: 'Outside tools and uploaded files show here once you add them.',
 } as const;

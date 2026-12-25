@@ -95,9 +95,9 @@ test('a course that opens one thing is behind the library, and opens as before',
   await courses.open(`${COURSES_PATH}?q=closing`);
   await expect(courses.main.getByText('No courses match')).toBeVisible();
   await courses.open(`${COURSES_PATH}/library`);
-  await courses.link('Assigned on their own').click();
+  await courses.button('On their own').click();
   await expect(page).toHaveURL(new RegExp(`${OWN_PATH}$`));
-  await expect(courses.heading('Assigned on their own')).toBeVisible();
+  await expect(courses.button('On their own')).toHaveAttribute('aria-pressed', 'true');
   const own = courses.course(PICTURED.title);
   await expect(own.locator('img')).toHaveAttribute('src', OWN_PICTURE);
   await expectSound(page);

@@ -1,3 +1,4 @@
+import { LIBRARY_COPY } from '../_library/copy';
 import { coursePath, type CourseCard } from '../_course/model';
 import {
   COURSES_INTRO,
@@ -43,7 +44,7 @@ export const AREAS: Readonly<Record<AreaName, Area>> = {
   },
   own: {
     base: OWN_PATH,
-    title: OWN_COPY.title,
+    title: LIBRARY_COPY.title,
     intro: OWN_COPY.intro,
     canAdd: false,
     hasTypes: true,
