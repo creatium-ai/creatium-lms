@@ -87,3 +87,23 @@ for (const { look, path, list, title, link, elsewhere } of PLACES) {
     }
   });
 }
+
+const outlineOf = (element: Locator) =>
+  element.evaluate((one) => getComputedStyle(one).outlineStyle);
+
+test('the keyboard on a Paper course outlines its card and nothing else', async ({
+  page,
+  request,
+  signInAs,
+}) => {
+  await pickTheme(request, await signInAs('it-admin'), 'paper');
+  await signInAs('modules-learner');
+  await page.goto('/courses');
+  const card = page.getByRole('main').getByRole('listitem').filter({ hasText: LONG });
+  const link = card.getByRole('link', { name: LONG });
+  await tabTo(page, link);
+  expect({ card: await outlineOf(card), link: await outlineOf(link) }).toEqual({
+    card: 'solid',
+    link: 'none',
+  });
+});

@@ -209,8 +209,10 @@ input.find:not(:placeholder-shown) {
   border-radius: inherit;
 }
 
-.open:focus-visible {
+/* The card shows the focus. The link is inline around a block, and a ring on it draws its empty ends. */
+.card .open:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 
 .card:has(.open:focus-visible) {
