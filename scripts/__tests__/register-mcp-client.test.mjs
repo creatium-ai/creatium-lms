@@ -64,15 +64,23 @@ for (const [client, redirect, name] of [
     assert.equal(clients[0].name, name);
   });
 }
-test('the consent screen says what an assistant reads, also for who manages courses or people', async () => {
+test('the consent screen says what an assistant reads, also for who can view other people', async () => {
   const { scopes, send } = realm();
   await registerClient(env, { client: 'lms-claude', redirect: claude }, send);
   const text = scopes[0].attributes['consent.screen.text'];
   assert.match(text, /my LMS account, skills, courses and progress/);
   assert.match(text, /If I manage courses/);
   assert.match(text, /my organization's courses, including other authors' unpublished drafts/);
-  assert.match(text, /If I manage people/);
-  assert.match(text, /names, emails, roles, groups, teams, progress and scores/);
+  // Not "manage": an auditor views everyone and manages nobody.
+  assert.doesNotMatch(text, /manage people/);
+  assert.match(
+    text,
+    /If I can view other people and my organization allows it, .* names, emails, roles, groups and teams within my access/,
+  );
+  assert.match(
+    text,
+    /If I can view their progress and my organization allows it, .* progress and scores/,
+  );
 });
 // An admin pastes it by hand, and the script refuses a scope that says anything else.
 test('the guide gives the text of the consent screen word for word', async () => {

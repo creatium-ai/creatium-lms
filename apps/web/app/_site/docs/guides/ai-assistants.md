@@ -4,7 +4,7 @@ Learners can ask an assistant "Which courses do I have?" or "How far am I?" It r
 
 ## Before you start
 
-The assistant gets the learner's name, email, skills, courses and progress. From people who make courses it also gets the courses of your company, drafts too. Once you turn on the tools for people and for progress, admins and managers also share other people's names, emails and results. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
+The assistant gets the learner's name, email, skills, courses and progress. From people who make courses it also gets the courses of your company, drafts too. Once you turn on the tools for people and for progress, admins, managers and auditors also share other people's names, emails and results. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
 
 ## Turn it on
 
@@ -43,7 +43,7 @@ People who make courses can ask "What is in our fire safety course?" Their assis
 
 Learners and team managers don't get this.
 
-Admins and managers can ask "Who still has to finish the fire course?" An admin turns this on first, under **Settings**, **Connections**, **MCP**. Their assistant can then also read, only for the people they may see:
+Admins, managers and auditors can ask "Who still has to finish the fire course?" An admin turns this on first, under **Settings**, **Connections**, **MCP**. Their assistant can then also read, only for the people they may see:
 
 - Names, emails, roles, groups and teams
 - How each person does in their courses, with dates, time spent and scores
