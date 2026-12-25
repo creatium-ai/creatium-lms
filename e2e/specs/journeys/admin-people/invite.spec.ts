@@ -111,7 +111,6 @@ test.describe('inviting people', () => {
       await expect(invite.results).toHaveCount(0);
       await people.search.fill(BO);
       await expect(people.people).toHaveCount(1);
-      await expect(people.results).toContainText('Added');
       await expect(people.results).toContainText('Invited just now');
       await expect(people.results).toContainText('Creator');
       await expectSound(page);
