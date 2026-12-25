@@ -1,3 +1,4 @@
+export { toAccess, type CourseAccess } from './access.js';
 export { detailsRevision } from './details-revision.js';
 export { type AttemptState } from './attempt-state.js';
 export { type LearningEvent, type OnLearned } from './events.js';

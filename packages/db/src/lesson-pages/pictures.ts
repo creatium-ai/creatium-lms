@@ -58,7 +58,7 @@ export async function findMyLessonPicture(
 ): Promise<LessonPictureRow | undefined> {
   const { organisationId, courseId, itemId, pictureId } = request;
   const mine = await findMyCourse(db, request);
-  if (mine.status !== 'found') {
+  if (mine.status !== 'found' || mine.course.ended) {
     return undefined;
   }
   const [row] = await db

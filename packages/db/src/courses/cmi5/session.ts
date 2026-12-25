@@ -4,6 +4,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type ContentResult, saveContentResult } from '../content-result.js';
+import { stillOpen } from '../access.js';
 import { holdAttempt } from '../items/total.js';
 import { type LearningEvent, type OnLearned } from '../events.js';
 import { itemOfAttempt, playedKind } from '../played.js';
@@ -23,7 +24,7 @@ const {
 } = schema;
 
 /** Why a launch's owner may not go on, though the launch itself is a real one. */
-export type Cmi5Refusal = 'deactivated' | 'not_enrolled' | 'not_published';
+export type Cmi5Refusal = 'deactivated' | 'not_enrolled' | 'not_published' | 'access_ended';
 
 /** One launch and what it belongs to, as stored. */
 export interface Cmi5LaunchSession {
@@ -42,6 +43,7 @@ export interface Cmi5LaunchSession {
 interface Standing {
   personStatus: string;
   removedAt: Date | null;
+  open: boolean;
   published: boolean;
   kind: string | null;
 }
@@ -54,7 +56,10 @@ function refusalOf(row: Standing): Cmi5Refusal | undefined {
   if (row.removedAt !== null) {
     return 'not_enrolled';
   }
-  return row.published && row.kind === 'cmi5' ? undefined : 'not_published';
+  if (!row.published || row.kind !== 'cmi5') {
+    return 'not_published';
+  }
+  return row.open ? undefined : 'access_ended';
 }
 
 /** The attempt a request with this grant will lock. */
@@ -89,6 +94,7 @@ export async function findCmi5Session(
       grant: cmi5Launches.grant,
       personStatus: users.status,
       removedAt: enrolments.removedAt,
+      open: sql<boolean>`${stillOpen(sql`${enrolments}`)}`,
       published: courses.published,
       kind: playedKind,
     })
@@ -106,8 +112,8 @@ export async function findCmi5Session(
   if (!row) {
     return undefined;
   }
-  const { personStatus, removedAt, published, kind, ...session } = row;
-  return { ...session, refusal: refusalOf({ personStatus, removedAt, published, kind }) };
+  const { personStatus, removedAt, open, published, kind, ...session } = row;
+  return { ...session, refusal: refusalOf({ personStatus, removedAt, open, published, kind }) };
 }
 
 /** What a request changes. Whatever is left out stays as it is. */
@@ -213,6 +219,7 @@ export async function findCmi5File(
         gt(cmi5Launches.expiresAt, sql`now()`),
         packageId === undefined ? undefined : eq(cmi5Packages.id, packageId),
         sql`${enrolments.removedAt} is null and ${courses.published} and ${playedKind} = 'cmi5'`,
+        stillOpen(sql`${enrolments}`),
         eq(users.status, 'active'),
       ),
     );
