@@ -50,6 +50,8 @@ const PARTS: PageBlock[] = [
   { type: 'image', attrs: { pictureId: PICTURE, alt: 'A desk' } },
   { type: 'image', attrs: { pictureId: PICTURE, alt: '', size: 'small', caption: 'By hand' } },
   { type: 'video', attrs: { url: 'https://videos.example.org/1' } },
+  { type: 'embed', attrs: { url: 'https://example.org/chart', title: 'Calls', height: 'tall' } },
+  { type: 'embed', attrs: { url: 'https://example.org/map', title: 'Map' } },
   { type: 'button', attrs: { label: 'Practice', url: 'https://example.org/practice' } },
   { type: 'note', content: [line('Listen'), list] },
   {
@@ -133,5 +135,39 @@ describe('a table and a fold-out', () => {
     const doc = cleanDoc({ type: 'doc', content: [{ type: 'table', content }] } as never);
     expect(PageDocInput.safeParse(doc).success).toBe(true);
     expect(JSON.stringify(doc)).toContain('"c"');
+  });
+});
+
+describe('how words look', () => {
+  const words = (html: string) => {
+    editor = new Editor({ extensions: EXTENSIONS, content: html });
+    const [first] = kept();
+    return first?.type === 'paragraph' ? first.content : undefined;
+  };
+
+  it('keeps every mark a page knows', () => {
+    const marks = [
+      { type: 'color', attrs: { color: '#AA3300' } },
+      { type: 'highlight', attrs: { color: 'accent' } },
+      { type: 'size', attrs: { size: 'huge' } },
+      { type: 'strike' },
+      { type: 'superscript' },
+    ];
+    open({ type: 'paragraph', content: [{ type: 'text', text: 'All', marks }] });
+    const [first] = kept();
+    const again = words(editor.getHTML());
+    expect(first).toMatchObject({ content: again });
+    const types = again?.[0]?.type === 'text' ? again[0].marks?.map(({ type }) => type) : [];
+    expect(new Set(types)).toEqual(new Set(marks.map(({ type }) => type)));
+  });
+
+  it('leaves out a color it does not know, and one of another program', () => {
+    const color = { type: 'color', attrs: { color: 'red;position:fixed' } };
+    open({ type: 'paragraph', content: [{ type: 'text', text: 'Odd', marks: [color] }] });
+    expect(kept()).toEqual([line('Odd')]);
+    editor.destroy();
+    expect(words('<p><span style="color:#ff0000;font-size:30px">Red</span></p>')).toEqual([
+      { type: 'text', text: 'Red' },
+    ]);
   });
 });

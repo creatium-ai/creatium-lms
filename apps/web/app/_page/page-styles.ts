@@ -2,6 +2,7 @@
 
 import { styled, type CSSObject, type Theme } from '@mui/material/styles';
 import { CORNER, fold, lead, note, table } from './part-styles';
+import { wordMarks } from './word-colors';
 
 const media: CSSObject = {
   display: 'block',
@@ -47,7 +48,7 @@ export const pageText = (theme: Theme): CSSObject => ({
   ...headings(theme),
   '& p': { margin: '0 0 1em' },
   '& strong': { fontWeight: 600 },
-  '& a': { color: lead(theme), textDecoration: 'underline', textUnderlineOffset: 3 },
+  ...wordMarks(theme),
   '& a:focus-visible': {
     outline: `2px solid ${theme.maker.border.focused}`,
     outlineOffset: 2,
@@ -73,7 +74,7 @@ export const pageText = (theme: Theme): CSSObject => ({
 
 export const PageText = styled('div')(({ theme }) => pageText(theme));
 
-/** A picture or a video, with the same room above and under it. */
+/** A picture, a video or an embed, with the same room above and under it. */
 export const Figure = styled('figure')({ margin: '1.5em 0' });
 
 export const Picture = styled('img')(({ theme }) => ({
@@ -124,6 +125,18 @@ export const Frame = styled('iframe')(({ theme }) => ({
   ...media,
   background: theme.maker.scale.ink['900'],
   // A press on it chooses the video, so it can be taken out.
+  '&[data-still]': { pointerEvents: 'none' },
+}));
+
+/** Another site. It never fills a phone, so there is always page left to scroll by. */
+export const Site = styled('iframe')(({ theme }) => ({
+  ...media,
+  aspectRatio: 'auto',
+  height: 'min(440px, 75dvh)',
+  border: `1px solid ${theme.maker.border.default}`,
+  background: theme.maker.surface.card,
+  '&[data-height="small"]': { height: 260 },
+  '&[data-height="tall"]': { height: 'min(720px, 80dvh)' },
   '&[data-still]': { pointerEvents: 'none' },
 }));
 
