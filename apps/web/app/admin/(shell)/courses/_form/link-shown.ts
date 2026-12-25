@@ -117,11 +117,17 @@ const chosen = ({ page, before }: Embed, { activity, openIn }: Partial<Typed>): 
 const siteOf = (url: string): string | null =>
   URL.canParse(url.trim()) ? new URL(url.trim()).origin : null;
 
+/** Whether an address is on another site than the one that was there. */
+export const isOtherSite = (was: string, url: string): boolean => {
+  const site = siteOf(was);
+  return site !== null && site !== siteOf(url);
+};
+
 /** The microphone and camera were allowed to one site. Another has to be allowed them again. */
 function forSameSite<T extends Typed>(was: T, { values, embed }: Filled<T>): Filled<T> {
-  const site = siteOf(was.url);
-  const isSame = site === null || site === siteOf(values.url);
-  return isSame ? { values, embed } : { values: { ...values, mayRecord: false }, embed };
+  return isOtherSite(was.url, values.url)
+    ? { values: { ...values, mayRecord: false }, embed }
+    : { values, embed };
 }
 
 /**

@@ -1,5 +1,5 @@
 import { ContentUrl, embedAddress, isEmbedCode } from '@open-lms/contracts';
-import { filledIn, pageOf, type Filled } from '../../_form/link-shown';
+import { filledIn, isOtherSite, pageOf, type Filled } from '../../_form/link-shown';
 import { isVideo, isVideoFile } from '../../_form/video-page';
 import { isVideoPage } from '../../../../../_ui/embed-address';
 import { addressName, EMPTY_ITEM, type ItemValues } from '../item-form';
@@ -21,10 +21,15 @@ export interface Adding {
 
 const activityOf = (kind: LinkedKind): ItemValues['activity'] => (kind === 'link' ? 'page' : kind);
 
+/** A coach and a roleplay are talked to, so they start with the microphone. The browser still asks. */
+const isSpoken = (kind: LinkedKind): boolean => kind === 'coach' || kind === 'roleplay';
+
 export const startOf = (kind: LinkedKind, format: Format = 'link'): Adding => ({
   kind,
   format,
-  filled: { values: { ...EMPTY_ITEM, activity: activityOf(kind) } },
+  filled: {
+    values: { ...EMPTY_ITEM, activity: activityOf(kind), mayRecord: isSpoken(kind) },
+  },
   isPlaceChosen: false,
   isFile: null,
 });
@@ -37,8 +42,17 @@ function formatOf(filled: Filled<ItemValues>, typed: string, now: Format): Forma
   return ContentUrl.safeParse(typed.trim()).success ? 'link' : now;
 }
 
+/** What was said of the microphone was about one site. At another it starts as its kind does. */
+function filledFor({ kind, filled: was }: Adding, change: Partial<ItemValues>) {
+  const filled = filledIn(was, change);
+  const { url } = filled.values;
+  return change.mayRecord === undefined && isOtherSite(was.values.url, url)
+    ? { ...filled, values: { ...filled.values, mayRecord: isSpoken(kind) } }
+    : filled;
+}
+
 export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
-  const filled = filledIn(was.filled, change);
+  const filled = filledFor(was, change);
   const { url, openIn } = change;
   return {
     ...was,
@@ -50,11 +64,15 @@ export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
   };
 }
 
-/** Another kind of lesson. What was typed stays; what it may use is asked again. */
+/** Another kind of lesson. What was typed stays; what it may use starts as that kind does. */
 export const asKind = (was: Adding, kind: LinkedKind): Adding =>
   was.kind === kind
     ? was
-    : { ...typedIn(was, { activity: activityOf(kind), mayRecord: false }), kind, isFile: null };
+    : {
+        ...typedIn(was, { activity: activityOf(kind), mayRecord: isSpoken(kind) }),
+        kind,
+        isFile: null,
+      };
 
 /** The code an address came from, as far as it was kept. */
 const codeOf = (url: string): string =>

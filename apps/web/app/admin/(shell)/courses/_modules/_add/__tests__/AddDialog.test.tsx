@@ -149,7 +149,7 @@ describe('a lesson by its link or embed code', () => {
     expect(box(C.embed).value).toBe(`${CALL}?a=1&b=2`);
     expect(told()).toContain(`${C.recognized} ${C.keeps}`);
     expect(told()).toContain('Coach, embed code');
-    await userEvent.click(flip(C.mayRecord));
+    expect(isOn(C.mayRecord)).toBe(true);
     await press(ADD_LABEL.coach);
     expect(lessons()[0]?.content).toEqual({
       kind: 'link',
@@ -159,6 +159,17 @@ describe('a lesson by its link or embed code', () => {
       openIn: 'frame',
       mayRecord: true,
     });
+  });
+
+  it('adds a roleplay without the microphone where its author switches that off', async () => {
+    await openAt('roleplay');
+    await userEvent.click(box(C.link));
+    await userEvent.paste(CODE);
+    expect(isOn(C.mayRecord)).toBe(true);
+    await userEvent.click(flip(C.mayRecord));
+    await press(ADD_LABEL.roleplay);
+    expect(lessons()[0]?.content).toMatchObject({ activity: 'roleplay', openIn: 'frame' });
+    expect(lessons()[0]?.content).not.toHaveProperty('mayRecord');
   });
 
   it('keeps what was typed on each side of the switch', async () => {
