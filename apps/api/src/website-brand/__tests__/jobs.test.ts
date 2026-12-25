@@ -53,6 +53,39 @@ describe('what is kept of a page', () => {
   });
 });
 
+const DRAWING = '<svg viewBox="0 0 9 9"><path d="M0 0h9"/></svg>';
+const inHeader = (html: string) => `<header><a href="/" class="logo">${html}`;
+const PICTURES: Record<string, string> = {
+  pictures: many((at) => `<img src="${at}.png">`),
+  'pictures with long addresses': many((at) => `<img src="/${'b'.repeat(5000)}${at}.png">`),
+  'sizes of one picture': `<img srcset="${many((at) => `${at}.png ${at}w, `)}">`,
+  logos: inHeader(many((at) => `<img src="${at}.png">`)),
+  drawings: inHeader(many((at) => DRAWING.replace('M0', `M${at}`))),
+  'shapes in one drawing': inHeader(`<svg viewBox="0 0 9 9">${many(() => '<path d="M0 0h9"/>')}`),
+  icons: many((at) => `<link rel="apple-touch-icon" href="${at}.png">`),
+  'shared pictures': many((at) => `<meta property="og:image" content="${at}.png">`),
+  'pages about the company': many((at) => `<a href="/about/${at}">`),
+  descriptions: many((at) => `<script type="application/ld+json">{"logo":"${at}.png"}</script>`),
+};
+
+describe('what is kept of the pictures on a page', () => {
+  it.each(Object.keys(PICTURES))('is small with very many or very long %s', (kind) => {
+    const places = JOBS.places({ url, text: PICTURES[kind] });
+    expect(places.logos.length).toBeLessThanOrEqual(4);
+    expect(places.photos.length).toBeLessThanOrEqual(24);
+    expect(places.about.length).toBeLessThanOrEqual(4);
+    expect(sizeOf(places)).toBeLessThan(60_000);
+  });
+
+  it('leaves out a drawing whose colors would make it very long', () => {
+    const names = Array.from({ length: 15 }, (_one, at) => `.c${at}{fill:${'x'.repeat(190)}}`);
+    const all = names.map((_one, at) => `c${at}`).join(' ');
+    const shapes = `<path class="${all}" d="M0 0h9"/>`.repeat(2900);
+    const text = inHeader(`<svg viewBox="0 0 9 9"><style>${names.join('')}</style>${shapes}</svg>`);
+    expect(JOBS.places({ url, text }).logos).toEqual([]);
+  });
+});
+
 describe('what is kept of style sheets', () => {
   it.each(Object.keys(SHEETS))('is small with very many %s', (kind) => {
     const found = JOBS.brand({ texts: [SHEETS[kind], SHEETS[kind], SHEETS[kind]] });
