@@ -27,7 +27,7 @@ export interface RowsCopy {
   organisationId: string;
   patience: Patience;
   /** Keeps the place in the same step as the page before it, so a restart goes on from there. */
-  reached: (tx: Transaction, place: RowsPlace | null) => Promise<void>;
+  reached: (tx: Transaction, place: RowsPlace | null, rows: number) => Promise<void>;
 }
 
 const everyTable = (): Omit<RowsPlace, 'after'>[] => [
@@ -63,7 +63,7 @@ export async function copyRows(copy: RowsCopy, from: RowsPlace): Promise<void> {
     const then = following(at, next);
     await db.transaction(async (tx) => {
       await putIn(tx, organisationId, at, rows);
-      await reached(tx, then);
+      await reached(tx, then, at.step === 'write' ? rows.length : 0);
     });
     place = then;
   }

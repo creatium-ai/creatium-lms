@@ -1,5 +1,5 @@
 {
-  "id": "c97e7178-3740-4207-913a-4b0ef64759da",
+  "id": "4f7006dc-343a-4bfe-9b0e-dbca5bfd0393",
   "prevId": "20ec2989-0e1e-4f0f-9704-02c88fc16c96",
   "version": "7",
   "dialect": "postgresql",
@@ -1103,6 +1103,181 @@
         "company_sign_ups_created_together": {
           "name": "company_sign_ups_created_together",
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.company_arrivals": {
+      "name": "company_arrivals",
+      "schema": "",
+      "columns": {
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "admin_id": {
+          "name": "admin_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "company": {
+          "name": "company",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed_key": {
+          "name": "sealed_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sealed_with": {
+          "name": "sealed_with",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'connected'"
+        },
+        "arriving_id": {
+          "name": "arriving_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place": {
+          "name": "place",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counts": {
+          "name": "counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "files": {
+          "name": "files",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "copied_rows": {
+          "name": "copied_rows",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "copied_files": {
+          "name": "copied_files",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "trouble": {
+          "name": "trouble",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "trouble_file": {
+          "name": "trouble_file",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "worker": {
+          "name": "worker",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "worker_until": {
+          "name": "worker_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "company_arrivals_organisation_id_organisations_id_fk": {
+          "name": "company_arrivals_organisation_id_organisations_id_fk",
+          "tableFrom": "company_arrivals",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "company_arrivals_admin_organisation_fk": {
+          "name": "company_arrivals_admin_organisation_fk",
+          "tableFrom": "company_arrivals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "admin_id",
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id",
+            "organisation_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "company_arrivals_known_step": {
+          "name": "company_arrivals_known_step",
+          "value": "\"company_arrivals\".\"step\" in ('connected', 'copying', 'finishing', 'opening', 'canceling')"
+        },
+        "company_arrivals_worker_for_a_while": {
+          "name": "company_arrivals_worker_for_a_while",
+          "value": "(\"company_arrivals\".\"worker\" is null) = (\"company_arrivals\".\"worker_until\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -9679,12 +9854,6 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
-        },
-        "coaches_may_use": {
-          "name": "coaches_may_use",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -9924,13 +10093,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
-        },
-        "coaches_may_use": {
-          "name": "coaches_may_use",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},

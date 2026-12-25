@@ -1,3 +1,5 @@
+import { adminMfaRequired } from '../auth/settings.js';
+import { type OwnAccount } from '../invites/accounts.js';
 import { type AdminCall } from './admin-api.js';
 import { ownAccounts } from './own.js';
 import { holdsRoleAnyWay } from './roles.js';
@@ -5,14 +7,19 @@ import { type AccountSettings } from './settings.js';
 import { signInPass } from './sign-in-pass.js';
 import { findAccount } from './users.js';
 
+/** Only where the install requires an authenticator can an account lack one it needs. */
+const mayMissAuthenticator = (account: Pick<OwnAccount, 'password' | 'twoStepSince'>): boolean =>
+  adminMfaRequired(process.env) && account.password && account.twoStepSince === undefined;
+
 /**
  * An account that is there already, with a sign-in pass for whoever has just typed a code from its
  * mailbox. Only where the sign-in server itself would take an emailed code
  * (deploy/keycloak/email-code, AccountRules): never for an account that a school, a company, Google
  * or a directory signs in, nor for one that waits for its first password.
  *
- * An admin with a password and no authenticator yet gets no pass: the sign-in server would let
- * whoever reads the mailbox set one up. With an authenticator, the server still asks for its code.
+ * Where the install requires an authenticator, an admin with a password and none yet gets no pass:
+ * the sign-in server would let whoever reads the mailbox set one up. With an authenticator, the
+ * server still asks for its code.
  */
 export async function passForExisting(
   call: AdminCall,
@@ -29,10 +36,9 @@ export async function passForExisting(
   if (!account?.managedHere) {
     return undefined;
   }
-  const authenticatorMissing =
-    account.password &&
-    account.twoStepSince === undefined &&
-    (await holdsRoleAnyWay(call, found.id, adminRole));
-  const pass = authenticatorMissing ? undefined : signInPass(settings, found.id);
+  const pass =
+    mayMissAuthenticator(account) && (await holdsRoleAnyWay(call, found.id, adminRole))
+      ? undefined
+      : signInPass(settings, found.id);
   return { signInId: found.id, ...(pass ? { signInPass: pass } : {}) };
 }
