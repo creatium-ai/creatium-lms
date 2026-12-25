@@ -1,14 +1,15 @@
 import request from 'supertest';
 import { type OpenTestDb } from '@open-lms/db/testing';
+import { type Logger } from '@open-lms/logger';
 import { createApp } from '../app.js';
 import { seedPrincipal } from './people.js';
 import { signedInAs } from './test-app.js';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
-export async function scimClient(t: OpenTestDb, organisationId: string) {
+export async function scimClient(t: OpenTestDb, organisationId: string, logger?: Logger) {
   const admin = await seedPrincipal(t, organisationId, 'it_admin');
-  const app = createApp({ db: t.db, authenticate: signedInAs(admin) });
+  const app = createApp({ db: t.db, authenticate: signedInAs(admin), logger });
   const issued = await request(app).post('/admin/scim/tokens').send({}).expect(201);
   const { id: tokenId, token } = issued.body as { id: string; token: string };
   const call = (method: Method, path: string, body?: object) => {

@@ -14,7 +14,7 @@ import { stepsFor } from '../../admin/setup/steps';
 import { COPY, PROBLEMS, type Problem } from './copy';
 import { useNewLms, type NewLms } from './use-new-lms';
 
-const IN_A_FIELD: readonly Problem[] = ['name', 'slug', 'reserved', 'taken'];
+const IN_A_FIELD: readonly Problem[] = ['name', 'slug', 'reserved', 'taken', 'yours'];
 
 const wrongIn = ({ problem }: NewLms, ...here: Problem[]): string | null =>
   problem && here.includes(problem) ? PROBLEMS[problem] : null;
@@ -30,7 +30,7 @@ function aboutAddress(form: NewLms, host: string) {
   if ((form.problem === 'taken' || form.problem === 'reserved') && alternative) {
     return { wrong: tryInstead(slug, alternative) };
   }
-  const wrong = wrongIn(form, 'slug', 'reserved', 'taken');
+  const wrong = wrongIn(form, 'slug', 'reserved', 'taken', 'yours');
   const hint = alternative ? tryInstead(slug, alternative) : `${host}/${slug}`;
   return { wrong, hint: wrong ? undefined : <span role="status">{hint}</span> };
 }

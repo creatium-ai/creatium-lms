@@ -9,7 +9,6 @@ import { loadRoles } from '../load';
 vi.mock('../../../../../_api/people', () => ({ fetchPeople: vi.fn() }));
 vi.mock('../../../../../_api/org-units', () => ({ fetchUnit: vi.fn(), fetchUnits: vi.fn() }));
 vi.mock('../../../../../_api/unit-roles', () => ({ fetchUnitRoleHolders: vi.fn() }));
-vi.mock('../learners', () => ({ countLearners: vi.fn(async () => null) }));
 
 const units = vi.mocked(fetchUnits);
 const UNIT_ID = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a03';
