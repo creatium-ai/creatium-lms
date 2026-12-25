@@ -61,6 +61,11 @@ export default {
         { key: 'Permissions-Policy', value: 'unload=*' },
       ],
     },
+    // This address is a key. The rule stands here because the one above wins over the route's own.
+    {
+      source: '/learner-api/calendar/:file',
+      headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+    },
     // No other site may show the app in a frame. The bare address has its own, stricter policy.
     {
       source: '/:path+',

@@ -34,6 +34,14 @@ it('tells other sites nothing about the page a request came from', async () => {
   expect(await onEveryPage()).toContainEqual({ key: 'Referrer-Policy', value: 'same-origin' });
 });
 
+it('tells no site at all about the address of a calendar, which is a key', async () => {
+  const rules = (await config.headers?.()) ?? [];
+  const calendar = rules.findIndex(({ source }) => source === '/learner-api/calendar/:file');
+  // The last rule that fits an address wins.
+  expect(calendar).toBeGreaterThan(rules.findIndex(({ source }) => source === '/:path*'));
+  expect(rules[calendar]?.headers).toEqual([{ key: 'Referrer-Policy', value: 'no-referrer' }]);
+});
+
 it('lets a course in a frame save as it unloads', async () => {
   expect(await onEveryPage()).toContainEqual({ key: 'Permissions-Policy', value: 'unload=*' });
 });

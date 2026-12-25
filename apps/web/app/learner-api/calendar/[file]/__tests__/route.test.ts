@@ -7,7 +7,6 @@ const KEY = 'Ab-_'.repeat(10) + 'xyz';
 const FILE = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
 const NO_KEPT_COPY = {
   'cache-control': 'private, no-store',
-  'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
   'x-robots-tag': 'noindex',
 };

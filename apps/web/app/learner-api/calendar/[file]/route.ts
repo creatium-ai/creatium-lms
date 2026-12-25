@@ -1,10 +1,10 @@
 import { CALENDAR_FILE_TYPE } from '@open-lms/contracts';
 import { readCalendarFile, type CalendarAnswer } from '../../../_api/calendar-file';
 
-// The address is a key, so nothing on the way may keep it or the file, and no page is told of it.
+// The address is a key, so nothing on the way may keep it or the file. That no
+// page is told of it is in next.config, whose headers win over these.
 const HEADERS = {
   'cache-control': 'private, no-store',
-  'referrer-policy': 'no-referrer',
   'x-content-type-options': 'nosniff',
   'x-robots-tag': 'noindex',
 };
