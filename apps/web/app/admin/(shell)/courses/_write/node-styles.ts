@@ -36,6 +36,14 @@ export const Sizes = styled('div')(({ theme }) => ({
   },
 }));
 
+export const Empty = styled('div')(({ theme }) => ({
+  ...glass(theme),
+  ...theme.typography.bodySm,
+  padding: 20,
+  textAlign: 'center',
+  color: theme.maker.text.secondary,
+}));
+
 export const TableBar = styled('div')(({ theme }) => ({
   ...glass(theme),
   position: 'absolute',

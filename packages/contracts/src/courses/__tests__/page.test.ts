@@ -111,6 +111,11 @@ it('takes an equation as its author typed it, and nothing more with it', () => {
   expect(math({ tex: 'x', html: '<b>' })).toBe(false);
 });
 
+it('takes a list of contents that says nothing itself', () => {
+  expect(takes(doc({ type: 'contents' }))).toBe(true);
+  expect(takes(doc({ type: 'contents', attrs: { html: '<b>' } }))).toBe(false);
+});
+
 describe('how lines stand', () => {
   const line = (attrs: unknown) => takes(doc({ type: 'paragraph', attrs }));
   const checks = (attrs: unknown) =>

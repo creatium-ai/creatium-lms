@@ -46,6 +46,7 @@ function buttonOf(attrs: Record<string, unknown>): PageBlock[] {
 export function mediaOf({ type, attrs = {} }: EditorNode): PageBlock[] {
   switch (type) {
     case 'horizontalRule':
+    case 'contents':
       return [{ type }];
     case 'image':
       return pictureOf(attrs);

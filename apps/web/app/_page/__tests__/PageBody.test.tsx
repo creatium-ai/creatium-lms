@@ -104,6 +104,19 @@ describe('a page as it is read', () => {
     expect(page.querySelector('[data-cell="main"]')?.textContent).toBe('One');
   });
 
+  it('lists the headings, each leading to its place', () => {
+    const page = show(
+      { type: 'contents' },
+      { type: 'heading', attrs: { level: 2 }, content: [text('Before')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('  ')] },
+      { type: 'heading', attrs: { level: 3 }, content: [text('After')] },
+    );
+    const links = [...page.querySelectorAll('nav a')];
+    expect(links.map((one) => one.textContent)).toEqual(['Before', 'After']);
+    const place = links[1]?.getAttribute('href') ?? '';
+    expect(page.querySelector(place)?.textContent).toBe('After');
+  });
+
   it('opens a link in a new tab that cannot reach back', () => {
     show({
       type: 'paragraph',

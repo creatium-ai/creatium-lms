@@ -44,33 +44,19 @@ export function useDesk({ editor, pictures }: DeskOptions) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const { picker, pick } = usePicturePicker({ editor, pictures });
   useFindKey(editor, () => setPanel('find'));
-  const put = (name: AddName): void => {
-    switch (name) {
-      case 'picture':
-        pick();
-        break;
-      case 'video':
-      case 'button':
-      case 'math':
-        setPanel(name);
-        break;
-      case 'note':
-        putNote(editor);
-        break;
-      case 'table':
-        putTable(editor);
-        break;
-      case 'fold':
-        putFold(editor);
-        break;
-      case 'quote':
-        putQuote(editor);
-        break;
-      case 'line':
-        putPart(editor, { type: 'horizontalRule' });
-        break;
-    }
+  const puts: Record<AddName, () => void> = {
+    picture: pick,
+    video: () => setPanel('video'),
+    button: () => setPanel('button'),
+    math: () => setPanel('math'),
+    note: () => putNote(editor),
+    table: () => putTable(editor),
+    fold: () => putFold(editor),
+    quote: () => putQuote(editor),
+    contents: () => putPart(editor, { type: 'contents' }),
+    line: () => putPart(editor, { type: 'horizontalRule' }),
   };
+  const put = (name: AddName): void => puts[name]();
   const menu = useAddMenu(editor, put);
   return { editor, panel, setPanel, picker, menu, isAdding: pictures.isAdding };
 }

@@ -77,6 +77,8 @@ export const WRITE_COPY = {
   foldTitle: 'Title',
   foldOpen: 'Open',
   foldClose: 'Close',
+  contents: 'Contents',
+  noHeadings: 'Your headings will be listed here.',
   math: 'Equation',
   mathTyped: 'Equation in LaTeX',
   mathHint: 'E = mc^2',
