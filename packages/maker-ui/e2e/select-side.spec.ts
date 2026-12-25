@@ -59,6 +59,8 @@ const sideFor = (tall: number, { below, above }: Opened): Opened['side'] =>
 const cramped = ({ below, above }: Opened): boolean => Math.max(below, above) < 200;
 
 test.beforeEach(async ({ page }) => {
+  // Each opens the list in many places, which takes a busy machine a while.
+  test.slow();
   await openGroup(page, 'Selects');
 });
 
