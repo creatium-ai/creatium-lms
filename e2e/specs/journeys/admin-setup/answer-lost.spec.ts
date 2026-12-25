@@ -28,6 +28,11 @@ async function press(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click();
 }
 
+async function roomBetween(above: Locator, below: Locator): Promise<number> {
+  const [first, second] = await Promise.all([above.boundingBox(), below.boundingBox()]);
+  return first && second ? second.y - first.y - first.height : 0;
+}
+
 async function expectUnsure(page: Page, words = UNSURE): Promise<void> {
   const said = page.getByRole('alert').getByText(words);
   await atEverySize(page, () => expect(said).toBeVisible());
@@ -90,6 +95,8 @@ test('a new password and two-step sign-in each say what may have happened', asyn
   await field.fill(PASSWORD);
   await page.getByRole('button', { name: 'Save password', exact: true }).click();
   await expectUnsure(page, 'your new password may already be the one that works.');
+  const hint = page.getByText('Use at least 8 characters.', { exact: true });
+  expect(await roomBetween(hint, page.getByRole('dialog').getByRole('alert'))).toBeGreaterThan(11);
   await answersCome();
   await page.getByRole('button', { name: 'Save password', exact: true }).click();
   await expect(field).toBeHidden();
