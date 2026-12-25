@@ -35,6 +35,7 @@ import {
   type FoundResult,
   type ModulesAnswer,
 } from './modules';
+import { changeTool, type ChangeToolResult } from './tool';
 import type { Enrolled } from '../_enrol/rounds';
 
 // Server actions, so Next.js checks that a call comes from this site before it runs. The
@@ -49,6 +50,10 @@ export async function addToolCourseAction(values: unknown, toolId: unknown): Pro
 
 export async function changeCourseAction(id: string, input: unknown): Promise<SaveResult> {
   return changeCourse(id, input);
+}
+
+export async function changeToolAction(id: string, tool: unknown): Promise<ChangeToolResult> {
+  return changeTool(id, tool);
 }
 
 export async function sendPictureAction(id: string, picture: unknown): Promise<SaveResult> {
