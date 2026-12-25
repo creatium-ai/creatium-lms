@@ -19,6 +19,8 @@ const Numbers = styled('dl')(({ theme }) => ({
   gap: `${theme.maker.space.sm}px ${theme.maker.space.xl}px`,
   margin: 0,
   minWidth: 0,
+  // The three stay on one line on a small phone.
+  [theme.breakpoints.down('sm')]: { columnGap: theme.maker.space.md },
 }));
 
 /** The value stands over its name for the eye; a screen reader hears the name first. */

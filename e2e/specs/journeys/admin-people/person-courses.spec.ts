@@ -68,6 +68,16 @@ test('the page opens on how they are doing and what is left to do', async ({
   });
 });
 
+test('the three numbers stand on one line on a small phone', async ({ page, signInAs }) => {
+  const people = new PeoplePage(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signInAs('it-admin');
+  await people.openPerson(FIXTURES.plain);
+  const top = async (name: string) => (await people.number(name).boundingBox())?.y;
+  await expect(people.number('Last learned')).toHaveText(/days ago$/);
+  expect(await top('Last learned')).toBe(await top('Courses done'));
+});
+
 test('courses in progress stand in the list to do, with how far they are', async ({
   page,
   signInAs,
