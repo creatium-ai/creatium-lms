@@ -28,6 +28,7 @@ const ALL_SETTINGS = [
   'sign-in',
   'ai',
   'ai-coach',
+  'creatium',
   'connectors',
   'mcp',
   'outside-tools',

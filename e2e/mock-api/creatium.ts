@@ -1,0 +1,74 @@
+// The Creatium routes of the mock API: the same paths, permission and shapes as the real one
+// (apps/api/src/routes/creatium.ts). It does not call Creatium. Each token has its own key.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { CreatiumCheckBody, CreatiumKeyBody, type CreatiumSettings } from '@open-lms/contracts';
+import { failure, type Answer } from './answers.ts';
+import { permissionsNow, personaFailure, readJson, send, whoCalls } from './people.ts';
+
+const PATH = '/admin/creatium';
+/** A key that ends in this is refused when it is checked. */
+const REFUSED_ENDING = '0000';
+const keys = new Map<string, CreatiumSettings['key']>();
+
+const ok = (body: unknown): Answer => ({ status: 200, body });
+const wrongKey = (): Answer =>
+  failure('validation_failed', [{ path: 'body.key', message: 'mock: bad key' }]);
+const settingsFor = (token: string): CreatiumSettings => ({
+  status: 'ready',
+  key: keys.get(token) ?? null,
+});
+
+function save(token: string, raw: unknown): Answer {
+  const { data } = CreatiumKeyBody.safeParse(raw);
+  if (!data) {
+    return wrongKey();
+  }
+  keys.set(token, {
+    lastFour: data.key.slice(-4),
+    changedAt: new Date().toISOString(),
+    changedBy: 'Asha Rao',
+    unreadable: false,
+  });
+  return ok(settingsFor(token));
+}
+
+function check(token: string, raw: unknown): Answer {
+  const { data } = CreatiumCheckBody.safeParse(raw);
+  const ending = data?.key?.slice(-4) ?? keys.get(token)?.lastFour;
+  if (!data || ending === undefined) {
+    return wrongKey();
+  }
+  return ok({ result: ending === REFUSED_ENDING ? 'key_refused' : 'ok' });
+}
+
+async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
+  const caller = whoCalls(req);
+  if ('status' in caller) {
+    return personaFailure(caller);
+  }
+  const { token } = caller;
+  if (!permissionsNow(token).includes('platform.manage')) {
+    return failure('forbidden');
+  }
+  if (url.pathname.endsWith('/check')) {
+    return check(token, await readJson(req));
+  }
+  if (req.method === 'PUT') {
+    return save(token, await readJson(req));
+  }
+  if (req.method === 'DELETE' && !keys.delete(token)) {
+    return failure('not_found');
+  }
+  return ok(settingsFor(token));
+}
+
+export const isCreatiumPath = (pathname: string): boolean =>
+  pathname === PATH || pathname === `${PATH}/check`;
+
+export async function answerCreatium(
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+): Promise<void> {
+  send(res, await answer(req, url));
+}

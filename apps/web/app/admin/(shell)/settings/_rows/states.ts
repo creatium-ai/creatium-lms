@@ -3,6 +3,7 @@ import { AI_PROVIDER_NAMES } from '@open-lms/contracts';
 import { readAiCoachToEdit } from '../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../_api/ai-provider';
 import { fetchConnectorApps } from '../../../../_api/connector-apps';
+import { fetchCreatium } from '../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../_api/mcp-settings';
@@ -51,6 +52,15 @@ async function aiCoach(): Promise<string | null> {
   return coach.ok ? onOff(coach.data.isOn) : null;
 }
 
+async function creatium(): Promise<string | null> {
+  const answer = await fetchCreatium();
+  if (!answer.ok) {
+    return null;
+  }
+  const { status, key } = answer.data;
+  return status === 'ready' && key && !key.unreadable ? 'Connected' : NOT_SET_UP;
+}
+
 async function connectors(): Promise<string | null> {
   const apps = await fetchConnectorApps();
   if (!apps.ok) {
@@ -81,6 +91,7 @@ const READS: Readonly<Partial<Record<string, Read>>> = {
   email,
   ai: aiProvider,
   'ai-coach': aiCoach,
+  creatium,
   connectors,
   mcp,
   'outside-tools': outsideTools,

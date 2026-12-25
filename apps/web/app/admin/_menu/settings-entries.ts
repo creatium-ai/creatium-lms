@@ -83,6 +83,16 @@ export const SETTINGS_ENTRIES: readonly AdminMenuEntry[] = [
     summary: 'The coach your people see on every learning page.',
   },
   {
+    key: 'creatium',
+    label: 'Creatium',
+    path: '/admin/settings/creatium',
+    icon: 'bookOpen',
+    permission: PLATFORM,
+    section: 'settings',
+    tab: 'ai',
+    summary: 'Your company’s Creatium account, which makes courses with AI.',
+  },
+  {
     key: 'connectors',
     label: 'Connectors',
     path: '/admin/settings/connectors',

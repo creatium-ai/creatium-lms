@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readAiCoachToEdit } from '../../../../../_api/ai-coach';
 import { fetchAiProviders } from '../../../../../_api/ai-provider';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
+import { fetchCreatium } from '../../../../../_api/creatium';
 import { fetchLtiTools } from '../../../../../_api/lti-tools';
 import { loadMailSettings } from '../../../../../_api/mail';
 import { fetchMcpSettings } from '../../../../../_api/mcp-settings';
@@ -12,6 +13,7 @@ import { rowStatesOf } from '../states';
 vi.mock('../../../../../_api/ai-coach', () => ({ readAiCoachToEdit: vi.fn() }));
 vi.mock('../../../../../_api/ai-provider', () => ({ fetchAiProviders: vi.fn() }));
 vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn() }));
+vi.mock('../../../../../_api/creatium', () => ({ fetchCreatium: vi.fn() }));
 vi.mock('../../../../../_api/lti-tools', () => ({ fetchLtiTools: vi.fn() }));
 vi.mock('../../../../../_api/mail', () => ({ loadMailSettings: vi.fn() }));
 vi.mock('../../../../../_api/mcp-settings', () => ({ fetchMcpSettings: vi.fn() }));
@@ -22,6 +24,7 @@ const READERS: Record<string, unknown> = {
   email: loadMailSettings,
   ai: fetchAiProviders,
   'ai-coach': readAiCoachToEdit,
+  creatium: fetchCreatium,
   connectors: fetchConnectorApps,
   mcp: fetchMcpSettings,
   'outside-tools': fetchLtiTools,
@@ -52,6 +55,9 @@ describe('how a settings page stands', () => {
     ['ai-coach', { isOn: true }, 'On'],
     ['ai-coach', { isOn: false }, 'Off'],
     ['connectors', { items: [app('own'), app(null), app('ready_made')] }, '2 connected'],
+    ['creatium', { status: 'ready', key: { unreadable: false } }, 'Connected'],
+    ['creatium', { status: 'ready', key: { unreadable: true } }, 'Not set up'],
+    ['creatium', { status: 'ready', key: null }, 'Not set up'],
     ['connectors', { items: [app(null)] }, 'None'],
     ['mcp', { serverEnabled: true, enabled: true }, 'On'],
     ['mcp', { serverEnabled: true, enabled: false }, 'Off'],
