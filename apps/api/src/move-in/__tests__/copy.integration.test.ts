@@ -208,6 +208,12 @@ describe('copying a company from one LMS to another', () => {
     expect(store.uploads.size).toBe(0);
   });
 
+  it('does not take a large file for whole while storage misses a part of it', async () => {
+    const short = { ...store, parts: () => Promise.resolve([]) };
+    await expect(copyAll({ store: short })).rejects.toThrow('every part');
+    expect(store.uploads.size).toBe(0);
+  });
+
   it('refuses a file of another length than the one that was copied', async () => {
     vi.spyOn(old, 'file').mockResolvedValue({ body: Readable.from(['x']) as never, length: 1 });
     await expect(copyAll()).rejects.toMatchObject({ trouble: 'not_an_lms' });
