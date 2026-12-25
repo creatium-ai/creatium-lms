@@ -1,0 +1,81 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from '../../../fixtures/test';
+import { pickTheme } from '../../../helpers/learner-theme';
+import { noMockApi } from '../../../helpers/mock-api';
+
+test.skip(noMockApi, 'signs in through the mock API');
+
+const LONG = /^Everything about Donau/;
+
+const heights = (cards: Locator) =>
+  cards.evaluateAll((all) => all.map((one) => Math.round(one.getBoundingClientRect().height)));
+
+/** How many lines the title takes, and whether some of it is left out. */
+const shape = (title: Locator) =>
+  title.evaluate((one) => ({
+    lines: Math.round(one.clientHeight / parseFloat(getComputedStyle(one).lineHeight)),
+    cut: one.scrollHeight > one.clientHeight + 1,
+  }));
+
+/** Tabs to the control, since focus set by a script does not count as the keyboard's everywhere. */
+async function tabTo(page: Page, control: Locator) {
+  for (let presses = 0; presses < 60; presses += 1) {
+    await page.keyboard.press('Tab');
+    if (await control.evaluate((one) => one === document.activeElement)) {
+      return;
+    }
+  }
+  throw new Error('the keyboard never reached it');
+}
+
+const PLACES = [
+  {
+    look: 'studio',
+    path: '/',
+    list: /^Your courses$/,
+    title: 'h2',
+    link: /^(Start|Continue|Open) /,
+  },
+  { look: 'paper', path: '/courses', list: /courses/i, title: 'b', link: LONG },
+] as const;
+
+for (const { look, path, list, title, link } of PLACES) {
+  test(`a long title leaves the ${look} cards one height, and is shown in full`, async ({
+    page,
+    request,
+    signInAs,
+  }, { project }) => {
+    await pickTheme(request, await signInAs('it-admin'), look);
+    await signInAs('modules-learner');
+    await page.goto(path);
+    const cards = page.getByRole('main').getByRole('list', { name: list }).first().locator('> li');
+    const long = cards.filter({ hasText: LONG });
+    const heading = long.locator(title);
+    await expect(heading).toBeVisible();
+    expect(new Set(await heights(cards)).size).toBe(1);
+    expect(await shape(heading)).toEqual({ lines: 2, cut: true });
+
+    const tip = page.getByRole('tooltip');
+    const full = await heading.textContent();
+    if (project.name === 'desktop') {
+      await long
+        .getByRole('link', { name: link })
+        .first()
+        .hover({ position: { x: 4, y: 4 } });
+      await page.waitForTimeout(700);
+      // On Paper the link is the whole card, and its corner is the picture.
+      await expect(tip).toHaveCount(0);
+      await heading.hover();
+      await expect(tip).toHaveText(full!);
+      await page.mouse.move(0, 0);
+      await expect(tip).toHaveCount(0);
+      await tabTo(page, long.getByRole('link', { name: link }).first());
+      await expect(tip).toHaveText(full!);
+      await page.keyboard.press('Escape');
+      await expect(tip).toHaveCount(0);
+    } else {
+      await heading.hover();
+      await expect(tip).toHaveText(full!);
+    }
+  });
+}
