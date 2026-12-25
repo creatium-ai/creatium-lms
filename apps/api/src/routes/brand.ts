@@ -54,7 +54,7 @@ function registerReadRoutes(api: Api, db: () => Database): void {
       handler: async ({ principal }) => {
         const row = await findBrandPicture(db(), principal.organisationId, kind);
         if (!row) {
-          throw new ApiError('not_found', 'This organisation has no picture of its own');
+          throw new ApiError('not_found', 'This organization has no picture of its own');
         }
         const { version, contentType, bytes } = row;
         return { version, contentType, data: bytes.toString('base64') };

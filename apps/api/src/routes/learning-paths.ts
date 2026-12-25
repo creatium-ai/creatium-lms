@@ -126,7 +126,7 @@ const REFUSED: Record<Exclude<PathCoursesResult['status'], 'set'>, () => ApiErro
   assigned: () =>
     new ApiError(
       'forbidden',
-      'This learning path is given to people. Changing its courses needs the right to enrol them.',
+      'This learning path is given to people. Changing its courses needs the right to enroll them.',
     ),
 };
 
