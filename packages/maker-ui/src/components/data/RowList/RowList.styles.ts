@@ -10,7 +10,7 @@ export const ListRoot = styled('ul')({ display: 'grid', margin: 0, padding: 0, l
 export const ListItem = styled('li')(({ theme }) => ({
   '& + &': { boxShadow: `0 -1px 0 ${theme.maker.border.default}` },
   '&:hover, &:hover + &': { boxShadow: 'none' },
-  '&[data-selected]': { background: theme.maker.surface.tertiaryHover },
+  '&[data-selected]': { background: theme.maker.surface.selectedSubtle },
   '&:has(> [data-tick])': { display: 'flex', alignItems: 'center', gap: theme.maker.space.xs },
   '&:has(> [data-tick]) > :last-child': { flex: '1 1 0', minWidth: 0 },
 }));
