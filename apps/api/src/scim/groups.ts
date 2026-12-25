@@ -42,6 +42,8 @@ function refusal(error: unknown): never {
       throw notFound();
     case 'not_owned':
       throw new ScimError(403, 'mutability', 'Only SCIM-managed groups can be renamed or deleted');
+    case 'external_id_not_owned':
+      throw new ScimError(403, 'mutability', 'Only SCIM-managed groups can have an externalId');
     case 'conflict':
       throw new ScimError(409, 'uniqueness', 'A group already uses that displayName or externalId');
     case 'invalid_member':

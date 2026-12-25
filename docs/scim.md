@@ -127,6 +127,9 @@ and an ETag matching `meta.version`. Send that ETag in `If-Match` on `PUT`, `PAT
 to avoid overwriting a newer change. A stale version returns `412`. Read the resource again
 before retrying. Bulk operations, sorting and password changes are unsupported.
 
+A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
+`emails.value`. The answer never repeats the value.
+
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.
 
@@ -175,10 +178,12 @@ and the original email.
 
 SCIM can manage its own memberships in any group. A person added manually or by a rule can
 still appear after SCIM removes them. `PUT` replaces the SCIM membership list, so
-omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by
-SCIM. Deleting a group removes all of its memberships and leaves the people in place. A group that
-an enrolment rule or a learning path uses is not deleted: the answer is `409` until an admin deletes
-the rule, or no longer assigns the path to the group.
+omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by SCIM,
+or have an `externalId`. For any other group, `PATCH` refuses an `externalId` with `403 mutability`,
+and `PUT` leaves it out and still replaces the members. Deleting a group removes all of its
+memberships and leaves the people in place. A group that an enrolment rule or a learning path uses
+is not deleted: the answer is `409` until an admin deletes the rule, or no longer assigns the path
+to the group.
 
 A deactivated person can be a member of a group. They stay in it while they are off, and get its
 courses and learning paths when `active` is `true` again. A member ID that is not in the
