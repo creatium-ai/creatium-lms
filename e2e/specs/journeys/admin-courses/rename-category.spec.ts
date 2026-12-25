@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { controlCourses, renameElsewhere } from '../../../helpers/courses-api';
 import { atEverySize } from '../../../helpers/every-size';
@@ -114,7 +115,14 @@ test('the headings and the dialog fit every size', async ({
   const courses = new CoursesPage(page);
   await controlCourses(request, await signInAs('admin'), { op: 'file' });
   await courses.open();
-  await atEverySize(page, () => expect(courses.button(`Rename ${SAFETY}`)).toBeVisible());
+  const top = async (what: Locator) => (await what.boundingBox())?.y ?? Number.NaN;
+  await atEverySize(page, async () => {
+    await expect(courses.button(`Rename ${SAFETY}`)).toBeVisible();
+    // "Rename" goes under the name when there is no room, and "See all" stays beside it.
+    const seeAll = await top(courses.link(`See all: ${SAFETY}`));
+    const name = await courses.main.getByRole('heading', { name: SAFETY }).boundingBox();
+    expect(seeAll).toBeLessThan((name?.y ?? 0) + (name?.height ?? 0));
+  });
   await courses.button(`Rename ${SAFETY}`).click();
   await courses.dialogField('Name').fill('Sales');
   await atEverySize(page, async () => {

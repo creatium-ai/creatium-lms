@@ -108,7 +108,9 @@ export const Sections = styled('div')(({ theme }) => ({
 
 export const Section = styled('section')({ display: 'grid', gap: 20, minWidth: 0 });
 
+/** It gives way to "See all", which stays beside it on a phone. */
 export const SectionName = styled('div')({
+  flex: '1 1 0',
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'baseline',
