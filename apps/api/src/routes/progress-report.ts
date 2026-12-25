@@ -31,6 +31,7 @@ import {
   toAttemptProgressOrNull,
 } from './course-shapes.js';
 import { noUnit } from './org-tree-answers.js';
+import { courseLearnersTool, courseProgressTool, personProgressTool } from './progress-tools.js';
 import { withScores } from './reported-scores.js';
 
 // Someone who holds it over a unit reads about the people in it and below it, and nobody else:
@@ -80,6 +81,7 @@ function registerCourseReports(api: Api, db: () => Database): void {
     access: ACCESS,
     query: ReportCourseListQuery,
     response: ReportCourseList,
+    mcp: courseProgressTool,
     // The response shape keeps only what a progress reader may see of a course.
     handler: ({ scope, query }) => reportPage(db(), scope, query),
   });
@@ -92,6 +94,7 @@ function registerCourseReports(api: Api, db: () => Database): void {
     params: CourseParams,
     query: CourseProgressQuery,
     response: CourseProgress,
+    mcp: courseLearnersTool,
     handler: async ({ scope, params, query }) => {
       const page = await listCourseLearners(db(), {
         scope,
@@ -117,6 +120,7 @@ function registerPersonReport(api: Api, db: () => Database): void {
     params: PersonParams,
     query: CourseProgressQuery,
     response: PersonCourseList,
+    mcp: personProgressTool,
     errors: ['not_found'],
     handler: async ({ scope, params, query }) => {
       const page = await listPersonCourses(db(), {

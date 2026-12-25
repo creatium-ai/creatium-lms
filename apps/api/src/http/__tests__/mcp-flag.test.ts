@@ -133,6 +133,8 @@ describe('the mcp flag', () => {
     ['/people/:id', overUnits('people.read'), PersonParams],
     ['/groups/:id/members', 'people.read', GroupParams],
     ['/org-units/:id/members', overUnits('people.read'), OrgUnitParams],
+    ['/progress/courses/:courseId/learners', overUnits('progress.read'), CourseParams],
+    ['/progress/people/:id/courses', overUnits('progress.read'), PersonParams],
   ] as const;
   const read = (path: string, access: Access, params?: z.ZodType, query?: z.ZodType) => () =>
     testApp((api) => {

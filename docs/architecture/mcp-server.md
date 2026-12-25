@@ -4,7 +4,7 @@ Learners can use their LMS from AI assistants such as Claude and ChatGPT. The AP
 [Model Context Protocol](https://modelcontextprotocol.io) at `POST /mcp`, so an assistant can
 ask who the learner is, read their profile, and check their enrolled courses and progress.
 People who make courses can also have it read the courses of their company, drafts too. Admins and
-managers can have it find people, groups and teams.
+managers can have it find people, groups and teams, and read how their learning goes.
 
 The tools are not written separately. They are the API's own read routes, flagged with one line.
 Each tool call runs through the same route steps as the HTTP request, so a tool can't skip
@@ -136,6 +136,17 @@ in them.
 | `list_teams`         | `GET /org-units`             | Over a team too | ID, name, division or team, the teams above it, and how many are inside |
 | `list_team_members`  | `GET /org-units/:id/members` | Over a team too | ID, name, email and status of each person, and the IDs of their teams   |
 
+Five more read how learning goes, for the same people: admins and managers of the whole company, and
+the manager of a team for that team and those below it.
+
+| Tool                   | Route                                      | What the assistant gets                                                                         |
+| ---------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `get_progress_summary` | `GET /progress/summary`                    | Active learners, courses given and completed over 7, 30 or 90 days, each day, the period before |
+| `list_course_progress` | `GET /progress/courses`                    | ID, title, published or not, how many have it and completed it                                  |
+| `list_course_learners` | `GET /progress/courses/:courseId/learners` | ID, name, dates, progress, time spent and scores of each person                                 |
+| `get_person_progress`  | `GET /progress/people/:id/courses`         | The same facts for each course of one person                                                    |
+| `list_team_progress`   | `GET /progress/units`                      | ID, name, the teams above it, courses given and completed                                       |
+
 **Breaking change.** Refresh `tools/list` and update saved calls from `whoami` to
 `get_current_user` and from `my_profile` to `get_my_learning_profile`. The old names have
 no aliases. The HTTP routes and response formats are unchanged.
@@ -187,6 +198,16 @@ completion threshold below 100%. These reads neither launch a course nor change 
 - **Names are data.** Each description tells the assistant not to take them as instructions.
 - **Logs:** the line `mcp tool call`, with the tool and the caller. Never who was found, or the
   words of a search.
+
+### Reading progress
+
+- **Who sees whom:** as on the Analytics pages. A manager's figures count only the people of their
+  teams, and a course that none of them has isn't listed. A person, team or course outside that is
+  "not found".
+- **What is left out:** the picture of a course, the ids of enrolments and attempts, and whether
+  somebody was given a course by hand. An email comes only for a person without a name, as on the page.
+- **Scores** name the lesson they belong to.
+- **Pages and logs** are as above.
 
 ### A page as Markdown
 
@@ -323,7 +344,7 @@ data already shared. Discovery remains public on an enabled installation.
   course metadata, link host, attempt IDs, timestamps and progress. For people who make courses it is
   also the courses of their company: titles, descriptions, lesson addresses and whole written pages,
   published or not. For admins and managers it is also names, emails, roles, groups and teams of the
-  people they may see. An admin can turn each group of tools off. Turn MCP on only where the rest may
+  people they may see, and how each of them does in their courses: progress, dates, time spent and scores. An admin can turn each group of tools off. Turn MCP on only where the rest may
   leave the install for the assistants people use.
 - **Token isolation.** The assistant receives a bearer token for the exact MCP resource.
   A normal web token is refused here. The API rejects assistant grants on normal signed-in

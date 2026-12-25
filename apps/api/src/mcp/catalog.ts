@@ -29,6 +29,11 @@ export const CATALOG: Readonly<Record<string, CatalogEntry>> = {
   list_group_members: reads('people', 'See who is in a group'),
   list_teams: reads('people', 'List teams'),
   list_team_members: reads('people', 'See who is in a team'),
+  get_progress_summary: reads('progress', 'Progress overview'),
+  list_course_progress: reads('progress', 'Progress by course'),
+  list_course_learners: reads('progress', 'Learners of a course'),
+  get_person_progress: reads('progress', 'Progress of a person'),
+  list_team_progress: reads('progress', 'Progress by team'),
 };
 
 export const groupOf = (name: string): McpToolGroup | undefined =>

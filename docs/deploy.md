@@ -1478,8 +1478,9 @@ stop once the old one is gone.
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
 People who make courses can also have it read the courses of your company, drafts too. Admins and
-managers can have it find people, groups and teams, with names and emails: a manager of a team only
-their own.
+managers can have it find people, groups and teams, with names and emails, and read their progress and
+scores: a manager of a team only of their own. The tools for people and those for
+progress start off: an admin turns them on under **Settings → Connections → MCP**.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 

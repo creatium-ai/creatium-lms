@@ -173,7 +173,7 @@ describe('the routes', () => {
   });
 
   // Adding a tool lets an AI assistant call the route for the signed-in person, so it is on purpose.
-  it('offer only these reads as MCP tools: five for learners, three for who makes courses, six about people', () => {
+  it('offer only these reads as MCP tools', () => {
     const tools = declared.flatMap((r) =>
       [r.mcp ?? []].flat().map((tool) => `${tool.name} ${r.method} ${r.path}`),
     );
@@ -192,6 +192,11 @@ describe('the routes', () => {
       'list_my_courses get /me/courses',
       'get_course get /me/courses/:courseId',
       'get_my_progress get /me/progress',
+      'list_course_progress get /progress/courses',
+      'list_course_learners get /progress/courses/:courseId/learners',
+      'get_person_progress get /progress/people/:id/courses',
+      'get_progress_summary get /progress/summary',
+      'list_team_progress get /progress/units',
     ]);
   });
 

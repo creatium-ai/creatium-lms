@@ -128,6 +128,7 @@ describe('the settings of the groups', () => {
       ['learning', true],
       ['courses', false],
       ['people', true],
+      ['progress', true],
     ]);
     expect(namesOf(groups?.slice(0, 2))).toEqual(ALL);
     expect(groups?.[1].tools[2]).toEqual({
