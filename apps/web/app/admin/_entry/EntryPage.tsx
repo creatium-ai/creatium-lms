@@ -47,7 +47,6 @@ export function EntryPage(props: EntryPageProps): JSX.Element {
         <S.Card aria-label={label}>
           <S.Logo>
             <BrandName {...brand} markSize={26} />
-            {brand.picture && brand.showName ? <span aria-hidden="true">{brand.name}</span> : null}
           </S.Logo>
           <S.Head>
             <S.Title ref={props.heading} tabIndex={props.heading ? -1 : undefined}>

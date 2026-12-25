@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../../test/render';
 import type { ApiFailure } from '../../../../_api/call';
 import { launchCourse, readMyCourse, readMyOutline } from '../../../../_api/learning';
 import { loadMe } from '../../../../_api/me';
+import { courseElsewhere } from '../../../../_lms/course-elsewhere';
 import CoursePage, { generateMetadata } from '../(course)/page';
 
 vi.mock(
@@ -17,6 +18,7 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../../test/next-headers')).headersMock);
 vi.mock('../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../_lms/course-elsewhere', () => ({ courseElsewhere: vi.fn() }));
 vi.mock('../../../../_api/learning', () => ({
   readMyCourse: vi.fn(),
   readMyOutline: vi.fn(),
@@ -40,6 +42,7 @@ beforeEach(() => {
   resetNavigation(`/courses/${COURSE_ID}`);
   resetRequest();
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
+  vi.mocked(courseElsewhere).mockReset().mockResolvedValue(null);
   vi.mocked(launchCourse).mockReset();
   vi.mocked(readMyOutline).mockReset();
   vi.mocked(readMyCourse).mockReset().mockResolvedValue({ ok: true, data: myCourse() });
@@ -119,6 +122,20 @@ describe('the course page', () => {
     fail(failure);
     await open();
     expect(heading()).toBe(title);
+  });
+
+  it('goes on to the other LMS of the person that has the course', async () => {
+    const elsewhere = `/account/lms/open?address=pine&course=${COURSE_ID}`;
+    vi.mocked(courseElsewhere).mockResolvedValue(elsewhere);
+    fail({ code: 'not_found', status: 404 });
+    await expect(open()).rejects.toThrow(`NEXT_REDIRECT ${elsewhere}`);
+  });
+
+  it('looks nowhere else for a course that is here, or one refused for another reason', async () => {
+    await open();
+    fail({ code: 'not_enrolled', status: 403 });
+    await open();
+    expect(courseElsewhere).not.toHaveBeenCalled();
   });
 
   it('offers the way back to My courses from a course that cannot be shown', async () => {
