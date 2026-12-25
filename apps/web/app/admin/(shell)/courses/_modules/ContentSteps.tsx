@@ -4,6 +4,7 @@ import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, RefObject } from 'react';
 import { ActionLink } from '../../../_ui/parts';
+import { useIsClient } from '../../../../_ui/useIsClient';
 import { coursePath, editPath, publishPath } from '../_course/model';
 import { NEW_COPY } from '../_new/new-copy';
 import { ContentHead } from '../_new/ContentHead';
@@ -44,12 +45,19 @@ type NextProps = { course: ContentCourse } & Pick<
 
 /** A draft goes on to its last step. A live course is saved, which learners see at once. */
 export function SaveOrNext({ course, isDirty, isSaving, save, go }: NextProps): JSX.Element {
+  // Before the page runs, a press is heard by nobody.
+  const isReady = useIsClient();
   return course.published ? (
     <Button size="lg" loading={isSaving} disabled={!isDirty} onClick={() => void save()}>
       {C.save}
     </Button>
   ) : (
-    <Button size="lg" loading={isSaving} onClick={() => void go(publishPath(course.id))}>
+    <Button
+      size="lg"
+      disabled={!isReady}
+      loading={isSaving}
+      onClick={() => void go(publishPath(course.id))}
+    >
       {NEW_COPY.toPreview}
     </Button>
   );

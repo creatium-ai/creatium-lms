@@ -8,7 +8,6 @@ import { findUnitsAction } from '../../../roles/_actions/actions';
 import { invitePeopleAction, resendInviteAction } from '../../_actions/invite-actions';
 import type { SendResult } from '../../_actions/invites';
 import * as C from '../../_copy/invites';
-import { giveRoleMessage } from '../../_copy/roles';
 import { InviteButton } from '../InviteDialog';
 import type { InviteSetup } from '../setup';
 
@@ -33,7 +32,6 @@ const UNIT = {
 const LINK = 'https://lms.test/invite/one-time-part';
 // The team picker opens from a button named by its label and what is chosen.
 const TEAM = /^Team \(optional\)/;
-const CODE_NOTE = /one-time code/;
 const SETUP: InviteSetup = { roles: ['manager', 'author'], teams: 'some', mailReady: true };
 const invited = (email: string, changes: Partial<InviteResult> = {}): InviteResult => ({
   email,
@@ -75,11 +73,6 @@ describe('the invite form', () => {
     expect(dialog.getByRole('button', { name: C.SEND })).toBeTruthy();
     expect(dialog.getByRole('button', { name: C.CANCEL })).toBeTruthy();
     expect(dialog.queryByText(C.NO_MAIL)).toBeNull();
-  });
-
-  it('opens the emails box two lines tall', async () => {
-    const dialog = await open();
-    expect(dialog.getByRole('textbox', { name: C.EMAILS_LABEL }).getAttribute('rows')).toBe('2');
   });
 
   it('sizes the emails box itself, so it has no grip to drag it past its tallest', async () => {
@@ -134,14 +127,24 @@ describe('the invite form', () => {
     expect(names[2]).toContain('Creator');
   });
 
-  it('says which roles may need a one-time code, as the other ways to give a role do', async () => {
-    const dialog = await open({ roles: ['manager', 'admin'] });
+  it('says in one short line each what a role gives, across the whole organization', async () => {
+    const dialog = await open({ roles: ['manager', 'author', 'admin'] });
     await userEvent.click(dialog.getByRole('combobox', { name: C.ROLE_LABEL }));
-    const said = (name: RegExp) => screen.getByRole('option', { name }).textContent;
-    expect(said(/^Admin/)).toContain(giveRoleMessage('admin'));
-    expect(said(/^Admin/)).toMatch(CODE_NOTE);
-    expect(said(/^Manager/)).not.toMatch(CODE_NOTE);
-    expect(said(/^Learner/)).not.toMatch(CODE_NOTE);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'LearnerTakes courses. No access to the admin area.',
+      'ManagerSees all people and their progress.',
+      'CreatorMakes and publishes courses.',
+      'AdminRuns the whole LMS and its settings.',
+    ]);
+  });
+
+  it('has the role over the whole width, and the team below it', async () => {
+    const dialog = await open();
+    const form = dialog.getByRole('form', { name: C.INVITE_PEOPLE });
+    const rows = [...form.children];
+    const rowOf = (field: HTMLElement) => rows.findIndex((row) => row.contains(field));
+    const role = rowOf(dialog.getByRole('combobox', { name: C.ROLE_LABEL }));
+    expect(rowOf(dialog.getByRole('button', { name: TEAM }))).toBe(role + 1);
   });
 
   it('says people join as learners when the admin may give no role', async () => {
@@ -152,7 +155,9 @@ describe('the invite form', () => {
   it('has one quiet line in place of the team when there are no teams', async () => {
     const dialog = await open({ teams: 'none' });
     expect(dialog.queryByRole('button', { name: TEAM })).toBeNull();
-    expect(dialog.getByText(C.NO_TEAMS)).toBeTruthy();
+    const line = dialog.getByText(C.NO_TEAMS);
+    // Under the role's field. Beside it, the line would start level with the field's name.
+    expect(getComputedStyle(line.parentElement!).gridTemplateColumns).toBe('');
   });
 
   it('says nothing about teams when they could not be read', async () => {
@@ -174,7 +179,8 @@ describe('the addresses as they are typed', () => {
   it('marks the ones that are not addresses before anything is sent', async () => {
     const dialog = await open();
     type('ana@example.com, ben@, cy,');
-    expect(dialog.getByText(C.notValidCopy(['ben@', 'cy']))).toBeTruthy();
+    fireEvent.blur(emails());
+    expect(await dialog.findByText(C.notValidCopy(['ben@', 'cy']))).toBeTruthy();
     expect(invite).not.toHaveBeenCalled();
   });
 
@@ -194,24 +200,25 @@ describe('the addresses as they are typed', () => {
       Array.from({ length: 101 }, (_, index) => `p${index}@example.com`).join('\n'),
       C.tooManyCopy(1),
     ],
-  ])('cannot send when %s, and says why on the field at once', async (_what, text, error) => {
+  ])('sends nothing when %s, and says why on the field', async (_what, text, error) => {
     const dialog = await open();
     type(text);
+    await send();
     expect(dialog.getByText(error)).toBeTruthy();
     expect(emails().getAttribute('aria-invalid')).toBe('true');
-    expect((dialog.getByRole('button', { name: C.SEND }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.submit(screen.getByRole('form', { name: C.INVITE_PEOPLE }));
+    expect(document.activeElement).toBe(emails());
     expect(invite).not.toHaveBeenCalled();
   });
 
-  it('can send again once an address is added', async () => {
+  it('can send once an address is added', async () => {
+    invite.mockResolvedValue(sent(invited('ben@example.com')));
     const dialog = await open();
     type('ben@');
+    await send();
     type('ben@example.com');
-    expect((dialog.getByRole('button', { name: C.SEND }) as HTMLButtonElement).disabled).toBe(
-      false,
-    );
     expect(dialog.queryByText(C.NONE_VALID)).toBeNull();
+    await send();
+    expect(invite).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -330,12 +337,12 @@ describe('sending', () => {
     expect(await dialog.findByText(C.FIELD_COPY.emails)).toBeTruthy();
   });
 
-  it('says so when the request never left', async () => {
+  it('says some invites may have been made when no answer comes back', async () => {
     invite.mockRejectedValue(new Error('offline'));
     const dialog = await open();
     type('ana@example.com');
     await send();
-    expect((await dialog.findByRole('alert')).textContent).toBe(C.NOT_SENT);
+    expect((await dialog.findByRole('alert')).textContent).toBe(C.SEND_REFUSED.unreachable);
   });
 
   it('reads the page again when the sign-in changed', async () => {
@@ -393,7 +400,7 @@ describe('the results', () => {
     async (_what, result) => {
       await show(result);
       const line = results().getByText(
-        "New people also need a sign-in account, unless your organisation's own sign-in already knows them.",
+        "New people also need a sign-in account, unless your organization's own sign-in already knows them.",
       );
       const list = results().getByRole('list', { name: C.RESULTS_LIST });
       expect(line.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

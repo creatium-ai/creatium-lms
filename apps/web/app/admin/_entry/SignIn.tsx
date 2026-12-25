@@ -2,7 +2,7 @@
 
 import { Button, TextField } from '@open-lms/maker-ui';
 import { usePathname } from 'next/navigation';
-import { Suspense, use, type JSX, type ReactNode } from 'react';
+import { Suspense, use, useRef, useState, type JSX, type ReactNode, type SubmitEvent } from 'react';
 import type { SignInProvider, SignInWays } from '../../_auth/sign-in-ways';
 import { keepQuery } from '../_ui/StateActions';
 import { ENTRY_COPY as C, SIGN_UP_PATH } from './copy';
@@ -11,6 +11,7 @@ import { ByWidth } from './ByWidth';
 import { EntryPage } from './EntryPage';
 import * as S from './entry-styles';
 import { GoogleMark } from './GoogleMark';
+import { GoogleWay, type Offered } from './GoogleWay';
 import { LockMark } from './LockMark';
 import type { SignInWords } from './sign-in-words';
 
@@ -40,8 +41,10 @@ const companyName = (short: boolean, name: string): ReactNode => (short ? C.sso 
  * A form of their own, so an email typed above is not sent along. With one company sign-in,
  * "SSO" says enough. With more, each needs its own name, in full.
  */
-function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element | null {
-  const ways = use(asked);
+function OtherWays(props: OtherWaysProps): JSX.Element | null {
+  const { path, returnTo } = props;
+  const ways = use(props.ways);
+  const google = use(props.google);
   const providers = ways.kind === 'known' ? ways.providers : [];
   if (providers.length === 0) {
     return null;
@@ -50,7 +53,7 @@ function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element
   return (
     <form action={path} method="get" onSubmit={keepQuery}>
       <input type="hidden" name="returnTo" value={returnTo} />
-      <S.Or>{C.or}</S.Or>
+      {google ? null : <S.Or>{C.or}</S.Or>}
       <S.Ways data-short={short || undefined}>
         {providers.map((provider) => (
           <ProviderButton key={provider.alias} {...provider} short={short} />
@@ -60,7 +63,7 @@ function OtherWays({ path, returnTo, ways: asked }: OtherWaysProps): JSX.Element
   );
 }
 
-export interface SignInProps {
+export interface SignInProps extends Offered {
   brand: EntryBrand;
   /** Where the form goes: the route that starts sign-in at Keycloak. */
   path: string;
@@ -121,25 +124,45 @@ const SetupInstead = ({ companies }: Pick<SignInProps, 'companies'>): JSX.Elemen
   </>
 );
 
+/** Only what is no email at all is stopped. An empty one is asked for on the next page. */
+function useEmailCheck() {
+  const input = useRef<HTMLInputElement>(null);
+  const [isWrong, setWrong] = useState(false);
+  const onSubmit = (event: SubmitEvent<HTMLFormElement>): void => {
+    if (input.current?.validity.typeMismatch) {
+      event.preventDefault();
+      setWrong(true);
+      input.current.focus();
+      return;
+    }
+    keepQuery(event);
+  };
+  return { input, isWrong, onSubmit, forget: () => setWrong(false) };
+}
+
 /**
  * The sign-in page, for a signed-out person on any address of the LMS. It comes back to that
  * address. Keycloak asks for the password or the emailed code, so neither is typed here.
  */
 export function SignIn(props: SignInProps): JSX.Element {
-  const { brand, path, learner = false, companies, own = {}, ways } = props;
+  const { brand, path, learner = false, companies, own = {}, ways, google } = props;
   const returnTo = usePathname();
+  const { input, isWrong, onSubmit, forget } = useEmailCheck();
   const words = { ...(learner && { lead: C.learnerLead }), ...own };
   return (
     <EntryPage brand={brand} label={C.signIn} {...words}>
-      <form action={path} method="post" onSubmit={keepQuery}>
+      <form action={path} method="post" noValidate onSubmit={onSubmit}>
         <input type="hidden" name="returnTo" value={returnTo} />
         <TextField
+          ref={input}
           size="lg"
           type="email"
           name="email"
           label={<Words ways={ways} usual={C.email} code={C.codeEmail} />}
           placeholder={C.placeholder}
           autoComplete="email"
+          error={isWrong ? <span role="alert">{C.emailWrong}</span> : undefined}
+          onChange={forget}
         />
         <Button type="submit" size="lg" fullWidth>
           <Words ways={ways} usual={C.next} code={C.sendCode} />
@@ -148,8 +171,9 @@ export function SignIn(props: SignInProps): JSX.Element {
           <PasswordInstead ways={ways} />
         </Suspense>
       </form>
+      <GoogleWay google={google} />
       <Suspense fallback={null}>
-        <OtherWays path={path} returnTo={returnTo} ways={ways} />
+        <OtherWays path={path} returnTo={returnTo} ways={ways} google={google} />
       </Suspense>
       <S.Foot>{learner ? C.learnerNoAccount : <SetupInstead companies={companies} />}</S.Foot>
     </EntryPage>

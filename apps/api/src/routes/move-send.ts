@@ -2,10 +2,10 @@ import {
   MoveFileBody,
   MoveFiles,
   MoveFilesBody,
-  MoveKeyBody,
   MoveRows,
   MoveRowsBody,
   MoveSize,
+  MoveSizeBody,
 } from '@open-lms/contracts';
 import {
   NoSuchPlace,
@@ -30,9 +30,10 @@ import {
   sentOr,
   type SlowDown,
 } from '../move/from-new-lms.js';
+import { placeOfMark } from '../move/storage-mark.js';
 import { type MediaStore } from '../storage/media-store.js';
 import { sendMedia } from '../videos/send-media.js';
-import { storageUnavailable } from '../videos/storage-errors.js';
+import { fromStorage, storageUnavailable } from '../videos/storage-errors.js';
 
 /** A company can have many thousand small files, each asked for by itself. */
 const MOST_REQUESTS = 20_000;
@@ -55,21 +56,33 @@ async function atPlace<T>(read: () => Promise<T>): Promise<T> {
   }
 }
 
-function registerRows(api: Api, db: () => Database, slowDown: SlowDown): void {
+/** Two LMSs with one storage have each file at the same place, so one would delete the other's. */
+async function seesMark(mark?: string, media?: MediaStore): Promise<boolean> {
+  if (!mark || !media) {
+    return false;
+  }
+  return (await fromStorage(() => media.sizeOf(placeOfMark(mark)))) !== undefined;
+}
+
+function registerSize(api: Api, db: () => Database, slowDown: SlowDown, media?: MediaStore): void {
   api.route({
     ...fromNewLms,
     path: '/move/size',
-    body: MoveKeyBody,
+    body: MoveSizeBody,
     response: MoveSize,
+    errors: [...fromNewLms.errors, 'storage_unavailable'],
     handler: async ({ body, clientAddress }) => {
       slowDown(clientAddress);
       const size = await sizeOfMove(db(), keyOf(body));
       if (!size) {
         throw noMove();
       }
-      return size;
+      return { ...size, sameStorage: await seesMark(body.mark, media) };
     },
   });
+}
+
+function registerRows(api: Api, db: () => Database, slowDown: SlowDown): void {
   api.route({
     ...fromNewLms,
     path: '/move/rows',
@@ -110,6 +123,13 @@ function registerFiles(api: Api, db: () => Database, slowDown: SlowDown): void {
   });
 }
 
+/** Trying again helps when storage does not answer, but not when it says that the file is gone. */
+async function requireStored(media: MediaStore, { key, size }: MovedFile): Promise<void> {
+  if ((await fromStorage(() => media.sizeOf(key))) !== size) {
+    throw new ApiError('file_missing', 'The storage of the old LMS does not have this file');
+  }
+}
+
 /** Sends one file, or the rest of it, for as long as the move goes on and the company is paused. */
 function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: MediaStore): void {
   const send = async (file: MovedFile, req: Request, res: Response): Promise<void> => {
@@ -120,6 +140,7 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
       res.status(200).type(BYTES).set('Cache-Control', 'no-store').end();
       return;
     }
+    await requireStored(media, file);
     const check = () => fileOf(db(), req.body as MoveFileBody);
     const stored = {
       userId: `move ${hashOf((req.body as MoveFileBody).key)}`,
@@ -136,7 +157,7 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
     response: MovedFileShape,
     statuses: [200, 206, 416],
     sends: [BYTES],
-    errors: [...errors, 'storage_unavailable'],
+    errors: [...errors, 'storage_unavailable', 'file_missing'],
     handler: ({ body, clientAddress }) => {
       slowDown(clientAddress);
       return fileOf(db(), body);
@@ -148,6 +169,7 @@ function registerFile(api: Api, db: () => Database, slowDown: SlowDown, media?: 
 /** Rows and files of the company that a key belongs to. No request can name another company. */
 export function registerMoveSendRoutes(api: Api, db: () => Database, media?: MediaStore): void {
   const slowDown = limitTries(MOST_REQUESTS);
+  registerSize(api, db, slowDown, media);
   registerRows(api, db, slowDown);
   registerFiles(api, db, slowDown);
   registerFile(api, db, slowDown, media);

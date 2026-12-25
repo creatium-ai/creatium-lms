@@ -1,7 +1,6 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Lozenge } from '@open-lms/maker-ui';
 import { PHONE_CONTENT } from '../../../_list/styles';
 import { Card } from '../../../_ui/parts';
 
@@ -43,16 +42,6 @@ export const PictureLine = styled('li')(({ theme }) => ({
   },
 }));
 
-export const PersonLine = styled(PictureLine)({
-  gridTemplateColumns: `${FACE}px minmax(210px, 1fr) minmax(0, auto) auto auto`,
-  gridTemplateAreas: '"face who facts roles menu"',
-  '& > span:first-of-type': { gridArea: 'face' },
-  [COMPACT]: {
-    gridTemplateColumns: `${FACE}px minmax(0, 1fr) auto auto`,
-    gridTemplateAreas: '"face who roles menu" "face facts facts menu"',
-  },
-});
-
 export const RowWho = styled('div')({ gridArea: 'who', display: 'grid', minWidth: 0 });
 
 export const RowFacts = styled('div')(({ theme }) => ({
@@ -66,32 +55,31 @@ export const RowFacts = styled('div')(({ theme }) => ({
   [COMPACT]: { ...theme.typography.caption, marginTop: 2, textAlign: 'start' },
 }));
 
-export const FactLine = styled('span')({
-  minWidth: 0,
+/** A name over an email in the table. */
+export const Who = styled('div')({ display: 'grid', minWidth: 0 });
+
+/** It takes the room there is and asks for none, so what is too long is cut at the end. */
+export const OneLine = styled('span')({
+  display: 'block',
+  width: 0,
+  minWidth: '100%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+});
+
+export const Teams = styled('span')(({ theme }) => ({
+  whiteSpace: 'normal',
   overflowWrap: 'anywhere',
-  '& > span': { font: 'inherit' },
-});
+  color: theme.maker.text.secondary,
+}));
 
-export const RowRoles = styled('div')({
-  gridArea: 'roles',
-  display: 'flex',
-  flexWrap: 'wrap',
-  justifyContent: 'flex-end',
-  gap: 6,
-  maxWidth: 220,
-  // No menu after it, so no gap for one either.
-  '&:last-child': { marginInlineEnd: -GAP },
-  [COMPACT]: { maxWidth: 110 },
-});
-
-/** One role: teal for an admin, gold for everyone else. The word says which it is. */
-export const RolePill = styled(Lozenge)(({ theme: { maker } }) => ({
-  '&&': {
-    background: `color-mix(in srgb, ${maker.scale.gold['100']} 60%, transparent)`,
-    boxShadow: 'none',
-    color: maker.scale.gold['800'],
-  },
-  '&&[data-admin]': { background: maker.scale.teal['100'], color: maker.scale.teal['700'] },
+/** A role or a state in a word or two. */
+export const Word = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  color: theme.maker.text.secondary,
+  '&[data-tone="good"]': { color: theme.maker.scale.teal['700'], fontWeight: 500 },
+  '&[data-tone="bad"]': { color: theme.maker.scale.gold['800'], fontWeight: 600 },
 }));
 
 /** Above the row's own link, which covers all of the row. */

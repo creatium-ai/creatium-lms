@@ -2,25 +2,31 @@
 
 import { InvitePasswordBody } from '@open-lms/contracts';
 import { Notice } from '@open-lms/maker-ui';
-import { useEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { WANTED_LMS_PATH } from '../_lms/paths';
 import type { EntryBrand } from '../admin/_entry/BrandName';
 import { EntryPage } from '../admin/_entry/EntryPage';
+import { GoogleForm, type Offered } from '../admin/_entry/GoogleWay';
 import { ADMIN_HOME } from '../admin/_menu/menu';
 import { ToSignIn } from '../invite/_ui/ToSignIn';
-import { CODE, PASSWORD, START } from './copy';
-import { ERROR } from './problems';
+import { CODE, COMPANY_ONLY, PASSWORD, START } from './copy';
+import { ERROR, waitFor, type Problem } from './problems';
 import { Email } from './start-styles';
-import { Code, Details, Password } from './steps';
+import { Code, Details, GOOGLE_FORM, Password } from './steps';
 import { useBack } from './useBack';
-import { useSignUp, type SignUpForm } from './useSignUp';
+import { useSignUp, type Proven, type SignUpForm } from './useSignUp';
 
-export interface StartFormProps {
+export interface StartFormProps extends Offered {
   brand: EntryBrand;
   origin: string;
   signInPath: string;
-  /** Nobody could sign in with an emailed code here, so the password cannot be skipped. */
-  passwordRequired: boolean;
+  /**
+   * Nobody could sign in with an emailed code here, so the password cannot be skipped. Left out
+   * where a page drawn again could not find out: the first answer holds.
+   */
+  passwordRequired?: boolean;
+  /** Back from Google with a proven address: only the company is asked. */
+  proven?: Proven;
 }
 
 /** Each new screen is read from its heading; a problem takes the person to its field. */
@@ -41,7 +47,12 @@ function useFocus(form: SignUpForm, screen: string) {
   return { heading, card };
 }
 
-function wordsOf(form: SignUpForm, required: boolean): { title: string; lead: ReactNode } {
+interface Words {
+  title: string;
+  lead: ReactNode;
+}
+
+function wordsOf(form: SignUpForm, required: boolean, companyOnly: boolean): Words {
   if (form.created) {
     return { title: PASSWORD.done, lead: form.created.existing ? PASSWORD.existing : '' };
   }
@@ -62,13 +73,18 @@ function wordsOf(form: SignUpForm, required: boolean): { title: string; lead: Re
     );
     return { title: CODE.title, lead };
   }
+  if (companyOnly) {
+    return { title: COMPANY_ONLY.title, lead: form.email };
+  }
   return form.step === 'password'
     ? { title: PASSWORD.title, lead: required ? '' : PASSWORD.optional }
     : START;
 }
 
-function submit(form: SignUpForm): void {
-  if (form.step === 'details') {
+function submit(form: SignUpForm, companyOnly: boolean): void {
+  if (companyOnly) {
+    void form.run('google');
+  } else if (form.step === 'details') {
     void form.run('send');
   } else if (form.step === 'code') {
     void form.run('check');
@@ -79,14 +95,23 @@ function submit(form: SignUpForm): void {
   }
 }
 
-interface FormProps extends Pick<StartFormProps, 'origin' | 'passwordRequired'> {
+interface FormProps extends Pick<StartFormProps, 'origin' | 'google'> {
+  passwordRequired: boolean;
+  companyOnly: boolean;
   form: SignUpForm;
   card: RefObject<HTMLFormElement | null>;
 }
 
-function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.Element {
+const GENERAL: ReadonlySet<Problem | undefined> = new Set([
+  'wait',
+  'full',
+  'unavailable',
+  'google',
+]);
+
+function CurrentForm(props: FormProps): JSX.Element {
+  const { form, card, origin, passwordRequired, companyOnly, google } = props;
   const { step, problem } = form;
-  const general = problem === 'wait' || problem === 'full' || problem === 'unavailable';
   return (
     // No named fields. Even before hydration a native form submission cannot send the password.
     <form
@@ -95,15 +120,15 @@ function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.E
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        submit(form);
+        submit(form, companyOnly);
       }}
     >
-      {step === 'details' ? <Details form={form} origin={origin} /> : null}
+      {step === 'details' ? <Details {...{ form, origin, companyOnly, google }} /> : null}
       {step === 'code' ? <Code form={form} /> : null}
       {step === 'password' ? <Password form={form} required={passwordRequired} /> : null}
-      {general ? (
+      {problem && GENERAL.has(problem) ? (
         <Notice tone="warning" role="alert">
-          {ERROR[problem]}
+          {problem === 'wait' ? waitFor(form.waitMinutes) : ERROR[problem]}
         </Notice>
       ) : null}
     </form>
@@ -112,12 +137,15 @@ function CurrentForm({ form, card, origin, passwordRequired }: FormProps): JSX.E
 
 /** Three short screens: the company, the code from the email, and a password if wanted. */
 export function StartForm(props: StartFormProps): JSX.Element {
-  const { brand, signInPath, passwordRequired } = props;
-  const form = useSignUp();
+  const { brand, signInPath, proven, google } = props;
+  const [passwordRequired] = useState(props.passwordRequired ?? false);
+  // Held too: the page drawn again after the company was made has nothing from Google any more.
+  const [companyOnly] = useState(proven !== undefined);
+  const form = useSignUp(proven);
   const { heading, card } = useFocus(form, form.created ? 'created' : form.step);
   const later = form.step === 'details' ? 'first' : 'later';
   useBack(form.created ? 'done' : later, form.busy !== undefined, form.changeEmail);
-  const { title, lead } = wordsOf(form, passwordRequired);
+  const { title, lead } = wordsOf(form, passwordRequired, companyOnly);
   return (
     <EntryPage brand={brand} label={title} title={title} lead={lead} heading={heading}>
       {form.created ? (
@@ -130,7 +158,13 @@ export function StartForm(props: StartFormProps): JSX.Element {
           label={PASSWORD.open}
         />
       ) : (
-        <CurrentForm {...{ form, card, passwordRequired }} origin={props.origin} />
+        <>
+          <CurrentForm
+            {...{ form, card, passwordRequired, companyOnly, google }}
+            origin={props.origin}
+          />
+          <GoogleForm id={GOOGLE_FORM} returnTo="/" signUp company={form.name} />
+        </>
       )}
     </EntryPage>
   );

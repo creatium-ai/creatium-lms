@@ -88,6 +88,13 @@ describe('filterOptions', () => {
   ])('"%s" keeps %i options', (query, count) => {
     expect(filterOptions(OPTIONS, query)).toHaveLength(count);
   });
+
+  it('finds a name whatever its accents, and by its first letters too', () => {
+    const people = ['Zoë', 'Łukasz', 'Jose'].map((label) => ({ value: label, label }));
+    const found = (query: string) => filterOptions(people, query).map(({ label }) => label);
+    expect([found('zoe'), found('lukasz'), found('José')]).toEqual([['Zoë'], ['Łukasz'], ['Jose']]);
+    expect(typeaheadIndex(people, 'lu', 0)).toBe(1);
+  });
 });
 
 describe('review hardening', () => {
@@ -132,6 +139,26 @@ describe('4715454720: fitPopover', () => {
     [{ above: 250, below: 262 }, 'bottom-start', 262],
   ] as const)('space %o opens %s capped at %i', (space, placement, maxHeight) => {
     expect(fitPopover(space, 390)).toEqual({ placement, maxHeight });
+  });
+
+  it.each([
+    [
+      'opens below when what it holds fits there',
+      { above: 470, below: 364 },
+      200,
+      'bottom-start',
+      364,
+    ],
+    ['opens above when it does not', { above: 470, below: 190 }, 200, 'top-start', 390],
+    [
+      'reckons with the limit when nothing says how tall it is',
+      { above: 470, below: 364 },
+      undefined,
+      'top-start',
+      390,
+    ],
+  ] as const)('%s', (_what, space, needs, placement, maxHeight) => {
+    expect(fitPopover(space, 390, needs)).toEqual({ placement, maxHeight });
   });
 
   it('measures room after the 6px gap and 8px margin', () => {

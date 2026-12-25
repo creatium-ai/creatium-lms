@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Choice } from './_add/choices';
 import { isModuleFull, itemAt, placeOf, type Change, type Place } from './changes';
 import {
   emptyModule,
@@ -12,10 +13,14 @@ import {
 } from './draft';
 import { markOf, type Drag } from './drop';
 import { LIMIT_COPY, SAID } from './editor-copy';
+import type { Written } from '../_write/useWriting';
 
 /** What is being asked, in a dialog over the list. */
 export type Asking =
-  | { kind: 'add'; moduleKey: string }
+  /** `as`: what is added, where the page asked that already. */
+  | { kind: 'add'; moduleKey: string; as?: Choice }
+  /** `key`: of the page to go on with, or the one a new page gets. */
+  | { kind: 'write'; moduleKey: string; key: string }
   | { kind: 'change' | 'move' | 'remove_item' | 'replace'; key: string }
   | { kind: 'remove_module'; key: string };
 
@@ -30,15 +35,12 @@ function useFocusAfter(draft: Draft, asking: Asking | null) {
   const find = () =>
     wanted.current ? (list.current?.querySelector<HTMLElement>(wanted.current) ?? null) : null;
   useEffect(() => {
-    if (!isDue.current || asking) {
+    if (!isDue.current || !wanted.current || asking) {
       return;
     }
     isDue.current = false;
-    const target = find();
-    target?.focus();
-    if (target instanceof HTMLInputElement) {
-      target.select();
-    }
+    // Without a list, what asks for the first lesson stands in for its module.
+    (find() ?? document.querySelector<HTMLElement>(wanted.current))?.focus();
   }, [draft, asking]);
   // A dialog asks for it as it closes. Null: the button that opened it.
   const back = useMemo(
@@ -119,8 +121,8 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
     /** The module the next item goes to. */
     addInto: (moduleKey: string) => ask({ kind: 'add', moduleKey }),
     /** Its package went in with the upload, so it is in the draft already. */
-    uploaded: (item: DraftItem, { title }: DraftModule) =>
-      tell(SAID.added(item.title, title), menuOf(item.key)),
+    uploaded: (item: DraftItem, { title }: DraftModule, count: number) =>
+      tell(count > 1 ? SAID.addedAll(count) : SAID.added(item.title, title), menuOf(item.key)),
     replaced: ({ key, title }: DraftItem) => tell(SAID.changed(title), menuOf(key)),
     changeItem: (item: DraftItem, { key, title }: DraftModule) => {
       const change = { do: 'change_item', home: { key, title }, item } as const;
@@ -135,13 +137,45 @@ function itemActions({ draft, act, tell, ask, close }: Desk) {
       close();
     },
     removeItem,
-    /** Asks first for a package: its file goes with it. */
+    /** Asks first for a package, as its file goes with it, and for what people have opened. */
     startRemoveItem: (item: DraftItem) =>
-      isPackage(item.content) ? ask({ kind: 'remove_item', key: item.key }) : removeItem(item),
+      isPackage(item.content) || item.started
+        ? ask({ kind: 'remove_item', key: item.key })
+        : removeItem(item),
   };
 }
 
-type Actions = ReturnType<typeof moduleActions> & ReturnType<typeof itemActions>;
+const pageItem = (key: string, was: DraftItem | undefined, written: Written): DraftItem => ({
+  key,
+  id: was?.id ?? null,
+  title: written.title,
+  description: was?.description ?? null,
+  content: { kind: 'page', pageId: written.pageId },
+  started: was?.started ?? false,
+});
+
+/** A lesson that is written here is in the draft from its first words on. */
+function writeActions({ draft, apply, tell, ask, close }: Desk) {
+  return {
+    /** A new page when no lesson is given. */
+    write: (moduleKey: string, item?: DraftItem) =>
+      ask({ kind: 'write', moduleKey, key: item?.key ?? nextKey(draft) }),
+    written: (key: string, { key: moduleKey, title }: DraftModule, written: Written) => {
+      const item = pageItem(key, itemAt(draft, key), written);
+      // One that is not there yet is added by this too.
+      apply({ do: 'change_item', home: { key: moduleKey, title }, item });
+    },
+    stopWriting: (key: string, moduleKey: string) => {
+      const item = itemAt(draft, key);
+      tell(item ? SAID.changed(item.title) : '', menuOf(item ? key : moduleKey));
+      close();
+    },
+  };
+}
+
+type Actions = ReturnType<typeof moduleActions> &
+  ReturnType<typeof itemActions> &
+  ReturnType<typeof writeActions>;
 
 /** What letting go of something that was dragged does. A full module takes no more. */
 function land(draft: Draft, drag: Drag, actions: Actions): string | null {
@@ -184,7 +218,7 @@ export function useEditor(draft: Draft, apply: (change: Change) => void) {
     tell(message, focus);
   };
   const desk: Desk = { draft, apply, act, tell, ask, close: () => setAsking(null) };
-  const actions = { ...moduleActions(desk), ...itemActions(desk) };
+  const actions = { ...moduleActions(desk), ...itemActions(desk), ...writeActions(desk) };
   const drop = (drag: Drag) => {
     // Let go where it was: nothing changes, so there is nothing to say either.
     const refused = markOf(draft, drag) ? land(draft, drag, actions) : null;

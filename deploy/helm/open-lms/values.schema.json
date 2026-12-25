@@ -11,6 +11,7 @@
     "migrations",
     "keycloakSession",
     "config",
+    "sampleCourses",
     "learner",
     "topologySpreadConstraints",
     "api",
@@ -94,6 +95,10 @@
         "LMS_OFFLINE_MAX_SECONDS": { "$ref": "#/definitions/sessionMaxSeconds" }
       }
     },
+    "sampleCourses": {
+      "description": "The text of the JSON file with the ready-made courses. Empty adds none.",
+      "type": "string"
+    },
     "learner": {
       "type": "object",
       "additionalProperties": false,
@@ -114,11 +119,12 @@
         "frontPage": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["enabled", "mark", "link"],
+          "required": ["enabled", "mark", "link", "hostedPrice"],
           "properties": {
             "enabled": { "type": "boolean" },
             "mark": { "type": "string" },
-            "link": { "$ref": "#/definitions/optionalUrl" }
+            "link": { "$ref": "#/definitions/optionalUrl" },
+            "hostedPrice": { "type": "string" }
           }
         },
         "signInTitle": { "type": "string" },
@@ -171,6 +177,8 @@
           "type": "string",
           "pattern": "^([1-9]|[1-9][0-9]|1[0-5][0-9]|16[0-8])?$"
         },
+        "MOVE_OUT": { "enum": ["true", "false"] },
+        "MOVE_IN": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP": { "enum": ["true", "false"] },
         "COMPANY_SHARED_ACCOUNTS": { "enum": ["true", "false"] },
         "COMPANY_SIGN_UP_MORE": { "enum": ["", "admins", "anyone", "off"] },

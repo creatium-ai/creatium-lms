@@ -5,24 +5,31 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
 import { WorthKnowing } from '../_package/Added';
 import { Choosing, Refused, saidOf } from '../_package/Choosing';
-import { aboutPackage, PACKAGE_COPY as P } from '../_package/package-copy';
-import type { AddedPackage } from '../_package/send';
+import {
+  aboutPackage,
+  lessonsPlace,
+  lessonsTitle,
+  PACKAGE_COPY as P,
+} from '../_package/package-copy';
+import type { Stage } from '../_package/run';
 import type { PackageUpload } from '../_package/usePackageUpload';
 import { Working } from '../_package/Working';
 import { useCloseWarning, useHeldBack, useScreenOn } from '../_upload/browser';
 import * as U from '../_upload/styles';
 import * as S from './package-part-styles';
 
-function Done({ added }: { added: AddedPackage }): JSX.Element {
+type DoneProps = Pick<Extract<Stage, { kind: 'done' }>, 'added' | 'lessons'>;
+
+function Done({ added, lessons }: DoneProps): JSX.Element {
   const title = useRef<HTMLHeadingElement>(null);
   // The button that had focus is gone.
   useEffect(() => title.current?.focus(), []);
   return (
     <>
       <U.Title ref={title} tabIndex={-1}>
-        {P.doneTitle}
+        {lessons ? lessonsTitle(lessons) : P.doneTitle}
       </U.Title>
-      <U.FileName>{added.title}</U.FileName>
+      {lessons ? <U.Soft>{lessonsPlace(lessons)}</U.Soft> : <U.FileName>{added.title}</U.FileName>}
       <U.Soft>{aboutPackage(added)}</U.Soft>
       <WorthKnowing codes={added.warnings} />
     </>
@@ -32,12 +39,14 @@ function Done({ added }: { added: AddedPackage }): JSX.Element {
 export interface PackagePartProps {
   upload: PackageUpload;
   /** What to choose, and what becomes of what is there. */
-  lead: string;
-  note: string | null;
+  lead?: string;
+  note?: string | null;
+  /** What the file can be, when that is not a package with one lesson. */
+  hint?: string;
 }
 
 /** Choosing a package, sending it and what came of that, inside a dialog. */
-export function PackagePart({ upload, lead, note }: PackagePartProps): JSX.Element {
+export function PackagePart({ upload, lead, note, hint }: PackagePartProps): JSX.Element {
   const { stage, refused, said, choose, cancel } = upload;
   const isWorking = stage.kind !== 'choosing' && stage.kind !== 'done';
   return (
@@ -45,9 +54,9 @@ export function PackagePart({ upload, lead, note }: PackagePartProps): JSX.Eleme
       {refused ? <Refused {...refused} /> : null}
       {stage.kind === 'choosing' ? (
         <>
-          <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft>
+          {lead ? <U.Soft>{note ? `${lead} ${note}` : lead}</U.Soft> : null}
           <S.Plain>
-            <Choosing onChoose={choose} takeFocus={said !== ''} />
+            <Choosing onChoose={choose} hint={hint} takeFocus={said !== ''} />
           </S.Plain>
         </>
       ) : null}
@@ -56,7 +65,7 @@ export function PackagePart({ upload, lead, note }: PackagePartProps): JSX.Eleme
           <Working stage={stage} onCancel={cancel} />
         </S.Plain>
       ) : null}
-      {stage.kind === 'done' ? <Done added={stage.added} /> : null}
+      {stage.kind === 'done' ? <Done {...stage} /> : null}
       <VisuallyHidden role="status">{saidOf(stage, said)}</VisuallyHidden>
     </S.PackageArea>
   );

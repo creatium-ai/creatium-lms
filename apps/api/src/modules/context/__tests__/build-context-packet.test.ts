@@ -7,6 +7,7 @@ import {
 } from '@open-lms/contracts';
 import { describe, expect, it } from 'vitest';
 import { buildContextPacket, type ContextPacketInput } from '../build-context-packet.js';
+import { contextBytes, MOST_CONTEXT_BYTES } from '../packet-size.js';
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -122,6 +123,21 @@ describe('weak skills', () => {
       { skillId: SKILL.negotiation, name: 'Negotiation', level: 2, target: 4 },
       { skillId: SKILL.discovery, name: 'Discovery', level: 3, target: 4 },
     ]);
+  });
+
+  it('has the worst only when all of them are more than a coach accepts', () => {
+    const skills = Array.from({ length: 120 }, (_, at) => ({
+      skillId: id(100 + at),
+      name: `Skill ${at} ${'s'.repeat(100)}`,
+      level: 1,
+      target: 5,
+      gap: 4,
+    }));
+    const weaknesses = skills.map(({ skillId }) => skillId);
+    const packet = packetOf({ profile: { ...PROFILE, skills, weaknesses }, records: RECORDS });
+    expect(contextBytes(packet)).toBeLessThanOrEqual(MOST_CONTEXT_BYTES);
+    expect(packet.weakSkills[0]?.skillId).toBe(weaknesses[0]);
+    expect(packet.context).toEqual(RECORDS);
   });
 
   it('is empty when the policy does not allow skills', () => {

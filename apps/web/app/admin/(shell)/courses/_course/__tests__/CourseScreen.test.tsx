@@ -39,6 +39,8 @@ const SHOWN: CourseScreenProps = {
   abilities: ADMIN,
   mark: null,
 };
+/** The first page of a list that goes on. */
+const MORE = { kind: 'learners', rows, after: null, next: 'later' } as const;
 const show = (changes: Partial<CourseScreenProps> = {}) =>
   renderInTheme(<CourseScreen {...SHOWN} {...changes} />);
 const showWith = (...objectives: string[]) =>
@@ -47,6 +49,12 @@ const TO_PUBLISH = PUBLISH_COPY.toPublish;
 const button = (name: string | RegExp) => screen.queryByRole('button', { name });
 const tab = (name: RegExp) => screen.getByRole('tab', { name });
 const openTab = (name: RegExp) => fireEvent.click(tab(name));
+const reveal = vi.fn();
+const unpublish = () => {
+  fireEvent.click(button('Unpublish') as HTMLElement);
+  const question = within(screen.getByRole('alertdialog'));
+  fireEvent.click(question.getByRole('button', { name: 'Unpublish' }));
+};
 const openPanel = () => screen.getByRole('tabpanel').getAttribute('aria-labelledby');
 
 beforeEach(() => {
@@ -54,6 +62,7 @@ beforeEach(() => {
   vi.mocked(removeLearnerAction).mockReset();
   router.push.mockReset();
   router.refresh.mockReset();
+  Element.prototype.scrollIntoView = reveal.mockReset();
 });
 afterEach(cleanup);
 
@@ -68,7 +77,7 @@ describe('one course', () => {
     openTab(/^People/);
     const table = within(screen.getByRole('table', { name: 'Learners of this course' }));
     expect(table.getByText('Grace Mbeki')).toBeTruthy();
-    expect(table.getByText('34% done')).toBeTruthy();
+    expect(table.getByText('34%')).toBeTruthy();
   });
 
   it('shows an author the course but not who is enrolled', () => {
@@ -113,7 +122,7 @@ describe('the parts of the page', () => {
     show();
     expect(screen.getAllByRole('tab').map((one) => one.textContent)).toEqual([
       'Course',
-      'People',
+      'People 1',
       'Details',
     ]);
     expect(openPanel()).toBe(tab(/^Course/).id);
@@ -123,14 +132,21 @@ describe('the parts of the page', () => {
   });
 
   it('say how many people have the course only where that is known', () => {
-    show({ counts: { learners: 24, completed: 3 } });
+    show({ learners: MORE, counts: { learners: 24, completed: 3 } });
     expect(tab(/^People/).textContent).toBe('People 24');
     cleanup();
-    show({ counts: null });
+    show({ learners: MORE, counts: null });
     expect(tab(/^People/).textContent).toBe('People');
     cleanup();
-    show({ counts: { learners: 0, completed: 0 } });
+    show({ learners: { ...MORE, rows: [], next: null }, counts: { learners: 0, completed: 0 } });
     expect(tab(/^People/).textContent).toBe('People');
+  });
+
+  it('say as many people as the list shows, with those who left', () => {
+    const left = toRow(aLearner({ removedAt: '2026-12-01T10:00:00.000Z' }));
+    const all = { ...MORE, rows: [...rows, left], next: null };
+    show({ learners: all, counts: { learners: 1, completed: 0 } });
+    expect(tab(/^People/).textContent).toBe('People 2');
   });
 
   it.each([
@@ -167,7 +183,7 @@ describe('the parts of the page', () => {
     expect(outcomes.queryByRole('button')).toBeNull();
   });
 
-  it('opens the outcomes a phone leaves out, and closes them again', () => {
+  it('shows three outcomes at first, then all of them, and three again', () => {
     showWith('One', 'Two', 'Three', 'Four');
     const left = () => document.querySelectorAll('li[data-more]').length;
     const press = (name: string) => fireEvent.click(screen.getByText(name));
@@ -300,17 +316,59 @@ describe('publishing', () => {
     await waitFor(() => expect(details.getByText(/^Unpublished\. /)).toBeTruthy());
     expect(publishCourseAction).toHaveBeenCalledWith(COURSE_ID, false);
   });
+
+  it.each([
+    ['that it did', { kind: 'done', state: 'ready' }, 'status'],
+    ['why it did not', { kind: 'unreachable' }, 'alert'],
+  ] as const)('brings into view %s', async (_what, result, role) => {
+    vi.mocked(publishCourseAction).mockResolvedValue(result);
+    show();
+    openTab(/^Details/);
+    expect(reveal).not.toHaveBeenCalled();
+    unpublish();
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    expect(reveal).toHaveBeenCalledWith({ block: 'nearest' });
+    const details = within(screen.getByRole('group', { name: 'Course details' }));
+    const said = details.getByRole(role);
+    expect(said.textContent).not.toBe('');
+    expect(reveal.mock.contexts).toEqual([said]);
+  });
+
+  it('brings it into view again when the page grows above it: a draft says who does not see it', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
+    const counts = { learners: 2, completed: 0 };
+    const { rerender } = show({ counts });
+    openTab(/^Details/);
+    unpublish();
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    const draft = aCourse({ published: false });
+    rerender(<CourseScreen {...SHOWN} counts={counts} view={{ kind: 'course', course: draft }} />);
+    expect(screen.getByText(/^Not visible/)).toBeTruthy();
+    expect(reveal).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves the page where it is when someone comes back to an old answer', async () => {
+    vi.mocked(publishCourseAction).mockResolvedValue({ kind: 'done', state: 'ready' });
+    show();
+    openTab(/^Details/);
+    unpublish();
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+    openTab(/^People/);
+    openTab(/^Details/);
+    expect(screen.getByText(/^Unpublished\. /)).toBeTruthy();
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('what the page does not wait for', () => {
   it('says how many learners there are once that is known', async () => {
-    show({ learnerCount: Promise.resolve(24) });
+    show({ learners: MORE, learnerCount: Promise.resolve(24) });
     expect(tab(/^People/).textContent).toBe('People');
     await waitFor(() => expect(tab(/^People/).textContent).toContain('24'));
   });
 
   it('goes without the number when it could not be read', async () => {
-    show({ learnerCount: Promise.reject(new Error('down')) });
+    show({ learners: MORE, learnerCount: Promise.reject(new Error('down')) });
     await waitFor(() => expect(tab(/^People/).textContent).toBe('People'));
   });
 
@@ -328,9 +386,9 @@ describe('what the page does not wait for', () => {
 
 describe('the link for learners', () => {
   const link = `${window.location.origin}/courses/${COURSE_ID}`;
-  const copyWith = (writeText: () => Promise<void>) => {
+  const copyWith = (writeText: () => Promise<void>, changes: Partial<CourseScreenProps> = {}) => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    show();
+    show(changes);
     fireEvent.click(button('Copy link') as HTMLElement);
   };
   afterEach(() => vi.unstubAllGlobals());
@@ -340,6 +398,13 @@ describe('the link for learners', () => {
     copyWith(writeText);
     await waitFor(() => expect(button('Link copied')).toBeTruthy());
     expect(writeText).toHaveBeenCalledWith(link);
+  });
+
+  it('has the address of the company where it has one', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    copyWith(writeText, { address: 'north-1' });
+    const own = `${window.location.origin}/north-1/courses/${COURSE_ID}`;
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(own));
   });
 
   it('is said where the browser does not copy it', async () => {
@@ -357,10 +422,8 @@ describe('the link for learners', () => {
 describe('removing a learner', () => {
   const askToRemove = () => {
     openTab(/^People/);
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Actions for Grace Mbeki' })[0] as HTMLElement,
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Grace Mbeki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from course' }));
   };
   it('asks first, then says what was kept', async () => {
     vi.mocked(removeLearnerAction).mockResolvedValue({ kind: 'done' });

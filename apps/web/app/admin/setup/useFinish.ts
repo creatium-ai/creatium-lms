@@ -1,9 +1,15 @@
 import type { Setup } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
-import { finishSetup } from './actions';
+import { UNSURE_MESSAGE } from '../_ui/state-copy';
+import { finishSetup, type SaveProblem } from './actions';
 import { COPY } from './copy';
 
-const FAILED = { kind: 'failed' } as const;
+const LOST = { kind: 'unreachable' } as const;
+const WORDS: Partial<Record<SaveProblem, string>> = {
+  refused: COPY.refused,
+  company_changed: COPY.otherLms,
+  unreachable: UNSURE_MESSAGE,
+};
 
 /** Marks setup as done. Whatever was skipped stays as it was. */
 export function useFinish(organisationId: string, onDone: (setup: Setup) => void) {
@@ -17,13 +23,13 @@ export function useFinish(organisationId: string, onDone: (setup: Setup) => void
     sending.current = true;
     setBusy(true);
     setProblem(null);
-    const result = await finishSetup(organisationId).catch(() => FAILED);
+    const result = await finishSetup(organisationId).catch(() => LOST);
     sending.current = false;
     setBusy(false);
     if (result.kind === 'saved') {
       onDone(result.setup);
     } else {
-      setProblem(result.kind === 'refused' ? COPY.refused : COPY.finishFailed);
+      setProblem(WORDS[result.kind] ?? COPY.finishFailed);
     }
   };
   return { busy, problem, run };

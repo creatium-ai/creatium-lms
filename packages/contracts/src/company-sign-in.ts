@@ -32,6 +32,7 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'cmi5',
   'lti',
   'mcp',
+  'move',
   'realms',
   'resources',
   'robots.txt',
@@ -79,5 +80,7 @@ export type CompanySlug = z.infer<typeof CompanySlug>;
 /** Only the details a visitor can see before signing in. */
 export const CompanySignIn = Brand.pick({ look: true, logo: true, signIn: true }).extend({
   name: z.string(),
+  /** Its people sign in through a service of its own, so Google is not offered there. */
+  ownSignIn: z.literal(true).optional(),
 });
 export type CompanySignIn = z.infer<typeof CompanySignIn>;

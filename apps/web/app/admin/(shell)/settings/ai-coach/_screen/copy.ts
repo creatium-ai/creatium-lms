@@ -1,5 +1,6 @@
-import { CHANGED_MESSAGE } from '../../../../_ui/state-copy';
+import { CHANGED_MESSAGE, CLOSED_MESSAGE, DEACTIVATED_MESSAGE } from '../../../../_ui/state-copy';
 import type { ChangeFailure } from '../../../brand/_screen/change';
+import { COPY as BRAND_COPY } from '../../../brand/_screen/copy';
 
 export const COPY = {
   save: 'Save',
@@ -17,6 +18,7 @@ export const COPY = {
   choosePicture: 'Choose a picture',
   removePicture: 'Remove',
   unreadable: 'This file could not be read as a picture. Choose an SVG, PNG, JPG or WebP file.',
+  tooLarge: BRAND_COPY.tooLarge,
 } as const;
 
 const FAILURES: Readonly<Record<ChangeFailure, string>> = {
@@ -24,6 +26,8 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   refused: 'Your account may not change this. Ask an administrator.',
   signed_out: 'You are signed out. Sign in again, then try once more.',
   company_changed: CHANGED_MESSAGE,
+  company_closed: CLOSED_MESSAGE,
+  deactivated: DEACTIVATED_MESSAGE,
   failed: 'It could not be saved. Try again in a moment.',
   unreachable: 'No answer came back, so it may not be saved. Reload the page to check.',
 };

@@ -97,7 +97,7 @@ arrive is almost always DNS or a closed port 80. Fix that before you try again, 
 Encrypt limits how often it answers a name.
 
 **What the proxy opens.** The web app, sign-in for the `lms` realm, and the API's addresses for other
-systems: `/scim/v2`, `/mcp`, `/lti` and the two under `/.well-known`. Those are on the LMS's own
+systems: `/scim/v2`, `/mcp`, `/lti`, `/move` and the two under `/.well-known`. Those are on the LMS's own
 name, and one more on the sign-in name [tells an assistant its client ID](#ai-assistants-mcp). So use `https://learn.example.org/scim/v2` for `SCIM_BASE_URL`,
 `https://learn.example.org/mcp` for `MCP_RESOURCE_URL` and `https://learn.example.org` for
 `LMS_PUBLIC_URL`. The rest of the API stays private.
@@ -204,7 +204,8 @@ too for [forgotten passwords](#forgotten-passwords).
   `OIDC_ISSUER` on `api` and `web` to that address plus `/realms/lms`.
 
 Redeploy the three services. A later sync of the Blueprint keeps these values. It only sets
-`LMS_WEB_DEFAULT_URL`, which counts while `LMS_WEB_URL` is not set.
+`LMS_WEB_DEFAULT_URL`, which counts while `LMS_WEB_URL` is not set. `REQUIRE_ADMIN_MFA_DEFAULT` on `auth`
+works the same way for [`REQUIRE_ADMIN_MFA`](#two-step-sign-in-for-admins).
 
 **An install from an older Blueprint** may still have `BOOTSTRAP_ADMIN_EMAIL` and
 `FIRST_ADMIN_PASSWORD`. The page then stays off. Remove them once your admin has signed in. It also
@@ -221,7 +222,7 @@ The [nightly recovery test](../.github/workflows/backup.yml) uses a disposable s
 **Trials only. Of these four platforms, only DigitalOcean has been tested live.** Check the
 cost of the app, database and storage first. Run one copy of the
 [image](../deploy/one-container/Dockerfile) and allow 2 GB of memory. PostgreSQL runs separately. The database user needs permission to
-create schemas and the `pg_trgm` extension. If it may not create schemas, set
+create schemas and the `pg_trgm` extension, in a database with the `UTF8` encoding. If it may not create schemas, set
 `DB_ONE_SCHEMA=true`, as the DigitalOcean template does. No Valkey service is needed.
 
 Use the PostgreSQL connection URL from your provider, including its `sslmode`. With
@@ -569,7 +570,7 @@ Compose the command can finish inside the container after you press Ctrl+C.
 Step 4 is only for an install that [requires a one-time code](#require-it-of-every-admin).
 
 1. Open `<web URL>/admin`, select **Sign in** and use the email address and temporary password.
-2. Enter your first and last names. The LMS takes your name from here at the first sign-in.
+2. Enter your name. The LMS takes your name from here at the first sign-in.
 3. Choose your own password.
 4. If you are shown a QR code, scan it in an authenticator app and enter the code it shows.
    Setting up the app does not open the admin pages yet, so the LMS sends you back for a code. Wait for a **fresh code** in the app and enter it. If you are not asked, sign out and sign in
@@ -803,8 +804,8 @@ Repeating the current answers changes nothing. If the API returns
 
 "Try a sample course" in setup adds one small built-in course. To give every company one or more
 courses of your own instead, write them in a JSON file and give the API its path in
-`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. The Helm chart
-has no setting for it yet.
+`LMS_SAMPLE_COURSE_FILE`. With Compose, also mount the file into the API container. With the
+Helm chart, pass the file as [`sampleCourses`](../deploy/helm/README.md#ready-made-courses) instead.
 
 ```json
 {
@@ -856,10 +857,11 @@ after it opens again, and the organisation of the sample data gets none.
 
 After that a course belongs to the company. If an admin renames or deletes it, it stays that way.
 
-After a change to the file, start the API again. A course added to the file goes to every company it is
-for, and one whose `onlyFor` gained a company goes to that company. A course that companies already have
-is not changed, and is not taken away when it leaves the file or `onlyFor`. Keep its title in the file:
-with another title it counts as a new course, and every company gets it again.
+After a change to the file, start the API again. The Helm chart does that itself. A course added to
+the file goes to every company it is for, and one whose `onlyFor` gained a company goes to that
+company. A course that companies already have is not changed, and is not taken away when it leaves
+the file or `onlyFor`. Keep its title in the file: with another title it counts as a new course, and
+every company gets it again.
 
 **Courses for some companies only.** `onlyFor` takes the id of a company and not its address, because
 an address belongs to whoever signs up with it first. A file with an address in `onlyFor` is not used
@@ -996,6 +998,45 @@ The company keeps its address, emails, accounts, files and history. Reopening re
 access, subject to the usual permissions and expiry times. Permanent deletion of company
 data is a separate, future change.
 
+### Continue with Google
+
+Puts one button on the sign-in, sign-up and invite pages. It does what an emailed code does, for
+people whose Google account proves their email. It is off until both settings are on the API:
+
+| Setting                | What it is                                                       |
+| ---------------------- | ---------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | The ID of your OAuth client, which every browser sees            |
+| `GOOGLE_CLIENT_SECRET` | Its secret. Only the API has it. Keep it with your other secrets |
+
+1. Set up [accounts made by an invite](#accounts-made-by-an-invite), and
+   [emailed codes](#sign-in-with-an-emailed-code) with our Keycloak image.
+2. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), set up the consent
+   screen and create an OAuth client of type **Web application**.
+3. Under **Authorized redirect URIs**, add `LMS_WEB_URL` followed by `/auth/google/callback`:
+
+```text
+https://learn.example.org/auth/google/callback
+```
+
+4. Set both settings on the API and restart it. With Helm, both go in the API's Secret, not in `config`. The button shows within a minute or two.
+
+What to know:
+
+- **Nobody is let into a company they were not invited to.** On a sign-in page the button makes no
+  account.
+- **Only Google's own mailboxes count as proof:** Gmail and Google Workspace. A Google account with
+  another address gets an emailed code.
+- **The first time, the two accounts are tied together** by the ID Google has for the person. No
+  Google token is kept. A different Google account with the same address gets an emailed code.
+- **A company's own sign-in comes first.** While a person is in a company with a
+  [service of its own](#give-each-sign-in-service-its-company), Google is refused, and the button is not on that
+  company's page.
+- **Two-step sign-in still applies.** An admin who has a password and still has to set up an
+  authenticator gets the usual sign-in.
+- For now nobody can see or undo that tie on a page. A new LMS password does not end it.
+- With half of the settings the button stays hidden, and the API log names the one that is missing.
+- If Google is [set up in Keycloak](sign-in-providers.md) already, that button stays the only one.
+
 ### Let a company sign itself up
 
 Set `COMPANY_ADDRESSES=true` and `COMPANY_SIGN_UP=true` on the web app and API.
@@ -1060,10 +1101,10 @@ be enough:
 - [emailed codes](#sign-in-with-an-emailed-code) are off
 - a school, a company, Google or a directory signs them in
 - they still have to choose their first password
-- they are an admin with a password who still has to set up an authenticator
+- the install requires an authenticator, and they are an admin with a password who still has to set one up
 - ten wrong codes were typed for their email in the last 24 hours, in all their sign-ups together
 
-Whoever has an authenticator is still asked for its code.
+Where the install requires it, whoever has an authenticator is still asked for its code.
 
 The web server checks for `X-LMS-Sign-In-Pass: 1` on Keycloak's sign-in page before forwarding
 a pass. Preserve this response header on the route from the web server to Keycloak. It tells
@@ -1097,12 +1138,48 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
+at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
+be made`, with both numbers. If you lower the limit below the present number, existing companies stay
+and new ones are refused.
+
 ### An LMS that moves to its own server
 
 This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
 changes in the middle. `MOVE_PAUSE_HOURS` on the API is the most hours that may take: a whole number
 from 1 to 168, and 12 when it is not set. After that the LMS opens again by itself and the move ends.
 With any other value the API does not start.
+
+| Setting on the API | Default | Effect                                                                                                                                      |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MOVE_OUT`         | `false` | An LMS of this server can move to another one                                                                                               |
+| `MOVE_IN`          | `false` | This server can take in an LMS. It also needs [file storage](#private-storage) and `CONNECTOR_SECRETS_KEY`, which locks the key of the move |
+
+The new server calls the API of the old one at `/move` on the old LMS's own address. The HTTPS proxy
+of Compose and the all-in-one container pass it on. With another proxy, send `/move/*` to the API.
+With Helm, add `/move` to the API's paths on the same host as the web app:
+
+```yaml
+ingress:
+  web:
+    hosts: [{ host: lms.example.com, paths: [/] }]
+  api:
+    hosts: [{ host: lms.example.com, paths: [/move] }]
+```
+
+The new server needs [email](#email-invites) before the copy starts: it sends the admin one email
+and starts only when the mail server takes it.
+
+**If the old server never comes back.** At the very end the new LMS waits until the old one has closed
+for good. If that one is gone, the new LMS stays read-only and says that it is waiting. Everything
+is copied and checked by then. Whoever runs the new server can open it, with the address of the LMS:
+
+```bash
+pnpm --filter @open-lms/db db:companies move-open north-school
+```
+
+Do this only when the old LMS is really gone. If it comes back, there are two of them and what people
+do in one is not in the other. The command asks for the address again, or takes `--yes`.
 
 ### Several LMSs with one account
 
@@ -1572,7 +1649,8 @@ and sending an invite again answer that the web address is not set, and at start
   `false` for STARTTLS on 465. Most servers need neither.
 
 The server's certificate must be valid for `SMTP_HOST` and come from an authority the API image
-trusts. No setting turns that check off.
+trusts. No setting turns that check off. An email that fails for it has a reason that starts with
+`ETLS` in the API log.
 
 ### Keep the password in a secret
 
@@ -1665,12 +1743,15 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
   protection.
 - **At most five codes** go to one person in half an hour.
 - **At most 100 wrong codes** are taken from one network address in half an hour, for all people together.
-- **An authenticator app is still asked for** after the emailed code, by anyone who has set one up.
+- **An authenticator app is asked for** after the emailed code only on an install that
+  [requires it](#require-it-of-every-admin).
 - **On an install that [requires two-step sign-in](#require-it-of-every-admin),** an admin with a password gets a
   code only once that step is set up. The first time they sign in with their password. Otherwise anyone who reads
   the mailbox could set up that step and be the admin. "Forgot password?" has the [same rule](#who-can-use-it).
 - **Accounts with a password here** get a code, and so do accounts the LMS made without one. The LMS marks
-  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. People
+  those with the realm role `lms-signs-in-by-code`. An account that merely has no password gets none. Someone who was invited
+  gets one too, also before they open their invite: until then their account has the role `lms-invited`. Not in
+  a company with [its own sign-in service](#give-each-sign-in-service-its-company), which alone says who may come in. People
   who sign in through a directory, a school, a company or Google get none either: closing the account there
   must be enough.
 - **To change their password or authenticator** people sign in again first. That code goes only to the
@@ -1681,13 +1762,14 @@ With Helm you run Keycloak yourself: use our image, or build the add-on with
 - **The page never says** whether an address has an account. If a person gets no email, look for
   `The sign-in code for user` in Keycloak's log.
 
-Whoever can read a person's email can sign in as them, as with **Forgot password?**. Ask your admins to
-turn on [two-step sign-in](#two-step-sign-in-for-admins).
+Whoever can read a person's email can sign in as them, as with **Forgot password?**. To protect your
+admins from that, [require two-step sign-in](#require-it-of-every-admin).
 
-**The role `lms-signs-in-by-code`** comes with a new install. On an older one the start script adds it, when
-[accounts made by an invite](#accounts-made-by-an-invite) are set up. It gives no rights in the LMS. Assign it to
-the account itself: through a group or another role it does not count. To stop someone's emailed codes, take
-it away and make sure they have a password.
+**The roles `lms-signs-in-by-code` and `lms-invited`** come with a new install. On an older one the start script
+adds them, when [accounts made by an invite](#accounts-made-by-an-invite) are set up. They give no rights in the
+LMS. Assign one to the account itself: through a group or another role it does not count. Keycloak puts the first
+in place of the second when an invited person's code is right. To stop someone's emailed codes, take
+both away and make sure they have a password.
 
 The add-on uses parts of Keycloak that can change between versions, so build it again for each
 Keycloak version. Our image does that. To turn off emailed codes, remove `LMS_EMAIL_CODE` and
@@ -1753,8 +1835,8 @@ For one container, the public path is `/auth/realms/lms/login-actions/reset-cred
 | Person                                                   | What happens                                                |
 | -------------------------------------------------------- | ----------------------------------------------------------- |
 | Signs in with a password                                 | Creates a new one                                           |
-| Has set up a one-time code                               | Enters a code first. The reset never removes or replaces it |
-| Is an admin without a one-time code                      | [Refused](#admins-without-a-one-time-code)                  |
+| Has set up a one-time code, and the install requires it  | Enters a code first. The reset never removes or replaces it |
+| Is an admin without one, and the install requires it     | [Refused](#admins-without-a-one-time-code)                  |
 | Signs in through a school, company or LDAP directory     | Refused. They change their password there                   |
 | Has a password here and is linked to a school or company | Creates a new one here. The link stays as it is             |
 | Was invited and has no password yet                      | Refused. They use the link in their invite                  |
@@ -1771,11 +1853,9 @@ created from then on. Existing passwords keep working.
 
 ### Admins without a one-time code
 
-Someone with the `lms-admin` role who has not set up a code is refused. Otherwise anyone who can
-read their email could take over an admin account. **Unless the install
-[requires a one-time code](#require-it-of-every-admin), new admins don't get that role,** so nothing
-refuses them and that risk is real. An admin who [turned on two-step sign-in](#two-step-sign-in-for-admins)
-is safe from it: the reset asks for their code first.
+On an install that [requires a one-time code](#require-it-of-every-admin), someone with the `lms-admin`
+role who has not set one up is refused. Otherwise anyone who can read their email could take over an
+admin account. **On any other install nothing refuses them, and that risk is real.**
 
 Another person resets it:
 
@@ -1842,7 +1922,7 @@ The [smoke test](../scripts/smoke.sh) times a disposable Compose stack from befo
 pulls and builds through the [web sign-out check](../scripts/__tests__/web-sign-in-test.py).
 The default `INSTALL_BUDGET_SECONDS` is 900. It checks migrations, sample data, storage
 reachability, discovery and a temporary password-grant client's `GET /admin/scim/tokens`
-response (HTTP 200). It also exercises web sign-in, authenticator setup and renewal over HTTP.
+response (HTTP 200). It also exercises web sign-in and renewal over HTTP.
 
 The [smoke override](../deploy/compose/smoke.yml) keeps the API's second-factor check off.
 The separate [admin OTP workflow](../.github/workflows/admin-otp.yml) tests both the default and
@@ -1850,20 +1930,27 @@ an install that requires it, including HTTP 403 after enrolment and 200 with a f
 
 ## Two-step sign-in for admins
 
-Nobody has to set up an authenticator app. **Each admin can turn on two-step sign-in for their own
-account** in the LMS, under **Your account** in the menu under their picture. The LMS asks them to sign in again first.
-From then on Keycloak asks for a code from the app after their password and after an emailed code
-alike, and a forgotten password does not go around it. They can turn it off in the same place, again
-after a fresh sign-in. Each change sends them an email and is kept in the audit log.
+**Nobody is asked for a code from an authenticator app unless you
+[require it of every admin](#require-it-of-every-admin).** A password, an emailed code or a company's
+sign-in alone gets a person in, whatever role or authenticator their account still has.
 
-**We recommend that every admin turns it on.** Without it, whoever can read an admin's email can get
-into the admin pages, with an [emailed code](#sign-in-with-an-emailed-code) or
-[Forgot password?](#forgotten-passwords). For an admin who signs in through a school or company,
-whoever controls that sign-in can do the same. Admins can read and change everyone's records.
+**This is what you give up:** whoever can read an admin's email can get into the admin pages, with an
+[emailed code](#sign-in-with-an-emailed-code) or [Forgot password?](#forgotten-passwords). For an admin
+who signs in through a school or company, whoever controls that sign-in can do the same. Admins can read
+and change everyone's records. If that is too much for your install, require the code.
 
-Turning it on in the LMS needs [accounts made by an invite](#accounts-made-by-an-invite) set up, and an
-account with its password or emailed code in Keycloak. Anyone else [enrols by hand](#enrol-an-authenticator).
-An account that already has an authenticator is always asked for it.
+A new install starts without the step, also when you import the realm file by hand. Keycloak follows the
+setting at each start. The log says `LMS authenticator step turned off.` once it took the step out, and
+`turned on.` once it put it there. It removes nobody's authenticator or role. A
+person who set one up before can remove it under **Your account**, in the menu under their picture, when
+the LMS makes [accounts by an invite](#accounts-made-by-an-invite). With steps of your own in the `lms`
+realm instead of ours, the log says `left alone` and Keycloak goes on asking what you told it to.
+
+**Keycloak needs the setting too.** Our Compose file, the one-click files and the one-container image
+pass it on. Elsewhere, such as on Kubernetes, set `REQUIRE_ADMIN_MFA` on Keycloak to the same value as on
+the API. Keycloak without the variable keeps the steps it has, so on an older install an admin with
+`lms-admin` or an authenticator is still asked. Render is the exception: `auth` without it counts as `false`, so set `true`
+on both `api` and `auth` there.
 
 **What counts as a fresh sign-in:** for five minutes after it, people can create or change their password
 and turn two-step sign-in off, at most five times in a quarter of an hour. A renewed session does not
@@ -1878,12 +1965,19 @@ Set `REQUIRE_ADMIN_MFA` to `true`, best before the first sign-in. It is off when
 restart after a change. Then nobody it applies to can turn it off for themselves.
 
 - **Compose:** set it in the root `.env`.
-- **Helm:** set `config.REQUIRE_ADMIN_MFA: 'true'`.
+- **Helm:** set `config.REQUIRE_ADMIN_MFA: 'true'`, and the same variable on your Keycloak. With an
+  image other than ours, run [the script](../deploy/keycloak/apply-authenticator-step.sh) once instead,
+  with `REQUIRE_ADMIN_MFA=true` and `kcadm.sh` on `PATH`. Set `KEYCLOAK_URL`, `KEYCLOAK_ADMIN_USER` and
+  `KC_CLI_PASSWORD` too.
 - **Render, Railway and CapRover:** set it on `api` and on `auth`, then redeploy both. On Railway `auth`
   takes it from `api`. `auth` needs it because it makes the first admin's account.
 - **Coolify and Dokploy:** set it once in the project's environment variables. The file passes it to
   both services.
 - **`create-first-admin.sh` in the Keycloak container:** put `REQUIRE_ADMIN_MFA=true` in front of it.
+
+**On a new install, wait for `LMS authenticator step turned on.` in Keycloak's log** before the first
+sign-in. Someone who signs in earlier isn't asked for a code, and the API keeps them out of the admin
+pages until they sign in again.
 
 **Never set `true` on `api` alone.** The API then asks for a code, but Keycloak never has the first admin
 set one up, so they cannot open the admin pages.
@@ -1929,10 +2023,9 @@ says who is left to do by hand. Without it, assign the role yourself.
 
 ### Stop requiring it
 
-Set `REQUIRE_ADMIN_MFA` to `false` in the same places, or remove it, and restart. New admins then no
-longer get `lms-admin`. **Admins you have already** are still asked by Keycloak. They can turn it off
-under **Your account**, in the menu under their picture, which also takes that role off them. By hand, remove the role under
-**Role mapping**, and the authenticator under **Credentials**.
+Set `REQUIRE_ADMIN_MFA` to `false` in the same places, on Keycloak too, and restart both. From then on
+nobody is asked for a code, also not the admins you have already. Their role in Keycloak and their
+authenticator stay, so requiring it again later asks them as before.
 
 ### Enrol an authenticator
 

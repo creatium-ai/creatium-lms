@@ -26,6 +26,7 @@ vi.mock('../../_actions/actions', () => ({
   testToolAction: vi.fn(),
 }));
 
+const TOO_LONG = 'This address is too long. Use one of up to 2,048 characters.';
 const ENTRY: ShellEntry = {
   key: 'outside-tools',
   label: 'Outside tools',
@@ -37,6 +38,9 @@ const show = (view: ToolsView, canMakeCourse = false) =>
   renderInTheme(<ToolsScreen entry={ENTRY} view={view} canMakeCourse={canMakeCourse} />);
 const list = (tools: OutsideTool[] = [aTool()], sharesPersonData = true) =>
   show({ kind: 'list', tools, sharesPersonData });
+
+/** An admin can't change a setting of the server, so its name helps nobody here. */
+const SETTING_NAME = /[A-Z]+_[A-Z]+/;
 
 const actor = userEvent.setup();
 const dialog = () => within(screen.getByRole('dialog'));
@@ -73,7 +77,9 @@ describe('the page', () => {
   it('says when this server names nobody, whatever a tool is allowed', () => {
     list([aTool({ allowedFields: ['name'] })], false);
     expect(screen.getByRole('listitem').textContent).toContain('Is not told who the learner is');
-    expect(screen.getByText(/^This server sends nothing about people/)).toBeTruthy();
+    const notice = screen.getByText(/^This server sends nothing about people/);
+    expect(notice.textContent).toContain('Whoever runs your server can change that.');
+    expect(document.body.textContent).not.toMatch(SETTING_NAME);
   });
 
   it('says what is needed when there is none', () => {
@@ -81,9 +87,10 @@ describe('the page', () => {
     expect(screen.getByText('No outside tools yet')).toBeTruthy();
   });
 
-  it('names the settings when outside tools are switched off', () => {
+  it('says whom to ask when outside tools are switched off', () => {
     show({ kind: 'off' });
-    expect(screen.getByText(/LTI_KEY_ENCRYPTION_KEY/)).toBeTruthy();
+    expect(screen.getByText('Whoever runs your server can switch them on.')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(SETTING_NAME);
     expect(screen.queryByRole('button', { name: 'Add tool' })).toBeNull();
   });
 
@@ -126,6 +133,18 @@ describe('adding a tool', () => {
     await press('Add tool');
     expect(dialog().getByText('Enter a name of at most 200 characters.')).toBeTruthy();
     expect(document.activeElement).toBe(field('Name'));
+    expect(addToolAction).not.toHaveBeenCalled();
+  });
+
+  it('keeps all of a pasted address that is too long, says so and adds nothing', async () => {
+    list([]);
+    await fill();
+    const pasted = `https://tool.example.org/${'a'.repeat(3000)}`;
+    await actor.clear(field('Login address'));
+    await actor.paste(pasted);
+    await press('Add tool');
+    expect(field('Login address').value).toBe(pasted);
+    expect(dialog().getByText(TOO_LONG)).toBeTruthy();
     expect(addToolAction).not.toHaveBeenCalled();
   });
 
@@ -173,6 +192,58 @@ describe('editing a tool', () => {
     expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('key');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getAllByText('The tool was changed.').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the custom parameters of a tool', () => {
+  const box = () => field('Custom parameters');
+
+  it('are sent as names and values', async () => {
+    vi.mocked(addToolAction).mockResolvedValue({ kind: 'added', tool: aTool() });
+    list([]);
+    await fill();
+    await actor.type(box(), 'level=beginner{Enter}courseId=7');
+    await press('Add tool');
+    expect(addToolAction).toHaveBeenCalledWith(
+      expect.objectContaining({ custom: { level: 'beginner', courseId: '7' } }),
+    );
+  });
+
+  it.each([
+    ['level', 'Line 1 has no =. Write it like level=beginner.'],
+    [
+      'level=1{Enter}my-unit=3',
+      'Line 2: a name can have letters from A to Z, digits and _, up to 64 in all.',
+    ],
+    ['level=1{Enter}level=2', 'Line 2 has a name that is there already.'],
+  ])('are not sent when a line is wrong, which is named: %s', async (typed, said) => {
+    list([]);
+    await fill();
+    await actor.type(box(), typed);
+    await press('Add tool');
+    expect(dialog().getByText(said)).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(addToolAction).not.toHaveBeenCalled();
+  });
+
+  it('say that a value with a variable is sent as it is written', async () => {
+    list([aTool({ custom: { level: 'one' } })]);
+    await choose('Edit');
+    const said = () => dialog().getByRole('status').textContent;
+    expect(box().value).toBe('level=one');
+    expect(said()).toBe('');
+    await actor.type(box(), '{Enter}who=$Person.name.full');
+    expect(said()).toMatch(/^A value that starts with \$ is sent as it is written/);
+  });
+
+  it('are kept, and not shown, when they do not fit on lines', async () => {
+    vi.mocked(changeToolAction).mockResolvedValue({ kind: 'changed' });
+    list([aTool({ custom: { note: 'one\ntwo' } })]);
+    await choose('Edit');
+    expect(dialog().queryByRole('textbox', { name: 'Custom parameters' })).toBeNull();
+    expect(dialog().getByText(/set through the API.*are kept/)).toBeTruthy();
+    await press('Save');
+    expect(vi.mocked(changeToolAction).mock.lastCall?.[1]).not.toHaveProperty('custom');
   });
 });
 

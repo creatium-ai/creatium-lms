@@ -6,7 +6,8 @@ import { renderInTheme } from '../../../../../../test/render';
 import type { ApiFailure } from '../../../../../_api/admin-call';
 import { fetchConnectorApps } from '../../../../../_api/connector-apps';
 import { loadMe } from '../../../../../_api/me';
-import { turnOffAction, turnOnAction } from '../_actions/actions';
+import { UNREACHABLE } from '../../../people/_copy/reasons';
+import { turnOffAction, turnOnAction, turnOnReadyMadeAction } from '../_actions/actions';
 import ConnectorsPage from '../page';
 
 vi.mock(
@@ -18,6 +19,7 @@ vi.mock('../../../../../_api/connector-apps', () => ({ fetchConnectorApps: vi.fn
 vi.mock('../_actions/actions', () => ({
   turnOnAction: vi.fn(),
   turnOffAction: vi.fn(),
+  turnOnReadyMadeAction: vi.fn(),
 }));
 
 const RETURN_URL = 'https://lms.example.test/connections/return';
@@ -26,11 +28,18 @@ const drive: ConnectorAppState = {
   name: 'Google Drive',
   returnUrl: RETURN_URL,
   clientId: null,
+  readyMade: false,
+  uses: null,
   savedAt: null,
   people: 0,
   lastSyncedAt: null,
 };
-const added = { clientId: 'client', savedAt: '2026-12-01T09:00:00.000Z', people: 3 };
+const added = {
+  uses: 'own',
+  clientId: 'client',
+  savedAt: '2026-12-01T09:00:00.000Z',
+  people: 3,
+} as const;
 const jira: ConnectorAppState = { ...drive, provider: 'jira', name: 'Jira' };
 
 const answer = (first: Partial<ConnectorAppState> = {}, second: typeof first = {}) =>
@@ -97,15 +106,11 @@ describe('what the page shows', () => {
 });
 
 describe('connecting an app', () => {
-  it('shows the return address, sends the app and says learners can connect it', async () => {
+  it('sends the app and says learners can connect it', async () => {
     answer();
     vi.mocked(turnOnAction).mockResolvedValue({ kind: 'done' });
     await open();
     click('Connect Google Drive');
-    // A phone's card has no room to say it.
-    const form = within(screen.getByRole('dialog'));
-    expect(form.getByText(/names of files they opened lately\.$/)).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('Return address').value).toBe(RETURN_URL);
     expect(screen.getByLabelText<HTMLInputElement>('Client secret').type).toBe('password');
     type('Client ID', 'client');
     type('Client secret', 'word');
@@ -132,6 +137,137 @@ describe('connecting an app', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/without spaces/);
     expect(screen.getByLabelText<HTMLInputElement>('Client ID').value).toBe('two words');
   });
+
+  it('says it may have been saved when no answer came back', async () => {
+    answer();
+    vi.mocked(turnOnAction).mockRejectedValue(new Error('offline'));
+    await open();
+    click('Connect Google Drive');
+    type('Client ID', 'client');
+    type('Client secret', 'word');
+    click('Connect');
+    expect((await screen.findByRole('alert')).textContent).toContain(UNREACHABLE);
+  });
+});
+
+describe('making an app of the company', () => {
+  const opened = () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    click(/^Open /);
+    const [address, , features] = open.mock.lastCall ?? [];
+    expect(features).toContain('noopener');
+    return new URL(String(address));
+  };
+  const connector = (provider: string, name: string) => answer({ provider, name });
+
+  it('opens the filled in form at Linear, so there is no address to copy', async () => {
+    connector('linear', 'Linear');
+    await open();
+    click('Connect Linear');
+    const { origin, pathname, searchParams } = opened();
+    expect(origin + pathname).toBe('https://linear.app/settings/api/applications/new');
+    expect(searchParams.get('oauth.redirect_uris')).toBe(RETURN_URL);
+    // Linear refuses a name with its own in it.
+    expect(searchParams.get('oauth.client_name')).not.toMatch(/linear/i);
+    expect(screen.queryByRole('button', { name: 'Copy address' })).toBeNull();
+    expect(screen.getByText(/already filled in/)).toBeTruthy();
+  });
+
+  it('opens the filled in form at GitHub, which may only read', async () => {
+    connector('github', 'GitHub');
+    await open();
+    click('Connect GitHub');
+    const { origin, pathname, searchParams } = opened();
+    expect(origin + pathname).toBe('https://github.com/settings/apps/new');
+    expect(Object.fromEntries(searchParams)).toMatchObject({
+      'callback_urls[]': RETURN_URL,
+      webhook_active: 'false',
+      issues: 'read',
+      pull_requests: 'read',
+    });
+    expect([...searchParams.values()]).not.toContain('write');
+    expect(searchParams.get('name')?.length).toBeLessThanOrEqual(34);
+    expect(screen.queryByRole('button', { name: 'Copy address' })).toBeNull();
+  });
+
+  it('has one address to copy everywhere else, and never shows it', async () => {
+    answer();
+    await open();
+    click('Connect Jira');
+    expect(opened().hostname).toBe('developer.atlassian.com');
+    expect(screen.getByRole('button', { name: 'Copy address' })).toBeTruthy();
+    expect(screen.queryByText(RETURN_URL)).toBeNull();
+    expect(screen.queryByDisplayValue(RETURN_URL)).toBeNull();
+  });
+});
+
+describe('a source with a ready-made app', () => {
+  const on = { ...added, clientId: null, readyMade: true, uses: 'ready_made' } as const;
+
+  it('is connected with one press, and nothing is asked', async () => {
+    answer({ readyMade: true });
+    vi.mocked(turnOnReadyMadeAction).mockResolvedValue({ kind: 'done' });
+    await open();
+    click('Connect Google Drive');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText('Google Drive is added. Learners can connect it.')).toBeTruthy();
+    expect(turnOnReadyMadeAction).toHaveBeenCalledWith('google_drive', null);
+    expect(document.activeElement).toBe(screen.getByRole('status'));
+  });
+
+  it('says why it was not connected', async () => {
+    answer({ readyMade: true });
+    vi.mocked(turnOnReadyMadeAction).mockResolvedValue({ kind: 'changed' });
+    await open();
+    click('Connect Google Drive');
+    // In the card itself: on a phone, the end of the page is out of sight.
+    expect(await card('Google Drive').findByText(/Someone else changed/)).toBeTruthy();
+    expect(card('Jira').queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('is turned off after a question that says who is disconnected', async () => {
+    answer(on);
+    vi.mocked(turnOffAction).mockResolvedValue({ kind: 'done' });
+    await open();
+    click('Turn off Google Drive');
+    const question = within(screen.getByRole('alertdialog'));
+    expect(question.getByText(/3 people will be disconnected/)).toBeTruthy();
+    expect(question.queryByText(/client ID/)).toBeNull();
+    fireEvent.click(question.getByRole('button', { name: 'Turn off' }));
+    expect(await screen.findByText('Google Drive is turned off.')).toBeTruthy();
+    expect(turnOffAction).toHaveBeenCalledWith('google_drive', on.savedAt);
+  });
+
+  it('can still use an app of the company, behind a quiet link', async () => {
+    answer(on, { readyMade: true });
+    await open();
+    click('Use your own apps');
+    click('Connect Jira');
+    expect(screen.getByRole('dialog', { name: 'Connect Jira' })).toBeTruthy();
+    click('Cancel');
+    click('Use own app for Google Drive');
+    expect(screen.getByText(/have to connect again/)).toBeTruthy();
+    click('Cancel');
+    click('Use the ready-made apps');
+    expect(screen.getByRole('button', { name: 'Turn off Google Drive' })).toBeTruthy();
+  });
+
+  it('is not said to be open to learners once the server has lost the app', async () => {
+    answer({ ...on, readyMade: false });
+    await open();
+    expect(card('Google Drive').getByText('Not working')).toBeTruthy();
+    expect(card('Google Drive').queryByText('Open to learners')).toBeNull();
+    click('Turn off Google Drive');
+    expect(screen.getByText(/needs an app of your own/)).toBeTruthy();
+    expect(screen.queryByText(/at any time/)).toBeNull();
+  });
+
+  it('has no such link on a server without ready-made apps', async () => {
+    answer(added);
+    await open();
+    expect(screen.queryByRole('button', { name: 'Use your own apps' })).toBeNull();
+  });
 });
 
 describe('removing a source', () => {
@@ -157,12 +293,12 @@ describe('removing a source', () => {
     expect(screen.queryByText('Google Drive is removed.')).toBeNull();
   });
 
-  it('says so when the call never got there', async () => {
+  it('says it may have been removed when no answer came back', async () => {
     answer(added);
     vi.mocked(turnOffAction).mockRejectedValue(new Error('offline'));
     await open();
     choose('Google Drive', 'Remove');
     confirm();
-    expect(await screen.findByText(/could not be reached/)).toBeTruthy();
+    expect(await screen.findByText(UNREACHABLE)).toBeTruthy();
   });
 });

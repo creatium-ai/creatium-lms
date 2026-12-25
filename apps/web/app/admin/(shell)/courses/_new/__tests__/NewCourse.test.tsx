@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
 import { anAddedPackage } from '../../../../../../test/courses';
 import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
@@ -20,11 +21,13 @@ import { shrink } from '../../../brand/_screen/shrink';
 import { COVER_COPY } from '../../_cover/cover-copy';
 import { choicesOf, defaultPictureOf } from '../../_cover/picture';
 import { FIELD_ERRORS } from '../../_form/form-copy';
+import { ADD_COPY, ADD_LABEL, TITLE } from '../../_modules/_add/add-copy';
 import { EDITOR_COPY } from '../../_modules/editor-copy';
 import { lookAt } from '../../_package/look';
 import { PACKAGE_COPY } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
-import { NEW_COPY } from '../new-copy';
+import { WRITE_COPY } from '../../_write/write-copy';
+import { FIRST_COPY, NEW_COPY, STEP_NAME } from '../new-copy';
 import { NewCourse } from '../NewCourse';
 
 const router = { push: vi.fn() };
@@ -103,6 +106,10 @@ function tellThePage(): void {
 beforeEach(() => {
   vi.resetAllMocks();
   window.sessionStorage.clear();
+  // The editor asks where its words are on the screen, and this page has no layout.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  document.elementFromPoint = () => null;
   wait.ms = 0;
   tellThePage();
   go.replace.call(window.history, null, '', '/admin/courses/new');
@@ -127,15 +134,22 @@ async function toContent(): Promise<void> {
   await press(NEW_COPY.toContent);
 }
 
-const openDialog = async () => {
-  await press(/^Add lesson to /);
-  await userEvent.click(screen.getByRole('tab', { name: EDITOR_COPY.fromNew }));
+/** The dialog for a new lesson, at what it is. */
+const openDialog = async (tile: RegExp) => {
+  // The first lesson is asked for by the page itself, and the next ones by its module.
+  await press(/^(Add lesson to .*|Pick from library)$/);
+  const inDialog = within(screen.getByRole('dialog'));
+  const back = inDialog.queryByRole('button', { name: ADD_COPY.back });
+  if (back) {
+    await userEvent.click(back);
+  }
+  await userEvent.click(inDialog.getByRole('button', { name: tile }));
 };
 
 async function addPage(address = PAGE): Promise<void> {
-  await openDialog();
-  fill('Address', address);
-  await press(EDITOR_COPY.add);
+  await openDialog(/^Web page or PDF/);
+  fill('Link', address);
+  await press(ADD_LABEL.link);
   await press(EDITOR_COPY.done);
 }
 const saved = () => vi.mocked(saveModulesAction).mock.calls.map(([, body]) => body);
@@ -153,8 +167,8 @@ describe('the three steps of a new course', () => {
 
   it('moves focus to the next step and keeps what was typed on the way back', async () => {
     await toContent();
-    expect(title()).toBe('Price talk');
-    expect(document.activeElement?.textContent).toBe('Price talk');
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(document.activeElement?.textContent).toBe(FIRST_COPY.title);
     expect(window.location.search).toBe('?step=content');
     await press(NEW_COPY.back);
     expect((field('Course name') as HTMLInputElement).value).toBe('Price talk');
@@ -179,8 +193,8 @@ describe('the three steps of a new course', () => {
   it('does not let the second half of a double tap skip a step', async () => {
     wait.ms = 60_000;
     await toContent();
-    await press(NEW_COPY.toPreview);
-    expect(title()).toBe('Price talk');
+    await press(NEW_COPY.back);
+    expect(title()).toBe(FIRST_COPY.title);
     await addPage();
     await press(NEW_COPY.toPreview);
     expect(title()).toBe('Review and publish');
@@ -202,8 +216,7 @@ describe('the three steps of a new course', () => {
   });
 
   const choosePackage = async () => {
-    await openDialog();
-    await userEvent.click(screen.getByRole('radio', { name: EDITOR_COPY.package }));
+    await openDialog(/^SCORM or cmi5/);
     const file = new File(['zip'], 'height.zip', { type: 'application/zip' });
     const picker = document.querySelector('input[type="file"]')!;
     fireEvent.change(picker, { target: { files: [file] } });
@@ -245,10 +258,97 @@ describe('the three steps of a new course', () => {
   });
 });
 
+describe('a new course with nothing in it', () => {
+  const dialog = () => screen.queryByRole('dialog');
+  const asks = (name: string) => screen.getByRole('dialog', { name });
+  const inDialog = (name: string | RegExp) =>
+    within(screen.getByRole('dialog')).getByRole('button', { name });
+  const remove = async (name: string) => {
+    await press(EDITOR_COPY.itemActions(name));
+    await userEvent.click(await screen.findByRole('menuitem', { name: EDITOR_COPY.remove }));
+  };
+
+  it.each([
+    ['Video', 'Something to watch', TITLE.video],
+    ['Coach', 'Someone to ask', TITLE.coach],
+    ['Roleplay', 'A safe place to try', TITLE.roleplay],
+    ['Web page', 'Something to read', TITLE.link],
+  ])('asks for a link to a %s when its card is pressed', async (name, about, asked) => {
+    await toContent();
+    noButton(NEW_COPY.toPreview);
+    noButton(EDITOR_COPY.newModule);
+    // A card is called by all that is written on it, so it can be asked for by voice.
+    button(`${name} ${about}`).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(asks(asked)).toBeTruthy();
+    expect(document.activeElement).toBe(field('Link'));
+    // Every other kind is one step back.
+    await userEvent.click(inDialog(ADD_COPY.back));
+    expect(asks(ADD_COPY.ask)).toBeTruthy();
+    expect(document.activeElement).toBe(inDialog(new RegExp(`^${name}`)));
+    expect(document.querySelectorAll('[data-choice]')).toHaveLength(9);
+  });
+
+  it('opens the library, and nothing changes when it is closed again', async () => {
+    await toContent();
+    await press(FIRST_COPY.library);
+    expect(asks(TITLE.library)).toBeTruthy();
+    await press(EDITOR_COPY.cancel);
+    expect(dialog()).toBeNull();
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(document.activeElement).toBe(button(FIRST_COPY.library));
+  });
+
+  it('has focus on its first card after a page that was left without a word', async () => {
+    await toContent();
+    await press(/^Web page/);
+    await userEvent.click(inDialog(ADD_COPY.back));
+    await userEvent.click(inDialog(/^Page/));
+    await screen.findByRole('dialog', { name: WRITE_COPY.screen }, { timeout: 30_000 });
+    await userEvent.click(await screen.findByRole('button', { name: WRITE_COPY.done }));
+    await waitFor(() => expect(dialog()).toBeNull());
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(document.activeElement).toBe(button(/^Video/));
+  }, 60_000);
+
+  it('shows its modules once a lesson is in, with the dialog open for the next', async () => {
+    await toContent();
+    await press(/^Coach/);
+    fill('Link', PAGE);
+    await press(ADD_LABEL.coach);
+    expect(asks(TITLE.coach)).toBeTruthy();
+    await press(EDITOR_COPY.done);
+    expect(title()).toBe('Price talk');
+    expect(button(EDITOR_COPY.newModule)).toBeTruthy();
+    await press(NEW_COPY.toPreview);
+    await press(/^Save/);
+    const content = { kind: 'link', url: PAGE, activity: 'coach' };
+    expect(saved()).toMatchObject([{ modules: [{ items: [{ content }] }] }]);
+  });
+
+  it('asks again, with focus on the question, when the last lesson is taken out', async () => {
+    await toContent();
+    await addPage();
+    await remove('learn.example.org/price-talk');
+    expect(title()).toBe(FIRST_COPY.title);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe(FIRST_COPY.title));
+    expect(screen.getByText('learn.example.org/price-talk removed.')).toBeTruthy();
+  });
+
+  it('keeps a module that was given a name', async () => {
+    await toContent();
+    await addPage();
+    fill('Name of module 1', 'The basics');
+    await remove('learn.example.org/price-talk');
+    expect(title()).toBe('Price talk');
+    expect(screen.getByText(EDITOR_COPY.emptyTitle)).toBeTruthy();
+  });
+});
+
 describe('the preview of a new course', () => {
   it('draws the picture the saved course will have in the list: the default one of its name', async () => {
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     const details = screen.getByRole('group', { name: 'Course details' });
     expect(details.querySelector('img')?.getAttribute('src')).toBe(defaultPictureOf('Price talk'));
   });
@@ -274,7 +374,7 @@ describe('saving a new course', () => {
 
   it('can be saved as a draft with nothing in it, but not published', async () => {
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     expect(screen.getByText(NEW_COPY.needsContent)).toBeTruthy();
     noButton(/^Publish/);
     await press(/^Save/);
@@ -283,16 +383,34 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
+  it('leads to its content while nothing is in it, and does not count that step as done', async () => {
+    await toContent();
+    await press(STEP_NAME.preview);
+    expect(stepsShown()).toEqual(['Details', '2Content', '3Review and publish']);
+    expect(isMainButton('Add content')).toBe(true);
+    expect(isMainButton(NEW_COPY.draft.full)).toBe(false);
+    await press('Add content');
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    expect(stepsShown()).toEqual(['Details', 'Content', '3Review and publish']);
+    noButton('Add content');
+    expect(isMainButton(/^Publish/)).toBe(true);
+  });
+
   it('asks for the length of a video before it can be published', async () => {
     await toContent();
-    await openDialog();
-    await userEvent.click(screen.getByRole('radio', { name: 'A video file' }));
-    fill('Address', 'https://media.example.org/a.mp4');
-    await press(EDITOR_COPY.add);
+    await openDialog(/^Video/);
+    fill('Link', 'https://media.example.org/a.mp4');
+    await press(ADD_LABEL.video);
     await press(EDITOR_COPY.done);
     await press(NEW_COPY.toPreview);
     expect(screen.getByText(NEW_COPY.needsLength)).toBeTruthy();
     noButton(/^Publish/);
+    noButton('Add content');
+    expect(isMainButton(NEW_COPY.draft.full)).toBe(true);
+    expect(stepsShown()[1]).toBe('Content');
   });
 
   it('leads to the draft when publishing fails, so nothing is created twice', async () => {
@@ -309,7 +427,7 @@ describe('saving a new course', () => {
   it('says why it was not saved, and can be tried again', async () => {
     vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'forbidden' });
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/You can no longer add courses/);
     await press(/^Save/);
@@ -319,7 +437,7 @@ describe('saving a new course', () => {
   it('warns that the course may be there already when no answer came', async () => {
     vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     expect(screen.getByRole('alert').textContent).toMatch(/may already be in your list/);
     expect(screen.getByRole('link', { name: NEW_COPY.openCourses })).toHaveProperty(
@@ -329,7 +447,7 @@ describe('saving a new course', () => {
     await press(NEW_COPY.editDetails);
     fill('Course name', 'Price talk two');
     await press(NEW_COPY.toContent);
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     expect(screen.getByRole('alert').textContent).toBe('');
   });
 
@@ -355,7 +473,7 @@ describe('saving a new course', () => {
     vi.mocked(addCourseAction).mockResolvedValueOnce({ kind: 'unreachable' });
     vi.mocked(findUnansweredAction).mockResolvedValue({ kind: 'found', id: ID });
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     await press(/^Save/);
     expect(findUnansweredAction).toHaveBeenCalledExactlyOnceWith('Price talk', expect.any(Number));
@@ -366,7 +484,7 @@ describe('saving a new course', () => {
   it('stays where it is while it is being saved', async () => {
     vi.mocked(addCourseAction).mockReturnValue(new Promise(() => undefined));
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     await press(NEW_COPY.editDetails);
     expect(title()).toBe('Review and publish');
@@ -378,7 +496,7 @@ describe('saving a new course', () => {
       errors: { title: FIELD_ERRORS.title },
     });
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     expect(title()).toBe(NEW_COPY.detailsTitle);
     expect(screen.getByText(FIELD_ERRORS.title)).toBeTruthy();
@@ -418,7 +536,7 @@ describe('an error on the name', () => {
       errors: { title: FIELD_ERRORS.title },
     });
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     expect(screen.getByText(FIELD_ERRORS.title)).toBeTruthy();
     fill('Course name', 'Price talk two');
@@ -472,6 +590,25 @@ describe('a new course that was left unfinished', () => {
     expect(notice()).toBeNull();
   });
 
+  it('asks what comes first again when nothing was in it yet', async () => {
+    await toContent();
+    leaveAndReturn();
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(notice()).not.toBeNull();
+  });
+
+  it('never opens a later step while the name is not filled in', async () => {
+    await toContent();
+    await press(NEW_COPY.back);
+    fill('Course name', '');
+    fill('Description', 'How to talk about price.');
+    cleanup();
+    go.replace.call(window.history, null, '', '/admin/courses/new?step=preview');
+    renderInTheme(<NewCourse owner={ADMIN} />);
+    expect(title()).toBe(NEW_COPY.detailsTitle);
+    expect(window.location.search).toBe('');
+  });
+
   it('starts again from an empty form, with focus on the heading', async () => {
     await toContent();
     leaveAndReturn();
@@ -486,7 +623,7 @@ describe('a new course that was left unfinished', () => {
 
   it('is not kept once the course is saved', async () => {
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(/^Save/);
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
     leaveAndReturn();
@@ -515,7 +652,7 @@ describe('a new course that was left unfinished', () => {
         );
       }
       await toContent();
-      await press(NEW_COPY.toPreview);
+      await press(STEP_NAME.preview);
       await press(/^Save/);
       leaveAndReturn();
       expect(title()).toBe('Review and publish');
@@ -535,7 +672,7 @@ describe('a new course that was left unfinished', () => {
         kind === 'invalid' ? { kind, errors: {} } : { kind },
       );
       await toContent();
-      await press(NEW_COPY.toPreview);
+      await press(STEP_NAME.preview);
       await press(/^Save/);
       leaveAndReturn();
       expect(notice()).not.toBeNull();
@@ -550,7 +687,7 @@ describe('a new course that was left unfinished', () => {
       }),
     );
     await toContent();
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     leaveAndReturn();
     const again = () => button(NEW_COPY.startAgain) as HTMLButtonElement;
     expect(again().disabled).toBe(false);
@@ -619,7 +756,7 @@ describe('what people will learn', () => {
     await press(NEW_COPY.back);
     fill(FIELD, 'Ask first\n\n Listen ');
     await press(NEW_COPY.toContent);
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     const learned = within(screen.getByRole('group', { name: 'What they learn' }));
     expect(learned.getAllByRole('listitem').map((line) => line.textContent)).toEqual([
       'Ask first',
@@ -665,7 +802,7 @@ describe('the cover picture of a new course', () => {
   };
   const saveDraft = async () => {
     await press(NEW_COPY.toContent);
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     await press(NEW_COPY.draft.full);
   };
   const reviewed = (container: HTMLElement) =>
@@ -676,7 +813,7 @@ describe('the cover picture of a new course', () => {
     const [, second] = choicesOf('', '');
     await userEvent.click(screen.getByRole('radio', { name: second?.shows }));
     await press(NEW_COPY.toContent);
-    await press(NEW_COPY.toPreview);
+    await press(STEP_NAME.preview);
     expect(reviewed(container)).toBe(second?.src);
     await press(NEW_COPY.draft.full);
     expect(addCourseAction).toHaveBeenCalledWith(

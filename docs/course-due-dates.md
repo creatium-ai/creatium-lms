@@ -29,6 +29,7 @@ assigning (`enrolments.manage`), and the audit log keeps each change.
 | Where                                              | Field                                    |
 | -------------------------------------------------- | ---------------------------------------- |
 | `GET /me/courses`, `/me/courses/{id}`, its outline | `dueAt`                                  |
+| `GET /me/courses/{id}`, its outline                | `pathDueAt`                              |
 | `GET /progress/courses/{id}/learners`              | `dueAt`, `overdue`, `ownDueAt`, `byHand` |
 | `GET /progress/people/{id}/courses`                | `dueAt`, `overdue`                       |
 | `PUT`, `PATCH /courses/{id}/enrolments/{userId}`   | takes `due`, answers `ownDueAt`          |
@@ -37,4 +38,8 @@ assigning (`enrolments.manage`), and the audit log keeps each change.
 `due` is `{ "kind": "none" }`, `{ "kind": "fixed", "at": "2027-01-12T23:59:59Z" }` or, for a rule,
 `{ "kind": "relative", "days": 14 }`.
 
-Due dates of learning paths are separate and do not show on the courses in them.
+`GET /me/courses` lists the late courses first, then the others, each part newest first.
+
+Due dates of learning paths are separate: `dueAt` never holds one. `pathDueAt` is the soonest day a
+learning path of the person asks for the course. It is left out when there is none, once the course
+is completed, and in the list of courses. A course's own page shows the sooner of the two.

@@ -35,7 +35,7 @@ export function refusalOf(refused: GroupRefusal): ApiError {
     case 'in_use':
       return new ApiError(
         'conflict',
-        'This group is still in use, so it cannot be deleted. First delete the enrolment rules that use it, and take it off its learning paths.',
+        'This group is still in use, so it cannot be deleted. First delete the enrollment rules that use it, and take it off its learning paths.',
       );
   }
 }

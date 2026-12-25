@@ -14,6 +14,7 @@ describe('an address a tool may have', () => {
     '2001:db8::7',
     'fd12::5',
     '64:ff9b::cb00:7107',
+    '::ffff:203.0.113.7',
   ])('is one outside or on the company network: %s', (address) => {
     expect(mayCall(address, LIVE)).toBe(true);
   });
@@ -37,6 +38,9 @@ describe('an address a tool may have', () => {
     '224.0.0.1',
     '255.255.255.255',
     '::',
+    '::ffff:0:203.0.113.7',
+    '::ffff:0:127.0.0.1',
+    '::ffff:0:a00:1',
     'fe80::1',
     'ff02::1',
     'fd00:ec2::254',

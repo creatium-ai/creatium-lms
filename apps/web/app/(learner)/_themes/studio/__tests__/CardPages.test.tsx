@@ -97,7 +97,7 @@ describe('the style sheet of the cards', () => {
   });
 
   it.each([0, 1, 8, 20])('keeps the place of two rows with %i cards', (count) => {
-    expect(sheet(count)[0]).toContain('grid-template-rows:repeat(2,minmax(var(--card),auto))');
+    expect(sheet(count)[0]).toContain('grid-template-rows:repeat(2,minmax(var(--card),1fr))');
   });
 
   it('holds nothing of what is on the cards', () => {

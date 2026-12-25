@@ -7,12 +7,28 @@ import { skillsOf, totalsOf, upskillOf } from '../totals';
 describe('what the courses add up to', () => {
   it('shows the figures of the server as they are', () => {
     const courses = { total: 9, notStarted: 1, inProgress: 3, completed: 5 };
-    expect(totalsOf(learningSummary({ courses, timeSpentSeconds: 300.5 }))).toMatchObject({
+    expect(
+      totalsOf(learningSummary({ courses, dueSoon: 2, timeSpentSeconds: 300.5 })),
+    ).toMatchObject({
       finished: 5,
       inProgress: 3,
       notStarted: 1,
+      dueSoon: 2,
       timeSpentSeconds: 300.5,
       recent: [],
+    });
+  });
+
+  it('counts a completed course with new lessons as in progress, and says how many', () => {
+    const courses = { total: 3, notStarted: 1, inProgress: 0, completed: 2 };
+    const lastActivityAt = '2026-12-20T09:00:00.000Z';
+    const grown = { courseId: COURSE_ID, title: 'Fire safety', state: 'completed' as const };
+    const recent = [{ ...grown, progress: 1, added: 3, lastActivityAt }];
+    expect(totalsOf(learningSummary({ courses, reopened: 1, recent }))).toMatchObject({
+      finished: 1,
+      inProgress: 1,
+      notStarted: 1,
+      recent: [{ percent: null, added: 3 }],
     });
   });
 

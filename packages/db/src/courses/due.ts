@@ -33,6 +33,20 @@ export const dueOfEnrolment = sql<DueJson>`(
   from (select least(case when ${enrolments.byHand} then ${enrolments.dueAt} end, ${BY_RULES}) as at) due
   where due.at is not null and ${enrolments.removedAt} is null)`;
 
+/** Whether it is late, for sorting. For a read of `enrolments`. */
+export const isLate = sql<boolean>`coalesce((${dueOfEnrolment} ->> 'overdue')::boolean, false)`;
+
+/**
+ * The soonest day a learning path of the person asks for the course. Null once it is completed: no
+ * path, finished or not, waits for it any more. For a read of `enrolments`.
+ */
+export const pathDayOfEnrolment = sql<string | null>`case when ${enrolments.completedAt} is null
+  then (select ${timeText(sql`min(l.due_at)`)}
+    from learning_path_learners l
+    join learning_path_courses pc on pc.path_id = l.path_id
+    where l.user_id = ${enrolments.userId} and l.removed_at is null
+      and pc.course_id = ${enrolments.courseId}) end`;
+
 export const toDue = (due: DueJson): CourseDue =>
   due === null
     ? { dueAt: null, overdue: false }

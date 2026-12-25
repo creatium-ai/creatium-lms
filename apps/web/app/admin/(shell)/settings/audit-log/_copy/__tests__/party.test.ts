@@ -18,7 +18,7 @@ describe('who a record names', () => {
   });
 
   it('recognises the organisation without its name', () => {
-    expect(partyName(party({ type: 'organisation', name: null }))).toBe('This organisation');
+    expect(partyName(party({ type: 'organisation', name: null }))).toBe('This organization');
   });
 
   it.each([
@@ -40,6 +40,16 @@ describe('who a record names', () => {
     expect(partyName(party({ type, name: null, status: 'deleted' }))).toBe(words);
   });
 
+  it('does not call a directory connection deleted that only has no name', () => {
+    const unnamed = (status: AuditParty['status']) =>
+      party({ type: 'scim_token', name: null, status });
+    expect(partyName(unnamed('active'))).toBe('A directory connection with no name');
+    expect(partyName(unnamed('revoked'))).toBe('A directory connection with no name');
+    expect(partyStatus(unnamed('revoked'))?.label).toBe('Disconnected');
+    // The name says it already.
+    expect(partyStatus(unnamed('deleted'))).toBeNull();
+  });
+
   it('calls a change with no actor the work of the system', () => {
     expect(partyName(null)).toBe('The system');
     expect([partyKind(null), partyStatus(null), hasPage(null)]).toEqual([null, null, false]);
@@ -52,7 +62,7 @@ describe('who a record names', () => {
     expect(partyKind(party({ type: 'video' }))).toBe('Video');
     expect(partyKind(party({ type: 'library_item' }))).toBe('Library item');
     expect(partyKind(party({ type: 'scim_token' }))).toBe('Directory sync');
-    expect(partyKind(party({ type: 'organisation' }))).toBe('Organisation');
+    expect(partyKind(party({ type: 'organisation' }))).toBe('Organization');
     expect(partyKind(party({ type: 'unit' }))).toBe('Team or division');
     expect(partyKind(party({ type: 'lti_tool' }))).toBe('Outside tool');
     expect(partyKind(party({ type: 'learning_path' }))).toBe('Learning path');
@@ -69,6 +79,11 @@ describe('who a record names', () => {
       'Deleted',
       undefined,
     ]);
+  });
+
+  it('blames the directory for people only: a tool is removed by an admin', () => {
+    const tool = party({ type: 'lti_tool', name: 'Practice coach', status: 'removed' });
+    expect(partyStatus(tool)).toEqual({ label: 'Removed', tone: 'neutral' });
   });
 
   it('links only to people who still have a page', () => {

@@ -90,6 +90,25 @@ it('lets no link on another site choose by id, and still opens a company address
   expect((await from('address=pine')).headers.get('location')).toBe('/learner');
 });
 
+it.each([
+  ['a course', 'course=c/1', '/courses/c%2F1'],
+  ['an item in a course', 'course=c/1&item=i/2', '/courses/c%2F1/items/i%2F2'],
+  ['no course', '', '/admin'],
+  ['an item alone', 'item=i/2', '/admin'],
+])('goes on to what a link to a company names: %s', async (_what, query, to) => {
+  api.fetchMe.mockResolvedValue(personIn(PINE, ['people.read']));
+  const response = await opening(`address=pine&${query}`);
+  expect(response.headers.get('location')).toBe(to);
+  expect(cookieOf(response)).toContain(PINE);
+});
+
+it('opens no course of a company the person is not in', async () => {
+  const response = await opening('address=oak&course=c1&item=i2');
+  expect(response.headers.get('location')).toBe('/account/lms');
+  expect(cookieOf(response)).toBe('');
+  expect(api.fetchMe).not.toHaveBeenCalled();
+});
+
 const joining = (token: string, cookie = `lms_invite=${token}; lms_company=${PINE}`) =>
   join(new NextRequest('https://learn.example.org/', { headers: { cookie } }), {
     params: Promise.resolve({ token }),

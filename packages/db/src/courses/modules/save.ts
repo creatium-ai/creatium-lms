@@ -13,6 +13,8 @@ import {
 import { countsOf, isUnchanged, type ModuleCounts, type ModulePlan, planModules } from './plan.js';
 import { holdForItems } from './publish.js';
 import { type ReadItem, type ReadModule, readModules, type ReadModules } from './read.js';
+import { haveAllPages } from '../../lesson-pages/read.js';
+import { withOwnPages } from './own-pages.js';
 import { nextRevision } from './revision.js';
 import {
   canBeFirstItem,
@@ -36,7 +38,7 @@ export interface SavedModules {
 /**
  * `modules_changed`: someone saved after the author read them. `started`: the course was never
  * divided, and now cannot be. `not_an_item`: it plays something that is not an item yet.
- * `unknown`: an id is not one of this course's.
+ * `unknown`: an id is not one of this course's. `no_such_page`: a page is not the company's.
  */
 export type SaveRefusal =
   | 'not_found'
@@ -45,11 +47,15 @@ export type SaveRefusal =
   | 'not_an_item'
   | 'unknown'
   | 'kind_in_use'
-  | 'not_launchable';
+  | 'not_launchable'
+  | 'no_such_page';
 
-/** `counts` is null when the list was the same as before, so nothing was written. */
+/**
+ * `counts` is null when the list was the same as before, so nothing was written. `finished` is how
+ * many people the new list finished, left out when nobody.
+ */
 export type SaveModulesResult =
-  | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null }
+  | { status: 'saved'; course: ReadModules; counts: ModuleCounts | null; finished?: number }
   | { status: 'not_openable'; item: NamedItem }
   | { status: 'not_offered'; at: NotOffered }
   | { status: SaveRefusal };
@@ -107,6 +113,9 @@ function prepare(
   return kindFixed ? 'kind_in_use' : { plan, modules };
 }
 
+const pagesOf = ({ items }: ModulePlan): string[] =>
+  [...items.added, ...items.changed].flatMap(({ pageId }) => pageId ?? []);
+
 function refusalBefore(
   course: CourseRow,
   { canChange, modules }: ReadModules,
@@ -126,16 +135,15 @@ async function write(
   course: CourseRow,
   plan: ModulePlan,
   held: HeldItems,
-): Promise<ReadModules> {
+): Promise<{ course: ReadModules; finished?: number }> {
   if (!course.hasModules) {
     await divide(tx, course, held.get(course.id));
   }
   const started = [...held.values()].filter((item) => item.started).map(({ id }) => id);
   await writePlan(tx, course, plan, new Set(started));
-  if (course.published) {
-    await settleCourse(tx, course.id);
-  }
-  return readModules(tx, await nextRevision(tx, course.id));
+  const finished = course.published ? await settleCourse(tx, course.id) : 0;
+  const saved = await readModules(tx, await nextRevision(tx, course.id));
+  return { course: saved, ...(finished > 0 && { finished }) };
 }
 
 async function saveInto(
@@ -167,14 +175,17 @@ async function saveInto(
   if (course.published && !canBePublished(ready.modules)) {
     return { status: 'not_launchable' };
   }
+  if (!(await haveAllPages(tx, course.organisationId, pagesOf(ready.plan)))) {
+    return { status: 'no_such_page' };
+  }
   if (isUnchanged(ready.plan)) {
     return { status: 'saved', course: current, counts: null };
   }
-  const saved = await write(tx, course, ready.plan, held);
+  const saved = await write(tx, course, await withOwnPages(tx, ready.plan), held);
   const counts = countsOf(ready.plan);
   const details = countsToRecord(counts);
   await recordAudit(tx, actor, { action: 'course.modules_changed', targetId: course.id, details });
-  return { status: 'saved', course: saved, counts };
+  return { status: 'saved', ...saved, counts };
 }
 
 /** Makes the modules of a course the ones sent: all of it, or nothing. */

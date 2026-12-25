@@ -7,6 +7,8 @@ import { ActionLink } from '../../admin/_ui/parts';
 import type { AuthPaths } from '../../admin/_ui/StateActions';
 import { durationText, KIND_LABEL } from '../_courses/course-row';
 import { LocalDate } from '../_courses/LocalDate';
+import { AndDueDay } from '../_courses/DueDay';
+import { dueOfCourse, type PathDue } from '../_courses/path-groups';
 import { coursePath, MY_COURSES_PATH, MY_COURSES_TITLE } from '../_ui/routes';
 import { BackLink, MidwayMessage, OpenFailed } from './CourseParts';
 import { Description, DoneBanner, Outcome, Title, TitleRow } from './CourseView.styles';
@@ -69,13 +71,14 @@ function Beside({ course: { course, state, attempt } }: { course: Playable }): J
 
 interface PageProps {
   course: Playable;
+  due: PathDue | null;
   objectives: readonly string[] | undefined;
   /** The player. */
   children: ReactNode;
 }
 
 /** The player with its title and what it came to, and how far it is beside them. */
-function Page({ course, objectives, children }: PageProps): JSX.Element {
+function Page({ course, due, objectives, children }: PageProps): JSX.Element {
   return (
     <Split>
       <Column>
@@ -84,7 +87,10 @@ function Page({ course, objectives, children }: PageProps): JSX.Element {
         <TitleRow>
           <Title>
             <h1>{course.course.title}</h1>
-            <p>{facts(course)}</p>
+            <p>
+              {facts(course)}
+              <AndDueDay due={due} />
+            </p>
           </Title>
         </TitleRow>
         <Completed course={course} />
@@ -104,6 +110,7 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
     return <MidwayMessage midway={live.midway} paths={paths} />;
   }
   const { course } = live;
+  const due = dueOfCourse(source, course.state === 'completed');
   // Only a course with content can be launched; one completed before it had any is shown as done.
   const { kind } = course.course;
   const Player = course.available && kind !== null ? PLAYERS[kind] : null;
@@ -118,11 +125,11 @@ export function CourseView({ course: source, paths, openFailed = false }: Course
     </>
   );
   return Frame === null ? (
-    <Page course={course} objectives={source.course.objectives}>
+    <Page course={course} due={due} objectives={source.course.objectives}>
       {player}
     </Page>
   ) : (
-    <Frame title={course.course.title} lesson={course} back={TO_COURSES}>
+    <Frame title={course.course.title} lesson={course} due={due} back={TO_COURSES}>
       {player}
     </Frame>
   );

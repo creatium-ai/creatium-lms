@@ -4,6 +4,7 @@ import { ItemView } from '../../../_course/ItemView';
 import { isSingle, itemsOf } from '../../../_course/outline-model';
 import { readCourseOnce, readOutlineOnce } from '../../../_course/read';
 import { courseRefused, PATHS } from '../../../_course/refused';
+import { refusedOrElsewhere } from '../../../_course/refused-or-elsewhere';
 import { learnerPage, learnerTitle } from '../../../_guard/learner-page';
 import { usesSample } from '../../../_home/uses-sample';
 import { toCourse } from '../../../_learning/from-outline';
@@ -58,14 +59,14 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
 }
 
 // The page only reads. A course starts, and completes, on what the learner does on it.
-export default learnerPage<Props>(async (_context, { params, searchParams }) => {
+export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   const { courseId } = await params;
   if (usesSample()) {
     return sampleOf(courseId);
   }
   const result = await readCourseOnce(courseId);
   if (!result.ok) {
-    return courseRefused(result.failure);
+    return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
   const openFailed = (await searchParams).open === 'failed';

@@ -2,10 +2,13 @@
 
 import { CompanySignUpBody } from '@open-lms/contracts';
 import { Button, TextField } from '@open-lms/maker-ui';
-import type { JSX, ReactNode } from 'react';
+import { useRef, type JSX, type ReactNode, type RefObject } from 'react';
 import { NewPassword } from '../_ui/NewPassword';
+import { useIsClient } from '../_ui/useIsClient';
+import { useTypedEarly } from '../_ui/useTypedEarly';
 import { SITE_SIGN_IN_PATH } from '../admin/_entry/copy';
 import { FootLink } from '../admin/_entry/entry-styles';
+import { GoogleButton, IfGoogle, type Offered } from '../admin/_entry/GoogleWay';
 import { Address } from './Address';
 import { CODE, PASSWORD, START } from './copy';
 import { ERROR, type Problem } from './problems';
@@ -25,8 +28,31 @@ const HaveAccount = (): JSX.Element => (
   </S.Foot>
 );
 
-const Email = ({ form, busy }: { form: SignUpForm; busy: boolean }): JSX.Element => (
+interface FieldProps {
+  form: SignUpForm;
+  busy: boolean;
+  input: RefObject<HTMLInputElement | null>;
+}
+
+const Name = ({ form, busy, input }: FieldProps): JSX.Element => (
   <TextField
+    ref={input}
+    label={START.name}
+    placeholder={START.nameExample}
+    size="lg"
+    autoComplete="organization"
+    aria-required
+    readOnly={busy}
+    maxLength={CompanySignUpBody.shape.name.maxLength ?? undefined}
+    value={form.name}
+    onChange={(event) => form.update({ name: event.target.value })}
+    error={said(form, 'name')}
+  />
+);
+
+const Email = ({ form, busy, input }: FieldProps): JSX.Element => (
+  <TextField
+    ref={input}
     label={START.email}
     placeholder={START.emailExample}
     size="lg"
@@ -42,32 +68,46 @@ const Email = ({ form, busy }: { form: SignUpForm; busy: boolean }): JSX.Element
   />
 );
 
-export function Details({ form, origin }: { form: SignUpForm; origin: string }): JSX.Element {
+/** The id of the form of that button. It cannot stand inside the form with the fields. */
+export const GOOGLE_FORM = 'continue-with-google';
+
+interface DetailsProps extends Offered {
+  form: SignUpForm;
+  origin: string;
+  /** Google has proved the address, so only the company is asked. */
+  companyOnly: boolean;
+}
+
+const Google = ({ google }: Offered): JSX.Element => (
+  <IfGoogle google={google}>
+    <GoogleButton form={GOOGLE_FORM} />
+  </IfGoogle>
+);
+
+export function Details({ form, origin, companyOnly, google }: DetailsProps): JSX.Element {
   const busy = form.busy !== undefined;
+  const name = useRef<HTMLInputElement>(null);
+  const email = useRef<HTMLInputElement>(null);
+  useTypedEarly([
+    { input: name, value: form.name, keep: (typed) => form.update({ name: typed }) },
+    { input: email, value: form.email, keep: (typed) => form.update({ email: typed }) },
+  ]);
+  // Before the page's scripts run, a press would only load the page again.
+  const isReady = useIsClient();
   return (
     <>
       <S.Fields>
         <div>
-          <TextField
-            label={START.name}
-            placeholder={START.nameExample}
-            size="lg"
-            autoComplete="organization"
-            aria-required
-            readOnly={busy}
-            maxLength={CompanySignUpBody.shape.name.maxLength ?? undefined}
-            value={form.name}
-            onChange={(event) => form.update({ name: event.target.value })}
-            error={said(form, 'name')}
-          />
+          <Name form={form} busy={busy} input={name} />
           <Address form={form} origin={origin} />
         </div>
-        <Email form={form} busy={busy} />
+        {companyOnly ? null : <Email form={form} busy={busy} input={email} />}
       </S.Fields>
-      <Button type="submit" size="lg" loading={busy}>
+      <Button type="submit" size="lg" loading={busy} disabled={!isReady}>
         {START.continue}
       </Button>
-      <HaveAccount />
+      {companyOnly && form.problem !== 'google' ? null : <Google google={google} />}
+      {companyOnly ? null : <HaveAccount />}
     </>
   );
 }

@@ -50,7 +50,8 @@ describe.each(THEMES)('$name', ({ id, Analytics }) => {
     show({ courses: NONE }, skills, open);
   const figure = (label: string) => screen.getByText(label).nextElementSibling!;
 
-  describe('all courses', () => {
+  // Atlas draws these its own way, with a test beside it.
+  describe.runIf(id !== 'atlas')('all courses', () => {
     it('shows the totals, the months and the recent courses', () => {
       const months = learningSummary().months.with(-1, { month: '2026-12', completed: 3 });
       show({
@@ -78,7 +79,7 @@ describe.each(THEMES)('$name', ({ id, Analytics }) => {
       expect(recent.getByText('40%')).toBeTruthy();
       // The bar beside it is for the eye only: the number says the same. The Room has none.
       const bar = recent.getByText('40%').nextElementSibling?.getAttribute('aria-hidden') ?? null;
-      expect(bar).toBe(id === 'paper' ? 'true' : null);
+      expect(bar).toBe(id === 'studio' ? null : 'true');
       expect(recent.getAllByText(dayOf(AT))).toHaveLength(4);
     });
 

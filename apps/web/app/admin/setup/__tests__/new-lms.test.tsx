@@ -82,6 +82,7 @@ it('goes back to the name of the LMS that was made, and never makes another', as
   await shows(BRAND);
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     name: 'Oak Hill',
+    previousName: 'North School',
     version: 0,
     finish: false,
   });
@@ -97,7 +98,7 @@ it('forgets a name that was only tried when the step is skipped', async () => {
   expect(saveSetup).not.toHaveBeenCalled();
 });
 
-it('forgets a failed save too when the step is skipped', async () => {
+it('says no more that a save failed once the step is skipped', async () => {
   vi.mocked(saveSetup).mockResolvedValue({ kind: 'failed' });
   openWizard(`company&new=${COMPANY}`);
   fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
@@ -150,4 +151,17 @@ it('says that another LMS was opened, and offers to read the page again', async 
   expect(heading().textContent).toBe(BRAND);
   press('Reload this page');
   expect(reloadPage).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['company_changed', /^You opened another LMS\. Reload this page/],
+  ['refused', /access could not be checked/],
+] as const)('says why a new name was not saved after %s', async (kind, words) => {
+  vi.mocked(saveSetup).mockResolvedValue({ kind });
+  openWizard(`company&new=${COMPANY}`);
+  fireEvent.change(field('Company name'), { target: { value: 'Oak Hill' } });
+  press('Continue');
+  expect(await screen.findByText(words)).toBeTruthy();
+  expect(screen.queryByText(NOT_SAVED)).toBeNull();
+  expect(heading().textContent).toBe(FIRST);
 });

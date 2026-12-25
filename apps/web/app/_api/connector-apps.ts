@@ -25,6 +25,17 @@ export const saveConnectorApp = (
     session,
   );
 
+/** Lets people connect through the server's ready-made app. Nothing is entered. */
+export const chooseReadyMadeApp = (
+  provider: string,
+  savedAt: string | null,
+  session?: ApiSession,
+): Promise<ApiResult<null>> =>
+  callAdminApi(
+    { method: 'PUT', path: `${one(provider)}/ready-made`, query: seen(savedAt), shape: z.null() },
+    session,
+  );
+
 /** Removes the app. The API disconnects everyone who used it and deletes what was read. */
 export const removeConnectorApp = (
   provider: string,

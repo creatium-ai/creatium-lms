@@ -179,7 +179,11 @@ async function deleteBatch({ client, Bucket }: Target, keys: string[]): Promise<
 }
 
 // Lists from the start each round: a continuation would be taken against keys just removed.
-async function deletePrefix(target: Target, prefix: string): Promise<void> {
+async function deletePrefix(
+  target: Target,
+  prefix: string,
+  mayGoOn?: () => Promise<void>,
+): Promise<void> {
   let last: string | undefined;
   for (;;) {
     const page = await target.client.send(
@@ -193,6 +197,7 @@ async function deletePrefix(target: Target, prefix: string): Promise<void> {
       throw new Error('storage lists an object it was asked to remove');
     }
     last = keys[0];
+    await mayGoOn?.();
     await deleteBatch(target, keys);
   }
 }
@@ -202,6 +207,6 @@ export function s3Store(settings: S3Settings): ObjectStore {
   return {
     put: (key, body, options) => putObject(target, key, body, options),
     get: (key, range, signal) => getObject(target, key, range, signal),
-    deletePrefix: (prefix) => deletePrefix(target, prefix),
+    deletePrefix: (prefix, mayGoOn) => deletePrefix(target, prefix, mayGoOn),
   };
 }

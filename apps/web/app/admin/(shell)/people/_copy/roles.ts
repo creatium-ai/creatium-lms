@@ -15,10 +15,10 @@ import { ROLE_LABELS } from '../../../_menu/access';
 export const ALLOWS: Readonly<Record<Permission, string>> = {
   'people.read': 'see people',
   'people.manage': 'add and change people',
-  'org.manage': 'change the organisation tree',
+  'org.manage': 'change the organization tree',
   'roles.manage': 'give and remove roles',
   'courses.manage': 'manage courses',
-  'enrolments.manage': 'enrol people',
+  'enrolments.manage': 'enroll people',
   'progress.read': 'see progress',
   'context.manage': 'choose connectors, and what each item may know about learners',
   'audit.read': 'read the audit log',
@@ -110,13 +110,13 @@ const INVITE_ENDS = 'Their open invite stops working. Send a new one after this.
 export const andTheirInvite = (message: string, { invite }: Pick<Person, 'invite'>): string =>
   invite ? `${message} ${INVITE_ENDS}` : message;
 
-/** The people who hold a role, for a filter: "Admins". */
-export const roleGroupLabel = (role: Role): string => `${ROLE_LABELS[role]}s`;
-
 export function roleLabel(name: string): string {
   const role = known(name);
   return role ? ROLE_LABELS[role] : name;
 }
+
+/** Before the teams a role is held over: "Manager over". */
+export const roleOver = (name: string): string => `${roleLabel(name)} over`;
 
 export function sourceLabel(source: string): string {
   if (source.startsWith(SIGN_IN_GROUP)) {

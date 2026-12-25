@@ -23,6 +23,7 @@ export const ERROR_CODES = [
   'query_too_broad',
   'conflict',
   'modules_changed',
+  'page_changed',
   'module_full',
   'course_full',
   'item_not_openable',
@@ -34,6 +35,12 @@ export const ERROR_CODES = [
   'precondition_failed',
   'package_refused',
   'content_unavailable',
+  /** The company of another LMS is about to take the place of this empty one. */
+  'move_finishing',
+  /** The same, but the old LMS has not answered for a while, or somebody has to look at the move. */
+  'move_waiting',
+  /** Storage does not have a file of the company, or not all of it. Asking again is no use. */
+  'file_missing',
   'too_many_requests',
   'launch_unavailable',
   'storage_unavailable',
@@ -47,6 +54,10 @@ export const ERROR_CODES = [
 ] as const;
 export const ErrorCode = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof ErrorCode>;
+
+export const MOVE_FINISHING_MESSAGE = 'A move is finishing. Try again in a minute.';
+export const MOVE_WAITING_MESSAGE =
+  'A move is waiting for the old LMS to answer. If that is gone for good, whoever runs this server can open your LMS here.';
 
 export function companyLimitMessage(
   kind: 'people' | 'storage',

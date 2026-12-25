@@ -1,4 +1,5 @@
 import { MAX_DUE_DAYS, type DueDate } from '@open-lms/contracts';
+import { UNSURE_MESSAGE } from '../../../_ui/state-copy';
 import type { DueResult } from '../_actions/due';
 import { failureText } from '../_copy/reasons';
 import { readableDate } from '../_course/model';
@@ -21,6 +22,9 @@ export const DUE_COPY = {
 
 export const dueTitle = (name: string): string => `Due date for ${name}`;
 export const dueChanged = (name: string): string => `The due date for ${name} is saved.`;
+
+// In UTC on purpose, unlike other dates: a due day ends at midnight UTC, so everyone reads the day
+// that was chosen. See docs/course-due-dates.md.
 export const dueOn = (at: string): string => `Due ${readableDate(at)}`;
 export const earlierDue = (at: string): string =>
   `A group or team makes this due on ${readableDate(at)}. The earliest date counts.`;
@@ -46,7 +50,7 @@ export function dueFailed(result: Exclude<DueResult, { kind: 'done' }>): string 
     case 'gone':
       return 'They no longer have this course. Reload the page.';
     case 'unreachable':
-      return 'No answer came, so this may or may not be saved. It is safe to try again.';
+      return UNSURE_MESSAGE;
     default:
       return failureText(result, CONFLICT);
   }

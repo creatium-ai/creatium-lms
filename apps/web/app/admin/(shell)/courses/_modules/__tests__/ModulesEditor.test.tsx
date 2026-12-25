@@ -1,13 +1,15 @@
+import { MakerProvider } from '@open-lms/maker-ui';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anItem, moduleId, theModules } from '../../../../../../test/modules';
 import { renderInTheme } from '../../../../../../test/render';
-import { FIELD_ERRORS, FORM_COPY as F } from '../../_form/form-copy';
 import { LINK_COPY } from '../../_form/link-shown';
 import type { LibraryPick } from '../../_library/pick/find-items';
 import { PACKAGE_COPY as P } from '../../_package/package-copy';
+import { ADD_LABEL, TILE, TITLE } from '../_add/add-copy';
 import { applyChange } from '../changes';
 import { draftOf, FIRST_DRAFT, savedOf, type Draft } from '../draft';
 import { EDITOR_COPY as C, LIMIT_COPY } from '../editor-copy';
@@ -45,6 +47,10 @@ function Held({ start, ...props }: { start: Draft } & Partial<ModulesEditorProps
 
 const show = (start = draftOf(theModules()), props: Partial<ModulesEditorProps> = {}) =>
   renderInTheme(<Held start={start} {...props} />);
+type SavedItem = ReturnType<typeof anItem>;
+/** One module with these lessons. */
+const opened = (...items: SavedItem[]) =>
+  draftOf({ modules: [{ id: moduleId(1), title: 'One', items }] });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const press = (name: string | RegExp) => userEvent.click(button(name));
 const type = (name: RegExp, value: string) =>
@@ -53,10 +59,10 @@ const fromMenu = async (menu: string, entry: string) => {
   await press(menu);
   await userEvent.click(screen.getByRole('menuitem', { name: entry }));
 };
-/** The dialog for a new item, on the tab where it is typed. */
-const openNew = async (module: string) => {
+/** The dialog for a new item, at what it is. */
+const openNew = async (module: string, choice: keyof typeof TILE | 'library') => {
   await press(C.addItemTo(module));
-  await userEvent.click(screen.getByRole('tab', { name: C.fromNew }));
+  await press(choice === 'library' ? TITLE.library : new RegExp(`^${TILE[choice].name}`));
 };
 /** "The basics: Why price comes up, Data safety", for each module. */
 const outline = () =>
@@ -70,6 +76,28 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe('the page as the server draws it, where nothing would hear a press', () => {
+  const pressable = (html: string) => {
+    const drawn = document.createElement('div');
+    drawn.innerHTML = html;
+    return [...drawn.querySelectorAll('button')].filter(({ disabled }) => !disabled);
+  };
+
+  it.each([
+    ['with lessons', draftOf(theModules())],
+    ['with nothing in it yet', FIRST_DRAFT],
+  ])('has no button that can be pressed in a course %s', (_name, start) => {
+    const page = <MakerProvider>{<Held start={start} />}</MakerProvider>;
+    expect(pressable(renderToString(page)).map((each) => each.textContent)).toEqual([]);
+  });
+
+  it('can be used once it runs', () => {
+    show();
+    const add = screen.getAllByRole<HTMLButtonElement>('button', { name: /^Add lesson/ });
+    expect(add.map(({ disabled }) => disabled)).toEqual(add.map(() => false));
+  });
+});
+
 describe('the modules', () => {
   it('get a new one at the end, with its name ready to be typed', async () => {
     show();
@@ -78,6 +106,20 @@ describe('the modules', () => {
     await waitFor(() => expect(document.activeElement).toBe(name(3)));
     await userEvent.keyboard('Next steps');
     expect(outline().at(-1)).toBe('Next steps: ');
+  });
+
+  it('let the first name typed take the place of Untitled', async () => {
+    show(FIRST_DRAFT);
+    await userEvent.click(name(1));
+    await userEvent.keyboard('Next steps');
+    expect(outline()).toEqual(['Next steps: ']);
+  });
+
+  it('keep a name someone gave when its field is pressed', async () => {
+    show();
+    await userEvent.click(name(1));
+    await userEvent.keyboard(' again');
+    expect(outline().at(0)).toMatch(/^The basics again: /);
   });
 
   it('go back to Untitled when a name is left empty', () => {
@@ -113,120 +155,6 @@ describe('the modules', () => {
 });
 
 describe('the items of a module', () => {
-  it('are added one after the other, without closing the dialog', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://learn.example.org/one');
-    await press(C.add);
-    expect(button(C.added)).toBeTruthy();
-    const address = screen.getByRole('textbox', { name: /^Address/ });
-    expect((address as HTMLInputElement).value).toBe('');
-    expect(document.activeElement).toBe(address);
-    type(/^Address/, 'https://learn.example.org/two');
-    type(/^Title/, 'The second');
-    await press(C.added);
-    expect(outline()).toEqual(['Untitled: learn.example.org/one, The second']);
-    await press(C.done);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it('go in once on a double click, and nothing is said to be missing', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://learn.example.org/one');
-    await userEvent.dblClick(button(C.add));
-    expect(outline()).toEqual(['Untitled: learn.example.org/one']);
-    expect(screen.queryByText(FIELD_ERRORS.url)).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: /^Address/ }));
-    // What is typed next is checked at once, also while the button still says "Added".
-    type(/^Title/, 'No address');
-    await press(C.added);
-    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
-  });
-
-  it('are asked for again once the button no longer says "Added"', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://learn.example.org/one');
-    await press(C.add);
-    await screen.findByRole('button', { name: C.add }, { timeout: 3000 });
-    await press(C.add);
-    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
-  });
-
-  it('take an embed code, and keep only the address in it', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await userEvent.click(screen.getByRole('radio', { name: C.video }));
-    const code = '<iframe\nsrc="https://lessons.example.org/1?a=1&amp;b=2"\nonload="x()"></iframe>';
-    await userEvent.click(screen.getByRole('textbox', { name: /^Address/ }));
-    await userEvent.paste(code);
-    const address = screen.getByRole<HTMLInputElement>('textbox', { name: /^Address/ });
-    expect(address.value).toBe('https://lessons.example.org/1?a=1&b=2');
-    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByRole('combobox', { name: 'What is it?' }).textContent).toContain('Video');
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toEqual({
-      kind: 'link',
-      url: 'https://lessons.example.org/1?a=1&b=2',
-      completionRule: 'on_confirm',
-      activity: 'video',
-      openIn: 'frame',
-    });
-    expect(document.querySelector('[data-item]')?.textContent).toContain('Video');
-  });
-
-  it('are done when the learner says so while they show inside the course page', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://lessons.example.org/1');
-    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
-    await userEvent.click(screen.getByRole('switch'));
-    expect(screen.queryByRole('radio', { name: F.onOpen })).toBeNull();
-    const confirm = screen.getByRole('radio', { name: F.onConfirm });
-    expect(confirm.getAttribute('aria-checked')).toBe('true');
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toMatchObject({
-      openIn: 'frame',
-      completionRule: 'on_confirm',
-    });
-  });
-
-  it('are done once opened again when they go back to a new tab', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'https://lessons.example.org/1');
-    await userEvent.click(screen.getByRole('radio', { name: F.onOpen }));
-    await userEvent.click(screen.getByRole('switch'));
-    await userEvent.click(screen.getByRole('switch'));
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toMatchObject({ completionRule: 'on_open' });
-  });
-
-  it('take a second embed code as what the first was asked for', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await userEvent.click(screen.getByRole('radio', { name: C.video }));
-    type(/^Address/, '<iframe src="https://lessons.example.org/1"></iframe>');
-    await press(C.add);
-    expect(screen.getByRole('radio', { name: C.video }).getAttribute('aria-checked')).toBe('true');
-    type(/^Address/, '<iframe src="https://lessons.example.org/2"></iframe>');
-    await press(C.added);
-    expect(latest[0]?.items.map(({ content }) => content)).toMatchObject([
-      { kind: 'link', url: 'https://lessons.example.org/1', activity: 'video', openIn: 'frame' },
-      { kind: 'link', url: 'https://lessons.example.org/2', activity: 'video', openIn: 'frame' },
-    ]);
-  });
-
-  it('are not added while something is wrong with them', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, 'learn.example.org');
-    await press(C.add);
-    expect(screen.getByText(FIELD_ERRORS.url)).toBeTruthy();
-    expect(outline()).toEqual(['Untitled: ']);
-  });
-
   it('are changed in the same dialog, which then closes', async () => {
     show();
     await fromMenu(C.itemActions('Why price comes up'), C.change);
@@ -264,74 +192,46 @@ describe('the items of a module', () => {
     expect(screen.getByText(C.removePackage(true))).toBeTruthy();
     expect(outline()[0]).toBe('The basics: Data safety');
   });
+
+  it('say first that progress can go down, once people have opened them', async () => {
+    show(opened(anItem(1, 'Opened', { started: true }), anItem(2, 'New')));
+    await fromMenu(C.itemActions('Opened'), C.remove);
+    expect(screen.getByRole('alertdialog').textContent).toContain(C.openedItem);
+    expect(outline()).toEqual(['One: Opened, New']);
+    await press(C.remove);
+    expect(outline()).toEqual(['One: New']);
+  });
+
+  it('say both of a package that people have opened', async () => {
+    show(opened(anItem(1, 'Game', { started: true, content: { kind: 'scorm' } })));
+    await fromMenu(C.itemActions('Game'), C.remove);
+    const question = screen.getByRole('alertdialog').textContent;
+    expect(question).toContain(`${C.openedItem} ${C.removePackage(true)}`);
+  });
 });
 
-describe('a link labelled Video', () => {
-  const file = 'https://files.example.org/talk.mp4';
-  const frame = () => screen.getByRole('switch', { name: LINK_COPY.frame });
-  const label = async (name: string) => {
-    await userEvent.click(screen.getByRole('combobox', { name: LINK_COPY.activity }));
-    await userEvent.click(screen.getByRole('option', { name }));
+describe('a module that is taken out', () => {
+  const askFor = async (...items: SavedItem[]) => {
+    show(opened(...items));
+    await fromMenu(C.moduleActions(1, 'One'), C.remove);
+    return screen.getByRole('alertdialog').textContent;
   };
 
-  it('opens inside the course when the address came first', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('false');
-    await label('Video');
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toEqual({
-      kind: 'link',
-      url: file,
-      activity: 'video',
-      openIn: 'frame',
-      completionRule: 'on_confirm',
-    });
+  it('says that progress can go down when people have opened a lesson in it', async () => {
+    const question = await askFor(anItem(1, 'New'), anItem(2, 'Opened', { started: true }));
+    expect(question).toContain(`${C.removeModule(2)} ${C.openedModule}`);
   });
 
-  it('opens inside once given a YouTube address, unless the author turns it off', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await label('Video');
-    const url = 'https://www.youtube.com/watch?v=abcDEF123_-';
-    type(/^Address/, url);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    await userEvent.click(frame());
-    type(/^Address/, `${url}&t=90`);
-    await press(C.add);
-    expect(latest[0]?.items[0]?.content).toEqual({
-      kind: 'link',
-      url: `${url}&t=90`,
-      activity: 'video',
-      completionRule: 'on_confirm',
-    });
-    // That choice was for the lesson just added.
-    await label('Video');
-    type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
+  it('says nothing of progress while nobody has', async () => {
+    const question = await askFor(anItem(1, 'New'));
+    expect(question).toContain(C.removeModule(1));
+    expect(question).not.toContain('progress');
   });
+});
 
-  it('needs an address that plays in a frame and goes back to a tab for another activity', async () => {
-    show(FIRST_DRAFT);
-    await openNew('Untitled');
-    await label('Video');
-    for (const url of [
-      '',
-      'https://',
-      'https://videos.example.org/watch/12',
-      'http://files.example.org/talk.mp4',
-      `https://${window.location.hostname}/talk.mp4`,
-    ]) {
-      type(/^Address/, url);
-      expect(frame().getAttribute('aria-checked')).toBe('false');
-    }
-    type(/^Address/, file);
-    expect(frame().getAttribute('aria-checked')).toBe('true');
-    await label('Assessment');
-    expect(frame().getAttribute('aria-checked')).toBe('false');
-  });
+describe('a link labelled Video that is there', () => {
+  const file = 'https://files.example.org/talk.mp4';
+  const frame = () => screen.getByRole('switch', { name: LINK_COPY.frame });
 
   it('keeps an existing lesson in a new tab when edited', async () => {
     const content = {
@@ -355,16 +255,13 @@ describe('items from the library', () => {
 
   it('go in as they are, say so, and leave the dialog open for the next', async () => {
     show(FIRST_DRAFT);
-    await press(C.addItemTo('Untitled'));
+    await openNew('Untitled', 'library');
     await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
     const added = button('Added Sales guide');
     // The second press of a double click.
     await userEvent.click(added);
     expect(outline()).toEqual(['Untitled: Sales guide']);
     expect(screen.getByRole('dialog').textContent).toContain('Sales guide added to Untitled.');
-    expect(screen.queryByRole('button', { name: C.add })).toBeNull();
-    await userEvent.click(screen.getByRole('tab', { name: C.fromNew }));
-    expect(button(C.add)).toBeTruthy();
     expect(sent()).toEqual([
       { title: 'Sales guide', description: 'Read this first.', libraryItemId: 'library-1' },
     ]);
@@ -374,7 +271,7 @@ describe('items from the library', () => {
 
   it('are said to be in the module they went to, also when another is chosen after', async () => {
     show();
-    await press(C.addItemTo('Practice'));
+    await openNew('Practice', 'library');
     await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
     await userEvent.click(screen.getByRole('combobox', { name: C.into }));
     await userEvent.click(screen.getByRole('option', { name: /The basics/ }));
@@ -383,11 +280,10 @@ describe('items from the library', () => {
 
   it('are still copied with another title, and not with another address', async () => {
     show(FIRST_DRAFT);
-    await press(C.addItemTo('Untitled'));
+    await openNew('Untitled', 'library');
     await userEvent.click(await screen.findByRole('button', { name: 'Add Sales guide' }));
     await press(C.done);
     await fromMenu(C.itemActions('Sales guide'), C.change);
-    expect(screen.queryByRole('tab')).toBeNull();
     type(/^Title/, 'Our guide');
     await press(C.save);
     expect(sent()).toMatchObject([{ title: 'Our guide', libraryItemId: 'library-1' }]);
@@ -403,12 +299,10 @@ describe('items from the library', () => {
 describe('packages', () => {
   it('are chosen in the same dialog, which says what is saved first', async () => {
     show(undefined, { packages: { ...packages, note: C.packageSaves } });
-    await openNew('Practice');
-    await userEvent.click(screen.getByRole('radio', { name: C.package }));
-    expect(screen.queryByRole('textbox', { name: /^Address/ })).toBeNull();
+    await openNew('Practice', 'package');
     expect(screen.getByText(new RegExp(C.packageSaves))).toBeTruthy();
     expect(button(P.choose)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: C.add })).toBeNull();
+    expect(screen.queryByRole('button', { name: ADD_LABEL.link })).toBeNull();
   });
 
   it('are replaced from the menu, which says that the name and place stay', async () => {

@@ -36,6 +36,40 @@ says('the field asks for the email the page before asked for, and still takes a 
 // same words for the tip and for the name a screen reader says.
 says('the round arrow says what it does', { restartLoginTooltip: 'Start again' });
 
+// It can come right after an emailed code, so it says which code it wants.
+says('the second step asks for the code of the authenticator app', {
+  loginOtpOneTime: 'Code from your authenticator app',
+  missingTotpMessage: 'Enter the code from your authenticator app.',
+  invalidTotpMessage: "That code isn't right. Enter the newest one from your authenticator app.",
+});
+
+test('a locked account gets the same answer as a wrong code', () => {
+  for (const kind of ['Temporarily', 'Permanently']) {
+    assert.equal(say(`account${kind}DisabledMessageTotp`), say('invalidTotpMessage'));
+  }
+});
+
+test('setting up the app takes plain words', () => {
+  assert.equal(say('authenticatorCode'), 'Code from the app');
+  const keys = [
+    ...['loginTotpTitle', 'configureTotpMessage', 'reauthenticate', 'loginTotpDeviceName'],
+    ...['loginTotpStep1', 'loginTotpStep2', 'loginTotpStep3', 'loginTotpStep3DeviceName'],
+    ...['loginTotpUnableToScan', 'loginTotpScanBarcode', 'loginTotpManualStep2'],
+    ...['loginTotpManualStep3', 'missingTotpDeviceNameMessage'],
+  ];
+  for (const key of keys) {
+    // Without words of our own Keycloak shows its own, and `say` gives the key.
+    assert.notEqual(say(key), key);
+    assert.doesNotMatch(say(key), /\bOTP\b|barcode|re-?authenticate|application|generator/i, key);
+  }
+});
+
+test('setting up the app names as many digits as the code has', () => {
+  const realm = JSON.parse(readFileSync('deploy/keycloak/lms-realm.json', 'utf8'));
+  const digits = say('loginTotpStep3').match(/(\d+)-digit/)?.[1];
+  assert.equal(Number(digits), realm.otpPolicyDigits);
+});
+
 says('a person who forgot the password can ask for a link', {
   doForgotPassword: 'Forgot password?',
   emailForgotTitle: 'Forgot your password?',
@@ -54,6 +88,13 @@ says('the page for a new password asks for it twice, in plain words', {
   passwordNew: 'New password',
   passwordConfirm: 'New password again',
   logoutOtherSessions: 'Sign out on my other devices',
+});
+
+says('a new person is asked for their name in plain words', {
+  loginProfileTitle: "What's your name?",
+  updateProfileMessage: "You're almost in. Enter your name to finish signing in.",
+  'error-user-attribute-required': 'Fill this in to continue.',
+  'error-person-name-invalid-character': "A name can't have signs like &, # or a comma.",
 });
 
 // Keycloak ends every account change on this page, so it cannot name the password.

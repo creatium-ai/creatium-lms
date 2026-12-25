@@ -3,6 +3,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { aiProviderAction } from '../actions';
 import { ProviderSection } from '../ProviderSection';
 
@@ -12,7 +13,7 @@ const action = vi.mocked(aiProviderAction);
 const KEY = 'test-key-0001';
 const saved = {
   lastFour: '0001',
-  changedAt: '2026-12-20T10:00:00.000Z',
+  changedAt: '2026-12-19T20:00:00.000Z',
   changedBy: 'Asha Rao',
   unreadable: false,
 };
@@ -87,9 +88,15 @@ describe('adding a key', () => {
 });
 
 describe('a saved key', () => {
+  it('says who changed it, and on which day of the reader’s own', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    show(withKey());
+    expect(screen.getByText(/^Changed/).textContent).toBe('Changed 20 Dec 2026 by Asha Rao');
+    vi.unstubAllEnvs();
+  });
+
   it('is replaced only when asked', async () => {
     show(withKey());
-    expect(screen.getByText('Changed Dec 20, 2026 by Asha Rao')).toBeTruthy();
     expect(screen.queryByLabelText(/API key/)).toBeNull();
     await press('Replace');
     expect(screen.getByLabelText('New API key')).toBeTruthy();
@@ -151,10 +158,10 @@ describe('a saved key', () => {
 
 describe('when it cannot be set up', () => {
   it.each([
-    ['no_install_key', /set CONNECTOR_SECRETS_KEY/],
-    ['bad_install_key', /cannot be used/],
-    ['internal_only', /CONTEXT_INSTALL_MODE to connected/],
-  ] as const)('says what IT has to do for %s, and offers no form', (status, text) => {
+    ['no_install_key', /Whoever runs your server can set that up/],
+    ['bad_install_key', /Whoever runs your server can find the reason/],
+    ['internal_only', /Whoever runs your server can change that/],
+  ] as const)('says whom to ask for %s, and offers no form', (status, text) => {
     show(settings({ status }));
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
@@ -174,9 +181,20 @@ describe('when it cannot be set up', () => {
   });
 
   it('says that an action did not work', async () => {
-    action.mockRejectedValue(new Error('gone'));
+    action.mockResolvedValue({ kind: 'failed' });
     show(withKey());
     await press('Save');
     expect(within(await screen.findByRole('alert')).getByText(/did not work/)).toBeTruthy();
+  });
+
+  it('says that a save may have worked when no answer came, and keeps the key to try again', async () => {
+    action.mockRejectedValue(new Error('gone'));
+    show(settings());
+    await userEvent.type(screen.getByLabelText('API key'), KEY);
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(UNSURE_MESSAGE);
+    expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe(KEY);
+    await press('Check key');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/did not work/);
   });
 });

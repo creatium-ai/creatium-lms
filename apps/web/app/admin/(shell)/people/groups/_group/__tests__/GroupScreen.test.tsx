@@ -253,7 +253,7 @@ describe('a change overtaken by someone else', () => {
   const expectReasonHasFocus = async (text: string): Promise<void> => {
     const reason = screen.getByRole('alert');
     expect(reason.textContent).toContain(text);
-    await waitFor(() => expect(document.activeElement).toBe(reason.parentElement));
+    await waitFor(() => expect(document.activeElement).toBe(reason.closest('[tabindex]')));
   };
 
   it('sends only what this form changed after another admin renamed the group', async () => {
@@ -298,7 +298,7 @@ describe('deleting', () => {
     show();
     await click('Delete group');
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent).toContain('2 people are in it. They stay in your organisation.');
+    expect(dialog.textContent).toContain('2 people are in it. They stay in your organization.');
     await confirm('Delete group');
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/admin/people/groups?deleted=1'));
   });
@@ -373,5 +373,18 @@ describe('when there is no group to show', () => {
     const search = screen.getByRole('searchbox', { name: 'Search members by name or email' });
     expect((search as HTMLInputElement).value).toBe('len');
     expect(button('Edit group')).toBeTruthy();
+  });
+});
+
+describe('giving the group a course', () => {
+  it('is offered to someone who may assign courses, also where the members cannot be changed', () => {
+    show({ view: view({ source: 'scim' }), canGiveCourse: true });
+    expect(button('Give a course')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add people' })).toBeNull();
+  });
+
+  it('is not offered to anyone else', () => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Give a course' })).toBeNull();
   });
 });

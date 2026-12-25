@@ -13,16 +13,20 @@ import { PHOTOS } from './picture';
 import * as S from './setup-styles';
 import { SidePhoto } from './SidePhoto';
 import { StepFrame, type StepBase } from './StepFrame';
-import { useEmails, type TypedEmail } from './useEmails';
+import { useEmails } from './useEmails';
 import type { Finish } from './useFinish';
+import { useTypedEmails, type TypedEmail } from './useTypedEmails';
 
 const LOST = { kind: 'lost' } as const;
 type Refused = Exclude<TeamResult, SentInvites> | typeof LOST;
 
+// The words of the People page send the reader to its list, which setup does not have.
+const REFUSED: typeof W.SEND_REFUSED = { ...W.SEND_REFUSED, unreachable: C.unclear };
+
 function wordsFor(result: Refused): string {
   switch (result.kind) {
     case 'lost':
-      return W.NOT_SENT;
+      return REFUSED.unreachable;
     case 'other_company':
       return COPY.refused;
     case 'company_limit':
@@ -32,7 +36,7 @@ function wordsFor(result: Refused): string {
     default:
       return result.reason === 'not_allowed'
         ? C.refused
-        : W.withReference(W.SEND_REFUSED[result.reason], result.requestId);
+        : W.withReference(REFUSED[result.reason], result.requestId);
   }
 }
 
@@ -52,15 +56,20 @@ const isSettled = ({ results, makesAccounts }: SentInvites): boolean =>
   !needsAccount(results, makesAccounts) &&
   results.map(rowOf).every(({ status }) => status === 'sent' || status === 'member');
 
-/** Who was invited. Kept while setup is open: a link is shown once, and may not be copied yet. */
-export function useInvited() {
+/**
+ * Who is to be invited, then who was. Kept while setup is open: a link is shown once, and may not
+ * be copied yet.
+ */
+export function useInvited(owner: string) {
+  const typed = useTypedEmails(owner);
   const [sent, setSent] = useState<SentInvites | null>(null);
   const [rows, setRows] = useState<ResultRow[]>([]);
   const keep = (result: SentInvites) => {
     setSent(result);
     setRows(result.results.map(rowOf));
+    typed.forget();
   };
-  return { sent, rows, setRows, keep };
+  return { typed, sent, rows, setRows, keep };
 }
 
 type Invited = ReturnType<typeof useInvited>;
@@ -106,7 +115,7 @@ export function PeopleStep(props: PeopleStepProps): JSX.Element {
   const onNext = () => void finish.run();
   const results = useRef<HTMLHeadingElement>(null);
   const { busy, problem, forget, send } = useSend(organisationId, invited, onNext);
-  const list = useEmails(forget);
+  const list = useEmails(invited.typed, forget);
   const submit = () => (sent ? onNext() : void send(list.take(list.draft)));
   return (
     <StepFrame

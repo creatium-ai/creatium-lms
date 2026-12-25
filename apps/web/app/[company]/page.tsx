@@ -5,8 +5,8 @@ import { LEARNER_HOME } from '../(learner)/_ui/routes';
 import LearnerLayout from '../(learner)/layout';
 import { companyAddresses, readCompany } from '../_api/company';
 import { companyBrand } from '../_api/company-brand';
-import { loadMe, type Me, type MeResult } from '../_api/me';
-import { readMyLms } from '../_api/my-lms';
+import { loadMe, type MeResult } from '../_api/me';
+import { isAnotherOfMine } from '../_lms/address';
 import { openLmsPath } from '../_lms/paths';
 import { ENTRY_COPY } from '../admin/_entry/copy';
 import { signInPage } from '../admin/_entry/state-screen';
@@ -33,12 +33,6 @@ export async function generateMetadata({ params }: PageProps) {
     return { title: `${ENTRY_COPY.signIn} · ${result.data.name}` };
   }
   return { title: tabTitle(result.failure.status === 404 ? 'Page not found' : ENTRY_COPY.signIn) };
-}
-
-/** Whether it is one of the account's other LMSs. Asked only of those who may have one. */
-async function isAnotherOfMine({ manyLms }: Me, address: string): Promise<boolean> {
-  const mine = manyLms ? await readMyLms() : null;
-  return !!mine?.ok && mine.data.items.some(({ slug, open }) => slug === address && !open);
 }
 
 /** Where someone who is not signed out goes from a company's address. */
@@ -75,5 +69,6 @@ export default async function CompanyPage({ params }: PageProps) {
   if (who.kind !== 'signed_out') {
     redirect(await wayOn(who, company));
   }
-  return signInPage(true, companyBrand(company, result.data));
+  const { ownSignIn } = result.data;
+  return signInPage(true, companyBrand(company, result.data), { ownSignIn });
 }

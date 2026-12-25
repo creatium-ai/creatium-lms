@@ -41,15 +41,25 @@ async function readCourses(): Promise<Read | null> {
   return null;
 }
 
-/** The course that was asked for, else one that was started. */
-async function homeCourses(asked: string | undefined): Promise<HomeCourses> {
+interface HomeChoice {
+  /** The course in the address, if any. */
+  asked?: string;
+  /** With nothing started, open on the course due soonest. */
+  bySoonest?: boolean;
+  /** The course the person was in last, for a theme that opens on it. */
+  last?: Promise<string | undefined>;
+}
+
+/** The course that was asked for, else the one they were in last, else one that was started. */
+async function homeCourses({ asked, bySoonest, last }: HomeChoice): Promise<HomeCourses> {
   const read = await readCourses();
   if (read === null) {
     return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
   }
   const { items, hasMore } = read;
-  const found = asked === undefined ? null : await findCourse(asked, items);
-  const active = found ?? firstOf(items);
+  const wanted = asked ?? (await last);
+  const found = wanted === undefined ? null : await findCourse(wanted, items);
+  const active = found ?? firstOf(items, bySoonest);
   return {
     courses: courseCards(items),
     hasMore,
@@ -58,17 +68,17 @@ async function homeCourses(asked: string | undefined): Promise<HomeCourses> {
   };
 }
 
-/** Everything the home needs. `asked` is the course in the address, if any. */
-export async function loadLearnerHome(asked?: string): Promise<ApiResult<LearnerHome>> {
+/** Everything the home needs. */
+export async function loadLearnerHome(choice: HomeChoice = {}): Promise<ApiResult<LearnerHome>> {
   if (usesSample()) {
     const coach = coachFromSettings();
     const shown = coach.href === null ? SAMPLE_HOME.coach : coach;
-    return { ok: true, data: { ...SAMPLE_HOME, coach: shown, ...(await homeCourses(asked)) } };
+    return { ok: true, data: { ...SAMPLE_HOME, coach: shown, ...(await homeCourses(choice)) } };
   }
   const [coach, profile, courses] = await Promise.all([
     loadCoach(),
     loadProfile(),
-    homeCourses(asked),
+    homeCourses(choice),
   ]);
   if (!profile.ok) {
     return profile;

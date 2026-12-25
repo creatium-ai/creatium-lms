@@ -1,9 +1,21 @@
 import { ScormPackage, UploadedScormItem } from '@open-lms/contracts';
-import { addScormPackage, type Database, type ScormPackageRow } from '@open-lms/db';
+import {
+  addScormLessons,
+  addScormPackage,
+  type AuditActor,
+  type Database,
+  type LessonGroup,
+  type NewScormLesson,
+  type ScormPackageRow,
+} from '@open-lms/db';
 import { type Api } from '../http/route.js';
-import { SCORM_MANIFEST } from '../scorm/package/manifest.js';
+import { type FoundPackage } from '../scorm/package/import.js';
+import { type Lesson, type PackageLaunch, SCORM_MANIFEST } from '../scorm/package/manifest.js';
+import { refuse } from '../scorm/package/problems.js';
 import { type ObjectStore } from '../storage/object-store.js';
 import { iso } from './course-shapes.js';
+import { type StoredPackage } from './package-import.js';
+import { type Place } from './package-place.js';
 import { registerPackageUpload } from './package-upload.js';
 
 const toPackage = (row: ScormPackageRow): ScormPackage => ({
@@ -18,20 +30,69 @@ const toPackage = (row: ScormPackageRow): ScormPackage => ({
   createdAt: iso(row.createdAt),
 });
 
+const lessonsOf = (groups: readonly LessonGroup<Lesson>[]): LessonGroup<NewScormLesson>[] =>
+  groups.map(({ title, lessons }) => ({
+    title,
+    lessons: lessons.map(({ settings, launchHref, title: name }) => ({
+      title: name,
+      launchHref,
+      settings: { ...settings },
+    })),
+  }));
+
+/** Every lesson has a list of all the files, so a big package can have only so many lessons. */
+const MAX_LISTED_FILES = 100_000;
+
+/** Several lessons need a module, where each becomes an item. */
+function checkLessons({ launch, fileCount }: FoundPackage<PackageLaunch>, { target }: Place): void {
+  const count = 1 + (launch.otherLaunchFiles?.length ?? 0);
+  if (count === 1) {
+    return;
+  }
+  if (!target || !('moduleId' in target)) {
+    refuse(
+      'multi_sco_unsupported',
+      `The package has ${count} lessons, and there is place for one here. Add it to a module of a course, where each lesson becomes an item.`,
+    );
+  }
+  if (count * fileCount > MAX_LISTED_FILES) {
+    refuse(
+      'too_many_lessons',
+      `The package has ${count} lessons and ${fileCount} files, which is too much for one upload. Split it into smaller packages.`,
+    );
+  }
+}
+
+const added = (
+  db: Database,
+  actor: AuditActor,
+  { target, ...stored }: StoredPackage,
+  { title, launchHref, settings, warnings, groups }: PackageLaunch,
+) => {
+  const all = { ...stored, scormVersion: settings.scormVersion, warnings };
+  if (groups && target && 'moduleId' in target) {
+    return addScormLessons(db, actor, {
+      ...all,
+      moduleId: target.moduleId,
+      groups: lessonsOf(groups),
+    });
+  }
+  return addScormPackage(db, actor, {
+    ...all,
+    target,
+    title,
+    launchHref,
+    settings: { ...settings },
+  });
+};
+
 export function registerScormPackageRoutes(api: Api, db: () => Database, store?: ObjectStore) {
   registerPackageUpload(api, db, store, {
     kind: 'scorm',
     label: 'SCORM',
     manifest: SCORM_MANIFEST,
-    add: (database, actor, stored, { title, launchHref, settings, warnings }) =>
-      addScormPackage(database, actor, {
-        ...stored,
-        scormVersion: settings.scormVersion,
-        title,
-        launchHref,
-        settings: { ...settings },
-        warnings,
-      }),
+    check: checkLessons,
+    add: added,
     shape: ScormPackage,
     itemShape: UploadedScormItem,
     toShape: toPackage,

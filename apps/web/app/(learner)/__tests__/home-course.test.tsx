@@ -51,6 +51,8 @@ const open = async (course?: string) =>
 const active = () => within(screen.getByRole('region', { name: 'Active course' }));
 
 beforeEach(() => {
+  // Written on Paper. The home of Atlas has a test of its own.
+  vi.stubEnv('LEARNER_THEME', 'paper');
   vi.resetAllMocks();
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: PROFILE });
@@ -58,7 +60,10 @@ beforeEach(() => {
   vi.mocked(readMyCourse).mockResolvedValue(DOWN);
   hasCourses([NEW, BEGUN]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 it('opens on the started course, at its next lesson, with its modules', async () => {
   await open();
@@ -91,4 +96,14 @@ it('keeps the course when only its modules could not load', async () => {
   expect(screen.getByText('The modules could not load.')).toBeTruthy();
   const next = active().getByRole('link', { name: 'Continue Begun' });
   expect(next.getAttribute('href')).toBe('/courses/begun');
+});
+
+it('goes on with the lesson added to a finished course', async () => {
+  const finished = { state: 'completed', completedAt: '2026-12-08T09:00:00.000Z' } as const;
+  hasCourses([named('grown', 'Grown', { ...finished, itemCounts: { total: 3, completed: 2 } })]);
+  vi.mocked(readMyOutline).mockResolvedValue({ ok: true, data: outline(finished) });
+  await open();
+  expect(active().getByText('1 new lesson')).toBeTruthy();
+  const next = active().getByRole('link', { name: 'Continue Grown' });
+  expect(next.getAttribute('href')).toContain(`/items/${ITEMS.objections}`);
 });

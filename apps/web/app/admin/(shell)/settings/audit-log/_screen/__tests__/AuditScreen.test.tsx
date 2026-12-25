@@ -1,4 +1,4 @@
-import type { AuditEvent } from '@open-lms/contracts';
+import type { AuditEvent, AuditParty } from '@open-lms/contracts';
 import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -25,6 +25,10 @@ const recordsView = (
   names: NO_NAMES,
   records,
   units: { u1: 'Sales' },
+  connections: {
+    t1: '2026-10-14T14:20:00.000Z',
+    t2: '2026-11-03T08:05:00.000Z',
+  },
   next,
   recovered: false,
 });
@@ -49,6 +53,40 @@ describe('the records', () => {
     const details = { role: 'manager', unitId: 'u1' };
     show(recordsView([anAuditEvent({ action: 'unit.role_given', details })]));
     expect(screen.getAllByText('Where: Sales')).not.toHaveLength(0);
+  });
+
+  it('tells directory connections with no name apart by when they were made', () => {
+    const connection = (id: string): AuditEvent['subject'] => ({
+      type: 'scim_token',
+      id,
+      name: null,
+      status: 'revoked',
+    });
+    const [first, second, third] = ['t1', 't2', 't3'].map(connection);
+    const action = 'scim_token.revoked';
+    const about = anAuditEvent({ id: 'r1', action, subject: first });
+    const unread = anAuditEvent({ id: 'r3', action, subject: third });
+    show(recordsView([about, anAuditEvent({ id: 'r2', actor: second }), unread]));
+    const rows = list().getAllByRole('listitem');
+    const said = rows.map((row) => row.textContent);
+    expect(said[0]).toMatch(/Directory connection made 14 Oct.*Disconnected/);
+    expect(rows[0]?.querySelector('time[datetime="2026-10-14T14:20:00.000Z"]')).toBeTruthy();
+    expect(said[1]).toMatch(/^Directory connection made 3 Nov/);
+    expect(said[2]).toContain('A directory connection with no name');
+  });
+
+  it('draws a directory connection with no name as a sync, not as someone who is gone', () => {
+    const by = (id: string, changes: Partial<AuditParty>): AuditEvent => {
+      const actor: AuditParty = { type: 'scim_token', id, name: null, status: 'active' };
+      return anAuditEvent({ id, actor: { ...actor, ...changes } });
+    };
+    const gone = by('t3', { type: 'person', status: 'deleted' });
+    show(recordsView([by('t1', {}), by('t2', { status: 'revoked' }), gone]));
+    const faces = list()
+      .getAllByRole('listitem')
+      .map((row) => row.firstElementChild);
+    expect(faces.map((face) => face?.querySelector('svg') !== null)).toEqual([true, true, false]);
+    expect(faces.map((face) => face?.textContent)).toEqual(['', '', '']);
   });
 
   it('names who, what and the details, with links to people', () => {

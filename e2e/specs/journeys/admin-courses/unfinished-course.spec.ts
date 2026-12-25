@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
+import type { Page } from '@playwright/test';
 import { test as interrupted } from '../../../fixtures/learner';
 import { expect, test } from '../../../fixtures/test';
+import { controlCourses, courseRequests } from '../../../helpers/courses-api';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
 import { expectTouchTarget } from '../../../helpers/targets';
@@ -139,6 +142,21 @@ test('the first step is back after the browser goes Back and Forward', async ({
   });
 });
 
+test('its address opened again opens the step it was left on', async ({ page, signInAs }) => {
+  const courses = new CoursesPage(page);
+  const notice = courses.main.getByRole('status').filter({ hasText: RESTORED });
+  await signInAs('author');
+  await courses.startCourse(NAME);
+  await courses.addPage(PAGE);
+  await courses.toPreview(NAME);
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.goto('/admin/courses/new');
+  await expect(notice).toBeVisible();
+  await expect(courses.button(/^Save (as )?draft$/)).toBeVisible();
+  await expect(page).toHaveURL(/step=preview$/);
+});
+
 test('the next person to sign in in the same tab starts from an empty form', async ({
   page,
   signInAs,
@@ -164,6 +182,24 @@ test('the next person to sign in in the same tab starts from an empty form', asy
   await expect.poll(kept).toBeNull();
 });
 
+/** Saves the draft, and reloads once the server has saved it but before its answer arrives. */
+async function saveWithoutAnswer(page: Page, courses: CoursesPage): Promise<void> {
+  let answered = false;
+  await page.route('**/admin/courses/new**', async (route) => {
+    if (!route.request().headers()['next-action']) {
+      await route.continue();
+      return;
+    }
+    // Let the action finish, but hold its response until the reload cancels the request.
+    const response = await route.fetch();
+    answered = response.ok();
+  });
+  await courses.button(/^Save (as )?draft$/).click();
+  await expect.poll(() => answered).toBe(true);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+}
+
 interrupted(
   'reload after the server saves but before its answer arrives',
   async ({ pageExpecting, signInAs }) => {
@@ -176,20 +212,7 @@ interrupted(
     await courses.addPage(PAGE);
     await courses.toPreview('Interrupted draft');
 
-    let answered = false;
-    await page.route('**/admin/courses/new**', async (route) => {
-      if (!route.request().headers()['next-action']) {
-        await route.continue();
-        return;
-      }
-      // Let the action finish, but hold its response until the reload cancels the request.
-      const response = await route.fetch();
-      answered = response.ok();
-    });
-    await courses.button(/^Save (as )?draft$/).click();
-    await expect.poll(() => answered).toBe(true);
-    page.once('dialog', (dialog) => void dialog.accept());
-    await page.reload();
+    await saveWithoutAnswer(page, courses);
     await expect(courses.main.getByText(/may already be in your list as a draft/)).toBeVisible();
     await expect(courses.button('Start again')).toBeVisible();
     await expect(courses.main.getByRole('link', { name: 'View courses' })).toBeVisible();
@@ -203,6 +226,37 @@ interrupted(
     await expect(courses.heading('Your courses')).toBeVisible();
     await courses.search.fill('Interrupted draft');
     await expect(courses.main.getByText('Interrupted draft', { exact: true })).toHaveCount(1);
+  },
+);
+
+interrupted(
+  'saving again after a lost answer leaves a colleague’s draft of the same name alone',
+  async ({ pageExpecting, signInAs, request }) => {
+    const page = await pageExpecting([
+      /^request failed: \S+\/admin\/courses\/new\?step=preview \(net::ERR_ABORTED\)$/,
+    ]);
+    const courses = new CoursesPage(page);
+    const colleagues = randomUUID();
+    const token = await signInAs('author');
+    await courses.startCourse(NAME);
+    await courses.addPage(PAGE);
+    await courses.toPreview(NAME);
+    // Made first, so it is also the first of that name in the list.
+    await controlCourses(request, token, { op: 'draft', id: colleagues, title: NAME });
+
+    await saveWithoutAnswer(page, courses);
+    await page.unroute('**/admin/courses/new**');
+    await courses.button(/^Save (as )?draft$/).click();
+    await expect(courses.main.getByText(/Course saved as a draft/)).toBeVisible();
+    await expect(courses.link(/^learn\.example\.org\/price-talk/)).toBeVisible();
+
+    const touched = (await courseRequests(request, token)).filter((line) =>
+      line.includes(colleagues),
+    );
+    expect(touched).toEqual([]);
+    await courses.open();
+    await courses.search.fill(NAME);
+    await expect(courses.main.getByText(NAME, { exact: true })).toHaveCount(2);
   },
 );
 

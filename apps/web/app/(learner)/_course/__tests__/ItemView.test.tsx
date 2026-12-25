@@ -262,6 +262,14 @@ describe('a course that changed', () => {
     expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
   });
 
+  it('says the item is gone, not the course, on "I have finished"', async () => {
+    vi.mocked(confirmFinished).mockResolvedValue(refused('not_found', 404));
+    show(ITEMS.pricing, started(ITEMS.pricing));
+    await press('I have finished');
+    expect(screen.getByText('This item is not in the course')).toBeTruthy();
+    expect(goesTo('Back to Sales onboarding')).toBe(COURSE);
+  });
+
   it('says so too when the item left the course while its page was open', () => {
     const { rerender } = show(ITEMS.game);
     rerender(view(ITEMS.game, only(ITEMS.welcome)));
@@ -290,5 +298,21 @@ describe('a course that changed', () => {
     show(ITEMS.objections, { ...finished(), available: false });
     expect(screen.getByText('This course is no longer available.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /video/ })).toBeNull();
+  });
+
+  it('leads to no other lesson of a course that was taken offline', () => {
+    show(ITEMS.objections, { ...finished(), available: false });
+    expect(screen.queryByRole('navigation', { name: 'Curriculum' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^(Next|Previous) lesson/ })).toBeNull();
+    expect(goesTo('Sales onboarding')).toBe(COURSE);
+  });
+
+  it('takes the list and the next lesson away when a read finds the course offline', async () => {
+    vi.mocked(launchItem).mockResolvedValue({ ok: true, data: itemAnswer() });
+    const { rerender } = show(ITEMS.objections);
+    expect(link(/^Next lesson/)).toBeTruthy();
+    rerender(view(ITEMS.objections, { ...finished(), available: false }));
+    expect(screen.queryByRole('navigation', { name: 'Curriculum' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Next lesson/ })).toBeNull();
   });
 });

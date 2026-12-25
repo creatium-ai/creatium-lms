@@ -7,7 +7,12 @@ import {
   type Brand,
 } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
-import type { ApiFailure, ApiResult, CompanyLimit } from '../../../../_api/admin-call';
+import type {
+  AccountState,
+  ApiFailure,
+  ApiResult,
+  CompanyLimit,
+} from '../../../../_api/admin-call';
 import {
   removePicture,
   saveLook,
@@ -17,6 +22,7 @@ import {
   type BrandView,
   type PictureKind,
 } from '../../../../_api/brand';
+import { mayBeDone } from '../../../../_api/may-be-done';
 
 export type ChangeFailure =
   | 'invalid'
@@ -24,6 +30,8 @@ export type ChangeFailure =
   | 'signed_out'
   /** Another LMS was opened in this browser, so the API refused the page of this one. */
   | 'company_changed'
+  | 'company_closed'
+  | 'deactivated'
   | 'failed'
   /** No answer that can be read came, so it may or may not have been saved. */
   | 'unreachable';
@@ -39,8 +47,8 @@ const WHY: Readonly<Record<ApiFailure['kind'], ChangeFailure>> = {
   account: 'signed_out',
   forbidden: 'refused',
   invalid: 'invalid',
-  unavailable: 'unreachable',
-  unreadable: 'unreachable',
+  unavailable: 'failed',
+  unreadable: 'failed',
   not_found: 'failed',
   conflict: 'failed',
   too_broad: 'failed',
@@ -48,17 +56,21 @@ const WHY: Readonly<Record<ApiFailure['kind'], ChangeFailure>> = {
 };
 const INVALID: BrandResult = { kind: 'invalid' };
 
+/** Signing in again helps with none of these, so each has words of its own. */
+const OWN_REASONS = ['company_changed', 'company_closed', 'deactivated'] as const;
+type OwnReason = (typeof OWN_REASONS)[number];
+const isOwnReason = (state: AccountState): state is OwnReason =>
+  OWN_REASONS.some((reason) => reason === state);
+
 /** Why a change was not saved, in the words this page and the coach's have for it. */
 export function pictureFailure(answer: ApiFailure): PictureFailure {
   if (answer.kind === 'conflict' && answer.companyLimit) {
     return answer.companyLimit;
   }
-  if (answer.kind === 'account' && answer.state === 'company_changed') {
-    return { kind: 'company_changed' };
+  if (answer.kind === 'account' && isOwnReason(answer.state)) {
+    return { kind: answer.state };
   }
-  // The API turns a caller away before doing anything when it cannot check who they are.
-  const nothingDone = answer.kind === 'unavailable' && answer.reason === 'auth';
-  return { kind: nothingDone ? 'failed' : WHY[answer.kind] };
+  return { kind: mayBeDone(answer) ? 'unreachable' : WHY[answer.kind] };
 }
 
 function outcomeOf(answer: ApiResult<Brand>): BrandResult {

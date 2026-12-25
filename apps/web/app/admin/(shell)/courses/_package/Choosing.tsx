@@ -33,12 +33,13 @@ export function Refused({ fileName, reasons }: NonNullable<PackageState['refused
 
 interface ChoosingProps {
   onChoose: (file: File) => void;
+  hint?: string;
   /** The button that had focus went with the upload that was cancelled. */
   takeFocus: boolean;
 }
 
 /** Where a zip is dropped or chosen. */
-export function Choosing({ onChoose, takeFocus }: ChoosingProps): JSX.Element {
+export function Choosing({ onChoose, hint = C.hint, takeFocus }: ChoosingProps): JSX.Element {
   const area = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) {
@@ -49,7 +50,7 @@ export function Choosing({ onChoose, takeFocus }: ChoosingProps): JSX.Element {
     <S.Area ref={area} tabIndex={-1}>
       <FileDrop
         label={C.file}
-        hint={C.hint}
+        hint={hint}
         dropText={C.drop}
         buttonLabel={C.choose}
         accept={ACCEPT}

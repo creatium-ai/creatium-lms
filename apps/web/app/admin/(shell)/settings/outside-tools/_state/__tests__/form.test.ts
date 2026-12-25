@@ -10,6 +10,7 @@ const TYPED: ToolValues = {
   keyKind: 'jwks_url',
   keyUrl: 'https://tool.example.org/jwks',
   keyText: '',
+  custom: '',
   allowedFields: [],
 };
 const bodyOf = (values: ToolValues, tool = null as Parameters<typeof checkTool>[1]) => {
@@ -47,6 +48,18 @@ describe('a new tool', () => {
     expect(bodyOf(pasted)).toMatchObject({ key: { kind: 'public_key', key: 'a key' } });
   });
 
+  it('sends the custom parameters that were typed', () => {
+    const custom = 'level=beginner\ncourseId=';
+    expect(bodyOf({ ...TYPED, custom })).toMatchObject({
+      custom: { level: 'beginner', courseId: '' },
+    });
+  });
+
+  it('names custom parameters that are wrong together with the other fields', () => {
+    expect(bodyOf({ ...TYPED, custom: 'level' })).toEqual(['custom']);
+    expect(bodyOf({ ...TYPED, name: '', custom: 'level' })).toEqual(['name', 'custom']);
+  });
+
   it('names every field that is wrong, and not the redirect that was left empty', () => {
     expect(bodyOf(valuesOf(null))).toEqual(['name', 'loginUrl', 'targetLinkUri', 'keyUrl']);
     expect(bodyOf({ ...TYPED, keyKind: 'public_key' })).toEqual(['keyText']);
@@ -77,8 +90,21 @@ describe('a tool that is there', () => {
     expect(bodyOf({ ...valuesOf(tool), keyKind: 'public_key' }, tool)).toEqual(['keyText']);
   });
 
-  it('leaves alone what the form does not show', () => {
-    expect(bodyOf(valuesOf(aTool()), aTool())).not.toHaveProperty('custom');
+  it('shows its custom parameters, and sends them only when they were changed', () => {
+    const tool = aTool({ custom: { level: 'one', unit: '3' } });
+    const values = valuesOf(tool);
+    expect(values.custom).toBe('level=one\nunit=3');
+    expect(bodyOf(values, tool)).not.toHaveProperty('custom');
+    expect(bodyOf({ ...values, custom: 'level=two' }, tool)).toMatchObject({
+      custom: { level: 'two' },
+    });
+    expect(bodyOf({ ...values, custom: '' }, tool)).toMatchObject({ custom: {} });
+  });
+
+  it('leaves custom parameters alone that the form cannot show', () => {
+    const tool = aTool({ custom: { note: 'one\ntwo' } });
+    expect(valuesOf(tool).custom).toBe('');
+    expect(bodyOf(valuesOf(tool), tool)).not.toHaveProperty('custom');
   });
 });
 

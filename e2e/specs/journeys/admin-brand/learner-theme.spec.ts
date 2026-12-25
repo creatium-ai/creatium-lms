@@ -2,11 +2,13 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { pickTheme } from '../../../helpers/learner-theme';
+import { stored } from '../../../helpers/learning';
 import { noMockApi } from '../../../helpers/mock-api';
 import { COURSE_IDS } from '../../../mock-api/courses';
 import { itemId, LESSON_SITE, MODULE_COURSES } from '../../../mock-api/module-courses';
-import { MOCK_API_PORT } from '../../../mock-api/personas';
 import { LearnerModulesPage } from '../../../pages/learner-modules-page';
+import { LearnerPage } from '../../../pages/learner-page';
 
 test.skip(noMockApi, 'signs in through the mock API');
 
@@ -86,12 +88,7 @@ async function inView(control: Locator) {
 
 test.describe('a lesson in the Room', () => {
   test.beforeEach(async ({ request, signInAs }) => {
-    const token = await signInAs('it-admin');
-    const saved = await request.put(`http://localhost:${MOCK_API_PORT}/admin/brand/theme`, {
-      headers: { authorization: `Bearer ${token}` },
-      data: { theme: 'studio' },
-    });
-    expect(saved.ok()).toBe(true);
+    await pickTheme(request, await signInAs('it-admin'), 'studio');
   });
 
   test('a press beside a coach leaves the session open and Close fits below it', async ({
@@ -114,6 +111,26 @@ test.describe('a lesson in the Room', () => {
     await expect(learner.main.getByText('Practice score: 80%')).toBeVisible();
     await learner.backToCourses.click();
     await expect(page).toHaveURL(/\/courses$/);
+  });
+
+  test('chosen offline waits for the connection, and says so', async ({
+    context,
+    pageExpecting,
+    signInAs,
+  }) => {
+    const page = await pageExpecting([/ERR_INTERNET_DISCONNECTED/, /request failed: /]);
+    const learner = new LearnerModulesPage(page);
+    const question = page.getByRole('alertdialog', { name: 'There is no connection' });
+    await signInAs('modules-learner');
+    await learner.openCourse(MODULE_COURSES.onboarding);
+    await context.setOffline(true);
+    await learner.main.getByRole('link', { name: /Why price objections happen/ }).click();
+    await expect(question).toBeVisible();
+    await expectNoA11yViolations(page);
+    await context.setOffline(false);
+    await question.getByRole('button', { name: 'Try again' }).click();
+    await expect(learner.heading('Why price objections happen')).toBeVisible();
+    await expect(question).toHaveCount(0);
   });
 
   for (const [place, start] of [
@@ -165,6 +182,86 @@ test.describe('a lesson in the Room', () => {
       await expect(learner.frame).toBeVisible();
     });
   }
+
+  test('a video starts for a press on its lesson, not for Back, Forward or a reload', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const learner = new LearnerModulesPage(page);
+    const token = await signInAs('modules-learner');
+    const launches = async () =>
+      (await stored(request, token, itemId('onboarding', 2))).calls.launch;
+    const plays = () => expect.poll(() => learner.isPaused()).toBe(false);
+    const waits = async (after: number) => {
+      await expect(learner.button(/^(Play|Resume|Continue) /)).toBeVisible();
+      await page.waitForTimeout(1000);
+      await expect(learner.video).toHaveCount(0);
+      expect(await launches()).toBe(after);
+    };
+    const lesson = learner.link(/Why price objections happen/);
+    const close = learner.link('Close and go back to Sales onboarding');
+    await learner.openCourse(MODULE_COURSES.onboarding);
+
+    await test.step('opened with the keyboard', async () => {
+      await lesson.focus();
+      await page.keyboard.press('Enter');
+      await plays();
+      expect(await launches()).toBe(1);
+    });
+    await test.step('Back and Forward', async () => {
+      await page.goBack();
+      await expect(learner.heading('Sales onboarding')).toBeVisible();
+      await page.goForward();
+      await waits(1);
+    });
+    await test.step('Back to it after Close', async () => {
+      await close.click();
+      await expect(learner.heading('Sales onboarding')).toBeVisible();
+      await page.goBack();
+      await waits(1);
+    });
+    await test.step('a reload', async () => {
+      await page.reload();
+      await waits(1);
+    });
+    await test.step('its own button, and the lesson again after that', async () => {
+      await learner.button(/^(Play|Resume|Continue) /).click();
+      await plays();
+      expect(await launches()).toBe(2);
+      await expect(learner.main.getByText(/^Completed on /)).toBeVisible({ timeout: 15_000 });
+      await close.click();
+      await lesson.click();
+      await plays();
+      expect(await launches()).toBe(3);
+    });
+  });
+
+  test('of two lessons pressed one right after the other, only the last one starts', async ({
+    pageExpecting,
+    request,
+    signInAs,
+  }) => {
+    // The browser gives up the page of the first one.
+    const page = await pageExpecting([
+      new RegExp(`/courses/${COURSE_IDS.fire}\\S* \\(net::ERR_ABORTED\\)$`),
+    ]);
+    const learner = new LearnerPage(page);
+    const token = await signInAs('learner');
+    await page.route(`**/courses/${COURSE_IDS.fire}?*`, async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.continue().catch(() => undefined);
+    });
+    await learner.open();
+    await learner.link(/Fire safety basics/).click();
+    await learner.link(/Lifting safely/).click();
+    await expect(learner.heading('Lifting safely')).toBeVisible();
+    await expect.poll(() => learner.isPaused()).toBe(false);
+    await page.waitForTimeout(2000);
+    await expect(learner.heading('Lifting safely')).toBeVisible();
+    // The mock counts the launches of all courses together.
+    expect((await stored(request, token, COURSE_IDS.lifting)).calls.launch).toBe(1);
+  });
 
   // 1280 × 720 at 200% zoom gives 640 × 360 CSS pixels.
   for (const [width, height] of [

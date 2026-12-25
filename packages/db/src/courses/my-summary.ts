@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
-import { currentAttempt, visibleTo, type Learner } from './my-course.js';
+import { dueOfEnrolment, toDue } from './due.js';
+import { currentAttempt, itemCounts, visibleTo, type Learner } from './my-course.js';
 
 const { attempts, courses, enrolments } = schema;
 
@@ -9,10 +10,15 @@ export interface MySummaryRequest extends Learner {
   asOf: Date;
   months: number;
   recent: number;
+  /** How many days of 24 hours after `asOf` count as soon. */
+  dueSoonDays: number;
 }
 
 export interface MySummary {
   courses: { total: number; notStarted: number; inProgress: number; completed: number };
+  /** How many of the completed ones have lessons added since. */
+  reopened: number;
+  dueSoon: number;
   timeSpentSeconds: number;
   /** Oldest first, the month of `asOf` last. */
   months: { month: string; completed: number }[];
@@ -24,6 +30,8 @@ interface RecentlyIn {
   title: string;
   state: 'in_progress' | 'completed';
   progress: number;
+  /** Lessons added since it was completed. Left out when there are none. */
+  added?: number;
   lastActivityAt: Date;
 }
 
@@ -34,10 +42,13 @@ const mine = (db: Database, learner: Learner) =>
     .select({
       courseId: courses.id,
       title: courses.title,
+      published: courses.published,
       completedAt: enrolments.completedAt,
+      itemCounts,
       progress: attempts.progress,
       timeSpentSeconds: attempts.timeSpentSeconds,
       lastActivityAt: attempts.lastActivityAt,
+      due: dueOfEnrolment,
     })
     .from(enrolments)
     .innerJoin(courses, eq(courses.id, enrolments.courseId))
@@ -45,6 +56,22 @@ const mine = (db: Database, learner: Learner) =>
     .where(visibleTo(learner));
 
 type Row = Awaited<ReturnType<typeof mine>>[number];
+
+/** Lessons to do in a course they had completed. One taken offline has nothing to do. */
+const addedTo = ({ published, completedAt, itemCounts: counts }: Row): number =>
+  published && completedAt && counts ? counts.total - counts.completed : 0;
+
+const DAY_MS = 86_400_000;
+
+/** Still to complete, with a date that has not passed at `asOf` and comes within the days asked. */
+function isDueSoon({ completedAt, due }: Row, { asOf, dueSoonDays }: MySummaryRequest): boolean {
+  const { dueAt } = toDue(due);
+  if (completedAt || dueAt === null) {
+    return false;
+  }
+  const left = dueAt.getTime() - asOf.getTime();
+  return left >= 0 && left <= dueSoonDays * DAY_MS;
+}
 
 const monthOf = (at: Date): string => at.toISOString().slice(0, 'YYYY-MM'.length);
 
@@ -64,12 +91,14 @@ function recentlyIn(row: Row): RecentlyIn[] {
   if (!lastActivityAt) {
     return [];
   }
+  const added = addedTo(row);
   return [
     {
       courseId,
       title,
       state: completedAt ? 'completed' : 'in_progress',
       progress: completedAt ? 1 : (row.progress ?? 0),
+      ...(added > 0 ? { added } : {}),
       lastActivityAt,
     },
   ];
@@ -91,6 +120,8 @@ export async function readMySummary(db: Database, request: MySummaryRequest): Pr
       inProgress,
       completed,
     },
+    reopened: rows.filter((row) => addedTo(row) > 0).length,
+    dueSoon: rows.filter((row) => isDueSoon(row, request)).length,
     timeSpentSeconds: rows.reduce((sum, row) => sum + (row.timeSpentSeconds ?? 0), 0),
     months: monthsOf(rows, request),
     recent: rows.flatMap(recentlyIn).sort(latestFirst).slice(0, request.recent),

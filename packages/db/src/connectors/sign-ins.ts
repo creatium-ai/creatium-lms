@@ -10,11 +10,19 @@ export interface SignInOwner {
   userId: string;
 }
 
+export interface StartedSignIn extends SealedKey {
+  provider: string;
+  /** They were told that coaches may use what is read, and went on. */
+  coachesMayUse: boolean;
+  /** The ready-made app they left through; null for the organisation's own. */
+  readyMadeClientId: string | null;
+}
+
 /** Remembers that a person left for a provider. It replaces their last try at the same one. */
 export async function startSignIn(
   db: Database,
   { organisationId, userId }: SignInOwner,
-  signIn: SealedKey & { provider: string; stateHash: string },
+  signIn: StartedSignIn & { stateHash: string },
 ): Promise<void> {
   const expiresAt = sql`now() + make_interval(mins => ${SIGN_IN_MINUTES})`;
   const { provider, ...rest } = signIn;
@@ -35,7 +43,7 @@ export async function takeSignIn(
   db: Database,
   { organisationId, userId }: SignInOwner,
   stateHash: string,
-): Promise<(SealedKey & { provider: string }) | undefined> {
+): Promise<StartedSignIn | undefined> {
   const [taken] = await db
     .delete(connectorSignIns)
     .where(
@@ -49,11 +57,13 @@ export async function takeSignIn(
       provider: connectorSignIns.provider,
       sealedKey: connectorSignIns.sealedKey,
       sealedWith: connectorSignIns.sealedWith,
+      coachesMayUse: connectorSignIns.coachesMayUse,
+      readyMadeClientId: connectorSignIns.readyMadeClientId,
       inTime: sql<boolean>`${connectorSignIns.expiresAt} > now()`,
     });
   if (!taken?.inTime) {
     return undefined;
   }
-  const { provider, sealedKey, sealedWith } = taken;
-  return { provider, sealedKey, sealedWith };
+  const { inTime: _, ...signIn } = taken;
+  return signIn;
 }

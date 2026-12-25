@@ -3,8 +3,10 @@ import { type JWTPayload } from 'jose';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COMPANY_HEADERS } from '@open-lms/contracts';
-import { schema } from '@open-lms/db';
+import { companyCount, schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
+import { createLogger } from '@open-lms/logger';
+import { captureLogs } from '@open-lms/logger/testing';
 import { createApp, type AppOptions } from '../../app.js';
 import { loadAssistantPrincipal, loadPrincipal } from '../../auth/principal.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
@@ -747,6 +749,29 @@ describe('making another LMS', () => {
     await call(claims, 'POST /me/lms', page, { ...lms(), slug: 'no' });
     const given = await t.db.select().from(schema.courses).where(eq(schema.courses.title, 'Fire'));
     expect(given.map(({ organisationId }) => organisationId)).toEqual([made.body.id]);
+  });
+
+  it('leaves the setup of the new LMS to do, so its Home offers to finish it', async () => {
+    const { claims, first } = await twoCompanies();
+    const { body } = await call(claims, 'POST /me/lms', { opened: first, page: first }, lms());
+    const setup = await call(claims, 'GET /admin/setup', { opened: body.id, page: body.id });
+    expect(setup).toMatchObject({ status: 200, body: { completedAt: null } });
+  });
+
+  it('warns the server when it takes the last place, and not when it was refused', async () => {
+    const { claims, first } = await twoCompanies();
+    const page = { opened: first, page: first };
+    const logs = captureLogs();
+    const limit = (await companyCount(t.db)) + 1;
+    vi.stubEnv('COMPANY_SIGN_UP_MAX_COMPANIES', String(limit));
+    app = open({ logger: createLogger({ service: 'test', destination: logs.stream }) });
+    const reached = () =>
+      logs.lines().filter(({ msg }) => String(msg).startsWith('company limit reached'));
+
+    expect((await call(claims, 'POST /me/lms', page, lms())).status).toBe(201);
+    expect(reached()).toMatchObject([{ level: 40, companies: limit, limit }]);
+    expect((await call(claims, 'POST /me/lms', page, lms())).status).toBe(409);
+    expect(reached()).toHaveLength(1);
   });
 
   it('is for an admin of an LMS they have, in whichever they are now', async () => {

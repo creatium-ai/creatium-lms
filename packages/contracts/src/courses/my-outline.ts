@@ -52,6 +52,7 @@ export const MyOutline = z.object({
   completedAt: z.iso.datetime().nullable(),
   /** As in `MyCourse`. */
   dueAt: z.iso.datetime().nullable(),
+  pathDueAt: z.iso.datetime().optional(),
   /** Whether its items can be opened now. False once unpublished. */
   available: z.boolean(),
   itemCounts: ItemCounts,
@@ -70,3 +71,11 @@ export const ItemLaunchResponse = LaunchResponse.extend({
   item: z.object({ id: z.guid(), title: z.string() }),
 });
 export type ItemLaunchResponse = z.infer<typeof ItemLaunchResponse>;
+
+/** A picture in a page of one of my courses. */
+export const ItemPictureParams = z.object({
+  courseId: z.guid(),
+  itemId: z.guid(),
+  pictureId: z.guid(),
+});
+export type ItemPictureParams = z.infer<typeof ItemPictureParams>;

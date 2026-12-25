@@ -1,5 +1,6 @@
 import { type Database } from '@open-lms/db';
-import { signUpSetup } from '../company-sign-up/service.js';
+import { warnNearCompanyLimit } from '../company-sign-up/near-limit.js';
+import { signUpSetup, type SignUp } from '../company-sign-up/service.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
 import { inviteSetup, type InviteSetup } from '../invites/setup.js';
@@ -16,17 +17,22 @@ interface ManyLmsOptions {
   sampleCourses?: SampleCourses;
 }
 
-/** Companies that sign themselves up, and accounts that have or make several of them. */
+/**
+ * Companies that sign themselves up, and accounts that have or make several of them. Answers how a
+ * sign-up goes, where there is one.
+ */
 export function registerManyLms(
   api: Api,
   db: () => Database,
   { invites, sampleCourses }: ManyLmsOptions,
   log: Log,
-): void {
+): SignUp | undefined {
   const signUp = signUpSetup(inviteSetup(invites), log, sampleCourses);
+  void warnNearCompanyLimit(db, log, signUp?.limits.maxCompanies);
   const making = makingSetup(signUp, log);
   registerMeRoutes(api, (principal) => showsMyLms(principal, making));
   const membersMayMake = making !== undefined && making.more.who !== 'off';
   registerCompanySignUpRoutes(api, db, signUp && { ...signUp, membersMayMake });
   registerMyLmsRoutes(api, db, making);
+  return signUp;
 }

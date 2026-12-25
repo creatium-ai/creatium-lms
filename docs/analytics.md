@@ -37,6 +37,22 @@ with the enrollments they keep, so its rows can add up to more than the completi
   rows can add up to more than the total.
 - **Fresh numbers:** the figures can be up to a minute old.
 
+## The learners of a course, and their scores
+
+A course in the list opens its learners, with how far each one is. The same list is on the course's
+own page under **People**. When the content reported a score for somebody on the page, the list has a
+**Score** column. The page of a person says the scores beside each of their courses.
+
+| It says            | It means                                                                      |
+| ------------------ | ----------------------------------------------------------------------------- |
+| `85%`              | The share the content gave, rounded down. It can be below 0% or above 100%.   |
+| `17 points`        | Points alone: the content did not say out of how many.                        |
+| `Passed`, `Failed` | The content's own verdict. A tool connected by LTI never gives one.           |
+| `so far`           | The score may still change: the lesson is not finished, or not fully graded.  |
+| `3 scores`         | More than one lesson of the course reported a score. It opens a list of them. |
+
+Only SCORM and cmi5 packages and LTI tools report scores. A video, a page or a PDF has none.
+
 ## Export
 
 **Export** saves the chosen team and period as a CSV file, with every course and every team at that
@@ -70,11 +86,12 @@ person's id, so nobody can ask for someone else's. It covers the courses their l
 can open, and those they completed that are unpublished now. An enrollment taken away does not count.
 Their Analytics page shows these figures.
 
-| Field              | What it holds                                                                    |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `courses`          | How many are not started, in progress and completed, and the total.              |
-| `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                   |
-| `months`           | Courses completed in each of the last six months, this one last. Months are UTC. |
-| `recent`           | The four courses they were in last, with how far they are.                       |
+| Field              | What it holds                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `courses`          | How many are not started, in progress and completed, and the total.                           |
+| `reopened`         | How many of the completed ones have lessons added since. The pages count them as in progress. |
+| `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                                |
+| `months`           | Courses completed in each of the last six months, this one last. Months are UTC.              |
+| `recent`           | The four courses they were in last, with how far they are.                                    |
 
 Scores are not in it yet.

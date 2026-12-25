@@ -1,3 +1,5 @@
+import { vimeoPlayer } from './vimeo';
+
 /** Files that a browser plays by itself. */
 const FILE = /\.(?:mp4|m4v|webm)$/i;
 const VIDEO_ID = /^[\w-]{11}$/;
@@ -5,9 +7,11 @@ const PLAYLIST = 'videoseries';
 /** YouTube's own words where a video's ID goes, and as long as one. They need the rest of the address. */
 const WORDS = new Set([PLAYLIST, 'live_stream']);
 const LIST_ID = /^[\w-]+$/;
-const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com']);
+const YOUTUBE = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 const PLAYER = 'https://www.youtube.com/embed/';
 const PLAYERS = new Set([...YOUTUBE, 'www.youtube-nocookie.com']);
+const VIDEO_PAGES = new Set([...PLAYERS, 'youtu.be', 'vimeo.com', 'www.vimeo.com']);
+const VIMEO_PLAYER = 'player.vimeo.com';
 /** "90", "90s" or "1h2m3s", as YouTube writes where to start. */
 const START = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/;
 const MINUTE = 60;
@@ -40,9 +44,14 @@ function startOf({ searchParams }: URL): number {
   return start <= LONGEST ? start : 0;
 }
 
-/** What a frame shows of an address: the player of a YouTube link, whose own page refuses one. */
+/** What a frame shows of an address: the player of a YouTube or Vimeo page, which refuses one. */
 export function frameAddress(address: string): string {
   const url = new URL(address);
+  // An address that is the player already keeps what was set in it.
+  const vimeo = url.hostname === VIMEO_PLAYER ? null : vimeoPlayer(url);
+  if (vimeo !== null) {
+    return vimeo;
+  }
   const id = watched(url);
   if (id === null) {
     return address;
@@ -54,8 +63,19 @@ export function frameAddress(address: string): string {
 /** An address that is known to play inside a frame. Many other sites refuse to be framed. */
 export function playsInFrame(address: string): boolean {
   const { hostname, pathname } = new URL(frameAddress(address));
-  const player = PLAYERS.has(hostname) || hostname === 'player.vimeo.com';
+  const player = PLAYERS.has(hostname) || hostname === VIMEO_PLAYER;
   return FILE.test(pathname) || (player && /^\/(?:embed|video)\//.test(pathname));
+}
+
+/** A page about a video, or its player, where no video file is. Vimeo gives files at other paths. */
+export function isVideoPage(address: string): boolean {
+  const { hostname, pathname } = new URL(address);
+  if (FILE.test(pathname)) {
+    return false;
+  }
+  return hostname === VIMEO_PLAYER
+    ? pathname.startsWith('/video/')
+    : VIDEO_PAGES.has(hostname) && pathname !== '/';
 }
 
 /** The page of a playlist's player. A channel's live stream has no such page, so it stays. */

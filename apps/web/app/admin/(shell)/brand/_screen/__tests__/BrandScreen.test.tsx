@@ -8,6 +8,7 @@ import { changeLookAction, changePictureAction, changeThemeAction } from '../act
 import { BrandScreen } from '../BrandScreen';
 import { COPY, failureOf, PICTURE_NAMES, resetNameOf } from '../copy';
 import { shrinkFor } from '../shrink';
+import { whyNot } from '../why-not';
 
 vi.mock('../actions', () => ({
   changeLookAction: vi.fn(),
@@ -15,10 +16,12 @@ vi.mock('../actions', () => ({
   changeThemeAction: vi.fn(),
 }));
 vi.mock('../shrink', () => ({ shrinkFor: vi.fn() }));
+vi.mock('../why-not', () => ({ whyNot: vi.fn() }));
 
 const PICTURELESS = { logo: null, background: null, signIn: null, adminHome: null };
 const NONE: BrandView = { name: null, look: null, theme: null, ...PICTURELESS };
 const THEMES = [
+  { id: 'atlas', name: 'Atlas', picture: '/standard.webp' },
   { id: 'paper', name: 'Paper', picture: '/standard.webp' },
   { id: 'studio', name: 'Room', picture: '/room.webp' },
 ] as const;
@@ -32,7 +35,7 @@ const show = (current: Partial<BrandView> = {}) =>
     <BrandScreen
       current={{ ...NONE, ...current }}
       themes={THEMES}
-      fallback="paper"
+      fallback="atlas"
       logo="/original.svg"
       ownAddress
     />,
@@ -157,6 +160,19 @@ describe('the Brand page', () => {
     expect(changePictureAction).toHaveBeenCalledWith(kind, null);
   });
 
+  it('shows a logo of its own on the tile it has in the menu, and the original as it was', () => {
+    const groundOf = () => {
+      const picture = screen.getByText(COPY.yourLogo).parentElement?.querySelector('img');
+      return getComputedStyle(picture?.parentElement as HTMLElement).backgroundColor;
+    };
+    const { unmount } = show({ logo: '/logo' });
+    const own = groundOf();
+    expect(own).toBe('rgb(253, 251, 247)');
+    unmount();
+    show();
+    expect(groundOf()).not.toBe(own);
+  });
+
   it('forgets a logo taken back before it was published', async () => {
     show();
     await choose(COPY.yourLogo);
@@ -166,19 +182,23 @@ describe('the Brand page', () => {
 
   it('has no sign-in picture where companies have no address of their own', () => {
     renderInTheme(
-      <BrandScreen current={NONE} themes={THEMES} fallback="paper" logo="/original.svg" />,
+      <BrandScreen current={NONE} themes={THEMES} fallback="atlas" logo="/original.svg" />,
     );
     expect(button(`Change ${signIn}`)).toBeNull();
     expect(button(`Change ${background}`)).toBeTruthy();
   });
 
-  it('says so when a file is not a picture', async () => {
-    vi.mocked(shrinkFor).mockResolvedValue(null);
-    show();
-    await choose(signIn);
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY.unreadable));
-    expect(publish()?.disabled).toBe(true);
-  });
+  it.each(['unreadable', 'tooLarge'] as const)(
+    'says why a file could not be used: %s',
+    async (why) => {
+      vi.mocked(shrinkFor).mockResolvedValue(null);
+      vi.mocked(whyNot).mockResolvedValue(why);
+      show();
+      await choose(signIn);
+      await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(COPY[why]));
+      expect(publish()?.disabled).toBe(true);
+    },
+  );
 
   it('shows a company’s storage limit in its own words, and keeps the picture', async () => {
     const message = 'Your company has used its 1 MB.';
@@ -199,6 +219,23 @@ describe('the Brand page', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain(words));
     expect(radio('Gold').checked).toBe(true);
     expect(publish()?.disabled).toBe(false);
+  });
+
+  it.each([
+    [true, 'You opened another LMS. Only some of your changes were saved.'],
+    [false, 'You opened another LMS. Nothing was changed.'],
+  ])('says what was saved before another LMS was opened (some: %s)', async (some, words) => {
+    vi.mocked(changeLookAction).mockResolvedValue({ kind: 'done', brand: NONE });
+    vi.mocked(changePictureAction).mockResolvedValue({ kind: 'company_changed' });
+    show();
+    if (some) {
+      await userEvent.click(radio('Ink'));
+    }
+    await choose(COPY.yourLogo);
+    await press(COPY.publish);
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(changeLookAction).toHaveBeenCalledTimes(some ? 1 : 0);
+    expect(button('Reload this page')).toBeTruthy();
   });
 
   it('remembers the part that was saved when a later one fails', async () => {
@@ -224,7 +261,7 @@ describe('the learner theme', () => {
     show();
     const group = within(screen.getByRole('radiogroup', { name: COPY.theme }));
     expect(group.getAllByRole('radio')).toHaveLength(THEMES.length);
-    expect([radio('Paper').checked, radio('Room').checked]).toEqual([true, false]);
+    expect([radio('Atlas').checked, radio('Room').checked]).toEqual([true, false]);
     cleanup();
     show({ theme: 'studio' });
     expect(radio('Room').checked).toBe(true);
@@ -247,9 +284,9 @@ describe('the learner theme', () => {
 
   it('is picked with the arrow keys, and has nothing to publish once it is back', async () => {
     show();
-    radio('Paper').focus();
+    radio('Atlas').focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(radio('Room').checked).toBe(true);
+    expect(radio('Paper').checked).toBe(true);
     expect(button(COPY.publish)?.disabled).toBe(false);
     await userEvent.keyboard('{ArrowLeft}');
     expect(button(COPY.publish)?.disabled).toBe(true);

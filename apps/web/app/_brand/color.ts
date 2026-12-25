@@ -1,4 +1,5 @@
-import { contrastRatio, hexToRgb, rgbToHex } from '@open-lms/maker-ui';
+// Not the whole of Maker: a route handler works these out too, and it can't load components.
+import { contrastRatio, hexToRgb, rgbToHex } from '@open-lms/maker-ui/colors';
 
 /** A color as hue (0 to 360), saturation and lightness (0 to 1). */
 export interface Hsl {

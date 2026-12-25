@@ -35,6 +35,17 @@ test('the web app and the add-on mean the same when the password is asked for fi
   }
 });
 
+test("the web app, the page and its script mean the same by a company's look", () => {
+  const theme = 'deploy/keycloak/themes/open-lms/login';
+  const script = read(`${theme}/resources/js/company-look.js`);
+  assert.ok(script.includes("'lms_company'"));
+  assert.match(read('apps/web/app/_auth/oidc.ts'), /COMPANY_PARAM = 'lms_company'/);
+  assert.ok(script.includes("getElementById('lms-web')"));
+  assert.match(read(`${theme}/footer.ftl`), /<div id="lms-web" hidden data-url=/);
+  // Without the brackets FreeMarker compares the empty text, not the client.
+  assert.ok(read(`${theme}/footer.ftl`).includes('((client.clientId)!"") == "lms-web"'));
+});
+
 test('every message a page or mail uses exists, and none is left over', () => {
   const folder = `${add}/templates`;
   const java = 'deploy/keycloak/email-code/java/openlms/signin';

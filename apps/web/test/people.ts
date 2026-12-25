@@ -26,16 +26,17 @@ export function aPerson(changes: Partial<Person> = {}): Person {
   };
 }
 
-/** The same person as the people list gives them: in no team, with no courses. */
+/** The same person as the people list gives them: in no team and over none, with no courses. */
 export const aListedPerson = (changes: Partial<ListedPerson> = {}): ListedPerson => ({
   ...aPerson(changes),
   teams: { items: [], total: 0 },
+  unitRoles: [],
   learning: { given: 0, done: 0, lastActiveAt: null },
   ...changes,
 });
 
-/** What a list row holds for a person in no team, with no courses, who never learned. */
+/** What a list row holds for a person in no team, who never learned. */
 export const NO_FACTS = {
   teams: { names: [], more: 0 },
-  learning: { given: 0, done: 0, lastActive: null },
+  learning: { lastActive: null },
 };

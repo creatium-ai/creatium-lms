@@ -1,5 +1,5 @@
 import type { PictureKind } from '../../../../_api/brand';
-import { COMPANY_STATES } from '../../../_ui/state-copy';
+import { CLOSED_MESSAGE, COMPANY_STATES, DEACTIVATED_MESSAGE } from '../../../_ui/state-copy';
 import type { ChangeFailure, PictureFailure } from './change';
 
 export const COPY = {
@@ -18,6 +18,7 @@ export const COPY = {
   change: 'Change',
   reset: 'Reset',
   unreadable: 'This file could not be used. Choose an SVG, PNG, JPG or WebP picture.',
+  tooLarge: 'This picture is too large to open here. Make it smaller, then choose it again.',
 } as const;
 
 /** What each picture is called, beside it. */
@@ -38,12 +39,20 @@ const FAILURES: Readonly<Record<ChangeFailure, string>> = {
   refused: 'Your account may not change this. Ask an administrator.',
   signed_out: 'You are signed out. Sign in again, then try once more.',
   company_changed: `${COMPANY_STATES.company_changed.title}. Nothing was changed.`,
+  company_closed: CLOSED_MESSAGE,
+  deactivated: DEACTIVATED_MESSAGE,
   failed: 'It could not be published. Try again in a moment.',
   unreachable: 'No answer came back, so it may not be published. Reload the page to check.',
 };
 
 export const failureOf = (kind: ChangeFailure): string => FAILURES[kind];
 
+const PARTLY_SAVED = `${COMPANY_STATES.company_changed.title}. Only some of your changes were saved.`;
+
 /** Why it was not saved. A company's own limit comes with its own words. */
-export const wordsFor = (failure: PictureFailure): string =>
-  failure.kind === 'company_limit' ? failure.message : failureOf(failure.kind);
+export function wordsFor(failure: PictureFailure, someSaved = false): string {
+  if (failure.kind === 'company_limit') {
+    return failure.message;
+  }
+  return failure.kind === 'company_changed' && someSaved ? PARTLY_SAVED : failureOf(failure.kind);
+}

@@ -25,7 +25,7 @@ to an account that a school's sign-in is linked to: its page says to check the d
 6. Check the device list again.
 7. Have them sign in to the LMS through the school with a fresh code and check their admin access.
 
-**LMS after SSO** prompts admins for a Keycloak code even if the school checked another
+With `REQUIRE_ADMIN_MFA` on, **LMS after SSO** prompts admins for a Keycloak code even if the school checked another
 factor. Other users get a code prompt only if they have enrolled a device.
 
 Keycloak 26 treats **Configure OTP** as a required action. The setup code registers the

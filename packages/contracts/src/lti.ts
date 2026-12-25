@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ContentUrl } from './courses/content.js';
+import { manyLines, NO_CONTROL, oneLine } from './courses/course.js';
 
 const Timestamp = z.iso.datetime();
 
@@ -22,11 +23,15 @@ export const LtiToolKeyInput = z.discriminatedUnion('kind', [
 ]);
 
 const Custom = z
-  .record(z.string().regex(/^[a-z0-9_]{1,64}$/, 'Use a-z, 0-9 and _'), z.string().max(1024))
+  .record(
+    // Sent as they are: some tools ask for names like courseId, and courseid is another one.
+    z.string().regex(/^[A-Za-z0-9_]{1,64}$/, 'Use letters from A to Z, 0-9 and _'),
+    z.string().max(1024).refine(manyLines, NO_CONTROL),
+  )
   .refine((custom) => Object.keys(custom).length <= MAX_CUSTOM, `At most ${MAX_CUSTOM}`);
 
 const toolFields = {
-  name: z.string().trim().min(1).max(200),
+  name: z.string().trim().min(1).max(200).refine(oneLine, NO_CONTROL),
   /** The tool's OIDC login initiation address. */
   loginUrl: ContentUrl,
   /** Where the tool takes the launch; each is matched exactly. */

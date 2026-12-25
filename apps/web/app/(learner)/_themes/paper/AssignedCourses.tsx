@@ -6,11 +6,8 @@ import {
   type CourseFilter,
   type Shown,
 } from '../../_courses/filter-rows';
-import type { Grouped, PathDue } from '../../_courses/path-groups';
-import type { Activity } from './CourseCard';
-import { CourseFilters } from './CourseFilters';
-import { CourseList } from './CourseList';
-import styles from './courses.module.css';
+import type { Grouped } from '../../_courses/path-groups';
+import type { CourseListProps, ListParts } from './list-parts';
 import { PathList } from './PathList';
 import ui from './ui.module.css';
 
@@ -36,14 +33,14 @@ function Empty({ filter, moreToLoad }: EmptyProps): JSX.Element {
   );
 }
 
-interface OthersProps extends Activity {
-  rows: readonly CourseRow[];
-  dueOf: (row: CourseRow) => PathDue | undefined;
+interface OthersProps extends CourseListProps {
+  parts: ListParts;
   /** With learning paths next to them, these say that they are the other ones. */
   isNamed: boolean;
 }
 
-function Others({ isNamed, ...list }: OthersProps): JSX.Element | null {
+function Others({ isNamed, parts, ...list }: OthersProps): JSX.Element | null {
+  const { styles, List } = parts;
   if (list.rows.length === 0) {
     return null;
   }
@@ -52,15 +49,15 @@ function Others({ isNamed, ...list }: OthersProps): JSX.Element | null {
       <div className={styles.groupHead}>
         <h2 id="other-courses">Other courses</h2>
       </div>
-      <CourseList {...list} />
+      <List {...list} />
     </section>
   ) : (
-    <CourseList {...list} />
+    <List {...list} />
   );
 }
 
-interface AssignedCoursesProps extends Grouped, Activity {
-  dueOf: OthersProps['dueOf'];
+interface AssignedCoursesProps extends Grouped, Omit<CourseListProps, 'rows'> {
+  parts: ListParts;
   moreToLoad: boolean;
 }
 
@@ -70,9 +67,9 @@ function firstWhere<T>(all: readonly T[], isFirst: (one: T) => boolean): T[] {
 }
 
 export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
-  const { groups, singles, dueOf, moreToLoad, active, onMakeActive } = props;
+  const { groups, singles, dueOf, moreToLoad, active, onMakeActive, parts } = props;
   const [filter, setFilter] = useState<CourseFilter>({ shown: 'all', query: '' });
-  const activity = { active, onMakeActive };
+  const activity = { active, onMakeActive, parts };
   const isActive = (row: CourseRow | null): boolean => row !== null && row.key === active?.key;
   const paths = firstWhere(filterGroups(groups, filter), ({ steps }) =>
     steps.some(({ row }) => isActive(row)),
@@ -84,7 +81,7 @@ export function AssignedCourses(props: AssignedCoursesProps): JSX.Element {
   const leads = rows.some(isActive);
   return (
     <>
-      <CourseFilters filter={filter} onChange={setFilter} />
+      <parts.Filters filter={filter} onChange={setFilter} />
       {leads ? others : null}
       <PathList groups={paths.filter(({ isDone }) => !isDone)} {...activity} />
       {leads ? null : others}

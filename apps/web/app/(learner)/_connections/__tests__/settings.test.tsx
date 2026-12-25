@@ -1,19 +1,24 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ConnectorState } from '@open-lms/contracts';
+import { COACHES_NOTICE, type ConnectorState } from '@open-lms/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connected, connection } from '../../../../test/connections';
 import { navigation, resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
-import { disconnect, startSignIn } from '../../_client/learner-api';
+import { disconnect, letCoachesUse, startSignIn } from '../../_client/learner-api';
 import { leaveTo } from '../../_client/leave';
 import { THEMES } from '../../_themes';
-import { connectorOf } from '../connection-copy';
+import { leaveFor } from '../away';
+import { COACHES_LINE, connectorOf } from '../connection-copy';
 
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../test/next-navigation')).navigationMock,
 );
-vi.mock('../../_client/learner-api', () => ({ startSignIn: vi.fn(), disconnect: vi.fn() }));
+vi.mock('../../_client/learner-api', () => ({
+  startSignIn: vi.fn(),
+  disconnect: vi.fn(),
+  letCoachesUse: vi.fn(),
+}));
 vi.mock('../../_client/leave', () => ({ leaveTo: vi.fn() }));
 
 const CONNECT = 'Connect Google Drive';
@@ -33,7 +38,9 @@ beforeEach(() => {
   resetNavigation('/settings');
   vi.mocked(startSignIn).mockReset();
   vi.mocked(disconnect).mockReset();
+  vi.mocked(letCoachesUse).mockReset();
   vi.mocked(leaveTo).mockReset();
+  window.sessionStorage.clear();
 });
 afterEach(() => {
   cleanup();
@@ -66,7 +73,7 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     expect(screen.getByText(/never what is in them/)).toBeTruthy();
     fireEvent.click(button(CONNECT));
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(URL_));
-    expect(startSignIn).toHaveBeenCalledWith('google_drive');
+    expect(startSignIn).toHaveBeenCalledWith('google_drive', COACHES_NOTICE);
     // The browser is on its way, so another press must not start a second sign-in.
     fireEvent.click(button(CONNECT));
     expect(startSignIn).toHaveBeenCalledTimes(1);
@@ -115,6 +122,9 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     show(connected({ status: 'needs_reconnecting' }));
     fireEvent.click(button('Connect again to Google Drive'));
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(URL_));
+    // The line about coaches is not on the page, so this is no yes to it.
+    expect(screen.queryByText(COACHES_LINE)).toBeNull();
+    expect(startSignIn).toHaveBeenCalledWith('google_drive', undefined);
   });
 
   it('refreshes while the first read runs, and gives up after two minutes', () => {
@@ -153,6 +163,77 @@ describe.each(THEMES)('Settings in $name', ({ Settings }) => {
     confirm();
     expect(await screen.findByText(/could not be disconnected/)).toBeTruthy();
     expect(button(DISCONNECT)).toBeTruthy();
+  });
+
+  const REFUSED = /^Google Drive was not connected\. .*tell your admin/;
+  const away = { id: 'google_drive', name: 'Google Drive' };
+
+  it('says what to do when the person comes back without having finished, once', () => {
+    leaveFor(away);
+    show(connection());
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+    expect(button(CONNECT)).toBeTruthy();
+    cleanup();
+    show(connection());
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+
+  it('says so too when the browser brings back the page as it was left', async () => {
+    vi.mocked(startSignIn).mockResolvedValue({ ok: true, data: { url: URL_ } });
+    show(connection());
+    fireEvent.click(button(CONNECT));
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(URL_));
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    expect(screen.getByText(REFUSED)).toBeTruthy();
+  });
+
+  it('says nothing about a sign-in of long ago, or of an account that is not offered', () => {
+    leaveFor(away, Date.now() - 16 * 60_000);
+    show(connection());
+    expect(screen.queryByText(REFUSED)).toBeNull();
+    cleanup();
+    leaveFor({ id: 'linear', name: 'Linear' });
+    show(connection());
+    expect(screen.queryByText(/was not connected/)).toBeNull();
+  });
+
+  it('says beside Connect what coaches may use', () => {
+    show(connection());
+    expect(screen.getByText(COACHES_LINE)).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('turns it off for one account, and on again', async () => {
+    vi.mocked(letCoachesUse).mockResolvedValue({ ok: true, data: null });
+    show(connected({ coachesMayUse: true }));
+    fireEvent.click(button('Google Drive'));
+    const isOn = () => screen.getByRole<HTMLInputElement>('switch').checked;
+    expect(isOn()).toBe(true);
+    fireEvent.click(screen.getByRole('switch'));
+    expect(await screen.findByText(/no longer use Google Drive/)).toBeTruthy();
+    expect(letCoachesUse).toHaveBeenCalledWith('google_drive', false);
+    expect(isOn()).toBe(false);
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(isOn()).toBe(true));
+    expect(letCoachesUse).toHaveBeenLastCalledWith('google_drive', true);
+  });
+
+  it('keeps the switch as it was when the answer was not saved', async () => {
+    vi.mocked(letCoachesUse).mockResolvedValue(failure('internal'));
+    show(connected({ coachesMayUse: true }));
+    fireEvent.click(button('Google Drive'));
+    fireEvent.click(screen.getByRole('switch'));
+    expect(await screen.findByText(/was not saved/)).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>('switch').checked).toBe(true);
+  });
+
+  it('has no switch for a calendar, which coaches get nothing from', () => {
+    show(connected({ coachesMayUse: null }));
+    fireEvent.click(button('Google Drive'));
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   it('draws an account the project has no picture for', () => {

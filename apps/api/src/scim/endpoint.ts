@@ -8,13 +8,16 @@ import {
 } from 'express';
 import { ZodError } from 'zod';
 import { type Database, type ScimActor } from '@open-lms/db';
-import { reasonOf } from '../errors.js';
+import { ApiError, reasonOf } from '../errors.js';
 import { gaveWay, notFound, toApiError } from '../http/error-handler.js';
 import { requestIdOf, requestLog, type Log } from '../http/request-context.js';
 import { readBody } from '../http/body.js';
-import { authenticateScim } from './auth.js';
+import { clientAddress } from '../http/client-address.js';
+import { authenticateScim, claimedScimToken } from './auth.js';
 import { registerDiscovery } from './discovery.js';
 import { registerGroups } from './groups.js';
+import { invalidValues } from './invalid-values.js';
+import { scimLimits, ScimTooMany, type ScimLimits } from './limits.js';
 import { registerUsers } from './users.js';
 import { ScimError, type ScimApi } from './protocol.js';
 
@@ -28,7 +31,7 @@ function failure(err: unknown, log: Log): ScimError {
     return err;
   }
   if (err instanceof ZodError) {
-    return new ScimError(400, 'invalidValue', 'One or more attribute values are not valid');
+    return invalidValues(err);
   }
   const known = toApiError(err);
   // Not the 409 people get: to a directory that means a duplicate, which it does not send again.
@@ -49,12 +52,16 @@ function answerError(log: Log): ErrorRequestHandler {
       next(err);
       return;
     }
-    const { status, scimType, message } = failure(err, requestLog(log, res));
+    const failed = failure(err, requestLog(log, res));
+    const { status, scimType, message } = failed;
     if (status === 401) {
       res.set('WWW-Authenticate', 'Bearer');
     }
     if (status === BUSY) {
       res.set('Retry-After', RETRY_AFTER_SECONDS);
+    }
+    if (failed instanceof ScimTooMany) {
+      res.set('Retry-After', failed.retryAfter);
     }
     res
       .status(status)
@@ -84,14 +91,19 @@ function baseUrl(req: Request) {
   return `${req.protocol}://${req.host}${req.baseUrl}`;
 }
 
-// Like MCP, SCIM has its own wire format. The router authenticates every request, including
-// discovery and unknown paths, before reading any body or trusting any supplied id.
-export function mountScim(app: Express, db: () => Database, log: Log, publicUrl?: string): void {
-  const router = Router();
-  // First, so the answer to a refused token is not stored either.
-  router.use(noStore);
-  router.use(async (req, res, next) => {
-    const token = await authenticateScim(db, req);
+/** Whose token it is, within the limits on requests. */
+function identify(db: () => Database, limits: ScimLimits): RequestHandler {
+  return async (req, res, next) => {
+    const address = clientAddress(req.socket.remoteAddress ?? '', req.get('x-forwarded-for'));
+    const claimed = claimedScimToken(req);
+    limits.before(address, claimed);
+    const token = await authenticateScim(db, req).catch((err: unknown) => {
+      if (err instanceof ApiError && err.code === 'unauthenticated') {
+        limits.refused(address, claimed);
+      }
+      throw err;
+    });
+    limits.accepted(token.id);
     res.locals.actor = {
       type: 'scim_token',
       id: token.id,
@@ -99,7 +111,22 @@ export function mountScim(app: Express, db: () => Database, log: Log, publicUrl?
       requestId: requestIdOf(res),
     } satisfies ScimActor;
     next();
-  });
+  };
+}
+
+// Like MCP, SCIM has its own wire format. The router authenticates every request, including
+// discovery and unknown paths, before reading any body or trusting any supplied id.
+export function mountScim(
+  app: Express,
+  db: () => Database,
+  log: Log,
+  publicUrl?: string,
+  limits = scimLimits(),
+): void {
+  const router = Router();
+  // First, so the answer to a refused token is not stored either.
+  router.use(noStore);
+  router.use(identify(db, limits));
   const api: ScimApi = {
     route(method, path, handler, status = 200) {
       router[method](path, async (req, res) => {
@@ -113,6 +140,7 @@ export function mountScim(app: Express, db: () => Database, log: Log, publicUrl?
           params: req.params as Record<string, string>,
           query: req.query,
           body,
+          log: requestLog(log, res),
         });
         answer(res, status, result);
       });

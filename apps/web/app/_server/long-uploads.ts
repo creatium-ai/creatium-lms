@@ -6,8 +6,9 @@ export const UPLOAD_LIMIT_MS = 60 * 60 * 1000;
 /** What Node gives every request by itself. */
 const USUAL_LIMIT_MS = 5 * 60 * 1000;
 
+/** A package for a course, a module or an item, and a part of a video. */
 const UPLOADS =
-  /^\/admin-api\/(?:courses\/[^/]+\/package|video-uploads\/[^/]+\/parts)\/[^/?]+(?:\?|$)/;
+  /^\/admin-api\/(?:courses\/[^/]+\/(?:(?:modules|items)\/[^/]+\/)?package|video-uploads\/[^/]+\/parts)\/[^/?]+(?:\?|$)/;
 
 /** Ends a request whose body has not come in time, as Node itself would have. */
 function limitBody(request: IncomingMessage, limitMs: number): void {

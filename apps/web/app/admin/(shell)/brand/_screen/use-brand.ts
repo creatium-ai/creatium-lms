@@ -15,9 +15,17 @@ import type { BrandResult } from './change';
 import { COPY, wordsFor } from './copy';
 import type { Message } from './Outcome';
 import { shrinkFor } from './shrink';
+import { whyNot } from './why-not';
 
 /** A picture chosen here and not published. Null: go back to having none. */
 type Picked = Partial<Record<PictureKind, PictureBody | null>>;
+
+/** What was changed here and not saved. */
+export interface Unsaved {
+  /** Null while the colors are those in use. */
+  look: BrandLook | null;
+  pictures: Picked;
+}
 
 export interface BrandDraft {
   look: BrandLook;
@@ -25,6 +33,7 @@ export interface BrandDraft {
   /** What the page shows: the picture just chosen, else the one in use. */
   pictures: Record<PictureKind, string | null>;
   changed: boolean;
+  unsaved: Unsaved;
   busy: boolean;
   message: Message;
   /** Going back to the color in use brings back the accent in use with it. */
@@ -38,6 +47,8 @@ export interface BrandDraft {
   publish: () => Promise<boolean>;
   /** Forgets what was changed here and not saved. */
   reset: () => void;
+  /** Goes on with changes from before a reload. */
+  putBack: (unsaved: Unsaved) => void;
 }
 
 const addressOf = (picked: PictureBody | null): string | null =>
@@ -123,15 +134,16 @@ function usePictures(say: Say) {
     const started = round.current;
     say(null);
     const body = await shrinkFor(kind, file);
+    const problem = body ? null : await whyNot(file);
     if (started !== round.current) {
       return true;
     }
-    if (body) {
-      put(kind, body);
+    if (problem) {
+      say({ tone: 'failed', text: COPY[problem] });
     } else {
-      say({ tone: 'failed', text: COPY.unreadable });
+      put(kind, body);
     }
-    return body !== null;
+    return !problem;
   };
   const pick = async (kind: PictureKind, file: File) => {
     const job = read(kind, file);
@@ -144,7 +156,7 @@ function usePictures(say: Say) {
     round.current += 1;
     change({});
   };
-  return { picked, now, put, pick, settled, clear };
+  return { picked, now, change, put, pick, settled, clear };
 }
 
 /** Sends the changes and tells what came of it. */
@@ -153,15 +165,20 @@ function usePublish(setMessage: Say, partsNow: () => readonly Part[], onSaved: O
   const publish = async (): Promise<boolean> => {
     setBusy(true);
     setMessage(null);
-    const result = await sendAll(partsNow(), onSaved);
+    let someSaved = false;
+    const result = await sendAll(partsNow(), (part, brand) => {
+      someSaved = true;
+      onSaved(part, brand);
+    });
     setBusy(false);
     if (result?.kind === 'done') {
       setMessage({ tone: 'done', text: COPY.published });
     } else if (result) {
       setMessage({
         tone: 'failed',
-        text: wordsFor(result),
+        text: wordsFor(result, someSaved),
         reload: result.kind === 'company_changed',
+        unsure: result.kind === 'unreachable',
       });
     }
     return result === null || result.kind === 'done';
@@ -177,7 +194,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
   const [saved, setSaved] = useState(current);
   const [choice, setChoice] = useState(choiceOf(current, fallback));
   const [message, setMessage] = useState<Message>(null);
-  const { picked, now, put, pick, settled, clear } = usePictures(setMessage);
+  const { picked, now, change: putAll, put, pick, settled, clear } = usePictures(setMessage);
   const inUse = choiceOf(saved, fallback);
   const partsNow = () => partsOf(choice, inUse, now.current);
   const sending = usePublish(setMessage, partsNow, (part, brand) => {
@@ -196,6 +213,7 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
     message,
     pictures: picturesOf(picked, saved),
     changed: partsOf(choice, inUse, picked).length > 0,
+    unsaved: { look: sameLook(choice.look, inUse.look) ? null : choice.look, pictures: picked },
     setColor: (mainColor) => edit({ look: lookFor(mainColor, saved) }),
     setTheme: (theme) => edit({ theme }),
     pick,
@@ -206,6 +224,10 @@ export function useBrand(current: BrandView, fallback: LearnerThemeId): BrandDra
       setChoice(inUse);
       clear();
       setMessage(null);
+    },
+    putBack: ({ look, pictures }) => {
+      edit(look ? { look } : {});
+      putAll(pictures);
     },
   };
 }

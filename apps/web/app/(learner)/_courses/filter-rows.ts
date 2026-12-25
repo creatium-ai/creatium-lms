@@ -1,3 +1,4 @@
+import { looseText } from '@open-lms/maker-ui';
 import type { CourseRow, CourseState } from './course-row';
 import type { PathGroup, PathStep } from './path-groups';
 
@@ -10,7 +11,8 @@ export interface CourseFilter {
   query: string;
 }
 
-const plain = (text: string): string => text.trim().toLowerCase();
+// "cafe" finds Café, as every search of the API does.
+const plain = (text: string): string => looseText(text.trim());
 
 const matches = (
   { shown, query }: CourseFilter,
@@ -19,7 +21,7 @@ const matches = (
 
 /** How far a course of a path is; null while that part of the list is not read. */
 const stateOf = ({ row, completedAt }: PathStep): CourseState | null =>
-  completedAt === null ? (row?.state ?? null) : 'completed';
+  completedAt === null || row?.added ? (row?.state ?? null) : 'completed';
 
 /** The courses to show, with those that are done at the end. */
 export function filterRows(rows: readonly CourseRow[], filter: CourseFilter): CourseRow[] {

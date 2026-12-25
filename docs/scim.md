@@ -127,6 +127,15 @@ and an ETag matching `meta.version`. Send that ETag in `If-Match` on `PUT`, `PAT
 to avoid overwriting a newer change. A stale version returns `412`. Read the resource again
 before retrying. Bulk operations, sorting and password changes are unsupported.
 
+Each token can send 3000 requests a minute, twice what Microsoft Entra ID asks for. After 60 wrong
+tokens in a minute from one address, or for one token, more wrong ones have to wait too. The right
+token always goes through. The answer is `429` in the SCIM error format, and `Retry-After` says how
+many seconds to wait. Nothing was changed, so the directory can send the request again.
+Each API instance counts for itself.
+
+A `400 invalidValue` for a value the LMS cannot take names the attribute, for example
+`emails.value`. The answer never repeats the value.
+
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`
 is case-sensitive. An unsupported expression returns `400 invalidFilter`.
 
@@ -168,6 +177,9 @@ account with this pathless `PATCH /Users/{id}` request body.
 }
 ```
 
+A `PATCH` that removes `active` leaves the person as they are, like a `PUT` without it. To turn an
+account on or off, send `true` or `false`.
+
 `DELETE /Users/{id}` deactivates the account and hides it from SCIM while keeping learning
 history. To restore it, send `POST /Users` again. If the account had an `externalId`, send
 that same directory ID. Otherwise, omit `externalId` and send both the original `userName`
@@ -175,10 +187,17 @@ and the original email.
 
 SCIM can manage its own memberships in any group. A person added manually or by a rule can
 still appear after SCIM removes them. `PUT` replaces the SCIM membership list, so
-omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by
-SCIM. Deleting a group removes all of its memberships and leaves the people in place. A group that
-an enrolment rule or a learning path uses is not deleted: the answer is `409` until an admin deletes
-the rule, or no longer assigns the path to the group.
+omitting `members` clears that list. Only groups created by SCIM can be renamed or deleted by SCIM,
+or have an `externalId`. For any other group, `PATCH` refuses an `externalId` with `403 mutability`,
+and `PUT` leaves it out and still replaces the members. Deleting a group removes all of its
+memberships and leaves the people in place. A group that an enrolment rule or a learning path uses
+is not deleted: the answer is `409` until an admin deletes the rule, or no longer assigns the path
+to the group.
+
+A deactivated person can be a member of a group. They stay in it while they are off, and get its
+courses and learning paths when `active` is `true` again. A member ID that is not in the
+organisation refuses the whole request with `400 invalidValue` and changes nothing. The API log
+names up to ten of the refused IDs.
 
 ## How this is tested
 

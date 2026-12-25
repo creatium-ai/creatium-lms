@@ -35,6 +35,7 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
       kind: 'link',
       thumbnailUrl: null,
       usedInCourses: 1,
+      updatedAt: '2026-12-02T10:00:00.000Z',
     },
     {
       id: '2',
@@ -44,6 +45,7 @@ const rows = (changes: Partial<Rows> = {}): LibraryView => ({
       activity: 'coach',
       thumbnailUrl: 'https://img.example.org/a.webp',
       usedInCourses: 0,
+      updatedAt: '2026-12-02T10:00:00.000Z',
     },
   ],
   next: null,
@@ -102,6 +104,7 @@ describe('the library', () => {
       ...film,
       kind: 'video' as const,
       usedInCourses: 0,
+      updatedAt: '2026-12-02T10:00:00.000Z',
       courseId: 'c1',
       coverPhoto: 'team-table',
     };
@@ -239,6 +242,19 @@ describe('adding an item', () => {
         activity: 'assessment',
         openIn: 'frame',
       }),
+    );
+  });
+
+  it('takes a pasted YouTube link as a video that plays on the course page', async () => {
+    actions.addItemAction.mockResolvedValue({ kind: 'added', title: 'Talk' });
+    show(rows());
+    await openForm();
+    await userEvent.click(dialog().getByRole('textbox', { name: /^Link/ }));
+    await userEvent.paste('https://www.youtube.com/watch?v=abcDEF123_-');
+    await type(/^Title/, 'Talk');
+    await send();
+    expect(actions.addItemAction).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: 'link', activity: 'video', openIn: 'frame' }),
     );
   });
 

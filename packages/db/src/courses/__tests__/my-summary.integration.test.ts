@@ -1,7 +1,10 @@
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hideItem, seedInModules } from '../../__tests__/course-item-seeds.js';
 import { seedCourse } from '../../__tests__/course-seeds.js';
+import { seedItem } from '../../__tests__/module-seeds.js';
 import { openTestDb, seedOrganisation, seedPerson } from '../../__tests__/test-db.js';
-import { attempts, enrolments } from '../../schema.js';
+import { attempts, courses, enrolments } from '../../schema.js';
 import { listMyCourses, summariseMyCourses } from '../lists.js';
 import { readMySummary } from '../my-summary.js';
 
@@ -27,6 +30,7 @@ interface Course {
   published?: boolean;
   completedAt?: Date;
   removedAt?: Date;
+  dueAt?: Date;
   /** Left out: never opened. */
   attempt?: { progress: number; timeSpentSeconds: number; lastActivityAt: Date };
 }
@@ -45,7 +49,14 @@ async function enrol(userId: string, course: Course): Promise<string> {
 }
 
 const summaryOf = (userId: string) =>
-  readMySummary(t.db, { organisationId, userId, asOf: ASOF, months: 6, recent: 4 });
+  readMySummary(t.db, {
+    organisationId,
+    userId,
+    asOf: ASOF,
+    months: 6,
+    recent: 4,
+    dueSoonDays: 14,
+  });
 
 async function busyPerson(): Promise<string> {
   const me = await seedPerson(t.db, organisationId);
@@ -142,9 +153,56 @@ describe('what a person’s own courses add up to', () => {
     expect(summary.timeSpentSeconds).toBe(50);
   });
 
+  it('says which completed courses have lessons added since, until they are done', async () => {
+    const who = await seedInModules(t.db, organisationId, [{}]);
+    const { userId } = who;
+    const done = { organisationId, enrolmentId: who.id, progress: 1, completedAt: ASOF };
+    await t.db.update(enrolments).set({ completedAt: ASOF }).where(eq(enrolments.id, who.id));
+    await t.db.insert(attempts).values([done, { ...done, number: 2, itemId: who.items[0] }]);
+    const [first] = (await summaryOf(userId)).recent;
+    expect(await summaryOf(userId)).toMatchObject({ reopened: 0, courses: { completed: 1 } });
+    expect(first).not.toHaveProperty('added');
+
+    const added = await seedItem(t.db, who.module, 1);
+    expect(await summaryOf(userId)).toMatchObject({
+      reopened: 1,
+      courses: { total: 1, inProgress: 0, completed: 1 },
+      recent: [{ state: 'completed', added: 1 }],
+    });
+    const publish = (published: boolean) =>
+      t.db.update(courses).set({ published }).where(eq(courses.id, who.courseId));
+    await publish(false);
+    expect((await summaryOf(userId)).reopened).toBe(0);
+    await publish(true);
+    await hideItem(t.db, added);
+    expect((await summaryOf(userId)).reopened).toBe(0);
+  });
+
+  it('counts what is due in the coming days, and nothing late, done or further away', async () => {
+    const me = await seedPerson(t.db, organisationId);
+    const due = (text: string) => ({ dueAt: new Date(text) });
+    await enrol(me, { title: 'Late', ...due('2027-01-15T11:59:59Z') });
+    await enrol(me, { title: 'Now', ...due('2027-01-15T12:00:00Z') });
+    await enrol(me, { title: 'Last day', ...due('2027-01-29T12:00:00Z') });
+    await enrol(me, { title: 'Too far', ...due('2027-01-29T12:00:01Z') });
+    await enrol(me, { title: 'No date' });
+    await enrol(me, {
+      title: 'Done',
+      ...due('2027-01-20T00:00:00Z'),
+      completedAt: at('2027-01-10'),
+    });
+    await enrol(me, { title: 'Away', ...due('2027-01-20T00:00:00Z'), removedAt: ASOF });
+    await enrol(await seedPerson(t.db, organisationId), {
+      title: 'Not mine',
+      ...due('2027-01-20T00:00:00Z'),
+    });
+    expect((await summaryOf(me)).dueSoon).toBe(2);
+  });
+
   it('is all zeros for someone with no courses', async () => {
     const summary = await summaryOf(await seedPerson(t.db, organisationId));
     expect(summary.courses).toEqual({ total: 0, notStarted: 0, inProgress: 0, completed: 0 });
+    expect(summary.dueSoon).toBe(0);
     expect(summary.timeSpentSeconds).toBe(0);
     expect(summary.months.map((month) => month.completed)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(summary.recent).toEqual([]);

@@ -22,13 +22,14 @@ Until the first two are set, `/lti/*`, the admin LTI routes and the launch of an
 answer 503 `lti_unavailable`, and the API logs why at start.
 
 An admin (`platform.manage`) registers a tool in Settings > Connections > Outside tools, or at
-`POST /admin/lti/tools` with its login
-initiation URL, redirect URIs (matched exactly), target link URI, a key set URL or a pasted
-public key, custom parameters, and which of name, email and roles the tool may receive. The
-answer carries what to enter at the tool: issuer, client id, deployment id, and the
-authentication, token and key set URLs. Registering, changing and removing a tool, and rotating
-the platform key, are recorded with the audit helper. A tool a course still launches cannot be
-removed. A change of the tool's key drops the access tokens it was given.
+`POST /admin/lti/tools` with its login initiation URL, redirect URIs (matched exactly), target
+link URI, a key set URL or a pasted public key, custom parameters, and which of name, email and
+roles the tool may receive. Custom parameters are the same for every learner and are sent as
+they are written: no variable such as `$Person.name.full` is filled in, which LTI 1.3 allows a
+platform. The answer carries what to enter at the tool: issuer, client id, deployment id, and
+the authentication, token and key set URLs. Registering, changing and removing a tool, and
+rotating the platform key, are recorded with the audit helper. A tool a course still launches
+cannot be removed. A change of the tool's key drops the access tokens it was given.
 
 `POST /admin/lti/tools/:id/test` calls a saved tool's login address and key set and says whether
 they answer and whether a key there is usable. It says no more than that, for ten calls a minute:
@@ -74,7 +75,8 @@ tool (`tool_reports`).
   that block third-party cookies keep a framed tool from its session. The web app's pages tell
   other sites nothing about where a visitor comes from, and a browser then posts `Origin: null`.
   So while that page has the tool open, its referrer policy is `strict-origin`: `/lti/start` sees
-  the web app's origin, never the page.
+  the web app's origin, never the page. The id_token says the same: `document_target` is `window`,
+  one of the three values LTI 1.3 Core 5.4.4 allows (`frame`, `iframe` or `window`).
 - **One use, short life.** A launch lives 5 minutes. Its start key and the tool's sign-in are
   each spent by one `UPDATE … WHERE … IS NULL`, so a replay or a second tab finds nothing.
 - **Address.** The target link sent at the start is kept with the launch and is the one the
@@ -89,6 +91,8 @@ tool (`tool_reports`).
   `LTI_FRAME_ANCESTORS`, so another site cannot sign its visitor in as somebody else.
 - **The page.** The auto-post page allows only its own script, by hash, sets
   `frame-ancestors` from `LTI_FRAME_ANCESTORS`, and is sent `no-store` and `no-referrer`.
+- **When it cannot go on.** The learner's browser always gets a plain page that says what to do,
+  also when the fault is the install's own (500). The reason is in the log only.
 
 ## What the tool learns about the person
 
@@ -105,6 +109,10 @@ The platform's RSA key is made at first use and kept in `lti_platform_keys`, its
 sealed with AES-256-GCM under `LTI_KEY_ENCRYPTION_KEY` (the `kid` is bound in, so a sealed key
 copied to another row does not open). There is no cloud KMS: the install's secret store holds
 the one setting. `/lti/jwks` serves every published key with its `kid`.
+
+To change `LTI_KEY_ENCRYPTION_KEY`, put the value it had in `LTI_KEY_ENCRYPTION_KEY_PREVIOUS`.
+Without it the key made before does not open, and every launch fails with the log line
+`lti launch failed`, which names the `kid`.
 
 `POST /admin/lti/keys/rotate` publishes a new key at once and makes it sign **10 minutes**
 later, longer than the 5 minutes tools are told to cache the key set. The old key signs until
@@ -137,6 +145,24 @@ time has no end (a unique index), and rotations take turns under an advisory loc
 - **Who may be scored.** A removed enrolment or a deactivated person stops new launches
   (`/lti/auth` rechecks) and later scores (403): the tool's word is not taken for someone who
   left. A `userId` the tool was never given is 400.
+
+## What gets logged
+
+One line per event, with ids only: never a name, an address, a score or a comment. Each also
+carries the request's `reqId`.
+
+| Message             | Fields                                                                     |
+| ------------------- | -------------------------------------------------------------------------- |
+| `lti tool launched` | `organisationId`, `userId`, `courseId`, `attemptId`, `toolId`, `launchId`  |
+| `lti launch failed` | `launchId`, `error`, `stack` (error level): the install's own fault        |
+| `lti score taken`   | `toolId`, `organisationId`, `lineItemId`, `subject`                        |
+| `lti score ignored` | the same and `reason`: `stale`, a score as new or newer is kept            |
+| `lti score refused` | the same and `reason`; `subject` only when the person is one the LMS knows |
+
+`subject` is the id the tool knows the person by (`lti_subjects`). A refusal's reason is one of
+`invalid_token`, `insufficient_scope`, `wrong_media_type`, `not_a_score`, `in_the_future`,
+`no_line_item`, `unknown_person` or `not_enrolled`; what the tool sent is never repeated. A body
+that is not JSON or is too large is refused before it is read, and has the request's line only.
 
 ## Out of scope
 

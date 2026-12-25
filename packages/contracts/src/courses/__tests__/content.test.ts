@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContentUrl, CourseContentInput, MAX_URL_LENGTH } from '../content.js';
 
 const accepted = (value: unknown) => ContentUrl.safeParse(value);
@@ -85,5 +85,36 @@ describe('course content', () => {
     ['a field it does not know', { kind: 'link', url, autoplay: true }],
   ])('refuses %s', (_, content) => {
     expect(CourseContentInput.safeParse(content).success).toBe(false);
+  });
+});
+
+// A browser's own parser takes a space in a host and writes it as %20. Node's refuses it.
+const NodeUrl = URL;
+const unspaced = (value: string): string => value.replaceAll(' ', '-');
+
+class BrowserUrl extends NodeUrl {
+  constructor(value: string) {
+    super(unspaced(value));
+    if (value.split('/')[2]?.includes(' ')) {
+      Object.defineProperty(this, 'hostname', { value: 'bad%20host' });
+    }
+  }
+
+  static override canParse(value: string): boolean {
+    return NodeUrl.canParse(unspaced(value));
+  }
+}
+
+describe('a course address as a browser reads it', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(['http:// bad host', 'http://bad host/x'])('refuses %s there too', (url) => {
+    vi.stubGlobal('URL', BrowserUrl);
+    expect(accepted(url).success).toBe(false);
+  });
+
+  it('still accepts a space after the host', () => {
+    vi.stubGlobal('URL', BrowserUrl);
+    expect(accepted('https://example.test/a').success).toBe(true);
   });
 });

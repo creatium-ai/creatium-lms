@@ -1,70 +1,86 @@
 'use client';
 
-import { Avatar } from '@open-lms/maker-ui';
+import type { PeopleRoleFilter } from '@open-lms/contracts';
+import { ChevronRightIcon, RowList, type TableColumn } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { nameOf } from '../_copy/people';
-import { InviteMenu } from '../_invite/InviteMenu';
-import type { InviteActions } from '../_invite/useInviteActions';
+import { CalmTable, CompactOnly, LastFact, OpenerLink, RoomyOnly } from '../../../_ui/calm-list';
+import { ShellLink } from '../../../_ui/parts';
+import { LAST_LEARNED, NAME, ROLE, STATUS, TEAM, teamsLine } from '../_copy/people';
 import { PEOPLE_PATH } from './list-state';
 import type { PersonRow } from './load';
-import { RolePills, RowFacts, type PersonProps } from './PersonFacts';
+import { ActiveWord, RoleWord, ShortWord, type PersonProps } from './PersonFacts';
 import * as S from './styles';
 
 const CAPTION = 'People';
 
 export const personHref = (id: string): string => `${PEOPLE_PATH}/${id}`;
 
-/** Who it is. A person without a name goes by their email, not said twice. */
-function Who({ person }: PersonProps): JSX.Element {
-  return (
-    <S.RowWho>
-      <S.NameLink href={personHref(person.id)}>{nameOf(person)}</S.NameLink>
-      {person.name === null ? null : <S.EmailLine>{person.email}</S.EmailLine>}
-    </S.RowWho>
-  );
-}
+/** A person without a name goes by their email, on one line and never broken in a word. */
+const Name = ({ person }: PersonProps): JSX.Element => (
+  <>{person.name ?? <S.OneLine>{person.email}</S.OneLine>}</>
+);
 
-interface InviteActionsOfProps {
-  person: PersonRow;
-  invites: InviteActions;
-}
+/** Who it is, with the email of a person who has a name under it. */
+const Who = ({ person }: PersonProps): JSX.Element => (
+  <S.Who>
+    <OpenerLink href={personHref(person.id)}>
+      <Name person={person} />
+    </OpenerLink>
+    {person.name === null ? null : <S.EmailLine>{person.email}</S.EmailLine>}
+  </S.Who>
+);
 
-/** The invite menu, for a person whose invite the viewer may change; nothing for anyone else. */
-function InviteActionsOf({ person, invites }: InviteActionsOfProps): JSX.Element | null {
-  if (!person.invitable) {
-    return null;
-  }
-  const who = { ...person, invited: person.invite !== null };
-  return (
-    <S.RowMenu>
-      <InviteMenu person={who} actions={invites} touch />
-    </S.RowMenu>
-  );
-}
+const columnsFor = ({ people, picked }: ListResultsProps): TableColumn<PersonRow>[] => [
+  { key: 'name', header: NAME, width: '40%', cell: (person) => <Who person={person} /> },
+  { key: 'role', header: ROLE, cell: (person) => <RoleWord person={person} picked={picked} /> },
+  { key: 'team', header: TEAM, cell: ({ teams }) => <S.Teams>{teamsLine(teams)}</S.Teams> },
+  {
+    key: 'active',
+    // A viewer who may not see how people learn is told only who can sign in.
+    header: people.some(({ learning }) => learning !== null) ? LAST_LEARNED : STATUS,
+    cell: (person) => (
+      <LastFact>
+        <ActiveWord person={person} />
+        <ChevronRightIcon size={16} />
+      </LastFact>
+    ),
+  },
+];
 
 export interface ListResultsProps {
   people: readonly PersonRow[];
+  /** The role the list was narrowed to. */
+  picked: PeopleRoleFilter | null;
   /** The next people are on their way; these stay, dimmed. */
   busy: boolean;
-  /** Sending an invite again and cancelling it; null for a viewer who may not. */
-  invites: InviteActions | null;
 }
 
-/** One page of people: a row each, on one card where there is room for one. */
-export function ListResults({ people, busy, invites }: ListResultsProps): JSX.Element {
+/** One page of people: a table where there is room, a list of rows on a phone. A row opens them. */
+export function ListResults(props: ListResultsProps): JSX.Element {
+  const { people, picked, busy } = props;
   return (
-    <S.ListCard aria-busy={busy || undefined}>
-      <S.Rows aria-label={CAPTION}>
-        {people.map((person) => (
-          <S.PersonLine key={person.id}>
-            <Avatar name={nameOf(person)} />
-            <Who person={person} />
-            <RowFacts person={person} />
-            <RolePills person={person} />
-            {invites ? <InviteActionsOf person={person} invites={invites} /> : null}
-          </S.PersonLine>
-        ))}
-      </S.Rows>
-    </S.ListCard>
+    <>
+      <RoomyOnly>
+        <CalmTable
+          caption={CAPTION}
+          columns={columnsFor(props)}
+          rows={people}
+          getRowId={(person) => person.id}
+          busy={busy}
+        />
+      </RoomyOnly>
+      <CompactOnly aria-busy={busy || undefined}>
+        <RowList
+          aria-label={CAPTION}
+          linkComponent={ShellLink}
+          items={people.map((person) => ({
+            key: person.id,
+            title: <Name person={person} />,
+            badge: <ShortWord person={person} picked={picked} />,
+            href: personHref(person.id),
+          }))}
+        />
+      </CompactOnly>
+    </>
   );
 }

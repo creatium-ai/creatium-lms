@@ -20,18 +20,15 @@ const VIEW: ListView = {
       email: 'asha.rao@example.org',
       status: 'active',
       roles: [],
-      invitable: false,
       invite: null,
       ...NO_FACTS,
     },
-    // Still to sign in: a person who may invite gets a menu on this row.
     {
       id: '11111111-1111-4111-8111-111111111102',
       name: 'Ben Carter',
       email: 'ben.carter@example.org',
       status: 'invited',
       roles: [],
-      invitable: true,
       invite: { text: 'Invited 3 days ago', exact: 'Sent 18 Dec 2026, 09:05 UTC', problem: false },
       ...NO_FACTS,
     },
@@ -48,12 +45,12 @@ describe('the people list of a person who manages only teams', () => {
   it('says whose people these are', () => {
     show(true);
     expect(screen.getByText('The people in the teams you manage.')).toBeTruthy();
-    expect(screen.queryByText('Everyone in your organisation.')).toBeNull();
+    expect(screen.queryByText('Everyone in your organization.')).toBeNull();
   });
 
   it('lists the people, each a link to their page', () => {
     show(true);
-    const list = within(screen.getByRole('list', { name: 'People' }));
+    const list = within(screen.getByRole('table', { name: 'People' }));
     expect(list.getByRole('link', { name: 'Asha Rao' })).toBeTruthy();
   });
 
@@ -67,16 +64,15 @@ describe('the people list of a person who manages only teams', () => {
     expect(screen.queryByRole('button', { name: /add/i })).toBeNull();
   });
 
-  it('offers no way to invite, to send an invite again or to cancel one', () => {
+  it('offers no way to invite, and still says how an invite stands', () => {
     show(true);
     expect(screen.queryByRole('button', { name: 'Invite people' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Invite actions for/ })).toBeNull();
     expect(screen.getAllByText('Invited 3 days ago').length).toBeGreaterThan(0);
   });
 
   it('still says "everyone" to a person who sees everyone', () => {
     show(false);
-    expect(screen.getByText('Everyone in your organisation.')).toBeTruthy();
+    expect(screen.getByText('Everyone in your organization.')).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'Groups' })).toBeTruthy();
   });
 });

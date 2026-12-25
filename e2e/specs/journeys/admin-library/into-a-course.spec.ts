@@ -33,7 +33,7 @@ test('an author puts an item in the library, and from there in a course', async 
 
   await test.step('it is first in the list of a new item, and goes in the module', async () => {
     await courses.startCourse('Selling by phone');
-    await courses.button('Add lesson to Untitled').click();
+    await courses.button('Pick from library').click();
     const rows = courses.dialog.getByRole('listitem');
     await expect(rows.first()).toContainText(TITLE);
     await expect(courses.dialog.getByText('Coach', { exact: true })).toHaveCount(0);
@@ -63,21 +63,24 @@ test('an author puts an item in the library, and from there in a course', async 
   });
 });
 
-test('the search is still there after a look at the other tab', async ({ page, signInAs }) => {
+test('the search is still there after a look at another step', async ({ page, signInAs }) => {
   const courses = new CoursesPage(page);
   const { dialog } = courses;
   const search = dialog.getByRole('searchbox', { name: 'Search the library' });
   await signInAs('author');
   await courses.startCourse('Selling by phone');
-  await courses.button('Add lesson to Untitled').click();
+  await courses.button('Pick from library').click();
   await search.fill('Our pricing page');
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
 
-  await dialog.getByRole('tab', { name: 'New link or file' }).click();
-  await expect(courses.dialogField('Address')).toBeVisible();
+  await courses.dialogButton('Back').click();
+  await expect(courses.tile('From the library')).toBeFocused();
+  await courses.tile('Coach').click();
+  await expect(courses.dialogField('Link')).toBeVisible();
   await expect(search).toBeHidden();
 
-  await dialog.getByRole('tab', { name: 'From library' }).click();
+  await courses.dialogButton('Back').click();
+  await courses.tile('From the library').click();
   await expect(search).toHaveValue('Our pricing page');
   await expect(dialog.getByRole('listitem')).toHaveCount(1);
 });
@@ -91,11 +94,12 @@ test('a library that cannot be loaded says so, and an item can still be typed', 
   const token = await signInAs('admin');
   await controlLibrary(request, token, { op: 'fail', on: true });
   await courses.startCourse('Selling by phone');
-  await courses.button('Add lesson to Untitled').click();
+  await courses.button('Pick from library').click();
   await expect(courses.dialog.getByRole('alert')).toContainText('could not be loaded');
   await expectSound(page);
-  await courses.dialog.getByRole('tab', { name: 'New link or file' }).click();
-  await expect(courses.dialogField('Address')).toBeVisible();
+  await courses.dialogButton('Back').click();
+  await courses.tile('Web page or PDF').click();
+  await expect(courses.dialogField('Link')).toBeVisible();
 });
 
 test('an item that left the library meanwhile is named, and the rest can be saved', async ({

@@ -1,20 +1,18 @@
+import { UNREACHABLE } from '../../../people/_copy/reasons';
 import type { ConnectorChange } from '../_actions/change';
-import type { Source } from './sources';
+import { isLost, type Source } from './sources';
 
-export type ShownChange = ConnectorChange | { kind: 'not_sent' };
-
-const PROBLEMS: Readonly<Record<Exclude<ShownChange['kind'], 'done'>, string>> = {
+const PROBLEMS: Readonly<Record<Exclude<ConnectorChange['kind'], 'done'>, string>> = {
   invalid: 'Enter the client ID and the client secret, without spaces.',
   refused: 'You can no longer change connectors. Ask another admin.',
   changed:
     'Someone else changed or removed this meanwhile, so nothing was done. Load the page again to see it as it is now.',
   signed_out: 'You were signed out, or your account changed. Load the page again.',
-  unreachable: 'No answer came, so this may or may not be saved. Load the page again to see.',
+  unreachable: UNREACHABLE,
   failed: 'Something went wrong and nothing was changed. Try again.',
-  not_sent: 'The server could not be reached. Check your connection, then try again.',
 };
 
-export const problemText = ({ kind }: ShownChange): string | null =>
+export const problemText = ({ kind }: ConnectorChange): string | null =>
   kind === 'done' ? null : PROBLEMS[kind];
 
 const READS: ReadonlyMap<string, string> = new Map([
@@ -32,12 +30,6 @@ const READS: ReadonlyMap<string, string> = new Map([
 
 export const readsText = ({ id }: Source): string => READS.get(id) ?? 'Names and links only';
 
-/** The same as part of a sentence, for the form: a phone's cards have no room for it. */
-export function readsNote(source: Source): string {
-  const text = readsText(source);
-  return `What is read from each learner: ${text.charAt(0).toLowerCase()}${text.slice(1)}.`;
-}
-
 const people = (count: number): string => `${count} ${count === 1 ? 'person' : 'people'}`;
 
 export const usedBy = ({ people: count }: Source): string =>
@@ -45,11 +37,21 @@ export const usedBy = ({ people: count }: Source): string =>
 
 export const addedText = ({ name }: Source): string => `${name} is added. Learners can connect it.`;
 
+function againText(source: Source): string {
+  if (source.uses !== 'ready_made') {
+    return 'The client ID and secret are deleted too, so adding it again needs both, and people have to connect again.';
+  }
+  return isLost(source)
+    ? 'This server has no app for it now, so turning it on again needs an app of your own.'
+    : 'You can turn it on again at any time, but people then have to connect again.';
+}
+
 /** What removing it takes away, said before it is done. */
-export function removeText({ name, people: count }: Source): string {
+export function removeText(source: Source): string {
+  const { name, people: count } = source;
   const accounts =
     count === 0
       ? 'Nobody has connected an account yet.'
       : `${people(count)} will be disconnected, and what was read from their accounts is deleted here.`;
-  return `Learners will no longer see ${name}. ${accounts} The client ID and secret are deleted too, so adding it again needs both, and people have to connect again.`;
+  return `Learners will no longer see ${name}. ${accounts} ${againText(source)}`;
 }

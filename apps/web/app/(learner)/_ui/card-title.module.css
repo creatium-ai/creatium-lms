@@ -1,0 +1,16 @@
+/* A card's title takes two lines at most. Named twice so that a theme's own display cannot undo it. */
+.title.title {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  /* A title in Arabic ends in dots at its own end, and stays where the other titles are. */
+  unicode-bidi: plaintext;
+  text-align: left;
+
+  /* Room for the dots of an Arabic title, which hang past its left edge. The text does not move. */
+  margin-left: -0.4em;
+  padding-left: 0.4em;
+}

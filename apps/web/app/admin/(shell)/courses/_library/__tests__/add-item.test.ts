@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLibraryItem } from '../../../../../../test/library';
 import { addLibraryItem } from '../../../../../_api/library';
+import { FIELD_ERRORS } from '../../_form/form-copy';
 import { addItem } from '../add-item';
 import { ITEM_ERRORS, SERVER_URL_ERROR } from '../copy';
 import { EMPTY_ITEM } from '../item-form';
@@ -67,6 +68,11 @@ describe('adding to the library', () => {
   it.each([
     ['no link', { ...PAGE, url: '' }, { url: ITEM_ERRORS.url }],
     ['a script', { ...PAGE, url: 'javascript:alert(1)' }, { url: ITEM_ERRORS.url }],
+    [
+      'a link too long',
+      { ...PAGE, url: `https://learn.example.org/${'a'.repeat(3000)}` },
+      { url: FIELD_ERRORS.urlTooLong },
+    ],
     [
       'a server with a query',
       { ...COACH, url: 'https://c.example.org/?a=1' },

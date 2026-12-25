@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { mailAction } from '../actions';
 import { EmailScreen } from '../EmailScreen';
 
@@ -257,12 +258,14 @@ describe('clear feedback', () => {
   it('keeps Remove, and only that way out, for an account the install has no key for', async () => {
     action.mockResolvedValue({ kind: 'saved', settings: { source: 'none', needsKey: true } });
     show({ ...saved(), needsKey: true });
-    expect(screen.getByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(screen.getByText(/whoever runs your server to finish setting it up/)).toBeTruthy();
     await press('Remove');
     await userEvent.click(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
     );
-    expect(await screen.findByText(/CONNECTOR_SECRETS_KEY/)).toBeTruthy();
+    expect(
+      await screen.findByText(/whoever runs your server to finish setting it up/),
+    ).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
@@ -289,6 +292,19 @@ describe('clear feedback', () => {
     expect(field('Sender name').readOnly).toBe(false);
   });
 
+  it('says that a save may have worked when no answer came, and keeps the password to try again', async () => {
+    action.mockRejectedValue(new Error('no answer'));
+    show(saved());
+    type('App password', 'for the test');
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(UNSURE_MESSAGE);
+    expect(field('App password').value).toBe('for the test');
+    await press(testEmail);
+    expect((await screen.findByRole('alert')).textContent).toMatch(
+      /test email may have been sent\. Check your inbox/,
+    );
+  });
+
   it.each([
     ['sign_in_refused', /password/i],
     ['sender_refused', /sender address/i],
@@ -303,7 +319,7 @@ describe('clear feedback', () => {
 
   it.each([
     ['too_many', /15 minutes/i],
-    ['install_key', /CONNECTOR_SECRETS_KEY/],
+    ['install_key', /whoever runs your server to finish setting it up/],
   ] as const)('explains %s', async (kind, message) => {
     action.mockResolvedValue({ kind });
     show(saved());
@@ -314,7 +330,7 @@ describe('clear feedback', () => {
   it.each([
     [{ source: 'server' }, /set up on the server/i],
     [null, /could not be read/i],
-    [{ source: 'none', needsKey: true }, /CONNECTOR_SECRETS_KEY/],
+    [{ source: 'none', needsKey: true }, /whoever runs your server to finish setting it up/],
   ] as const)('offers no changes when settings are %s', (settings, message) => {
     show(settings);
     expect(screen.getByText(message)).toBeTruthy();
