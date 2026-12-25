@@ -1,4 +1,9 @@
-import { MyLearningSummary, SUMMARY_MONTHS, SUMMARY_RECENT } from '@open-lms/contracts';
+import {
+  MyLearningSummary,
+  SUMMARY_DUE_SOON_DAYS,
+  SUMMARY_MONTHS,
+  SUMMARY_RECENT,
+} from '@open-lms/contracts';
 import { readMySummary, type Database } from '@open-lms/db';
 import { type Api } from '../http/route.js';
 
@@ -17,6 +22,7 @@ export function registerMySummary(api: Api, db: () => Database): void {
         asOf,
         months: SUMMARY_MONTHS,
         recent: SUMMARY_RECENT,
+        dueSoonDays: SUMMARY_DUE_SOON_DAYS,
       });
       return {
         asOf: asOf.toISOString(),

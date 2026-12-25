@@ -144,7 +144,7 @@ def install_school(alias, groups):
     assert installed["validateSignature"] == installed["wantAssertionsSigned"] == "true"
     assert installed["principalType"] == "SUBJECT" and installed["allowedClockSkew"] == "5"
     assert any(
-        event["resourcePath"] == f"identity-provider/instances/{alias}"
+        event.get("resourcePath") == f"identity-provider/instances/{alias}"
         and event["operationType"] == "UPDATE"
         and json.loads(event["representation"])["enabled"] is True
         for event in admin("/lms/admin-events")

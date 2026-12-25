@@ -10,6 +10,7 @@ export interface Answer {
 
 // Only the codes these routes answer with, so a new one elsewhere in the API breaks nothing here.
 const STATUS = {
+  lti_unavailable: 503,
   forbidden: 403,
   deactivated: 403,
   not_found: 404,

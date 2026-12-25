@@ -15,15 +15,31 @@ export const SEND_DEADLINE_MS = 10_000;
 const CODE = /^[A-Z_]{1,40}$/;
 const LATE: MailResult = { outcome: 'failed', reason: 'DEADLINE' };
 
+// What Node.js says of a certificate it does not trust, or of a server that does not speak TLS.
+const TLS_FAULT =
+  /CERT|LEAF_SIGNATURE|^INVALID_(CA|PURPOSE)$|^HOSTNAME_MISMATCH$|^ERR_(SSL|TLS)_|^EPROTO$/;
+
+interface MailFault {
+  code?: unknown;
+  /** The code of the socket, where the library put its own over it. */
+  originalCode?: unknown;
+  responseCode?: unknown;
+  command?: unknown;
+}
+
+function classOf({ code, originalCode, command }: MailFault): unknown {
+  if (code === 'ESOCKET' && typeof originalCode === 'string' && TLS_FAULT.test(originalCode)) {
+    return 'ETLS';
+  }
+  // EENVELOPE also covers a refused recipient. Never return the actual command or reply.
+  return code === 'EENVELOPE' && command === 'MAIL FROM' ? 'ESENDER' : code;
+}
+
 // The library's code and the server's number say enough; its message can hold the address.
 function reasonOf(err: unknown): string {
-  const { code, responseCode, command } = (err ?? {}) as {
-    code?: unknown;
-    responseCode?: unknown;
-    command?: unknown;
-  };
-  // EENVELOPE also covers a refused recipient. Never return the actual command or reply.
-  const classification = code === 'EENVELOPE' && command === 'MAIL FROM' ? 'ESENDER' : code;
+  const fault = (err ?? {}) as MailFault;
+  const { responseCode } = fault;
+  const classification = classOf(fault);
   const name =
     typeof classification === 'string' && CODE.test(classification) ? classification : 'ERROR';
   return typeof responseCode === 'number' ? `${name} ${responseCode}` : name;

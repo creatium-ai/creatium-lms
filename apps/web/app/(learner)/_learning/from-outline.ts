@@ -3,6 +3,7 @@ import { visibleModules } from '../_course/outline-model';
 import { percentOfAll, percentSoFar, shareSoFar } from '../../admin/_ui/percent';
 import { coverOf } from '../_courses/cover';
 import { durationText, itemLabel } from '../_courses/course-row';
+import { ownDue } from '../_courses/path-groups';
 import { itemPath } from '../_ui/routes';
 import type { Course, CourseItem } from './model';
 
@@ -44,6 +45,7 @@ export function toCourse(outline: MyOutline, summary: string | null): Course {
     duration: totalOf(modules.flatMap(({ items }) => items)),
     cover: coverOf({ ...outline, id: courseId }),
     due: dueAt,
+    overdue: ownDue(dueAt, outline.state === 'completed')?.overdue,
     certificateAt: null,
     finishedOn: completedAt,
     percent: percentOf(outline),

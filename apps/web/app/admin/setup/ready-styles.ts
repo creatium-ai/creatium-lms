@@ -34,6 +34,17 @@ export const Frame = styled('div')({
   [PHONE]: { height: 'clamp(300px, 100dvh - 330px, 392px)' },
 });
 
+export const NotSaved = styled('div')({
+  display: 'grid',
+  gap: 10,
+  maxWidth: 520,
+  margin: '18px auto 0',
+  textAlign: 'start',
+  // Not hidden, or a screen reader would miss the words that come into it.
+  '&:empty': { position: 'absolute', margin: 0 },
+  [PHONE]: { maxWidth: 'none', '&:not(:empty)': { margin: '16px 14px 0' } },
+});
+
 export const Address = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',

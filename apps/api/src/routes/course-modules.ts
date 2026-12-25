@@ -23,8 +23,10 @@ import {
 } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { logFinished } from '../learning/log-events.js';
 import { actorOf } from '../people/answer.js';
 import { noSuchCourse, notOpenable, toContent, toContentValues } from './course-shapes.js';
+import { toPageValues } from './page-values.js';
 import { linkShown } from './link-shown.js';
 
 const ACCESS = 'courses.manage';
@@ -40,6 +42,7 @@ const REFUSALS: Record<SaveRefusal, () => ApiError> = {
   not_an_item: conflict('What this course plays cannot be part of a course with modules yet'),
   unknown: () => new ApiError('not_found', 'A module or an item is not in this course'),
   kind_in_use: conflict('People have started this item, so its kind cannot change'),
+  no_such_page: () => new ApiError('not_found', 'There is no such page'),
   not_launchable: conflict('A published course needs an item, and every video needs its length'),
 };
 
@@ -85,12 +88,15 @@ export async function toCourseModules(
 // The database writes ids in lower case, and here they are compared as text.
 const known = (id: string | undefined) => (id === undefined ? {} : { id: id.toLowerCase() });
 
-const toItemContent = (content: ItemContentInput): ItemContentValues => ({
-  ...toContentValues(content),
-  ...linkShown(content),
-  kind: content.kind,
-  contentUrl: content.url,
-});
+const toItemContent = (content: ItemContentInput): ItemContentValues =>
+  content.kind === 'page'
+    ? toPageValues(content)
+    : {
+        ...toContentValues(content),
+        ...linkShown(content),
+        kind: content.kind,
+        contentUrl: content.url,
+      };
 
 const toSentItem = ({ id, title = '', description, content }: SavedItem): SentItem => ({
   ...known(id),
@@ -164,6 +170,7 @@ function registerSave(api: Api, db: () => Database): void {
       if (result.counts) {
         const { courseId, revision } = result.course;
         log({ level: 'info', msg: 'course modules changed', courseId, revision, ...result.counts });
+        logFinished(log, principal.organisationId, courseId, result.finished);
       }
       return toCourseModules(db(), principal.organisationId, result.course);
     },
