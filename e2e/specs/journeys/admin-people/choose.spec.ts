@@ -168,6 +168,27 @@ test.describe('choosing several people', () => {
     }
   });
 
+  test('a choice ends with its search, also when that search is asked again', async ({
+    page,
+    signInAs,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'from a tablet up the bar stands where the search is');
+    const people = new PeoplePage(page);
+    await signInAs('it-admin');
+    await people.openList();
+    await ticks(people).nth(0).check();
+    await expect(bar(page)).toContainText('1 chosen');
+    await people.search.fill('sato');
+    await expect(page).toHaveURL(/q=sato/);
+    await expect(bar(page)).toHaveCount(0);
+    await people.search.fill('');
+    await expect(page).not.toHaveURL(/q=/);
+    await expect(ticks(people).nth(1)).toBeVisible();
+    await expect(people.results.getByRole('checkbox', { checked: true })).toHaveCount(0);
+    await expect(bar(page)).toHaveCount(0);
+  });
+
   test('those who could not be enrolled are named, and can be tried again', async ({
     page,
     signInAs,
