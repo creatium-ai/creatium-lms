@@ -16,7 +16,13 @@ const USED_TOOL_ID = '3f0a6f52-8a43-4c1c-9d0f-5d8c1b0f7a11';
 const CHOICES_PATH = '/lti-tools';
 const TOOL_PATH = /^\/admin\/lti\/tools(?:\/([^/]+))?(\/test)?$/;
 
+const CONTROL_PATH = '/__lti-tools/control';
+
+/** How the mock install stands for one token (see helpers/outside-tools-api.ts). */
+export type LtiToolsControl = 'off' | 'names_nobody';
+
 const states = new Map<string, LtiTool[]>();
+const installs = new Map<string, LtiToolsControl>();
 
 function made(input: LtiToolInput, id: string = crypto.randomUUID()): LtiTool {
   const now = new Date().toISOString();
@@ -58,9 +64,14 @@ const isPlain = ({ loginUrl, targetLinkUri }: LtiToolChange): boolean =>
 const plainRefused = (): Answer =>
   failure('validation_failed', [{ path: 'loginUrl', message: 'Use an https address' }]);
 
-function onList(tools: LtiTool[], method: string, body: LtiToolInput): Answer {
+function onList(
+  tools: LtiTool[],
+  method: string,
+  body: LtiToolInput,
+  sharesPersonData: boolean,
+): Answer {
   if (method === 'GET') {
-    return { status: 200, body: { items: tools, sharesPersonData: true } };
+    return { status: 200, body: { items: tools, sharesPersonData } };
   }
   if (isPlain(body)) {
     return plainRefused();
@@ -95,24 +106,19 @@ function choices(token: string): Answer {
   return { status: 200, body: { items } };
 }
 
-async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
-  const caller = whoCalls(req);
-  if ('status' in caller) {
-    return personaFailure(caller);
-  }
-  if (url.pathname === CHOICES_PATH) {
-    return choices(caller.token);
-  }
-  if (!permissionsNow(caller.token).includes('platform.manage')) {
-    return failure('forbidden');
-  }
+async function answerAdmin(
+  req: IncomingMessage,
+  url: URL,
+  token: string,
+  install: LtiToolsControl | undefined,
+): Promise<Answer> {
   const [, id, test] = TOOL_PATH.exec(url.pathname) ?? [];
   const method = req.method ?? 'GET';
   const hasBody = method === 'PATCH' || (method === 'POST' && !test);
   const body = hasBody ? await readJson(req) : {};
-  const tools = toolsOf(caller.token);
+  const tools = toolsOf(token);
   if (id === undefined) {
-    return onList(tools, method, body as LtiToolInput);
+    return onList(tools, method, body as LtiToolInput, install !== 'names_nobody');
   }
   return withId([id], (toolId) => {
     const tool = tools.find((one) => one.id === toolId);
@@ -125,13 +131,35 @@ async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
   });
 }
 
+async function answer(req: IncomingMessage, url: URL): Promise<Answer> {
+  const caller = whoCalls(req);
+  if ('status' in caller) {
+    return personaFailure(caller);
+  }
+  if (url.pathname === CHOICES_PATH) {
+    return choices(caller.token);
+  }
+  if (!permissionsNow(caller.token).includes('platform.manage')) {
+    return failure('forbidden');
+  }
+  const install = installs.get(caller.token);
+  return install === 'off'
+    ? failure('lti_unavailable')
+    : answerAdmin(req, url, caller.token, install);
+}
+
 export const isLtiToolsPath = (pathname: string): boolean =>
-  pathname === CHOICES_PATH || TOOL_PATH.test(pathname);
+  pathname === CHOICES_PATH || pathname === CONTROL_PATH || TOOL_PATH.test(pathname);
 
 export async function answerLtiTools(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
+  if (url.pathname === CONTROL_PATH) {
+    const { install } = (await readJson(req)) as { install: LtiToolsControl };
+    installs.set(url.searchParams.get('token') ?? '', install);
+    return send(res, { status: 200, body: { status: 'ok' } });
+  }
   send(res, await answer(req, url));
 }

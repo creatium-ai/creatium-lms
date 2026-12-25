@@ -1,13 +1,37 @@
-import { hasSharedSignIn, type Database } from '@open-lms/db';
+import { aloneWithAddress, hasSharedSignIn, hasSignInService, type Database } from '@open-lms/db';
 import {
   type ByCode,
   type CodeLater,
   type FirstPassword,
   type InvitedPerson,
   type JoinByInvite,
+  type PasswordChosen,
   type SignInAccounts,
 } from '../invites/accounts.js';
+import { tooManyTries } from '../invites/refusals.js';
 import { inviteSetup, type InviteSetup } from '../invites/setup.js';
+import { inTurn } from '../scorm/content/at-once.js';
+
+const LINES = 3;
+const inLine = inTurn(15);
+let next = 0;
+
+/**
+ * Three joins at a time, whoever they are for. Each holds a database connection while the sign-in
+ * server answers: its lock has to last from the look at the account until the way in is set.
+ * Others wait here without one, so a slow sign-in server never takes them all.
+ */
+const inJoinTurn = <T>(work: () => Promise<T>): Promise<T> =>
+  inLine(`join-${next++ % LINES}`, work);
+
+/** Two servers asked at the same moment must not both find the account without a way in. */
+async function joinAlone(db: Database, person: InvitedPerson, join: () => Promise<PasswordChosen>) {
+  const done = await inJoinTurn(() => aloneWithAddress(db, person.email, join));
+  if (!done) {
+    throw tooManyTries();
+  }
+  return done.result;
+}
 
 /**
  * The accounts as one company's admins may reach them. An account that is used in another
@@ -28,8 +52,10 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
   });
   const joinAs =
     (given: JoinByInvite): JoinByInvite =>
-    async (person, password) =>
-      given(await own(person), password);
+    async (person, password) => {
+      const theirs = await own(person);
+      return joinAlone(db(), theirs, () => given(theirs, password));
+    };
   const code = (given: ByCode): ByCode => ({
     offered: (webOrigin) => given.offered(webOrigin),
     open: async (person) => given.open(await own(person)),
@@ -43,7 +69,11 @@ export function accountsOfOneCompany(db: () => Database, accounts: SignInAccount
   const { firstPassword, join, byCode, codeLater } = accounts;
   return {
     ...accounts,
-    ensureFor: async (person) => accounts.ensureFor(await own(person)),
+    ensureFor: async (person) =>
+      accounts.ensureFor({
+        ...(await own(person)),
+        codeBeforeJoin: !(await hasSignInService(db(), person.organisationId)),
+      }),
     ...(firstPassword && { firstPassword: first(firstPassword) }),
     ...(join && { join: joinAs(join) }),
     ...(byCode && { byCode: code(byCode) }),

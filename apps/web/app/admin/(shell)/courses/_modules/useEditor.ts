@@ -34,11 +34,7 @@ function useFocusAfter(draft: Draft, asking: Asking | null) {
       return;
     }
     isDue.current = false;
-    const target = find();
-    target?.focus();
-    if (target instanceof HTMLInputElement) {
-      target.select();
-    }
+    find()?.focus();
   }, [draft, asking]);
   // A dialog asks for it as it closes. Null: the button that opened it.
   const back = useMemo(
