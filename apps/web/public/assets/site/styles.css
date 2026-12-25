@@ -336,14 +336,14 @@ body {
   border: 0;
   background: #fff;
 }
-@media (max-width: 640px) {
+/* four in a row need the width of a large screen */
+@media (max-width: 1320px) {
   .hosts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-auto-flow: row;
   }
-  .hosts a:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
+}
+@media (max-width: 640px) {
   /* the words stand above the photo, not on it */
   .ours .photo {
     top: 200px;
