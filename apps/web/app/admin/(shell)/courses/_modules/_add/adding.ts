@@ -1,5 +1,5 @@
 import { ContentUrl, embedAddress, isEmbedCode } from '@open-lms/contracts';
-import { filledIn, type Filled } from '../../_form/link-shown';
+import { filledIn, pageOf, type Filled } from '../../_form/link-shown';
 import { isVideo, isVideoFile } from '../../_form/video-page';
 import { isVideoPage } from '../../../../../_ui/embed-address';
 import { addressName, EMPTY_ITEM, type ItemValues } from '../item-form';
@@ -36,9 +36,6 @@ function formatOf(filled: Filled<ItemValues>, typed: string, now: Format): Forma
   }
   return ContentUrl.safeParse(typed.trim()).success ? 'link' : now;
 }
-
-/** Without what follows it, such as a signature or where to start. */
-const pageOf = (url: string): string => url.trim().split(/[?#]/)[0];
 
 export function typedIn(was: Adding, change: Partial<ItemValues>): Adding {
   const filled = filledIn(was.filled, change);

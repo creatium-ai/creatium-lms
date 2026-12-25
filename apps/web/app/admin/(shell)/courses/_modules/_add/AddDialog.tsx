@@ -110,22 +110,27 @@ function Body(props: BodyProps): JSX.Element {
 const titleOf = (choice: Choice | null): string =>
   choice === null || choice === 'page' ? C.ask : TITLE[choice];
 
+const Title = ({ steps: { title, choice } }: { steps: Steps }): JSX.Element => (
+  <S.Title ref={title} tabIndex={-1}>
+    {titleOf(choice)}
+  </S.Title>
+);
+
 const Back = ({ onClick }: { onClick: () => void }): JSX.Element => (
   <IconButton size="md" variant="secondary" aria-label={C.back} onClick={onClick}>
     <ChevronLeftIcon size={18} />
   </IconButton>
 );
 
-/** Everything the dialog is made of, and what its buttons do. */
-function useAdding(props: AddDialogProps) {
-  const { draft, module, onWrite } = props;
-  const formId = useId();
-  const upload = useNewPackage(props);
-  const closing = useClosing(upload, props.onClose);
-  const save = (item: DraftItem) => props.onSave(item, module);
-  const form = useAddForm({ draft, into: module.title, onSave: save });
-  const picking = usePicking({ draft, form, onSave: save });
-  const steps = useSteps();
+interface MovesProps {
+  form: AddForm;
+  steps: Steps;
+  upload: PackageUpload;
+  onWrite: () => void;
+}
+
+/** What the tiles and buttons do that lead from one step to another. */
+function movesOf({ form, steps, upload, onWrite }: MovesProps) {
   const onChoose = (choice: Choice) => {
     if (choice === 'page') {
       onWrite();
@@ -145,6 +150,19 @@ function useAdding(props: AddDialogProps) {
     upload.again();
     toStart();
   };
+  return { onChoose, toStart, onAnother };
+}
+
+/** Everything the dialog is made of, and what its buttons do. */
+function useAdding(props: AddDialogProps) {
+  const { draft, module, onWrite } = props;
+  const formId = useId();
+  const upload = useNewPackage(props);
+  const closing = useClosing(upload, props.onClose);
+  const save = (item: DraftItem) => props.onSave(item, module);
+  const form = useAddForm({ draft, into: module.title, onSave: save });
+  const picking = usePicking({ draft, form, onSave: save });
+  const steps = useSteps();
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (isLinked(steps.choice)) {
@@ -160,10 +178,8 @@ function useAdding(props: AddDialogProps) {
     picking,
     steps,
     limit,
-    onChoose,
-    toStart,
-    onAnother,
     onSubmit,
+    ...movesOf({ form, steps, upload, onWrite }),
   };
 }
 
@@ -181,11 +197,7 @@ export function AddDialog(props: AddDialogProps): JSX.Element {
         dividers
         size="lg"
         busy={closing.isSaving}
-        title={
-          <S.Title ref={title} tabIndex={-1}>
-            {titleOf(choice)}
-          </S.Title>
-        }
+        title={<Title steps={steps} />}
         headerActions={canGoBack ? <Back onClick={adding.toStart} /> : undefined}
         onClose={closing.close}
         initialFocus={title}
