@@ -84,6 +84,7 @@ test.describe('the audit log', () => {
     const times = main(page).getByRole('listitem').getByRole('time');
 
     await test.step('the newest day is first and holds its own records only', async () => {
+      await expect(days.first()).toBeVisible();
       const [first = '', second = ''] = await days.allTextContents();
       expect(first).toMatch(/^(Today|Yesterday)$/);
       expect(second).not.toBe(first);
