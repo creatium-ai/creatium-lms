@@ -13,7 +13,7 @@ import { DownIcon, TickIcon } from './lesson-icons';
 import { doneIn, itemsOf, visibleModules } from './outline-model';
 import { shareOf } from './use-course';
 
-const CHECK = { size: 16, strokeWidth: 2.4 };
+const CHECK = { size: 14, strokeWidth: 2.4 };
 
 interface ModuleProps {
   module: MyModule;
@@ -66,7 +66,7 @@ function Module({ module, number, courseId, currentId, alone }: ModuleProps): JS
             onClick={() => setOpen(!open)}
           >
             {name}
-            <DownIcon size={17} strokeWidth={1.7} />
+            <DownIcon size={16} strokeWidth={1.7} />
           </button>
         )}
       </ModuleTitle>

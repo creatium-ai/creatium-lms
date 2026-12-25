@@ -10,7 +10,7 @@ const CIRCLE = {
   cy: BOX / 2,
   r: 54,
   fill: 'none',
-  strokeWidth: 10,
+  strokeWidth: 7,
   pathLength: FULL,
 };
 
@@ -19,11 +19,11 @@ const Root = styled('span')({
   display: 'grid',
   flex: 'none',
   placeItems: 'center',
-  width: 78,
-  height: 78,
-  fontSize: 19,
+  width: 60,
+  height: 60,
+  fontSize: 14,
   fontWeight: 500,
-  letterSpacing: '-0.03em',
+  letterSpacing: '-0.02em',
   '& svg': { position: 'absolute', inset: 0, width: '100%', height: '100%', rotate: '-90deg' },
 });
 

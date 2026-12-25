@@ -38,7 +38,7 @@ export function watchLineOf(lesson: Playable): JSX.Element | null {
       <summary>
         {isStarted ? `You've watched ${watchedText(share, durationSeconds)}` : rule}
         <span>
-          <DownIcon size={12} strokeWidth={2.2} />
+          <DownIcon size={11} strokeWidth={2.2} />
         </span>
       </summary>
       <p>

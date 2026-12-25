@@ -6,7 +6,7 @@ import { ShellLink } from '../../admin/_ui/parts';
 import { BELOW_TABLET } from './Outline.styles';
 import { FILL, ON_FILL, TEAL, tealAt } from './tones';
 
-const TALL = 52;
+const TALL = 48;
 
 /** On a phone they stay in reach of the thumb: the frame leaves its menu out for `data-in-reach`. */
 export const StepsRow = styled('nav')({
@@ -16,7 +16,7 @@ export const StepsRow = styled('nav')({
   [BELOW_TABLET]: {
     position: 'fixed',
     zIndex: 3,
-    insetInline: 'max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right))',
+    insetInline: 'max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right))',
     bottom: 'calc(16px + env(safe-area-inset-bottom))',
   },
 });
@@ -28,11 +28,11 @@ export const Step = styled(ShellLink)(({ theme }) => ({
   alignItems: 'center',
   justifyContent: 'center',
   gap: 8,
-  minHeight: 46,
-  padding: '0 22px',
-  fontSize: 15,
+  minHeight: 42,
+  padding: '0 18px',
+  fontSize: 14,
   fontWeight: 500,
-  lineHeight: '22px',
+  lineHeight: '20px',
   whiteSpace: 'nowrap',
   textDecoration: 'none',
   color: TEAL,

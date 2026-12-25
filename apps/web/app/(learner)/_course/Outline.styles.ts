@@ -13,13 +13,13 @@ const FADE = 40;
 /** The way back and the room under it. */
 const ABOVE_PLAYER = 40;
 const ALONE = 960;
-const GAP = 18;
-const PHONE_GAP = 12;
+const GAP = 24;
+const PHONE_GAP = 16;
 const goesOn = keyframes({ from: { maskSize: '100% 100%' } });
 
 /** The lesson page of a light theme: clear white glass, and the corners of its stage and buttons. */
 const SURFACE = {
-  '--glass': 'rgb(255 255 255 / 46%)',
+  '--glass': 'linear-gradient(rgb(255 255 255 / 92%), rgb(255 255 255 / 28%))',
   '--glass-edge': '#fff',
   '--stage-corner': '24px',
 };
@@ -30,13 +30,14 @@ export const Split = styled('div')({
   gridTemplateColumns: ONE_COLUMN,
   gap: GAP,
   minWidth: 0,
+  marginTop: GAP,
   // Without a list a player as wide as the page would push its own title off the screen.
   '&:not(:has(> nav))': { width: '100%', maxWidth: ALONE, marginInline: 'auto' },
-  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginInline: -4 },
+  [BELOW_TABLET]: { '--stage-corner': '20px', gap: PHONE_GAP, marginTop: 8 },
   [CURRICULUM_BESIDE]: {
     // The same boxes with and without a list, so a playing video is never drawn again.
     '&:has(> nav)': {
-      gridTemplateColumns: 'minmax(0, 1fr) clamp(280px, 33%, 392px)',
+      gridTemplateColumns: 'minmax(0, 1fr) clamp(280px, 30%, 344px)',
       alignItems: 'start',
     },
   },

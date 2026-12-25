@@ -10,7 +10,7 @@ import { DoneMark } from './DoneMark';
 import { iconOf } from './LessonMark';
 import { shareOf } from './use-course';
 
-const ICON = { size: 20, strokeWidth: 1.7 };
+const ICON = { size: 18, strokeWidth: 1.7 };
 
 export type Lesson = Pick<MyItem, 'title' | 'kind' | 'state' | 'attempt' | 'durationSeconds'> &
   Pick<LinkShown, 'activity'>;

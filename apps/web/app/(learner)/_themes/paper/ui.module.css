@@ -181,7 +181,7 @@
 
   :where(.pane) {
     gap: 28px;
-    width: min(100%, var(--page, 1200px));
+    width: min(100%, 1200px);
   }
 
   :where(.title) {

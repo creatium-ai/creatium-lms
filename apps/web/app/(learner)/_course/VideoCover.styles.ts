@@ -5,9 +5,9 @@ import { BELOW_TABLET } from './Outline.styles';
 import { FILL, GOLD, ON_GOLD, ON_TEAL, TEAL, tealAt } from './tones';
 import { fitsScreen, frameCorner } from '../../_ui/ContentFrame';
 
-const DISC = 'clamp(50px, 16vw, 84px)';
-const LINE = 7;
-const PHONE_LINE = 6;
+const DISC = 'clamp(50px, 15vw, 72px)';
+const LINE = 5;
+const PHONE_LINE = 4;
 
 /** The place the video will play in: as large as the player that takes it over. */
 export const CoverFrame = styled('div')(({ theme }) => ({
@@ -87,9 +87,9 @@ export const Tag = styled('span')({
   left: 18,
   display: 'flex',
   alignItems: CENTER,
-  height: 32,
-  padding: '0 13px',
-  fontSize: 13.5,
+  height: 28,
+  padding: '0 11px',
+  fontSize: 12.5,
   fontWeight: 500,
   lineHeight: '22px',
   letterSpacing: 0,
@@ -102,7 +102,7 @@ export const Tag = styled('span')({
   [BELOW_TABLET]: {
     bottom: 16,
     left: 12,
-    height: 27,
+    height: 26,
     padding: '0 10px',
     fontSize: 12.5,
     '&[data-end]': { right: 12 },

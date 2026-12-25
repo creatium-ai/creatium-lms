@@ -16,7 +16,7 @@ interface AfterItemProps {
   place: Place;
 }
 
-const ARROW = { size: 18, strokeWidth: 1.7 };
+const ARROW = { size: 16, strokeWidth: 1.7 };
 
 const allDone = (outline: MyOutline): boolean => {
   const items = itemsOf(outline);

@@ -43,7 +43,7 @@ export function BackLink({
 }: BackLinkProps): JSX.Element {
   return (
     <Back href={href}>
-      <BackIcon size={17} strokeWidth={1.7} />
+      <BackIcon size={16} strokeWidth={1.7} />
       <AnyLength>{title}</AnyLength>
     </Back>
   );

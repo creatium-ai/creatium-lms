@@ -78,7 +78,7 @@ interface PageProps {
 /** The player with its title and what it came to, and how far it is beside them. */
 function Page({ course, objectives, children }: PageProps): JSX.Element {
   return (
-    <Split data-lesson-page>
+    <Split>
       <Column>
         <BackLink />
         {children}

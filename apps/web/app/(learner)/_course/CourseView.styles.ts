@@ -10,10 +10,10 @@ export const Back = styled(ActionLink)({
   justifySelf: 'start',
   gap: 6,
   // Slim to look at, but as tall as a thumb needs: the room around it is less by as much.
-  marginBlock: '-8px -14px',
-  fontSize: 15,
+  marginBlock: '-8px -20px',
+  fontSize: 14,
   fontWeight: 500,
-  lineHeight: '22px',
+  lineHeight: '20px',
   color: TEAL,
   textDecoration: 'none',
   '&:hover': { textDecoration: 'underline' },

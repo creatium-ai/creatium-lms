@@ -416,7 +416,7 @@
   }
 
   .header {
-    width: min(100%, var(--page, 1200px));
+    width: min(100%, 1200px);
     min-height: 84px;
     margin: 0 auto;
   }
@@ -530,48 +530,5 @@
 @keyframes lift {
   from {
     opacity: 0.4;
-  }
-}
-
-/* The lesson page has the frame of the new dashboard: wider, lower, and with small corners. */
-.shell:has([data-lesson-page]) {
-  --page: 1240px;
-}
-
-@media (width >= 700px) {
-  .shell:has([data-lesson-page]) .header {
-    min-height: 76px;
-  }
-
-  .shell:has([data-lesson-page]) .account {
-    top: 16px;
-  }
-
-  .shell:has([data-lesson-page]) .main {
-    padding-top: 12px;
-  }
-
-  .shell:has([data-lesson-page]) .nav {
-    background: rgb(255 255 255 / 50%);
-    border-color: #fff;
-    border-radius: 12px;
-  }
-
-  .shell:has([data-lesson-page]) .nav a {
-    border-radius: 9px;
-  }
-}
-
-@media (width < 700px) {
-  .shell:has([data-lesson-page]) .main {
-    padding-top: 0;
-  }
-
-  .shell:has([data-lesson-page]) .account summary span {
-    width: 38px;
-    height: 38px;
-    font-size: 14px;
-    color: var(--on-gold);
-    background: var(--gold-soft);
   }
 }

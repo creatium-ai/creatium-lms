@@ -8,7 +8,7 @@ import { GOLD, ON_GOLD, ON_TEAL, TEAL, tealAt } from './tones';
 const CENTER = 'center';
 const SOFT = 'var(--ink-soft)';
 const LINE = '1px solid var(--line)';
-const SMALL = { fontSize: 14, fontWeight: 400, lineHeight: '20px', letterSpacing: 0 };
+const SMALL = { fontSize: 13, fontWeight: 400, lineHeight: '18px', letterSpacing: 0 };
 
 const focusRing = (theme: Theme) => ({
   outline: `2px solid ${theme.maker.border.focused}`,
@@ -23,7 +23,7 @@ const line = {
   width: '100%',
   borderRadius: 12,
 };
-const lesson = { ...line, minHeight: 58, padding: '8px 12px 8px 10px' };
+const lesson = { ...line, minHeight: 56, padding: '8px 14px 8px 12px' };
 
 /** Beside the player, or under its title where there is no room beside it. */
 export const Sheet = styled('nav')(({ theme }) => ({
@@ -42,35 +42,35 @@ export const Head = styled('div')({
   alignItems: CENTER,
   justifyContent: 'space-between',
   gap: 16,
-  padding: '20px 22px',
+  padding: 22,
   color: ON_TEAL,
-  background: TEAL,
+  background: `linear-gradient(var(--teal-mid), ${TEAL})`,
   borderRadius: 16,
   '& > div': { flex: 1, minWidth: 0, overflowWrap: 'anywhere' },
   '& h2': {
     margin: 0,
-    fontSize: 21,
+    fontSize: 18,
     fontWeight: 500,
-    lineHeight: '28px',
+    lineHeight: '24px',
     letterSpacing: '-0.02em',
   },
   '& p': {
-    margin: '2px 0 0',
-    fontSize: 14,
-    lineHeight: '22px',
+    margin: '4px 0 0',
+    fontSize: 13,
+    lineHeight: '18px',
     color: `color-mix(in srgb, ${ON_TEAL} 80%, transparent)`,
     fontVariantNumeric: 'tabular-nums',
   },
   [BELOW_TABLET]: {
-    padding: '16px 18px',
+    padding: 18,
     borderRadius: 14,
-    '& h2': { fontSize: 19, lineHeight: '25px' },
+    '& h2': { fontSize: 17, lineHeight: '23px' },
   },
 });
 
 export const Lessons = styled('div')({
   marginTop: 4,
-  '& > section': { padding: '4px 0' },
+  '& > section': { padding: '6px 0' },
   '& > section + section': { borderTop: LINE },
   '& > ul': { paddingTop: 4 },
 });
@@ -87,12 +87,12 @@ export const Rows = styled('ul')({
 /** The name of a module, which opens and closes its list, and how many of its lessons are done. */
 export const ModuleTitle = styled('h3')(({ theme }) => ({
   margin: 0,
-  fontSize: 16,
+  fontSize: 15,
   fontWeight: 500,
-  lineHeight: '22px',
-  letterSpacing: '-0.015em',
+  lineHeight: '20px',
+  letterSpacing: '-0.01em',
   color: TEAL,
-  '& > *': { ...line, minHeight: 52, padding: '8px 12px' },
+  '& > *': { ...line, minHeight: 52, padding: '8px 14px' },
   '& button': {
     font: 'inherit',
     letterSpacing: 'inherit',
@@ -129,9 +129,9 @@ export const Number = styled('span')({
   display: 'grid',
   flex: 'none',
   placeItems: CENTER,
-  width: 28,
-  height: 28,
-  fontSize: 13,
+  width: 24,
+  height: 24,
+  fontSize: 12,
   fontWeight: 600,
   letterSpacing: 0,
   color: ON_GOLD,
@@ -145,11 +145,11 @@ export const KindBox = styled('span')({
   display: 'grid',
   flex: 'none',
   placeItems: CENTER,
-  width: 36,
-  height: 36,
+  width: 32,
+  height: 32,
   color: TEAL,
   background: tealAt(7),
-  borderRadius: 10,
+  borderRadius: 9,
   '[aria-current] > &': { color: ON_GOLD, background: GOLD },
 });
 
@@ -158,13 +158,13 @@ export const Words = styled('span')({ flex: 1, minWidth: 0 });
 export const Name = styled('span')({ flex: 1, minWidth: 0, overflowWrap: 'anywhere' });
 
 /** What a lesson is called, on a line of the list. */
-export const LessonName = styled(Name)({ display: 'block', fontSize: 15, lineHeight: '20px' });
+export const LessonName = styled(Name)({ display: 'block', fontSize: 14, lineHeight: '20px' });
 
 /** What a lesson is and how long it takes. */
 export const Facts = styled('small')({
   display: 'block',
-  fontSize: 13,
-  lineHeight: '18px',
+  fontSize: 12,
+  lineHeight: '16px',
   color: SOFT,
 });
 
@@ -176,5 +176,5 @@ export const Aside = styled('small')({
   textAlign: 'end',
   color: SOFT,
   fontVariantNumeric: 'tabular-nums',
-  'a > &': { fontSize: 13, fontWeight: 500, color: TEAL },
+  'a > &': { fontWeight: 500, color: TEAL },
 });
