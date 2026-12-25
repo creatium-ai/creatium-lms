@@ -20,8 +20,6 @@ function retryFor(asked: string | null, entries: Entry[]): Entry | undefined {
 }
 
 export interface Typed {
-  /** From an invite, whose own address names no company. */
-  company?: unknown;
   email?: string;
   signInPass?: string;
   usePassword?: boolean;
@@ -91,15 +89,25 @@ async function signOutForPass(
   }
 }
 
+interface Unchecked extends Omit<Typed, 'signInPass'> {
+  signInPass?: unknown;
+  /** From an invite, whose own address names no company. */
+  company?: unknown;
+}
+
 /** For an email that is known already, with a pass when somebody has just proved it is theirs. */
 export async function beginAs(
   request: NextRequest,
   settings: SignInSettings,
   returnTo: string,
-  { signInPass, ...typed }: Omit<Typed, 'signInPass'> & { signInPass?: unknown },
+  { signInPass, company, ...typed }: Unchecked,
 ): Promise<NextResponse> {
   const pass = typed.email ? await supportedPass(signInPass) : undefined;
-  const response = begin(request, settings, returnTo, { ...typed, signInPass: pass });
+  const response = begin(request, settings, returnTo, {
+    ...typed,
+    signInPass: pass,
+    company: companyNamed(company),
+  });
   if (pass) {
     await signOutForPass(request, settings, response);
   }
