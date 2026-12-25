@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
+import { playsAnother, STARTED_OVER } from '../courses/played-file.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 
@@ -66,13 +67,13 @@ export async function grantPlayback(db: Database, request: PlaybackRequest) {
   return { status: await whyNoPlayback(db, request) };
 }
 
-/** The file was replaced while the player was open: the place in the old one means nothing now. */
+/** The file was replaced while the player was open: nothing of the old one means anything now. */
 async function startOverInAnotherFile(db: Database, request: PlaybackRequest, videoId: string) {
   await db.execute(
     sql`update attempts
-        set state = (state - 'positionSeconds') || jsonb_build_object('videoId', ${videoId}::text)
+        set state = ${STARTED_OVER} || jsonb_build_object('videoId', ${videoId}::text)
         where id = ${request.attemptId} and state->>'launchId' = ${request.launchId}::text
-          and state->>'videoId' is distinct from ${videoId}::text`,
+          and ${playsAnother(sql`${videoId}::text`)}`,
   );
 }
 

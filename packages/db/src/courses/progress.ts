@@ -10,7 +10,7 @@ import {
   type AttemptState,
 } from './attempt-state.js';
 import { holdAttempt } from './items/total.js';
-import { whilePlaying } from './played-file.js';
+import { spentOnThis, whilePlaying } from './played-file.js';
 import { rowsOf } from './raw.js';
 import { seenWith, type AddSeen, type SeenParts } from './seen.js';
 
@@ -168,7 +168,8 @@ function recorded(report: ProgressReport, content: Content, seen: SeenParts | un
     greatest(extract(epoch from now() - attempts.last_activity_at)::float8, 0),
     ${MAX_CREDIT_SECONDS}::float8))`;
   // Playing a part again takes time and shows nothing new.
-  const shown = seen ? sql`least(${credited}, ${seen.seconds}::float8)` : credited;
+  const spent = spentOnThis(credited);
+  const shown = seen ? sql`least(${spent}, ${seen.seconds}::float8)` : spent;
   const counted = whilePlaying(content.file, shown);
   const kept = seen
     ? sql` || jsonb_build_object('seen', ${JSON.stringify(seen.stretches)}::jsonb)`

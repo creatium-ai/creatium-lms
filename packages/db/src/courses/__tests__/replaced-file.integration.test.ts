@@ -54,6 +54,13 @@ async function report(at: PlaybackRequest, watchedSeconds: number, seen?: Part[]
 const isFinished = async ({ id }: SeededEnrolment) =>
   (await stored.enrolment(t.db, id)).completedAt !== null;
 
+/** Played up to 480 s: not finished, in a file of 600 s. */
+async function playMost(at: PlaybackRequest, parts: (...given: Part[]) => Part[] | undefined) {
+  for (let watched = 80; watched <= 480; watched += 80) {
+    await report(at, watched, parts([0, watched]));
+  }
+}
+
 // Pages from before the parts of a video were told send none.
 describe.each([
   ['with its parts', (...parts: Part[]) => parts],
@@ -68,5 +75,68 @@ describe.each([
     expect(attempt).toMatchObject({ completedAt: null, timeSpentSeconds: 81 });
     expect(attempt.progress).toBeCloseTo(80 / 600);
     expect(await isFinished(who)).toBe(false);
+  });
+
+  it.each([
+    ['opened again', open],
+    ['open while it was replaced', async (_who: SeededEnrolment, at: PlaybackRequest) => at],
+  ])('counts a new file from its start, %s', async (_how, goOn) => {
+    const who = await seedFileEnrolment(t.db, org);
+    const first = await open(who);
+    await playMost(first, parts);
+    await replaceFile(who);
+    const now = await goOn(who, first);
+    expect((await grantPlayback(t.db, now)).status).toBe('granted');
+
+    // Played from 560 s backwards, which the old file never showed.
+    const early = await report(now, 560, parts([480, 560]));
+    expect(early).toMatchObject({ completedAt: null, progress: 0.8, timeSpentSeconds: 560 });
+    for (let watched = 640; watched <= 960; watched += 80) {
+      await report(now, watched, parts([1040 - watched, 560]));
+    }
+    expect(await isFinished(who)).toBe(false);
+    await report(now, 1020, parts([20, 560]));
+    expect(await isFinished(who)).toBe(true);
+  });
+
+  it('counts each file for itself when it is replaced twice', async () => {
+    const who = await seedFileEnrolment(t.db, org);
+    for (const spent of [0, 480]) {
+      const at = await open(who);
+      for (let watched = 80; watched <= 480; watched += 80) {
+        await report(at, spent + watched, parts([0, watched]));
+      }
+      await replaceFile(who);
+    }
+    expect((await report(await open(who), 1040, parts([480, 560]))).completedAt).toBeNull();
+  });
+});
+
+describe('after its file was replaced', () => {
+  it('time spent on the old one is no credit for parts said to be seen of the new one', async () => {
+    const who = await seedFileEnrolment(t.db, org);
+    await playMost(await open(who), (...parts) => parts);
+    await replaceFile(who);
+    // Played at double speed, or not played at all.
+    const attempt = await report(await open(who), 500, [[0, 600]]);
+    expect(attempt).toMatchObject({ completedAt: null, progress: 0.8 });
+  });
+
+  it('a finished course stays finished', async () => {
+    const who = await seedFileEnrolment(t.db, org);
+    const at = await open(who);
+    await playMost(at, (...parts) => parts);
+    const { completedAt } = await report(at, 550, [[480, 550]]);
+    await replaceFile(who);
+    const launched = await launchCourse(t.db, who);
+    expect(launched).toMatchObject({ attempt: { completedAt, timeSpentSeconds: 550 } });
+  });
+
+  it('an address in its place counts from its start too', async () => {
+    const who = await seedFileEnrolment(t.db, org);
+    await playMost(await open(who), (...parts) => parts);
+    const content = { videoId: null, contentUrl: 'https://example.test/other.mp4' };
+    await t.db.update(schema.courses).set(content).where(eq(schema.courses.id, who.courseId));
+    expect((await report(await open(who), 560, [[480, 560]])).completedAt).toBeNull();
   });
 });
