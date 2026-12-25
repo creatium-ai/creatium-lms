@@ -136,6 +136,7 @@ LMS_LOGO_ON_LIGHT: {{ .root.Values.learner.logoOnLight | quote }}
 LMS_FRONT_PAGE: {{ .root.Values.learner.frontPage.enabled | quote }}
 LMS_FRONT_PAGE_MARK: {{ .root.Values.learner.frontPage.mark | quote }}
 LMS_FRONT_PAGE_LINK: {{ .root.Values.learner.frontPage.link | quote }}
+LMS_HOSTED_PRICE: {{ .root.Values.learner.frontPage.hostedPrice | quote }}
 LMS_SIGN_IN_TITLE: {{ .root.Values.learner.signInTitle | quote }}
 LMS_SIGN_IN_TEXT: {{ .root.Values.learner.signInText | quote }}
 LMS_COACH_URL: {{ .root.Values.learner.coach.url | quote }}
