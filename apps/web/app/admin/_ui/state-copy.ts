@@ -44,7 +44,7 @@ export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   not_registered: {
     icon: 'person',
     title: 'You are not on the list yet',
-    body: 'You signed in, but nobody has added you to this organisation. Ask an administrator to add you, then sign in again.',
+    body: 'You signed in, but nobody has added you to this organization. Ask an administrator to add you, then sign in again.',
     actions: ['sign_out'],
   },
   email_not_verified: {

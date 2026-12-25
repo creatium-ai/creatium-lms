@@ -73,9 +73,9 @@ describe('what the log calls each change', () => {
     expect(GROUP_LABELS.email).toBe('Email');
   });
 
-  it('lists setup under Organisation', () => {
-    expect(actionLabel('organisation.setup_completed')).toBe('Completed organisation setup');
-    expect(GROUP_LABELS.organisation).toBe('Organisation');
+  it('lists setup under Organization', () => {
+    expect(actionLabel('organisation.setup_completed')).toBe('Completed organization setup');
+    expect(GROUP_LABELS.organisation).toBe('Organization');
     expect(ACTION_GROUPS.organisation).toContain('organisation.setup_completed');
   });
 
