@@ -13,7 +13,7 @@ import {
   ReportCourseList,
 } from '@open-lms/contracts';
 import { schema } from '@open-lms/db';
-import { seedCourse, stored as rows } from '@open-lms/db/testing';
+import { asWritten, seedCourse, stored as rows } from '@open-lms/db/testing';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -44,9 +44,13 @@ const coverOf = async (id: string) => {
 const filesOf = (id: string) =>
   w.db.select().from(schema.coursePictures).where(eq(schema.coursePictures.courseId, id));
 const changesOf = async (id: string) =>
-  (await w.db.select().from(schema.auditEvents).where(eq(schema.auditEvents.targetId, id))).map(
-    ({ action, actorId, details }) => ({ action, actorId, details }),
-  );
+  (
+    await w.db
+      .select()
+      .from(schema.auditEvents)
+      .where(eq(schema.auditEvents.targetId, id))
+      .orderBy(asWritten)
+  ).map(({ action, actorId, details }) => ({ action, actorId, details }));
 
 /** A course with an uploaded picture, and that picture's version. */
 async function pictured(over = {}) {

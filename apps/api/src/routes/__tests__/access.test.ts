@@ -23,6 +23,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/publish', 'courses.manage'],
   ['post', '/courses/:courseId/unpublish', 'courses.manage'],
   ['delete', '/courses/:courseId', 'courses.manage'],
+  ['post', '/courses/drafts', 'courses.manage'],
   // The covers are on the progress pages too.
   ['get', '/courses/:courseId/picture', { anyOf: ['courses.manage', OVER_UNITS] }],
   ['get', '/me/courses/:courseId/picture', 'signed-in'],
