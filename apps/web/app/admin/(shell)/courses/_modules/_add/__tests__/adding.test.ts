@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { linkShownOf } from '../../../_form/link-shown';
 import { ADDRESS_ERRORS as E, SETTINGS_TEXT as T } from '../add-copy';
 import {
   addressError,
@@ -92,44 +91,27 @@ describe('the way it is added', () => {
     });
   });
 
-  it('keeps what was typed for another kind', () => {
-    const coach = typedIn(typed('coach', CODE), { title: 'First call' });
+  it('keeps what was typed for another kind, but not the microphone', () => {
+    const coach = typedIn(typed('coach', CODE), { title: 'First call', mayRecord: true });
     const roleplay = shownOf(asKind(coach, 'roleplay'));
-    expect(roleplay).toMatchObject({ activity: 'roleplay', title: 'First call' });
+    expect(roleplay).toMatchObject({ activity: 'roleplay', title: 'First call', mayRecord: false });
     expect(asKind(coach, 'coach')).toBe(coach);
   });
 });
 
 describe('the microphone and camera', () => {
-  const mayRecord = (adding: Adding) => shownOf(adding).mayRecord;
   const OTHER = CODE.replace('coach.example.org', 'other.example.org');
 
-  it.each([
-    ['coach', true],
-    ['roleplay', true],
-    ['simulation', false],
-    ['assessment', false],
-    ['video', false],
-    ['link', false],
-  ] as const)('of a %s start as %s, also at another site and after another kind', (kind, on) => {
-    const adding = typed(kind, CODE);
-    expect(mayRecord(adding)).toBe(on);
-    expect(mayRecord(typedIn(typedIn(adding, { mayRecord: !on }), { url: OTHER }))).toBe(on);
-    for (const before of ['coach', 'simulation'] as const) {
-      expect(mayRecord(asKind(typed(before, CODE), kind))).toBe(on);
-    }
-  });
-
-  it('stay as the author said at the same site', () => {
-    const off = typedIn(typed('coach', CODE), { mayRecord: false });
-    expect(mayRecord(typedIn(off, { title: 'First call' }))).toBe(false);
-    expect(mayRecord(typedIn(off, { url: 'https://coach.example.org/other' }))).toBe(false);
-  });
-
-  it('are not sent for a coach that opens in a new tab', () => {
-    const inTab = shownOf(typed('coach', 'https://coach.example.org/call'));
-    expect(linkShownOf(inTab)).not.toHaveProperty('mayRecord');
-  });
+  it.each(['coach', 'roleplay', 'simulation'] as const)(
+    'of a %s are off until its author allows them, and at another site again',
+    (kind) => {
+      const adding = typed(kind, CODE);
+      expect(shownOf(adding).mayRecord).toBe(false);
+      const allowed = typedIn(adding, { mayRecord: true });
+      expect(shownOf(typedIn(allowed, { title: 'First call' })).mayRecord).toBe(true);
+      expect(shownOf(typedIn(allowed, { url: OTHER })).mayRecord).toBe(false);
+    },
+  );
 });
 
 describe('the words about it', () => {

@@ -42,9 +42,8 @@ test('a coach is added by its embed code, with the keyboard alone', async ({ pag
   await expect(courses.dialogField('Embed code')).toHaveValue(CALL);
   await courses.dialogField('Name').fill('First call');
   const microphone = dialog.getByRole('switch', { name: /microphone and camera/ });
-  await expect(microphone).toBeChecked();
-  await microphone.press('Space');
   await expect(microphone).not.toBeChecked();
+  await expect(dialog.getByText(/Only turn it on for a site you trust/)).toBeVisible();
   await microphone.press('Space');
   await expect(microphone).toBeChecked();
   await expect(dialog.getByText('Coach, embed code')).toBeVisible();

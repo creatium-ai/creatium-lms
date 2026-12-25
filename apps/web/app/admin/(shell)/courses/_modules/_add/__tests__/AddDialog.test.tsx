@@ -149,7 +149,7 @@ describe('a lesson by its link or embed code', () => {
     expect(box(C.embed).value).toBe(`${CALL}?a=1&b=2`);
     expect(told()).toContain(`${C.recognized} ${C.keeps}`);
     expect(told()).toContain('Coach, embed code');
-    expect(isOn(C.mayRecord)).toBe(true);
+    await userEvent.click(flip(C.mayRecord));
     await press(ADD_LABEL.coach);
     expect(lessons()[0]?.content).toEqual({
       kind: 'link',
@@ -161,16 +161,22 @@ describe('a lesson by its link or embed code', () => {
     });
   });
 
-  it('adds a roleplay without the microphone where its author switches that off', async () => {
-    await openAt('roleplay');
-    await userEvent.click(box(C.link));
-    await userEvent.paste(CODE);
-    expect(isOn(C.mayRecord)).toBe(true);
-    await userEvent.click(flip(C.mayRecord));
-    await press(ADD_LABEL.roleplay);
-    expect(lessons()[0]?.content).toMatchObject({ activity: 'roleplay', openIn: 'frame' });
-    expect(lessons()[0]?.content).not.toHaveProperty('mayRecord');
-  });
+  it.each(['coach', 'roleplay'] as const)(
+    'asks for the microphone of a %s right under its link, and starts without it',
+    async (kind) => {
+      await openAt(kind);
+      await userEvent.click(box(C.link));
+      await userEvent.paste(CODE);
+      expect(isOn(C.mayRecord)).toBe(false);
+      expect(told()).toContain(C.mayRecordHint);
+      const { DOCUMENT_POSITION_FOLLOWING: after } = Node;
+      const name = box(C.name);
+      expect(box(C.embed).compareDocumentPosition(flip(C.mayRecord)) & after).toBeTruthy();
+      expect(flip(C.mayRecord).compareDocumentPosition(name) & after).toBeTruthy();
+      await press(ADD_LABEL[kind]);
+      expect(lessons()[0]?.content).not.toHaveProperty('mayRecord');
+    },
+  );
 
   it('keeps what was typed on each side of the switch', async () => {
     await openAt('coach');
@@ -191,6 +197,7 @@ describe('a lesson by its link or embed code', () => {
     await press(C.back);
     await userEvent.click(tile('simulation'));
     expect(isOn(C.mayRecord)).toBe(false);
+    expect(told()).not.toContain(C.mayRecordHint);
   });
 
   it.each<[LinkedKind, string, string]>([

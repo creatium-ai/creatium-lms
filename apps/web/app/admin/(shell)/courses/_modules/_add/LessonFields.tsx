@@ -27,6 +27,31 @@ const FORMATS = (['link', 'embed'] as const).map((value) => ({
 const isMixed = ({ values }: AddForm): boolean =>
   values.kind === 'video' && /^\s*http:/i.test(values.url);
 
+/** A coach and a roleplay are talked to. Without the microphone they are of no use. */
+const isSpoken = ({ kind }: AddForm): boolean => kind === 'coach' || kind === 'roleplay';
+
+/** The browser asks a learner once for the whole LMS, so this is what keeps a site from it. */
+function RecordField({ form }: { form: AddForm }): JSX.Element | null {
+  const { values, set } = form;
+  return values.kind === 'link' && asksToRecord(values) ? (
+    <Switch
+      label={C.mayRecord}
+      description={isSpoken(form) ? C.mayRecordHint : undefined}
+      checked={values.mayRecord}
+      onChange={(mayRecord) => set({ mayRecord })}
+    />
+  ) : null;
+}
+
+const Recognized = (): JSX.Element => (
+  <S.Recognized>
+    <CheckIcon size={18} />
+    <span>
+      <b>{C.recognized}</b> {C.keeps}
+    </span>
+  </S.Recognized>
+);
+
 function AddressField({ form }: { form: AddForm }): JSX.Element {
   const { format, kind, values, errors, set, isRecognized } = form;
   const hint = kind === 'video' && format === 'link' && values.kind === 'link' ? C.videoHint : '';
@@ -54,15 +79,9 @@ function AddressField({ form }: { form: AddForm }): JSX.Element {
         onChange={(event) => set({ url: event.target.value })}
       />
       <S.Said aria-live="polite">
-        {isRecognized ? (
-          <S.Recognized>
-            <CheckIcon size={18} />
-            <span>
-              <b>{C.recognized}</b> {C.keeps}
-            </span>
-          </S.Recognized>
-        ) : null}
+        {isRecognized ? <Recognized /> : null}
       </S.Said>
+      {isSpoken(form) ? <RecordField form={form} /> : null}
       {isMixed(form) ? <Notice tone="warning">{FORM_COPY.mixed}</Notice> : null}
     </S.Address>
   );
@@ -94,13 +113,7 @@ export function LessonFields({ form, into }: LessonFieldsProps): JSX.Element {
         />
         {into}
       </S.Two>
-      {values.kind === 'link' && asksToRecord(values) ? (
-        <Switch
-          label={C.mayRecord}
-          checked={values.mayRecord}
-          onChange={(mayRecord) => set({ mayRecord })}
-        />
-      ) : null}
+      {isSpoken(form) ? null : <RecordField form={form} />}
       <MoreSettings form={form} />
     </S.Steps>
   );
