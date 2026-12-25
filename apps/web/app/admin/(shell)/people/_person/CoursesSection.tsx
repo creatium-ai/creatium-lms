@@ -4,7 +4,7 @@ import { styled } from '@mui/material/styles';
 import { Meter } from '@open-lms/maker-ui';
 import { useId, type JSX } from 'react';
 import { PHONE_CONTENT } from '../../../_list/styles';
-import { percentSoFar } from '../../../_ui/percent';
+import { percentSoFar, shareSoFar } from '../../../_ui/percent';
 import { CoursePicture } from '../../courses/_cover/CoursePicture';
 import { ListCard, PictureLine } from '../_list/row-styles';
 import { NO_COURSES } from '../_copy/people';
@@ -75,7 +75,7 @@ function CourseRow({ course }: { course: PersonCourseRow }): JSX.Element {
         {title}
         <Small>{STATE[state]}</Small>
       </Name>
-      <Bar value={share} />
+      <Bar value={state === 'completed' ? share : shareSoFar(share)} />
       <Share>{state === 'completed' ? 100 : percentSoFar(share)}%</Share>
     </CourseLine>
   );

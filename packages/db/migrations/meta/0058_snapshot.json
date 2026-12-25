@@ -1,5 +1,5 @@
 {
-  "id": "5bb6b0e4-2f00-4778-804c-267d20aa16c8",
+  "id": "33e2c7f0-9a35-4884-a585-83bf11c1a918",
   "prevId": "842866e9-04f4-48a7-9648-bf3f20757e4b",
   "version": "7",
   "dialect": "postgresql",
@@ -1160,12 +1160,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "finished_at": {
-          "name": "finished_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "canceled_at": {
           "name": "canceled_at",
           "type": "timestamp with time zone",
@@ -1269,10 +1263,6 @@
         "company_moves_connected_before_paused": {
           "name": "company_moves_connected_before_paused",
           "value": "\"company_moves\".\"paused_at\" is null or \"company_moves\".\"connected_at\" is not null"
-        },
-        "company_moves_paused_before_finished": {
-          "name": "company_moves_paused_before_finished",
-          "value": "\"company_moves\".\"finished_at\" is null or \"company_moves\".\"paused_at\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -6394,6 +6384,83 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.package_leftovers": {
+      "name": "package_leftovers",
+      "schema": "",
+      "columns": {
+        "storage_prefix": {
+          "name": "storage_prefix",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "package_leftovers_organisation": {
+          "name": "package_leftovers_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "package_leftovers_removed": {
+          "name": "package_leftovers_removed",
+          "columns": [
+            {
+              "expression": "removed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "package_leftovers_organisation_id_organisations_id_fk": {
+          "name": "package_leftovers_organisation_id_organisations_id_fk",
+          "tableFrom": "package_leftovers",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

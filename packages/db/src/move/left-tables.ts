@@ -21,6 +21,11 @@ export const LEFT_TABLES: readonly LeftTable[] = [
   { table: schema.scormLaunches, is: 'stays', why: OPENS },
   { table: schema.cmi5Launches, is: 'stays', why: OPENS },
   { table: schema.videoPlaybackGrants, is: 'stays', why: OPENS },
+  {
+    table: schema.packageLeftovers,
+    is: 'stays',
+    why: 'names files to remove from the old storage',
+  },
   { table: schema.personInvites, is: 'stays', why: OPENS },
   { table: schema.companyMoves, is: 'stays', why: OPENS },
   { table: schema.companySignUps, is: 'stays', why: OPENS },
