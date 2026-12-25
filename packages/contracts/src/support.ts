@@ -29,9 +29,18 @@ export const SupportRequest = z.object({
 });
 export type SupportRequest = z.infer<typeof SupportRequest>;
 
+/** What the install offers for money. Its own words and price: nothing is paid in the LMS. */
+export const PaidSupport = z.object({
+  price: z.string(),
+  includes: z.array(z.string()),
+});
+export type PaidSupport = z.infer<typeof PaidSupport>;
+
 export const Support = z.object({
   /** Where to write. Only given while the LMS cannot send email itself. */
   writeTo: z.string().optional(),
+  /** Left out where the install offers none. */
+  paid: PaidSupport.optional(),
   /** The whole company's, newest first. */
   requests: z.array(SupportRequest),
 });

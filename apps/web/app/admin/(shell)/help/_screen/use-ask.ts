@@ -7,7 +7,7 @@ import type { AskAnswer, AskField } from './ask';
 const FAILED: AskAnswer = { kind: 'failed' };
 
 /** The form's words and what came of sending them. What was typed stays when sending fails. */
-export function useAsk(subject = '') {
+export function useAsk(subject: string) {
   const busy = useRef(false);
   const [values, setValues] = useState({ subject, message: '' });
   const [sending, setSending] = useState(false);

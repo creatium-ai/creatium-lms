@@ -23,6 +23,8 @@ const OWN_GLYPHS: Record<AdminOwnIconName, string> = {
   openOut: 'M14 5h5v5M19 5l-8 8M10 6H5v13h13v-5',
   help: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM9.8 9.7a2.3 2.3 0 1 1 3.3 2.1c-.7.35-1.1.8-1.1 1.6M12 16.2h.01',
   ask: 'M5 5h14v11h-7l-4 3.5V16H5zM9 9h6M9 12h4',
+  lifeRing:
+    'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6.5 6.5l3.3 3.3M14.2 14.2l3.3 3.3M17.5 6.5l-3.3 3.3M9.8 14.2l-3.3 3.3',
   shieldCheck: 'M12 3L5 6v5.5c0 4.5 3 7.7 7 9c4-1.3 7-4.5 7-9V6zM9 12l2.2 2.2L15 10',
 };
 

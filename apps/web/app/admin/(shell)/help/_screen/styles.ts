@@ -1,8 +1,8 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { Card } from '../../../_ui/parts';
-import { rowCard } from '../../../_ui/settings-styles';
+import { Card, ShellLink } from '../../../_ui/parts';
+import { rowCard, RowWords } from '../../../_ui/settings-styles';
 
 export const Panel = styled(Card)(({ theme }) => ({
   display: 'grid',
@@ -123,4 +123,61 @@ export const When = styled('span')(({ theme }) => ({
   ...theme.typography.bodySm,
   flex: 'none',
   color: theme.maker.text.secondary,
+}));
+
+/** A row's name and its price. The price goes under the name on a phone. */
+export const WayWords = styled(RowWords)(({ theme }) => ({
+  [theme.breakpoints.down('sm')]: { display: 'grid' },
+}));
+
+export const Included = styled('ul')({
+  display: 'grid',
+  gap: 14,
+  margin: 0,
+  padding: 0,
+  listStyle: 'none',
+});
+
+export const IncludedLine = styled('li')(({ theme }) => ({
+  ...theme.typography.body,
+  display: 'flex',
+  alignItems: 'center',
+  gap: 12,
+  color: theme.maker.scale.teal['700'],
+  overflowWrap: 'anywhere',
+  '& > span:first-of-type': {
+    display: 'grid',
+    flex: 'none',
+    placeItems: 'center',
+    width: 26,
+    height: 26,
+    borderRadius: '50%',
+    background: theme.maker.scale.gold['100'],
+  },
+}));
+
+export const Price = styled('p')(({ theme }) => ({
+  ...theme.typography.sectionHeader,
+  minWidth: 0,
+  margin: 0,
+  color: theme.maker.scale.teal['700'],
+  overflowWrap: 'anywhere',
+}));
+
+/** A link that looks like the page's one main button. */
+export const MainLink = styled(ShellLink)(({ theme: { maker, typography, breakpoints } }) => ({
+  ...typography.buttonMd,
+  display: 'inline-flex',
+  flex: 'none',
+  alignItems: 'center',
+  justifyContent: 'center',
+  height: maker.controlHeight.md,
+  paddingInline: 20,
+  borderRadius: 10,
+  background: maker.scale.teal['700'],
+  color: maker.text.onAction,
+  textDecoration: 'none',
+  '&:hover': { background: maker.scale.teal['800'] },
+  '&:focus-visible': { outline: `2px solid ${maker.border.focused}`, outlineOffset: 2 },
+  [breakpoints.down('sm')]: { height: maker.controlHeight.lg },
 }));

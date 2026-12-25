@@ -23,10 +23,12 @@ test('an admin asks a question from their account menu', async ({ page, signInAs
   await expect(main(page).getByRole('heading', { name: 'Get help', level: 1 })).toBeVisible();
   await expect(rows(page)).toHaveCount(2);
   await atEverySize(page, async () => {
-    await expect(main(page).getByRole('link', { name: 'Ask a question' })).toBeVisible();
+    await expect(main(page).getByRole('link', { name: /^Ask a question/ })).toBeVisible();
   });
 
-  await main(page).getByRole('link', { name: 'Ask a question' }).click();
+  await main(page)
+    .getByRole('link', { name: /^Ask a question/ })
+    .click();
   await expect(main(page).getByText('Reply to asha@example.com')).toBeVisible();
   await atEverySize(page, async () => {
     await expect(main(page).getByRole('button', { name: 'Send' })).toBeVisible();
@@ -71,8 +73,25 @@ test('without email, the page gives the address to write to', async ({
   await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
   await page.goto('/admin/help');
   await expect(main(page).getByRole('textbox', { name: 'Write to' })).toHaveValue(HELP);
-  await expect(main(page).getByRole('link', { name: 'Ask a question' })).toHaveCount(0);
+  await expect(main(page).getByRole('link', { name: /^Ask a question/ })).toHaveCount(0);
   await atEverySize(page, async () => {
     await expect(main(page).getByRole('button', { name: 'Copy' })).toBeVisible();
   });
+});
+
+test('an admin reads about paid support and asks for it', async ({ page, signInAs }) => {
+  test.slow();
+  await signInAs('helped-admin');
+  await page.goto('/admin/help');
+  await main(page)
+    .getByRole('link', { name: /^Paid support/ })
+    .click();
+  await expect(main(page).getByRole('heading', { name: 'Paid support', level: 1 })).toBeVisible();
+  await expect(main(page).getByText('$10 a month')).toBeVisible();
+  const talk = main(page).getByRole('link', { name: 'Talk to us' });
+  await atEverySize(page, async () => {
+    await expect(talk).toBeVisible();
+  });
+  await talk.click();
+  await expect(main(page).getByRole('textbox', { name: 'Subject' })).toHaveValue('Paid support');
 });

@@ -2,9 +2,11 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
+import { subjectFor } from '../about';
 import { askAction } from '../actions';
 import { AskScreen } from '../AskScreen';
 import { HelpScreen } from '../HelpScreen';
+import { PaidScreen } from '../PaidScreen';
 
 vi.mock('../actions', () => ({ askAction: vi.fn() }));
 
@@ -12,6 +14,7 @@ const OLD = { id: 'a', subject: 'Import people from a file', when: 'Dec 9', sent
 const NEW = { id: 'b', subject: 'A course will not open', when: 'Today', sent: true };
 const EMAIL = 'asha@example.com';
 const HELP = 'help@example.com';
+const PAID = { price: '$10 a month', includes: ['Help setting up', 'Calls'] };
 const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
 const send = () => userEvent.click(screen.getByRole('button', { name: 'Send' }));
 
@@ -35,6 +38,13 @@ describe('Get help', () => {
     expect(screen.queryByText('Your requests')).toBeNull();
   });
 
+  it('shows paid support and its price only where it is offered', () => {
+    renderInTheme(<HelpScreen view={{ paid: PAID, requests: [] }} />);
+    expect(screen.getByRole('link', { name: 'Ask a question Free' })).toBeTruthy();
+    const paid = screen.getByRole('link', { name: 'Paid support $10 a month' });
+    expect(paid.getAttribute('href')).toBe('/admin/help/paid');
+  });
+
   it('lists the requests, and marks one that was not sent', () => {
     renderInTheme(<HelpScreen view={{ requests: [{ ...NEW, sent: false }, OLD] }} />);
     const [first, second] = within(
@@ -49,6 +59,28 @@ describe('Get help', () => {
     expect(box('Write to').value).toBe(HELP);
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Ask a question' })).toBeNull();
+  });
+});
+
+describe('paid support', () => {
+  it('says what it holds and costs, and opens the form', () => {
+    renderInTheme(<PaidScreen paid={PAID} />);
+    expect(screen.getAllByRole('listitem').map((line) => line.textContent)).toEqual(PAID.includes);
+    expect(screen.getByText(PAID.price)).toBeTruthy();
+    const talk = screen.getByRole('link', { name: 'Talk to us' });
+    expect(talk.getAttribute('href')).toBe('/admin/help/ask?about=paid');
+  });
+
+  it('fills in the subject, which can still be changed', async () => {
+    renderInTheme(<AskScreen replyTo={EMAIL} requests={[]} subject={subjectFor('paid')} />);
+    expect(box('Subject').value).toBe('Paid support');
+    await userEvent.type(box('Subject'), '?');
+    expect(box('Subject').value).toBe('Paid support?');
+  });
+
+  it('takes no words from the address', () => {
+    expect(subjectFor('Something else')).toBe('');
+    expect(subjectFor(['paid', 'paid'])).toBe('');
   });
 });
 

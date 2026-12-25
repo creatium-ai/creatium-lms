@@ -1,4 +1,4 @@
-import type { SupportRequest } from '@open-lms/contracts';
+import type { PaidSupport, SupportRequest } from '@open-lms/contracts';
 
 /** A request as the list shows it. */
 export interface RequestRow {
@@ -12,6 +12,8 @@ export interface RequestRow {
 export interface HelpView {
   /** The address to write to, while the LMS cannot send email itself. */
   writeTo?: string;
+  /** Left out where none is offered. */
+  paid?: PaidSupport;
   requests: RequestRow[];
 }
 

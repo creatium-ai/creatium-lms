@@ -8,6 +8,7 @@ import { loggedApp } from '../../__tests__/logged-app.js';
 import { PERSON, signedInAs } from '../../__tests__/test-app.js';
 import { type Principal } from '../../auth/principal.js';
 import { fakeMailer, noMailer, type Mailer } from '../../mail/mailer.js';
+import { type SupportSettings } from '../../support/settings.js';
 
 const PATH = '/admin/support';
 const HELP = 'help@example.test';
@@ -24,7 +25,7 @@ async function personWith(role: Role): Promise<Principal> {
   return { ...PERSON, id, email, organisationId: org, ...access };
 }
 
-function serverWith(mailer: Mailer = fakeMailer(), by = admin, support?: { email: string }) {
+function serverWith(mailer: Mailer = fakeMailer(), by = admin, support?: SupportSettings) {
   const { app } = loggedApp({
     db: t.db,
     authenticate: signedInAs(by),
@@ -110,6 +111,12 @@ describe('where help is offered', () => {
     expect((await server.read().expect(200)).body).toEqual({ writeTo: HELP, requests: [] });
     await server.ask().expect(409);
     expect(await kept()).toEqual([]);
+  });
+
+  it('says what paid support holds and costs, where it is offered', async () => {
+    const paid = { price: '$10 a month', includes: ['Help setting up'] };
+    const server = serverWith(undefined, admin, { email: HELP, paid });
+    expect((await server.read().expect(200)).body).toEqual({ paid, requests: [] });
   });
 
   it('is nowhere without a help address', async () => {

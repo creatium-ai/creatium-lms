@@ -1,25 +1,18 @@
 'use client';
 
 import { SUPPORT_MESSAGE_MAX, SUPPORT_SUBJECT_MAX } from '@open-lms/contracts';
-import { ChevronLeftIcon, Notice, PageHeader, TextArea, TextField } from '@open-lms/maker-ui';
+import { Notice, PageHeader, TextArea, TextField } from '@open-lms/maker-ui';
 import type { FormEvent, JSX } from 'react';
-import { HELP_PATH } from '../../../_menu/settings-entries';
-import { Back, SettingsStack } from '../../../_ui/settings-styles';
+import { SettingsStack } from '../../../_ui/settings-styles';
 import { TouchButton } from '../../../_ui/TouchButton';
 import type { AskField } from './ask';
-import { ASK, FAILURES, FIELD_ERRORS, TITLE } from './copy';
+import { BackToHelp } from './BackToHelp';
+import { ASK, FAILURES, FIELD_ERRORS } from './copy';
 import { RequestList } from './RequestList';
 import { SentView } from './SentView';
 import * as S from './styles';
 import { useAsk, type AskForm } from './use-ask';
 import type { RequestRow } from './view';
-
-const BACK = (
-  <Back href={HELP_PATH}>
-    <ChevronLeftIcon size={18} />
-    {TITLE}
-  </Back>
-);
 
 function input({ values, sending, answer, type }: AskForm, field: AskField) {
   const invalid = answer?.kind === 'invalid' && answer.fields.includes(field);
@@ -76,16 +69,18 @@ export interface AskScreenProps {
   /** The signed-in person's own address. It is shown, and never typed. */
   replyTo: string;
   requests: readonly RequestRow[];
+  /** What the question is about, when the page it came from says so. */
+  subject?: string;
 }
 
 /** A question for whoever runs the LMS, then what came of sending it. */
-export function AskScreen({ replyTo, requests }: AskScreenProps): JSX.Element {
-  const form = useAsk();
+export function AskScreen({ replyTo, requests, subject = '' }: AskScreenProps): JSX.Element {
+  const form = useAsk(subject);
   const { answer } = form;
   if (answer?.kind !== 'saved') {
     return (
       <SettingsStack>
-        <PageHeader breadcrumbs={BACK} title={ASK} />
+        <PageHeader breadcrumbs={<BackToHelp />} title={ASK} />
         <QuestionForm form={form} replyTo={replyTo} />
       </SettingsStack>
     );
@@ -94,7 +89,9 @@ export function AskScreen({ replyTo, requests }: AskScreenProps): JSX.Element {
   const others = requests.filter(({ id }) => id !== answer.request.id);
   return (
     <SettingsStack>
-      <div>{BACK}</div>
+      <div>
+        <BackToHelp />
+      </div>
       <SentView replyTo={replyTo} writeTo={answer.writeTo} />
       <RequestList requests={[answer.request, ...others]} />
     </SettingsStack>
