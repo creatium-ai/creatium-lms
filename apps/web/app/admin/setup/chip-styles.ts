@@ -77,7 +77,7 @@ export const Chip = styled('li')(({ theme: { maker } }) => ({
   borderRadius: 999,
   background: SETUP.chip,
   color: INK,
-  fontSize: 13.5,
+  fontSize: 14,
   '&[data-bad]': {
     background: maker.scale.paper.white,
     border: `1px dashed ${SETUP.goldInk}`,

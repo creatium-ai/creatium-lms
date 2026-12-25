@@ -1,3 +1,5 @@
+import { MAX_TABLE_COLUMNS, MAX_TABLE_ROWS } from '@open-lms/contracts';
+
 /** Every word on the writing screen. */
 export const WRITE_COPY = {
   screen: 'Write a page',
@@ -73,6 +75,8 @@ export const WRITE_COPY = {
   adding: 'Adding the picture',
   notPicture: 'That file is not a picture that can be used.',
   notAdded: 'The picture could not be added. Try again.',
+  tableLimit: `That change would exceed the table limit of ${MAX_TABLE_COLUMNS} columns or ${MAX_TABLE_ROWS} rows. Try a smaller selection.`,
+  tableConverted: 'Nested or oversized tables were pasted as text and links.',
   leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
 

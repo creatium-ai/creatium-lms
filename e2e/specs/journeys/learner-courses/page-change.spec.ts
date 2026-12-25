@@ -98,15 +98,19 @@ test.describe('changing pages', () => {
     await learner.open('/learner');
     await expect(learner.main.getByRole('heading', { name: /^Welcome/ })).toBeVisible();
     expect(await shapesOnTheWayTo(page, 'Courses')).toBe(SHAPES_OF_A_CARD);
+    const first = await shapesOnTheWayTo(page, 'Settings');
     await test.step('nobody knows yet about the settings on the first visit', async () => {
-      expect(await shapesOnTheWayTo(page, 'Settings')).toBeGreaterThan(SHAPES_OF_A_CARD);
-      await expect(learner.main).toContainText('Your admin has not turned on any connectors yet.');
+      expect(first).toBeGreaterThan(SHAPES_OF_A_CARD);
+      await expect(page.getByRole('region', { name: 'Your profile' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Your apps' })).toHaveCount(0);
     });
     await test.step('Home too', async () => {
       expect(await shapesOnTheWayTo(page, 'Home')).toBe(SHAPES_OF_A_CARD);
     });
-    await test.step('Settings keeps its shape, for it always has the profile', async () => {
-      expect(await shapesOnTheWayTo(page, 'Settings')).toBeGreaterThan(SHAPES_OF_A_CARD);
+    await test.step('Settings then has only the shapes of the profile it always has', async () => {
+      const second = await shapesOnTheWayTo(page, 'Settings');
+      expect(second).toBeGreaterThan(SHAPES_OF_A_CARD);
+      expect(second).toBeLessThan(first);
     });
   });
 

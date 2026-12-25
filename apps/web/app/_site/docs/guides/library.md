@@ -15,6 +15,9 @@ Keep content you use more than once in one place, and pick it from there each ti
 | Coach           | Not yet            |
 | Roleplay        | Not yet            |
 
+To put a coach or a roleplay in a course today, choose **Add lesson** there and add its link or embed
+code. For a tool that uses LTI, see [Coaches and tools](outside-tools.md).
+
 ## Use it in a course
 
 1. In the course's content, choose **Add lesson**.

@@ -5,7 +5,8 @@ import { useEditor } from '@tiptap/react';
 import { useRef } from 'react';
 import { cleanDoc } from './clean-doc';
 import { EXTENSIONS } from './extensions';
-import { cleanPaste, losesPictures, picturesIn } from './paste';
+import { preparePaste, losesPictures, picturesIn } from './paste';
+import { tableLimit } from './table-limit';
 import type { usePictures } from './usePictures';
 import type { Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
@@ -27,14 +28,19 @@ export function usePageEditor({ start, write }: Writing, pictures: Pictures): Ed
     return true;
   };
   return useEditor({
-    extensions: EXTENSIONS,
+    extensions: [...EXTENSIONS, tableLimit(() => pictures.setTableProblem(C.tableLimit))],
     // Null makes the first empty line. A page without any line has nowhere to write.
     content: start.content.length === 0 ? null : start,
     editorProps: {
       attributes: { 'aria-label': C.body, role: 'textbox', 'aria-multiline': 'true' },
-      transformPastedHTML: cleanPaste,
+      transformPastedHTML: (html) => {
+        const paste = preparePaste(html);
+        pictures.setTableProblem(paste.converted ? C.tableConverted : null);
+        return paste.html;
+      },
       handleKeyDown: () => {
         pictures.leaveOut(false);
+        pictures.setTableProblem(null);
         return false;
       },
       handlePaste: (_view, event) => take(event.clipboardData),

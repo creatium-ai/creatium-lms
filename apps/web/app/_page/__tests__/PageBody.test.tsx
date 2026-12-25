@@ -104,7 +104,7 @@ describe('a page as it is read', () => {
     expect(screen.getByRole('rowheader', { name: 'Before' })).toBeTruthy();
     expect(screen.getByRole('cell', { name: 'Read' })).toBeTruthy();
     // It can be wider than a phone, and is then moved with the arrow keys too.
-    expect(screen.getByRole('region', { name: 'Table' }).tabIndex).toBe(0);
+    expect(screen.getByRole('group', { name: 'Table' }).tabIndex).toBe(0);
   });
 
   it('keeps a fold-out closed under its title', () => {

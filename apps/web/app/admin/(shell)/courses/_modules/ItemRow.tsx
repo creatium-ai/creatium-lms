@@ -1,10 +1,11 @@
 'use client';
 
 import { Menu, type MenuEntry } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { ComponentProps, JSX } from 'react';
 import { itemLabel } from '../_copy/courses';
 import { readableTime } from '../_course/facts';
-import { defaultPictureOf } from '../_cover/picture';
+import { KindIcon } from '../_outline/KindIcon';
+import { KindTile } from '../_outline/outline-styles';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { isPackage, type DraftItem, type DraftModule } from './draft';
 import type { Drag, Mark } from './drop';
@@ -52,6 +53,10 @@ function siteOf({ title, content }: DraftItem): string {
 /** What is said about it: the length of a video, and its description or where it is. */
 const aboutItem = (item: DraftItem): string =>
   [lengthOf(item), item.description ?? siteOf(item)].filter(Boolean).join(' · ');
+
+/** The sign of a link that is more than a page, or of the type itself. */
+const signOf = ({ content }: DraftItem): ComponentProps<typeof KindIcon>['kind'] =>
+  ('activity' in content && content.activity) || content.kind;
 
 interface ItemRowProps extends RowProps {
   item: DraftItem;
@@ -108,7 +113,9 @@ export function ItemRow(props: ItemRowProps): JSX.Element {
   return (
     <S.Item data-item={item.key} {...liftOf(drag, item.key)} {...dropOf(mark, item.key)}>
       <Grip of="item" onGrab={(event) => start(event, { of: 'item', key: item.key })} />
-      <S.Thumb src={defaultPictureOf(item.title)} alt="" />
+      <KindTile>
+        <KindIcon kind={signOf(item)} />
+      </KindTile>
       <S.ItemText>
         <S.ItemName>{item.title}</S.ItemName>
         <S.Soft>

@@ -27,36 +27,104 @@ function gridOf(table: HTMLTableElement): (Element | undefined)[][] {
   return grid;
 }
 
-/** A line for each row, for a table that cannot be one here. No words are lost. */
-function asLines(table: HTMLTableElement): void {
-  const lines = [...table.rows].map((row) => {
-    const line = table.ownerDocument.createElement('p');
-    line.textContent = [...row.cells].map((cell) => cell.textContent.trim()).join(' | ');
-    return line;
-  });
-  table.replaceWith(...lines);
+const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
+
+function appendRow(body: DocumentFragment, row: HTMLTableRowElement): void {
+  let line = row.ownerDocument.createElement('p');
+  for (const cell of row.cells) {
+    if (cell.querySelector(BLOCKS)) {
+      if (line.hasChildNodes()) {
+        body.append(line);
+        line = row.ownerDocument.createElement('p');
+      }
+      body.append(...cell.childNodes);
+    } else if (cell.textContent.trim()) {
+      line.append(...(line.hasChildNodes() ? [' | '] : []), ...cell.childNodes);
+    }
+  }
+  if (line.hasChildNodes()) {
+    body.append(line);
+  }
 }
 
-function evenOut(table: HTMLTableElement): void {
+/** Keep existing blocks and inline marks when removing a layout or oversized table. */
+function unwrap(table: HTMLTableElement): void {
+  const body = table.ownerDocument.createDocumentFragment();
+  if (table.caption) {
+    const caption = table.ownerDocument.createElement('p');
+    caption.append(...table.caption.childNodes);
+    body.append(caption);
+  }
+  for (const row of table.rows) {
+    appendRow(body, row);
+  }
+  table.replaceWith(body);
+}
+
+/** The page model allows paragraphs in cells. Keep inline marks and links in each line. */
+function paragraphsIn(cell: Element): void {
+  if (!cell.querySelector(BLOCKS)) {
+    return;
+  }
+  const body = cell.ownerDocument.createDocumentFragment();
+  let line = cell.ownerDocument.createElement('p');
+  function flush() {
+    if (line.textContent.trim() || line.querySelector('br')) {
+      body.append(line);
+      line = cell.ownerDocument.createElement('p');
+    }
+  }
+  function collect(parent: Element) {
+    for (const part of [...parent.childNodes]) {
+      if (part instanceof Element && part.matches(BLOCKS + ', li')) {
+        flush();
+        collect(part);
+        flush();
+      } else {
+        line.append(part);
+      }
+    }
+  }
+  collect(cell);
+  flush();
+  cell.replaceChildren(body);
+}
+
+function evenOut(table: HTMLTableElement): boolean {
+  if (table.rows.length > MAX_TABLE_ROWS) {
+    unwrap(table);
+    return true;
+  }
   const grid = gridOf(table);
   const width = Math.max(0, ...grid.map((line) => line.length));
-  if (grid.length > MAX_TABLE_ROWS || width > MAX_TABLE_COLUMNS) {
-    asLines(table);
-    return;
+  if (width > MAX_TABLE_COLUMNS || (width <= 1 && grid.length <= 1)) {
+    unwrap(table);
+    return width > MAX_TABLE_COLUMNS;
   }
   grid.forEach((line, at) => {
     const places = Array.from({ length: width }, (_, place) => {
       const cell = line[place] ?? table.ownerDocument.createElement('td');
+      paragraphsIn(cell);
       cell.removeAttribute('colspan');
       cell.removeAttribute('rowspan');
       return cell;
     });
     table.rows[at]?.replaceChildren(...places);
   });
+  return false;
 }
 
-/** Tables as a page can have them: even, of a size it takes, and not one in another. */
-export function plainTables(body: HTMLElement): void {
-  body.querySelectorAll<HTMLTableElement>('table table').forEach(asLines);
-  body.querySelectorAll<HTMLTableElement>('table').forEach(evenOut);
+/** Layout tables are containers, so lift their contents before checking inner tables. */
+export function plainTables(body: HTMLElement): boolean {
+  let converted = false;
+  const nested = new Set(body.querySelectorAll('table table'));
+  for (const table of body.querySelectorAll<HTMLTableElement>('table')) {
+    if (nested.has(table) || table.querySelector('table')) {
+      unwrap(table);
+      converted = true;
+    } else if (evenOut(table)) {
+      converted = true;
+    }
+  }
+  return converted;
 }

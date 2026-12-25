@@ -1,14 +1,5 @@
 name: Helm
 on:
-  pull_request:
-    paths:
-      - 'deploy/helm/**'
-      - 'deploy/docker/*.Dockerfile'
-      - 'deploy/keycloak/lms-realm.json'
-      - 'deploy/compose/docker-compose.yml'
-      - 'scripts/__tests__/helm-install-test.sh'
-      - 'scripts/__tests__/helm-install-test.test.mjs'
-      - '.github/workflows/helm.yml'
   workflow_call:
 permissions:
   contents: read

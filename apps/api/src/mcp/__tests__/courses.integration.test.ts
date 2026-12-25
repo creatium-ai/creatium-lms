@@ -50,7 +50,11 @@ describe('learner course reads over MCP', () => {
   it('ignores a supplied learner ID and returns an empty page for a peer', async () => {
     const peer = await w.actor();
     const result = await call('list_my_courses', { userId: learner.id }, peer);
-    expect(JSON.parse(result.text)).toEqual({ items: [], nextCursor: null });
+    expect(JSON.parse(result.text)).toEqual({
+      activeCourseId: null,
+      items: [],
+      nextCursor: null,
+    });
   });
   it('returns the same course as HTTP without launching it', async () => {
     const result = await call('get_course', { courseId });
