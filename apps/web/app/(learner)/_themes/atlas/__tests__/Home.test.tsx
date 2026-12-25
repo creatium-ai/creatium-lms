@@ -146,8 +146,8 @@ describe('the courses', () => {
   it('each say their state with one fact, the late one first', () => {
     show();
     expect(cards()).toEqual([
-      'LaddersOverduedue Jan 2, 2020',
       'Fire safetyIn progress40%',
+      'LaddersOverduedue Jan 2, 2020',
       'First aidNot starteddue Jan 4, 2020',
       'Data privacyCompletedon Jan 3, 2020',
     ]);
