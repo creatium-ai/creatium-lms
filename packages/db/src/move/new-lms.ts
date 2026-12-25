@@ -3,6 +3,7 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { type Transaction } from '../audit.js';
 import { SAMPLE_ORGANISATION_ID } from '../sample-data/ids.js';
 import * as schema from '../schema.js';
+import { type Database } from '../sign-in.js';
 import { countRows, type MovedCounts } from './count.js';
 import { LEFT_TABLES } from './left-tables.js';
 import { onlyReadyMade, READY_MADE_TABLES } from './ready-made.js';
@@ -97,3 +98,7 @@ export async function newLms(tx: Transaction, adminId: string) {
     );
   return { admin, others: others.map(({ id }) => id) };
 }
+
+/** Whether a company can still be brought here: it is asked before a code is used up. */
+export const isNewLms = (db: Database, adminId: string): Promise<boolean> =>
+  db.transaction(async (tx) => (await newLms(tx, adminId))?.others.length === 0);

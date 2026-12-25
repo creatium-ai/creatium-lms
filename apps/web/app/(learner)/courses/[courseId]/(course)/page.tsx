@@ -1,4 +1,8 @@
+import { redirect } from 'next/navigation';
+import type { ApiFailure } from '../../../../_api/call';
+import type { Me } from '../../../../_api/me';
 import type { MyCourse } from '../../../../_api/my-course';
+import { courseElsewhere } from '../../../../_lms/course-elsewhere';
 import { CourseView } from '../../../_course/CourseView';
 import { ItemView } from '../../../_course/ItemView';
 import { isSingle, itemsOf } from '../../../_course/outline-model';
@@ -57,15 +61,21 @@ async function modulesOf({ course }: MyCourse, openFailed: boolean) {
   );
 }
 
+/** A link to a course of another LMS of theirs opens that one first. */
+async function refusedOrElsewhere(failure: ApiFailure, me: Me, courseId: string) {
+  const elsewhere = failure.code === 'not_found' ? await courseElsewhere(me, courseId) : null;
+  return elsewhere ? redirect(elsewhere) : courseRefused(failure);
+}
+
 // The page only reads. A course starts, and completes, on what the learner does on it.
-export default learnerPage<Props>(async (_context, { params, searchParams }) => {
+export default learnerPage<Props>(async ({ me }, { params, searchParams }) => {
   const { courseId } = await params;
   if (usesSample()) {
     return sampleOf(courseId);
   }
   const result = await readCourseOnce(courseId);
   if (!result.ok) {
-    return courseRefused(result.failure);
+    return refusedOrElsewhere(result.failure, me, courseId);
   }
   const course = result.data;
   const openFailed = (await searchParams).open === 'failed';

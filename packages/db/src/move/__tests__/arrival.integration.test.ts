@@ -21,6 +21,7 @@ import {
   startArrival,
   type Arrival,
 } from '../arrival.js';
+import { openWithoutOldLms } from '../open-alone.js';
 import { newLms } from './arriving.js';
 
 const { companyArrivals, organisations, users } = schema;
@@ -111,6 +112,35 @@ describe('a company on its way from another LMS', () => {
     // Not kept from it by a move that is only copying, nor after a cancel.
     await t.db.update(companyArrivals).set({ step: 'copying' });
     await add();
+  });
+
+  it('goes on by itself only when the old LMS does not answer, and says that it waits', async () => {
+    const add = () => t.db.transaction((tx) => checkPeopleAdded(tx, mine));
+    await t.db.update(companyArrivals).set({ step: 'finishing', trouble: 'gone' });
+    await expect(add()).rejects.toMatchObject({ waits: true });
+    expect(await claimArrival(t.db, ONE)).toBeUndefined();
+    await t.db.update(companyArrivals).set({ trouble: 'later' });
+    expect((await claimArrival(t.db, ONE))?.step).toBe('finishing');
+    await keepArrival(t.db, one(), { step: 'opening' });
+    expect(await now()).toMatchObject({ step: 'opening', trouble: null });
+    await expect(add()).rejects.toMatchObject({ waits: false });
+  });
+
+  it('is opened by the operator only while it waits for its old LMS', async () => {
+    const arriving = await seedOrganisation(t.db);
+    const slug = 'oak-arriving';
+    const closed = { slug, closedAt: new Date() };
+    await t.db.update(organisations).set(closed).where(eq(organisations.id, arriving));
+    const almost = { step: 'finishing', arrivingId: arriving, personId: adminId } as const;
+    await t.db.update(companyArrivals).set(almost);
+    expect(await openWithoutOldLms(t.db, slug)).toBe(false);
+    await t.db.update(companyArrivals).set({ trouble: 'later' });
+    await claimArrival(t.db, ONE);
+    expect(await openWithoutOldLms(t.db, 'another')).toBe(false);
+    expect(await openWithoutOldLms(t.db, slug)).toBe(true);
+    // The server that still waits finds out, and another one opens it.
+    await expect(keepArrival(t.db, one())).rejects.toThrow(LostArrival);
+    expect((await claimArrival(t.db, TWO))?.step).toBe('opening');
   });
 
   it('is tried again without the admin when only the opening is left', async () => {

@@ -33,6 +33,8 @@ import { loadSampleCourses } from './sample-courses/settings.js';
 import { scimBaseUrl } from './scim/settings.js';
 import { startScorm } from './scorm/start.js';
 import { ensureBucket, prepareBucket } from './storage/bucket.js';
+import { moveInDeps } from './move-in/settings.js';
+import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
@@ -106,8 +108,10 @@ if (!storage) {
   logger.warn('S3_ENDPOINT (or S3_HOST) and S3_BUCKET are not set. Videos cannot be uploaded.');
 }
 const sampleCourses = await loadSampleCourses(process.env, logTo(logger));
+const moveIn = moveInDeps(process.env, { db, aiProviders, media, log: logTo(logger) });
 const app = createApp({
   db,
+  moveIn,
   readiness: {
     database: () => ping(db),
     storage: () => (storageEndpoint ? storageAnswers(storageEndpoint) : Promise.resolve(false)),
@@ -145,8 +149,10 @@ server.requestTimeout = 60 * 60 * 1000;
 server.listen(port, process.env.LMS_API_BIND_HOST, () => {
   logger.info({ port }, 'api listening');
 });
+const stopMovingIn = moveIn && startMovingIn(moveIn);
 // The connections kept open to the mail server are ended with the API.
 process.once('SIGTERM', () => {
+  void stopMovingIn?.();
   closeMailer(mailer);
   server.close();
 });
