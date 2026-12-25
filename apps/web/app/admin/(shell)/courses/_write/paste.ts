@@ -81,8 +81,31 @@ function wordLists(body: HTMLElement): void {
 }
 
 /** Read as a document of its own, where nothing in it runs or loads. */
+const bodyOf = (html: string): HTMLElement =>
+  new DOMParser().parseFromString(html, 'text/html').body;
+
+/** Pages and mails also hold pictures that nobody sees, to count who reads them. */
+const isSeen = (picture: Element): boolean =>
+  !['width', 'height'].some((side) => /^[01]$/.test(picture.getAttribute(side) ?? ''));
+
+/** Whether pictures are left out: they are on another site, or in a file only the writer has. */
+export const losesPictures = (html: string): boolean =>
+  [...bodyOf(html).querySelectorAll('img')].some(isSeen);
+
+/** Takes the line along that held only pictures. */
+function dropPictures(body: HTMLElement): void {
+  for (const picture of body.querySelectorAll('img')) {
+    const line = picture.closest('p');
+    picture.remove();
+    if (line?.textContent.trim() === '' && !line.querySelector('img')) {
+      line.remove();
+    }
+  }
+}
+
 export function cleanPaste(html: string): string {
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  const body = bodyOf(html);
+  dropPictures(body);
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);

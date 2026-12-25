@@ -4,12 +4,24 @@ import { styled } from '@mui/material/styles';
 import { touchArea } from '../../../_ui/touch';
 
 const LINE = 24;
+/** As wide as the longest score, so a lesson makes no column of a table wider. */
+const LESSON_WIDTH = 140;
 
 export const Line = styled('span')(({ theme }) => ({
   display: 'inline-flex',
   alignItems: 'center',
   gap: theme.maker.space.xs,
   fontVariantNumeric: 'tabular-nums',
+}));
+
+/** A long name goes on in more lines, also in a table that keeps its other cells on one. */
+export const Lesson = styled('span')(({ theme }) => ({
+  ...theme.typography.bodySm,
+  display: 'block',
+  maxWidth: LESSON_WIDTH,
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  color: theme.maker.text.secondary,
 }));
 
 /** The dialog scrolls its content. A table alone would shrink to the dialog and hide its last rows. */

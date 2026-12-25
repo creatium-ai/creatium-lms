@@ -66,6 +66,7 @@ export const WRITE_COPY = {
   adding: 'Adding the picture',
   notPicture: 'That file is not a picture that can be used.',
   notAdded: 'The picture could not be added. Try again.',
+  leftOut: 'Pictures were left out. Add them with Picture.',
 } as const;
 
 export type SaveState =

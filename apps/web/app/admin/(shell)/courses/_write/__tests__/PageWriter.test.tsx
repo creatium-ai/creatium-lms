@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../test/render';
@@ -83,6 +83,21 @@ describe('the writing screen', () => {
       type: 'video',
       attrs: { url: 'https://youtu.be/abc123DEF45' },
     });
+  });
+
+  it('says that pictures in a paste are left out, until the next key', async () => {
+    show();
+    const page = await body();
+    const html = '<p>From a document</p><p><img src="https://docs.example.org/a.png"></p>';
+    const clipboardData = {
+      files: [],
+      getData: (kind: string) => (kind === 'text/html' ? html : ''),
+    };
+    fireEvent.paste(page, { clipboardData });
+    expect(screen.getByText(C.leftOut)).toBeTruthy();
+    expect(page.textContent).toContain('From a document');
+    fireEvent.keyDown(page, { key: 'a' });
+    expect(screen.queryByText(C.leftOut)).toBeNull();
   });
 
   it('keeps the last words when the page is left right after typing', async () => {

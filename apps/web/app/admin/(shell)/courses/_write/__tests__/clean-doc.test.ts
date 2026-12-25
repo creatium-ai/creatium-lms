@@ -82,11 +82,12 @@ describe('what the editor holds', () => {
 });
 
 describe('a note', () => {
-  it('goes around the line with the cursor, and off again', () => {
+  it('goes around the line with the cursor, and off again with Backspace', () => {
     open(line('Listen')).commands.focus('end');
     putNote(editor);
     expect(kept()).toEqual([{ type: 'note', content: [line('Listen')] }]);
-    putNote(editor);
+    editor.commands.focus('start');
+    editor.commands.keyboardShortcut('Backspace');
     expect(kept()).toEqual([line('Listen')]);
   });
 
@@ -108,12 +109,13 @@ describe('a table and a fold-out', () => {
     ]);
   });
 
-  it('a fold-out takes the line with it, and gives it back', () => {
+  it('a fold-out takes the line with it, and Backspace gives it back', () => {
     open(line('Wait too')).commands.focus('end');
     putFold(editor);
     editor.commands.insertContent('Title');
     expect(kept()).toEqual([fold('Title', line('Wait too'))]);
-    putFold(editor);
+    editor.commands.focus('start');
+    editor.commands.keyboardShortcut('Backspace');
     expect(kept()).toEqual([line('Title'), line('Wait too')]);
   });
 

@@ -147,8 +147,6 @@ export const waitCopy = (time: string | null): string =>
     ? 'An invite was sent less than a minute ago. Wait a moment before you send another.'
     : `An invite was sent less than a minute ago. You can send another at ${time}.`;
 
-export const NOT_SENT =
-  'This could not be sent. Check your connection, reload the page and try again.';
 export const SIGNED_OUT = 'Your sign-in has changed. Reloading.';
 
 export const NO_WEB_ADDRESS =

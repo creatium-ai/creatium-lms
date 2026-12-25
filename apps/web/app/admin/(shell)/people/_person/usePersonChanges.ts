@@ -7,8 +7,7 @@ import { changePersonAction } from '../_actions/actions';
 import type { ChangeResult } from '../_actions/change';
 import { changedBehindYou, type PersonAction } from './rules';
 
-/** The call never reached the web server, or the page is older than the server's code. */
-export type SentResult = ChangeResult | { kind: 'not_sent' };
+export type SentResult = ChangeResult;
 
 export interface Outcome {
   action: PersonAction;
@@ -40,7 +39,8 @@ async function send(id: string, action: PersonAction): Promise<SentResult> {
   try {
     return await changePersonAction(id, action);
   } catch {
-    return { kind: 'not_sent' };
+    // The request may have arrived and been carried out: only its answer is known to be lost.
+    return { kind: 'unreachable' };
   }
 }
 

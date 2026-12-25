@@ -45,19 +45,38 @@ export const KeptEdit = z.object({
   sent: z.array(z.object({ draft: Draft, since: z.array(Change) })),
 }) satisfies z.ZodType<Edit>;
 
-const Shape = z.object({ owner: Text, courseId: Text, edit: KeptEdit });
+const One = z.object({ courseId: Text, edit: KeptEdit });
+/** The courses, the one changed longest ago first. */
+const Shape = z.object({ owner: Text, courses: z.array(One) });
+type Kept = z.infer<typeof One>;
 
-/** One course at a time: changing another one starts afresh. The number changes with the shape. */
-const KEY = 'open-lms.course-content.v1';
+/** The number changes with the shape. */
+const KEY = 'open-lms.course-content.v2';
+export const KEPT_COURSES = 5;
+
+const readAll = (owner: string): Kept[] => readKept(KEY, Shape, owner)?.courses ?? [];
+
+const others = (owner: string, courseId: string): Kept[] =>
+  readAll(owner).filter((one) => one.courseId !== courseId);
+
+/** Older ones make room when the tab has too little for all of them. */
+function store(owner: string, courses: Kept[]): void {
+  if (courses.length === 0) {
+    forgetKept(KEY);
+  } else if (!keep(KEY, { owner, courses } as z.infer<typeof Shape>)) {
+    store(owner, courses.slice(1));
+  }
+}
 
 export const keepEdit = (owner: string, courseId: string, edit: Edit): void => {
-  keep(KEY, { owner, courseId, edit } as z.infer<typeof Shape>);
+  const courses = [...others(owner, courseId), { courseId, edit } as Kept];
+  store(owner, courses.slice(-KEPT_COURSES));
 };
 
-export const forgetEdit = (): void => forgetKept(KEY);
+export const forgetEdit = (owner: string, courseId: string): void =>
+  store(owner, others(owner, courseId));
 
 /** What this person changed in this course and did not save, or null. */
 export function readKeptEdit(owner: string, courseId: string): Edit | null {
-  const kept = readKept(KEY, Shape, owner);
-  return kept?.courseId === courseId ? kept.edit : null;
+  return readAll(owner).find((one) => one.courseId === courseId)?.edit ?? null;
 }

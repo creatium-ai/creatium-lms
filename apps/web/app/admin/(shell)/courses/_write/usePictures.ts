@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { useCallback, useState } from 'react';
 import { shrink } from '../../brand/_screen/shrink';
 import { sendPicture } from './pages-client';
-import { leaveBox } from './put';
+import { putPart } from './put';
 import { WRITE_COPY as C } from './write-copy';
 
 async function addOne(editor: Editor, file: File): Promise<string | null> {
@@ -17,9 +17,7 @@ async function addOne(editor: Editor, file: File): Promise<string | null> {
     return C.notAdded;
   }
   if (!editor.isDestroyed) {
-    leaveBox(editor);
-    const attrs = { pictureId: answer.data.id, alt: '' };
-    editor.chain().focus().insertContent({ type: 'image', attrs }).run();
+    putPart(editor, { type: 'image', attrs: { pictureId: answer.data.id, alt: '' } });
   }
   return null;
 }
@@ -40,5 +38,7 @@ export function usePictures() {
     }
     setAdding(false);
   }, []);
-  return { isAdding, problem, add };
+  /** Says that a paste had pictures that are not on the page. The next key takes it away. */
+  const leaveOut = useCallback((some: boolean) => setProblem(some ? C.leftOut : null), []);
+  return { isAdding, problem, add, leaveOut };
 }

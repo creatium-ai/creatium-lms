@@ -5,7 +5,7 @@ import { useEditor } from '@tiptap/react';
 import { useRef } from 'react';
 import { cleanDoc } from './clean-doc';
 import { EXTENSIONS } from './extensions';
-import { cleanPaste, picturesIn } from './paste';
+import { cleanPaste, losesPictures, picturesIn } from './paste';
 import type { usePictures } from './usePictures';
 import type { Writing } from './useWriting';
 import { WRITE_COPY as C } from './write-copy';
@@ -17,8 +17,10 @@ export function usePageEditor({ start, write }: Writing, pictures: Pictures): Ed
   const mine = useRef<Editor | null>(null);
   const take = (data: DataTransfer | null): boolean => {
     const files = picturesIn(data);
+    const html = data?.getData('text/html') ?? '';
+    pictures.leaveOut(losesPictures(html));
     // Word puts a picture of the words beside the words. Then the words are what is meant.
-    if (files.length === 0 || data?.getData('text/html') || mine.current === null) {
+    if (files.length === 0 || html || mine.current === null) {
       return false;
     }
     void pictures.add(mine.current, files);
@@ -31,6 +33,10 @@ export function usePageEditor({ start, write }: Writing, pictures: Pictures): Ed
     editorProps: {
       attributes: { 'aria-label': C.body, role: 'textbox', 'aria-multiline': 'true' },
       transformPastedHTML: cleanPaste,
+      handleKeyDown: () => {
+        pictures.leaveOut(false);
+        return false;
+      },
       handlePaste: (_view, event) => take(event.clipboardData),
       handleDrop: (_view, event, _slice, isMoved) => !isMoved && take(event.dataTransfer),
     },
