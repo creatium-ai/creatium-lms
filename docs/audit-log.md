@@ -56,6 +56,7 @@ it says only which records are on the page.
   were added to or removed from.
 - Text that a spreadsheet could run as a formula starts with an apostrophe, so it stays text.
 - An export is written to the API's own log ("audit log exported"), not to the audit log.
+  An export of the learners of a course is a record of its own.
 
 A script can get the same file from `GET /audit-events/export`, with the filters of
 `GET /audit-events` and the token of someone who may read the log:
