@@ -13,11 +13,10 @@ const APART = 'clamp(20px, 4dvh, 34px)';
 const ONE_COLUMN = 'minmax(0, 1fr)';
 
 /** Clear glass: the paper behind it shows through, and words still read well. */
-export const glass = ({ maker: { scale } }: Theme): CSSObject => ({
-  border: `1px solid ${SETUP.glassLine}`,
-  background: SETUP.glass,
+export const glass = ({ maker: { additive } }: Theme): CSSObject => ({
+  border: `1px solid ${additive.card.edge}`,
+  background: additive.card.surface,
   backdropFilter: 'blur(14px) saturate(1.3)',
-  boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${scale.paper.white} 75%, transparent)`,
 });
 
 export const Page = styled('div')(({ theme: { maker } }) => ({

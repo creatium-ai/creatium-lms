@@ -73,6 +73,7 @@
 
 .course .go {
   min-height: 40px;
+  border-radius: var(--button-large);
   padding: 0 22px;
   font-size: 14px;
 }

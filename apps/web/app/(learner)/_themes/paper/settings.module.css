@@ -72,7 +72,7 @@
   font-weight: 500;
   color: var(--teal);
   background: var(--white);
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--line-edge);
   border-radius: var(--corner-small);
 }
 
@@ -172,6 +172,7 @@
   .action {
     min-width: 124px;
     min-height: 44px;
+    border-radius: var(--button-large);
     padding: 0 20px;
     font-size: 15px;
   }

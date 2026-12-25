@@ -63,7 +63,7 @@ export const RowBox = styled('div')(({ theme }) => ({
   boxSizing: 'border-box',
   border: `1px solid ${theme.maker.additive.card.edge}`,
   borderRadius: 22,
-  background: theme.maker.surface.card,
+  background: theme.maker.additive.card.surface,
   color: theme.maker.scale.teal['700'],
   cursor: 'pointer',
   '&:hover': { borderColor: theme.maker.border.bold },

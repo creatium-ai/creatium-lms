@@ -116,7 +116,7 @@
   font-weight: 500;
   color: var(--on-gold);
   background: var(--gold-soft);
-  border-radius: 99px;
+  border-radius: var(--button-small);
 }
 
 .upskill:hover {
@@ -204,6 +204,7 @@
 
   .upskill {
     min-height: 38px;
+    border-radius: var(--button-medium);
     padding: 0 18px;
     font-size: 14px;
   }

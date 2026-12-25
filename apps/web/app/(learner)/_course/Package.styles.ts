@@ -1,7 +1,7 @@
 'use client';
 
 import { styled } from '@mui/material/styles';
-import { GLASS_EDGE } from './tones';
+import { BUTTON_CORNER, LINE_EDGE } from './tones';
 
 // A finger on the content scrolls the content, so some of the page always stays in reach.
 const PAGE_LEFT_IN_VIEW = 160;
@@ -16,7 +16,7 @@ export const Frame = styled('iframe')(({ theme }) => ({
   width: '100%',
   height: `clamp(${LOWEST}px, calc(100svh - ${PAGE_LEFT_IN_VIEW}px - ${COVERED}), ${TALLEST}px)`,
   scrollMarginBlock: theme.maker.space.md,
-  border: GLASS_EDGE,
+  border: LINE_EDGE,
   // Less round than a video: content may have its own buttons in the corners.
   borderRadius: 20,
   // Content is made for a white page and seldom says so.
@@ -60,7 +60,7 @@ export const OpenLink = styled('a')(({ theme }) => ({
   alignItems: 'center',
   minHeight: 44,
   paddingInline: theme.maker.space.lg,
-  borderRadius: 99,
+  borderRadius: BUTTON_CORNER,
   background: theme.maker.surface.action,
   color: theme.maker.text.onAction,
   textDecoration: 'none',

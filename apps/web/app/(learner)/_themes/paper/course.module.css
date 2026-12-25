@@ -146,6 +146,7 @@
   min-width: 0;
   min-height: 44px;
   padding: 0 26px;
+  border-radius: var(--button-large);
   font-size: 15px;
 }
 

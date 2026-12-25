@@ -61,7 +61,7 @@
   overflow: hidden;
   background: rgb(255 250 242 / 94%);
   backdrop-filter: blur(22px) saturate(1.35);
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--line-edge);
   border-radius: var(--corner);
 }
 

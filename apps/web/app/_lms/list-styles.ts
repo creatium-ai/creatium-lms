@@ -7,7 +7,7 @@ export const List = styled('ul')(({ theme: { maker } }) => ({
   padding: 0,
   listStyle: 'none',
   overflow: 'hidden',
-  background: maker.surface.card,
+  background: maker.additive.card.surface,
   border: `1px solid ${maker.additive.card.edge}`,
   borderRadius: maker.additive.card.corner,
   '& > li + li': { borderTop: `1px solid ${maker.border.default}` },

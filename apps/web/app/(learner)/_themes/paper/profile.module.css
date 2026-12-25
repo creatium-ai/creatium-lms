@@ -52,6 +52,7 @@
 @media (width < 900px) {
   .edit {
     min-height: 40px;
+    border-radius: var(--button-medium);
     padding: 0 18px;
     font-size: 14px;
   }
@@ -96,6 +97,7 @@
     align-self: flex-start;
     min-height: 44px;
     padding: 0 22px;
+    border-radius: var(--button-large);
     font-size: 15px;
   }
 }

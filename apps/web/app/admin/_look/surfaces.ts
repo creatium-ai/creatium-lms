@@ -3,8 +3,9 @@ import type { MakerSkin } from '@open-lms/maker-ui';
 /** Lists, pop-ups and messages. */
 export const surfaceSkin: MakerSkin = {
   table: ({ maker }) => ({
+    // Not glass: its head and first column cover what scrolls under them.
     background: maker.surface.card,
-    borderColor: maker.additive.card.edge,
+    borderColor: `color-mix(in srgb, ${maker.border.default} 60%, transparent)`,
     borderRadius: maker.additive.card.corner,
     paddingInline: 8,
   }),
@@ -101,7 +102,7 @@ export const surfaceSkin: MakerSkin = {
       background: maker.surface.card,
     },
     [breakpoints.down('sm')]: {
-      '&& > *': { minHeight: 46, borderRadius: 999 },
+      '&& > *': { minHeight: 46, borderRadius: 12 },
       '[data-phone="full"] && > *': { flex: '1 1 0' },
     },
   }),

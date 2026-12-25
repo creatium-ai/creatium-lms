@@ -11,7 +11,7 @@
   padding: 8px;
   font-weight: 400;
   background: var(--glass-solid);
-  border: 1px solid var(--glass-edge);
+  border: 1px solid var(--line-edge);
   border-radius: 22px;
 }
 

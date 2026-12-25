@@ -27,7 +27,7 @@ export const pageSkin: MakerSkin = {
         minHeight: 40,
         height: 40,
         padding: '0 16px',
-        borderRadius: 999,
+        borderRadius: 10,
       },
       '& > button > svg, & > button > span > svg': { display: 'none' },
     },
@@ -35,12 +35,11 @@ export const pageSkin: MakerSkin = {
   mediaCard: ({ maker, breakpoints }) => ({
     borderColor: maker.additive.card.edge,
     borderRadius: '22px',
-    backgroundColor: maker.surface.card,
+    background: maker.additive.card.surface,
     [breakpoints.down('sm')]: {
       border: 0,
       borderRadius: 0,
       background: 'none',
-      backgroundColor: 'transparent',
     },
   }),
   mediaInner: ({ breakpoints }) => ({

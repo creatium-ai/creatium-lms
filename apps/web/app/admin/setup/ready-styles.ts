@@ -83,7 +83,7 @@ export const Open = styled(ShellLink)(({ theme: { maker, typography } }) => ({
   minHeight: 46,
   letterSpacing: 0,
   padding: '0 31px',
-  borderRadius: 999,
+  borderRadius: 12,
   background: maker.surface.action,
   color: maker.scale.paper.white,
   textDecoration: 'none',
