@@ -6,6 +6,7 @@ import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
 const PATH = '/admin/settings/connectors';
+const NAMES = ['OneDrive', 'Outlook Calendar', 'Salesforce', 'HubSpot'];
 
 test.describe('the connectors learners may use', () => {
   test.skip(noMockApi, 'signs in through the mock API');
@@ -70,6 +71,26 @@ test.describe('the connectors learners may use', () => {
       await expect(actions('Google Drive')).toBeVisible();
       await expect(actions('Salesforce')).toBeHidden();
     });
+  });
+
+  test('the names stay whole words, also on the narrowest phone', async ({ page, signInAs }) => {
+    const shell = new AdminShellPage(page);
+    await signInAs('admin');
+    await shell.openShell(PATH);
+    const cards = shell.main.getByRole('list', { name: 'Connectors' }).getByRole('listitem');
+    for (const width of [320, 340, 360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      for (const name of NAMES) {
+        const words = cards.getByText(name, { exact: true });
+        // With no break inside a word allowed, one that is too long sticks out.
+        const out = await words.evaluate((all) => {
+          all.style.overflowWrap = 'normal';
+          return all.scrollWidth - all.clientWidth;
+        });
+        expect(out, `${name} at ${width}`).toBeLessThanOrEqual(0);
+      }
+      await expectNoHorizontalOverflow(page);
+    }
   });
 
   test('a save whose answer is lost may have been made', async ({ page, signInAs }) => {
