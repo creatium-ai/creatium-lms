@@ -78,9 +78,7 @@ function AddressField({ form }: { form: AddForm }): JSX.Element {
         onPaste={pasteEmbed((url) => set({ url }))}
         onChange={(event) => set({ url: event.target.value })}
       />
-      <S.Said aria-live="polite">
-        {isRecognized ? <Recognized /> : null}
-      </S.Said>
+      <S.Said aria-live="polite">{isRecognized ? <Recognized /> : null}</S.Said>
       {isSpoken(form) ? <RecordField form={form} /> : null}
       {isMixed(form) ? <Notice tone="warning">{FORM_COPY.mixed}</Notice> : null}
     </S.Address>
