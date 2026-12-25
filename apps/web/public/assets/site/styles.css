@@ -282,6 +282,9 @@ body {
   font-size: 12px;
   line-height: 1.5;
 }
+.hosts .soon {
+  background: #dfe9e4;
+}
 .hosts img {
   width: 36px;
   height: 36px;
@@ -344,19 +347,28 @@ body {
   }
 }
 @media (max-width: 640px) {
+  .ours {
+    --words: 200px;
+  }
   /* the words stand above the photo, not on it */
   .ours .photo {
-    top: 200px;
-    height: calc(100% - 200px);
+    top: var(--words);
+    height: calc(100% - var(--words));
     object-position: 80% 30%;
   }
   .ours:before {
     background: linear-gradient(
-      #0b2f35 200px,
-      rgba(11, 47, 53, 0.72) 250px,
-      rgba(11, 47, 53, 0.08) 330px,
+      #0b2f35 var(--words),
+      rgba(11, 47, 53, 0.72) calc(var(--words) + 50px),
+      rgba(11, 47, 53, 0.08) calc(var(--words) + 130px),
       rgba(11, 47, 53, 0.4)
     );
+  }
+}
+/* here the price takes two lines */
+@media (max-width: 339px) {
+  .ours {
+    --words: 256px;
   }
 }
 .b {

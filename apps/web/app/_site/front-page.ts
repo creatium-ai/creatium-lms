@@ -25,7 +25,7 @@ function offer(
   { hostedPrice: price, hostedNote }: SiteBrand,
   signUp: boolean,
 ): Record<string, string> {
-  const free = 'Free on your own cloud, in about 5 minutes.';
+  const free = 'Free on your own cloud, in minutes.';
   const [amount, ...per] = (price ?? '').split(' ');
   const ours = price ? `${escape(price)} on our servers.` : 'Or let us run it for you.';
   return {

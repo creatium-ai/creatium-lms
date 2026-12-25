@@ -88,7 +88,7 @@ describe('the price', () => {
   it('says free first, then what it costs on our servers', async () => {
     vi.stubEnv('LMS_HOSTED_PRICE', '$3 per learner per year');
     const { html } = await show();
-    expect(html).toMatch(/5 minutes\.<br\s?\/?>\$3 per learner per year on our servers\./);
+    expect(html).toMatch(/in minutes\.<br\s?\/?>\$3 per learner per year on our servers\./);
     expect(html).toContain('<p class="price">Free</p>');
     expect(html).toContain('<p class="price">$3<small>per learner per year</small></p>');
   });
