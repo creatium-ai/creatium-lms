@@ -1,196 +1,88 @@
-# open-lms (working name)
+# Creatium LMS
 
-Open LMS is a self-hosted learning management system for courses, enrolments and learner progress.
+**The LMS your company owns.** Build courses, invite your team and see who has finished. It's free and open source, and your
+people's data stays with you.
 
-> Licensed under [AGPL-3.0](LICENSE). SDKs will be Apache-2.0, and a commercial licence is
-> available on request. The public name is still a placeholder.
+**[Try it free](https://lms.creatium.com/sign-up)** ·
+**[Install it yourself](#install-it-yourself)** ·
+**[Read the guides](https://lms.creatium.com/docs)**
 
-## Installation options
+![The learner's home page: the course to continue, progress in numbers, and four courses](docs/screenshots/learner-home.webp)
+
+An LMS (learning management system) is where a company keeps its training: the courses, the people
+who take them, and their progress.
+
+## What you can do
+
+- **Build a course.** Write pages, add videos and PDFs, or upload SCORM and cmi5 packages from other
+  authoring tools.
+- **Let people practice.** Add AI coaches, roleplays and assessments with a link.
+- **Invite your team.** Send invites by email or import a list, then assign courses with due dates.
+- **See who has finished.** Progress for each person, team and course, and a file for your reports.
+- **Make it yours.** Your logo, your colors and your pictures.
+- **Sign in your way.** An emailed code, a password, Google, Microsoft, Okta, SAML or LDAP.
+
+| Add a lesson                                                                                                   | See how everyone is doing                                                                             |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| ![Eight kinds of lessons to choose from, such as a page, a video or a coach](docs/screenshots/add-lesson.webp) | ![A course with the people who take it, and how far each one is](docs/screenshots/course-people.webp) |
+
+## Two ways to use it
+
+|                  | On your own cloud or server        | On our servers                                |
+| ---------------- | ---------------------------------- | --------------------------------------------- |
+| **Price**        | Free                               | $3 per learner per year, free while we launch |
+| **You need**     | An account with a cloud host       | An email address                              |
+| **Your data is** | In your own account                | With us, separate from every other company    |
+| **Start**        | [Install it](#install-it-yourself) | [Sign up](https://lms.creatium.com/sign-up)   |
+
+## Install it yourself
+
+The LMS is free. You pay only your cloud host.
+
+**The easiest way** is Render. Press the button, sign in to Render and follow the steps:
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms)
 
+**On Google Cloud**, this button opens a guide in your browser that takes you through it:
+
 [![Open in Cloud Shell](https://gstatic.com/cloudssh/images/open-btn.svg)](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/creatium-ai/creatium-lms&cloudshell_git_branch=main&cloudshell_tutorial=deploy/google-cloud/tutorial.md&show=terminal)
 
-The first button sets up a trial on Render, the second one on Google Cloud. Read
-[the Render steps](docs/deploy.md#render) or [the Google Cloud steps](docs/deploy.md#google-cloud) first.
+Both are the quickest way to try it. For your whole company, use one of these:
 
-- [Docker Compose](#run-it-on-one-server-development-setup) runs the full stack locally for development.
-- [Helm](deploy/helm/README.md) installs the API and web app on Kubernetes. Provide PostgreSQL,
-  Valkey or Redis, an S3-compatible bucket and a Keycloak realm separately.
-- One-click installs are for trials only. [Render](docs/deploy.md#render) uses
-  [render.yaml](render.yaml), [Railway](docs/deploy.md#railway) uses a dashboard template,
-  [CapRover](docs/deploy.md#caprover) uses a one-click app, and
-  [Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) take one file with ready images.
-  [Google Cloud](docs/deploy.md#google-cloud) uses a guide that opens in your browser.
-  Render, Railway and Google Cloud ask for nothing. The others need only the first admin's email.
+- [Your own server](https://lms.creatium.com/docs/own-server), with Docker
+- [Kubernetes](deploy/helm/README.md), with a Helm chart
 
-## Run it on one server (development setup)
+There are also guides for [Railway](docs/deploy.md#railway),
+[Coolify and Dokploy](docs/deploy.md#coolify-and-dokploy) and
+[other hosts](docs/deploy.md). If you'd like help, [Claude or ChatGPT can take you through
+it](https://lms.creatium.com/docs/deploy-with-ai).
 
-**Existing install?** Keep your `.env` and [upgrade first](docs/upgrade.md). For a source build,
-run `scripts/upgrade.sh --keycloak-only` before `up`. Never add `KEYCLOAK_DB` by hand to bypass
-the upgrade.
+## Questions
 
-For a **new install**, run the commands from the repository root on the Docker host. You need
-Docker with Compose v2 or later (`docker compose` with `--wait`), OpenSSL, curl and at least
-15 GB of [free disk space](docs/deploy.md#free-disk-space).
-The containers include Node.js and pnpm for the build.
-Ports 3000 (web), 4000 (API), 5432 (PostgreSQL), 6379 (Valkey), 8080 (Keycloak) and
-8333 (SeaweedFS) must be free.
+**Is it really free?** Yes. There is no limit on people or courses when you run it yourself.
 
-Keep this development stack private. It uses HTTP and publishes ports 3000 and 4000 on all
-interfaces. Keycloak stores accounts in PostgreSQL.
-For a public address, add the settings in [HTTPS on one server](docs/deploy.md#https-on-one-server)
-to `.env` after step 4. Then use your own addresses in place of the `localhost` ones.
+**Who can see our data?** When you run it yourself, only you. Courses, people and progress stay in
+your own database.
 
-1. Copy the example settings.
+**Do our SCORM courses work?** Yes, SCORM 1.2 and SCORM 2004, when you run it yourself. On your own
+domain, packages need [an address of their own](docs/deploy.md#scorm-and-cmi5-courses) first. On our
+servers, packages are coming.
 
-   ```bash
-   cp .env.example .env
-   ```
+**Is it finished?** It's new and gets better every week. [What is ready](https://lms.creatium.com/docs/status)
+says what works today and what is coming.
 
-   Leave `KEYCLOAK_DB=postgres` in place. Make the next three edits in `.env`.
+**Something is wrong. Where do I say so?** [Open an issue](https://github.com/creatium-ai/creatium-lms/issues).
+For a
+security problem, [report it privately](https://github.com/creatium-ai/creatium-lms/security/advisories/new)
+instead.
 
-2. Set `POSTGRES_PASSWORD` to the output of `openssl rand -hex 24`.
-   Compose inserts the password directly into a database URL, so use URL-safe characters.
+## For developers
 
-3. Set `KEYCLOAK_ADMIN_PASSWORD` to a different value from a second run of `openssl rand -hex 24`.
+- [Run it from the source code](docs/development.md), with the layout, commands and checks
+- [How it's built](docs/architecture.md): TypeScript, Next.js, Express and PostgreSQL
+- [How to contribute](CONTRIBUTING.md)
 
-4. Set `BOOTSTRAP_ADMIN_EMAIL` to the first LMS admin's email address.
+## License
 
-5. Start the services in the background. The command waits for the health checks.
-
-   ```bash
-   docker compose -f deploy/compose/docker-compose.yml --env-file .env up -d --build --wait
-   ```
-
-6. [Check the installation](docs/deploy.md#check-the-installation). Expect
-   `"ready":true` at [http://localhost:4000/ready](http://localhost:4000/ready) and
-   **You are signed out** at [http://localhost:3000/](http://localhost:3000/).
-
-7. Create the first admin's account. The command prints the address to open and a temporary
-   password, which it shows only once.
-
-   ```bash
-   bash scripts/first-admin.sh
-   ```
-
-8. Sign in at the [admin area](http://localhost:3000/admin) and
-   [finish the first sign-in](docs/deploy.md#first-sign-in). Then open [organisation setup](docs/deploy.md#organisation-setup) to name your organisation
-   and save your choices.
-
-See [Backup and restore](docs/backup.md) and [Container images and licences](docs/third-party-services.md).
-
-### Test a fresh install
-
-The optional [smoke test](scripts/smoke.sh) uses a disposable project, `open-lms-smoke`,
-on the same six ports. It ignores your `.env` and removes its own containers and volumes.
-It needs Bash, OpenSSL, curl 7.84 or later, `jq` and Python 3.9 or later.
-
-1. If the development stack is running, free the ports with
-   `docker compose -f deploy/compose/docker-compose.yml --env-file .env stop`.
-2. Run `bash scripts/smoke.sh` from the repository root.
-3. If you stopped the development stack, run
-   `docker compose -f deploy/compose/docker-compose.yml --env-file .env start`.
-
-The [900-second budget](docs/deploy.md#install-time) includes image pulls, builds and web
-sign-in through sign-out. The test skips uploads and keeps `REQUIRE_ADMIN_MFA` off on its
-API. The [admin sign-in workflow](.github/workflows/admin-otp.yml) tests one-time codes separately.
-
-## Layout
-
-| Path                   | What it contains                                                            |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `apps/web`             | Next.js learner and admin pages, including browser sign-in                  |
-| `apps/api`             | Express API for courses, enrolments and progress                            |
-| `packages/contracts`   | Shared request and response schemas (Zod)                                   |
-| `packages/ui`          | Shared web components                                                       |
-| `packages/maker-ui`    | Maker components, themes and icons                                          |
-| `packages/db`          | PostgreSQL schema (Drizzle) and migrations                                  |
-| `packages/connectors`  | Document connector interfaces and permission checks                         |
-| `packages/standards`   | SCORM 1.2/2004, xAPI, cmi5 and LTI 1.3                                      |
-| `packages/logger`      | JSON logs with redaction, request logging and opt-in OpenTelemetry tracing  |
-| `packages/config`      | Shared TypeScript config                                                    |
-| `deploy/compose`       | Development stack with PostgreSQL, Valkey, SeaweedFS, Keycloak, API and web |
-| `deploy/docker`        | Container images                                                            |
-| `deploy/offline`       | Plans for an air-gapped bundle                                              |
-| `deploy/helm`          | Kubernetes chart for the API and web app                                    |
-| [`e2e`](e2e/README.md) | Playwright tests for desktop and phone, with a mock API                     |
-| `docs`                 | Architecture, deployment and operations guides                              |
-
-## Develop
-
-For `pnpm dev` or database commands on the host, replace `change-me` in the root `.env` file's
-`DATABASE_URL` with the same `POSTGRES_PASSWORD`. Keep `localhost:5432` in that URL.
-Compose builds its own URL using the service name `postgres`. The host apps need ports 3000
-and 4000 free.
-
-```bash
-nvm use            # Node 26
-npm i -g pnpm@10  # Node 26 has no corepack
-pnpm install
-pnpm dev           # web :3000, api :4000
-```
-
-| Command          | Does                                  |
-| ---------------- | ------------------------------------- |
-| `pnpm test`      | Unit tests in every package (Vitest)  |
-| `pnpm lint`      | ESLint                                |
-| `pnpm typecheck` | TypeScript                            |
-| `pnpm build`     | Builds everything (Turborepo, cached) |
-| `pnpm format`    | Prettier                              |
-
-Run one package: `pnpm --filter @open-lms/api test`.
-
-## API document
-
-The API describes itself as an OpenAPI 3.1 document, built from the routes and their Zod shapes
-when it is first asked for, so there is no generated file to keep up to date. Get it from a running
-install at `GET /openapi.json` (any signed-in person), or with no server at all:
-
-```bash
-pnpm --filter "@open-lms/api..." build
-pnpm --silent --filter @open-lms/api openapi > openapi.json
-```
-
-A new route needs nothing extra to appear in it: `api.route({ ... })` is the whole step. No viewer
-is shipped with the install; open the file in a viewer on your own machine. Details are in
-`docs/api-document.md`.
-
-## Audit log
-
-What is recorded, what is not, and how to save it as a file are in `docs/audit-log.md`.
-
-## Sample data
-
-To fill an empty install with a believable organisation of 50 invented people (units, roles,
-groups, courses, enrolments, skills and consent answers), run this against the database in `.env`:
-
-```bash
-ALLOW_SAMPLE_DATA=true pnpm --filter @open-lms/db db:seed
-pnpm --filter @open-lms/db db:seed:remove
-```
-
-The second command takes it all out again and leaves every other organisation as it was. Loading
-needs the setting on purpose, so it never happens by accident, and it creates no sign-in accounts.
-How to run it in a compose install, which sample person to sign in as and what is in the data are
-in `docs/sample-data.md`.
-
-## CI
-
-- `ci.yml`: the checks for every pull request and every push to main, in one job. In order:
-  gitleaks secret scan, private-name check (customer names and internal hosts, from the
-  `PRIVATE_NAMES` secret), dependency licence check, format, lint, typecheck, script tests, build,
-  browser smoke tests, and the unit and integration tests. The first failure stops the run.
-- `smoke.yml`: builds the four images (api, web, keycloak, seaweedfs) and runs the clean-install smoke
-  test, on every change to apps, packages or deploy.
-- `browser-tests.yml` runs every browser test once a day and on manual dispatch. Pull requests run
-  the smoke tests only, in `ci.yml`, and only when they change something those tests load.
-- `backup.yml` runs a disposable backup and restore test nightly and on manual dispatch.
-- `pr-gate.yml` runs the slow suites that a pull request needs once, when it gets the label
-  `ready-to-merge`, and writes the commit status `merge-gate`.
-- `main-suites.yml` runs six slow suites on main every four hours, if something was merged:
-  `smoke.yml`, `real-install.yml` and the admin, SCIM, SAML and LDAP sign-in tests.
-- `release-suites.yml` runs every slow suite on main once a day and on manual dispatch. A release
-  needs it green, and `upgrade.yml` too.
-- `scheduled-run-issues.yml` opens an issue when a scheduled run does not pass, and closes it when one
-  does. It is assigned to the login in the repository variable `SCHEDULED_RUN_OWNER`.
+[AGPL-3.0](LICENSE). You may use, change and share it. If you change it and let others use it over a
+network, share your changes too.
