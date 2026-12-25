@@ -106,6 +106,26 @@ describe('what learning writes in the log', () => {
     expect(messagesOf(courseId)).toEqual(['attempt started', 'course completed']);
   });
 
+  it('is none for a part of a video played again, and one when the rest was seen', async () => {
+    const courseId = await seedCourse(w.db, w.org, { ...VIDEO_CONTENT, durationSeconds: 60 });
+    const learner = await enrolled(courseId);
+    const { attemptId, launchId } = await launch(learner, courseId);
+    const report = async (watchedSeconds: number, seen: [number, number][]) => {
+      await ageAttempt(w.db, attemptId, 90);
+      const body = { launchId, watchedSeconds, positionSeconds: 1, seen };
+      const res = await learner.call('post', `/me/attempts/${attemptId}/progress`, body);
+      expect(res.status).toBe(200);
+      return (res.body as { progress: number }).progress;
+    };
+    const first = await report(30, [[0, 30]]);
+    expect(await report(60, [[0, 30]])).toBe(first);
+    expect(await report(120, [[0, 30]])).toBe(first);
+    expect(messagesOf(courseId)).toEqual(['attempt started']);
+    await report(150, [[30, 60]]);
+    await report(180, [[30, 60]]);
+    expect(messagesOf(courseId)).toEqual(['attempt started', 'course completed']);
+  });
+
   it('names the lesson, and the course only with the last one', async () => {
     const created = await w.author.call('post', '/courses', { title: 'Safety' });
     const { id: courseId } = created.body as { id: string };

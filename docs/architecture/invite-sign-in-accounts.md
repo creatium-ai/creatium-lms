@@ -44,7 +44,7 @@ sequenceDiagram
 5. For someone invited as an admin or auditor, the account gets `lms-admin` as it is made, so
    Keycloak asks them to set up a one-time code at first sign-in and the LMS gives them their role.
    This happens only with `REQUIRE_ADMIN_MFA=true`. Without it, none of the steps about `lms-admin`
-   on this page happen, and an admin turns on two-step sign-in in their own settings.
+   on this page happen, and sign-in asks nobody for a code.
 
 ## Scope
 
@@ -151,8 +151,9 @@ address stops the start, naming the setting and not its value. Compose passes th
 - **An emailed code before the invite is opened.** The account gets the role `lms-invited` with the invite,
   and with it the sign-in page mails the person a code. The code goes to the address the invite went to.
   When it is right, the sign-in server puts `lms-signs-in-by-code` in its place, so the invite link sets no
-  password on an account its owner has used. An admin's account gets it only with `lms-admin` on it, and a
-  company with its own sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
+  password on an account its owner has used. Where the install requires two-step sign-in
+  (`REQUIRE_ADMIN_MFA`), an admin's account gets it only with `lms-admin` on it. A company with its own
+  sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
   person, and the LMS refuses them however they signed in. A wrong code changes nothing. The first sign-in
   by code asks for their name on the sign-in server's own page.
 - **The mail to someone who can sign in already** says who invited them and to which LMS, and names no

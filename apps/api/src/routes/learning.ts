@@ -2,11 +2,14 @@ import {
   AttemptParams,
   AttemptProgress,
   CourseParams,
+  joinStretches,
   MyCourse,
   MyCourseList,
   MyProgress,
   PageQuery,
   ProgressReportBody,
+  secondsIn,
+  type Stretch,
 } from '@open-lms/contracts';
 import {
   confirmCompletion,
@@ -14,6 +17,7 @@ import {
   listMyCourses,
   summariseMyCourses,
   reportProgress,
+  type AddSeen,
   type AttemptResult,
   type Database,
 } from '@open-lms/db';
@@ -113,6 +117,14 @@ function registerMyProgress(api: Api, db: () => Database): void {
   });
 }
 
+/** The parts a report tells of, joined to those before by the rule the player goes by too. */
+const adding =
+  (seen: Stretch[]): AddSeen =>
+  (before, lengthSeconds) => {
+    const stretches = joinStretches([...before, ...seen], lengthSeconds);
+    return { stretches, seconds: secondsIn(stretches) };
+  };
+
 function registerAttempt(api: Api, db: () => Database): void {
   /** The video player's heartbeat. The body can claim play time, never progress or completion. */
   api.route({
@@ -122,10 +134,11 @@ function registerAttempt(api: Api, db: () => Database): void {
     params: AttemptParams,
     body: ProgressReportBody,
     response: AttemptProgress,
-    handler: async ({ principal, params, body, log }) =>
+    handler: async ({ principal, params, body: { seen, ...body }, log }) =>
       progressOf(
         await reportProgress(db(), {
           ...body,
+          addSeen: seen && adding(seen),
           organisationId: principal.organisationId,
           userId: principal.id,
           attemptId: params.attemptId,

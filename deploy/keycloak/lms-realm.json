@@ -23,6 +23,7 @@
   "otpPolicyDigits": 6,
   "otpPolicyLookAheadWindow": 1,
   "otpPolicyPeriod": 30,
+  "attributes": { "lms.authenticator-step": "off" },
   "browserFlow": "LMS browser",
   "resetCredentialsFlow": "LMS reset password",
   "authenticationFlows": [
@@ -40,7 +41,7 @@
         {
           "flowAlias": "LMS admin OTP",
           "authenticatorFlow": true,
-          "requirement": "CONDITIONAL",
+          "requirement": "DISABLED",
           "priority": 20
         }
       ]
@@ -75,7 +76,7 @@
         {
           "flowAlias": "LMS voluntary OTP",
           "authenticatorFlow": true,
-          "requirement": "CONDITIONAL",
+          "requirement": "DISABLED",
           "priority": 20
         }
       ]
@@ -129,13 +130,13 @@
         {
           "flowAlias": "LMS SSO admin OTP",
           "authenticatorFlow": true,
-          "requirement": "CONDITIONAL",
+          "requirement": "DISABLED",
           "priority": 20
         },
         {
           "flowAlias": "LMS SSO voluntary OTP",
           "authenticatorFlow": true,
-          "requirement": "CONDITIONAL",
+          "requirement": "DISABLED",
           "priority": 30
         }
       ]
@@ -217,13 +218,13 @@
         {
           "flowAlias": "LMS reset code",
           "authenticatorFlow": true,
-          "requirement": "CONDITIONAL",
+          "requirement": "DISABLED",
           "priority": 60
         },
         {
           "flowAlias": "LMS reset admin without a code",
           "authenticatorFlow": true,
-          "requirement": "CONDITIONAL",
+          "requirement": "DISABLED",
           "priority": 70
         },
         { "authenticator": "reset-password", "requirement": "REQUIRED", "priority": 80 }

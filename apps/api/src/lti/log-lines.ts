@@ -1,0 +1,65 @@
+import { type Request, type Response } from 'express';
+import { type AuthenticatedLaunch, type ScoreRecordResult, type ToolAccess } from '@open-lms/db';
+import { requestLog } from '../http/request-context.js';
+import { type LtiContext } from './context.js';
+import { UUID } from './http.js';
+
+/** One line for each learner a tool was told of. Ids only, never what the tool may learn. */
+export function logLaunched(ctx: LtiContext, res: Response, launch: AuthenticatedLaunch): void {
+  const { launchId, organisationId, userId, courseId, attemptId, toolId } = launch;
+  const ids = { organisationId, userId, courseId, attemptId, toolId, launchId };
+  requestLog(ctx.log, res)({ level: 'info', msg: 'lti tool launched', ...ids });
+}
+
+const REFUSED = 'lti score refused';
+
+/** Why a score was not taken, before anything was looked up. */
+export type ScoreFault =
+  | 'invalid_token'
+  | 'insufficient_scope'
+  | 'wrong_media_type'
+  | 'not_a_score'
+  | 'in_the_future'
+  | 'no_line_item';
+
+// What the tool sent is anyone's text until it has matched: only an id is repeated.
+const idsOf = (req: Request, access: ToolAccess | undefined) => {
+  const { lineItemId } = req.params;
+  return {
+    ...(access && { toolId: access.toolId, organisationId: access.organisationId }),
+    ...(typeof lineItemId === 'string' && UUID.test(lineItemId) && { lineItemId }),
+  };
+};
+
+const accessOf = (res: Response) => res.locals.ltiAccess as ToolAccess | undefined;
+
+export function logScoreRefused(
+  ctx: LtiContext,
+  req: Request,
+  res: Response,
+  reason: ScoreFault,
+): void {
+  const ids = idsOf(req, accessOf(res));
+  requestLog(ctx.log, res)({ level: 'info', msg: REFUSED, reason, ...ids });
+}
+
+const RESULT_LINE: Record<ScoreRecordResult, { msg: string; reason?: ScoreRecordResult }> = {
+  recorded: { msg: 'lti score taken' },
+  stale: { msg: 'lti score ignored', reason: 'stale' },
+  no_line_item: { msg: REFUSED, reason: 'no_line_item' },
+  unknown_person: { msg: REFUSED, reason: 'unknown_person' },
+  not_enrolled: { msg: REFUSED, reason: 'not_enrolled' },
+};
+// These name nobody the LMS knows, so what the tool called them stays out of the log.
+const NOBODY = new Set<ScoreRecordResult>(['no_line_item', 'unknown_person']);
+
+/** What came of a score that was read; `subject` is the id the LMS gave the tool for the person. */
+export function logScoreResult(
+  ctx: LtiContext,
+  req: Request,
+  res: Response,
+  { result, subject }: { result: ScoreRecordResult; subject: string },
+): void {
+  const ids = { ...idsOf(req, accessOf(res)), ...(!NOBODY.has(result) && { subject }) };
+  requestLog(ctx.log, res)({ level: 'info', ...RESULT_LINE[result], ...ids });
+}

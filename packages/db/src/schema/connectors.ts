@@ -3,6 +3,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -81,6 +82,8 @@ export const connectorRecords = pgTable(
     externalId: text('external_id').notNull(),
     title: text('title').notNull(),
     url: text('url'),
+    /** Its place in the read it came from. Every connector reads the latest first. */
+    position: integer('position').notNull().default(0),
     allowedPrincipals: text('allowed_principals').array().notNull(),
   },
   (t) => [

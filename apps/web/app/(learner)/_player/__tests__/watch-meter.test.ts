@@ -12,6 +12,7 @@ function playing(startTotal = 0) {
   return {
     meter,
     total: () => Math.round(meter.total() * 1000) / 1000,
+    ends: (length: number) => meter.ended({ position, rate, now }, length),
     /** The video plays for this long by the wall clock, sampled four times a second. */
     play(seconds: number) {
       sample();
@@ -163,5 +164,78 @@ describe('the play time a video player counts', () => {
     const video = playing(86_399);
     video.play(10);
     expect(video.total()).toBe(86_400);
+  });
+});
+
+describe('the parts of the video a player has shown', () => {
+  it('are none at the start of a launch, whatever was played before', () => {
+    expect(playing(120).meter.seen()).toEqual([]);
+  });
+
+  it('grow while it plays, over a pause too', () => {
+    const video = playing();
+    video.play(10);
+    video.pause();
+    video.wait(60);
+    video.play(5);
+    expect(video.meter.seen()).toEqual([[0, 15]]);
+  });
+
+  it('leave out what was skipped', () => {
+    const video = playing();
+    video.play(10);
+    video.seek(500);
+    video.play(5);
+    expect(video.meter.seen()).toEqual([
+      [0, 10],
+      [500, 505],
+    ]);
+  });
+
+  it('stay as they are for a part played again, which still takes time', () => {
+    const video = playing();
+    video.play(10);
+    video.seek(0);
+    video.play(10);
+    expect(video.meter.seen()).toEqual([[0, 10]]);
+    expect(video.total()).toBe(20);
+  });
+
+  it('are parts of the video, not of the clock, at double speed', () => {
+    const video = playing();
+    video.speed(2);
+    video.play(10);
+    expect(video.meter.seen()).toEqual([[0, 20]]);
+  });
+
+  it('do not have a jump the browser never called a seek', () => {
+    const video = playing();
+    video.play(10);
+    video.jump(0.25, 300);
+    video.play(5);
+    expect(video.meter.seen()).toEqual([
+      [0, 10],
+      [310, 315],
+    ]);
+  });
+
+  it('go to the length the author gave when the video ends before it', () => {
+    const video = playing();
+    video.play(10);
+    video.seek(590);
+    video.play(5);
+    video.ends(600);
+    expect(video.meter.seen()).toEqual([
+      [0, 10],
+      [590, 600],
+    ]);
+    expect(video.total()).toBe(15);
+  });
+
+  it('end where the video does when it is longer than the author said', () => {
+    const video = playing();
+    video.play(10);
+    video.ends(8);
+    expect(video.meter.seen()).toEqual([[0, 10]]);
   });
 });

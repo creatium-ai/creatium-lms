@@ -28,6 +28,11 @@ export const CompleteSetup = z
     /** Left out, saved choices stay as they are. */
     choices: SetupChoices.optional(),
     finish: z.literal(false).optional(),
+    /**
+     * The name the sender last read. It is refused when that is no longer the name: until setup is
+     * finished there is no version that tells two tabs apart.
+     */
+    previousName: z.string().optional(),
     version: Version,
   })
   .refine(({ choices, finish }) => finish === undefined || !choices, {

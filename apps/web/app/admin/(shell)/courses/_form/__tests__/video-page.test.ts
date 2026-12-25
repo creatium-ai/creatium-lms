@@ -37,15 +37,18 @@ describe('making it a link', () => {
     ...{ kind: 'video' as const, title: 'Talk', minutes: '4', seconds: '10' },
   };
 
-  it('keeps what was typed, and plays it on the course page', () => {
-    const { values } = asVideoLink({ values: { ...typed, url: WATCH } });
-    expect(values).toEqual({
-      ...{ ...typed, url: WATCH },
-      ...{ kind: 'link', activity: 'video', openIn: 'frame' },
-    });
-  });
+  it.each([WATCH, 'https://vimeo.com/76979871'])(
+    'keeps what was typed, and plays %s on the course page',
+    (url) => {
+      const { values } = asVideoLink({ values: { ...typed, url } });
+      expect(values).toEqual({
+        ...{ ...typed, url },
+        ...{ kind: 'link', activity: 'video', openIn: 'frame' },
+      });
+    },
+  );
 
-  it.each(['https://vimeo.com/76979871', 'http://www.youtube.com/watch?v=abcDEF123_-'])(
+  it.each(['https://vimeo.com/channels/talks', 'http://www.youtube.com/watch?v=abcDEF123_-'])(
     'opens %s in a new tab, as a frame would stay empty',
     (url) => {
       expect(asVideoLink({ values: { ...typed, url } }).values).toMatchObject({
