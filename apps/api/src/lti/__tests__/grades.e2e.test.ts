@@ -83,6 +83,30 @@ const score = (subject: string, overrides: object = {}) => ({
   ...overrides,
 });
 
+it('a score that completes a course writes one line, however often the tool says so', async () => {
+  const learner = await launchedLearner();
+  const token = await tokenFor(learner.clientId);
+  const post = (overrides: object) =>
+    tool
+      .raw()
+      .post(`${new URL(learner.lineItem).pathname}/scores`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', lti.MEDIA_TYPES.score)
+      .send(JSON.stringify(score(learner.subject, overrides)));
+  const lines = () =>
+    world
+      .logLines()
+      .filter(({ msg, attemptId }) => msg !== 'request' && attemptId === learner.attemptId)
+      .map(({ msg }) => msg);
+  const at = (second: number) => ({ timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, second)) });
+  await post({ ...at(1), activityProgress: 'InProgress' });
+  expect(lines()).toEqual(['attempt started']);
+  expect((await post(at(2))).status).toBe(204);
+  expect((await post(at(2))).status).toBe(204);
+  expect((await post(at(3))).status).toBe(204);
+  expect(lines()).toEqual(['attempt started', 'course completed']);
+});
+
 describe('the token endpoint', () => {
   it('issues an hour’s bearer token for a signed assertion, with the scopes it grants', async () => {
     const { clientId } = await launchedLearner();

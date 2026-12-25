@@ -88,7 +88,7 @@ test.describe('the learner frame', () => {
     const account = page.getByRole('banner').locator('summary');
     await expectTouchTarget(account, 'the account menu');
     await account.click();
-    const admin = page.getByRole('link', { name: 'Admin area' });
+    const admin = page.getByRole('link', { name: 'Admin area', exact: true });
     await expectTouchTarget(admin, 'Admin area');
     await expectNoA11yViolations(page);
     await admin.click();

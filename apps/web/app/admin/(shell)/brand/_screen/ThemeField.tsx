@@ -2,7 +2,7 @@
 
 import type { LearnerThemeId } from '@open-lms/contracts';
 import { CheckIcon, SectionCard } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import { useId, type JSX } from 'react';
 import { COPY } from './copy';
 import atlas from './previews/atlas.webp';
 import paper from './previews/paper.webp';
@@ -32,6 +32,7 @@ interface ThemeFieldProps {
 
 /** One picture for each theme. The browser's own radio buttons are under them, for the keyboard. */
 export function ThemeField({ themes, value, onChange }: ThemeFieldProps): JSX.Element {
+  const group = useId();
   return (
     <SectionCard title={COPY.theme} description={COPY.themeHint}>
       <S.Tiles role="radiogroup" aria-label={COPY.theme}>
@@ -39,7 +40,7 @@ export function ThemeField({ themes, value, onChange }: ThemeFieldProps): JSX.El
           <S.Tile key={id}>
             <input
               type="radio"
-              name="learner-theme"
+              name={group}
               value={id}
               checked={id === value}
               onChange={() => onChange(id)}

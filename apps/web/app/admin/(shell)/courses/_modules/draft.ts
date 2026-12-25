@@ -132,7 +132,7 @@ export function changedTo(
 
 /** What an item opens as it is sent. Nothing for what comes from an upload: it changes by one. */
 function sentContent(content: ShownContent): ItemContentInput | undefined {
-  if (content.kind === 'link') {
+  if (content.kind === 'link' || content.kind === 'page') {
     return content;
   }
   if (content.kind !== 'video' || content.url === null) {

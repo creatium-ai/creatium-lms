@@ -54,4 +54,30 @@ test.describe('the connectors learners may use', () => {
       await expect(actions('Salesforce')).toBeHidden();
     });
   });
+
+  test('a save whose answer is lost may have been made', async ({ page, signInAs }) => {
+    const shell = new AdminShellPage(page);
+    await signInAs('admin');
+    await shell.openShell(PATH);
+    await shell.main.getByRole('button', { name: 'Connect Google Drive', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Connect Google Drive' });
+    await dialog.getByLabel('Client ID').fill('example-client');
+    await dialog.getByLabel('Client secret').fill('example-word');
+    // The save arrives, but something on the way back answers with a page of its own.
+    await page.route(`**${PATH}`, async (route) => {
+      if (route.request().method() !== 'POST') {
+        return route.continue();
+      }
+      await route.fetch();
+      return route.fulfill({ contentType: 'text/html', body: '' });
+    });
+    await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('may or may not have been saved');
+    await expectNoA11yViolations(page);
+    await expectNoHorizontalOverflow(page);
+
+    await page.reload();
+    const actions = shell.main.getByRole('button', { name: 'Actions for Google Drive' });
+    await expect(actions).toBeVisible();
+  });
 });

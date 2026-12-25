@@ -565,11 +565,11 @@ describe('answers that are not a yes or a no', () => {
     expect(await alertText()).toContain('Reference: req-5');
   });
 
-  it('says the change could not be sent when the call itself fails', async () => {
+  it('says the change may have been saved when no answer comes back', async () => {
     action.mockRejectedValue(new Error('boom'));
     show();
     await deactivate();
-    expect(await alertText()).toContain('could not be sent');
+    expect(await alertText()).toContain('may or may not have been saved');
   });
 
   it('never shows the text of a thrown error', async () => {
