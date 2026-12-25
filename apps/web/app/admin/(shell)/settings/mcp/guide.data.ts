@@ -48,7 +48,7 @@ export const PARTS: readonly GuidePart[] = [
     key: 'person',
     title: 'What each person does',
     steps: [
-      { title: 'Copy the link', detail: 'From their profile menu, or from you.' },
+      { title: 'Copy the link', detail: 'Profile menu, or from you.' },
       {
         title: 'Add it in Claude or ChatGPT',
         detail: 'Under custom connectors. If asked, enter this client ID and no secret:',

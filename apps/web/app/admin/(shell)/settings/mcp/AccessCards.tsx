@@ -40,7 +40,7 @@ function ConnectionLink({ url }: { url: string }): JSX.Element {
 export function AccessCards(state: Preferences): JSX.Element {
   const { current, error, reasonId } = state;
   return (
-    <S.Access>
+    <>
       <SectionCard
         title={LABELS.enabled}
         actions={<Toggle state={state} of="enabled" />}
@@ -61,6 +61,6 @@ export function AccessCards(state: Preferences): JSX.Element {
         </S.Tools>
       </SectionCard>
       {current.enabled && !error && current.url ? <ConnectionLink url={current.url} /> : null}
-    </S.Access>
+    </>
   );
 }

@@ -3,6 +3,7 @@
 import type { McpSettings } from '@open-lms/contracts';
 import { ConfirmDialog, Notice } from '@open-lms/maker-ui';
 import { AccessCards } from './AccessCards';
+import { Access } from './AccessCards.styles';
 import { consequence } from './consequence';
 import { GroupsCard } from './GroupsCard';
 import { isOn, labelOf, usePreferences } from './preferences';
@@ -19,8 +20,14 @@ export function Controls({ settings }: { settings: McpSettings }) {
           <span role="alert">{error}</span> <a href="/admin/settings/mcp">Reload</a>
         </Notice>
       ) : null}
-      {current.serverEnabled ? <AccessCards {...state} /> : <ServerOff />}
-      <GroupsCard {...state} />
+      {current.serverEnabled ? (
+        <Access>
+          <AccessCards {...state} />
+          <GroupsCard {...state} />
+        </Access>
+      ) : (
+        <ServerOff />
+      )}
       {asked && (
         <ConfirmDialog
           open

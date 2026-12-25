@@ -39,7 +39,7 @@ it('sends people straight to signing in when the admin added the LMS for everyon
 it('says where people find the link, and that it can also come from the admin', () => {
   const person = within(open()).getByRole('region', { name: 'What each person does' });
   const first = within(person).getAllByRole('listitem')[0]?.textContent;
-  expect(first).toContain('From their profile menu, or from you.');
+  expect(first).toContain('Profile menu, or from you.');
 });
 
 it.each([

@@ -42,11 +42,11 @@ function Part({ icon, title, steps }: Omit<(typeof PARTS)[number], 'key'> & { ic
           <IconTile aria-hidden="true">{icon}</IconTile>
           <h3 id={id}>{title}</h3>
         </S.Heading>
-        <Steps.Steps>
+        <S.Steps>
           {steps.map((step, index) => (
             <Step key={step.title} number={index + 1} step={step} />
           ))}
-        </Steps.Steps>
+        </S.Steps>
       </S.Part>
     </PanelCard>
   );

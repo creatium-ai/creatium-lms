@@ -35,7 +35,7 @@ function GuideDialog({ onClose }: GuideDialogProps): JSX.Element {
       onClose={onClose}
       title={title}
       description={summary}
-      headerActions={isPhone ? undefined : turn}
+      headerActions={isPhone ? undefined : <S.Turn>{turn}</S.Turn>}
       size="lg"
       phone="sheet"
     >
