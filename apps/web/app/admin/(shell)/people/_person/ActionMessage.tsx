@@ -3,9 +3,9 @@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
-import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { doneCopy, FAILED, NOT_SENT, REASON_COPY, SIGNED_OUT, UNREACHABLE } from '../_copy/reasons';
 import { isLeftToDo } from '../_copy/sign-in-code';
+import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import type { PersonAction, Reason } from './rules';
 import type { Outcome, PersonChanges } from './usePersonChanges';
 
