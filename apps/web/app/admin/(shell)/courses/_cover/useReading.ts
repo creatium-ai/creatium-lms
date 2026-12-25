@@ -3,10 +3,11 @@
 import type { PictureBody } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { shrink } from '../../brand/_screen/shrink';
+import { whyNot, type WhyNot } from '../../brand/_screen/why-not';
 
 export interface Reading {
   /** What came of the last file. Null: there was none, or it is still being read. */
-  answer: 'chosen' | 'unreadable' | null;
+  answer: 'chosen' | WhyNot | null;
   /** A file is being made small enough to send, which takes a while for a large one. */
   isReading: boolean;
   read: (file: File) => Promise<void>;
@@ -33,10 +34,11 @@ export function useReading(onUpload: (picture: PictureBody) => void): Reading {
     const mine = turn.current;
     setState({ answer: null, isReading: true });
     const picture = await shrink(file, 'cover');
+    const answer = picture ? 'chosen' : await whyNot(file);
     if (mine !== turn.current) {
       return;
     }
-    setState({ answer: picture ? 'chosen' : 'unreadable', isReading: false });
+    setState({ answer, isReading: false });
     if (picture) {
       onUpload(picture);
     }
