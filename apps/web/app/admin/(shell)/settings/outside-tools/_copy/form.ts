@@ -23,6 +23,8 @@ interface FieldCopy {
   placeholder: string;
   error: string;
 }
+export const ADDRESS_TOO_LONG = 'This address is too long. Use one of up to 2,048 characters.';
+
 export const FIELDS: Readonly<Record<ToolField, FieldCopy>> = {
   name: {
     label: 'Name',
