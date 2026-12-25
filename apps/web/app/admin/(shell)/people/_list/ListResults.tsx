@@ -5,7 +5,7 @@ import { ChevronRightIcon, RowList, type TableColumn } from '@open-lms/maker-ui'
 import type { JSX } from 'react';
 import { CalmTable, CompactOnly, LastFact, OpenerLink, RoomyOnly } from '../../../_ui/calm-list';
 import { ShellLink } from '../../../_ui/parts';
-import { LAST_ACTIVE, NAME, ROLE, STATUS, TEAM, teamsLine } from '../_copy/people';
+import { LAST_LEARNED, NAME, ROLE, STATUS, TEAM, teamsLine } from '../_copy/people';
 import { PEOPLE_PATH } from './list-state';
 import type { PersonRow } from './load';
 import { ActiveWord, RoleWord, ShortWord, type PersonProps } from './PersonFacts';
@@ -37,7 +37,7 @@ const columnsFor = ({ people, picked }: ListResultsProps): TableColumn<PersonRow
   {
     key: 'active',
     // A viewer who may not see how people learn is told only who can sign in.
-    header: people.some(({ learning }) => learning !== null) ? LAST_ACTIVE : STATUS,
+    header: people.some(({ learning }) => learning !== null) ? LAST_LEARNED : STATUS,
     cell: (person) => (
       <LastFact>
         <ActiveWord person={person} />
