@@ -1,3 +1,5 @@
+'use client';
+
 import type { JSX } from 'react';
 import { ADMIN_HOME } from '../../../admin/_menu/menu';
 import { ShellLink } from '../../../admin/_ui/parts';

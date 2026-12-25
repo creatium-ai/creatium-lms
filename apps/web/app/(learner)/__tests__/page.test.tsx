@@ -235,11 +235,22 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it('shows the coach on Home before it is connected, and offers nothing that would not open', async () => {
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [myCourse()], nextCursor: null },
+    });
     await open('/learner', await HomePage({}));
     const coach = within(screen.getByRole('region', { name: 'Your coach' }));
     expect(coach.getByText('Not connected yet')).toBeTruthy();
     expect(coach.queryByRole('link')).toBeNull();
     expect(coach.queryByRole('button')).toBeNull();
+    cleanup();
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [], nextCursor: null },
+    });
+    await open('/learner', await HomePage({}));
+    expect(screen.queryByText('Not connected yet')).toBeNull();
     cleanup();
     await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
     expect(screen.queryByText('Ask your coach')).toBeNull();
