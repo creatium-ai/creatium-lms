@@ -75,6 +75,7 @@ const toPage = (session: ScormSession, { maxStateBytes }: ContentSettings) => ({
   settings: settingsOf(session),
   learner: session.learner,
   launchHref: session.launchHref,
+  mayRecord: session.mayRecord,
   page: session.page,
   finished: session.finished,
   maxStateBytes,

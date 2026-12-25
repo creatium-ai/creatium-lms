@@ -15,6 +15,7 @@ function opened(changes: Partial<PlayerSession> = {}, refuse = false) {
     page: 1,
     finished: false,
     launchHref: 'index.html',
+    mayRecord: false,
     maxStateBytes: 100_000,
     ...changes,
   };

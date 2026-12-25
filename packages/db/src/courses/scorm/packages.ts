@@ -26,6 +26,7 @@ export interface NewScormPackage {
   launchHref: string;
   settings: Record<string, unknown>;
   warnings: string[];
+  mayRecord?: boolean;
   totalBytes: number;
   storagePrefix: string;
   files: readonly NewScormFile[];

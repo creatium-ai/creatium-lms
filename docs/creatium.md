@@ -46,6 +46,8 @@ chat can be closed meanwhile. A person checks the draft, and publishes and assig
   reach Creatium.
 - **Change the key when no course is being made.** A course that is being made waits for a key of the
   same Creatium user. With another user's key it cannot be fetched, but its lesson stays in Creatium.
+- **Spoken practice works.** The browser asks the learner before it lets a lesson use the microphone.
+  Only lessons fetched from Creatium may ask: a package that somebody uploads never can.
 - Creatium has 11 hours to finish. If a course fails, the author can ask the assistant why. A lesson
   that Creatium did finish stays in your Creatium account.
 

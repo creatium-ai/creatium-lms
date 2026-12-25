@@ -19,6 +19,7 @@ describe('what a launched package opens', () => {
       reports: true,
       readEveryMs: 30_000,
       ownWindow: false,
+      mayRecord: false,
       lastsMs: ALMOST_TWELVE_HOURS,
     });
   });
