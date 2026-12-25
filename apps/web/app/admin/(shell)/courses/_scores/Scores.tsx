@@ -29,6 +29,16 @@ function SeveralScores({ scores, title }: ScoresProps): JSX.Element {
   );
 }
 
+/** The only score of an enrolment, with the lesson it is from under it. */
+function OneScore({ score }: { score: Score }): JSX.Element {
+  return (
+    <>
+      <ScoreText score={score} />
+      {score.lesson === null ? null : <S.Lesson> {score.lesson}</S.Lesson>}
+    </>
+  );
+}
+
 /** One score as it is, several behind a button, and nothing where nothing was reported. */
 export function Scores(props: ScoresProps): JSX.Element | null {
   const { scores, inLine = false } = props;
@@ -39,5 +49,5 @@ export function Scores(props: ScoresProps): JSX.Element | null {
   if (scores.length > 1) {
     return <SeveralScores {...props} />;
   }
-  return inLine ? <>{scoreNote(first)}</> : <ScoreText score={first} />;
+  return inLine ? <>{scoreNote(first)}</> : <OneScore score={first} />;
 }
