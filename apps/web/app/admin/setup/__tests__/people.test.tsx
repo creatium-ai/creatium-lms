@@ -152,6 +152,22 @@ it('keeps the addresses when no answer comes back, and says some may be invited'
   expect(inList()).toEqual(['jo@example.org']);
 });
 
+// Setup has no list of people, only the addresses that were typed.
+it.each([
+  ['no answer comes back', () => Promise.reject(new Error('private'))],
+  [
+    'the server does not reach the API',
+    () => Promise.resolve({ kind: 'refused', reason: 'unreachable', requestId: null } as const),
+  ],
+])('says to look in People when %s', async (_when, answer) => {
+  vi.mocked(inviteTeamAction).mockImplementationOnce(answer);
+  openWizard('people');
+  fireEvent.change(field(), { target: { value: 'jo@example.org' } });
+  press('Send invites');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Look in People'));
+  expect(screen.getByRole('alert').textContent).not.toContain('Check the list');
+});
+
 it('shows the links to pass on before going further, and invites nobody twice', async () => {
   const link = 'https://learn.example.org/invite/1';
   vi.mocked(inviteTeamAction).mockResolvedValue({

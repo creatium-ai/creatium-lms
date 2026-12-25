@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import { ShellLink, VisuallyHidden } from '../../../admin/_ui/parts';
+import { addedText } from '../../_courses/course-row';
 import type { HomeCourse } from '../../_home/model';
 import styles from './board.module.css';
 import { LessonIcon } from '../paper/LessonIcon';
@@ -44,10 +45,17 @@ function Next({ lesson }: { lesson: NonNullable<HomeCourse['next']> }): JSX.Elem
   );
 }
 
+function wordsOf({ about, added }: HomeCourse, hasFinishedAll: boolean): string | undefined {
+  if (hasFinishedAll) {
+    return 'You have finished all your courses';
+  }
+  return added ? addedText(added) : about;
+}
+
 /** The course the person is on, and the way to go on with it. */
 export function BoardCourse(props: { course: HomeCourse; hasFinishedAll: boolean }): JSX.Element {
-  const { title, percent, action, href, about, next } = props.course;
-  const words = props.hasFinishedAll ? 'You have finished all your courses' : about;
+  const { title, percent, action, href, next } = props.course;
+  const words = wordsOf(props.course, props.hasFinishedAll);
   return (
     <section className={styles.course} aria-label="Active course">
       <h2 data-long={title.length > LONG_NAME || undefined}>{title}</h2>

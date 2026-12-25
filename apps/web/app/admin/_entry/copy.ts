@@ -11,6 +11,7 @@ export const ENTRY_COPY = {
   sendCode: 'Send code',
   usePassword: 'Use your password',
   placeholder: 'you@company.com',
+  emailWrong: 'This is not an email address. Check it and try again.',
   or: 'or',
   google: 'Google',
   sso: 'SSO',
