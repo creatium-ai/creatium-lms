@@ -72,3 +72,41 @@ test.describe('a course whose lessons open in order', () => {
     });
   }
 });
+
+// A lesson begun before the switch stays open, ahead of ones that are still locked.
+const LINKED = MODULE_COURSES.linked;
+const fifth = `/courses/${LINKED}/items/${itemId('linked', 5)}`;
+
+test('finishing a lesson begun ahead offers nothing that is still locked', async ({
+  page,
+  context,
+  request,
+  signInAs,
+}) => {
+  const learner = new LearnerModulesPage(page);
+  const token = await signInAs('linked-learner');
+  const openPage = async () => {
+    await learner.open(fifth);
+    const [tab] = await Promise.all([
+      context.waitForEvent('page'),
+      learner.button(/^Open the page/).click(),
+    ]);
+    await tab.close();
+  };
+  await openPage();
+  await change(request, token, { action: 'in-order', courseId: LINKED });
+  await openPage();
+
+  // The course is not read again: the page has to work out what is locked by itself.
+  await page.route('**/*', (route) => {
+    const { url, headers } = { url: route.request().url(), headers: route.request().headers() };
+    return url.includes('/outline') || headers['rsc'] ? undefined : route.fallback();
+  });
+  await learner.button('I have finished').click(SAVE_WITHIN);
+  await expect(learner.itemCompleted).toBeVisible(SAVE_WITHIN);
+  await expect(learner.previous).toHaveCount(0);
+  await expect(learner.next).toHaveCount(0);
+  await learner.showItems();
+  await expect(learner.inOutline('The one-page guide')).toHaveCount(0);
+  await expect(learner.outline).toContainText('Opens after Plan your next call');
+});

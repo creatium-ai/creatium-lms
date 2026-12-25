@@ -2,7 +2,7 @@ import { act, cleanup, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COURSE_ID } from '../../../../test/learning';
 import { resetNavigation } from '../../../../test/next-navigation';
-import { inOrder, ITEMS, outline } from '../../../../test/outline';
+import { changed, inOrder, ITEMS, outline } from '../../../../test/outline';
 import { renderInTheme } from '../../../../test/render';
 import type { MyOutline } from '../../../_api/my-outline';
 import { launchItem, readOutline } from '../../_client/learner-api';
@@ -88,6 +88,34 @@ describe('the list beside the player', () => {
     expect(screen.queryByRole('link', { name: /^Next lesson/ })).toBeNull();
     cleanup();
     show(ITEMS.objections, outline());
+    expect(screen.getByRole('link', { name: /^Next lesson/ })).toBeTruthy();
+  });
+});
+
+describe('a lesson begun before the order was switched on', () => {
+  const lockedBoth = changed(inOrder(), (item) =>
+    item.id === ITEMS.objections
+      ? { ...item, opensAfter: { id: ITEMS.welcome, title: 'Welcome' } }
+      : item,
+  );
+  const begun = changed(lockedBoth, (item) =>
+    item.id === ITEMS.pricing ? { ...item, state: 'in_progress', opensAfter: undefined } : item,
+  );
+
+  it('offers no way back to a locked one, and no row when neither side opens', () => {
+    show(ITEMS.pricing, begun);
+    expect(screen.queryByRole('link', { name: /^Previous lesson/ })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Previous and next item' })).toBeNull();
+  });
+
+  it('keeps the way on where only the one before is locked', () => {
+    show(
+      ITEMS.pricing,
+      changed(begun, (item) =>
+        item.id === ITEMS.game ? { ...item, opensAfter: undefined } : item,
+      ),
+    );
+    expect(screen.queryByRole('link', { name: /^Previous lesson/ })).toBeNull();
     expect(screen.getByRole('link', { name: /^Next lesson/ })).toBeTruthy();
   });
 });

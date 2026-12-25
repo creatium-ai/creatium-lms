@@ -42,9 +42,14 @@ function Finished({ outline, place }: AfterItemProps): JSX.Element {
   );
 }
 
+/** A neighbour that is still locked is not offered. */
+const offered = (item: Place['next']): Place['next'] => (item?.opensAfter ? null : item);
+
 /** Beside the title, and at the bottom of a phone. Nothing moves on by itself. */
 export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
-  const { item, previous, next } = place;
+  const { item } = place;
+  const previous = offered(place.previous);
+  const next = offered(place.next);
   const { courseId } = outline;
   if (previous === null && next === null) {
     return null;
@@ -65,7 +70,7 @@ export function Steps({ outline, place }: AfterItemProps): JSX.Element | null {
           <span>Previous</span>
         </Step>
       )}
-      {next === null || next.opensAfter ? null : (
+      {next === null ? null : (
         <Step
           href={itemPath(courseId, next.id)}
           aria-label={`Next lesson: ${next.title}`}
