@@ -118,11 +118,11 @@ export function linkTo(googleId: string, subject: string, email: string): void {
   sql(`insert into google_accounts (google_id, subject, email_hash)
        values ('${googleId}', '${subject}', '${hash}')`);
 }
-/** What the activity logs say about ties to Google, for every person of the account. */
-export const linkedIn = (subject: string) =>
+/** What the activity logs say about ties to Google, for everyone with this address. */
+export const linkedIn = (email: string) =>
   sql(`select e.target_id, e.details, translate(row_to_json(e)::text, '|', '')
        from audit_events e join users u on u.id = e.target_id
-       where e.action = 'person.google_linked' and u.external_id = ${quoted(subject)}
+       where e.action = 'person.google_linked' and u.email = ${quoted(email)}
        order by e.id`).map(([target = '', details, row]) => ({ target, details, row }));
 
 // The API, as our own web server asks it

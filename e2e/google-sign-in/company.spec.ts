@@ -34,6 +34,8 @@ async function atLastStep(page: Page, before: 'new' | 'account') {
   await thereAndBack(page, '/sign-up');
   return { ...person, id, ticket: await ticketOf(page), slug: `works-${person.sub}` };
 }
+/** Someone new is active from their first sign-in on, as after a sign-up by code. */
+const WAITING = { status: 'invited', account: '' };
 const START_AGAIN = { status: 400, fields: ['body.ticket'] };
 
 for (const before of ['new', 'account'] as const) {
@@ -43,9 +45,10 @@ for (const before of ['new', 'account'] as const) {
       expect(await sendCompany(ticket, slug)).toEqual({ status: 200, fields: [] });
       expect(await sendCompany(ticket, slug)).toEqual(START_AGAIN);
       expect(await sendCompany(ticket, `${slug}-b`)).toEqual(START_AGAIN);
-      const people = peopleWith(email);
-      expect(people).toMatchObject([{ slug, status: 'active', ...(id ? { account: id } : {}) }]);
-      expect(linkedIn(people[0]?.account ?? '')).toHaveLength(1);
+      expect(peopleWith(email)).toEqual([
+        { slug, ...(id ? { status: 'active', account: id } : WAITING) },
+      ]);
+      expect(linkedIn(email)).toMatchObject([{ details: '{}' }]);
     });
 
     for (const [what, end] of [
@@ -72,7 +75,7 @@ for (const before of ['new', 'account'] as const) {
       expect(await sendCompany(ticket, company('Taken Works').slug)).toMatchObject({ status: 409 });
       expect(peopleWith(email)).toHaveLength(0);
       expect(await sendCompany(ticket, slug)).toEqual({ status: 200, fields: [] });
-      expect(peopleWith(email)).toMatchObject([{ slug, status: 'active' }]);
+      expect(peopleWith(email)).toMatchObject([{ slug }]);
     });
   });
 }
@@ -146,7 +149,7 @@ test('the activity log has the tie once in each company of the account', async (
   await googleSays({ email, sub, hd });
   await throughGoogle(page);
   await expectSignedIn(page);
-  const first = linkedIn(id);
+  const first = linkedIn(email);
   expect(first.map(({ target }) => target).sort()).toEqual([...people].sort());
   expect(first.map(({ target }) => target)).not.toContain(gone);
   for (const { details, row } of first) {
@@ -157,7 +160,7 @@ test('the activity log has the tie once in each company of the account', async (
   await signOut(page);
   await throughGoogle(page);
   await expectSignedIn(page);
-  expect(linkedIn(id)).toEqual(first);
+  expect(linkedIn(email)).toEqual(first);
 });
 
 test('a company says that it has a sign-in of its own, and others do not', async () => {
