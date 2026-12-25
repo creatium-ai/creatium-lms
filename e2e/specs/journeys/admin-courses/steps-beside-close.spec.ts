@@ -41,9 +41,10 @@ test('the steps of a new course never touch the close button', async ({ page, si
   await signInAs('author');
   await courses.startCourse(NAME);
   await expectApart(page, courses.button(CLOSE));
-  // Its heading while nothing is in it. The name is on the last step, where `toPreview` looks for it.
+  // Between two presses, as the second of a quick pair counts as a double tap.
   await courses.heading('What comes first?').click();
-  await courses.toPreview(NAME);
+  await courses.button(LAST_STEP).click();
+  await expect(courses.details.getByText(NAME, { exact: true })).toBeVisible();
   await expect(courses.button(LAST_STEP)).toHaveAttribute('aria-current', 'step');
   await expectApart(page, courses.button(CLOSE));
 });
