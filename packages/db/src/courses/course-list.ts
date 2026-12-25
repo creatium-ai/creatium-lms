@@ -6,6 +6,7 @@ import { type Database } from '../sign-in.js';
 import { type UnitScope } from '../unit-scope.js';
 import { type CourseKindName, type CourseRow } from './authoring.js';
 import { courseInScope } from './course-scope.js';
+import { notDeleted } from './not-deleted.js';
 import { toPage, type Page } from './paging.js';
 
 const { auditEvents, courses } = schema;
@@ -77,6 +78,7 @@ const isMadeBy = (db: Database, personId: string) =>
 const matching = (db: Database, filter: Omit<CourseFilter, 'after' | 'limit'>) =>
   and(
     eq(courses.organisationId, filter.organisationId),
+    notDeleted,
     filter.search ? hasText(courses.title, filter.search) : undefined,
     filter.published === undefined ? undefined : eq(courses.published, filter.published),
     isSingle(filter.single),

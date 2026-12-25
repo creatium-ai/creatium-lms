@@ -6,6 +6,7 @@ import { type CourseKindName } from './authoring.js';
 import { type CoverRow } from './cover.js';
 import { dueOfEnrolment, pathDayOfEnrolment, toDue, type DueJson } from './due.js';
 import { type LaunchRequest } from './launch.js';
+import { notDeleted } from './not-deleted.js';
 import { videoBeforeOf, type VideoBefore } from './video-before.js';
 
 const { attempts, courses, enrolments } = schema;
@@ -201,7 +202,11 @@ export async function findMyCourse(db: Database, request: LaunchRequest): Promis
     )
     .leftJoin(attempts, currentAttempt)
     .where(
-      and(eq(courses.id, request.courseId), eq(courses.organisationId, request.organisationId)),
+      and(
+        eq(courses.id, request.courseId),
+        eq(courses.organisationId, request.organisationId),
+        notDeleted,
+      ),
     );
   if (!row) {
     return { status: 'not_found' };

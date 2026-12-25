@@ -14,6 +14,7 @@ import {
 } from './content-values.js';
 import { dropPicture, inPlaceOfOthers } from './cover.js';
 import { publishModules, type PublishResult } from './modules/publish.js';
+import { notDeleted } from './not-deleted.js';
 import { isCourseStarted } from './started.js';
 
 export { type CourseContentValues, type CourseKindName, type CourseRow, type LinkShown };
@@ -31,7 +32,7 @@ export interface NewCourse {
 }
 
 const inOrganisation = (organisationId: string, id: string) =>
-  and(eq(courses.id, id), eq(courses.organisationId, organisationId));
+  and(eq(courses.id, id), eq(courses.organisationId, organisationId), notDeleted);
 
 /** Undefined when the content names an LTI tool that is not registered or was removed. */
 export function createCourse(

@@ -59,6 +59,17 @@ export const placedColumns = (content: PlacedContent) => ({
   launchTargetId: content.launchTargetId ?? null,
 });
 
+/** A course with nothing to open. */
+export const NO_CONTENT = {
+  kind: null,
+  contentUrl: null,
+  completionRule: null,
+  completionPercent: null,
+  durationSeconds: null,
+  launchTargetId: null,
+  ltiToolId: null,
+} as const;
+
 export const CONTENT_COLUMNS = [
   'kind',
   'contentUrl',
