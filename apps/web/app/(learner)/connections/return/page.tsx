@@ -21,6 +21,7 @@ export default learnerPage<Props>(async (_context, { searchParams }) => {
         state={text(state)}
         code={text(code)}
         declined={text(error) === 'access_denied'}
+        refused={text(error) !== ''}
       />
     </Panel>
   );
