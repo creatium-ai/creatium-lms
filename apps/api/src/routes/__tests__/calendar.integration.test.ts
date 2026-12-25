@@ -48,8 +48,11 @@ const asMe = (method: 'get' | 'post' | 'delete') =>
   request(on.app)[method](MINE).set('authorization', `Bearer ${me.token}`);
 const open = (key: string) => request(on.app).get(`/calendar/${key}`);
 
+/** As the page does: a new one in place of the one it shows. */
+const make = async () => asMe('post').send({ replaces: (await asMe('get')).body.since });
+
 async function made(): Promise<string> {
-  const { url } = NewCalendarLink.parse((await asMe('post')).body);
+  const { url } = NewCalendarLink.parse((await make()).body);
   return ADDRESS.exec(url)?.[1] ?? '';
 }
 
@@ -65,7 +68,7 @@ async function enrolled(title: string, dueAt: Date | null = DUE) {
 describe('the link of the person who asks', () => {
   it('is off, then on since a moment, and its address is answered only once', async () => {
     expect((await asMe('get')).body).toEqual({ since: null });
-    const res = await asMe('post');
+    const res = await make();
     expect(res.status).toBe(200);
     expect(res.body.url).toMatch(ADDRESS);
     expect((await asMe('get')).body).toEqual({ since: res.body.since });
@@ -82,10 +85,30 @@ describe('the link of the person who asks', () => {
 
   it('is not made where the install does not know its address', async () => {
     on = appWith(undefined);
-    const res = await asMe('post');
+    const res = await make();
     expect(res.status).toBe(409);
     expect((await asMe('get')).body).toEqual({ since: null });
   });
+
+  // The first answer never came, or another window made it: the page still shows no link.
+  it('is not made twice, and is replaced by whoever knows of it', async () => {
+    const lost = NewCalendarLink.parse((await asMe('post').send({ replaces: null })).body);
+    const again = await asMe('post').send({ replaces: null });
+    expect([again.status, again.body.error.code]).toEqual([412, 'precondition_failed']);
+    expect((await asMe('get')).body).toEqual({ since: lost.since });
+    const next = await asMe('post').send({ replaces: lost.since });
+    expect(next.status).toBe(200);
+    const keys = [lost.url, next.body.url as string].map((url) => ADDRESS.exec(url)?.[1] ?? '');
+    const answers = await Promise.all(keys.map(open));
+    expect(answers.map(({ status }) => status)).toEqual([404, 200]);
+  });
+
+  it.each([undefined, {}, { replaces: 'yesterday' }, { replaces: null, url: 'x' }])(
+    'is not made for a request that does not say what it replaces: %j',
+    async (body) => {
+      expect((await asMe('post').send(body)).status).toBe(400);
+    },
+  );
 
   it('is in the activity log and in the log lines by id, and its key is nowhere', async () => {
     const keys = [await made(), await made()];

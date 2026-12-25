@@ -1,4 +1,4 @@
-import { CalendarLink, NewCalendarLink } from '@open-lms/contracts';
+import { CalendarLink, NewCalendarLink, NewCalendarLinkBody } from '@open-lms/contracts';
 import { calendarLinkSince, endCalendarLink, saveCalendarLink, type Database } from '@open-lms/db';
 import { calendarUrl } from '../calendar/link.js';
 import { ApiError } from '../errors.js';
@@ -20,19 +20,26 @@ function knownOrigin(webOrigin: string | undefined): string {
 }
 
 function registerMaking(api: Api, db: () => Database, webOrigin: string | undefined): void {
-  /** A new address, answered this once. The one before stops working. */
+  /** A new address, answered this once, in place of the one the person was shown. */
   api.route({
     method: 'post',
     path: PATH,
     access: 'signed-in',
+    body: NewCalendarLinkBody,
     response: NewCalendarLink,
-    errors: ['conflict'],
-    handler: async ({ principal, requestId, log }) => {
+    errors: ['conflict', 'precondition_failed'],
+    handler: async ({ body, principal, requestId, log }) => {
       const origin = knownOrigin(webOrigin);
       const secret = newLinkSecret();
-      const saved = await saveCalendarLink(db(), actorOf(principal, requestId), secret.hash);
-      if (!saved) {
-        throw refusalOf('deactivated');
+      const saved = await saveCalendarLink(db(), actorOf(principal, requestId), {
+        keyHash: secret.hash,
+        replaces: body.replaces === null ? null : new Date(body.replaces),
+      });
+      if (saved === 'deactivated') {
+        throw refusalOf(saved);
+      }
+      if (saved === 'changed') {
+        throw new ApiError('precondition_failed', 'The calendar link is not the one you have seen');
       }
       log({ level: 'info', msg: 'calendar link made', renewed: saved.renewed });
       return { since: saved.createdAt.toISOString(), url: calendarUrl(origin, secret) };

@@ -40,7 +40,11 @@ beforeEach(async () => {
 });
 
 const keyOf = (name: string): string => hash(`${name} ${me.id}`);
-const save = (name = 'first') => saveCalendarLink(t.db, me, keyOf(name));
+const save = async (name = 'first') =>
+  saveCalendarLink(t.db, me, {
+    keyHash: keyOf(name),
+    replaces: await calendarLinkSince(t.db, person),
+  });
 const opens = (name = 'first') => calendarOwner(t.db, keyOf(name));
 const actions = async () =>
   (await t.db.select().from(auditEvents).where(eq(auditEvents.targetId, me.id))).filter(
@@ -51,17 +55,34 @@ describe('the link of a person', () => {
   it('is none until they make one, and then opens their calendar', async () => {
     expect(await calendarLinkSince(t.db, person)).toBeNull();
     const saved = await save();
-    expect(saved?.renewed).toBe(false);
-    expect(await calendarLinkSince(t.db, person)).toEqual(saved?.createdAt);
+    const createdAt = await calendarLinkSince(t.db, person);
+    expect(createdAt).not.toBeNull();
+    expect(saved).toEqual({ createdAt, renewed: false });
     expect(await opens()).toMatchObject(person);
     expect(await opens('another')).toBeUndefined();
   });
 
   it('is only one: a new one ends the one before', async () => {
     await save();
-    expect((await save('second'))?.renewed).toBe(true);
+    expect(await save('second')).toMatchObject({ renewed: true });
     expect(await opens()).toBeUndefined();
     expect(await opens('second')).toMatchObject(person);
+  });
+
+  // Another window made or replaced it, or the answer to this person's first try was lost.
+  it('is not replaced by someone who does not know of it', async () => {
+    const link = (name: string, replaces: Date | null) =>
+      saveCalendarLink(t.db, me, { keyHash: keyOf(name), replaces });
+    await save();
+    expect(await link('second', null)).toBe('changed');
+    expect(await link('second', new Date(0))).toBe('changed');
+    expect(await opens()).toMatchObject(person);
+    await endCalendarLink(t.db, me);
+    expect(await link('second', new Date(0))).toBe('changed');
+    expect((await actions()).map(({ action }) => action).toSorted()).toEqual([
+      'person.calendar_link_ended',
+      'person.calendar_link_made',
+    ]);
   });
 
   it('ends when they turn it off, once', async () => {
@@ -72,7 +93,9 @@ describe('the link of a person', () => {
   });
 
   it('is kept as a digest only, and the database refuses anything else', async () => {
-    expect(await sqlStateOf(saveCalendarLink(t.db, me, 'the key itself'))).toBe(SQLSTATE.check);
+    expect(
+      await sqlStateOf(saveCalendarLink(t.db, me, { keyHash: 'the key itself', replaces: null })),
+    ).toBe(SQLSTATE.check);
   });
 
   it('cannot be that of a person in another organisation', async () => {
@@ -153,7 +176,7 @@ describe('a link and what happens to its person', () => {
   it('is not made for someone who was deactivated meanwhile', async () => {
     const admin = await seedActor(t.db, org, 'admin');
     await deactivatePerson(t.db, admin, rules, me.id);
-    expect(await save()).toBeUndefined();
+    expect(await save()).toBe('deactivated');
     expect(await actions()).toEqual([]);
   });
 
