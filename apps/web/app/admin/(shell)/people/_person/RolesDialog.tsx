@@ -1,7 +1,7 @@
 'use client';
 
 import type { Person, Role } from '@open-lms/contracts';
-import { Button, ConfirmDialog, Dialog, Switch } from '@open-lms/maker-ui';
+import { ArrowRightIcon, Button, ConfirmDialog, Dialog, Switch } from '@open-lms/maker-ui';
 import { useState, type JSX, type ReactNode } from 'react';
 import { nameOf } from '../_copy/people';
 import { ROLE_BLOCK_COPY } from '../_copy/reasons';
@@ -13,6 +13,8 @@ import {
   rolesShown,
   sourcesNote,
 } from '../_copy/roles';
+import { ActionLink } from '../../../_ui/parts';
+import { ROLES_PATH } from '../../roles/_state/address';
 import { ActionMessage } from './ActionMessage';
 import { HeldRole, sourcesOf, unknownRoles } from './HeldRole';
 import { roleBlocked, type RoleBlock, type Viewer } from './rules';
@@ -20,6 +22,9 @@ import * as S from './styles';
 import type { PersonChanges } from './usePersonChanges';
 
 const DESCRIPTION = 'They apply across the whole organization. A person can have more than one.';
+
+/** Those are given for one team at a time, on a page of their own. */
+const OVER_TEAMS = 'Change roles over teams';
 
 interface RoleRowProps {
   person: Person;
@@ -174,6 +179,10 @@ export function RolesDialog({ open, onClose, ...roles }: RolesDialogProps): JSX.
       actions={<Button onClick={onClose}>Done</Button>}
     >
       <ManagedRoles {...roles} />
+      <ActionLink href={ROLES_PATH}>
+        {OVER_TEAMS}
+        <ArrowRightIcon />
+      </ActionLink>
     </Dialog>
   );
 }
