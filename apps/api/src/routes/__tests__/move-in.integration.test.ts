@@ -133,6 +133,12 @@ describe('the first admin of a new LMS', () => {
     await lookForArrival(deps, stop.signal);
     expect(copied).toHaveLength(1);
     expect((await ask('delete')).status).toBe(200);
+    // Files of the next move would have the same places, so it cannot begin before they are gone.
+    expect((await ask('get')).body.step).toBe('canceling');
+    const refused = (await connect()).body.error;
+    expect(refused).toMatchObject({ code: 'conflict', message: expect.stringContaining('minute') });
+    await lookForArrival(deps, signal);
+    expect((await ask('get')).body.step).toBe('none');
     expect(await deps.store.sizeOf(copied[0])).toBeUndefined();
     expect(await deps.store.sizeOf(other)).toBe(1);
   });
@@ -151,6 +157,7 @@ describe('the first admin of a new LMS', () => {
     expect(canceled.body).toEqual({ oldLmsKnows: true });
     expect(await lmses.isClosed()).toBe(false);
     expect(await lmses.to.db.$count(organisations, eq(organisations.id, lmses.id))).toBe(0);
+    await lookForArrival(deps, signal);
     expect((await ask('delete')).status).toBe(404);
   });
 
@@ -184,7 +191,20 @@ describe('the first admin of a new LMS', () => {
     await lmses.to.db.update(companyArrivals).set({ step: 'finishing' });
     expect((await ask('delete')).body).toEqual({ oldLmsKnows: true });
     expect((await moveThere()).canceledAt).not.toBeNull();
+    expect((await ask('get')).body.step).toBe('canceling');
+  });
+
+  it('refuses an old LMS with the same storage, whose files a cancel would delete', async () => {
+    const { oldStore, files } = lmses;
+    deps.store = oldStore;
+    expect((await connect()).body.error).toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('same storage'),
+    });
+    expect((await moveThere()).canceledAt).not.toBeNull();
     expect((await ask('get')).body.step).toBe('none');
+    // Every file is still there, and nothing else is.
+    expect(oldStore.keys().sort()).toEqual(files.map(({ key }) => key).sort());
   });
 
   it('is an admin: nobody else sees or starts it', async () => {
