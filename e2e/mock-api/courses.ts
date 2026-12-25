@@ -21,6 +21,8 @@ export interface MockCourse {
   published: boolean;
   /** A cmi5 package that asks for a window of its own. */
   ownWindow?: boolean;
+  /** Left out: a course's lessons open at any time. */
+  inOrder?: boolean;
 }
 
 export interface MockAttempt extends AttemptProgress {

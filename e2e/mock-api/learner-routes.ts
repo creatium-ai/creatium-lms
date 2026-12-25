@@ -300,6 +300,9 @@ const CONTROLS: Record<string, (session: Session, control: Control) => void> = {
         course.content = { ...course.content, file: uploadedFile(randomUUID()) };
       }
     }),
+  // An admin turns on that the lessons of a course open in order.
+  'in-order': (session, { courseId }) =>
+    heldIn(session, courseId).forEach((held) => void (held.course.inOrder = true)),
   unpublish: (session, { courseId }) =>
     heldIn(session, courseId).forEach((held) => void (held.course.published = false)),
   remove: (session, { courseId }) =>
