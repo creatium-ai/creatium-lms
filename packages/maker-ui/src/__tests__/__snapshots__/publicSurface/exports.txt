@@ -190,6 +190,7 @@ isIsoDate
 isNavSection
 lastDays
 lineChartCardExamples
+looseText
 lozengeExamples
 makerAdditiveTokens
 makerFontFaces
