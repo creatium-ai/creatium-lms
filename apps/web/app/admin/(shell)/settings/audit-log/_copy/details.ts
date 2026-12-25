@@ -41,6 +41,7 @@ const ORGANISATION_FIELDS: Readonly<Record<string, string>> = {
   name: 'organization name',
   signIn: 'sign-in',
   enabled: 'access for the organization',
+  write: 'Create drafts',
   chatgpt: 'ChatGPT',
   claude: 'Claude',
   tools: 'what assistants can do',

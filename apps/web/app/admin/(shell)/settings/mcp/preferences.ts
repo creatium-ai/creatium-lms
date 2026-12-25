@@ -5,8 +5,13 @@ import { useId, useRef, useState } from 'react';
 import { TOOL_GROUPS } from '../../../../_mcp/tool-groups.data';
 import { saveMcp } from './actions';
 
-export const LABELS = { enabled: 'Assistants', chatgpt: 'ChatGPT', claude: 'Claude' };
-/** An assistant, or all of them. */
+export const LABELS = {
+  enabled: 'Assistants',
+  chatgpt: 'ChatGPT',
+  claude: 'Claude',
+  write: 'Create drafts',
+};
+/** An assistant, all of them, or what they may do beyond reading. */
 export type Setting = keyof typeof LABELS;
 /** Whatever has a switch on this page. */
 export type Switched = Setting | McpToolGroup;
@@ -14,6 +19,12 @@ export type Switched = Setting | McpToolGroup;
 export const isSetting = (key: Switched): key is Setting => key in LABELS;
 export const labelOf = (key: Switched): string =>
   isSetting(key) ? LABELS[key] : TOOL_GROUPS[key].name;
+const IN_A_QUESTION: Partial<Record<Switched, string>> = {
+  enabled: 'assistants',
+  write: 'creating drafts',
+};
+/** Its name in "Turn on …?" */
+export const askedName = (key: Switched): string => IN_A_QUESTION[key] ?? labelOf(key);
 export const isOn = (settings: McpSettings, key: Switched): boolean =>
   isSetting(key)
     ? settings[key]
@@ -26,8 +37,8 @@ const ERRORS = {
 };
 /** Names only the group that is turned: the server can have others that this page doesn't show. */
 function changes(settings: McpSettings, key: Switched): UpdateMcpSettings {
-  const { enabled, chatgpt, claude, version } = settings;
-  const kept = { enabled, chatgpt, claude, version };
+  const { enabled, chatgpt, claude, write, version } = settings;
+  const kept = { enabled, chatgpt, claude, write, version };
   return isSetting(key)
     ? { ...kept, [key]: !kept[key] }
     : { ...kept, groups: [{ id: key, on: !isOn(settings, key) }] };

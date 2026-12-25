@@ -49,8 +49,10 @@ const FIRST: McpSettings = {
   enabled: true,
   chatgpt: true,
   claude: false,
+  write: false,
   version: 0,
   serverEnabled: true,
+  serverWrites: true,
   url: 'https://learn.example.org/mcp',
   groups: GROUPS.map((group) => ({ ...group, on: !OFF_AT_FIRST.includes(group.id) })),
 };

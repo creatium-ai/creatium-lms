@@ -39,7 +39,11 @@ test('an IT admin controls Claude and ChatGPT without losing provider choices', 
   await expect(
     shell.main.getByRole('heading', { name: 'Connect Claude or ChatGPT' }),
   ).toBeVisible();
+  await expect(control('Create drafts')).not.toBeChecked();
+  await change('Create drafts');
+  await expect(control('Create drafts')).toBeChecked();
   await change('Assistants');
+  await expect(control('Create drafts')).toBeDisabled();
   await expect(control('Claude')).toBeDisabled();
   await expect(control('Claude')).toHaveAccessibleDescription(
     'Turn this on to use ChatGPT or Claude.',
@@ -49,4 +53,5 @@ test('an IT admin controls Claude and ChatGPT without losing provider choices', 
   await change('Assistants');
   await expect(control('Claude')).toBeChecked();
   await expect(control('ChatGPT')).toBeChecked();
+  await expect(control('Create drafts')).toBeChecked();
 });
