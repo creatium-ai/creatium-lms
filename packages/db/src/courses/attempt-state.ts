@@ -88,6 +88,8 @@ const WHAT_CHANGED = sql`
          l.organisation_id::text as "organisationId", l.user_id::text as "userId",
          l.course_id::text as "courseId",
          changed.is_new and earlier.id is null as "began",
+         earlier.id is not null
+           and changed.video_id is distinct from earlier.state->>'videoId' as "replaced",
          changed.item_id is not null and changed.completed_at is not null
            and earlier.completed_at is null as "itemDone",
          exists (select 1 from first_completion) as "finished"
@@ -118,4 +120,5 @@ export async function changeAttempt(db: Database, change: SQL): Promise<AttemptS
 }
 
 export const RETURNING_ATTEMPT: SQL = sql`returning ${ATTEMPT_COLUMNS},
-  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.xmax = 0 as is_new`;
+  attempts.enrolment_id, attempts.item_id, attempts.completed_at, attempts.xmax = 0 as is_new,
+  attempts.state->>'videoId' as video_id`;

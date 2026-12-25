@@ -44,6 +44,12 @@ test('the services take their public addresses from each other', () => {
   }
 });
 
+test('sign-in asks nobody for an authenticator code, unless someone set that by hand', () => {
+  assert.match(variable('auth', 'REQUIRE_ADMIN_MFA_DEFAULT'), /^value: 'false'$/m);
+  // The setting itself stays out, or a sync would overwrite the choice of an install.
+  assert.doesNotMatch(Object.values(services).join(''), /key: REQUIRE_ADMIN_MFA\b(?!_)/);
+});
+
 test('the first visitor creates the admin, so no other first admin is set', () => {
   assert.equal(variable('api', 'FIRST_ADMIN_PAGE'), "value: 'true'");
   const text = Object.values(services).join('');

@@ -52,7 +52,8 @@ export const EDITOR_COPY = {
   done: 'Done',
   another: 'Add another lesson',
   packageSaves: 'Everything you changed here is saved first.',
-  packageSavesLive: 'Everything you changed here is saved first, so learners see it right away.',
+  packageSavesLive:
+    'Everything you changed here is saved first. Learners see your changes and the package right away.',
   moveTitle: 'Move to another module',
   move: 'Move',
   removeItemTitle: (title: string): string => `Remove ${quoted(title)}?`,

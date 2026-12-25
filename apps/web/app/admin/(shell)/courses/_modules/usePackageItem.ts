@@ -16,7 +16,7 @@ export type Ready =
 
 /** What the page around the modules does for an upload. */
 export interface PackageHost {
-  /** What happens before the file is sent, said before it is chosen. */
+  /** What happens before the file is sent and who sees it then, said before it is chosen. */
   note: string | null;
   ready: () => Promise<Ready>;
   /** Shows what is stored now. Nothing was changed here since it was saved. */

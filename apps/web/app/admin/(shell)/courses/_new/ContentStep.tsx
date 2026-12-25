@@ -17,7 +17,6 @@ export interface ContentStepProps {
 export function ContentStep({ course, saved }: ContentStepProps): JSX.Element {
   const { failed, saving, packages } = saved;
   const { draft } = course.edit;
-  const busy = saving !== null;
   return (
     <>
       <SaveAlert failed={failed} />
@@ -25,8 +24,10 @@ export function ContentStep({ course, saved }: ContentStepProps): JSX.Element {
         draft={draft}
         apply={course.apply}
         packages={packages}
-        busy={busy}
-        first={isUntouched(draft) ? (add) => <FirstLesson busy={busy} onAdd={add} /> : undefined}
+        busy={saving !== null}
+        first={
+          isUntouched(draft) ? (add, busy) => <FirstLesson busy={busy} onAdd={add} /> : undefined
+        }
       />
     </>
   );

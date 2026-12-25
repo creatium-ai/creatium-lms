@@ -1,5 +1,6 @@
 import type { Failure } from '../../_actions/outcome';
 import { failureText } from '../../_copy/reasons';
+import type { Clash } from './keep-typed';
 
 export const CHANGE_COPY = {
   edit: 'Edit',
@@ -21,10 +22,23 @@ export const archivedText = (title: string): string =>
   `${title} is archived. You can restore it from the archived items.`;
 export const restoredText = (title: string): string => `${title} is back in the library.`;
 
-/** The API has no reason of its own to refuse a change, so this should not be seen. */
-const REFUSED = 'This could not be saved as it is. Check it, then try again.';
+/** The API refuses a change (409) only when the item changed after it was opened. */
+const CHANGED_ELSEWHERE = 'This item was changed since you opened it, so nothing was saved.';
+const NOT_READ = 'Save again in a moment: what you typed stays here.';
+const AROUND = 'Their changes are now in the form, and yours are kept.';
 
-export const notChanged = (failure: Failure): string =>
+const bothChanged = (clashes: readonly Clash[]): string =>
+  clashes.length === 0
+    ? ''
+    : ` You both changed ${clashes.map(({ label, theirs }) => `${label} (theirs: ${theirs})`).join(', ')}.`;
+
+/** With `clashes`, the form has the item as it now is: null when that could not be read. */
+const changedElsewhere = (clashes: readonly Clash[] | null): string =>
+  clashes === null
+    ? `${CHANGED_ELSEWHERE} ${NOT_READ}`
+    : `${CHANGED_ELSEWHERE} ${AROUND}${bothChanged(clashes)} Look it over and save again.`;
+
+export const notChanged = (failure: Failure, clashes: readonly Clash[] | null = null): string =>
   failure.kind === 'gone'
     ? 'This item is no longer in the library. Reload the page to see what is.'
-    : failureText(failure, REFUSED);
+    : failureText(failure, changedElsewhere(clashes));

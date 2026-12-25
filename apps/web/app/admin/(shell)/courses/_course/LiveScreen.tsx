@@ -19,18 +19,20 @@ export interface LiveScreenProps {
   canEnrol: boolean;
   /** What is in it. Left out for a course that is one part. */
   counts?: Course['moduleCounts'];
+  /** The company's own address, for the link that is copied. */
+  address?: string | null;
 }
 
 const never = () => () => undefined;
 
 /** The address learners open, with a button that copies it. Whole once the browser says where it is. */
-function LearnerLink({ id }: { id: string }): JSX.Element {
+function LearnerLink({ id, address }: { id: string; address?: string | null }): JSX.Element {
   const origin = useSyncExternalStore(
     never,
     () => window.location.origin,
     () => '',
   );
-  const link = `${origin}${learnerPath(id)}`;
+  const link = `${origin}${learnerPath(id, address)}`;
   return (
     <S.LinkRow role="group" aria-label={C.link}>
       <S.LinkText>{link.replace(/^https?:\/\//, '')}</S.LinkText>
@@ -40,7 +42,7 @@ function LearnerLink({ id }: { id: string }): JSX.Element {
 }
 
 /** What publishing leads to: the course is live, and the next step is people. */
-export function LiveScreen({ course, canEnrol, counts }: LiveScreenProps): JSX.Element {
+export function LiveScreen({ course, canEnrol, counts, address }: LiveScreenProps): JSX.Element {
   const router = useRouter();
   const next = canEnrol ? enrolPath(course.id) : coursePath(course.id);
   return (
@@ -58,7 +60,7 @@ export function LiveScreen({ course, canEnrol, counts }: LiveScreenProps): JSX.E
         <div>
           <S.Name>{course.title}</S.Name>
           <S.Meta>{counts ? holdsText(counts) : metaText(course)}</S.Meta>
-          <LearnerLink id={course.id} />
+          <LearnerLink id={course.id} address={address} />
         </div>
       </S.CourseCard>
       <S.Next>

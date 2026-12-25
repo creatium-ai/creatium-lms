@@ -53,5 +53,5 @@ export async function expectCompleted(page: Page, title: string, who: Someone): 
   await openCourse(page, title);
   await courses.openTab('People');
   const row = courses.learners.getByRole('row').filter({ hasText: nameOf(who) });
-  await expect(row).toContainText('Completed');
+  await expect(row).toContainText('Done');
 }

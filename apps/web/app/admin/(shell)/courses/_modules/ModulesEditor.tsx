@@ -3,6 +3,7 @@
 import { Button, PlusIcon } from '@open-lms/maker-ui';
 import type { JSX, ReactNode } from 'react';
 import { VisuallyHidden } from '../../../_ui/parts';
+import { useIsClient } from '../../../../_ui/useIsClient';
 import type { LinkValues } from '../_form/link-shown';
 import { Asked } from './Asked';
 import { canAddModule, isCourseFull, type Change } from './changes';
@@ -22,7 +23,7 @@ export interface ModulesEditorProps {
   packages: PackageHost;
   busy: boolean;
   /** Stands in for the list and asks for the first lesson, while there is none. */
-  first?: (add: (as?: LinkValues['activity']) => void) => ReactNode;
+  first?: (add: (as?: LinkValues['activity']) => void, busy: boolean) => ReactNode;
 }
 
 interface FootProps {
@@ -83,13 +84,18 @@ function List({ draft, editor, busy }: ListProps): JSX.Element {
 
 /** The modules of a course and the items in them, to add, name, move and remove. */
 export function ModulesEditor(props: ModulesEditorProps): JSX.Element {
-  const { draft, apply, packages, busy, first } = props;
+  const { draft, apply, packages, first } = props;
+  // Before the page runs, a press is heard by nobody.
+  const isReady = useIsClient();
+  const busy = props.busy || !isReady;
   const editor = useEditor(draft, apply);
   const moduleKey = draft[0]?.key ?? '';
   return (
     <S.Editor aria-label={C.editor}>
       {first ? (
-        <div data-menu={moduleKey}>{first((as) => editor.ask({ kind: 'add', moduleKey, as }))}</div>
+        <div data-menu={moduleKey}>
+          {first((as) => editor.ask({ kind: 'add', moduleKey, as }), busy)}
+        </div>
       ) : (
         <List {...{ draft, editor, busy }} />
       )}

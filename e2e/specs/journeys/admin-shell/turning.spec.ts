@@ -1,4 +1,4 @@
-import { expect, test } from '../../../fixtures/test';
+import { expect, test } from '../../../fixtures/learner';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
@@ -162,6 +162,9 @@ test.describe('the admin shell on a short screen', () => {
   });
 });
 
+// The page asks for its first script early, and a browser without scripts refuses that.
+const NO_SCRIPTS = [/^request failed: \S+\/_next\/static\/\S+\.js \(csp\)$/];
+
 // The page as the server sends it, which is what a slow connection shows for seconds.
 test.describe('the admin shell before its scripts are there', () => {
   test.skip(noMockApi, 'signs in through the mock API');
@@ -172,11 +175,12 @@ test.describe('the admin shell before its scripts are there', () => {
     { menu: 'phone', size: { width: 1440, height: 900 }, wrong: 'bottom menu in a wide window' },
   ]) {
     test(`never shows the ${wrong}, whatever was remembered`, async ({
-      page,
+      pageExpecting,
       context,
       baseURL,
       signInAs,
     }) => {
+      const page = await pageExpecting(NO_SCRIPTS);
       await page.setViewportSize(size);
       await signInAs('it-admin');
       await context.addCookies([{ name: 'lms_shell_layout', value: menu, url: baseURL }]);
@@ -189,11 +193,12 @@ test.describe('the admin shell before its scripts are there', () => {
   }
 
   test('shows the menu that was remembered when it fits the window', async ({
-    page,
+    pageExpecting,
     context,
     baseURL,
     signInAs,
   }) => {
+    const page = await pageExpecting(NO_SCRIPTS);
     await page.setViewportSize({ width: 1440, height: 900 });
     await signInAs('it-admin');
     await context.addCookies([{ name: 'lms_shell_layout', value: 'rail', url: baseURL }]);
