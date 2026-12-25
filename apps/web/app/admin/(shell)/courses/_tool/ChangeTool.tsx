@@ -3,6 +3,7 @@
 import { Button, ConfirmDialog, Dialog, Notice, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { Stack } from '../_assigned/styles';
+import { useAnswerInView } from '../_course/use-answer-in-view';
 import { EditButton } from '../_outline/details-styles';
 import { CHANGE_COPY as C } from './change-copy';
 import type { ToolChoice, ToolChoicesView } from './load';
@@ -106,6 +107,15 @@ export function ChangeTool({ view, changing }: ChangeToolProps): JSX.Element {
   );
 }
 
-export function ToolChanged({ isDone }: Pick<ChangingTool, 'isDone'>): JSX.Element {
-  return <div role="status">{isDone ? <Notice tone="info">{C.done}</Notice> : null}</div>;
+/** Says that it was changed. `tool` is the name above it, which can take more lines than the old. */
+export function ToolChanged({
+  isDone,
+  tool,
+}: Pick<ChangingTool, 'isDone'> & { tool?: string }): JSX.Element {
+  const place = useAnswerInView(isDone || null, tool);
+  return (
+    <div role="status" ref={place}>
+      {isDone ? <Notice tone="info">{C.done}</Notice> : null}
+    </div>
+  );
 }

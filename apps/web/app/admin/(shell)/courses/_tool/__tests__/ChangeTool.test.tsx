@@ -6,6 +6,7 @@ import { changeToolAction } from '../../_actions/actions';
 import { abilitiesOf } from '../../_course/abilities';
 import { CourseScreen, type CourseScreenProps } from '../../_course/CourseScreen';
 
+const reveal = vi.fn();
 const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => '/' }));
 vi.mock('../../_actions/actions', () => ({ changeToolAction: vi.fn() }));
@@ -39,6 +40,7 @@ const question = () => screen.findByRole('alertdialog');
 beforeEach(() => {
   vi.mocked(changeToolAction).mockReset().mockResolvedValue({ kind: 'saved' });
   router.refresh.mockReset();
+  Element.prototype.scrollIntoView = reveal.mockReset();
 });
 afterEach(cleanup);
 
@@ -130,6 +132,22 @@ describe('another tool', () => {
     expect(linkField().value).toBe('');
     choose(OLD.name);
     expect(linkField().value).toBe(URL_NOW);
+  });
+});
+
+describe('the word that it was changed', () => {
+  it('is brought into view, each time', async () => {
+    show({ counts: { learners: 0, completed: 0 } });
+    expect(reveal).not.toHaveBeenCalled();
+    for (const times of [1, 2]) {
+      press('Change tool');
+      choose(NEW.name);
+      press('Save');
+      await waitFor(() => expect(reveal).toHaveBeenCalledTimes(times));
+      const said = screen.getByText('The course now opens what you chose.');
+      expect(reveal.mock.contexts.at(-1)).toBe(said.closest('[role="status"]'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
   });
 });
 

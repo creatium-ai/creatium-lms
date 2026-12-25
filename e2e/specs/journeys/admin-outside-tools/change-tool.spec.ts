@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../../fixtures/test';
 import { courseRequests } from '../../../helpers/courses-api';
+import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { atEverySize } from '../../../helpers/every-size';
 import { noMockApi } from '../../../helpers/mock-api';
 import { expectSound } from '../../../helpers/sound';
@@ -76,7 +77,7 @@ test('a course people are enrolled in gets another tool after a question', async
 
   await save(page).click();
   await question(page).getByRole('button', { name: CHANGE }).click();
-  await expect(courses.main.getByText(DONE)).toBeVisible();
+  await expectClearOfTabs(courses.details.getByRole('status').filter({ hasText: DONE }));
   await expect(opens).toHaveText(NEW);
   expect(await patches()).toHaveLength(1);
   await expectSound(page);
