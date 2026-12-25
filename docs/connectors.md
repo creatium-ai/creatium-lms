@@ -188,9 +188,12 @@ again, for that account only.
 - A connection made before that line existed has no yes. The learner turns the switch on.
 - Connecting again keeps the answer that was given. Disconnecting removes it.
 - A calendar has no switch: a coach gets nothing from it.
-- Each yes and no is also recorded as the learner's consent for `crm`, `docs` or `tickets`, with the
-  version of the line (`COACHES_NOTICE`). A source is a no once none of its connections has a yes, and a
-  no to a whole source (`PUT /me/consents/:source`) turns off every account it covers.
+- The learner's consent for `crm`, `docs` or `tickets` follows from these answers. Each change of it is
+  recorded, with the version of the line (`COACHES_NOTICE`), and so is a yes to a newer version. A
+  source is a no once none of its connections has a yes. An answer that changes only one of several
+  connections, such as Linear off while Jira stays on, is kept on that connection and has no record of
+  when it was given.
+- A no to a whole source (`PUT /me/consents/:source`) turns off every account it covers.
 
 A yes alone sends nothing. An admin also has to allow accounts, deals, documents or tickets for each
 coach or roleplay, under **What it may read**. See
