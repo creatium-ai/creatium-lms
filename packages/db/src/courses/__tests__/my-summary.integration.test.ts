@@ -46,7 +46,14 @@ async function enrol(userId: string, course: Course): Promise<string> {
 }
 
 const summaryOf = (userId: string) =>
-  readMySummary(t.db, { organisationId, userId, asOf: ASOF, months: 6, recent: 4, dueSoonDays: 14 });
+  readMySummary(t.db, {
+    organisationId,
+    userId,
+    asOf: ASOF,
+    months: 6,
+    recent: 4,
+    dueSoonDays: 14,
+  });
 
 async function busyPerson(): Promise<string> {
   const me = await seedPerson(t.db, organisationId);
@@ -151,7 +158,11 @@ describe('what a person’s own courses add up to', () => {
     await enrol(me, { title: 'Last day', ...due('2027-01-29T12:00:00Z') });
     await enrol(me, { title: 'Too far', ...due('2027-01-29T12:00:01Z') });
     await enrol(me, { title: 'No date' });
-    await enrol(me, { title: 'Done', ...due('2027-01-20T00:00:00Z'), completedAt: at('2027-01-10') });
+    await enrol(me, {
+      title: 'Done',
+      ...due('2027-01-20T00:00:00Z'),
+      completedAt: at('2027-01-10'),
+    });
     await enrol(me, { title: 'Away', ...due('2027-01-20T00:00:00Z'), removedAt: ASOF });
     await enrol(await seedPerson(t.db, organisationId), {
       title: 'Not mine',
