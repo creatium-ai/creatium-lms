@@ -1,6 +1,7 @@
 import { expect, test } from '../../../fixtures/test';
 import { expectNoA11yViolations } from '../../../helpers/a11y';
 import { expectNoHorizontalOverflow } from '../../../helpers/layout';
+import { loseAnswers } from '../../../helpers/lose-answers';
 import { noMockApi } from '../../../helpers/mock-api';
 import { AdminShellPage } from '../../../pages/admin-shell-page';
 
@@ -63,14 +64,7 @@ test.describe('the connectors learners may use', () => {
     const dialog = page.getByRole('dialog', { name: 'Connect Google Drive' });
     await dialog.getByLabel('Client ID').fill('example-client');
     await dialog.getByLabel('Client secret').fill('example-word');
-    // The save arrives, but something on the way back answers with a page of its own.
-    await page.route(`**${PATH}`, async (route) => {
-      if (route.request().method() !== 'POST') {
-        return route.continue();
-      }
-      await route.fetch();
-      return route.fulfill({ contentType: 'text/html', body: '' });
-    });
+    await loseAnswers(page, PATH);
     await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('may or may not have been saved');
     await expectNoA11yViolations(page);
