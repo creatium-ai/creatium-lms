@@ -2,8 +2,16 @@ import { sql, type SQL } from 'drizzle-orm';
 import { type Learner, visibleTo } from '../courses/my-course.js';
 
 /**
- * The lessons a search looks in, and the only place that says which. For now: every lesson of every
- * course the person can open. A lesson that is not open to them yet belongs left out here.
+ * Whether the lesson waits for another: the rule of `opensAfterIn`, held to the same table of
+ * cases. What was started or completed stays open; else no lesson before it may be left to do.
+ */
+const LOCKED = sql`courses.in_order and a.id is null
+  and coalesce(bool_or(a.completed_at is null) over before_it, false)`;
+
+/**
+ * The lessons a search looks in, and the only place that says which: every lesson of every course
+ * the person can open. A lesson that still waits keeps its title and description, which the outline
+ * shows anyway, and is given no page: nothing in it is matched or quoted.
  *
  * A course without modules is one lesson without an id. The person finds it by its title in their
  * list already, so only its description is searched.
@@ -13,13 +21,16 @@ import { type Learner, visibleTo } from '../courses/my-course.js';
  */
 export const lessonsSearched = (learner: Learner): SQL => sql`
   select courses.id as course_id, courses.title as course_title, i.id as item_id, i.kind,
-    i.title, i.description, i.page_id, enrolments.created_at as enrolled_at,
-    m.position as module_position, i.position as item_position
+    i.title, i.description, case when ${LOCKED} then null else i.page_id end as page_id,
+    enrolments.created_at as enrolled_at, m.position as module_position, i.position as item_position
   from enrolments
   join courses on courses.id = enrolments.course_id
   join course_items i on i.course_id = courses.id and i.removed_at is null
   join course_modules m on m.id = i.module_id
+  left join attempts a on a.enrolment_id = enrolments.id and a.item_id = i.id
   where ${visibleTo(learner)} and courses.published and courses.has_modules
+  window before_it as (partition by enrolments.id order by m.position, i.position
+    rows between unbounded preceding and 1 preceding)
   union all
   select courses.id, courses.title, null, courses.kind, null, courses.description, null,
     enrolments.created_at, 0, 0
