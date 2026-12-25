@@ -4,6 +4,7 @@ import { auditExampleSet } from '../../../../test/examples';
 import { renderMaker } from '../../../../test/render';
 import { stubResizeObserver } from '../../../../test/resizeObserver';
 import { computedColour } from '../../../../test/colour';
+import { NEAR_GOLDS } from '../../../../theme/__tests__/lineColours.data';
 import { makerTokens } from '../../../../theme/tokens';
 import { MotionPreference } from '../../../../motion/shared/MotionPreference';
 import { MakerProvider } from '../../../../theme/MakerProvider';
@@ -39,6 +40,23 @@ describe('LineChartCard', () => {
       computedColour(makerTokens.teal['600']),
       computedColour(makerTokens.gold['600']),
     ]);
+  });
+
+  it('dashes a line, and its legend, when its colour looks like the one before', () => {
+    const [first, second] = MINUTES_SERIES;
+    const series = [
+      { ...first!, color: NEAR_GOLDS[0] },
+      { ...second!, color: NEAR_GOLDS[1] },
+    ];
+    // While a line is being drawn its dashes are those of the motion, so there is none here.
+    const { container } = renderMaker(
+      <MotionPreference reducedMotion>{card({ series })}</MotionPreference>,
+    );
+    const lines = [...container.querySelectorAll('.recharts-line-curve')];
+    expect(lines[0]!.getAttribute('stroke-dasharray')).toBeNull();
+    expect(lines[1]!.getAttribute('stroke-dasharray')).toBe('6 4');
+    const marks = [...container.querySelectorAll<HTMLElement>('[data-chart-legend] [aria-hidden]')];
+    expect(marks.map((mark) => mark.style.background !== '')).toEqual([true, false]);
   });
 
   it('lists every point in the data table, unknowns as a dash', () => {
