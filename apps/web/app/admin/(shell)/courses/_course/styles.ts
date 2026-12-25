@@ -3,6 +3,9 @@
 import { styled } from '@mui/material/styles';
 import { PageStack } from '../../../_ui/parts';
 
+/** The space between the parts of the page on a phone, and how much closer the picture is there. */
+const PHONE = { gap: 14, closer: 8 };
+
 export const Wrap = styled('span')({ overflowWrap: 'anywhere' });
 
 export const CoursePage = styled(PageStack)(({ theme }) => ({
@@ -12,14 +15,14 @@ export const CoursePage = styled(PageStack)(({ theme }) => ({
   // One long word in a title breaks, in the trail too, and does not make the page wider.
   gridTemplateColumns: 'minmax(0, 1fr)',
   '& > nav': { overflowWrap: 'anywhere' },
-  [theme.breakpoints.down('sm')]: { rowGap: 14 },
+  [theme.breakpoints.down('sm')]: { rowGap: PHONE.gap },
 }));
 
 /** The way back. A phone has the page's name right under it, so only "Courses" is left there. */
 export const Top = styled('div')(({ theme }) => ({
   minWidth: 0,
   [theme.breakpoints.down('sm')]: {
-    margin: '-20px 0 -8px',
+    margin: `-20px 0 -${PHONE.closer}px`,
     '& > nav li + li': { display: 'none' },
     '& > nav a': { paddingInline: 0, fontSize: 13 },
     // The empty second part keeps the arrow out of the link's name.
@@ -36,8 +39,18 @@ export const Standing = styled('div')(({ theme }) => ({
   color: theme.maker.text.secondary,
 }));
 
-/** What is in the way and what came of a change. An empty message takes no room. */
-export const Messages = styled('div')(({ theme }) => ({
-  minWidth: 0,
-  '& > :not(:empty)': { marginTop: theme.maker.space.md },
-}));
+/**
+ * What is in the way and what came of a change, with the same space under it as above it. An empty
+ * message takes no room.
+ */
+export const Messages = styled('div')(({ theme }) => {
+  const { lg, md } = theme.maker.space;
+  return {
+    minWidth: 0,
+    '& > :not(:empty)': { marginTop: md },
+    '&:not(:empty)': { marginBottom: `calc(${md}px - var(--maker-page-gap, ${lg}px))` },
+    [theme.breakpoints.down('sm')]: {
+      '&:not(:empty)': { marginBottom: md - PHONE.gap + PHONE.closer },
+    },
+  };
+});

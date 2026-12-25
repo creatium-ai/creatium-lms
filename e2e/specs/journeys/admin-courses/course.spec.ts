@@ -1,6 +1,7 @@
 import { expect, test } from '../../../fixtures/test';
 import { expectClearOfTabs } from '../../../helpers/clear-of-tabs';
 import { controlCourses, courseRequests } from '../../../helpers/courses-api';
+import { expectEvenSpace } from '../../../helpers/layout';
 import { noMockApi } from '../../../helpers/mock-api';
 import { controlPeople } from '../../../helpers/people-api';
 import { expectSound } from '../../../helpers/sound';
@@ -95,6 +96,9 @@ test('a coach course is renamed without touching what it opens', async ({ page, 
   await courses.button('Save changes').click();
   await expect(courses.heading('Feedback with a coach')).toBeVisible();
   await expect(result).toBeVisible();
+  const trail = courses.main.getByRole('navigation', { name: 'Breadcrumb' });
+  const top = trail.locator('..');
+  await expectEvenSpace(trail, trail.locator('+ div > *'), top.locator('+ *'));
 });
 
 test('the type of a course people have started is kept', async ({ page, signInAs }) => {
