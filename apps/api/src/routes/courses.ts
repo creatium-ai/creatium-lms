@@ -25,6 +25,7 @@ import { describeCourse } from './course-answers.js';
 import { changesOf, logThumbnail, noSuchTool, valuesOf } from './course-content.js';
 import { registerCourseLists } from './course-lists.js';
 import { noSuchCourse, notOpenable } from './course-shapes.js';
+import { registerDeletedCourses } from './deleted-courses.js';
 
 const ACCESS = 'courses.manage';
 const ONE = '/courses/:courseId';
@@ -180,4 +181,5 @@ export function registerCourseRoutes(
   registerRead(api, db);
   registerChange(api, db, lti);
   registerPublishAndDelete(api, db);
+  registerDeletedCourses(api, db);
 }
