@@ -41,7 +41,9 @@ for (const { name, id } of NAMES) {
       await page.setViewportSize({ width, height: 800 });
       await signInAs('author');
       await new ModulesPage(page).open(id);
-      const close = await page.getByRole('link', { name: 'Leave this course', exact: true }).boundingBox();
+      const close = await page
+        .getByRole('link', { name: 'Leave this course', exact: true })
+        .boundingBox();
       const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
       await expect(crumbs).toHaveCount(3);
       for (const crumb of await crumbs.all()) {
