@@ -67,9 +67,12 @@ function tell({ mailer }: MySignInDeps, { principal, log }: Me, action: OwnSignI
 }
 
 // The account is one for all of its LMSs, so an admin role in any of them counts, not only here.
-async function needOf(db: Database, principal: Principal): Promise<CodeNeed> {
+async function needOf(db: Database, principal: Principal): Promise<CodeNeed | undefined> {
+  if (!adminMfaRequired(process.env)) {
+    return undefined;
+  }
   const subject = signInOf(principal)?.subject;
-  if (!adminMfaRequired(process.env) || subject === undefined) {
+  if (subject === undefined) {
     return { required: false, byThemselves: false };
   }
   const { adminNeedsCode, roles } = principal;
@@ -91,7 +94,7 @@ const isRecent = ({ twoStepSince: since = 0 }: OwnAccount): boolean => Date.now(
 export async function readMine(deps: MySignInDeps, me: Me): Promise<MySignIn> {
   const { account, state } = await look(deps, me);
   // An authenticator from long before this feature is no news to anyone.
-  if (account?.twoStepSince !== undefined && isRecent(account)) {
+  if (adminMfaRequired(process.env) && account?.twoStepSince !== undefined && isRecent(account)) {
     const actor = actorOf(me.principal, me.requestId);
     if (await noteTwoStepOn(deps.db(), actor, new Date(account.twoStepSince))) {
       tell(deps, me, 'person.two_step_on');
@@ -145,7 +148,7 @@ export const savePassword = (deps: MySignInDeps, me: Me, password: string): Prom
 
 export const turnOffTwoStep = (deps: MySignInDeps, me: Me): Promise<MySignIn> =>
   change(deps, me, {
-    allowed: (state) => state.twoStep.canTurnOff,
+    allowed: (state) => state.twoStep?.canTurnOff === true,
     action: () => 'person.two_step_off',
     run: (own, id) => own.turnOffTwoStep(id),
   });
@@ -158,7 +161,7 @@ export const turnOffTwoStep = (deps: MySignInDeps, me: Me): Promise<MySignIn> =>
 export async function countMyCode(deps: MySignInDeps, me: Me): Promise<MySignIn> {
   const { moment, state } = await look(deps, me);
   const { own } = deps;
-  if (!own || !moment || state.twoStep.forAdmin !== 'use') {
+  if (!own || !moment || state.twoStep?.forAdmin !== 'use') {
     throw notHere();
   }
   if (!deps.changes.take(moment.subject)) {
