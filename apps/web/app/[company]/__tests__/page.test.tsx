@@ -12,6 +12,7 @@ vi.mock(
   'next/navigation',
   async () => (await import('../../../test/next-navigation')).navigationMock,
 );
+vi.mock('next/headers', async () => (await import('../../../test/next-headers')).headersMock);
 vi.mock('../../_api/me', () => ({ loadMe: vi.fn() }));
 vi.mock('../../_api/my-lms', () => ({ readMyLms: vi.fn() }));
 vi.mock('../../_auth/kept-sign-in-ways', () => ({
