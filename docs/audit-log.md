@@ -17,7 +17,8 @@ admins and auditors can read it. Nobody can change or delete a record from the L
   course is deleted for good after 30 days, and then no one is named. The record of a deletion lists
   the ids of the enrollment rules and learning paths the course was in
 - People enrolled in a course by hand, and enrollments taken back by hand
-- Course packages (SCORM and cmi5), changes to a course's modules, and enrollment rules
+- Course packages (SCORM and cmi5), changes to a course's modules, lessons brought back into it, and
+  enrollment rules
 - Video uploads, and the course a video is put in or taken out of
 - Learning paths: their courses, and who they are assigned to
 - Items in the content library

@@ -98,6 +98,7 @@ const STORED: Record<AuditAction, [type: string, details: AuditEvent['details']]
   'course.unpublished': ['course', {}],
   'course.deleted': ['course', { name: 'Field sales', ruleIds: [ID], pathIds: [ID] }],
   'course.restored': ['course', {}],
+  'course.item_restored': ['course', { itemId: ID }],
   'course.deleted_for_good': ['course', { name: 'Field sales' }],
   'course.scorm_package_added': ['course', { version: '1', scormVersion: '1.2', itemId: ID }],
   'course.cmi5_package_added': ['course', { version: '1', itemId: ID }],

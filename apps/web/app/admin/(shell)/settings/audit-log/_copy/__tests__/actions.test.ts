@@ -14,6 +14,7 @@ describe('what the log calls each change', () => {
       'course.created',
       'course.deleted',
       'course.deleted_for_good',
+      'course.item_restored',
       'course.modules_changed',
       'course.published',
       'course.restored',
