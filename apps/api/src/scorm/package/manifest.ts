@@ -1,5 +1,7 @@
+import { type LessonGroup } from '@open-lms/db';
 import { scorm } from '@open-lms/standards';
 import { type PackageManifest } from './import.js';
+import { lessonGroups, type Sco, type Tree, withAllBelow } from './lessons.js';
 import { type PackageLimits } from './limits.js';
 import { fileOfHref, refuseManifest } from './manifest-text.js';
 import { refuse } from './problems.js';
@@ -17,8 +19,8 @@ export type LaunchSettings =
     }
   | ({ scormVersion: '2004' } & scorm.Scorm2004ItemLaunch);
 
-/** What a launch needs from the manifest: the one SCO, and the settings its item gives. */
-export interface PackageLaunch {
+/** One SCO, and the settings its item gives. */
+export interface Lesson {
   title: string;
   itemIdentifier: string;
   /** The SCO's file, as stored: decoded and normalised. */
@@ -26,7 +28,14 @@ export interface PackageLaunch {
   /** The launch address inside the package, as the manifest gives it, with its parameters. */
   launchHref: string;
   settings: LaunchSettings;
+}
+
+/** What a launch needs from the manifest: the only SCO, or the first of several. */
+export interface PackageLaunch extends Lesson {
   warnings: string[];
+  /** Every lesson, the first one too. Only for a package with more than one. */
+  groups?: LessonGroup<Lesson>[];
+  otherLaunchFiles?: string[];
 }
 
 type Problem = scorm.ManifestProblem | scorm.Scorm2004ManifestProblem;
@@ -50,54 +59,69 @@ const presented = <T extends { identifier: string }>(manifest: Organizations<T>)
   manifest.organizations.find((org) => org.identifier === manifest.defaultOrganizationId) ??
   manifest.organizations[0];
 
-interface Item {
-  identifier: string;
-  title: string;
-  scormType: scorm.ScormType | null;
-  launchHref: string | null;
-}
+type Settings<T> = (item: Sco<T>) => LaunchSettings;
 
-/** The one SCO this server launches. */
-function onlySco<T extends Item>(items: readonly T[]): T & { launchHref: string } {
-  const scos = items.filter((item) => item.scormType === 'sco');
-  if (scos.length > 1) {
-    refuse('multi_sco_unsupported', 'The package has more than one SCO; only one is supported');
-  }
-  const [item] = scos;
-  if (!item?.launchHref) {
+const NOT_IN_ORDER = 'prerequisites-not-enforced';
+
+const waits = (item: object): boolean => 'prerequisites' in item && item.prerequisites !== null;
+
+/** SCORM 2004 rules are reported by its reader. These only matter between lessons. */
+const orderRules = <T extends Tree<T>>(items: readonly T[]): string[] =>
+  items.flatMap((item) => withAllBelow(item)).some(waits) ? [NOT_IN_ORDER] : [];
+
+function launchOf<T extends Tree<T>>(
+  organization: { title: string; items: readonly T[] },
+  settingsOf: Settings<T>,
+  problems: readonly Problem[],
+): PackageLaunch {
+  const groups = lessonGroups(organization).map(({ title, lessons }) => ({
+    title,
+    lessons: lessons.map((item) => ({
+      title: item.title || organization.title,
+      itemIdentifier: item.identifier,
+      launchFile: fileOfHref(item.launchHref),
+      launchHref: item.launchHref,
+      settings: settingsOf(item),
+    })),
+  }));
+  const lessons = groups.flatMap((group) => group.lessons);
+  const warnings = [...new Set(problems.map(({ code }) => code))];
+  if (lessons.length === 0) {
     return refuse('no_sco', 'The package has no SCO, so nothing would record progress');
   }
-  return { ...item, launchHref: item.launchHref };
-}
-
-function launchOf(
-  item: Item & { launchHref: string },
-  organization: { title: string },
-  settings: LaunchSettings,
-  warnings: readonly Problem[],
-): PackageLaunch {
+  const [first, ...others] = lessons;
+  if (others.length === 0) {
+    return { ...first, warnings };
+  }
   return {
-    title: item.title || organization.title,
-    itemIdentifier: item.identifier,
-    launchFile: fileOfHref(item.launchHref),
-    launchHref: item.launchHref,
-    settings,
-    warnings: [...new Set(warnings.map((warning) => warning.code))],
+    ...first,
+    warnings: [...warnings, ...orderRules(organization.items)],
+    groups,
+    otherLaunchFiles: others.map(({ launchFile }) => launchFile),
   };
 }
 
+const settings2004 = (item: scorm.Scorm2004Item): LaunchSettings => ({
+  scormVersion: '2004',
+  ...scorm.scorm2004ItemLaunchSettings(item),
+});
+
+const settings12 = (item: scorm.Scorm12Item): LaunchSettings => ({
+  scormVersion: '1.2',
+  masteryScore: item.masteryScore,
+  maxTimeAllowed: item.maxTimeAllowed,
+  timeLimitAction: item.timeLimitAction,
+  launchData: item.dataFromLms,
+});
+
 function readAs2004(xml: string, maxLength: number): PackageLaunch {
   const result = scorm.readScorm2004Manifest(xml, { maxLength });
-  if (!result.ok) {
-    return refusedManifest(result.problems, maxLength);
-  }
-  const organization = presented(result.manifest);
-  const item = onlySco(scorm.launchableItems(organization));
-  const settings = { scormVersion: '2004' as const, ...scorm.scorm2004ItemLaunchSettings(item) };
-  return launchOf(item, organization, settings, result.warnings);
+  return result.ok
+    ? launchOf(presented(result.manifest), settings2004, result.warnings)
+    : refusedManifest(result.problems, maxLength);
 }
 
-/** Reads the manifest, of either SCORM version, and picks the one SCO this server launches. */
+/** Reads the manifest, of either SCORM version, and finds the lessons in it. */
 function readPackageManifest(xml: string, limits: PackageLimits): PackageLaunch {
   const maxLength = limits.maxManifestLength;
   const result = scorm.readScorm12Manifest(xml, { maxLength });
@@ -106,11 +130,7 @@ function readPackageManifest(xml: string, limits: PackageLimits): PackageLaunch 
       ? readAs2004(xml, maxLength)
       : refusedManifest(result.problems, maxLength);
   }
-  const organization = presented(result.manifest);
-  const item = onlySco(scorm.launchableItems(organization));
-  const { masteryScore, maxTimeAllowed, timeLimitAction, dataFromLms: launchData } = item;
-  const settings = { masteryScore, maxTimeAllowed, timeLimitAction, launchData };
-  return launchOf(item, organization, { scormVersion: '1.2', ...settings }, result.warnings);
+  return launchOf(presented(result.manifest), settings12, result.warnings);
 }
 
 export const SCORM_MANIFEST: PackageManifest<PackageLaunch> = {

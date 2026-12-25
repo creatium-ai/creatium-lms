@@ -198,6 +198,7 @@ it('asks for the name only on an install that has none, and leaves setup open', 
   await waitFor(() => expect(heading().textContent).toBe(CONTENT));
   expect(saveSetup).toHaveBeenCalledExactlyOnceWith(COMPANY, {
     name: 'Oak Hill',
+    previousName: 'My organisation',
     version: 0,
     finish: false,
   });

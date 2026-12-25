@@ -23,6 +23,8 @@ export interface LoaderHooks {
   flag(flags: Partial<SessionFlags>): void;
   /** The player is about to load something else: count the play time up to now. */
   leaving(): void;
+  /** What it loads is another file, which nothing was shown of. */
+  replaced(): void;
   /** Settles once the last report is answered: it may still carry the place in the old file. */
   saved(): Promise<unknown>;
 }
@@ -161,6 +163,7 @@ export class VideoLoader {
     this.hooks.leaving();
     this.holdPlace();
     if (another) {
+      this.hooks.replaced();
       this.restartAt = 0;
     }
     this.hooks.flag({ broken: null });

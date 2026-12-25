@@ -2,6 +2,7 @@
 
 import type { IconProps } from '@open-lms/maker-ui';
 import { createContext, useContext, type ComponentType, type JSX } from 'react';
+import type { CourseTotals } from '../../_learning/model';
 
 type Css = Readonly<Record<string, string>>;
 
@@ -24,6 +25,8 @@ export interface Look {
   progressTitle: string;
   /** Bars for each month and course; without them a line for the months. */
   hasBars: boolean;
+  /** Draws what the person's courses add up to. Left out: the shared one. */
+  CourseFigures?: ComponentType<{ courses: CourseTotals }>;
   /** The class names of the list of connectors. */
   connectors: Readonly<Record<'list' | 'row' | 'none', string | undefined>>;
 }

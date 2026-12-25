@@ -111,6 +111,33 @@ test.describe('a video course', () => {
     expect(after.completedAt).toBeNull();
   });
 
+  test('playing the same part again adds no progress; the rest of the video does', async ({
+    page,
+    request,
+    signInAs,
+  }) => {
+    const learner = new LearnerPage(page);
+    const token = await signInAs('learner');
+    const held = async () => (await stored(request, token, COURSE_IDS.lifting)).attempt;
+    const spent = async () => (await held())?.timeSpentSeconds ?? 0;
+    await learner.openCourse(COURSE_IDS.lifting);
+    await learner.button('Play video').click();
+
+    await test.step('the first moments, over and over, for longer than completing takes', async () => {
+      await expect(async () => {
+        await learner.seekTo(0);
+        await page.waitForTimeout(1200);
+        expect(await spent()).toBeGreaterThan(5);
+      }).toPass({ intervals: [0] });
+      expect((await held())?.progress).toBeLessThan(0.3);
+      await expect(learner.completed).toHaveCount(0);
+    });
+    await test.step('played on from there, it completes', async () => {
+      await expect(learner.completed).toBeVisible({ timeout: 10_000 });
+      expect((await stored(request, token, COURSE_IDS.lifting)).completedAt).not.toBeNull();
+    });
+  });
+
   test('a faster speed counts as real time, and the page says so', async ({
     page,
     request,

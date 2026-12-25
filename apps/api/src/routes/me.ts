@@ -22,7 +22,7 @@ export function registerMeRoutes(
     mcp: {
       name: 'get_current_user',
       description:
-        "Get the signed-in user's name, email, organisation, roles and permissions. " +
+        "Get the signed-in user's name, email, organization, roles and permissions. " +
         'Use this to check account identity or access.',
     },
     handler: async ({ principal, log }) => {

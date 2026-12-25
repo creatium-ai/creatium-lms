@@ -4,6 +4,7 @@ on:
     paths:
       - 'deploy/keycloak/**'
       - 'deploy/compose/docker-compose.yml'
+      - 'scripts/__tests__/authenticator_step.py'
       - 'scripts/*saml*'
       - 'scripts/__tests__/*saml*'
       - 'scripts/__tests__/keycloak_sign_in.py'
@@ -39,8 +40,11 @@ jobs:
           # Keycloak uses its own schema in Postgres.
           KEYCLOAK_ADMIN_PASSWORD=$(openssl rand -hex 24)
           POSTGRES_PASSWORD=$(openssl rand -hex 24)
-          export KEYCLOAK_ADMIN_PASSWORD POSTGRES_PASSWORD KEYCLOAK_DB=postgres
+          export KEYCLOAK_ADMIN_PASSWORD POSTGRES_PASSWORD KEYCLOAK_DB=postgres REQUIRE_ADMIN_MFA=true
           compose=(docker compose -p open-lms-saml -f deploy/compose/docker-compose.yml)
           trap '"${compose[@]}" down -v' EXIT
           "${compose[@]}" up -d --wait --wait-timeout 300 keycloak
+          TEST_KEYCLOAK_CONTAINER=$("${compose[@]}" ps -q keycloak)
+          export TEST_KEYCLOAK_CONTAINER
+          bash scripts/__tests__/wait-for-code-step.sh 'turned on' "$TEST_KEYCLOAK_CONTAINER"
           python3 -u scripts/__tests__/saml-broker-test.py

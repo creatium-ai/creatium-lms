@@ -121,7 +121,7 @@ it('finishes with the newest name, and asks nothing when someone else saved just
     .mockResolvedValueOnce({ ok: false, kind: 'conflict' })
     .mockResolvedValueOnce({ ok: true, data: FINISHED });
   expect(await finishSetup(organisationId)).toEqual({ kind: 'saved', setup: FINISHED });
-  expect(putSetup).toHaveBeenLastCalledWith({ name: 'West', version: 3 });
+  expect(putSetup).toHaveBeenLastCalledWith({ name: 'West', previousName: 'West', version: 3 });
 });
 
 it('leaves a finished setup alone, and refuses another company', async () => {

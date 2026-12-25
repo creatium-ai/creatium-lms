@@ -1,0 +1,351 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { eq } from 'drizzle-orm';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  cancelArrival,
+  claimArrival,
+  countMovedRows,
+  readArrival,
+  saveArrival,
+  schema,
+  startArrival,
+  type Arrival,
+  type MovedFile,
+} from '@open-lms/db';
+import { seedOrganisation, seedPerson } from '@open-lms/db/testing';
+import { MOVE_FINISHING_MESSAGE } from '@open-lms/contracts';
+import { loggedApp } from '../../__tests__/logged-app.js';
+import { PERSON, signedInAs } from '../../__tests__/test-app.js';
+import { type Principal } from '../../auth/principal.js';
+import { type LogEntry } from '../../http/request-context.js';
+import { secretBox } from '../../modules/secrets/secret-box.js';
+import { memoryMediaStore, type MemoryMediaStore } from '../../storage/memory-multipart.js';
+import { keyOwner, type MoveInDeps } from '../deps.js';
+import { lookForArrival, startMovingIn } from '../worker.js';
+import { bytesOf, otherVersion, ROLE, twoLmses, type TwoLmses } from './two-lmses.js';
+
+const { brandLogos, companyMoves, organisations, roleAssignments, users, videos } = schema;
+
+let lmses: TwoLmses;
+let deps: MoveInDeps;
+let memory: MemoryMediaStore;
+let lines: LogEntry[];
+const { signal } = new AbortController();
+
+/** The new LMS has the key, and its admin pressed the button. */
+beforeEach(async () => {
+  vi.stubEnv('MOVE_OUT', 'true');
+  lmses = await twoLmses();
+  const { to, ownId: organisationId, origin, adminId } = lmses;
+  lines = [];
+  memory = memoryMediaStore();
+  deps = {
+    db: to.db,
+    box: secretBox(randomBytes(32)),
+    store: memory,
+    rules: { allowThisMachine: true },
+    log: (entry) => lines.push(entry),
+    firstWaitMs: 1,
+  };
+  const { sealedKey, sealedWith } = deps.box.seal(lmses.key, keyOwner({ organisationId, origin }));
+  const size = { counts: {}, files: 0, bytes: 0, company: 'Oak' };
+  const whose = { organisationId, origin, adminId };
+  expect(await saveArrival(to.db, { ...whose, ...size, sealedKey, sealedWith })).toBe('saved');
+  expect(await startArrival(to.db, organisationId)).toBe(true);
+});
+afterEach(async () => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  await lmses.close();
+});
+
+const look = () => lookForArrival(deps, signal);
+const arrival = () => readArrival(lmses.to.db, lmses.ownId);
+const isOpenHere = async () => {
+  const { to, id } = lmses;
+  const [company] = await to.db.select().from(organisations).where(eq(organisations.id, id));
+  return !!company && company.closedAt === null;
+};
+
+describe('a whole move from one LMS to another', () => {
+  it('brings everything, closes the old one for good and opens here', async () => {
+    const { from, to, id, files, personId } = lmses;
+    await look();
+    expect(lines.map(({ msg }) => msg)).toEqual(['a company moved in']);
+    expect(await isOpenHere()).toBe(true);
+    expect(await lmses.isClosed()).toBe(true);
+    const [move] = await from.db.select().from(companyMoves);
+    expect(move.finishedAt).not.toBeNull();
+    // The old LMS wrote down the end of the move after everything was copied.
+    const { audit_events: events, ...rows } = await countMovedRows(from.db, id);
+    expect(await countMovedRows(to.db, id)).toEqual({ ...rows, audit_events: events - 1 });
+    for (const { key, size } of files) {
+      expect(await deps.store.sizeOf(key)).toBe(size);
+    }
+    const [admin] = await to.db.select().from(users).where(eq(users.id, personId));
+    expect(admin.externalId).toBe('new-account');
+    expect(await arrival()).toBeUndefined();
+    expect(JSON.stringify(lines)).not.toContain(lmses.key);
+  });
+
+  it('goes on after this server was stopped in the middle', async () => {
+    const stop = new AbortController();
+    const { put } = deps.store;
+    const once = vi.spyOn(deps.store, 'put').mockImplementation(async (...args) => {
+      await put(...args);
+      stop.abort();
+    });
+    await lookForArrival(deps, stop.signal);
+    const stopped = (await arrival()) as Arrival;
+    expect(stopped).toMatchObject({ step: 'copying', worker: null, trouble: null });
+    expect(stopped.copiedRows).toBeGreaterThan(0);
+    once.mockRestore();
+    await look();
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('opens here even when the yes of the old LMS was lost', async () => {
+    const { server } = lmses;
+    let lost = 0;
+    server.prependListener('request', (req, res) => {
+      if (req.url === '/move/finish' && lost === 0) {
+        lost += 1;
+        res.end = () => res.destroy() as never;
+      }
+    });
+    await look();
+    expect(lost).toBe(1);
+    expect(await isOpenHere()).toBe(true);
+    expect(await lmses.isClosed()).toBe(true);
+  });
+
+  /** Does something on the way back of an answer, before it is sent. */
+  const beforeAnswer = (path: string, act: () => Promise<unknown>) =>
+    lmses.server.prependListener('request', (req, res) => {
+      if (req.url === path) {
+        const end = res.end.bind(res) as (...given: unknown[]) => typeof res;
+        res.end = ((...given: unknown[]) => {
+          void act().then(() => end(...given));
+          return res;
+        }) as typeof res.end;
+      }
+    });
+
+  it('opens whatever happens in the new LMS while the old one closes for good', async () => {
+    const { to, ownId, adminId, id } = lmses;
+    beforeAnswer('/move/finish', async () => {
+      await seedPerson(to.db, ownId);
+      await seedOrganisation(to.db);
+      const renamed = { email: 'renamed@example.test' };
+      await to.db.update(users).set(renamed).where(eq(users.id, adminId));
+      await to.db.delete(brandLogos).where(eq(brandLogos.organisationId, id));
+    });
+    await look();
+    expect(await lmses.isClosed()).toBe(true);
+    expect(await isOpenHere()).toBe(true);
+    expect(await to.db.$count(organisations, eq(organisations.id, ownId))).toBe(0);
+    // Nothing goes without a word.
+    expect(lines).toContainEqual(expect.objectContaining({ level: 'warn', lost: { users: 1 } }));
+  });
+
+  it('lets nobody and nothing be added while the old LMS closes, and says why', async () => {
+    const { to, ownId: organisationId, adminId: id } = lmses;
+    const admin: Principal = {
+      ...PERSON,
+      id,
+      organisationId,
+      roles: [ROLE],
+      permissions: ['people.read', 'people.manage', 'courses.manage'],
+    };
+    const { app } = loggedApp({ db: to.db, authenticate: signedInAs(admin) });
+    const person = { displayName: 'Late', email: 'late@example.test' };
+    const answers: unknown[] = [];
+    beforeAnswer('/move/finish', async () => {
+      const added = await request(app).post('/people').send(person);
+      answers.push(added.status, added.body.error?.message);
+      const course = await request(app).post('/courses').send({ title: 'Late' });
+      answers.push(course.status, course.body.error?.code);
+      answers.push((await request(app).get('/people')).status);
+    });
+    await look();
+    expect(answers).toEqual([409, MOVE_FINISHING_MESSAGE, 409, 'move_finishing', 200]);
+    expect(await isOpenHere()).toBe(true);
+    expect(lines.map(({ msg }) => msg)).toEqual(['a company moved in']);
+  });
+
+  /** Holds this server in the middle of a file until the test lets go. */
+  const heldInAFile = async () => {
+    const letGo = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const { put } = deps.store;
+    vi.spyOn(deps.store, 'put').mockImplementation(async (...args) => {
+      reached.resolve();
+      await letGo.promise;
+      await put(...args);
+    });
+    const working = lookForArrival({ ...deps, keepEveryMs: 20 }, signal);
+    await reached.promise;
+    return { working, letGo: letGo.resolve };
+  };
+  const setWorker = (changes: Partial<Arrival>) =>
+    lmses.to.db.update(schema.companyArrivals).set(changes);
+
+  it('keeps the copy while one file takes longer than the minute', async () => {
+    const { working, letGo } = await heldInAFile();
+    await setWorker({ workerUntil: new Date(0) });
+    await vi.waitFor(async () => {
+      expect((await arrival())?.workerUntil?.getTime()).toBeGreaterThan(Date.now());
+    });
+    expect(await claimArrival(lmses.to.db, randomUUID())).toBeUndefined();
+    letGo();
+    await working;
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  const put = (key: string) => {
+    const options = { length: 1, contentType: 'video/mp4' };
+    return deps.store.put(key, Readable.from(['x']), options);
+  };
+
+  it('clears up after a cancel, once the server that copies writes nothing any more', async () => {
+    const { to, ownId, id } = lmses;
+    const others = ['videos/of-somebody-else/a', `videos/${ownId}/a`];
+    const its = ['videos', 'scorm', 'cmi5'].map((kind) => `${kind}/${id}/early`);
+    for (const key of [...others, ...its]) {
+      await put(key);
+    }
+    const { working, letGo } = await heldInAFile();
+    expect(await cancelArrival(to.db, ownId)).toMatchObject({ step: 'copying' });
+    // Another server sees the cancel, but the first one is still in the middle of a file.
+    await look();
+    expect((await arrival())?.step).toBe('canceling');
+    letGo();
+    await working;
+    expect(await deps.store.sizeOf(its[0])).toBe(1);
+    await look();
+    expect(await arrival()).toBeUndefined();
+    expect(memory.keys().sort()).toEqual([...others].sort());
+    expect(lines).toEqual([]);
+  });
+
+  it('keeps a canceled move until storage has let go of its files', async () => {
+    await cancelArrival(lmses.to.db, lmses.ownId);
+    await setWorker({ arrivingId: lmses.id });
+    vi.spyOn(deps.store, 'deletePrefix').mockRejectedValueOnce(new Error('storage is down'));
+    await look();
+    expect(await arrival()).toMatchObject({ step: 'canceling', trouble: 'broken' });
+    await setWorker({ workerUntil: new Date(0) });
+    await look();
+    expect(await arrival()).toBeUndefined();
+  });
+
+  it('leaves no file of the empty company behind when the other one opens', async () => {
+    const { ownId, id } = lmses;
+    await put(`videos/${ownId}/late`);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    expect(memory.keys().filter((key) => key.includes(ownId))).toEqual([]);
+    expect(lines).toEqual([expect.objectContaining({ organisationId: id })]);
+  });
+
+  it('stops without a word once another server has the copy', async () => {
+    const { working, letGo } = await heldInAFile();
+    const worker = randomUUID();
+    await setWorker({ worker });
+    const before = await arrival();
+    await sleep(100);
+    letGo();
+    await working;
+    expect(await arrival()).toEqual(before);
+    expect(lines).toEqual([]);
+  });
+
+  it('keeps the admin an admin when a sign-in group had made them one', async () => {
+    const { from, to, personId } = lmses;
+    const theirs = eq(roleAssignments.userId, personId);
+    await from.db.update(roleAssignments).set({ source: 'group:it' }).where(theirs);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    const held = await to.db.select().from(roleAssignments).where(theirs);
+    expect(held.map(({ role, source }) => `${role} ${source}`).sort()).toEqual([
+      `${ROLE} group:it`,
+      `${ROLE} manual`,
+    ]);
+  });
+
+  it('opens by itself after trouble at the very end, also without the key', async () => {
+    const stop = new AbortController();
+    beforeAnswer('/move/finish', () => Promise.resolve(stop.abort()));
+    await lookForArrival(deps, stop.signal);
+    expect(await arrival()).toMatchObject({ step: 'finishing' });
+    expect(await lmses.isClosed()).toBe(true);
+    const last = { step: 'opening', trouble: 'broken', sealedKey: 'of another install' } as const;
+    await lmses.to.db.update(schema.companyArrivals).set(last);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('says which file the old LMS has lost, and goes on once it is back', async () => {
+    const { oldStore, files } = lmses;
+    const file = files.find(({ of }) => of === 'video') as MovedFile;
+    const { key, size: length, contentType, id: videoId } = file;
+    await oldStore.deletePrefix(key);
+    await look();
+    const [video] = await lmses.from.db.select().from(videos).where(eq(videos.id, videoId));
+    const troubleFile = video.fileName;
+    expect(await arrival()).toMatchObject({ trouble: 'file_missing', troubleFile });
+    await oldStore.put(key, Readable.from([bytesOf(file)]), { length, contentType });
+    await startArrival(lmses.to.db, lmses.ownId);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('copies nothing from an LMS of another version', async () => {
+    otherVersion(lmses);
+    await look();
+    expect(await arrival()).toMatchObject({ trouble: 'other_version', arrivingId: null });
+  });
+
+  it('opens nothing here when the old LMS ended the move before the end', async () => {
+    const { from, id } = lmses;
+    const real = deps.store.sizeOf.bind(deps.store);
+    vi.spyOn(deps.store, 'sizeOf').mockImplementation(async (key) => {
+      await from.db.update(companyMoves).set({ canceledAt: new Date() });
+      await from.db.update(organisations).set({ closedAt: null }).where(eq(organisations.id, id));
+      return real(key);
+    });
+    await look();
+    expect((await arrival())?.trouble).toBe('gone');
+    expect(await isOpenHere()).toBe(false);
+    expect(await lmses.isClosed()).toBe(false);
+    // Nobody tries again until the admin says so.
+    await look();
+    expect(lines.filter(({ msg }) => msg === 'a move stopped')).toHaveLength(1);
+  });
+
+  it('keeps the old LMS able to open while the admin is not one of the company', async () => {
+    const { from, personId } = lmses;
+    await from.db.update(users).set({ email: 'other@example.test' }).where(eq(users.id, personId));
+    await look();
+    expect(await arrival()).toMatchObject({ step: 'copying', trouble: 'not_the_admin' });
+    const [move] = await from.db.select().from(companyMoves);
+    expect(move.finishedAt).toBeNull();
+  });
+
+  it('stops when the key was moved to another address', async () => {
+    const { to } = lmses;
+    await to.db.update(schema.companyArrivals).set({ origin: 'https://other.example.test' });
+    await look();
+    expect((await arrival())?.trouble).toBe('locked_key');
+    expect(await lmses.isClosed()).toBe(false);
+  });
+
+  it('is found by the server that looks for it, and can be stopped', async () => {
+    const stop = startMovingIn(deps);
+    await vi.waitFor(async () => expect(await isOpenHere()).toBe(true), 30_000);
+    await stop();
+  });
+});

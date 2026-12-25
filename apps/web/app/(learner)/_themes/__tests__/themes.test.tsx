@@ -53,8 +53,7 @@ const PAPER: Own = {
 };
 const OWN: Readonly<Record<LearnerThemeId, Own>> = {
   paper: PAPER,
-  // Only its home is another one.
-  atlas: PAPER,
+  atlas: { ...PAPER, finished: 'Completed' },
   studio: {
     menu: [
       ['Home', '/learner'],

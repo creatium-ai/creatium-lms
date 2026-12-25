@@ -29,6 +29,7 @@ describe('loading the library', () => {
           content: aLibraryItem().content,
           thumbnailUrl: null,
           usedInCourses: 0,
+          updatedAt: aLibraryItem().updatedAt,
         },
       ],
       next: 'next-1',
