@@ -418,15 +418,22 @@
     {
       "idx": 59,
       "version": "7",
-      "when": 1798159753221,
-      "tag": "0059_signed_launches",
+      "when": 1798157316360,
+      "tag": "0059_move_finished",
       "breakpoints": true
     },
     {
       "idx": 60,
       "version": "7",
-      "when": 1798160370386,
-      "tag": "0060_coach_memory",
+      "when": 1798161881440,
+      "tag": "0060_signed_launches",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798163393478,
+      "tag": "0061_coach_memory",
       "breakpoints": true
     }
   ]

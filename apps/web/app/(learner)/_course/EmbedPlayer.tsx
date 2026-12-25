@@ -4,16 +4,17 @@ import type { LinkActivity } from '@open-lms/contracts';
 import { Button, Notice, PlayIcon } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import { Stage } from '../_practice/Practice.styles';
-import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../_practice/PracticeStage';
+import { FRAME_LIMITS, FRAME_NEEDS, FRAME_PLAYS } from '../../_ui/frame-policy';
 import { Actions, Lines, Panel } from './CourseView.styles';
 import { EmbedFrame, Row } from './EmbedPlayer.styles';
-import { frameAddress, tabAddress } from './embed-address';
+import { frameAddress, tabAddress } from '../../_ui/embed-address';
 import { LessonMark } from './LessonMark';
 import { LinkPlayer, useFinish } from './LinkPlayer';
 import { Under } from './look';
 import type { PlayerProps } from './players';
 import type { LivePlayable, Playable } from './use-course';
 import { useEmbed, type Embed, type OpenedEmbed } from './use-embed';
+import { useReadOnReturn } from './use-read-on-return';
 import { NewTabLink } from './Video.styles';
 
 const START: Readonly<Record<LinkActivity | 'page', string>> = {
@@ -111,6 +112,7 @@ function UnderFrame({ live, url }: { live: LivePlayable; url: string }): JSX.Ele
 function EmbedStage({ live, opened }: { live: LivePlayable; opened: OpenedEmbed }): JSX.Element {
   const frame = useRef<HTMLIFrameElement>(null);
   const { title, activity } = live.course.course;
+  useReadOnReturn(live, true);
   // The button that was pressed has gone: what took its place takes the focus.
   useEffect(() => frame.current?.focus(), []);
   return (

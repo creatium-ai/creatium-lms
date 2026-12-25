@@ -58,6 +58,11 @@ describe('what a learner could try', () => {
     expect(await check(await forger.sign(signing()))).toEqual(refused('bad_signature'));
   });
 
+  it('is refused when it says nothing of when it ends', async () => {
+    const endless = await far.sign(signing({ lifetime: null }));
+    expect(await check(endless)).toEqual(refused('wrong_launch'));
+  });
+
   it('is refused when nobody signed it', async () => {
     const [, claims] = (await far.sign(signing({ score: 1 }))).split('.');
     const none = Buffer.from('{"alg":"none","typ":"lms-result+jwt"}').toString('base64url');
@@ -111,6 +116,11 @@ describe('a result that does not fit', () => {
     ['unknown_sender', { issuer: 'https://other.example.test' }],
   ])('is %s for %o', async (reason, more) => {
     expect(await check(await far.sign(signing(more)))).toEqual(refused(reason));
+  });
+
+  it('can be sent again when it was signed with a key the LMS has not read yet', async () => {
+    const result = await far.sign(signing({ keyId: 'far-end-2' }));
+    expect(await check(result)).toEqual(refused('unknown_key'));
   });
 
   it('can be sent again when the keys could not be read', async () => {

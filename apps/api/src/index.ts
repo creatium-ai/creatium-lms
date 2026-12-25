@@ -124,7 +124,7 @@ const app = createApp({
   mcpBroken: mcp.broken,
   mcpOrigins: mcpAllowedOrigins(process.env),
   launchKey: launchSigning.key,
-  resultSenders: startResultSenders(process.env, (line) => logger.error(line)),
+  resultSenders: startResultSenders(process.env, !!launchSigning.key, (line) => logger.error(line)),
   launchSigningBroken: launchSigning.broken,
   contextInstallMode: contextInstallMode(process.env),
   coachOrigins: coachOrigins(process.env, (line) => logger.error(line)),

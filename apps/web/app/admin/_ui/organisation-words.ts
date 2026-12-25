@@ -7,6 +7,7 @@ export const ORGANISATION_DID: Readonly<Record<string, string>> = {
   'organisation.move_code_made': 'made a move code for',
   'organisation.move_connected': 'connected a new server to',
   'organisation.move_paused': 'paused',
+  'organisation.move_finished': 'finished the move of',
   'organisation.move_canceled': 'canceled the move of',
   'organisation.account_released': 'released a sign-in account of',
 };

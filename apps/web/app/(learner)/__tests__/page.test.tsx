@@ -176,7 +176,7 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it.each([
-    ['/learner', () => HomePage({}), 'Home', /^No courses yet/],
+    ['/learner', () => HomePage({}), 'Home', /^Your first course will/],
     [
       '/settings',
       () => SettingsPage({ searchParams: NO_QUERY }),
@@ -238,11 +238,22 @@ describe('in production, even with the sample setting on', () => {
   });
 
   it('shows the coach on Home before it is connected, and offers nothing that would not open', async () => {
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [myCourse()], nextCursor: null },
+    });
     await open('/learner', await HomePage({}));
     const coach = within(screen.getByRole('region', { name: 'Your coach' }));
     expect(coach.getByText('Not connected yet')).toBeTruthy();
     expect(coach.queryByRole('link')).toBeNull();
     expect(coach.queryByRole('button')).toBeNull();
+    cleanup();
+    vi.mocked(listMyCourses).mockResolvedValue({
+      ok: true,
+      data: { items: [], nextCursor: null },
+    });
+    await open('/learner', await HomePage({}));
+    expect(screen.queryByText('Not connected yet')).toBeNull();
     cleanup();
     await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
     expect(screen.queryByText('Ask your coach')).toBeNull();
@@ -291,7 +302,7 @@ describe("the person's own skills and progress", () => {
     vi.mocked(readMyProfile).mockResolvedValue({ ok: false, failure: DOWN });
     await open('/learner', await HomePage({}));
     expect(screen.getByText('We could not reach the server')).toBeTruthy();
-    expect(screen.queryByText(/^No courses yet/)).toBeNull();
+    expect(screen.queryByText(/^Your first course will/)).toBeNull();
   });
 
   it('opens a skill of the profile, by name and level, with nothing invented under it', async () => {

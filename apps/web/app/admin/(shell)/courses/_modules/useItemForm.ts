@@ -2,7 +2,7 @@
 
 import { ContentUrl } from '@open-lms/contracts';
 import { useEffect, useState } from 'react';
-import { playsInFrame } from '../../../../(learner)/_course/embed-address';
+import { playsInFrame } from '../../../../_ui/embed-address';
 import type { FieldErrors } from '../_form/course-form';
 import { askedKind, filledIn, type Filled } from '../_form/link-shown';
 import { fieldId, focusFirst } from '../_form/useCourseForm';

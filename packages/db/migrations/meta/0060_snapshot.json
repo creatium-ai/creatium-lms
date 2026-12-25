@@ -1,6 +1,6 @@
 {
-  "id": "832d4a4c-3bb1-41a6-930c-f2a31a0ccd47",
-  "prevId": "3e4ba64c-ac93-4ee8-b22a-4667b6559d09",
+  "id": "9580251f-9bc1-4746-88dd-cacda9bb1ecc",
+  "prevId": "706689ac-31e5-452d-a0a3-dc3d76aa3a36",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -462,13 +462,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'invited'"
-        },
-        "coach_memory_off": {
-          "name": "coach_memory_off",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "deactivated_at": {
           "name": "deactivated_at",
@@ -1167,6 +1160,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "canceled_at": {
           "name": "canceled_at",
           "type": "timestamp with time zone",
@@ -1270,6 +1269,10 @@
         "company_moves_connected_before_paused": {
           "name": "company_moves_connected_before_paused",
           "value": "\"company_moves\".\"paused_at\" is null or \"company_moves\".\"connected_at\" is not null"
+        },
+        "company_moves_paused_before_finished": {
+          "name": "company_moves_paused_before_finished",
+          "value": "\"company_moves\".\"finished_at\" is null or \"company_moves\".\"paused_at\" is not null"
         }
       },
       "isRLSEnabled": false
@@ -5315,12 +5318,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "coach_note": {
-          "name": "coach_note",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "recorded_at": {
           "name": "recorded_at",
           "type": "timestamp with time zone",
@@ -8871,13 +8868,6 @@
         },
         "is_on": {
           "name": "is_on",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "remembers": {
-          "name": "remembers",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

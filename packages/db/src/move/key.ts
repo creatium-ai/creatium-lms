@@ -18,7 +18,7 @@ export const tookTooLong = (pauseHours: number): SQL =>
     <= clock_timestamp() - make_interval(hours => ${pauseHours}::int)`;
 
 /** Only once the code was used: before that there is no key. */
-export const byKey = (keyHash: string) => and(eq(moves.keyHash, keyHash), goingOn);
+const byKey = (keyHash: string) => and(eq(moves.keyHash, keyHash), goingOn);
 
 /** The same, while the key still works. It stops by itself, also before the move is ended. */
 export const byWorkingKey = ({ keyHash, pauseHours }: MoveKey) =>

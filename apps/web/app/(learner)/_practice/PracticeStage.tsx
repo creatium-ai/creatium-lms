@@ -3,19 +3,13 @@
 import type { ContextLaunchResponse, LaunchResultBody } from '@open-lms/contracts';
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
+import { FRAME_NEEDS, FRAME_LIMITS } from '../../_ui/frame-policy';
 import type { LivePlayable } from '../_course/use-course';
 import { readMessage, startMessage, type PracticeKind } from './messages';
 import { Bar, Frame, Outcome, Stage } from './Practice.styles';
 import { useResult, type PracticeResult } from './use-result';
 
 const PERCENT = 100;
-/** What a page framed here may use. */
-export const FRAME_PLAYS = 'autoplay; fullscreen';
-export const FRAME_NEEDS = `microphone; camera; ${FRAME_PLAYS}; display-capture`;
-// It runs its own site with its own sign-in, but cannot move this page to another address.
-export const FRAME_LIMITS =
-  'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads allow-presentation';
-
 export interface PracticeStageProps {
   kind: PracticeKind;
   launch: ContextLaunchResponse;

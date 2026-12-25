@@ -7,7 +7,7 @@ import {
 import { listKeptResults } from '@open-lms/db';
 import { COACH_CONTENT, LINK_CONTENT, stored } from '@open-lms/db/testing';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   askToLaunch,
   contextLaunchApp,
@@ -18,6 +18,13 @@ import {
 } from '../../__tests__/context-launch-world.js';
 import { farEnd, type FarEnd } from '../../__tests__/result-sender.js';
 import { type RouteInfo } from '../../http/route.js';
+import type * as Moves from '../../move/from-new-lms.js';
+
+// Two instead of thousands, so a test can reach it. Every app here counts from nought.
+vi.mock('../../move/from-new-lms.js', async (load) => {
+  const all = await load<typeof Moves>();
+  return { ...all, limitTries: () => all.limitTries(2) };
+});
 
 const COACH = COACH_CONTENT.contentUrl;
 const OWN = 'https://assess.example.test';
@@ -158,6 +165,31 @@ describe('a link to an assessment of our own', () => {
     const forged = await post(assess, resultUrl, await forger.sign({ ...about, target: TARGET }));
     expect([forged.res.status, codeOf(forged.res.body)]).toEqual([401, 'unauthenticated']);
     expect(await scoresOf(enrolmentId)).toEqual([]);
+  });
+
+  it('asks the sender to try again when it signed with a key that is new to us', async () => {
+    const { resultUrl, launchId } = await openAssessment();
+    const about = { resultUrl, launchId, target: TARGET, score: 1 };
+    const { res } = await post(
+      assess,
+      resultUrl,
+      await assess.sign({ ...about, keyId: 'far-end-2' }),
+    );
+    expect([res.status, codeOf(res.body)]).toEqual([502, 'provider_unavailable']);
+  });
+
+  it('reads no body larger than a result needs', async () => {
+    const { resultUrl } = await openAssessment();
+    const { res } = await post(assess, resultUrl, 'x'.repeat(20_000));
+    expect([res.status, codeOf(res.body)]).toEqual([413, 'payload_too_large']);
+  });
+
+  it('answers one address only so often', async () => {
+    const { resultUrl } = await openAssessment();
+    const { app } = appWith(assess);
+    const send = () => request(app).post(new URL(resultUrl).pathname).send({ result: 'x' });
+    const statuses = [await send(), await send(), await send()].map(({ status }) => status);
+    expect(statuses).toEqual([401, 401, 429]);
   });
 });
 

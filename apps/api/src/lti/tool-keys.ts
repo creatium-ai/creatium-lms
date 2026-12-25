@@ -44,7 +44,7 @@ export type ToolKeys = (tool: Pick<LtiToolRow, 'id' | 'jwksUrl' | 'publicJwk'>) 
  * The keys a tool signs its assertions with: the one an admin pasted, or the tool's key set,
  * fetched when first needed and kept per tool and address, so a changed address starts afresh.
  */
-export function toolKeys(fetchFn: Fetch): ToolKeys {
+export function toolKeys(fetchFn: Fetch, cooldownMs = COOLDOWN_MS): ToolKeys {
   const remote = new Map<string, JWTVerifyGetKey>();
   return (tool) => {
     if (tool.publicJwk) {
@@ -61,7 +61,7 @@ export function toolKeys(fetchFn: Fetch): ToolKeys {
       }
       keys = createRemoteJWKSet(new URL(url), {
         timeoutDuration: TIMEOUT_MS,
-        cooldownDuration: COOLDOWN_MS,
+        cooldownDuration: cooldownMs,
         cacheMaxAge: CACHE_MAX_AGE_MS,
         [customFetch]: cappedFetch(fetchFn),
       });
