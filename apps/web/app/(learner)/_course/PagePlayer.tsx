@@ -1,0 +1,67 @@
+'use client';
+
+import { Button, Notice, Spinner } from '@open-lms/maker-ui';
+import type { JSX } from 'react';
+import { pageLms } from '../../_lms/page-lms';
+import { forLms } from '../../_lms/page-param';
+import { PageBody } from '../../_page/PageBody';
+import { Actions, Panel } from './CourseView.styles';
+import { useFinish } from './LinkPlayer';
+import { Under, useLessonFrame } from './look';
+import { Finish, FrameTitle, Sheet } from './PagePlayer.styles';
+import type { PlayerProps } from './players';
+import { usePage } from './use-page';
+import { Stage } from './Video.styles';
+
+const FINISHED = 'I have finished';
+
+function NotOpen({ failed, again }: { failed: boolean; again: () => void }): JSX.Element {
+  return (
+    <Panel>
+      {failed ? (
+        <>
+          <Notice tone="warning">The page could not be opened.</Notice>
+          <Actions>
+            <Button onClick={again}>Try again</Button>
+          </Actions>
+        </>
+      ) : (
+        <Spinner label="Opening the page" />
+      )}
+    </Panel>
+  );
+}
+
+/** A lesson that is read here: its words, then the way to say it was read. */
+export function PagePlayer({ live }: PlayerProps): JSX.Element {
+  const { doc, failed, again } = usePage(live);
+  const finish = useFinish(live);
+  const isFramed = useLessonFrame() !== null;
+  if (doc === null) {
+    return <NotOpen failed={failed} again={again} />;
+  }
+  // A picture sends no header of ours, so its address names the LMS.
+  const pictureAt = (id: string): string =>
+    forLms(`/learner-api/me/courses/${live.at}/pictures/${id}`, pageLms());
+  return (
+    <Stage>
+      <Sheet data-framed={isFramed || undefined}>
+        {/* The frame says it to a screen reader already. */}
+        {isFramed ? <FrameTitle aria-hidden="true">{live.course.course.title}</FrameTitle> : null}
+        <PageBody doc={doc} pictureAt={pictureAt} />
+      </Sheet>
+      {live.course.state === 'in_progress' ? (
+        <Under>
+          <Finish>
+            <Button size="lg" loading={finish.status === 'pending'} onClick={finish.run}>
+              {FINISHED}
+            </Button>
+          </Finish>
+        </Under>
+      ) : null}
+      {finish.status === 'failed' ? (
+        <Notice tone="warning">That did not save. Try again.</Notice>
+      ) : null}
+    </Stage>
+  );
+}

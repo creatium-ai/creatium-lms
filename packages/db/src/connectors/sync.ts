@@ -18,7 +18,7 @@ const ROWS_PER_INSERT = 1000;
 export type ConnectorProblem = (typeof CONNECTOR_PROBLEMS)[number];
 export type NewConnectorRecord = Omit<
   typeof connectorRecords.$inferInsert,
-  'connectionId' | 'organisationId'
+  'connectionId' | 'organisationId' | 'position'
 >;
 
 export interface DueConnection extends SealedKey {
@@ -98,8 +98,18 @@ async function forPeopleHere(
   );
 }
 
+// Counted per kind: the latest deal comes first, however many accounts were read before it.
+function placed(records: readonly NewConnectorRecord[]) {
+  const next = new Map<string, number>();
+  return records.map((record) => {
+    const position = next.get(record.kind) ?? 0;
+    next.set(record.kind, position + 1);
+    return { ...record, position };
+  });
+}
+
 /**
- * Replaces everything the connection holds with one complete read, in one step. False, with
+ * Replaces everything the connection holds with one complete read, latest first, in one step. False, with
  * nothing changed, when it was disconnected, connected again or taken over meanwhile.
  */
 export function saveSync(
@@ -123,7 +133,7 @@ export function saveSync(
     }
     const { id: connectionId, organisationId } = connection;
     await tx.delete(connectorRecords).where(eq(connectorRecords.connectionId, connectionId));
-    const records = await forPeopleHere(tx, organisationId, read);
+    const records = placed(await forPeopleHere(tx, organisationId, read));
     for (let start = 0; start < records.length; start += ROWS_PER_INSERT) {
       const rows = records.slice(start, start + ROWS_PER_INSERT);
       // A record that moves between pages while they are read can come twice.

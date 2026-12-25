@@ -1,9 +1,12 @@
 'use client';
 
 import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { actionsFor } from '../_assigned/assign-copy';
 import { DUE_COPY } from '../_due/due-copy';
+import { scoresOf } from '../_scores/score-words';
+import { Scores } from '../_scores/Scores';
 import { LEARNERS_COPY as C, STATUS_TONE } from './learners-copy';
 import type { LearnerRow } from './model';
 import * as S from './styles';
@@ -48,27 +51,75 @@ const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   </S.Name>
 );
 
-const captionOf = ({ progress, due, watched, enrolled }: LearnerRow): string =>
-  [progress, due, `Time spent: ${watched}`, `Enrolled ${enrolled}`]
-    .filter((part) => part !== null)
-    .join(' • ');
+const hasDue = ({ due }: LearnerRow): boolean => due !== null;
+const hasScore = ({ scores }: LearnerRow): boolean => scores.length > 0;
+
+const progressOf = ({ progress, completedAt }: LearnerRow): ReactNode =>
+  completedAt === null ? (
+    progress
+  ) : (
+    <>
+      {progress} <LocalDate iso={completedAt} />
+    </>
+  );
+
+const captionOf = (row: LearnerRow): JSX.Element => (
+  <>
+    {progressOf(row)}
+    {hasScore(row) ? (
+      <>
+        {' '}
+        • <Scores scores={row.scores} title={scoresOf(row.name)} inLine />
+      </>
+    ) : null}
+    {row.due === null ? null : ` • ${row.due}`}
+    {row.watched === null ? null : ` • Time spent: ${row.watched}`} • Enrolled{' '}
+    <LocalDate iso={row.enrolledAt} />
+  </>
+);
+
+/** For the menu; a row with a longer button makes the column wider. */
+const MENU_WIDTH = 76;
+
+const NOTHING_YET = 'None';
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
   {
     key: 'progress',
     header: 'Progress',
-    cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{row.progress}</Lozenge>,
+    cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{progressOf(row)}</Lozenge>,
+  },
+  {
+    key: 'score',
+    header: 'Score',
+    cell: (row) => <Scores scores={row.scores} title={scoresOf(row.name)} />,
   },
   { key: 'due', header: 'Due date', cell: (row) => row.due },
-  { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
-  { key: 'active', header: 'Last active', cell: (row) => row.lastActive },
-  { key: 'enrolled', header: 'Enrolled', cell: (row) => row.enrolled },
+  { key: 'watched', header: 'Time spent', cell: (row) => row.watched ?? NOTHING_YET },
+  {
+    key: 'active',
+    header: 'Last active',
+    cell: (row) => (row.lastActiveAt === null ? NOTHING_YET : <LocalDate iso={row.lastActiveAt} />),
+  },
+  { key: 'enrolled', header: 'Enrolled', cell: (row) => <LocalDate iso={row.enrolledAt} /> },
 ];
 
-// No column for due dates while nobody shown has one.
+/** Not everyone has these: there is no column while nobody shown does. */
+const SOME_HAVE: Readonly<Record<string, (row: LearnerRow) => boolean>> = {
+  due: hasDue,
+  score: hasScore,
+  watched: (row) => row.watched !== null,
+};
+
+const isCrowded = (rows: readonly LearnerRow[]): boolean =>
+  rows.some(hasDue) && rows.some(hasScore);
+
 const factsFor = (rows: readonly LearnerRow[]): TableColumn<LearnerRow>[] =>
-  COLUMNS.filter(({ key }) => key !== 'due' || rows.some((row) => row.due !== null));
+  COLUMNS.filter(({ key }) => {
+    const has = SOME_HAVE[key];
+    return has === undefined || rows.some(has);
+  });
 
 const columnsFor = (
   rows: readonly LearnerRow[],
@@ -81,7 +132,7 @@ const columnsFor = (
           key: 'action',
           header: 'Change',
           hideHeader: true,
-          width: 130,
+          width: MENU_WIDTH,
           cell: (row) => <RowAction row={row} actions={actions} />,
         },
       ]
@@ -91,7 +142,7 @@ const columnsFor = (
 export function LearnersList({ rows, busy, actions }: LearnersListProps): JSX.Element {
   return (
     <>
-      <S.WideOnly>
+      <S.WideOnly data-crowded={isCrowded(rows) || undefined}>
         <Table
           caption={C.table}
           columns={columnsFor(rows, actions)}

@@ -1,8 +1,8 @@
-import { PeopleQuery, ROLES, type Role } from '@open-lms/contracts';
+import { type NO_ROLE, PeopleQuery, ROLES, type Role } from '@open-lms/contracts';
 import { z } from 'zod';
 import { readParam, type AddressParams } from '../../../_list/search-state';
 import { asShown, SHOWN_ADMIN } from '../../../../_api/one-admin';
-import { askedFilter, toApiQuery } from '../../people/_list/list-state';
+import { askedFilter, PAGE_SIZE } from '../../people/_list/list-state';
 
 export const ROLES_PATH = '/admin/roles';
 export const COUNT_LIMIT = 100;
@@ -47,10 +47,17 @@ export const UNIT_MANAGERS_ID = 'managers-over-a-unit';
 export const unitManagersHref = (unit: string): string =>
   `${rolesHref({ role: FIRST_ROLE, after: null, unit })}#${UNIT_MANAGERS_ID}`;
 
-/** The people list query for one page of a role's holders. */
-export const holdersQuery = (state: RolesState): string =>
-  toApiQuery({ q: null, status: null, role: state.role, after: state.after });
+const holdersOf = (role: Role | typeof NO_ROLE, limit: number, after: string | null): string =>
+  new URLSearchParams([
+    ['role', askedFilter(role)],
+    ...(after === null ? [] : [['cursor', after]]),
+    ['limit', String(limit)],
+  ]).toString();
 
-/** The query that counts a role's holders, up to one full page. */
-export const countQuery = (role: Role): string =>
-  new URLSearchParams({ role: askedFilter(role), limit: String(COUNT_LIMIT) }).toString();
+/** The people list query for one page of who holds a role across the organisation. */
+export const holdersQuery = (state: RolesState): string =>
+  holdersOf(state.role, PAGE_SIZE, state.after);
+
+/** The query that counts a role's holders, or the people with none, up to one full page. */
+export const countQuery = (role: Role | typeof NO_ROLE): string =>
+  holdersOf(role, COUNT_LIMIT, null);

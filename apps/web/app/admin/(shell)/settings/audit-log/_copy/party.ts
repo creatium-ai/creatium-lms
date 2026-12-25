@@ -7,7 +7,7 @@ type Status = AuditParty['status'];
 
 /** Said when the API gives no name. */
 const NAMELESS: Readonly<Record<string, string>> = {
-  organisation: 'This organisation',
+  organisation: 'This organization',
   person: 'A deleted person',
   group: 'A deleted group',
   scim_token: 'A deleted directory connection',
@@ -23,6 +23,19 @@ const NAMELESS: Readonly<Record<string, string>> = {
   ai_provider: 'An AI provider whose key was removed',
   learning_path: 'A deleted learning path',
 };
+/** A directory connection does not have to be given a name. */
+interface UnnamedConnection extends AuditParty {
+  type: 'scim_token';
+  name: null;
+}
+export const isUnnamedConnection = (party: AuditParty | null): party is UnnamedConnection =>
+  party?.type === 'scim_token' && party.name === null && party.status !== 'deleted';
+const UNNAMED_CONNECTION = 'A directory connection with no name';
+/** Said before the time it was made, which tells one with no name from another. */
+export const CONNECTION_MADE = 'Directory connection made';
+/** When each directory connection was made, by its id. */
+export type ConnectionTimes = Readonly<Record<string, string>>;
+
 const UNKNOWN_PARTY = 'Something this version does not know';
 /** A change with no actor: the install itself made it, as the first setup does. */
 export const SYSTEM = 'The system';
@@ -30,6 +43,9 @@ export const SYSTEM = 'The system';
 export const partyName = (party: AuditParty | null): string => {
   if (party === null) {
     return SYSTEM;
+  }
+  if (isUnnamedConnection(party)) {
+    return UNNAMED_CONNECTION;
   }
   const { type, name } = party;
   // The API names these by their provider, such as `hubspot` or `openai`.
@@ -47,7 +63,7 @@ const KINDS: Readonly<Record<string, string>> = {
   video: 'Video',
   library_item: 'Library item',
   group_role_mapping: 'Sign-in group',
-  organisation: 'Organisation',
+  organisation: 'Organization',
   unit: 'Team or division',
   connector: 'Connector',
   connector_app: 'Connector',
@@ -76,7 +92,9 @@ const STATUS: Readonly<Record<Status, StatusWord | null>> = {
   unknown: null,
 };
 export const partyStatus = (party: AuditParty | null): StatusWord | null =>
-  party === null || party.name === null ? null : STATUS[party.status];
+  party === null || (party.name === null && !isUnnamedConnection(party))
+    ? null
+    : STATUS[party.status];
 
 /** True for a person who still has a page of their own. */
 export const hasPage = (party: AuditParty | null): party is AuditParty =>

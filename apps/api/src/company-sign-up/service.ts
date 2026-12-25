@@ -13,7 +13,6 @@ import {
   saveCompanySignUp,
   type Database,
 } from '@open-lms/db';
-import { type ApiError } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
 import { type Log } from '../http/request-context.js';
 import { type IssueSignInPass, type SignInAccounts } from '../invites/accounts.js';
@@ -30,7 +29,8 @@ import { codeHash, matchesCode, newCode, newProof } from './code.js';
 import { nameFrom } from './name.js';
 import { MINUTE_MS, signUpLimits, type SignUpLimits } from './limits.js';
 import { passwordRule, type PasswordRule } from './password-rule.js';
-import { companiesFull, taken } from './refusals.js';
+import { logCompanyMark } from './near-limit.js';
+import { companiesFull, refusalOf, taken } from './refusals.js';
 
 export interface SignUp {
   webOrigin: string;
@@ -38,6 +38,7 @@ export interface SignUp {
   mailer: Mailer;
   limits: SignUpLimits;
   password: PasswordRule;
+  membersMayMake?: boolean;
   sampleCourses?: SampleCourses;
 }
 
@@ -76,19 +77,20 @@ export function signUpSetup(
 // to the public response. Everyone gets a code. Only the mail itself says what it will do.
 async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, code: string) {
   const { accounts, mailer, limits } = setup;
-  const known = (await companyEmailKnown(db, body.email)) || (await accounts.canSignIn(body.email));
+  const hasLms = await companyEmailKnown(db, body.email);
+  const known = hasLms || (await accounts.canSignIn(body.email));
   const message = companySignUpMessage({
     ...body,
     code,
     known,
+    mayMake: hasLms ? setup.membersMayMake === true : accounts.passFor !== undefined,
     minutes: limits.minutes,
     lmsName: connectorName(process.env),
   });
   if (await closedCompanyEmail(db, body.email)) {
     return;
   }
-  const answer = await mailer.send(message);
-  if (answer.outcome !== 'sent') {
+  if ((await mailer.send(message)).outcome !== 'sent') {
     throw new Error('Mail not sent');
   }
 }
@@ -152,7 +154,7 @@ export async function check(
   if (made === 'taken' || made === 'full') {
     throw made === 'full' ? companiesFull() : taken(await nextCompanySlug(db, person.slug));
   }
-  return answer;
+  return made === 'kept' ? { existing: true as const } : answer;
 }
 
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */
@@ -166,18 +168,6 @@ function confirmed(issuePass: IssueSignInPass | undefined) {
     // The account is ready. The person can still sign in with their password or a code.
     return { ok: true } as const;
   }
-}
-
-type Refused = Exclude<Awaited<ReturnType<typeof confirmCompanySignUp>>, 'created'>;
-
-async function refusalOf(db: Database, result: Refused): Promise<ApiError> {
-  if (result === 'invalid') {
-    return invalidCode();
-  }
-  if (result === 'full') {
-    return companiesFull();
-  }
-  return taken(await nextCompanySlug(db, result.taken));
 }
 
 export async function confirm(
@@ -194,6 +184,7 @@ export async function confirm(
   const digest = await codeHash(id, secretOf(body));
   let issuePass: IssueSignInPass | undefined;
   let company = '';
+  let total: number | undefined;
   const result = await confirmCompanySignUp(
     db,
     {
@@ -205,8 +196,9 @@ export async function confirm(
     },
     {
       verify: (hash) => matchesCode(hash, digest),
-      provision: async (person) => {
+      provision: async ({ companies, ...person }) => {
         company = person.organisationId;
+        total = companies;
         issuePass = await provisionAdmin(setup.accounts, person, password);
       },
     },
@@ -214,6 +206,7 @@ export async function confirm(
   if (result !== 'created') {
     throw await refusalOf(db, result);
   }
+  logCompanyMark(log, total, maxCompanies);
   await giveToNewCompany(db, company, setup.sampleCourses, log);
   // Start the short lifetime only after the company and admin have committed.
   return confirmed(issuePass);

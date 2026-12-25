@@ -1,12 +1,13 @@
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { schema } from '@open-lms/db';
 import { seedCourse } from '@open-lms/db/testing';
 import { createApp } from '../../app.js';
 import { LMS, ltiOptions, testTool, TOOL, type TestTool } from '../../__tests__/lti-tool.js';
 import { openWorld, type Actor, type World } from '../../__tests__/world.js';
+import { type SealingKeys } from '../../lti/sealing.js';
 import { ltiSettings } from '../../lti/settings.js';
 
 let world: World;
@@ -79,6 +80,30 @@ describe('registering an LTI tool', () => {
     const plainKey = await admin.call('post', '/admin/lti/tools', tool.registration({ key }));
     expect(plainKey.status).toBe(400);
     expect(plainKey.body).toMatchObject({ error: { details: [{ path: 'key.url' }] } });
+  });
+
+  it.each([
+    ['name', { name: 'Role\0play' }, 'body.name'],
+    ['custom value', { custom: { unit: 'a\0b' } }, 'body.custom.unit'],
+  ])('refuses a control character in its %s, now and later', async (_what, change, path) => {
+    const made = await admin.call('post', '/admin/lti/tools', tool.registration());
+    const { id } = made.body as { id: string };
+    const refusals = [
+      await admin.call('post', '/admin/lti/tools', tool.registration(change)),
+      await admin.call('patch', `/admin/lti/tools/${id}`, change),
+    ];
+    for (const res of refusals) {
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({
+        error: { details: [{ path, message: 'Control characters are not allowed' }] },
+      });
+    }
+  });
+
+  it('keeps the lines of a custom value', async () => {
+    const custom = { notes: 'one\ntwo\tthree' };
+    const res = await admin.call('post', '/admin/lti/tools', tool.registration({ custom }));
+    expect(res.body).toMatchObject({ custom });
   });
 
   it('is only for those who manage the platform', async () => {
@@ -234,6 +259,34 @@ describe('platform keys', () => {
     const published = (await tool.raw().get('/lti/jwks')).body as { keys: { kid: string }[] };
     expect(published.keys.map((key) => key.kid)).toContain(kid);
     expect((await auditOf(kid)).map((row) => row.action)).toEqual(['lti_key.rotated']);
+  });
+
+  it('change only while the operator changes keys where companies sign themselves up', async () => {
+    const keys: SealingKeys = { current: randomBytes(32) };
+    const { settings } = ltiOptions();
+    if (!settings.ok) {
+      throw new Error('LTI is on in these tests');
+    }
+    const lti = ltiOptions({
+      settings: { ok: true, settings: { ...settings.settings, keyEncryptionKeys: keys } },
+    });
+    const shared = await openWorld({ lti });
+    vi.stubEnv('COMPANY_SIGN_UP', 'true').stubEnv('COMPANY_ADDRESSES', 'true');
+    try {
+      const { call } = await shared.actor(['it_admin']);
+      const rotate = async () => (await call('post', '/admin/lti/keys/rotate')).status;
+      expect(await rotate()).toBe(403);
+      expect(await shared.db.select().from(schema.ltiPlatformKeys)).toEqual([]);
+      keys.previous = randomBytes(32);
+      expect(await rotate()).toBe(201);
+      delete keys.previous;
+      expect(await rotate()).toBe(403);
+      vi.stubEnv('COMPANY_SIGN_UP', 'false');
+      expect(await rotate()).toBe(201);
+    } finally {
+      vi.unstubAllEnvs();
+      await shared.close();
+    }
   });
 });
 

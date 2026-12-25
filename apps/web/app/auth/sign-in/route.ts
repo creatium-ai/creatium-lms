@@ -1,5 +1,6 @@
-import { CompanySignInPass } from '@open-lms/contracts';
+import { CompanySignInPass, CompanySlug } from '@open-lms/contracts';
 import type { NextRequest, NextResponse } from 'next/server';
+import { companyAddresses } from '../../_api/company';
 import { PROBLEM_PATH, postTo, sendTo, sendToProblem } from '../../_auth/answers';
 import {
   ATTEMPT_COOKIE,
@@ -11,6 +12,7 @@ import {
 import { keptSignInWays } from '../../_auth/kept-sign-in-ways';
 import { authorizationUrl, endSession, type SignInHints } from '../../_auth/oidc';
 import { signInSettings, type SignInSettings } from '../../_auth/settings';
+import { smallForm } from '../../_auth/small-form';
 import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
 import { agreeToInvite } from '../../_lms/invite-consent';
 import { forgetLms } from '../../_lms/open-lms';
@@ -28,11 +30,31 @@ function retryFor(asked: string | null, entries: Entry[]): Entry | undefined {
   return entries.find((entry) => 'retry' in entry && entry.retry === id);
 }
 
+interface Typed {
+  email?: string;
+  signInPass?: string;
+  usePassword?: boolean;
+}
+
+/** What Keycloak gets in the body: nothing for a plain link to the sign-in page. */
+const inBody = ({ email, signInPass, usePassword }: Typed): Record<string, string> => ({
+  ...(email ? { login_hint: email } : {}),
+  // An existing session may belong to somebody else.
+  ...(email && signInPass ? { lms_sign_in_pass: signInPass, prompt: 'login' } : {}),
+  ...(usePassword ? { lms_use_password: '1' } : {}),
+});
+
+/** The company whose own address the sign-in goes back to. */
+function companyOf(returnTo: string): string | undefined {
+  const [, first] = returnTo.split(/[/?#]/);
+  return companyAddresses() ? CompanySlug.safeParse(first).data : undefined;
+}
+
 function begin(
   request: NextRequest,
   settings: SignInSettings,
   asked: string | null,
-  hints: SignInHints & { email?: string; signInPass?: string },
+  hints: SignInHints & Typed,
 ): NextResponse {
   const entries = unpackAttempts(request.cookies.get(ATTEMPT_COOKIE)?.value);
   const retry = retryFor(asked, entries);
@@ -41,14 +63,10 @@ function begin(
     ...attempt,
     provider: hints.provider,
     again: hints.again,
+    company: companyOf(attempt.returnTo),
   });
-  const response = hints.email
-    ? postTo(address, {
-        login_hint: hints.email,
-        // An existing session may belong to somebody else.
-        ...(hints.signInPass ? { lms_sign_in_pass: hints.signInPass, prompt: 'login' } : {}),
-      })
-    : sendTo(address);
+  const body = inBody(hints);
+  const response = Object.keys(body).length > 0 ? postTo(address, body) : sendTo(address);
   const others = entries.filter((entry) => entry !== retry);
   writeAttempts(response.cookies, [attempt, ...others], request.cookies);
   return response;
@@ -110,7 +128,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (settings === null) {
     return sendToProblem('not_configured');
   }
-  const form = await request.formData().catch(() => null);
+  const form = await smallForm(request);
   const field = (name: string): string => {
     const value = form?.get(name);
     return typeof value === 'string' ? value.trim() : '';
@@ -118,7 +136,8 @@ export async function POST(request: NextRequest): Promise<Response> {
   const email = field('email').slice(0, MAX_HINT);
   const signInPass = email ? await supportedPass(form?.get('signInPass')) : undefined;
   const returnTo = field('returnTo');
-  const response = begin(request, settings, returnTo, { email, signInPass });
+  const usePassword = field('usePassword') === '1';
+  const response = begin(request, settings, returnTo, { email, signInPass, usePassword });
   if (signInPass) {
     await signOutForPass(request, settings, response);
   }

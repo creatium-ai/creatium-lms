@@ -13,8 +13,8 @@ describe('a learner in the report', () => {
       status: 'in_progress',
       progress: '34% done',
       watched: '10 min',
-      lastActive: '3 Nov 2026',
-      enrolled: '2 Nov 2026',
+      lastActiveAt: attempt.lastActivityAt,
+      enrolledAt: aLearner().enrolledAt,
       removed: false,
     });
   });
@@ -24,8 +24,8 @@ describe('a learner in the report', () => {
       status: 'not_started',
       progress: 'Not started',
       share: 0,
-      watched: 'None',
-      lastActive: 'None',
+      watched: null,
+      lastActiveAt: null,
     });
   });
 
@@ -33,7 +33,8 @@ describe('a learner in the report', () => {
     const learner = aLearner({ completedAt: DONE, attempt: { ...attempt, progress: 0.9 } });
     expect(toRow(learner)).toMatchObject({
       status: 'completed',
-      progress: 'Completed 5 Nov 2026',
+      progress: 'Completed',
+      completedAt: DONE,
       share: 1,
     });
   });
@@ -55,16 +56,17 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner({ attempt: opened }))).toMatchObject({
       status: 'in_progress',
       progress: 'Started',
-      watched: 'None',
+      watched: null,
     });
   });
 
   it('knows someone who completed it before attempts were recorded', () => {
     expect(toRow(aLearner({ attempt: null, completedAt: DONE }))).toMatchObject({
       status: 'completed',
-      progress: 'Completed 5 Nov 2026',
+      progress: 'Completed',
+      completedAt: DONE,
       share: 1,
-      lastActive: '5 Nov 2026',
+      lastActiveAt: DONE,
     });
   });
 

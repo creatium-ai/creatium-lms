@@ -17,13 +17,18 @@ export interface InvitedPerson {
    * set for an invite: its link can be passed on.
    */
   mailboxProven?: true;
+  /**
+   * An emailed code may let them in before they open their invite. Left out for a company that has
+   * its own sign-in service: that service alone says who may come in.
+   */
+  codeBeforeJoin?: boolean;
 }
 
 /** By the setting and the one list of roles that need a code: the ones sign-in itself goes by. */
 export const secondStepFor = (roles: readonly string[]): boolean =>
   adminMfaRequired(process.env) && roles.some(needsCode);
 
-/** Available only after the account just created has accepted its first password. */
+/** Available only for an account that had no way in until a moment ago, and was given its first. */
 export type IssueSignInPass = () => string | undefined;
 
 /**
@@ -42,6 +47,13 @@ export interface FirstPassword {
   /** Sets a password only on an account that has none, and never replaces one. */
   choose(person: InvitedPerson, password: string): Promise<PasswordChosen>;
 }
+
+/**
+ * Lets whoever holds a working invite link into the account that waits for them: with the first
+ * password they chose, or without one, to sign in by emailed code. An account that can be signed
+ * in to already is refused as `ready` and never changed.
+ */
+export type JoinByInvite = (person: InvitedPerson, password?: string) => Promise<PasswordChosen>;
 
 /** For someone who signs in with an emailed code and chose no password. */
 export interface ByCode {
@@ -109,6 +121,8 @@ export interface SignInAccounts {
   passFor?(email: string): Promise<{ signInId: string; signInPass?: string } | undefined>;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
+  /** There only when an invited person can come in through their link, without another sign-in. */
+  readonly join?: JoinByInvite;
   /** There only when accounts can be made that need no password. */
   readonly byCode?: ByCode;
   /** There only when people can change their own password and authenticator through the LMS. */

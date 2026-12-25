@@ -189,6 +189,11 @@
   color: #cfcfcf;
 }
 
+.standing strong {
+  font-weight: 600;
+  color: #fff;
+}
+
 @media (width < 700px) {
   .player {
     padding: 56px 12px;
@@ -201,6 +206,13 @@
   /* Leave the corner for the cross, even when the buttons wrap. */
   .player [data-package] > :first-child {
     padding-right: 40px;
+  }
+}
+
+/* Size the grid row that contains the interactive window. */
+@media (height >= 800px) {
+  .lesson:has(> .window[data-talks]) {
+    --tall: min(960px, 100svh - 120px);
   }
 }
 

@@ -4,6 +4,7 @@ import type { PasswordResult } from '../../_actions/create-password';
 import * as C from '../copy';
 import {
   INVITE,
+  NAME,
   showCreate,
   SIGN_IN_PATH,
   TYPED,
@@ -43,8 +44,17 @@ const TO_SIGN_IN = {
   fields: { returnTo: INVITE.landing, email: INVITE.email },
 };
 
-describe('once the password is created', () => {
-  it('goes on to sign-in by itself, for the same page and person as the button did before', async () => {
+const PASS = ['one', 'use', 'pass'].join('-');
+
+describe('once they have joined', () => {
+  it('goes on by itself with the pass, in the body, so there is no second sign-in', async () => {
+    await sent({ kind: 'set', signInPass: PASS });
+    const fields = { ...TO_SIGN_IN.fields, signInPass: PASS };
+    await waitFor(() => expect(signIn.asked).toEqual([{ ...TO_SIGN_IN, fields }]));
+    expect(window.location.href).not.toContain(PASS);
+  });
+
+  it('goes on to sign in as this person when no pass came', async () => {
     await sent({ kind: 'set' });
     await waitFor(() => expect(signIn.asked).toEqual([TO_SIGN_IN]));
     expect(heading().textContent).toBe(C.CREATED);
@@ -52,7 +62,7 @@ describe('once the password is created', () => {
 
   it('keeps the button, for a browser that did not go on', async () => {
     const { user } = await sent({ kind: 'set' });
-    await user.click(await screen.findByRole('button', { name: C.CONTINUE }));
+    await user.click(await screen.findByRole('button', { name: C.OPEN }));
     expect(signIn.asked).toEqual([TO_SIGN_IN, TO_SIGN_IN]);
   });
 
@@ -69,11 +79,11 @@ describe('once the password is created', () => {
 
 describe('a password the server refused', () => {
   it("shows the server's line under the field, and goes back to it", async () => {
-    const { password, confirm } = await sent({ kind: 'refused', message: 'Use a number.' });
+    const { password, name } = await sent({ kind: 'refused', message: 'Use a number.' });
     await waitFor(() => expect(password().getAttribute('aria-invalid')).toBe('true'));
     expect(screen.getByText('Use a number.')).toBeTruthy();
     expect(document.activeElement).toBe(password());
-    expect(confirm().getAttribute('aria-invalid')).toBeNull();
+    expect(name().getAttribute('aria-invalid')).toBeNull();
     expect(password().value).toBe(TYPED);
     expect(signIn.asked).toEqual([]);
   });
@@ -97,12 +107,12 @@ describe('when no clear answer came', () => {
   it.each(['unavailable', 'wait'] as const)(
     'announces "%s" above the button and keeps what was typed',
     async (kind) => {
-      const { password, confirm } = await sent({ kind });
+      const { password, name } = await sent({ kind });
       const alert = await screen.findByRole('alert');
       expect(alert.textContent).toBe(C.FORM_PROBLEMS[kind]);
       expect(alert.contains(screen.getByRole('button', { name: C.TRY_AGAIN }))).toBe(false);
       expect(password().value).toBe(TYPED);
-      expect(confirm().value).toBe(TYPED);
+      expect(name().value).toBe(NAME);
       expect(screen.getByRole('button', { name: C.CREATE })).toBeTruthy();
     },
   );
@@ -142,29 +152,29 @@ describe('when no clear answer came', () => {
 
   it('says the same when the call itself fails', async () => {
     const shown = showCreate();
-    shown.create.mockRejectedValue(new Error('offline'));
+    shown.join.mockRejectedValue(new Error('offline'));
     await shown.fill(TYPED);
     await shown.send();
     expect((await screen.findByRole('alert')).textContent).toBe(C.FORM_PROBLEMS.unavailable);
   });
 
   it('sends the same password again from "Try again", and goes on when that works', async () => {
-    const { user, create } = await sent({ kind: 'unavailable' });
-    create.mockResolvedValue({ kind: 'set' });
+    const { user, join } = await sent({ kind: 'unavailable' });
+    join.mockResolvedValue({ kind: 'set' });
     await user.click(await screen.findByRole('button', { name: C.TRY_AGAIN }));
     await waitFor(() => expect(signIn.asked).toEqual([TO_SIGN_IN]));
-    expect(create).toHaveBeenCalledTimes(2);
-    expect(create).toHaveBeenLastCalledWith(TYPED);
+    expect(join).toHaveBeenCalledTimes(2);
+    expect(join).toHaveBeenLastCalledWith({ name: NAME, password: TYPED });
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
-describe('when a password cannot be created through this link any more', () => {
-  it('says a password already exists, and offers sign-in as this person', async () => {
+describe('when nobody can join through this link any more', () => {
+  it('says the account is ready, and offers sign-in as this person', async () => {
     const { user } = await sent({ kind: 'has_password' });
     await waitFor(() => expect(heading().textContent).toBe(C.HAS_PASSWORD));
     expect(document.activeElement).toBe(heading());
-    expect(screen.queryByLabelText(C.PASSWORD)).toBeNull();
+    expect(screen.queryByLabelText(C.PASSWORD_OPTIONAL)).toBeNull();
     await user.click(screen.getByRole('button', { name: C.SIGN_IN }));
     expect(signIn.asked).toEqual([TO_SIGN_IN]);
   });
@@ -182,12 +192,12 @@ describe('when a password cannot be created through this link any more', () => {
     await waitFor(() => expect(heading().textContent).toBe(C.NOT_VALID));
     expect(document.activeElement).toBe(heading());
     expect(screen.getByText(C.ASK_ADMIN)).toBeTruthy();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button').textContent).toBe(C.SIGN_IN);
   });
 
   it('falls back to plain sign-in when no account is waiting for a password', async () => {
     const { user } = await sent({ kind: 'no_account' });
-    await waitFor(() => expect(heading().textContent).toBe(C.INVITED));
+    await waitFor(() => expect(heading().textContent).toBe(C.joinTitle(INVITE.organisationName)));
     await user.click(screen.getByRole('button', { name: C.CONTINUE }));
     expect(signIn.asked).toEqual([TO_SIGN_IN]);
   });

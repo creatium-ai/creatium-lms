@@ -9,6 +9,8 @@ export interface Joining {
   secondStep: boolean;
   /** Whether they choose their first password through the link: not where another sign-in is used. */
   choosesPassword: boolean;
+  /** Whether they can sign in already, so there is nothing for them to make. */
+  hasAccount?: boolean;
 }
 
 interface RoleWords {
@@ -43,7 +45,7 @@ export const ROLE_WORDS: Readonly<Record<Role, RoleWords>> = {
   },
 };
 
-const START = 'Create a password, add your name, and you can start.';
+const START = 'Add your name and you can start.';
 const CODE =
   'Have an authenticator app ready on your phone. You may be asked to scan a QR code the first time you sign in.';
 
@@ -54,8 +56,16 @@ function wordsFor(roles: readonly string[]): RoleWords | undefined {
     : Object.entries(ROLE_WORDS).find(([role]) => roles.includes(role))?.[1];
 }
 
-/** What someone joins as and what they need for it, a paragraph each. */
-export function joiningLines({ roles, secondStep, choosesPassword }: Joining): Sentence[] {
+/**
+ * What someone joins as and what they need for it, a paragraph each. Someone who has an account
+ * knows the LMS, and hears only of a code they may not have needed so far.
+ */
+export function joiningLines(joining: Joining): Sentence[] {
+  const { roles, secondStep, choosesPassword, hasAccount } = joining;
+  const code = secondStep ? [{ before: CODE }] : [];
+  if (hasAccount) {
+    return code;
+  }
   const words = wordsFor(roles);
   return [
     ...(words
@@ -68,6 +78,6 @@ export function joiningLines({ roles, secondStep, choosesPassword }: Joining): S
         ]
       : []),
     ...(words === LEARNER && choosesPassword ? [{ before: START }] : []),
-    ...(secondStep ? [{ before: CODE }] : []),
+    ...code,
   ];
 }

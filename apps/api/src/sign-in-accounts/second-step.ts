@@ -27,6 +27,22 @@ export function logFault(log: Log, msg: string, personId: string, fault: Account
   });
 }
 
+/** Runs one job for one person. A fault is logged by ids, step and status, and thrown on. */
+export async function logged<T>(
+  log: Log,
+  { personId }: Pick<InvitedPerson, 'personId'>,
+  job: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await job();
+  } catch (err) {
+    if (err instanceof AccountsFault) {
+      logFault(log, 'invite account request failed', personId, err);
+    }
+    throw err;
+  }
+}
+
 const ROLE_FAILED = 'invite account role failed';
 
 async function give({ call, log, role }: RoleGiver, personId: string, account: Account) {
@@ -38,13 +54,14 @@ async function give({ call, log, role }: RoleGiver, personId: string, account: A
 /**
  * At the invite: the role for an account nobody can sign in to yet, so its first sign-in is
  * asked for a code. An account that can be signed in to already is left as it is. A fault here
- * is logged and goes no further: the account is there and the invite goes out.
+ * is logged and goes no further: the account is there and the invite goes out. Answers whether the
+ * account waits for its first sign-in with the role on it.
  */
 export async function roleAtInvite(
   giver: RoleGiver,
   person: InvitedPerson,
   found: Account | undefined,
-): Promise<void> {
+): Promise<boolean> {
   const { call, log } = giver;
   const { personId, email } = person;
   try {
@@ -54,14 +71,16 @@ export async function roleAtInvite(
     }
     if (await isInUse(call, account, person)) {
       log({ level: 'info', msg: 'invite account role skipped', personId });
-      return;
+      return false;
     }
     await give(giver, personId, account);
+    return true;
   } catch (err) {
     if (!(err instanceof AccountsFault)) {
       throw err;
     }
     logFault(log, ROLE_FAILED, personId, err);
+    return false;
   }
 }
 

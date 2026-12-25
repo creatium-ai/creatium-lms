@@ -5,7 +5,7 @@ import type { PersonUnitRole } from '@open-lms/contracts';
 import type { JSX } from 'react';
 import { ActionLink } from '../../../_ui/parts';
 import { ROLES_PATH } from '../../roles/_state/address';
-import { roleLabel } from '../_copy/roles';
+import { roleOver } from '../_copy/roles';
 import * as S from './styles';
 import type { TeamRolesView } from './team-roles';
 
@@ -29,7 +29,7 @@ function Held({ items, more }: { items: readonly PersonUnitRole[]; more: boolean
   return (
     <>
       {byRole(items).map(([role, units]) => {
-        const label = `${roleLabel(role)} over`;
+        const label = roleOver(role);
         return (
           <S.TeamRole key={role}>
             <S.Small>{label}</S.Small>

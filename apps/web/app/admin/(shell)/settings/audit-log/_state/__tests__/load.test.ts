@@ -9,6 +9,9 @@ import { loadAudit } from '../load';
 
 vi.mock('../../../../../../_api/audit-events', () => ({ fetchAuditEvents: vi.fn() }));
 vi.mock('../../../../../../_api/people', () => ({ loadPerson: vi.fn() }));
+vi.mock('../connections', () => ({
+  connectionTimesOf: vi.fn().mockResolvedValue({ t1: '2026-10-14T14:20:00.000Z' }),
+}));
 vi.mock('../units', () => ({ unitNamesOf: vi.fn().mockResolvedValue({ u1: 'Sales' }) }));
 
 const page = (items: AuditEvent[], nextCursor: string | null = null) =>
@@ -28,6 +31,7 @@ describe('reading a page of the log', () => {
       state: NO_FILTERS,
       records: [event],
       units: { u1: 'Sales' },
+      connections: { t1: '2026-10-14T14:20:00.000Z' },
       next: 'c2',
       recovered: false,
       names: { who: null, about: null },

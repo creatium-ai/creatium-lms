@@ -2,8 +2,9 @@
 
 import { useState, type JSX } from 'react';
 import { ITEM_KIND_LABEL } from '../../_courses/course-row';
+import { AndDueDay } from '../../_courses/DueDay';
 import { LocalDate } from '../../_courses/LocalDate';
-import { longDay, progressOf, type Course as CourseData } from '../../_learning/model';
+import { progressOf, type Course as CourseData } from '../../_learning/model';
 import { CourseRow, type RowData } from './CourseRow';
 import styles from './course.module.css';
 import ui from './ui.module.css';
@@ -46,7 +47,13 @@ function Standing({ course }: { course: CourseData }): JSX.Element {
       </p>
     );
   }
-  return <p>{course.due === null ? count : `${count} · Due ${longDay(course.due)}`}</p>;
+  const { due, overdue = false } = course;
+  return (
+    <p>
+      {count}
+      <AndDueDay due={due === null ? null : { at: due, overdue }} />
+    </p>
+  );
 }
 
 /** Everything in one course, in one list. */

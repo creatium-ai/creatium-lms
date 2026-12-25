@@ -17,6 +17,7 @@ export const FIELD_ERRORS = {
   objectives: 'There are more than 8 lines. Keep the 8 that matter most.',
   category: 'Keep the category to 60 characters or fewer, on one line.',
   url: 'Give a full address that starts with https:// or http://, without a name or password.',
+  urlTooLong: 'This address is too long. Use one of up to 2,048 characters.',
   length: 'Give the length in whole minutes and seconds, up to 24 hours.',
   lengthNeeded: 'A published video needs its length. Give it in minutes and seconds.',
   percent: 'Give a whole number from 1 to 100.',

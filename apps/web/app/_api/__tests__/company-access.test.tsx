@@ -146,7 +146,7 @@ it.each([
   ['organisation.closed', 'Closed'],
   ['organisation.reopened', 'Reopened'],
 ])('names %s in both the audit log and recent activity', (action, verb) => {
-  expect(actionLabel(action)).toBe(verb + ' the organisation');
+  expect(actionLabel(action)).toBe(verb + ' the organization');
   expect(
     toActivity(
       {

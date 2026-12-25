@@ -3,6 +3,7 @@
 import type { ErrorDetail, PersonStatus, Role } from '@open-lms/contracts';
 import {
   ANY_ADMIN,
+  ANY_MANAGER,
   LIMITS,
   NO_ROLE,
   ROLES,
@@ -89,7 +90,7 @@ export function readQuery(query: URLSearchParams): Read<PeopleFilter> {
   const filter: PeopleFilter = {
     q,
     status: readChoice(query, 'status', STATUSES, details),
-    role: readChoice(query, 'role', [...ROLES, ANY_ADMIN, NO_ROLE], details),
+    role: readChoice(query, 'role', [...ROLES, ANY_ADMIN, ANY_MANAGER, NO_ROLE], details),
     limit: readLimit(query.get('limit'), details),
   };
   const cursor = query.get('cursor');

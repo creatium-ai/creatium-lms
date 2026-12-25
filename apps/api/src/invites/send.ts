@@ -3,8 +3,9 @@ import { requireOpenCompany, recordInviteMail, type Database } from '@open-lms/d
 import { type Log } from '../http/request-context.js';
 import { inviteMessage } from '../mail/invite-message.js';
 import { type MailResult } from '../mail/mailer.js';
+import { type CompanyLook } from './company-look.js';
 import { companiesSignUp } from '../my-lms/settings.js';
-import { ensureAccounts, ensureAccountWithin, personFor } from './account-step.js';
+import { ensureAccounts, ensureForMail, personFor } from './account-step.js';
 import { inviteUrl, type LinkSecret } from './link.js';
 import { type ReadySetup } from './setup.js';
 
@@ -19,6 +20,8 @@ export interface Sender {
   organisationId: string;
   organisationName: string;
   inviterName?: string;
+  /** The company's own address and look, on an install where companies have an address. */
+  company?: CompanyLook;
 }
 
 export interface ToSend {
@@ -30,6 +33,8 @@ export interface ToSend {
   roles: readonly string[];
   /** Whether one of those needs a one-time code. */
   secondStep: boolean;
+  /** Whether they can sign in already. For their mail alone: whoever invited is not told. */
+  hasAccount?: boolean;
 }
 
 /**
@@ -46,16 +51,19 @@ export interface Sent {
 // Mails one link and writes down how it went. Logs ids only: never the address or the link.
 async function mailInvite(deps: InviteDeps, from: Sender, item: ToSend): Promise<MailResult> {
   const { db, setup, log } = deps;
-  const { inviteId, personId, email, secret, roles, secondStep } = item;
+  const { inviteId, personId, email, secret, roles, secondStep, hasAccount } = item;
+  const choosesPassword = setup.accounts.firstPassword !== undefined;
   const result = await setup.mailer.send({
     to: email,
     ...inviteMessage({
       organisationName: from.organisationName,
       inviterName: from.inviterName,
       recipientEmail: email,
-      inviteUrl: inviteUrl(setup.webOrigin, secret),
+      inviteUrl: inviteUrl(setup.webOrigin, secret, from.company?.slug),
+      logoUrl: from.company?.logoUrl,
+      primaryColor: from.company?.color,
       expiresInDays: INVITE_LIMITS.expiryDays,
-      joining: { roles, secondStep, choosesPassword: setup.accounts.firstPassword !== undefined },
+      joining: { roles, secondStep, choosesPassword, hasAccount },
     }),
   });
   await recordInviteMail(db, { inviteId, tokenHash: secret.hash }, result.outcome);
@@ -107,9 +115,10 @@ async function mailWithin(
   }
 }
 
-function toSent({ setup }: InviteDeps, item: ToSend, { outcome }: MailResult): Sent {
+function toSent({ setup }: InviteDeps, from: Sender, item: ToSend, { outcome }: MailResult): Sent {
   const byHand = outcome !== 'sent' && !(setup.mailer.configured && companiesSignUp(process.env));
-  return { mail: outcome, ...(byHand ? { link: inviteUrl(setup.webOrigin, item.secret) } : {}) };
+  const link = () => inviteUrl(setup.webOrigin, item.secret, from.company?.slug);
+  return { mail: outcome, ...(byHand ? { link: link() } : {}) };
 }
 
 /** Makes the account, then mails one link: each within its own time. */
@@ -117,8 +126,9 @@ export async function sendInvite(deps: InviteDeps, from: Sender, item: ToSend): 
   await requireOpenCompany(deps.db, from.organisationId);
   const { accounts, accountTimeoutMs: ms } = deps.setup;
   const wanted = { person: personFor(from, item), inviteId: item.inviteId, ms };
-  await ensureAccountWithin({ accounts, log: deps.log }, wanted);
-  return toSent(deps, item, await mailWithin(deps, from, item, deps.setup.sendTimeoutMs));
+  const hasAccount = await ensureForMail({ accounts, log: deps.log }, wanted);
+  const known = { ...item, hasAccount };
+  return toSent(deps, from, item, await mailWithin(deps, from, known, deps.setup.sendTimeoutMs));
 }
 
 const AT_ONCE = 5;
@@ -146,9 +156,9 @@ export async function sendInvites(
   items: readonly ToSend[],
 ): Promise<Map<string, Sent>> {
   const sent = new Map<string, Sent>();
-  await ensureAccounts(deps, from, items);
+  const ready = await ensureAccounts(deps, from, items);
   const deadline = Date.now() + deps.setup.batchTimeoutMs;
-  const queue = [...items];
+  const queue = items.map((item) => ({ ...item, hasAccount: ready.has(item.personId) }));
   let stopped = false;
   const work = async (): Promise<void> => {
     for (let item = queue.shift(); item; item = queue.shift()) {
@@ -156,7 +166,7 @@ export async function sendInvites(
       const result =
         stopped || left <= 0 ? await skip(deps, item) : await mailWithin(deps, from, item, left);
       stopped ||= stopsTheRest(result);
-      sent.set(item.email, toSent(deps, item, result));
+      sent.set(item.email, toSent(deps, from, item, result));
     }
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));

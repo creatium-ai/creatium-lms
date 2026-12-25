@@ -59,7 +59,7 @@ export function DetailsPanel(props: DetailsPanelProps): JSX.Element {
           </S.Changes>
           {/* Beside the button that was pressed: the top of the page can be out of sight. */}
           <Messages>
-            <PublishMessage outcome={publishing.outcome} />
+            <PublishMessage outcome={publishing.outcome} state={state} />
             <DeleteMessage refused={deleting.refused} />
           </Messages>
         </S.PanelCard>

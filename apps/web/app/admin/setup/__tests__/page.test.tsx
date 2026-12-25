@@ -105,6 +105,17 @@ it('reads setup before rendering for a person with just platform.manage', async 
   expect(screen.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeTruthy();
 });
 
+it('skips email settings when the account can use several LMSs', async () => {
+  vi.mocked(loadMe).mockResolvedValue({
+    kind: 'ok',
+    me: { ...personWith('admin'), manyLms: true },
+  });
+  vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
+  renderInTheme(await Setup());
+  expect(screen.getByRole('list', { name: 'Setup steps' }).children).toHaveLength(3);
+  expect(loadMailSettings).not.toHaveBeenCalled();
+});
+
 it('offers a retry and the safe reference if saved answers could not be read', async () => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: false, kind: 'unreadable', requestId: 'req-52' });
   renderInTheme(await Setup());
@@ -146,6 +157,7 @@ it.each([
 it.each([
   ['paper', '/photo.webp'],
   ['studio', '/room.webp'],
+  ['atlas', '/photo.webp'],
 ] as const)('shows a photo in the preview of the %s theme, not its paper', async (theme, src) => {
   vi.mocked(fetchSetup).mockResolvedValue({ ok: true, data: FRESH });
   vi.mocked(loadBrand).mockResolvedValue({ ...PLAIN, theme });

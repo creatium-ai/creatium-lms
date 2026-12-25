@@ -12,6 +12,8 @@ import org.keycloak.models.credential.PasswordCredentialModel;
 final class CodeAccount {
   /** Given by the LMS, last of all, to an account it made without a password (docs/deploy.md). */
   static final String MARK = "lms-signs-in-by-code";
+  /** Given by the LMS to an account it made for an invite, until the person first comes in. */
+  static final String INVITED = "lms-invited";
   private static final String ADMIN_ROLE = "lms-admin";
 
   private CodeAccount() {}
@@ -35,6 +37,23 @@ final class CodeAccount {
     }
   }
 
+  /**
+   * An invited person came in with an emailed code. From now on the account is theirs, so the LMS
+   * must find the lasting mark on it: an invite link could else still choose its password.
+   */
+  static void cameIn(AuthenticationFlowContext context, UserModel person) {
+    RoleModel invited = context.getRealm().getRole(INVITED);
+    RoleModel mark = context.getRealm().getRole(MARK);
+    if (mark != null && holds(person, invited)) {
+      person.grantRole(mark);
+      person.deleteRoleMapping(invited);
+    }
+  }
+
+  private static boolean holds(UserModel person, RoleModel role) {
+    return role != null && person.hasDirectRole(role);
+  }
+
   private static AccountRules rules(AuthenticationFlowContext context, UserModel person) {
     RealmModel realm = context.getRealm();
     RoleModel admin = realm.getRole(ADMIN_ROLE);
@@ -43,10 +62,11 @@ final class CodeAccount {
     return new AccountRules(
         usable(context, person),
         credentials.isConfiguredFor(PasswordCredentialModel.TYPE),
-        mark != null && person.hasDirectRole(mark),
+        holds(person, mark) || (mark != null && holds(person, realm.getRole(INVITED))),
         linked(context, person),
         admin != null && person.hasRole(admin),
-        credentials.isConfiguredFor(OTPCredentialModel.TYPE));
+        credentials.isConfiguredFor(OTPCredentialModel.TYPE),
+        person.isEmailVerified());
   }
 
   private static boolean usable(AuthenticationFlowContext context, UserModel person) {

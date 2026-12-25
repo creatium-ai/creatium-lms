@@ -1,31 +1,28 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { InvitePage } from '../pages/invite-page';
+import { inviteByMail, signUpWithEmail } from './parts/join';
+import { inbox } from './parts/mail';
 import { enterCode, setUpCode } from './parts/people';
 
-const MAIL = 'http://127.0.0.1:8025/api/v1';
 const EMAIL = 'iris.wood@example.test';
 const COMPANY = 'Willow Works';
 
-interface Mail {
-  ID: string;
-  To: { Address: string }[];
-}
+const SIGN_IN = '#kc-form-login, #lms-email-code, #lms-code-form, input[name=firstName]';
 
-async function inbox() {
-  const response = await fetch(`${MAIL}/messages`);
-  const { messages } = (await response.json()) as { messages: Mail[] };
-  return messages.filter((mail) => mail.To.some((to) => to.Address === EMAIL)).map((m) => m.ID);
-}
-
-async function signUpCode() {
-  await expect.poll(async () => (await inbox()).length).toBe(1);
-  const [id] = await inbox();
-  const response = await fetch(`${MAIL}/message/${id}`);
-  const { Text } = (await response.json()) as { Text: string };
-  const code = /\b\d{6}\b/.exec(Text)?.[0];
-  if (!code) {
-    throw new Error('The sign-up email had no code.');
-  }
-  return code;
+/**
+ * Opens the link in a browser of their own and gives a name and a password. This
+ * install emails no sign-in codes, so it asks for one.
+ */
+async function join(browser: Browser, link: string, name: string): Promise<Page> {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const invited = new InvitePage(page);
+  await page.goto(link);
+  await expect(invited.heading).toHaveText(`Join ${COMPANY}`);
+  await invited.name.fill(name);
+  await invited.password.fill(process.env.PERSON_PASSWORD ?? '');
+  await invited.joinButton.click();
+  return page;
 }
 
 // The sign-up code, the proof, the pass and the authenticator setup must stay out of CI artifacts.
@@ -33,16 +30,10 @@ test.use({ baseURL: 'http://localhost:3000', trace: 'off', screenshot: 'off' });
 
 test('one email opens the new company’s setup, after the authenticator this install requires', async ({
   page,
+  browser,
 }) => {
-  await page.goto('/sign-up');
-  await page.getByLabel('Company name').fill(COMPANY);
-  await expect(page.getByText('localhost:3000/willow-works', { exact: true })).toBeVisible();
-  await page.getByLabel('Work email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  // The sixth digit sends the code by itself.
-  await page.getByLabel('Code', { exact: true }).fill(await signUpCode());
-  await page.getByLabel('New password').fill(process.env.PERSON_PASSWORD ?? '');
-  await page.getByRole('button', { name: 'Save password' }).click();
+  test.slow();
+  await signUpWithEmail(page, COMPANY, EMAIL);
 
   // This install sets REQUIRE_ADMIN_MFA, so an authenticator is set up first. A password or an
   // email code asked for here would be a second sign-in.
@@ -53,5 +44,24 @@ test('one email opens the new company’s setup, after the authenticator this in
   await expect(page).toHaveURL('/admin/setup');
   await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
   await expect(page.getByText(COMPANY, { exact: true }).first()).toBeVisible();
-  expect(await inbox()).toHaveLength(1);
+  expect(await inbox(EMAIL)).toHaveLength(1);
+
+  await test.step('an invited learner is in the LMS after one page', async () => {
+    const link = await inviteByMail(page, 'noor.halim@example.test');
+    const learner = await join(browser, link, 'Noor');
+    await expect(learner).toHaveURL('/learner');
+    await expect(learner.locator(SIGN_IN)).toHaveCount(0);
+    await learner.context().close();
+  });
+
+  await test.step('an invited admin is asked for the authenticator, and nothing else', async () => {
+    const link = await inviteByMail(page, 'tomas.reyes@example.test', 'Admin');
+    const admin = await join(browser, link, 'Tomas Reyes');
+    await expect(admin.locator('input[name=totp]').or(admin.locator(SIGN_IN))).toBeVisible();
+    await expect(admin.locator(SIGN_IN)).toHaveCount(0);
+    // As for the founder above: the first code sets the authenticator up, the next one signs in.
+    await enterCode(admin, await setUpCode(admin));
+    await expect(admin).toHaveURL(/\/admin/);
+    await admin.context().close();
+  });
 });

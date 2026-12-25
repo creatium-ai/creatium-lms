@@ -38,7 +38,7 @@ const PRICE: CourseCard = {
   title: 'Handling price objections',
   kind: 'link',
   state: 'published',
-  changed: '2 Nov 2026',
+  changed: '2026-11-01T20:00:00.000Z',
   thumbnailUrl: OWN_PICTURE,
   coverPhoto: null,
   coverVersion: null,
@@ -94,8 +94,15 @@ describe('the courses list', () => {
     expect(router.replace).toHaveBeenLastCalledWith('/admin/courses?view=list', { scroll: false });
     rerender(<CoursesScreen view={view({ state: { ...FIRST, look: 'list' } })} />);
     const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
-    expect(row.getByText('2 Nov 2026')).toBeTruthy();
     expect(row.getByRole('link').getAttribute('href')).toBe(`/admin/courses/${PRICE.id}`);
+  });
+
+  it('says in a row on which day of the reader’s own a course changed', () => {
+    vi.stubEnv('TZ', 'Asia/Kolkata');
+    show(view({ state: { ...FIRST, look: 'list' } }));
+    const row = within(screen.getByRole('row', { name: /Handling price objections/ }));
+    expect(row.getByText('2 Nov 2026')).toBeTruthy();
+    vi.unstubAllEnvs();
   });
 
   it('says on a card and in a row that learners do not see a draft', () => {
@@ -306,5 +313,23 @@ describe('the courses that are assigned on their own', () => {
   it('say so when there are none', () => {
     showOwn(view({ courses: [] }));
     expect(screen.getByText('Nothing is assigned on its own')).toBeTruthy();
+  });
+});
+
+describe('a page of the list that has nothing on it', () => {
+  const emptied = view({ courses: [], state: { ...FIRST, q: 'price', after: 'c2' } });
+
+  it('says the page is empty, not that nothing matches, and leads to the first page', () => {
+    show(emptied);
+    expect(screen.getByText('This page is empty')).toBeTruthy();
+    expect(screen.queryByText('No courses match')).toBeNull();
+    const back = screen.getByRole('link', { name: 'Go to the first page' });
+    expect(back.getAttribute('href')).toBe('/admin/courses?q=price');
+  });
+
+  it('does not say there are no courses yet', () => {
+    show(view({ courses: [], state: { ...FIRST, after: 'c2' } }));
+    expect(screen.queryByText('No courses yet')).toBeNull();
+    expect(screen.getByText('This page is empty')).toBeTruthy();
   });
 });

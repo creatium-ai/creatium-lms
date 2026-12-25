@@ -11,8 +11,12 @@ export const INVITE_TOKENS = {
   joined: 'mock-invite-joined',
   ready: 'mock-invite-ready',
   none: 'mock-invite-none',
-  /** The account needs its first password, and takes one. */
+  /** The account waits for its person: it asks for a name, and a password if they want one. */
   password: 'mock-invite-password',
+  /** The LMS has the name, and no code can be emailed there: only a password is asked for. */
+  passwordRequired: 'mock-invite-password-required',
+  /** From a company with an address and a photo of its own (see company.ts). */
+  company: 'mock-invite-company',
   // Each of these opens like `password`; something happens before the password is sent.
   passwordSet: 'mock-invite-password-set',
   passwordNone: 'mock-invite-password-none',

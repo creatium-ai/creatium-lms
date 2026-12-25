@@ -2,7 +2,7 @@ import { jira } from '@corsair-dev/jira';
 import { z } from 'zod';
 import { catalogProvider, type CatalogSource } from './catalog.js';
 import { readJson } from './read-json.js';
-import { linkAt, parsed, readPages } from './recent.js';
+import { changedAt, linkAt, parsed, readPages } from './recent.js';
 import { titleOf } from './title.js';
 import { ConnectorError, type PersonalProvider } from './types.js';
 
@@ -22,13 +22,13 @@ const Issues = z.object({
     z.object({
       id: z.string().regex(/^\d{1,30}$/),
       key: z.string().regex(/^[A-Z][A-Z0-9_]*-\d+$/),
-      fields: z.object({ summary: z.string().nullish() }),
+      fields: z.object({ summary: z.string().nullish(), updated: z.string().nullish() }),
     }),
   ),
 });
 const QUERY = {
   jql: '(assignee = currentUser() OR reporter = currentUser() OR watcher = currentUser()) AND updated >= -90d ORDER BY updated DESC',
-  fields: 'summary',
+  fields: 'summary,updated',
   max_results: 100,
 };
 
@@ -52,7 +52,8 @@ const records: CatalogSource['records'] = async function* (read, { token, instan
     const title = titleOf([key, fields.summary].filter(Boolean).join(' '));
     const url = linkAt(DOMAINS, `${instanceUrl}/browse/${key}`);
     // Two sites can use the same numbers.
-    yield { kind: 'ticket', id: `${site}:${id}`, title, url };
+    const changed = changedAt(fields.updated);
+    yield { kind: 'ticket', id: `${site}:${id}`, title, url, changedAt: changed };
   }
 };
 

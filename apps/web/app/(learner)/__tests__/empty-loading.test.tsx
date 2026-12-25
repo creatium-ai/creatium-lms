@@ -6,12 +6,13 @@ import { myCourse } from '../../../test/learning';
 import { signedInAs } from '../../../test/me';
 import { renderInTheme } from '../../../test/render';
 import { listMyConnections } from '../../_api/connections';
-import { listMyCourses, readMyCourse, readMyProfile } from '../../_api/learning';
+import { listMyCourses, readMyCourse, readMyProfile, readMySummary } from '../../_api/learning';
 import { loadMe } from '../../_api/me';
 import { listMyPaths, readMyPath } from '../../_api/my-paths';
 import HomePage from '../learner/page';
 import { loadBrand } from '../../_api/brand';
 import { THEMES } from '../_themes';
+import { CoachTalk } from '../_themes/_shared/CoachTalk';
 import type { LearnerTheme, LoadingScreen } from '../_themes/types';
 import CoursesPage from '../courses/(list)/page';
 import SettingsPage from '../settings/page';
@@ -28,6 +29,7 @@ vi.mock('../../_api/learning', () => ({
   listMyCourses: vi.fn(),
   readMyCourse: vi.fn(),
   readMyProfile: vi.fn(),
+  readMySummary: vi.fn(),
 }));
 vi.mock('../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
@@ -38,6 +40,7 @@ const NO_SKILLS = {
   weaknesses: [],
   updatedAt: '2026-12-21T16:48:31.392Z',
 };
+const COACH = { name: 'Ada', image: null, href: 'https://coach.example.org' };
 const DOWN = { ok: false, failure: { code: 'unreachable', status: 0, requestId: null } } as const;
 
 const hasCourses = (...items: ReturnType<typeof myCourse>[]) =>
@@ -48,10 +51,10 @@ const hasConnectors = (...items: ReturnType<typeof connection>[]) =>
 const PAGES = { home: HomePage, courses: CoursesPage, settings: SettingsPage };
 type Page = keyof typeof PAGES;
 
-/** Opens the page and leaves it; true when it was no more than the "No courses yet" card. */
+/** Opens the page and leaves it; true when it said that there is no course. */
 async function visit(name: Page): Promise<boolean> {
   renderInTheme((await PAGES[name]({ searchParams: Promise.resolve({}) })) as ReactNode);
-  const isCard = page.queryByRole('heading', { name: 'No courses yet' }) !== null;
+  const isCard = page.queryByRole('heading', { name: /^(No courses yet|Welcome)$/ }) !== null;
   cleanup();
   return isCard;
 }
@@ -76,7 +79,11 @@ type Shape = 'card' | 'full';
 /** How the page looks while it loads: as the small card, or in its full shape. */
 function shapeIn({ Loading }: LearnerTheme, screen: LoadingScreen, hasCoach = false): Shape {
   const drawn = (each: LoadingScreen) => {
-    const { container } = renderInTheme(<Loading screen={each} hasCoach={hasCoach} />);
+    const { container } = renderInTheme(
+      <CoachTalk coach={hasCoach ? COACH : null}>
+        <Loading screen={each} hasCoach={hasCoach} />
+      </CoachTalk>,
+    );
     const shapes = container.querySelectorAll('[data-maker-skeleton]').length;
     cleanup();
     return shapes;
@@ -97,6 +104,7 @@ async function visitAll(theme: LearnerTheme): Promise<void> {
   vi.mocked(loadMe).mockResolvedValue(signedInAs());
   // With no skills, Home shows the courses.
   vi.mocked(readMyProfile).mockResolvedValue({ ok: true, data: NO_SKILLS });
+  vi.mocked(readMySummary).mockResolvedValue(DOWN);
   hasCourses(myCourse());
   hasConnectors(connection());
   vi.mocked(listMyPaths).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
@@ -154,10 +162,11 @@ describe.each(THEMES)('what a page looks like while it loads, in $name', (theme)
     expect(shapeOf('settings')).toBe('full');
   });
 
-  it('a home with a coach keeps its shape, for the coach stands beside the card', async () => {
+  // In the Room the coach stands beside the card. In Paper it is a button in the welcome.
+  it('a home with a connected coach has its shape', async () => {
     hasCourses();
     await visit('home');
-    expect(shapeOf('home', true)).toBe('full');
+    expect(shapeOf('home', true)).toBe(theme.id === 'studio' ? 'full' : 'card');
   });
 
   it('a first course brings the full shape back everywhere', async () => {
