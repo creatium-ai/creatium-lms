@@ -115,8 +115,8 @@ describe('the admin sign-in page', () => {
   });
 
   it('lets anybody use their password before a code is sent, with the email they typed', async () => {
-    const codes = { kind: 'known', password: true, emailCode: true, providers: [] } as const;
-    await openSignIn({ ...codes, passwordFirst: true });
+    const codes = { password: true, emailCode: true, passwordFirst: true } as const;
+    await openSignIn({ kind: 'known', providers: [], ...codes });
     screen.getByLabelText<HTMLInputElement>(/we’ll send a code/).value = 'asha@example.com';
     expect(Object.fromEntries(pressed('Use your password', 'post').searchParams)).toEqual({
       returnTo: '/admin/people',
@@ -131,7 +131,7 @@ describe('the admin sign-in page', () => {
     ['a server that would mail a code all the same', { password: true, emailCode: true }],
     ['a server without passwords', { password: false, emailCode: true, passwordFirst: true }],
     ['a server that mails no codes', { password: true, passwordFirst: true }],
-  ] as const)('offers no password first on %s', async (_, ways) => {
+  ] as const)('offers no password first on %s', async (_why, ways) => {
     await openSignIn({ kind: 'known', providers: [], ...ways });
     expect(screen.queryByRole('button', { name: 'Use your password' })).toBeNull();
   });
