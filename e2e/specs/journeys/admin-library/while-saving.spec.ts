@@ -11,14 +11,17 @@ test.skip(noMockApi, 'signs in through the mock API');
 
 /** Holds every save until the test lets it go. */
 async function holdSaves(page: Page): Promise<() => void> {
-  const gate = Promise.withResolvers<void>();
+  let letGo = (): void => undefined;
+  const answered = new Promise<void>((resolve) => {
+    letGo = resolve;
+  });
   await page.route(`**${LIBRARY_PATH}*`, async (route) => {
     if (route.request().method() === 'POST') {
-      await gate.promise;
+      await answered;
     }
     await route.continue();
   });
-  return gate.resolve;
+  return letGo;
 }
 
 /** Types on after Enter: nothing arrives, and the field keeps the focus. */
