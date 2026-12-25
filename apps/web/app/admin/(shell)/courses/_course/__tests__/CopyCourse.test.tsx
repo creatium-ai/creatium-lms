@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { aCourse, COURSE_ID } from '../../../../../../test/courses';
+import { aCoach, aCourse, COURSE_ID } from '../../../../../../test/courses';
 import { renderInTheme } from '../../../../../../test/render';
 import { copyCourseAction } from '../../_actions/actions';
 import type { CopyResult } from '../../_actions/copy';
@@ -14,10 +14,10 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 vi.mock('../../_actions/actions', () => ({ copyCourseAction: vi.fn() }));
 
 const COURSE = aCourse({ content: null, moduleCounts: { modules: 1, items: 1 } });
-const show = (mark: Mark = null) => {
+const show = (mark: Mark = null, course = COURSE) => {
   renderInTheme(
     <CourseScreen
-      view={{ kind: 'course', course: COURSE }}
+      view={{ kind: 'course', course }}
       assigned={null}
       learners={null}
       abilities={abilitiesOf(['courses.manage'])}
@@ -69,6 +69,11 @@ describe('copying a course from its page', () => {
 
   it('says on the new page that it is the copy', () => {
     show('copied');
-    expect(screen.getByText(/This is your copy/)).toBeTruthy();
+    expect(screen.getByText(/This is your copy/).textContent).not.toMatch(/may not read/);
+  });
+
+  it('says of a copied coach that it may read nothing about a learner yet', () => {
+    show('copied', aCoach({ published: false }));
+    expect(screen.getByText(/It may not read anything about a learner until/)).toBeTruthy();
   });
 });
