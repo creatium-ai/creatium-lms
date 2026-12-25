@@ -661,7 +661,7 @@ def an_admin_needs_the_second_step():
 
 def nobody_is_asked_unless_the_install_requires_it():
     """with REQUIRE_ADMIN_MFA off an admin with an authenticator needs only the emailed code, a
-    pass or a password, and with it on the same person is asked again"""
+    pass or a password, an invited admin only the code, and with it on the first is asked again"""
     email, password, user = person("leftover")
     make_admin(user)
     browser, attempt = by_password(email)
@@ -672,6 +672,8 @@ def nobody_is_asked_unless_the_install_requires_it():
     bare, _, bare_user = person("bare-admin")
     make_admin(bare_user)
     waiting, waiting_password, _ = person("waiting", requiredActions=["CONFIGURE_TOTP"])
+    invited, invited_user = without_password("invited-admin-off", "lms-invited")
+    make_admin(invited_user)
     before = admin(f"/lms/users/{user}/credentials")
 
     require_code_of_admins(False)
@@ -684,6 +686,10 @@ def nobody_is_asked_unless_the_install_requires_it():
             require_signed_in(attempt, browser.page)
         require_signed_in(*with_password(email, password))
         require_signed_in(*with_password(waiting, waiting_password))
+        browser, attempt = ask(invited)
+        token = require_signed_in(attempt, browser.submit(code=code_for(invited)))
+        otp.check_token(token, invited_user, otp=False)
+        assert marks_of(invited_user) == {"lms-signs-in-by-code"}, "the invite was not used up"
     finally:
         require_code_of_admins(True)
 

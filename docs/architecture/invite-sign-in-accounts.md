@@ -151,8 +151,9 @@ address stops the start, naming the setting and not its value. Compose passes th
 - **An emailed code before the invite is opened.** The account gets the role `lms-invited` with the invite,
   and with it the sign-in page mails the person a code. The code goes to the address the invite went to.
   When it is right, the sign-in server puts `lms-signs-in-by-code` in its place, so the invite link sets no
-  password on an account its owner has used. An admin's account gets it only with `lms-admin` on it, and a
-  company with its own sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
+  password on an account its owner has used. Where the install requires two-step sign-in
+  (`REQUIRE_ADMIN_MFA`), an admin's account gets it only with `lms-admin` on it. A company with its own
+  sign-in service (`sign_in_services`) never does. A cancelled invite deactivates the
   person, and the LMS refuses them however they signed in. A wrong code changes nothing. The first sign-in
   by code asks for their name on the sign-in server's own page.
 - **The mail to someone who can sign in already** says who invited them and to which LMS, and names no
