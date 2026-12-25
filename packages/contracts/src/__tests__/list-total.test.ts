@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { AuditEventsPage, AuditEventsQuery, AuditExportQuery } from '../audit.js';
+import { GroupMembersPage, GroupMembersQuery, GroupsPage, GroupsQuery } from '../groups.js';
 
-const LISTS = [['the audit log', AuditEventsQuery, AuditEventsPage]] as const;
+const LISTS = [
+  ['the audit log', AuditEventsQuery, AuditEventsPage],
+  ['the groups', GroupsQuery, GroupsPage],
+  ['the members of a group', GroupMembersQuery, GroupMembersPage],
+] as const;
 
 describe.each(LISTS)('the total of %s', (_name, Query, Page) => {
   const rows = { items: [], nextCursor: null };
