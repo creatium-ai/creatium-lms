@@ -12,6 +12,7 @@ import { decodeCursor, encodeCursor, UnitCursor } from '../http/cursor.js';
 import { overUnits, type Api } from '../http/route.js';
 import { actorOf } from '../people/answer.js';
 import { done, noUnit, toOrgUnit, UNIT, UNITS, type UseDb } from './org-tree-answers.js';
+import { listTeamsTool } from './people-tools.js';
 
 // The tree is drawn for people who may see people: across the organisation, or over some unit.
 const READ = overUnits('people.read');
@@ -25,6 +26,7 @@ function registerReadRoutes(api: Api, db: UseDb): void {
     access: READ,
     query: ListOrgUnitsQuery,
     response: OrgUnitList,
+    mcp: listTeamsTool,
     handler: async ({ scope, query }) => {
       const page = await listUnits(db(), scope, {
         parentId: query.parentId,
