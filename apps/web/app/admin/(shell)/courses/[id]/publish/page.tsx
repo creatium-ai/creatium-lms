@@ -5,6 +5,7 @@ import { CourseScreen } from '../../_course/CourseScreen';
 import { loadCourseView } from '../../_course/load';
 import { publishedPath } from '../../_course/model';
 import { PublishScreen } from '../../_course/PublishScreen';
+import { courseName } from '../../_course/title';
 import type { AddressParams } from '../../_list/list-state';
 import { loadModules } from '../../_modules/load';
 
@@ -13,7 +14,7 @@ interface PageProps {
   searchParams?: Promise<AddressParams>;
 }
 
-export const generateMetadata = adminTitle('courses');
+export const generateMetadata = adminTitle('courses', { name: courseName });
 
 export default adminPage('courses', async ({ me }, props: PageProps | undefined) => {
   const [params, query] = await Promise.all([props?.params, props?.searchParams]);

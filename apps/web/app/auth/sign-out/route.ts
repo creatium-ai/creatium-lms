@@ -3,6 +3,7 @@ import { sendTo } from '../../_auth/answers';
 import { endSession, signOutUrl } from '../../_auth/oidc';
 import { safeReturnTo } from '../../_auth/return-to';
 import { signInSettings } from '../../_auth/settings';
+import { smallForm } from '../../_auth/small-form';
 import { REFRESH_TOKEN_COOKIE, clearTokens } from '../../_auth/token-cookies';
 import { forgetLms } from '../../_lms/open-lms';
 import { isSameOrigin } from '../../learner-api/learner-route';
@@ -11,7 +12,7 @@ const FORBIDDEN = 403;
 
 /** The page the form names. The admin menu sends none, and ends on the bare address. */
 async function returnToOf(request: NextRequest): Promise<string> {
-  const form = await request.formData().catch(() => null);
+  const form = await smallForm(request);
   const value = form?.get('returnTo');
   return safeReturnTo(typeof value === 'string' ? value : null);
 }

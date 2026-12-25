@@ -1212,7 +1212,15 @@ h2 {
     margin-inline: 64px;
   }
 }
-#docs-view .brand,
+#docs-view .brand {
+  min-width: 0;
+}
+#docs-view .brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#docs-view .bar nav,
 #docs-view .brand img,
 #docs-view .go,
 #docs-view .menu {

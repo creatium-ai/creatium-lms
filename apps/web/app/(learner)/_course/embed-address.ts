@@ -1,3 +1,5 @@
+/** Files that a browser plays by itself. */
+const FILE = /\.(?:mp4|m4v|webm)$/i;
 const VIDEO_ID = /^[\w-]{11}$/;
 const PLAYLIST = 'videoseries';
 /** YouTube's own words where a video's ID goes, and as long as one. They need the rest of the address. */
@@ -47,6 +49,13 @@ export function frameAddress(address: string): string {
   }
   const start = startOf(url);
   return `${PLAYER}${id}${start > 0 ? `?start=${start}` : ''}`;
+}
+
+/** An address that is known to play inside a frame. Many other sites refuse to be framed. */
+export function playsInFrame(address: string): boolean {
+  const { hostname, pathname } = new URL(frameAddress(address));
+  const player = PLAYERS.has(hostname) || hostname === 'player.vimeo.com';
+  return FILE.test(pathname) || (player && /^\/(?:embed|video)\//.test(pathname));
 }
 
 /** The page of a playlist's player. A channel's live stream has no such page, so it stays. */

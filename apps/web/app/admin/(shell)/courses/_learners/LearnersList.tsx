@@ -1,7 +1,8 @@
 'use client';
 
 import { Button, Lozenge, Menu, RowList, Table, type TableColumn } from '@open-lms/maker-ui';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { LocalDate } from '../../../../(learner)/_courses/LocalDate';
 import { actionsFor } from '../_assigned/assign-copy';
 import { DUE_COPY } from '../_due/due-copy';
 import { LEARNERS_COPY as C, STATUS_TONE } from './learners-copy';
@@ -48,22 +49,38 @@ const Name = ({ row }: { row: LearnerRow }): JSX.Element => (
   </S.Name>
 );
 
-const captionOf = ({ progress, due, watched, enrolled }: LearnerRow): string =>
-  [progress, due, `Time spent: ${watched}`, `Enrolled ${enrolled}`]
-    .filter((part) => part !== null)
-    .join(' • ');
+const progressOf = ({ progress, completedAt }: LearnerRow): ReactNode =>
+  completedAt === null ? (
+    progress
+  ) : (
+    <>
+      {progress} <LocalDate iso={completedAt} />
+    </>
+  );
+
+const captionOf = (row: LearnerRow): JSX.Element => (
+  <>
+    {progressOf(row)}
+    {row.due === null ? null : ` • ${row.due}`} • Time spent: {row.watched} • Enrolled{' '}
+    <LocalDate iso={row.enrolledAt} />
+  </>
+);
 
 const COLUMNS: TableColumn<LearnerRow>[] = [
   { key: 'name', header: 'Learner', cell: (row) => <Name row={row} />, pinned: true },
   {
     key: 'progress',
     header: 'Progress',
-    cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{row.progress}</Lozenge>,
+    cell: (row) => <Lozenge tone={STATUS_TONE[row.status]}>{progressOf(row)}</Lozenge>,
   },
   { key: 'due', header: 'Due date', cell: (row) => row.due },
   { key: 'watched', header: 'Time spent', cell: (row) => row.watched },
-  { key: 'active', header: 'Last active', cell: (row) => row.lastActive },
-  { key: 'enrolled', header: 'Enrolled', cell: (row) => row.enrolled },
+  {
+    key: 'active',
+    header: 'Last active',
+    cell: (row) => (row.lastActiveAt === null ? 'None' : <LocalDate iso={row.lastActiveAt} />),
+  },
+  { key: 'enrolled', header: 'Enrolled', cell: (row) => <LocalDate iso={row.enrolledAt} /> },
 ];
 
 // No column for due dates while nobody shown has one.
