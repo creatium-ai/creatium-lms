@@ -93,7 +93,7 @@ describe('a package that stops moving', () => {
     expect(upload.stage()).toMatchObject({ isStalled: true });
   });
 
-  it('goes on by itself, with a time left that knows nothing of the pause', async () => {
+  it('takes it back when bytes move again, with a time left that knows nothing of the pause', async () => {
     const upload = await sending();
     moveSteadily(upload);
     vi.advanceTimersByTime(300 * SECOND);

@@ -130,7 +130,7 @@ test('leaving asks first, and Cancel stops the sending', async ({
   });
 });
 
-test('an upload that stops moving says so, goes on by itself, and can be sent again', async ({
+test('an upload that stops moving says so, and can be sent again', async ({
   pageExpecting,
   request,
   signInAs,
@@ -171,7 +171,7 @@ test('an upload that stops moving says so, goes on by itself, and can be sent ag
     await expect(upload.text(/^Keep this page open/)).toBeVisible();
   });
 
-  await test.step('a line that comes back needs nobody', async () => {
+  await test.step('the message goes when bytes move again', async () => {
     await passAMinuteWithoutAByte();
     await expect(courses.button('Try again')).toBeVisible();
     await controlPackages(request, token, { op: 'hold', at: 'checking' });

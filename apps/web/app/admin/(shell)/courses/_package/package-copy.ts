@@ -27,7 +27,7 @@ export const PACKAGE_COPY = {
   saving: 'Saving your changes first',
   stayHere: 'Keep this page open until it is done. If you leave, you start again.',
   stalled:
-    'The upload has stopped moving. Check your connection: it carries on by itself when that is back. If it does not, try again. The file is then sent from the start.',
+    'The upload has stopped moving. Check your connection, then try again. The file is sent from the start.',
   retry: 'Try again',
   cancel: 'Cancel upload',
   cancelled: 'Upload canceled.',
