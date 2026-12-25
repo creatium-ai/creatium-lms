@@ -1,6 +1,7 @@
 import { CompleteSetup, UNNAMED_ORGANISATION, type Setup } from '@open-lms/contracts';
 import { useMemo, useRef, useState, type RefObject } from 'react';
 import { z } from 'zod';
+import { UNSURE_MESSAGE } from '../_ui/state-copy';
 import { saveSetup, type SaveProblem } from './actions';
 import { BRAND, COPY } from './copy';
 import { useKeptDraft } from './useKeptDraft';
@@ -11,6 +12,8 @@ export interface NameDraft {
   bad: boolean;
   busy: boolean;
   problem: string | null;
+  /** No answer came to the last try, so the name may be saved. */
+  unsure: boolean;
   type: (name: string) => void;
   /** Saving was tried and failed. Skip keeps the name, so it can still be saved at the end. */
   notSaved: boolean;
@@ -20,18 +23,19 @@ export interface NameDraft {
   skip: () => void;
 }
 
-const FAILED = { kind: 'failed' } as const;
+const LOST = { kind: 'unreachable' } as const;
 /** Trying again cannot help with these. A name that is wrong is said at its field. */
 const WORDS: Record<SaveProblem, string | null> = {
   name: null,
   company_changed: COPY.otherLms,
   refused: COPY.refused,
   conflict: BRAND.changed,
+  unreachable: UNSURE_MESSAGE,
   failed: BRAND.failed,
 };
 
 /** Another LMS is open, or the name is wrong: the last page could not save it either. */
-const MAY_WORK_LATER = new Set<string>(['refused', 'conflict', 'failed']);
+const MAY_WORK_LATER = new Set<string>(['refused', 'conflict', 'unreachable', 'failed']);
 
 const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? '' : name);
 
@@ -39,7 +43,7 @@ const rename = (
   company: string,
   { version }: Setup,
   names: { name: string; previousName: string },
-) => saveSetup(company, { ...names, version, finish: false }).catch(() => FAILED);
+) => saveSetup(company, { ...names, version, finish: false }).catch(() => LOST);
 
 const isName = (name: string): boolean => CompleteSetup.shape.name.safeParse(name).success;
 
@@ -101,7 +105,7 @@ export function useName({ company, owner, setup, onSaved }: Named): NameDraft {
   const { typed, setTyped, setTried, notSaved, replaces } = useKeptName(owner, setup);
   const { bad, setBad, refuse } = useBadName(field);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<SaveProblem | null>(null);
   const save = async () => {
     const name = typed.trim();
     if (name === typedFrom(setup)) {
@@ -121,7 +125,7 @@ export function useName({ company, owner, setup, onSaved }: Named): NameDraft {
       onSaved(result.setup);
       return true;
     }
-    setProblem(WORDS[result.kind]);
+    setProblem(result.kind);
     if (result.kind === 'name') {
       refuse();
     }
@@ -133,5 +137,6 @@ export function useName({ company, owner, setup, onSaved }: Named): NameDraft {
     setProblem(null);
   };
   const skip = () => type(notSaved ? typed : typedFrom(setup));
-  return { field, typed, bad, busy, problem, notSaved, type, save, skip };
+  const said = { problem: problem && WORDS[problem], unsure: problem === 'unreachable' };
+  return { field, typed, bad, busy, ...said, notSaved, type, save, skip };
 }

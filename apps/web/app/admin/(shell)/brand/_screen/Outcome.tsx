@@ -6,7 +6,13 @@ import { reloadPage } from '../../../../_lms/leave';
 import { BroughtIntoView } from '../../../_ui/BroughtIntoView';
 import { COMPANY_STATES } from '../../../_ui/state-copy';
 
-export type Message = { tone: 'done' | 'failed'; text: string; reload?: boolean } | null;
+export type Message = {
+  tone: 'done' | 'failed';
+  text: string;
+  reload?: boolean;
+  /** No answer came, so it may be saved. */
+  unsure?: boolean;
+} | null;
 
 /** Why it was not saved, with a button where only reading the page again helps. */
 export function Failure({ message }: { message: NonNullable<Message> }): JSX.Element {

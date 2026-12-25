@@ -3,6 +3,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderInTheme } from '../../../../../../../test/render';
+import { UNSURE_MESSAGE } from '../../../../../_ui/state-copy';
 import { aiProviderAction } from '../actions';
 import { ProviderSection } from '../ProviderSection';
 
@@ -180,9 +181,20 @@ describe('when it cannot be set up', () => {
   });
 
   it('says that an action did not work', async () => {
-    action.mockRejectedValue(new Error('gone'));
+    action.mockResolvedValue({ kind: 'failed' });
     show(withKey());
     await press('Save');
     expect(within(await screen.findByRole('alert')).getByText(/did not work/)).toBeTruthy();
+  });
+
+  it('says that a save may have worked when no answer came, and keeps the key to try again', async () => {
+    action.mockRejectedValue(new Error('gone'));
+    show(settings());
+    await userEvent.type(screen.getByLabelText('API key'), KEY);
+    await press('Save');
+    expect((await screen.findByRole('alert')).textContent).toBe(UNSURE_MESSAGE);
+    expect(screen.getByLabelText<HTMLInputElement>('API key').value).toBe(KEY);
+    await press('Check key');
+    expect((await screen.findByRole('alert')).textContent).toMatch(/did not work/);
   });
 });

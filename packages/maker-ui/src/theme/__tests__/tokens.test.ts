@@ -81,7 +81,7 @@ describe('makerAdditiveTokens', () => {
 
   it('holds the v14 overlay sizes', () => {
     const { overlay } = makerAdditiveTokens;
-    expect(overlay.dialogWidth).toEqual({ sm: 400, md: 480, lg: 720, xl: 1100 });
+    expect(overlay.dialogWidth).toEqual({ sm: 400, md: 480, form: 560, lg: 720, xl: 1100 });
     expect(overlay.drawerWidth.md).toBe(560);
     expect([overlay.menuMinWidth, overlay.toastMaxWidth, overlay.tooltipMaxWidth]).toEqual([
       220, 360, 240,

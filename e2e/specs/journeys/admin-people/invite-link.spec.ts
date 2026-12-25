@@ -94,8 +94,8 @@ test.describe('the page behind an invite link', () => {
     const token = await signInAs('it-admin');
     await controlPeople(request, token, { op: 'mail', mode: 'not_configured' });
     await people.openList('?status=invited');
-    await admin.menu(INVITEE.name).click();
-    await admin.menuItem('Resend invite').click();
+    await people.person(INVITEE.name).click();
+    await admin.cardButton('Resend invite').click();
     const link = await admin.linkDialog.getByText(LINK).innerText();
     await admin.linkDialog.getByRole('button', { name: 'Done' }).click();
 
@@ -111,8 +111,7 @@ test.describe('the page behind an invite link', () => {
     });
 
     await test.step('once the admin cancels the invite, it no longer works', async () => {
-      await admin.menu(INVITEE.name).click();
-      await admin.menuItem('Cancel invite').click();
+      await admin.cardButton('Cancel invite').click();
       await admin.question.getByRole('button', { name: 'Cancel invite' }).click();
       await expect(admin.said).toContainText('canceled');
       await invited.openLink(path.replace('/invite/', ''));

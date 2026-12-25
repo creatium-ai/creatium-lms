@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isMainButton, stepsShown } from '../../../../../../test/last-step';
 import { renderInTheme } from '../../../../../../test/render';
 import { anAddedPackage } from '../../../../../../test/courses';
 import { anItem, savedModules, theModules, moduleId } from '../../../../../../test/modules';
@@ -372,6 +373,22 @@ describe('saving a new course', () => {
     expect(router.push).toHaveBeenCalledWith(`/admin/courses/${ID}?added=1`);
   });
 
+  it('leads to its content while nothing is in it, and does not count that step as done', async () => {
+    await toContent();
+    await press(STEP_NAME.preview);
+    expect(stepsShown()).toEqual(['Details', '2Content', '3Review and publish']);
+    expect(isMainButton('Add content')).toBe(true);
+    expect(isMainButton(NEW_COPY.draft.full)).toBe(false);
+    await press('Add content');
+    expect(title()).toBe(FIRST_COPY.title);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+    await addPage();
+    await press(NEW_COPY.toPreview);
+    expect(stepsShown()).toEqual(['Details', 'Content', '3Review and publish']);
+    noButton('Add content');
+    expect(isMainButton(/^Publish/)).toBe(true);
+  });
+
   it('asks for the length of a video before it can be published', async () => {
     await toContent();
     await openDialog();
@@ -382,6 +399,9 @@ describe('saving a new course', () => {
     await press(NEW_COPY.toPreview);
     expect(screen.getByText(NEW_COPY.needsLength)).toBeTruthy();
     noButton(/^Publish/);
+    noButton('Add content');
+    expect(isMainButton(NEW_COPY.draft.full)).toBe(true);
+    expect(stepsShown()[1]).toBe('Content');
   });
 
   it('leads to the draft when publishing fails, so nothing is created twice', async () => {

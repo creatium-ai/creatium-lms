@@ -51,6 +51,7 @@ ICON_NAMES
 IconButton
 IconTile
 InboxIcon
+InfoIcon
 InlineCode
 KeyIcon
 LineChartCard

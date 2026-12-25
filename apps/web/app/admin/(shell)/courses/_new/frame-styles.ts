@@ -194,6 +194,8 @@ export const BackCell = styled('div')(({ theme }) => ({
   [PHONE]: {
     '&:has(+ :empty)': { flex: 1, '& > button': { width: '100%' }, '& svg': { display: 'none' } },
   },
+  // On the narrowest phone its arrow leaves the room to the two buttons beside it.
+  '@media (max-width: 339.95px)': { '& > button': { paddingInline: 14 } },
   [SHORT_SCREEN]: {
     ...shortCell('back', theme.maker.surface.card),
     paddingLeft: side('left', 16),

@@ -238,6 +238,7 @@ describe('an install that asks nobody for a code', () => {
       on: true,
       canTurnOn: false,
       canTurnOff: true,
+      asked: false,
     });
     expect((await ask('put', '/me/two-step', me.token)).status).toBe(409);
     expect(me.account).toMatchObject({ credentials, roles: ['lms-admin'] });
