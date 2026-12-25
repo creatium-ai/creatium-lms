@@ -33,8 +33,8 @@
   min-height: 32px;
   /* Four of them fit on the narrowest phone. */
   padding: 0 clamp(5px, 5vw - 10px, 10px);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--ink-soft);
   white-space: nowrap;
   border-radius: 8px;
@@ -93,9 +93,9 @@
 .card h3 {
   margin: 0 0 9px;
   padding: 0 4px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
-  line-height: 19px;
+  line-height: 22px;
   letter-spacing: -0.015em;
   color: var(--teal);
 }
@@ -113,8 +113,8 @@
 .gone {
   padding: 0 4px;
   margin: -5px 0 9px;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 14px;
+  line-height: 20px;
   color: var(--ink-soft);
 }
 
@@ -152,9 +152,9 @@
   gap: 5px;
   align-items: center;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  line-height: 16px;
+  line-height: 18px;
   color: var(--teal);
   white-space: nowrap;
   background: color-mix(in srgb, var(--teal-mid) 12%, transparent);
@@ -188,7 +188,7 @@
 }
 
 .fact {
-  font-size: 12px;
+  font-size: 13px;
   line-height: 20px;
   color: var(--ink-soft);
   white-space: nowrap;
@@ -207,7 +207,7 @@
 
 .all {
   min-height: 44px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   line-height: 44px;
   color: var(--teal-mid);
@@ -235,9 +235,9 @@
     width: auto;
     height: auto;
     margin-right: auto;
-    font-size: 18px;
+    font-size: 24px;
     font-weight: 500;
-    line-height: 24px;
+    line-height: 29px;
     letter-spacing: -0.02em;
     color: var(--teal);
     clip-path: none;
@@ -267,8 +267,8 @@
   .card h3 {
     margin-bottom: 12px;
     padding: 0 8px;
-    font-size: 15px;
-    line-height: 20px;
+    font-size: 17px;
+    line-height: 24px;
   }
 
   .gone {
@@ -281,7 +281,7 @@
   }
 
   .fact {
-    font-size: 13px;
+    font-size: 14px;
   }
 }
 
