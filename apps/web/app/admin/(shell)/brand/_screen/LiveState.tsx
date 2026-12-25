@@ -49,7 +49,8 @@ function Bar({ brand, failed }: { brand: BrandDraft; failed: Message }): JSX.Ele
   return (
     <S.Bar tone="warning" action={brand.changed ? <Buttons brand={brand} /> : null}>
       <GlobalStyles styles={{ html: { scrollPaddingTop: S.SCROLL_ROOM } }} />
-      {failed ? <Failure message={failed} /> : <Waiting changes={brand.changes} />}
+      <div role="alert">{failed ? <Failure message={failed} /> : null}</div>
+      {failed ? null : <Waiting changes={brand.changes} />}
     </S.Bar>
   );
 }
@@ -85,7 +86,6 @@ export function LiveState({ brand }: { brand: BrandDraft }): JSX.Element {
         <VisuallyHidden role="status" aria-label={COPY.state}>
           {brand.changed ? sentenceOf(brand.changes) : ''}
         </VisuallyHidden>
-        <VisuallyHidden role="alert">{failed?.text}</VisuallyHidden>
         {hasBar ? <Bar brand={brand} failed={failed} /> : null}
         {isCalm ? COPY.current : null}
         <S.Said ref={useFocusOn(done)} role="status" tabIndex={-1}>

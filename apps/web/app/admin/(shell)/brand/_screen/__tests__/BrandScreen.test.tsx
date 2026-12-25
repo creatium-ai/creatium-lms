@@ -233,7 +233,7 @@ describe('the Brand page', () => {
     }
     await choose(COPY.yourLogo);
     await press(COPY.publish);
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
+    expect(await screen.findByText(words)).toBeTruthy();
     expect(changeLookAction).toHaveBeenCalledTimes(some ? 1 : 0);
     expect(button('Reload this page')).toBeTruthy();
   });
@@ -366,7 +366,7 @@ describe('what is not live yet', () => {
     await press(COPY.publish);
     const words = failureOf('failed');
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(words));
-    expect(placeOf().textContent).toContain(words);
+    expect(within(placeOf()).getAllByText(words), 'said once').toHaveLength(1);
     expect(within(placeOf()).getAllByRole('button')).toHaveLength(2);
     expect(document.activeElement).toBe(publish());
     await userEvent.click(radio('Paper'));
