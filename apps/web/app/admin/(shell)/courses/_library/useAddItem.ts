@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import type { Failure } from '../_actions/outcome';
 import { filledIn, type Filled } from '../_form/link-shown';
 import { useLinkDefaults } from '../_form/use-link-defaults';
+import { asVideoLink, pageError } from '../_form/video-page';
 import { addItemAction } from './actions';
 import type { AddItemResult } from './add-item';
 import type { ChangeItemResult } from './change/change-item';
@@ -29,7 +30,17 @@ function useValues(initial: ItemValues, isNew: boolean) {
     link.note(change);
     setFilled((now) => filledIn(now, change));
   };
-  return { values: link.shown(filled.values), set, errors, setErrors };
+  const makeLink = () => {
+    setFilled(asVideoLink);
+    setErrors({});
+  };
+  return { values: link.shown(filled.values), set, makeLink, errors, setErrors };
+}
+
+/** What is wrong with the form. An item can keep a video page it was saved with. */
+function wrongWith(values: ItemValues, saved: ItemValues): ItemErrors {
+  const checked = checkItem(values);
+  return { ...(checked.ok ? {} : checked.errors), ...pageError(values, saved) };
 }
 
 type Sent = AddItemResult | ChangeItemResult;
@@ -44,7 +55,7 @@ export interface ItemFormOptions {
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
 export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormOptions) {
-  const { values, set, errors, setErrors } = useValues(initial, isNew);
+  const { values, set, makeLink, errors, setErrors } = useValues(initial, isNew);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -69,11 +80,11 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
     if (sending.current) {
       return;
     }
-    const checked = checkItem(values);
+    const wrong = wrongWith(values, initial);
     setProblem(null);
-    setErrors(checked.ok ? {} : checked.errors);
-    if (!checked.ok) {
-      focusFirst(checked.errors);
+    setErrors(wrong);
+    if (Object.keys(wrong).length > 0) {
+      focusFirst(wrong);
       return;
     }
     sending.current = true;
@@ -81,7 +92,7 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
     finish(await send(values).catch((): Sent => ({ kind: 'unreachable' })));
   };
 
-  return { values, set, errors, problem, busy, submit };
+  return { values, set, makeLink, errors, problem, busy, submit };
 }
 
 export type ItemForm = ReturnType<typeof useItemForm>;
