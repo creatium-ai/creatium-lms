@@ -1011,6 +1011,9 @@ Existing startup checks for malformed or incomplete mail settings still apply.
 A stranger who signs up before `BOOTSTRAP_ADMIN_EMAIL` is used can end up sharing a company with
 your admin.
 
+When invite mail fails on such an install, the admin does not get the link to pass on by hand, only **Resend**.
+Links handed out before you turned sign-up on keep working until they end. Cancel the ones you do not trust.
+
 Anyone can sign up at `/sign-up`, and sign in at `/sign-in`. **Sign up** on the admin sign-in page
 leads to the first. The old address `/start` still works. Each six-digit code works only with the
 request that sent it. Asking for another code leaves earlier requests valid. Creating a company
@@ -1144,9 +1147,6 @@ off, a second invite says that it cannot be used with this account.
   [let the account open other LMSs again](#let-an-account-open-other-lmss-again).
 - An assistant connected over MCP reaches only the first LMS of the account, or the company whose own
   sign-in service was used to connect it.
-
-When invite mail fails, the admin no longer gets the link to pass on by hand, only **Resend**.
-Links handed out before you turned the setting on keep working until they end. Cancel the ones you do not trust.
 
 Only you can [close a company](#list-close-or-reopen-a-company). There is no button for it in the LMS.
 
