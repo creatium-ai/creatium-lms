@@ -81,7 +81,8 @@ it('saves a lesson that is written in a course with its page', async () => {
 
 it('keeps the first words of a lesson when the course is left right after them', async () => {
   const { unmount } = await openWriter();
-  await press(W.line);
+  await press(W.plus);
+  await userEvent.click(screen.getByRole('option', { name: W.line }));
   unmount();
   await waitFor(() => {
     const items = readKeptEdit(OWNER, COURSE_ID)?.draft[0]?.items;

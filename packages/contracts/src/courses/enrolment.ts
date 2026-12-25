@@ -30,3 +30,10 @@ export const Enrolment = z.object({
   ownDueAt: Timestamp.nullable(),
 });
 export type Enrolment = z.infer<typeof Enrolment>;
+
+/**
+ * What enrolling answers. `changed` is false when they were enrolled by hand already and nothing
+ * about that changed. An older server leaves it out.
+ */
+export const EnrolledByHand = Enrolment.extend({ changed: z.boolean().optional() });
+export type EnrolledByHand = z.infer<typeof EnrolledByHand>;
