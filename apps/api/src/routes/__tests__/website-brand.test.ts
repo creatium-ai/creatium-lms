@@ -1,0 +1,72 @@
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { ErrorBody, WebsiteBrandAnswer } from '@open-lms/contracts';
+import { signedInAs, testApp } from '../../__tests__/test-app.js';
+import { type Principal } from '../../auth/principal.js';
+import { websiteWith } from '../../website-brand/__tests__/website.js';
+import { registerWebsiteBrandRoute } from '../website-brand.js';
+
+const PATH = '/admin/brand/website';
+const { fetch } = websiteWith({
+  'https://plumfield.example/': '<style>:root { --brand: #6b2d6b }</style>',
+});
+const ADMIN: Principal = {
+  id: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6b01',
+  organisationId: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6b02',
+  email: 'ada@example.test',
+  displayName: 'Ada',
+  roles: ['admin'],
+  permissions: ['org.manage'],
+};
+
+/** One server, so what one company does is remembered. */
+function server() {
+  let caller = ADMIN;
+  const { app } = testApp(
+    (api) => registerWebsiteBrandRoute(api, fetch),
+    (...given) => signedInAs(caller)(...given),
+  );
+  return (address: string, principal = ADMIN) => {
+    caller = principal;
+    return request(app).post(PATH).send({ address });
+  };
+}
+
+describe('reading a brand from a website', () => {
+  it('proposes what it finds', async () => {
+    const { status, body } = await server()('plumfield.example');
+    expect(status).toBe(200);
+    expect(WebsiteBrandAnswer.parse(body).brand?.colors.main).toBe('#6B2D6B');
+  });
+
+  it('answers the same for a website that is not there and one it may not call', async () => {
+    const ask = server();
+    for (const address of ['nobody.example', 'metadata.google.internal']) {
+      const { status, body } = await ask(address);
+      expect([status, body]).toEqual([200, { brand: null }]);
+    }
+  });
+
+  it('refuses what is no website', async () => {
+    const { status, body } = await server()('https://127.0.0.1/admin');
+    expect(status).toBe(400);
+    expect(ErrorBody.parse(body).error.details?.[0]?.path).toBe('body.address');
+  });
+
+  it('is only for those who manage the company', async () => {
+    const learner = { ...ADMIN, roles: ['learner'], permissions: [] };
+    expect((await server()('plumfield.example', learner)).status).toBe(403);
+  });
+
+  it('is limited for each company on its own', async () => {
+    const ask = server();
+    for (let time = 0; time < 10; time += 1) {
+      expect((await ask('plumfield.example')).status).toBe(200);
+    }
+    const refused = await ask('plumfield.example');
+    expect(refused.status).toBe(429);
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    const other = { ...ADMIN, organisationId: '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6b03' };
+    expect((await ask('plumfield.example', other)).status).toBe(200);
+  });
+});

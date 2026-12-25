@@ -187,6 +187,11 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/theme',
     () => ({ theme: 'paper' }),
   ),
+  // A name that can never exist, so nothing is asked of anybody.
+  'POST /admin/brand/website': at(
+    () => '/admin/brand/website',
+    () => ({ address: 'website.invalid' }),
+  ),
   'GET /me/ai-coach': at(() => '/me/ai-coach'),
   'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
   'PUT /admin/ai-coach': at(
