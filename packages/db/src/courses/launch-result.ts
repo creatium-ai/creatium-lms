@@ -36,7 +36,8 @@ interface Launched {
   open: boolean;
 }
 
-// Holds the attempt, so a new launch waits until this result is in. Only the course's own: a coach
+// Holds the attempt, so a new launch waits until this result is in, and the enrolment, so a
+// removal or a new end does too. Only the course's own: a coach
 // or roleplay is not an item of a course yet.
 async function attemptAt(
   db: Database,
@@ -52,7 +53,7 @@ async function attemptAt(
         join attempts on attempts.enrolment_id = e.id and attempts.item_id is null
         where e.user_id = ${userId} and e.organisation_id = ${organisationId}
           and attempts.state->>'launchId' = ${launchId}::text
-        for update of attempts`,
+        for update of attempts for no key update of e`,
   );
   return found;
 }

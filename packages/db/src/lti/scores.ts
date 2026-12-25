@@ -1,5 +1,5 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { stillOpen } from '../courses/access.js';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../courses/access.js';
 import { type Transaction } from '../audit.js';
 import { type LearningEvent, type OnLearned } from '../courses/events.js';
 import { type Database } from '../sign-in.js';
@@ -104,7 +104,11 @@ async function learnerOf(
   if (row.userId === null) {
     return 'unknown_person';
   }
-  return row.attemptId === null ? 'not_enrolled' : { userId: row.userId, attemptId: row.attemptId };
+  // Asked again and held, as the score is written by later statements.
+  const isHeld =
+    row.attemptId !== null &&
+    (await holdAccess(tx, enrolmentOfAttempt(sql`${row.attemptId}::uuid`)));
+  return isHeld ? { userId: row.userId, attemptId: row.attemptId } : 'not_enrolled';
 }
 
 async function keepIfNewer(

@@ -3,7 +3,7 @@ import { and, eq, gt, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { stillOpen } from '../access.js';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../access.js';
 import { holdAttempt } from '../items/total.js';
 import { itemOfAttempt, playedKind } from '../played.js';
 import { refusalOf, type ScormRefusal } from './refusal.js';
@@ -126,8 +126,12 @@ const sessionQuery = (db: Database, address: ScormAddress) =>
  * Holds the attempt a token is for. Taken before the session is read: a launch or a commit that
  * had it has then ended, and the session is read as that left it.
  */
-export const holdLaunched = (tx: Transaction, tokenHash: string): Promise<void> =>
-  holdAttempt(tx, sql`(select attempt_id from scorm_launches where token_hash = ${tokenHash})`);
+export async function holdLaunched(tx: Transaction, tokenHash: string): Promise<void> {
+  const attemptId = sql`(select attempt_id from scorm_launches where token_hash = ${tokenHash})`;
+  await holdAttempt(tx, attemptId);
+  // The session read next then says whether the person may go on, and it stays so.
+  await holdAccess(tx, enrolmentOfAttempt(attemptId));
+}
 
 /** The session a launch's address opens. */
 export async function findScormSession(

@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
+import { holdAccess } from '../access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from '../attempt-state.js';
 import {
   fitsKinds,
@@ -132,7 +133,9 @@ export async function launchItem(
       return undefined;
     }
     const enrolmentId = await holdEnrolment(tx, request);
-    const attempt = enrolmentId && (await writeAttempt(tx, enrolmentId, item, launchId));
+    // Asked again and held: the item's row is written by a second statement.
+    const isHeld = enrolmentId && (await holdAccess(tx, sql`${enrolmentId}::uuid`));
+    const attempt = isHeld ? await writeAttempt(tx, enrolmentId, item, launchId) : undefined;
     if (!attempt) {
       return undefined;
     }

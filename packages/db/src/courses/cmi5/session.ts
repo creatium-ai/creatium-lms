@@ -4,7 +4,7 @@ import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
 import { type ContentResult, saveContentResult } from '../content-result.js';
-import { stillOpen } from '../access.js';
+import { enrolmentOfAttempt, holdAccess, stillOpen } from '../access.js';
 import { holdAttempt } from '../items/total.js';
 import { type LearningEvent, type OnLearned } from '../events.js';
 import { itemOfAttempt, playedKind } from '../played.js';
@@ -131,13 +131,14 @@ export type Cmi5Decision<T> = (
 
 // Taken before the session is read, and first by a launch too: whoever had the attempt has then
 // ended, and the session is read as that left it.
-const holdLaunched = (tx: Transaction, grantId: string): Promise<void> =>
-  holdAttempt(
-    tx,
-    sql`(select r.attempt_id from cmi5_registrations r
-      join cmi5_launches l on l.registration_id = r.id
-      where l.grant_id = ${grantId})`,
-  );
+async function holdLaunched(tx: Transaction, grantId: string): Promise<void> {
+  const attemptId = sql`(select r.attempt_id from cmi5_registrations r
+    join cmi5_launches l on l.registration_id = r.id
+    where l.grant_id = ${grantId})`;
+  await holdAttempt(tx, attemptId);
+  // The session read next then says whether the person may go on, and it stays so.
+  await holdAccess(tx, enrolmentOfAttempt(attemptId));
+}
 
 async function save(
   tx: Transaction,

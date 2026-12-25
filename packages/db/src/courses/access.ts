@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { timeText } from './raw.js';
+import { type Transaction } from '../audit.js';
+import { rowsOf, timeText } from './raw.js';
 
 /**
  * Whether an enrolment's access has not ended: the one condition of every way into a course. It
@@ -8,6 +9,23 @@ import { timeText } from './raw.js';
  */
 export const stillOpen = (enrolment: SQL = sql`e`): SQL =>
   sql`(${enrolment}.ends_at is null or ${enrolment}.ends_at > now())`;
+
+/**
+ * For a write that is checked first and written after: holds the enrolment to the end of the
+ * transaction, so that taking the person out, or changing their end, waits for the write. False
+ * when either had happened already. Take it after the attempt's rows, the order of every writer.
+ */
+export async function holdAccess(tx: Transaction, enrolmentId: SQL): Promise<boolean> {
+  const [held] = await rowsOf<{ open: boolean }>(
+    tx,
+    sql`select e.removed_at is null and ${stillOpen()} as "open"
+        from enrolments e where e.id = ${enrolmentId} for no key update`,
+  );
+  return held?.open ?? false;
+}
+
+export const enrolmentOfAttempt = (attemptId: SQL): SQL =>
+  sql`(select enrolment_id from attempts where id = ${attemptId})`;
 
 /** When a person's access ends, and whether it has. */
 export interface CourseAccess {
