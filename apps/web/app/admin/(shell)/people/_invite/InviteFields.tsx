@@ -14,7 +14,7 @@ import { useEffect, useRef, type JSX, type RefObject } from 'react';
 import { ActionLink, VisuallyHidden } from '../../../_ui/parts';
 import { useUnitPages } from '../../roles/_units/useUnitPages';
 import * as C from '../_copy/invites';
-import { giveRoleMessage, LEARNER, LEARNER_ALLOWS, roleLabel } from '../_copy/roles';
+import { LEARNER, LEARNER_ALLOWS, roleLabel } from '../_copy/roles';
 import type { InviteSetup } from './setup';
 import * as S from './styles';
 import { LEARNER_VALUE, type InviteForm } from './useInviteForm';
@@ -45,34 +45,37 @@ interface FieldProps {
   form: InviteForm;
 }
 
-/** The one field for every address, with a count of what was read from it as it is typed. */
+/** The one field for every address: how to write them, then how many there are or what is wrong. */
 function EmailsField({
   form,
   field,
 }: FieldProps & { field: RefObject<HTMLTextAreaElement | null> }): JSX.Element {
-  const { valid, invalid } = form.parsed;
-  const count = valid.length > 0 || invalid.length > 0 ? C.countCopy(valid.length) : null;
+  const { text, parsed, wrong, problem, type, leave } = form.emails;
+  const isAny = parsed.valid.length > 0;
+  const count = isAny ? C.countCopy(parsed.valid.length) : null;
+  const error = form.state.errors.emails ?? problem;
   return (
     <S.FieldGroup>
       <TextArea
         ref={field}
         label={C.EMAILS_LABEL}
-        hint={count ?? C.EMAILS_HINT}
-        error={form.state.errors.emails ?? form.check.blockedWhy}
-        value={form.text}
-        rows={2}
+        // One line at a time, so that an error does not push the fields below it down.
+        hint={error ? undefined : (count ?? C.EMAILS_HINT)}
+        error={error}
+        value={text}
         // Its tallest is set on the textarea, which a dragged surface would outgrow.
         resize="none"
         maxLength={TEXT_LIMIT}
         autoComplete="off"
         autoCapitalize="none"
         spellCheck={false}
-        onChange={(event) => form.setText(event.target.value)}
+        onChange={(event) => type(event.target.value)}
+        onBlur={leave}
       />
       <VisuallyHidden role="status">{count ?? ''}</VisuallyHidden>
       {/* With no address to invite, the field's own error already says what is wrong. */}
-      {form.check.wrong.length > 0 && valid.length > 0 ? (
-        <Notice tone="warning">{C.notValidCopy(form.check.wrong)}</Notice>
+      {wrong.length > 0 && isAny && !form.sending ? (
+        <Notice tone="warning">{C.notValidCopy(wrong)}</Notice>
       ) : null}
     </S.FieldGroup>
   );
@@ -82,7 +85,7 @@ function RoleField({ form, setup }: FieldProps & { setup: InviteSetup }): JSX.El
   const given = setup.roles.map((role) => ({
     value: role,
     label: roleLabel(role),
-    description: giveRoleMessage(role),
+    description: C.roleLine(role),
   }));
   const onlyLearners = given.length === 0;
   return (
@@ -148,7 +151,7 @@ function NoMail({ path }: { path?: string }): JSX.Element {
   );
 }
 
-/** As what, and into which team. With no team to choose, a line under the role says so. */
+/** As what, and below it into which team. With no team to choose, a line under the role says so. */
 function RoleAndTeam(props: FieldProps & { setup: InviteSetup }): JSX.Element {
   return props.setup.teams === 'none' ? (
     <S.FieldGroup>
@@ -156,10 +159,10 @@ function RoleAndTeam(props: FieldProps & { setup: InviteSetup }): JSX.Element {
       <S.Quiet>{C.NO_TEAMS}</S.Quiet>
     </S.FieldGroup>
   ) : (
-    <S.Pair>
+    <>
       <RoleField {...props} />
       <TeamField {...props} />
-    </S.Pair>
+    </>
   );
 }
 

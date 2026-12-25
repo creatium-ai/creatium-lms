@@ -1,7 +1,8 @@
-import { INVITE_LIMITS } from '@open-lms/contracts';
+import { INVITE_LIMITS, type Role } from '@open-lms/contracts';
 import type { InviteReason } from '../_actions/invite-outcome';
 import type { InviteField } from '../_actions/invite-fields';
 import type { RowStatus, WayBack } from '../_invite/result-rows';
+import { describeRole } from './roles';
 
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error';
 
@@ -17,6 +18,13 @@ export const NO_MAIL = `${MAIL_NOT_SET_UP}. You'll get a link to copy for each p
 export const EMAILS_LABEL = 'Emails';
 export const EMAILS_HINT = `One per line, or separated by commas. Up to ${INVITE_LIMITS.emails}.`;
 export const ROLE_LABEL = 'Role';
+/** One short line each, to compare them by. An invite gives a role over the whole organization. */
+const ROLE_LINES: Readonly<Partial<Record<Role, string>>> = {
+  manager: 'Sees all people and their progress.',
+  author: 'Makes and publishes courses.',
+  admin: 'Runs the whole LMS and its settings.',
+};
+export const roleLine = (role: Role): string => ROLE_LINES[role] ?? describeRole(role);
 export const ONLY_LEARNERS = 'People you invite join as learners.';
 export const TEAM_LABEL = 'Team (optional)';
 export const TEAM_SEARCH = 'Search teams';
