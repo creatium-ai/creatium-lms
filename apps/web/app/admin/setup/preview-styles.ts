@@ -104,7 +104,7 @@ export const Words = styled('div')({
     display: 'block',
     fontSize: 25,
     fontWeight: 500,
-    letterSpacing: '-0.035em',
+    letterSpacing: '-0.03em',
     lineHeight: 1.15,
   },
   '& em': {

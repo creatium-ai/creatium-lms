@@ -56,7 +56,7 @@ export const OnWide = styled('span')({ [PHONE]: { display: 'none' } });
 export const OnPhone = styled('span')({ display: 'none', [PHONE]: { display: 'inline' } });
 
 const FIELDS: CSSObject = {
-  '& input': { fontSize: 16, fontWeight: 400, color: INK },
+  '& input': { fontSize: 16, fontWeight: 450, color: INK },
   '& label': { color: INK, fontSize: 14, lineHeight: 1.3, fontWeight: 500 },
   '& div:has(> label)': { gap: 5 },
   '& button': { letterSpacing: 0 },
@@ -88,7 +88,7 @@ export const Card = styled('section')(({ theme }) => {
     '& p': { ...typography.bodySm, margin: 0, color: SOFT },
     '& button[data-variant="primary"]': { color: maker.scale.paper.white },
     // What is said under a field.
-    '& p[id$="-hint"]': { marginTop: 2, fontSize: 14, lineHeight: 1.5, fontWeight: 400 },
+    '& p[id$="-hint"]': { marginTop: 2, fontSize: 14, lineHeight: 1.5, fontWeight: 450 },
     [WIDE]: { maxWidth: 410, margin: 0, padding: 36 },
     // A small phone: less air, so the button stays in view.
     '@media (max-width: 859.95px) and (max-height: 720px)': {
@@ -129,7 +129,7 @@ export const Title = styled('h1')(({ theme }) => ({
   margin: 0,
   fontSize: 36,
   lineHeight: 1.12,
-  letterSpacing: '-0.04em',
+  letterSpacing: '-0.03em',
   color: theme.maker.surface.action,
   textWrap: 'balance',
   '&:focus': { outline: 'none' },

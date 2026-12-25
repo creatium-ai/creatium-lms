@@ -57,7 +57,7 @@ export const Address = styled('div')({
   marginTop: 7,
   fontSize: 14,
   lineHeight: 1.55,
-  fontWeight: 400,
+  fontWeight: 450,
   color: SOFT,
   // All of it is read out, and "Change" shows all of it.
   '& > span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
@@ -73,7 +73,7 @@ export const Code = styled('div')(({ theme }) => ({
     letterSpacing: '0.42em',
     textAlign: 'center',
     color: theme.maker.surface.action,
-    '&::placeholder': { fontWeight: 400 },
+    '&::placeholder': { fontWeight: 450 },
   },
 }));
 

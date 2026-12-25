@@ -152,7 +152,7 @@ body:has(#kc-form-login) #kc-header-wrapper p {
   font-size: 28px;
   font-weight: 500;
   line-height: 1.12;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
@@ -482,7 +482,7 @@ a.pf-v5-c-button.pf-m-secondary {
 
 .pf-v5-c-form-control > input::placeholder {
   color: #6b6457;
-  font-weight: 400;
+  font-weight: 450;
   opacity: 1;
 }
 
