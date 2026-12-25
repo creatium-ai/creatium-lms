@@ -140,7 +140,10 @@ Check each release you skipped and apply its listed changes by hand.
   admins, staff and learners.
   **To keep it, set `REQUIRE_ADMIN_MFA=true`** on the API and on Keycloak before you upgrade, and read
   [what every admin then needs](deploy.md#require-it-of-every-admin). A missing or empty value means off.
-  If you set `REQUIRE_ADMIN_MFA` on the API only, nothing changes until Keycloak has it too. Read
+  If you set `REQUIRE_ADMIN_MFA` on the API only, nothing changes until Keycloak has it too. **On
+  Render, look at `auth` before you upgrade:** if `api` has `REQUIRE_ADMIN_MFA=true` and `auth` does not,
+  set it on `auth` as well. Otherwise `auth` stops asking for the code that `api` still wants, and admins
+  cannot open the admin pages. Setting it on `auth` afterwards and redeploying puts everything back. Read
   [what you give up](deploy.md#two-step-sign-in-for-admins) with it off.
 - **SAML sign-in for admins** — If schools sign in with SAML, run the
   [admin code setup](sign-in-saml.md#add-the-flow-to-an-existing-realm). Until then admins

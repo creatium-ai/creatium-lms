@@ -1876,7 +1876,8 @@ realm instead of ours, the log says `left alone` and Keycloak goes on asking wha
 **Keycloak needs the setting too.** Our Compose file, the one-click files and the one-container image
 pass it on. Elsewhere, such as on Kubernetes, set `REQUIRE_ADMIN_MFA` on Keycloak to the same value as on
 the API. Keycloak without the variable keeps the steps it has, so an admin with `lms-admin` or an
-authenticator is still asked.
+authenticator is still asked. Render is the exception: `auth` without it counts as `false`, so set `true`
+on both `api` and `auth` there.
 
 **What counts as a fresh sign-in:** for five minutes after it, people can create or change their password
 and turn two-step sign-in off, at most five times in a quarter of an hour. A renewed session does not
