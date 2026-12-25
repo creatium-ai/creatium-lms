@@ -114,13 +114,15 @@ test('a card asks for a link of its kind, and is back once the course is empty a
   await signInAs('author');
   await courses.startCourse('Price talk');
   for (const name of ['Video', 'Coach', 'Roleplay', 'Web page']) {
-    await courses.button(name).press('Enter');
+    // Its short line, which a phone does not show, is part of what a card is called.
+    const card = courses.button(new RegExp(`^${name}`));
+    await card.press('Enter');
     await expect(kind).toHaveText(name);
     await page.keyboard.press('Escape');
-    await expect(courses.button(name)).toBeFocused();
+    await expect(card).toBeFocused();
   }
 
-  await courses.button('Coach').click();
+  await courses.button(/^Coach/).click();
   await expectSound(page);
   await courses.dialogField('Address').fill('https://learn.example.org/coach');
   await courses.dialogField('Title').fill('Ask the coach');

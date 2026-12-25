@@ -263,10 +263,8 @@ describe('a new course with nothing in it', () => {
     await toContent();
     noButton(NEW_COPY.toPreview);
     noButton(EDITOR_COPY.newModule);
-    const card = button(name);
-    const said = document.getElementById(card.getAttribute('aria-describedby') ?? '');
-    expect(said?.textContent).toBe(about);
-    card.focus();
+    // A card is called by all that is written on it, so it can be asked for by voice.
+    button(`${name} ${about}`).focus();
     await userEvent.keyboard('{Enter}');
     expect(isChosen(EDITOR_COPY.fromNew)).toBe('true');
     expect(screen.getByRole('radio', { name: EDITOR_COPY.link }).ariaChecked).toBe('true');
@@ -287,7 +285,7 @@ describe('a new course with nothing in it', () => {
 
   it('shows its modules once a lesson is in, with the dialog open for the next', async () => {
     await toContent();
-    await press('Coach');
+    await press(/^Coach/);
     fill('Address', PAGE);
     await press(EDITOR_COPY.add);
     expect(dialog()).not.toBeNull();
