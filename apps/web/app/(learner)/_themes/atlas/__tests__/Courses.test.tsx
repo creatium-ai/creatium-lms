@@ -83,7 +83,7 @@ describe('the page with all courses', () => {
     fireEvent.change(find, { target: { value: 'ladd' } });
     expect(cards()).toHaveLength(1);
     fireEvent.change(find, { target: { value: 'nothing like it' } });
-    expect(await screen.findByText('No course has that name.')).toBeTruthy();
+    expect(await screen.findByText('No course or lesson found.')).toBeTruthy();
   });
 
   it('welcomes a person who has no courses', () => {

@@ -21,6 +21,7 @@
 }
 
 .lesson h3 {
+  margin: 0;
   overflow-wrap: anywhere;
   font-size: inherit;
   font-weight: 500;
@@ -67,7 +68,11 @@
     padding: 18px 24px;
   }
 
-  .piece {
-    margin-top: 6px;
+  .lesson p {
+    margin: 2px 0 0;
+  }
+
+  .lesson .piece {
+    margin-top: 8px;
   }
 }

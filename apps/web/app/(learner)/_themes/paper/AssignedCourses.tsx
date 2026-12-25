@@ -31,7 +31,8 @@ function Empty({ filter, found, moreToLoad }: EmptyProps): JSX.Element | null {
   if (found.isSearching || found.items.length > 0 || found.status === 'failed') {
     return null;
   }
-  const nothing = filter.query.trim() === '' ? NOTHING[filter.shown] : 'No course has that name.';
+  const noMatch = found.words === '' ? 'No course has that name.' : 'No course or lesson found.';
+  const nothing = filter.query.trim() === '' ? NOTHING[filter.shown] : noMatch;
   return (
     <p className={ui.empty} role="status">
       {moreToLoad ? 'None among the courses shown so far.' : nothing}

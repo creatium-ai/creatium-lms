@@ -149,7 +149,7 @@ describe('finding a course', () => {
     expect(titles()).toEqual([SECOND]);
     search('nothing like it');
     expect(titles()).toEqual([]);
-    expect(await screen.findByText('No course has that name.')).toBeTruthy();
+    expect(await screen.findByText('No course or lesson found.')).toBeTruthy();
   });
 });
 

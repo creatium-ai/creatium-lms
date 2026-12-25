@@ -45,7 +45,7 @@ const type = (value: string) =>
   fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
 const wait = (ms = 300) => act(() => vi.advanceTimersByTimeAsync(ms));
 const group = () => screen.queryByRole('region', { name: 'In lessons' });
-const NOTHING = 'No course has that name.';
+const NOTHING = 'No course or lesson found.';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -96,7 +96,7 @@ describe.each([
     type('box');
     await wait();
     expect(findLessons).not.toHaveBeenCalled();
-    expect(screen.getByText(NOTHING)).toBeTruthy();
+    expect(screen.getByText('No course has that name.')).toBeTruthy();
   });
 
   it('say nothing of their own when there are none', async () => {
