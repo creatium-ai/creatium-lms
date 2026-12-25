@@ -30,19 +30,23 @@ const PATHS = { signInPath: null, signOutPath: null };
 const DONE = attemptProgress({ progress: 1, completedAt: '2026-12-06T10:00:00.000Z' });
 type Link = Extract<CourseContent, { kind: 'link' }>;
 
+/** The course with its page shown as a frame, as the server describes it. */
+function framed(activity?: LinkActivity, rule: Link['completionRule'] = 'on_confirm', over = {}) {
+  const shown = { activity, openIn: 'frame', completion: { rule }, ...over };
+  return changed(outline(), (item) =>
+    item.id === ITEMS.pricing ? ({ ...item, ...shown } as MyItem) : item,
+  );
+}
+
 function show(
   activity?: LinkActivity,
   rule: Link['completionRule'] = 'on_confirm',
   over = {},
   under?: HTMLElement,
 ) {
-  const shown = { activity, openIn: 'frame', completion: { rule }, ...over };
-  const source = changed(outline(), (item) =>
-    item.id === ITEMS.pricing ? ({ ...item, ...shown } as MyItem) : item,
-  );
   return renderInTheme(
     <UnderFrame value={under}>
-      <ItemView outline={source} itemId={ITEMS.pricing} paths={PATHS} />
+      <ItemView outline={framed(activity, rule, over)} itemId={ITEMS.pricing} paths={PATHS} />
     </UnderFrame>,
   );
 }
@@ -181,7 +185,9 @@ describe('a lesson shown inside the page, once started', () => {
   it('notices a score that came in when the learner comes back from it', async () => {
     show('assessment');
     await press('Start the assessment');
-    const finished = changed(outline(), (item) => (item.id === ITEMS.pricing ? done(item) : item));
+    const finished = changed(framed('assessment'), (item) =>
+      item.id === ITEMS.pricing ? done(item) : item,
+    );
     vi.mocked(readOutline).mockResolvedValue({ ok: true, data: finished });
     await act(async () => void window.dispatchEvent(new Event('focus')));
     expect(screen.getByText('Item completed')).toBeTruthy();
