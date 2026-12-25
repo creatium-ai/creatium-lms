@@ -80,6 +80,41 @@ describe('the writing screen', () => {
     });
   });
 
+  it('keeps the last words when the page is left right after typing', async () => {
+    const { unmount } = show();
+    await body();
+    await press(C.line);
+    unmount();
+    await waitFor(() => expect(told.onWritten).toHaveBeenCalledOnce());
+    expect(calls.add).toHaveBeenCalledOnce();
+  });
+
+  it('asks before Back when the last words could not be kept', async () => {
+    const navigation = new EventTarget();
+    vi.stubGlobal('navigation', navigation);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const back = () => {
+      const event = new Event('navigate', { cancelable: true });
+      navigation.dispatchEvent(Object.assign(event, { navigationType: 'traverse' }));
+      return event.defaultPrevented;
+    };
+    calls.add.mockResolvedValue({ ok: false, code: 'offline', passes: true });
+    show();
+    await body();
+    expect(back()).toBe(false);
+    await press(C.line);
+    await press(C.done);
+    await screen.findByRole('button', { name: C.leave });
+    expect(back()).toBe(true);
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(C.leaveAsk);
+    // Leaving without saving is what was asked for, so nothing more is sent.
+    await press(C.leave);
+    calls.add.mockClear();
+    cleanup();
+    expect(calls.add).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('offers to leave when nothing could be kept', async () => {
     calls.add.mockResolvedValue({ ok: false, code: 'offline', passes: true });
     show();

@@ -77,8 +77,9 @@ for (const { code, status, course, says } of [
     const page = await pageExpecting(answered(status));
     const upload = new PackageUploadPage(page);
     const token = await signInAs('author');
-    await controlPackages(request, token, { op: 'refuse', code });
+    // After the page is open: with packages off from the start, it offers no upload.
     await upload.open(course);
+    await controlPackages(request, token, { op: 'refuse', code });
     await upload.choose(await aZip(testInfo, 'height.zip', SCORM));
     await expect(upload.refused('height.zip')).toBeFocused();
     await expect(upload.text(says)).toBeVisible();

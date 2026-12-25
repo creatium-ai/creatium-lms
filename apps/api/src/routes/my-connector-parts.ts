@@ -20,6 +20,6 @@ export const OWN: PeoplePolicy = {
 
 export const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
 export const notConnected = () => new ApiError('not_found', 'You have not connected this');
-export const notOffered = () => new ApiError('not_found', 'Your organisation has not set this up');
+export const notOffered = () => new ApiError('not_found', 'Your organization has not set this up');
 export const refused = (message: string) => new ApiError('validation_failed', message);
 export const personOf = ({ organisationId, id }: Principal) => ({ organisationId, userId: id });

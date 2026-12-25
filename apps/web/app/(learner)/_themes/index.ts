@@ -1,10 +1,11 @@
 import type { LearnerThemeId } from '@open-lms/contracts';
+import { atlas } from './atlas';
 import { paper } from './paper';
 import { studio } from './studio';
 import type { LearnerTheme } from './types';
 
 /** Every learner theme, by the id an organization keeps. The type check asks for each one. */
-const BY_ID: Readonly<Record<LearnerThemeId, LearnerTheme>> = { paper, studio };
+const BY_ID: Readonly<Record<LearnerThemeId, LearnerTheme>> = { paper, studio, atlas };
 
 /** The first one is the default. To add one, see docs/learner-themes.md. */
 export const THEMES: readonly LearnerTheme[] = Object.values(BY_ID);

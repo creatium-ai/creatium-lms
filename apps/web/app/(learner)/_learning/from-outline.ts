@@ -9,6 +9,16 @@ import type { Course, CourseItem } from './model';
 
 const FULL = 100;
 
+/** Only for what has a length. The share that is done counts the seconds that were seen. */
+function leftOf({ state, durationSeconds, attempt }: MyItem): string | undefined {
+  if (state === 'completed' || durationSeconds === null) {
+    return undefined;
+  }
+  const seen = attempt?.progress ?? 0;
+  const left = durationText(Math.ceil(durationSeconds * (1 - seen)));
+  return left !== null && seen > 0 ? `${left} left` : (left ?? undefined);
+}
+
 const toItem = (courseId: string, item: MyItem): CourseItem => ({
   id: item.id,
   title: item.title,
@@ -16,6 +26,7 @@ const toItem = (courseId: string, item: MyItem): CourseItem => ({
   done: item.state === 'completed',
   started: item.state === 'in_progress',
   progress: item.state === 'completed' ? 1 : shareSoFar(item.attempt?.progress ?? 0),
+  left: leftOf(item),
   href: itemPath(courseId, item.id),
 });
 
