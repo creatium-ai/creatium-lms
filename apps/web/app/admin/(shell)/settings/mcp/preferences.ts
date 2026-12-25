@@ -4,7 +4,12 @@ import type { McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
 import { useRef, useState } from 'react';
 import { saveMcp } from './actions';
 
-export const LABELS = { enabled: 'Assistants', chatgpt: 'ChatGPT', claude: 'Claude' };
+export const LABELS = {
+  enabled: 'Assistants',
+  chatgpt: 'ChatGPT',
+  claude: 'Claude',
+  write: 'Create drafts',
+};
 export type Setting = keyof typeof LABELS;
 const ERRORS = {
   conflict: 'Another admin changed these settings. Reload to see the latest version.',
@@ -12,10 +17,11 @@ const ERRORS = {
   failed: 'We could not confirm the change. Reload to check the current settings.',
 };
 function changes(
-  { enabled, chatgpt, claude, version }: McpSettings,
+  { enabled, chatgpt, claude, write, version }: McpSettings,
   key: Setting,
 ): UpdateMcpSettings {
-  return { enabled, chatgpt, claude, version, [key]: !{ enabled, chatgpt, claude }[key] };
+  const now = { enabled, chatgpt, claude, write };
+  return { ...now, version, [key]: !now[key] };
 }
 
 export function usePreferences(settings: McpSettings) {

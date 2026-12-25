@@ -44,4 +44,5 @@ export const PARTS: readonly GuidePart[] = [
   },
 ];
 
-export const LIMITS = 'Read only. A learner shares just their own profile, courses and progress.';
+export const LIMITS =
+  'Assistants only read, unless you turn on drafts. A learner shares just their own profile, courses and progress.';

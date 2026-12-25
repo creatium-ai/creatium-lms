@@ -41,7 +41,11 @@ test('an IT admin controls MCP access without losing provider choices', async ({
   await expectNoA11yViolations(page);
   await change('Claude');
   await expect(control('Claude')).toBeChecked();
+  await expect(control('Create drafts')).not.toBeChecked();
+  await change('Create drafts');
+  await expect(control('Create drafts')).toBeChecked();
   await change('Assistants');
+  await expect(control('Create drafts')).toBeDisabled();
   await expect(control('Claude')).toBeDisabled();
   await expect(control('Claude')).toHaveAccessibleDescription(
     'Turn this on to use ChatGPT or Claude.',
@@ -51,4 +55,5 @@ test('an IT admin controls MCP access without losing provider choices', async ({
   await change('Assistants');
   await expect(control('Claude')).toBeChecked();
   await expect(control('ChatGPT')).toBeChecked();
+  await expect(control('Create drafts')).toBeChecked();
 });

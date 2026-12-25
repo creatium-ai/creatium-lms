@@ -1,6 +1,6 @@
 # Claude and ChatGPT for learners
 
-Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data and changes nothing.
+Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data. It changes nothing unless you let it create draft courses.
 
 ## Before you start
 
@@ -34,5 +34,14 @@ They choose **Connect**, sign in with their LMS account and allow access. The st
 - Their name, email and roles
 - Their job role, teams and skills
 - Their courses and progress
+
+## Let it create draft courses
+
+People who manage courses can ask for a new course. It arrives as a draft for someone to check and publish.
+
+1. Run the registration command above again for each assistant. Without this, nobody can connect.
+2. Set `MCP_WRITE_ENABLED=true` and restart the API.
+3. Turn on **Create drafts** in **Settings**, then **MCP**.
+4. Ask people who are already connected to connect again.
 
 The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.

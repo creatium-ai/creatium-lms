@@ -51,6 +51,14 @@ describe('the records', () => {
     expect(screen.getByText('Records cannot be changed or deleted.')).toBeTruthy();
   });
 
+  it('says which assistant a change was made through, and nothing for one made by hand', () => {
+    show(recordsView([anAuditEvent({ action: 'course.created', via: 'claude' })]));
+    expect(screen.getByText('· through Claude')).toBeTruthy();
+    cleanup();
+    show(recordsView([anAuditEvent({ action: 'course.created' })]));
+    expect(screen.queryByText(/through/)).toBeNull();
+  });
+
   it('names the team or division a role is in', () => {
     const details = { role: 'manager', unitId: 'u1' };
     show(recordsView([anAuditEvent({ action: 'unit.role_given', details })]));
