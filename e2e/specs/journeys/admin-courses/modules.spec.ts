@@ -151,6 +151,21 @@ test('changes outlive a reload, and are left behind only after a question', asyn
   await expect(modules.name(1)).toHaveValue(D.basics);
 });
 
+test('unsaved changes of one course outlive changing another', async ({ page, signInAs }) => {
+  const modules = new ModulesPage(page);
+  await signInAs('author');
+  page.on('dialog', (dialog) => void dialog.accept());
+  await modules.open(COURSES.divided);
+  await modules.name(1).fill('Before you start');
+  await modules.open(COURSES.draft);
+  await modules.name(1).fill('Read this first');
+
+  await modules.open(COURSES.divided);
+  await expect(modules.name(1)).toHaveValue('Before you start');
+  await modules.open(COURSES.draft);
+  await expect(modules.name(1)).toHaveValue('Read this first');
+});
+
 test('someone else saves first: both changes are kept, and nothing is saved unseen', async ({
   page,
   request,
