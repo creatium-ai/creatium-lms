@@ -33,6 +33,8 @@ export const COMPANY_STATES = {
 } as const;
 export const CLOSED_MESSAGE = `${COMPANY_STATES.company_closed.title} ${COMPANY_STATES.company_closed.body}`;
 export const CHANGED_MESSAGE = `${COMPANY_STATES.company_changed.title}. Reload this page. Nothing was changed.`;
+export const DEACTIVATED_MESSAGE =
+  'Your account is turned off. Ask an administrator to turn it back on.';
 
 export const STATE_COPY: Readonly<Record<AdminStateKind, StateCopy>> = {
   signed_out: {

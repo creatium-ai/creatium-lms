@@ -1,3 +1,4 @@
+import { CHANGED_MESSAGE } from '../_ui/state-copy';
 import type { Step } from './steps';
 
 export const COPY = {
@@ -9,6 +10,7 @@ export const COPY = {
   back: 'Back',
   continue: 'Continue',
   saving: 'Saving',
+  otherLms: CHANGED_MESSAGE,
   finishFailed: 'Setup could not be saved. Check your connection, then try again.',
   refused:
     'Your access could not be checked. Sign in to the right company in another tab, then try again.',
