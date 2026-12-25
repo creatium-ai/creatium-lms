@@ -15,6 +15,8 @@ const pageWith = (pictureId: string) => ({
   content: [{ type: 'image', attrs: { pictureId, alt: '' } }],
 });
 const DUE = { kind: 'none' };
+/** A name that can never exist, so nothing is asked of anybody. */
+const NO_WEBSITE = () => ({ address: 'website.invalid' });
 const CSV = Buffer.from('email,name\nnew@example.test,New\n');
 const FILE = Buffer.from('not a zip');
 const TOOL = {
@@ -187,6 +189,8 @@ const requests: Record<string, With | With[]> = {
     () => '/admin/brand/theme',
     () => ({ theme: 'paper' }),
   ),
+  'POST /admin/brand/website': at(() => '/admin/brand/website', NO_WEBSITE),
+  'POST /admin/brand/website/pictures': at(() => '/admin/brand/website/pictures', NO_WEBSITE),
   'GET /me/ai-coach': at(() => '/me/ai-coach'),
   'GET /me/ai-coach/picture': at(() => '/me/ai-coach/picture'),
   'PUT /admin/ai-coach': at(

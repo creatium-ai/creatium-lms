@@ -2,7 +2,7 @@
 
 import { BookIcon, Button, EmptyState, Notice, PageHeader } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
-import { useEffect, type JSX, type RefObject } from 'react';
+import { useEffect, type JSX, type ReactNode, type RefObject } from 'react';
 import { NumberedPager } from '../../../_list/NumberedPager';
 import { firstPage } from '../../../_list/page-numbers';
 import { usePaging, type Paging } from '../../../_list/paging';
@@ -180,6 +180,10 @@ export interface CoursesScreenProps {
   refusedSearch?: boolean;
   /** The course the person came from was just deleted. */
   deleted?: boolean;
+  /** Stands beside the heading in place of the way to add a course. */
+  actions?: ReactNode;
+  /** What was just done here. */
+  said?: ReactNode;
 }
 
 /** The courses page: its heading and the way to add one, then the list or why there is none. */
@@ -188,6 +192,8 @@ export function CoursesScreen({
   area: name = 'library',
   refusedSearch = false,
   deleted = false,
+  actions,
+  said,
 }: CoursesScreenProps): JSX.Element {
   const area = AREAS[name];
   return (
@@ -195,8 +201,9 @@ export function CoursesScreen({
       <PageHeader
         title={area.title}
         description={area.intro}
-        actions={area.canAdd ? <NewCourse /> : undefined}
+        actions={actions ?? (area.canAdd ? <NewCourse /> : undefined)}
       />
+      {said}
       {view.kind === 'problem' ? (
         <CoursesProblem problem={view.problem} base={area.base} />
       ) : (
