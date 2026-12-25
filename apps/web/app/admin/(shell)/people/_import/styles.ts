@@ -78,6 +78,7 @@ export const Columns = styled('dl')(({ theme }) => ({
 export const Counts = styled('ul')(({ theme }) => ({
   display: 'grid',
   gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  '&:has(> :nth-of-type(4))': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
   gap: theme.maker.space.sm,
   margin: 0,
   padding: 0,
@@ -128,7 +129,7 @@ export const LineNumber = styled('span')(({ theme }) => ({
 export const Who = styled('span')(({ theme }) => ({
   display: 'grid',
   minWidth: 0,
-  '& > b': { fontWeight: theme.typography.fontWeightMedium, color: theme.maker.text.primary },
+  '& b': { fontWeight: theme.typography.fontWeightMedium, color: theme.maker.text.primary },
   '& > span': { color: theme.maker.text.secondary },
 }));
 
