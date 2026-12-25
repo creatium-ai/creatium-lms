@@ -138,13 +138,14 @@ describe('copying a company from one LMS to another', () => {
   it('stops at once at a file the old LMS has lost, and says which one', async () => {
     const file = files.find(({ size }) => size > 0) as MovedFile;
     const { of, id: lost, path, key: place, size: length, contentType } = file;
-    await oldStore.deletePrefix(place);
+    await lmses.oldStore.deletePrefix(place);
     await expect(copyAll()).rejects.toMatchObject({
       trouble: 'file_missing',
       file: { of, id: lost, path },
     });
     expect(waits).toEqual([]);
-    await oldStore.put(place, Readable.from([bytesOf(file)]), { length, contentType });
+    const again = { length, contentType };
+    await lmses.oldStore.put(place, Readable.from([bytesOf(file)]), again);
   });
 
   it('gives up on a file that storage here never takes, small or large', async () => {

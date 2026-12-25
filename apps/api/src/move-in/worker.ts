@@ -5,9 +5,12 @@ import {
   letGoOfArrival,
   LostArrival,
   readArrival,
+  titleOfMovedFile,
   type Arrival,
+  type Database,
 } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
+import { FileStopped } from './copy-files.js';
 import { type MoveInDeps } from './deps.js';
 import { moveIn, MoveStopped } from './move-in.js';
 import { OldLmsTrouble } from './old-lms.js';
@@ -18,7 +21,18 @@ const KEEP_EVERY_MS = 15_000;
 
 /** What the admin is told. `broken`: something here went wrong, and the log says what. */
 const troubleOf = (err: unknown): string =>
-  err instanceof MoveStopped || err instanceof OldLmsTrouble ? err.trouble : 'broken';
+  err instanceof MoveStopped || err instanceof OldLmsTrouble || err instanceof FileStopped
+    ? err.trouble
+    : 'broken';
+
+/** The company that arrives is known here as soon as there is a file to copy. */
+async function fileOf(db: Database, organisationId: string, err: unknown): Promise<string | null> {
+  if (!(err instanceof FileStopped)) {
+    return null;
+  }
+  const arrivingId = (await readArrival(db, organisationId))?.arrivingId;
+  return arrivingId ? titleOfMovedFile(db, arrivingId, err.file) : null;
+}
 
 async function work(deps: MoveInDeps, arrival: Arrival, worker: string, stop: AbortSignal) {
   const { db, log } = deps;
@@ -46,7 +60,7 @@ async function work(deps: MoveInDeps, arrival: Arrival, worker: string, stop: Ab
     if (trouble) {
       log({ level: 'error', msg: 'a move stopped', trouble, error: reasonOf(err) });
     }
-    await letGoOfArrival(db, who, trouble);
+    await letGoOfArrival(db, who, trouble, await fileOf(db, organisationId, err));
   } finally {
     clearInterval(keeping);
   }

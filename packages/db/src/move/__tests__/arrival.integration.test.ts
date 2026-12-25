@@ -100,6 +100,11 @@ describe('a company on its way from another LMS', () => {
     expect((await claimArrival(t.db, ONE))?.trouble).toBeNull();
   });
 
+  it('is tried again without the admin when only the opening is left', async () => {
+    await t.db.update(companyArrivals).set({ step: 'opening', trouble: 'broken' });
+    expect((await claimArrival(t.db, ONE))?.step).toBe('opening');
+  });
+
   it('is canceled with everything that arrived, and never one that is open', async () => {
     const arriving = await seedOrganisation(t.db);
     await t.db
