@@ -143,7 +143,8 @@ completion threshold below 100%. These reads neither launch a course nor change 
 - **Which courses:** those the course pages show the same person: every course of their own company,
   drafts of other authors too. The company comes from the token, never from an argument.
 - **Revisions:** `revision` is the one that saving the modules needs, and `pageRevision` (or the
-  `revision` of `get_lesson_page`) the one that saving a page needs. `canChange` is false while
+  `revision` of `get_lesson_page`) the one that saving a page needs. `detailsRevision` stands for
+  the title, description, objectives and category, and changes only when one of them does. `canChange` is false while
   the modules can't be saved.
 - **Links stay links:** a coach, a role-play and an outside tool are answered by their address. An
   uploaded video or package only by its kind.

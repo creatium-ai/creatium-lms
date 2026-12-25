@@ -5,7 +5,13 @@ import {
   CourseParams,
   type LessonForAssistant,
 } from '@open-lms/contracts';
-import { type Database, findCourse, findCourseModules, pageRevisions } from '@open-lms/db';
+import {
+  type Database,
+  detailsRevision,
+  findCourse,
+  findCourseModules,
+  pageRevisions,
+} from '@open-lms/db';
 import { type Api } from '../http/route.js';
 import { MAX_PART_LENGTH } from '../lesson-pages/markdown/part.js';
 import { describeCourse } from './course-answers.js';
@@ -73,7 +79,14 @@ async function readContent(
   const { revision, canChange } = divided;
   const modules = await lessonsOf(db, organisationId, divided);
   const details = { id, title, description, objectives, category, published };
-  return { ...details, revision, canChange, modules, leftOut: null };
+  return {
+    ...details,
+    detailsRevision: detailsRevision(course),
+    revision,
+    canChange,
+    modules,
+    leftOut: null,
+  };
 }
 
 /** A whole course in one answer, short enough for an assistant to take in. */

@@ -203,6 +203,14 @@ describe('get_course_content', () => {
     expect(content.modules[1].lessons[0]).toMatchObject({ pageId, pageRevision: 3 });
   });
 
+  it('gives another revision of the details once someone changed one of them', async () => {
+    const { courseId } = await draft();
+    const { detailsRevision } = await contentOf(courseId);
+    expect((await contentOf(courseId)).detailsRevision).toBe(detailsRevision);
+    await author.call('patch', `/courses/${courseId}`, { title: 'New name' });
+    expect((await contentOf(courseId)).detailsRevision).not.toBe(detailsRevision);
+  });
+
   it('gives a course that was never divided as one module with one lesson', async () => {
     const courseId = await seedCourse(w.db, w.org, { title: 'One link' });
     const { modules } = await contentOf(courseId);

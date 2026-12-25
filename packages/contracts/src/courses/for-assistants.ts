@@ -36,6 +36,8 @@ export const CourseContentForAssistant = Course.pick({
   .extend(CourseModules.pick({ revision: true, canChange: true }).shape)
   .extend({
     link: CourseLink,
+    /** Stands for the title, description, objectives and category. A change to them needs it. */
+    detailsRevision: z.string(),
     modules: z.array(
       CourseModule.pick({ id: true, title: true }).extend({
         lessons: z.array(LessonForAssistant),
