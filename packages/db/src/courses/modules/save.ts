@@ -124,6 +124,7 @@ async function missingFor(
   tx: Transaction,
   { organisationId, published }: CourseRow,
   { plan, modules }: Ready,
+  held: HeldItems,
 ): Promise<SaveRefusal | undefined> {
   if (published && !canBePublished(modules)) {
     return 'not_launchable';
@@ -131,7 +132,8 @@ async function missingFor(
   if (!(await haveAllPages(tx, organisationId, pagesOf(plan)))) {
     return 'no_such_page';
   }
-  return (await haveAllPackages(tx, plan.items)) ? undefined : 'no_package';
+  const playedBefore = (id: string) => held.get(id)?.kind === 'scorm';
+  return (await haveAllPackages(tx, plan.items, playedBefore)) ? undefined : 'no_package';
 }
 
 function refusalBefore(
@@ -197,7 +199,7 @@ async function saveInto(
   if (closed) {
     return { status: 'not_openable', item: closed };
   }
-  const missing = await missingFor(tx, course, ready);
+  const missing = await missingFor(tx, course, ready, held);
   if (missing) {
     return { status: missing };
   }
