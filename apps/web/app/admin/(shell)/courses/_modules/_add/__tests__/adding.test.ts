@@ -52,6 +52,15 @@ describe('what a new lesson is', () => {
     expect(shownOf({ ...typed('video', FILE), isFile: false }).kind).toBe('link');
   });
 
+  it('is asked again whether it is a file once its link is another one', () => {
+    const not = { ...typed('video', FILE), isFile: false };
+    expect(shownOf(typedIn(not, { title: 'A talk' })).kind).toBe('link');
+    expect(shownOf(typedIn(not, { url: `${FILE}&t=90` })).kind).toBe('link');
+    expect(shownOf(typedIn(not, { url: 'https://files.example.org/b.mp4' })).kind).toBe('video');
+    const said = { ...typed('video', 'https://files.example.org/v/12'), isFile: true };
+    expect(shownOf(typedIn(said, { url: 'https://example.org/watch' })).kind).toBe('link');
+  });
+
   it('is never a file at a page of videos, in an embed code or as another kind', () => {
     for (const adding of [typed('video', WATCH), typed('video', CODE), typed('coach', FILE)]) {
       expect(canBeFile(adding)).toBe(false);
