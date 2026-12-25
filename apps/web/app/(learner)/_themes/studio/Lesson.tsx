@@ -24,7 +24,7 @@ function CompletedOn({ at }: { at: string | null }): JSX.Element {
 }
 
 /** One quiet line: how it is completed, how far it is and its day. Once it is done, when that was. */
-function Standing({ lesson, due }: Pick<LessonFrameProps, 'lesson' | 'due'>): JSX.Element {
+function Standing({ lesson, due = null }: Pick<LessonFrameProps, 'lesson' | 'due'>): JSX.Element {
   const { completion } = lesson.course;
   const percent = percentOf(shareOf(lesson));
   const done = lesson.state === 'completed';

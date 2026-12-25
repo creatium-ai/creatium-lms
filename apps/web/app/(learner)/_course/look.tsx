@@ -9,7 +9,7 @@ export interface LessonFrameProps {
   title: string;
   lesson: Playable;
   /** When the course has to be done, where this lesson is all of it. */
-  due: PathDue | null;
+  due?: PathDue | null;
   /** Where the lesson was opened from. */
   back: { title: string; href: string };
   /** The player. */
