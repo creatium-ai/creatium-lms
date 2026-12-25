@@ -23,6 +23,9 @@ export const RESERVED_COMPANY_SLUGS: ReadonlySet<string> = new Set([
   'play',
   'settings',
   'sitemap.xml',
+  'llms.txt',
+  'llms-full.txt',
+  'install-prompt.txt',
   'skills',
   // Routes served by the HTTPS proxy.
   '.well-known',
