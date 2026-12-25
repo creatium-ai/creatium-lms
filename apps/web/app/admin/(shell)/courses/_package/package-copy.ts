@@ -14,6 +14,8 @@ export const PACKAGE_COPY = {
   overVideo: 'This replaces the video the course plays now.',
   overOther: 'This replaces what the course opens now.',
   published: 'This course is published, so learners get the new package as soon as it is added.',
+  offTitle: 'Packages are not set up on this LMS',
+  offBody: 'Ask the person who runs it to set them up.',
   file: 'Package file',
   hint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB, with one lesson in it.',
   drop: 'Drag a zip here',
