@@ -463,6 +463,13 @@
       "when": 1798195757355,
       "tag": "0065_search_without_accents",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798200522291,
+      "tag": "0067_active_course",
+      "breakpoints": true
     }
   ]
 }
