@@ -28,6 +28,7 @@ async function tabTo(page: Page, control: Locator) {
   throw new Error('the keyboard never reached it');
 }
 
+// `elsewhere` is a part of the card away from the title, where the pointer opens nothing.
 const PLACES = [
   {
     look: 'studio',
@@ -35,11 +36,19 @@ const PLACES = [
     list: /^Your courses$/,
     title: 'h2',
     link: /^(Start|Continue|Open) /,
+    elsewhere: 'a',
   },
-  { look: 'paper', path: '/courses', list: /courses/i, title: 'b', link: LONG },
+  {
+    look: 'paper',
+    path: '/courses',
+    list: /courses/i,
+    title: 'b',
+    link: LONG,
+    elsewhere: '[data-cover]',
+  },
 ] as const;
 
-for (const { look, path, list, title, link } of PLACES) {
+for (const { look, path, list, title, link, elsewhere } of PLACES) {
   test(`a long title leaves the ${look} cards one height, and is shown in full`, async ({
     page,
     request,
@@ -59,11 +68,10 @@ for (const { look, path, list, title, link } of PLACES) {
     const full = await heading.textContent();
     if (project.name === 'desktop') {
       await long
-        .getByRole('link', { name: link })
+        .locator(elsewhere)
         .first()
-        .hover({ position: { x: 4, y: 4 } });
+        .hover({ position: { x: 8, y: 8 }, force: true });
       await page.waitForTimeout(700);
-      // On Paper the link is the whole card, and its corner is the picture.
       await expect(tip).toHaveCount(0);
       await heading.hover();
       await expect(tip).toHaveText(full!);
