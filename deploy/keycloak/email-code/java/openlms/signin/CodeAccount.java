@@ -15,7 +15,7 @@ final class CodeAccount {
   /** Given by the LMS to an account it made for an invite, until the person first comes in. */
   static final String INVITED = "lms-invited";
   private static final String ADMIN_ROLE = "lms-admin";
-  /** Set to "off" by apply-authenticator-step.sh, once it took the step out of the realm. */
+  /** apply-authenticator-step.sh sets it to "off" only once the whole step is out of the realm. */
   private static final String AUTHENTICATOR_STEP = "lms.authenticator-step";
 
   private CodeAccount() {}

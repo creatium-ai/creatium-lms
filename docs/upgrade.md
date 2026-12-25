@@ -136,7 +136,8 @@ Check each release you skipped and apply its listed changes by hand.
   [**Group Membership** mapper](group-role-mappings.md) to `lms-web`. Without it, group
   mappings have no effect.
 - **One-time code for admins:** Unless `REQUIRE_ADMIN_MFA` is on, nobody is asked for a code from an
-  authenticator app anymore. That includes admins who turned two-step sign-in on for themselves.
+  authenticator app anymore. That includes everyone who turned two-step sign-in on for themselves:
+  admins, staff and learners.
   **To keep it, set `REQUIRE_ADMIN_MFA=true`** on the API and on Keycloak before you upgrade, and read
   [what every admin then needs](deploy.md#require-it-of-every-admin). A missing or empty value means off.
   If you set `REQUIRE_ADMIN_MFA` on the API only, nothing changes until Keycloak has it too. Read

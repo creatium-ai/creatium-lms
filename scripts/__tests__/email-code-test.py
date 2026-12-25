@@ -690,6 +690,16 @@ def nobody_is_asked_unless_the_install_requires_it():
         token = require_signed_in(attempt, browser.submit(code=code_for(invited)))
         otp.check_token(token, invited_user, otp=False)
         assert marks_of(invited_user) == {"lms-signs-in-by-code"}, "the invite was not used up"
+        # While the start script is still switching the parts, the stricter rule counts.
+        between, _, between_user = person("between")
+        make_admin(between_user)
+        kept = admin("/lms")["attributes"]
+        realm(attributes=kept | {"lms.authenticator-step": "changing"})
+        ask(between)
+        require_no_mail(between)
+        realm(attributes=kept)
+        ask(between)
+        code_for(between)
     finally:
         require_code_of_admins(True)
 

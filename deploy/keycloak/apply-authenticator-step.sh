@@ -19,7 +19,9 @@ admin() {
 }
 
 # Says that the step was taken out here, so a step someone turned off by hand is never turned on.
-# password-reset-flow.sh reads it too.
+# password-reset-flow.sh reads it too. It says `changing` from before the first part is switched until
+# after the last one, either way. Everyone who reads it then still goes by the stricter rule, and the
+# next start finishes what this one did not.
 MARK=lms.authenticator-step
 SETUP=authentication/required-actions/CONFIGURE_TOTP
 # Whole flows of our own | the parts of them that ask for a code, or refuse an admin without one.
@@ -31,7 +33,7 @@ PARTS=(
 
 realm=$(admin get realms/lms)
 realm_has() { [[ "$realm" =~ \"$1\"[[:space:]]*:[[:space:]]*$2 ]]; }
-is_out() { realm_has "${MARK//./\\.}" '"off"'; }
+mark_is() { realm_has "${MARK//./\\.}" "\"$1\""; }
 set_mark() { admin update realms/lms -s "attributes.\"$MARK\"=$1"; }
 
 changed=0
@@ -66,13 +68,13 @@ set_up() {
 
 # The same rule as in the API: once set, only `false` means off.
 if [[ -n "${REQUIRE_ADMIN_MFA:-}" && "$REQUIRE_ADMIN_MFA" != false ]]; then
-  if ! is_out; then
+  if ! mark_is off && ! mark_is changing; then
     echo unchanged
     exit
   fi
+  if ! mark_is changing; then set_mark changing; fi
   switch DISABLED CONDITIONAL
   set_up true
-  # Last, so a start that is cut off before this does the rest the next time.
   set_mark on
   echo 'turned on'
   exit
@@ -82,11 +84,11 @@ if ! realm_has browserFlow '"LMS browser"'; then
   echo 'left alone: the realm has sign-in steps of its own'
   exit
 fi
-# First, for the same reason: whatever is switched off after it can be switched on again.
-if ! is_out; then
+if ! mark_is off && ! mark_is changing; then set_mark changing; fi
+switch CONDITIONAL DISABLED
+set_up false
+if ! mark_is off; then
   set_mark off
   changed=1
 fi
-switch CONDITIONAL DISABLED
-set_up false
 if (( changed )); then echo 'turned off'; else echo unchanged; fi

@@ -116,16 +116,35 @@ test('an older realm without the flows for schools and new passwords works too',
 
 test('a start that is cut off is finished by the next one', (t) => {
   const { after: off, verbs } = start(t, newRealm(), 'false');
-  // Right after the mark, between two parts, and at the very last call.
+  // Right after the first mark, between two parts, and at the very last call.
   for (const failAt of [3, 7, verbs.length]) {
     const cut = start(t, { ...newRealm(), failAt }, 'false');
     assert.equal(cut.status, 1);
+    assert.equal(cut.after.realm.attributes[MARK], 'changing', `cut off at call ${failAt}`);
     const { after } = start(t, { ...cut.after, failAt: undefined }, 'false');
     assert.deepEqual(after, off);
     // And requiring it instead gives all of it back.
     const required = start(t, { ...cut.after, failAt: undefined }, 'true').after;
     assert.deepEqual(requirements(required), all('CONDITIONAL'), `cut off at call ${failAt}`);
     assert.equal(required.setup.enabled, true);
+  }
+});
+
+test('requiring it says so before the first part is switched, and is finished if cut off', (t) => {
+  const { after: off } = start(t, newRealm(), 'false');
+  const { after: on, verbs } = start(t, off, 'true');
+  assert.deepEqual(
+    verbs.slice(0, 2),
+    ['get', 'update'],
+    'the mark comes before the flows are read',
+  );
+  for (const failAt of [3, 7, verbs.length]) {
+    const cut = start(t, { ...off, failAt }, 'true');
+    assert.equal(cut.status, 1);
+    assert.equal(cut.after.realm.attributes[MARK], 'changing', `cut off at call ${failAt}`);
+    const again = start(t, { ...cut.after, failAt: undefined }, 'true');
+    assert.equal(again.said, 'turned on');
+    assert.deepEqual(again.after, on);
   }
 });
 

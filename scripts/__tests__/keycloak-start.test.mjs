@@ -209,7 +209,10 @@ async function startKeycloak(t, extra = {}, listening = true) {
   copyFileSync('deploy/docker/keycloak-start.sh', join(bin, 'start.sh'));
   const stub = (name, body) =>
     writeFileSync(join(bin, name), '#!/bin/bash\n' + body, { mode: 0o755 });
-  stub('kc.sh', 'echo "$* origin=${LMS_WEB_URL-unset} pid=$$"');
+  stub(
+    'kc.sh',
+    'echo "$* origin=${LMS_WEB_URL-unset} pid=$$"; echo "required=${REQUIRE_ADMIN_MFA-unset}"',
+  );
   stub('sleep', 'exit 0');
   // Every start asks these two, which have tests of their own.
   stub('apply-fixed-email.sh', 'echo unchanged');
@@ -289,6 +292,20 @@ test('the authenticator step follows REQUIRE_ADMIN_MFA only where Keycloak has t
   }
   // Set on the API alone, as on an older install: nothing changes behind the operator's back.
   assert.ok(!(await startKeycloak(t)).stdout.includes(line));
+  const byPlatform = await startKeycloak(t, { REQUIRE_ADMIN_MFA_DEFAULT: 'false' });
+  assert.ok(byPlatform.stdout.includes(line), 'the default of the platform');
+});
+
+test('the platform decides about the authenticator step only where nobody else did', async (t) => {
+  const seen = async (settings) => {
+    const { stdout } = await startKeycloak(t, settings);
+    return /^required=(.*)$/m.exec(stdout)[1];
+  };
+  const REQUIRE_ADMIN_MFA_DEFAULT = 'false';
+  assert.equal(await seen({ REQUIRE_ADMIN_MFA_DEFAULT }), 'false');
+  for (const value of ['true', '']) {
+    assert.equal(await seen({ REQUIRE_ADMIN_MFA_DEFAULT, REQUIRE_ADMIN_MFA: value }), value);
+  }
 });
 
 test('an unavailable admin API or failed update never stops Keycloak', async (t) => {

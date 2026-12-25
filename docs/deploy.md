@@ -204,7 +204,8 @@ too for [forgotten passwords](#forgotten-passwords).
   `OIDC_ISSUER` on `api` and `web` to that address plus `/realms/lms`.
 
 Redeploy the three services. A later sync of the Blueprint keeps these values. It only sets
-`LMS_WEB_DEFAULT_URL`, which counts while `LMS_WEB_URL` is not set.
+`LMS_WEB_DEFAULT_URL`, which counts while `LMS_WEB_URL` is not set. `REQUIRE_ADMIN_MFA_DEFAULT` on `auth`
+works the same way for [`REQUIRE_ADMIN_MFA`](#two-step-sign-in-for-admins).
 
 **An install from an older Blueprint** may still have `BOOTSTRAP_ADMIN_EMAIL` and
 `FIRST_ADMIN_PASSWORD`. The page then stays off. Remove them once your admin has signed in. It also

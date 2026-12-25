@@ -18,7 +18,8 @@
 # - SMTP_HOST, SMTP_PORT and MAIL_FROM turn on "Forgot password?" for people who have a password
 #   here. A start without them turns it off again (docs/deploy.md).
 # - REQUIRE_ADMIN_MFA=false, or empty, takes the code of an authenticator app out of signing in. Any
-#   other value keeps it, and without the variable nothing changes (docs/deploy.md).
+#   other value keeps it. Without the variable, REQUIRE_ADMIN_MFA_DEFAULT from the platform counts,
+#   and without that one too nothing changes (docs/deploy.md).
 # - LMS_EMAIL_CODE=true emails people a sign-in code, where a mail server is set (docs/deploy.md).
 set +x
 set -euo pipefail
@@ -76,6 +77,9 @@ web_origin() {
   fi
   printf '%s://%s%s' "$scheme" "$host" "${port:+:$port}"
 }
+if [[ ! -v REQUIRE_ADMIN_MFA && -v REQUIRE_ADMIN_MFA_DEFAULT ]]; then
+  export REQUIRE_ADMIN_MFA="$REQUIRE_ADMIN_MFA_DEFAULT"
+fi
 export LMS_WEB_URL="${LMS_WEB_URL:-${LMS_WEB_DEFAULT_URL:-}}"
 if [[ -z "$LMS_WEB_URL" ]]; then
   unset LMS_WEB_URL
