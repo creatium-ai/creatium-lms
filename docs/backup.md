@@ -20,7 +20,7 @@ restore and rollback commands if a later step fails.
 ## Take a backup
 
 On the Compose host, use Bash, Docker Compose, AWS CLI v2, `jq`, GNU find and `sha256sum`.
-Start the [development stack](../README.md#run-it-on-one-server-development-setup) with the
+Start the [development stack](development.md#run-it-on-one-server-development-setup) with the
 repo-root `.env`. If it lacks `KEYCLOAK_DB`, [upgrade first](upgrade.md). The upgrade runs
 the backup for you. Do not add the setting by hand. Run these commands from the repo root.
 
