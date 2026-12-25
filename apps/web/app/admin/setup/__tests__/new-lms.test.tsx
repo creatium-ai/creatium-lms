@@ -1,5 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { reloadPage } from '../../../_lms/leave';
+import { changeLookAction } from '../../(shell)/brand/_screen/actions';
 import { addSampleAction, finishSetup, saveSetup } from '../actions';
 import {
   button,
@@ -25,6 +27,7 @@ vi.mock('../../(shell)/brand/_screen/actions', () => ({
   changeLookAction: vi.fn(),
   changePictureAction: vi.fn(),
 }));
+vi.mock('../../../_lms/leave', () => ({ reloadPage: vi.fn() }));
 
 const FIRST = 'Name your company';
 const BRAND = 'Make it yours';
@@ -135,4 +138,16 @@ it('shows the color that was chosen when it goes back to the company', async () 
   await shows(FIRST);
   expect(chosen).toBeTruthy();
   expect(colorOf()).toBe(chosen);
+});
+
+it('says that another LMS was opened, and offers to read the page again', async () => {
+  vi.mocked(changeLookAction).mockResolvedValue({ kind: 'company_changed' });
+  openWizard(`brand&new=${COMPANY}`);
+  fireEvent.click(radio('Gold'));
+  press('Continue');
+  expect(await screen.findByText('You opened another LMS. Nothing was changed.')).toBeTruthy();
+  expect(screen.queryByText(/signed out/)).toBeNull();
+  expect(heading().textContent).toBe(BRAND);
+  press('Reload this page');
+  expect(reloadPage).toHaveBeenCalledOnce();
 });
