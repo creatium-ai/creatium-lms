@@ -130,7 +130,7 @@ function OpenItem(props: OpenItemProps): JSX.Element {
           <h1>{single ? outline.title : item.title}</h1>
           <Where outline={outline} place={place} />
         </Title>
-        <Steps outline={outline} place={place} />
+        {outline.available ? <Steps outline={outline} place={place} /> : null}
       </TitleRow>
       <AfterItem outline={outline} place={place} />
       {text ? <Description>{text}</Description> : null}
@@ -162,7 +162,7 @@ function ItemPage({ outline, ...open }: ItemPageProps): JSX.Element {
       ) : (
         <Split>
           <OpenItem {...open} />
-          <Beside outline={outline} item={open.place.item} />
+          {outline.available ? <Beside outline={outline} item={open.place.item} /> : null}
         </Split>
       )}
     </PlayedContext>
