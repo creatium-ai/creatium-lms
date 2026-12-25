@@ -7,6 +7,7 @@ import { aChild, aMember, aUnit } from '../../../../../test/org-units';
 import { renderInTheme } from '../../../../../test/render';
 import { loadMe, type Me } from '../../../../_api/me';
 import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../_api/org-units';
+import { fetchUnitProgress } from '../../../../_api/progress';
 import OrganisationLayout from '../layout';
 import Page from '../page';
 
@@ -22,6 +23,7 @@ vi.mock('../../../../_api/org-units', () => ({
   fetchUnit: vi.fn(),
   fetchUnits: vi.fn(),
 }));
+vi.mock('../../../../_api/progress', () => ({ fetchUnitProgress: vi.fn() }));
 vi.mock('../_actions/actions', () => ({ changeUnitAction: vi.fn(), changeMemberAction: vi.fn() }));
 vi.mock('../../people/_pick/actions', () => ({ findPeopleAction: vi.fn() }));
 
@@ -62,6 +64,7 @@ beforeEach(() => {
   resetRequest();
   vi.resetAllMocks();
   vi.mocked(fetchUnits).mockResolvedValue(page([DIVISION]));
+  vi.mocked(fetchUnitProgress).mockResolvedValue({ ok: false, kind: 'forbidden' });
   vi.mocked(fetchUnit).mockResolvedValue({ ok: true, data: TEAM });
   vi.mocked(fetchMembers).mockResolvedValue(page([MEMBER]));
   vi.mocked(fetchManagers).mockResolvedValue(page([]));
