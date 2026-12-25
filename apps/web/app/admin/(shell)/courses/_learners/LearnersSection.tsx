@@ -97,19 +97,29 @@ export interface LearnersSectionProps {
   abilities: Abilities;
   /** False for a manager of some teams, who sees only their own people here. */
   everyone?: boolean;
+  /** On the page itself, not in a card. */
+  plain?: boolean;
   /** Opens the enrol dialog with the page. */
   enrolNow?: boolean;
 }
 
+function introOf({ everyone = true, plain }: LearnersSectionProps): string {
+  if (!everyone) {
+    return C.introTeams;
+  }
+  return plain ? C.introShort : C.intro;
+}
+
 /** Who is enrolled and how far they are, with enrolling and removing for those who may. */
 export function LearnersSection(props: LearnersSectionProps): JSX.Element {
-  const { course, view, base, abilities, everyone = true, enrolNow = false } = props;
+  const { course, view, base, abilities, plain, enrolNow = false } = props;
   const actions = useLearnerActions(course.id);
   const name = useLast(actions.asking?.name);
   return (
     <SectionCard
       title={C.title}
-      description={everyone ? C.intro : C.introTeams}
+      description={introOf(props)}
+      plain={plain}
       actions={
         abilities.enrol ? (
           <EnrolPeople course={course} startOpen={enrolNow} onSaid={actions.say} />

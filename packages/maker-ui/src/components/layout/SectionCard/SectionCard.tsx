@@ -9,16 +9,17 @@ import {
   CardHeadText,
   CardRoot,
   CardTitle,
+  PlainRoot,
 } from './SectionCard.styles';
 import type { SectionCardProps } from './SectionCard.types';
 
-/** Titled card section for settings, theme and billing pages; `tone="danger"` for a danger zone. */
+/** Titled card section for settings, theme and billing pages; `tone="danger"` for a danger zone, `plain` for no card. */
 export function SectionCard(props: SectionCardProps): JSX.Element {
   const { title, description, actions, children, ...root } = props;
-  const { tone = 'default', headingLevel = 2, ...section } = root;
+  const { tone = 'default', headingLevel = 2, plain = false, ...section } = root;
   const headingId = `${useId()}-title`;
-  return (
-    <CardRoot component="section" {...section} aria-labelledby={headingId} data-tone={tone}>
+  const parts = (
+    <>
       <CardHead>
         <CardHeadText>
           <CardTitle as={`h${headingLevel}`} id={headingId}>
@@ -29,6 +30,14 @@ export function SectionCard(props: SectionCardProps): JSX.Element {
         {hasNode(actions) ? <CardActions>{actions}</CardActions> : null}
       </CardHead>
       {hasNode(children) ? <CardBody>{children}</CardBody> : null}
+    </>
+  );
+  const shared = { ...section, 'aria-labelledby': headingId, 'data-tone': tone };
+  return plain ? (
+    <PlainRoot {...shared}>{parts}</PlainRoot>
+  ) : (
+    <CardRoot component="section" {...shared}>
+      {parts}
     </CardRoot>
   );
 }

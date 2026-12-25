@@ -104,6 +104,7 @@ function People({ course, learners, abilities, mark }: OneCourseProps): JSX.Elem
     </SectionCard>
   ) : (
     <LearnersSection
+      plain
       course={{ id: course.id, title: course.title }}
       view={learners}
       base={coursePath(course.id)}

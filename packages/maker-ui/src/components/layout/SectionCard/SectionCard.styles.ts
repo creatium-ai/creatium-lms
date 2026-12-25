@@ -18,6 +18,9 @@ export const CardRoot = styled(MuiCard)(({ theme }) => {
   };
 }) as typeof MuiCard;
 
+/** The same section straight on the page. */
+export const PlainRoot = styled('section')({ minWidth: 0 });
+
 // v14 `.chead`.
 export const CardHead = styled('div')(({ theme }) => ({
   display: 'flex',

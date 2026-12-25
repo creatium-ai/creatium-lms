@@ -9,13 +9,14 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('../../_actions/actions', () => ({}));
 
-const show = (after: string | null) =>
+const show = (after: string | null, look?: { plain: boolean }) =>
   renderInTheme(
     <LearnersSection
       course={{ id: 'c1', title: 'Price talk' }}
       view={{ kind: 'learners', rows: [], after, next: null }}
       base="/admin/courses/c1?tab=people"
       abilities={{ enrol: false, remove: false } as never}
+      {...look}
     />,
   );
 
@@ -25,6 +26,17 @@ describe('the people of a course', () => {
   it('says nobody is enrolled only on the first page', () => {
     show(null);
     expect(screen.getByText('Nobody is enrolled yet')).toBeTruthy();
+  });
+
+  it('stands on the page itself in a course, with a short line on who is in it', () => {
+    show(null, { plain: true });
+    const region = screen.getByRole('region', { name: 'Learners' });
+    expect(region.className).not.toContain('MuiCard');
+    expect(screen.getByText('Everyone enrolled, now or before.')).toBeTruthy();
+    cleanup();
+    show(null);
+    expect(screen.getByRole('region', { name: 'Learners' }).className).toContain('MuiCard');
+    expect(screen.getByText(/first enrolled first/)).toBeTruthy();
   });
 
   it('says a later page is empty, and leads to the first page', () => {
