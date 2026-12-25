@@ -4,14 +4,14 @@ import { createElement, Fragment, type ReactNode } from 'react';
 const TAGS = new Set(
   (
     'math semantics mrow mi mo mn ms mtext mspace msup msub msubsup mfrac msqrt mroot munder ' +
-    'mover munderover mtable mtr mtd mstyle mpadded mphantom mmultiscripts mprescripts none'
+    'mover munderover mtable mtr mtd mstyle mpadded mphantom mmultiscripts mprescripts none menclose'
   ).split(' '),
 );
 const ATTRIBUTES = new Set(
   (
     'mathvariant displaystyle scriptlevel stretchy fence separator symmetric largeop movablelimits ' +
     'accent accentunder lspace rspace minsize maxsize width height depth voffset linethickness ' +
-    'columnalign rowalign columnspacing rowspacing columnlines rowlines columnspan rowspan'
+    'columnalign rowalign columnspacing rowspacing columnlines rowlines columnspan rowspan notation mathcolor'
   ).split(' '),
 );
 
@@ -28,8 +28,12 @@ function partOf(element: Element, key: number): ReactNode {
   if (tag === 'span') {
     return createElement(Fragment, { key }, ...partsOf(element));
   }
-  if (!TAGS.has(tag)) {
+  if (tag === 'annotation' || tag === 'annotation-xml') {
     return null;
+  }
+  // Never silently lose part of a formula. PageMath shows the source if we cannot draw it.
+  if (!TAGS.has(tag)) {
+    throw new Error('Unsupported math element');
   }
   const known = [...element.attributes].filter(({ name }) => ATTRIBUTES.has(name));
   const attributes = Object.fromEntries(known.map(({ name, value }) => [name, value]));

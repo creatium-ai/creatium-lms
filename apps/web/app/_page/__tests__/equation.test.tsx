@@ -20,6 +20,16 @@ describe('an equation', () => {
   });
 
   it.each([
+    ['\\boxed{x=5}', 'x=5'],
+    ['\\cancel{x}', 'x'],
+    ['\\begin{array}{|c|c|}a&b\\end{array}', 'ab'],
+  ])('keeps the contents of %s', async (tex, text) => {
+    const page = await draw(tex);
+    expect(page.querySelector('menclose[notation]')?.textContent).toContain(text);
+    expect(page.querySelector('annotation')).toBeNull();
+  });
+
+  it.each([
     '\\href{javascript:alert(1)}{x}',
     '\\htmlStyle{position:fixed}{x}',
     '\\includegraphics{https://example.org/a.png}',

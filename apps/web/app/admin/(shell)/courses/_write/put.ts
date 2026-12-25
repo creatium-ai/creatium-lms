@@ -22,6 +22,14 @@ function leaveBox(editor: Editor): void {
   }
 }
 
+// A new inline part belongs after a selected block, not in its place.
+export function keepSelectedBlock(editor: Editor): void {
+  const { selection } = editor.state;
+  if (selection instanceof NodeSelection && selection.node.isBlock) {
+    leaveBox(editor);
+  }
+}
+
 /** A picture or another part that is one thing. */
 export function putPart(editor: Editor, part: Parameters<typeof putBlock>[1]): void {
   leaveBox(editor);
