@@ -24,7 +24,7 @@ import { Menu } from '@open-lms/maker-ui';
 | Prop            | Type                                | Default        | Notes                                                                                                     |
 | --------------- | ----------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
 | `label`         | `string`                            | required       | name of the default trigger                                                                               |
-| `items`         | `readonly MenuEntry[]`              | required       | items (`id`, `label`, `icon?`, `danger?`, `disabled?`, `hint?`, `onSelect?`) or `{ kind: 'divider', id }` |
+| `items`         | `readonly MenuEntry[]`              | required       | items (`id`, `label`, `icon?`, `danger?`, `disabled?`, `hint?`, `checked?`, `onSelect?`) or `{ kind: 'divider', id }` |
 | `renderTrigger` | `(props: MenuTriggerProps) => Node` | "more" button  | spread the props onto a Button or IconButton                                                              |
 | `header`        | `{ title, caption? }`               | none           | v14 `.mh`, outside the `role="menu"` list                                                                 |
 | `placement`     | `'bottom-end' \| 'bottom-start'`    | `'bottom-end'` | flips when there is no room; `'right-end'` opens beside a side rail                                       |
@@ -37,7 +37,9 @@ import { Menu } from '@open-lms/maker-ui';
 - Trigger: `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` while open. Click, Enter, Space or ArrowDown open on the first item; ArrowUp on the last.
 - Menu: `role="menu"` labelled by the trigger; items are `role="menuitem"`, dividers `role="separator"`.
 - ArrowDown/ArrowUp wrap, Home/End jump; disabled items and dividers are skipped.
+- `{ kind: 'heading', id, label }` is a small gray heading. The entries after it, up to the next heading, are a `role="group"` with its name. Keys skip it too.
 - `{ kind: 'label', id, label }` is plain text in the list (`role="presentation"`), such as the signed-in person's name: skipped by arrows, Home/End and typeahead, and never selected.
+- An item with `checked` set is one of several choices: `role="menuitemradio"` with `aria-checked`, and a check on the one that holds.
 - Typeahead: typed letters jump to the next matching item; repeating a letter cycles; the query clears after 500ms.
 - Select (click, Enter or Space) runs `onSelect`, closes and returns focus to the trigger first, so a dialog opened from `onSelect` returns there too.
 - Escape closes with focus back on the trigger; an outside click closes without moving focus; Tab closes and moves on.

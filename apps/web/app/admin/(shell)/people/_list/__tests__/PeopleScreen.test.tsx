@@ -29,7 +29,6 @@ const ASHA: PersonRow = {
   email: 'asha.rao@example.org',
   status: 'active',
   roles: ['admin', 'author'],
-  invitable: false,
   invite: null,
   ...NO_FACTS,
 };
@@ -39,7 +38,6 @@ const BEN: PersonRow = {
   email: 'ben.carter@example.org',
   status: 'invited',
   roles: [],
-  invitable: true,
   invite: null,
   ...NO_FACTS,
 };
@@ -56,21 +54,21 @@ const people = (changes: Partial<People> = {}): People => ({
 const SETUP: InviteSetup = { roles: [], teams: 'unknown', mailReady: true };
 const show = (view: ListView, canInvite = true) =>
   renderInTheme(<PeopleScreen title="People" view={view} invite={canInvite ? SETUP : null} />);
-const list = () => within(screen.getByRole('list', { name: 'People' }));
+const list = () => within(screen.getByRole('table', { name: 'People' }));
 const row = (name: RegExp) =>
   within(
     list()
-      .getAllByRole('listitem')
+      .getAllByRole('row')
       .find((item) => name.test(item.textContent ?? ''))!,
   );
 const search = () => screen.getByRole('searchbox', { name: 'Search people by name or email' });
 const typeSearch = async (text: string) => userEvent.type(search(), text);
 const button = (name: string) => screen.getByRole('button', { name });
-const roleChoices = () => within(screen.getByRole('group', { name: 'Role' }));
-const role = (name: string) => roleChoices().getByRole('button', { name });
-const choose = async (filter: string, option: string) => {
-  await userEvent.click(screen.getByRole('combobox', { name: filter }));
-  await userEvent.click(screen.getByRole('option', { name: option }));
+const filter = () => screen.getByRole('button', { name: /^Show: / });
+const choices = () => screen.getAllByRole('menuitemradio');
+const choose = async (option: string) => {
+  await userEvent.click(filter());
+  await userEvent.click(screen.getByRole('menuitemradio', { name: option }));
 };
 
 const scrolled = vi.fn();
@@ -105,10 +103,15 @@ describe('the people on a page', () => {
     expect(hrefs).toEqual([`/admin/people/${ASHA.id}`, `/admin/people/${BEN.id}`]);
   });
 
-  it('shows a person\u2019s email, then how they are doing, then a pill for each role', () => {
+  it('has four facts of a person at the most', () => {
     show(people());
-    const said = list().getAllByRole('listitem')[0]?.textContent;
-    expect(said).toBe('ARAsha Raoasha.rao@example.orgNo coursesAdminCreator');
+    const headers = list().getAllByRole('columnheader');
+    expect(headers.map((cell) => cell.textContent)).toEqual([
+      'Name',
+      'Role',
+      'Team',
+      'Last active',
+    ]);
   });
 
   it('cuts a long email where its room ends, not in the middle of a word', () => {
@@ -142,8 +145,13 @@ describe('the people on a page', () => {
 
   it('does not add learner to a person who holds a role', () => {
     show(people());
-    expect(row(/Asha Rao/).getByText('Admin')).toBeTruthy();
+    expect(row(/Asha Rao/).getByText('Admin, Creator')).toBeTruthy();
     expect(row(/Asha Rao/).queryByText(/Learner/)).toBeNull();
+  });
+
+  it('says first the role the list was narrowed to', () => {
+    show(people({ state: { ...FIRST, role: 'author' } }));
+    expect(row(/Asha Rao/).getByText('Creator, Admin')).toBeTruthy();
   });
 
   it('says how many people the page shows, never a total', () => {
@@ -263,40 +271,53 @@ describe('searching', () => {
 });
 
 describe('filtering', () => {
+  it('is one menu: everyone, each role a person can be given, then each status', async () => {
+    show(people());
+    expect(filter().textContent).toBe('Everyone');
+    await userEvent.click(filter());
+    expect(choices().map((option) => option.textContent)).toEqual([
+      'Everyone',
+      'Admins',
+      'Creators',
+      'Managers',
+      'Learners',
+      'Active',
+      'Invited',
+      'Deactivated',
+    ]);
+  });
+
   it('by status, back on the first page, as a step Back can undo', async () => {
     show(people({ state: { ...FIRST, q: 'rao', after: 'abc' } }));
-    await choose('Status', 'Added');
+    await choose('Invited');
     expect(router.push).toHaveBeenCalledWith('/admin/people?q=rao&status=invited', NO_SCROLL);
   });
 
-  it('by role', async () => {
-    show(people());
-    await userEvent.click(role('Managers'));
-    expect(router.push).toHaveBeenCalledWith('/admin/people?role=manager', NO_SCROLL);
+  it('by role, which keeps the status', async () => {
+    show(people({ state: { ...FIRST, status: 'invited' } }));
+    await choose('Managers');
+    expect(router.push).toHaveBeenCalledWith(
+      '/admin/people?status=invited&role=manager',
+      NO_SCROLL,
+    );
   });
 
-  it('offers everyone and each role a person can be given', () => {
-    show(people());
-    expect(
-      roleChoices()
-        .getAllByRole('button')
-        .map((option) => option.textContent),
-    ).toEqual(['All', 'Admins', 'Creators', 'Managers', 'Learners']);
+  it('says what was chosen, on its button and in the menu', async () => {
+    show(people({ state: { ...FIRST, role: 'manager', status: 'invited' } }));
+    expect(filter().textContent).toBe('Managers, invited');
+    await userEvent.click(filter());
+    const chosen = choices().filter((option) => option.getAttribute('aria-checked') === 'true');
+    expect(chosen.map((option) => option.textContent)).toEqual(['Managers', 'Invited']);
   });
 
   it('still names the auditors when the address asks for them', () => {
     show(people({ state: { ...FIRST, role: 'auditor' } }));
-    expect(role('Auditors').getAttribute('aria-pressed')).toBe('true');
+    expect(filter().textContent).toBe('Auditors');
   });
 
-  it('marks the role in the address as chosen', () => {
-    show(people({ state: { ...FIRST, role: 'author' } }));
-    expect(role('Creators').getAttribute('aria-pressed')).toBe('true');
-  });
-
-  it('drops the role when everyone is chosen again', async () => {
-    show(people({ state: { ...FIRST, q: 'rao', role: 'author' } }));
-    await userEvent.click(role('All'));
+  it('drops both and keeps the search when everyone is chosen again', async () => {
+    show(people({ state: { ...FIRST, q: 'rao', role: 'author', status: 'active' } }));
+    await choose('Everyone');
     expect(router.push).toHaveBeenCalledWith('/admin/people?q=rao', NO_SCROLL);
   });
 
@@ -304,14 +325,8 @@ describe('filtering', () => {
     show(people());
     await typeSearch('rao');
     await waitFor(() => expect(router.replace).toHaveBeenCalled());
-    await choose('Status', 'Added');
+    await choose('Invited');
     expect(router.push).toHaveBeenCalledWith('/admin/people?q=rao&status=invited', NO_SCROLL);
-  });
-
-  it('drops a filter set back to "any"', async () => {
-    show(people({ state: { ...FIRST, status: 'invited' } }));
-    await choose('Status', 'Any status');
-    expect(router.push).toHaveBeenCalledWith('/admin/people', NO_SCROLL);
   });
 });
 
@@ -485,17 +500,12 @@ describe('nothing to list', () => {
   it('has nothing to search or filter when there are no people yet', () => {
     show(none(FIRST));
     expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Show: / })).toBeNull();
   });
 
   it('keeps the search and filters when nothing matches them', () => {
     show(none({ ...FIRST, q: 'zzz' }));
     expect((search() as HTMLInputElement).value).toBe('zzz');
-  });
-
-  it('repeats the words that found nothing', () => {
-    show(none({ ...FIRST, q: 'zzz' }));
-    expect(screen.getByText(/Nothing was found for .zzz./)).toBeTruthy();
   });
 
   it('does not offer to add one to a person who may not', () => {
@@ -506,12 +516,18 @@ describe('nothing to list', () => {
   it('says nothing matches a search, and offers to clear it', () => {
     show(none({ ...FIRST, q: 'zzz' }));
     expect(screen.getByText('No one matches that search')).toBeTruthy();
-    expect(link('Clear search and filters')).toBe('/admin/people');
+    expect(link('Show everyone')).toBe('/admin/people');
   });
 
-  it('says nothing matches a filter, too', () => {
-    show(none({ ...FIRST, role: 'manager' }));
-    expect(screen.getByText('No one matches those filters')).toBeTruthy();
+  it.each<[string, Partial<ListState>]>([
+    ['No managers yet', { role: 'manager' }],
+    ['No learners yet', { role: 'none' }],
+    ['No one is invited', { status: 'invited' }],
+    ['No one matches that', { role: 'manager', status: 'invited' }],
+  ])('says %s, with the way back to everyone', (words, state) => {
+    show(none({ ...FIRST, ...state }));
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(link('Show everyone')).toBe('/admin/people');
   });
 
   it('offers the first page of the same search from a page past the end', () => {
@@ -572,7 +588,7 @@ describe('the list could not be loaded', () => {
   it('keeps the search and filters when the people cannot be loaded', () => {
     show({ ...problem({ kind: 'unavailable', reason: 'network' }), state: { ...FIRST, q: 'rao' } });
     expect((search() as HTMLInputElement).value).toBe('rao');
-    expect(screen.getByRole('combobox', { name: 'Status' })).toBeTruthy();
+    expect(filter()).toBeTruthy();
   });
 
   it('keeps letters typed since, and focus, when the answer is a failure', async () => {
@@ -602,6 +618,15 @@ describe('the list could not be loaded', () => {
 });
 
 describe('inviting people, from the list', () => {
+  it('leaves importing a file to a menu on a phone', async () => {
+    show(people());
+    // The width decides, so on a wide screen it is in the page and not drawn.
+    const more = { name: 'More ways to add people', hidden: true };
+    await userEvent.click(screen.getByRole('button', more));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Import CSV' }));
+    expect(router.push).toHaveBeenCalledWith('/admin/people/import');
+  });
+
   it('is offered to a person who may add people', () => {
     show(people());
     expect(screen.getByRole('button', { name: 'Invite people' })).toBeTruthy();
