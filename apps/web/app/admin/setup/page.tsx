@@ -15,7 +15,7 @@ import { entryBrand, stateScreen } from '../_entry/state-screen';
 import { ownerOf } from '../(shell)/courses/_new/kept-course';
 import { decideShell } from '../_guard/decide';
 import { mailSettingsFor } from '../_guard/mail';
-import { ADMIN_TITLE } from '../_ui/brand';
+import { ADMIN_TITLE, adminTabTitle } from '../_ui/brand';
 import { STATE_COPY } from '../_ui/state-copy';
 import { PageRefused } from '../_ui/pages';
 import { StateMain } from '../_ui/StateCard.styles';
@@ -78,8 +78,10 @@ export async function generateMetadata() {
   if (decision.kind === 'state') {
     return { title: `${STATE_COPY[decision.state.kind].title} · ${ADMIN_TITLE}` };
   }
-  const label = decision.me.permissions.includes('platform.manage') ? COPY.title : COPY.noAccess;
-  return { title: `${label} · ${ADMIN_TITLE}` };
+  if (!decision.me.permissions.includes('platform.manage')) {
+    return { title: `${COPY.noAccess} · ${ADMIN_TITLE}` };
+  }
+  return { title: adminTabTitle(COPY.title, (await loadBrand()).name) };
 }
 
 const firstOf = (name: string | null): string | null => name?.trim().split(/\s+/)[0] || null;
