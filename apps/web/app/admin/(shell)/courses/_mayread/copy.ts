@@ -23,7 +23,8 @@ export const LEARNER_CARD = {
 
 export const TOOLS_CARD = {
   title: 'From connected tools',
-  description: 'These were allowed earlier. Nothing from connected tools is sent yet.',
+  description:
+    'Names and links of the latest few, from accounts the learner connected. Only if the learner agrees.',
 } as const;
 
 export const SAVING = 'Saving.';

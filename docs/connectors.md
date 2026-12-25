@@ -166,6 +166,24 @@ someone who is deactivated or removed; if they come back, they connect again.
 To move to another account at a provider, disconnect first. Connecting over the old one replaces it
 here, but the first account keeps the app in its own list of connected apps.
 
+## What coaches may use
+
+Above the Connect buttons, Settings says that coaches and roleplays may use the names and links once
+an account is connected. Pressing Connect there is the learner's yes, and it is kept on that
+connection. An arrow beside a connected account opens a switch that takes the yes back or gives it
+again, for that account only.
+
+- A connection made before that line existed has no yes. The learner turns the switch on.
+- Connecting again keeps the answer that was given. Disconnecting removes it.
+- A calendar has no switch: a coach gets nothing from it.
+- Each yes and no is also recorded as the learner's consent for `crm`, `docs` or `tickets`, with the
+  version of the line (`COACHES_NOTICE`). A source is a no once none of its connections has a yes, and a
+  no to a whole source (`PUT /me/consents/:source`) turns off every account it covers.
+
+A yes alone sends nothing. An admin also has to allow accounts, deals, documents or tickets for each
+coach or roleplay, under **What it may read**. See
+[the context packet](architecture/context-packet.md).
+
 ## Routes
 
 They exist only while connectors are on. The `/admin` ones need `context.manage` (the admin and IT
@@ -180,6 +198,7 @@ admin roles). The `/me` ones need no role and act on the caller's own account on
 | `POST /me/connectors/:provider/sign-in`  | The address to send the browser to                            |
 | `POST /me/connectors/finish`             | Finishes a sign-in with the `state` and `code` that came back |
 | `DELETE /me/connectors/:provider`        | Disconnects the caller's own account                          |
+| `PUT /me/connectors/:provider/coaches`   | Whether coaches may use what is read from it                  |
 | `POST /me/connectors/:provider/sync`     | Asks for a new read of it now                                 |
 
 | Status               | Meaning                                                                        |

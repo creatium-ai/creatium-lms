@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { ConnectorError } from '@open-lms/connectors';
 import {
+  COACHES_NOTICE,
   ConnectorList,
   ConnectorSignIn,
+  ConnectorSignInQuery,
   FinishedSignIn,
   FinishSignInBody,
 } from '@open-lms/contracts';
@@ -13,11 +15,10 @@ import {
   requestSync,
   saveOwnConnection,
   type Database,
-  type PeoplePolicy,
 } from '@open-lms/db';
-import { type Principal } from '../auth/principal.js';
 import { ApiError } from '../errors.js';
 import { type Api } from '../http/route.js';
+import { coachSourcesOf } from '../modules/connectors/coach-use.js';
 import {
   beginSignIn,
   forgetToken,
@@ -28,27 +29,18 @@ import {
 import { type Connectors } from '../modules/connectors/settings.js';
 import { stateOf } from '../modules/connectors/state.js';
 import { actorOf } from '../people/answer.js';
-
-const PATH = '/me/connectors';
-const ONE = `${PATH}/:provider`;
-const params = z.object({ provider: z.string().max(64) });
-
-// Everyone may act on their own account, so no role is asked for; someone deactivated is refused
-// before a policy is. Nothing here touches another person, so the rest always answers no.
-const OWN: PeoplePolicy = {
-  mayAct: () => true,
-  mayManage: () => false,
-  mayAssign: () => false,
-  canManageRoles: () => false,
-  protectedRole: '',
-  keptRoles: [],
-};
-
-const forbidden = () => new ApiError('forbidden', 'You are not allowed to do this');
-const notConnected = () => new ApiError('not_found', 'You have not connected this');
-const notOffered = () => new ApiError('not_found', 'Your organization has not set this up');
-const refused = (message: string) => new ApiError('validation_failed', message);
-const personOf = ({ organisationId, id }: Principal) => ({ organisationId, userId: id });
+import { registerCoachUse } from './coaches-may-use.js';
+import {
+  forbidden,
+  notConnected,
+  notOffered,
+  ONE,
+  OWN,
+  params,
+  PATH,
+  personOf,
+  refused,
+} from './my-connector-parts.js';
 
 async function tokenOf({ provider: { name }, token }: Finished): Promise<string> {
   try {
@@ -75,11 +67,16 @@ function registerSignIn(api: Api, db: () => Database, connectors: Connectors): v
     path: `${ONE}/sign-in`,
     access: 'signed-in',
     params,
+    query: ConnectorSignInQuery,
     response: ConnectorSignIn,
     errors: ['not_found'],
-    handler: async ({ principal, params: { provider: id } }) => {
+    handler: async ({ principal, params: { provider: id }, query }) => {
       const provider = personalProvider(connectors, id);
-      const url = provider && (await beginSignIn(db(), connectors, personOf(principal), provider));
+      // A page from before the line, or with an older one, connects all the same, without a yes.
+      const coachesMayUse = query.coachesNotice === COACHES_NOTICE;
+      const url =
+        provider &&
+        (await beginSignIn(db(), connectors, personOf(principal), { provider, coachesMayUse }));
       if (!url) {
         throw notOffered();
       }
@@ -107,7 +104,9 @@ function registerFinish(api: Api, db: () => Database, connectors: Connectors): v
       const token = await tokenOf(finished);
       const sealed = connectors.box.seal(token, { ...person, provider: id });
       const actor = actorOf(principal, requestId);
-      const result = await saveOwnConnection(db(), actor, OWN, { provider: id, ...sealed });
+      const agreed = finished.coachesMayUse ? coachSourcesOf(connectors, id) : [];
+      const connection = { provider: id, ...sealed, agreed };
+      const result = await saveOwnConnection(db(), actor, OWN, connection);
       if (result !== 'saved') {
         throw result === 'no_app' ? notOffered() : forbidden();
       }
@@ -127,7 +126,8 @@ function registerDisconnect(api: Api, db: () => Database, connectors: Connectors
     errors: ['forbidden', 'not_found'],
     handler: async ({ principal, requestId, params: { provider: id }, log }) => {
       const actor = actorOf(principal, requestId);
-      const result = await removeConnection(db(), actor, OWN, { provider: id, own: true });
+      const leaving = { provider: id, own: true, sources: coachSourcesOf(connectors, id) };
+      const result = await removeConnection(db(), actor, OWN, leaving);
       if ('refused' in result) {
         throw result.refused === 'not_allowed' ? forbidden() : notConnected();
       }
@@ -174,6 +174,7 @@ export function registerMyConnectorRoutes(
   registerSignIn(api, db, connectors);
   registerFinish(api, db, connectors);
   registerDisconnect(api, db, connectors);
+  registerCoachUse(api, db, connectors);
   api.route({
     method: 'post',
     path: `${ONE}/sync`,

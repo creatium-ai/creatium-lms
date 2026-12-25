@@ -2,7 +2,7 @@
 
 import { Breadcrumbs, PageHeader } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import { PageStack, ShellLink } from '../../../_ui/parts';
+import { Fact, PageStack, ShellLink } from '../../../_ui/parts';
 import {
   PROGRESS_INTRO_ONE,
   PROGRESS_INTRO_TEAMS,
@@ -39,7 +39,7 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
     <PageStack>
       <PageHeader
         title={<Wrap>{title}</Wrap>}
-        description={everyone ? PROGRESS_INTRO_ONE : PROGRESS_INTRO_TEAMS}
+        description={everyone ? PROGRESS_INTRO_ONE : <Fact>{PROGRESS_INTRO_TEAMS}</Fact>}
         breadcrumbs={<Breadcrumbs items={trail} linkComponent={ShellLink} />}
       />
       <LearnersSection
@@ -47,7 +47,6 @@ export function ReportScreen({ report, abilities, everyone }: ReportScreenProps)
         view={view}
         base={base}
         abilities={abilities}
-        everyone={everyone}
       />
     </PageStack>
   );

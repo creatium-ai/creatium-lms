@@ -46,11 +46,12 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
   reads the setting, and `assemble-context-packet.ts` puts them together.
 - **Records:** a launch sends the learner's own, from the accounts they connected themselves
   (`latestOwnRecords` in `@open-lms/db`). An account counts only while its last read worked and is
-  under a day old. Nothing is read for a field that the admin or the learner does not allow.
+  under a day old, and only while the learner lets coaches use it. Nothing is read for a field that
+  the admin or the learner does not allow.
 - **Which records:** the latest of each kind, counted per kind, and several accounts take turns. That
   is the order the connector read them in. GitHub and Jira read several lists, so theirs are put in
-  one order by when each record last changed. `launch-records.ts` sends at most five of a kind, cuts a long title, and
-  stops at 2,400 bytes of titles.
+  one order by when each record last changed. `launch-records.ts` sends at most five of a kind,
+  cuts a long title, and stops at 2,400 bytes of titles.
 - **What a coach accepts:** it refuses a whole packet for one address over 2,048 characters, a list
   of over 100, or a context over 4,096 bytes. So a longer link is left out, and `packet-size.ts`
   measures the finished packet. What is too much goes in this order: skills after the fifth
@@ -125,9 +126,9 @@ The page of a coach or roleplay course has a "What it may read" row. It leads to
 - The row and the page need `context.manage`, the permission the policy routes ask for, as well as
   `courses.manage`, which opens the courses pages. Admins have both. A creator does
   not see the row, and is refused at the address.
-- It offers `role`, `team` and `skills`, which a launch sends today. A field from a connected tool
-  is shown only when a policy already allows it, so it can be turned off. `SENT_FIELDS` in
-  `courses/_mayread/fields.ts` is the list of what the page offers.
+- It offers every field, in two groups: what the LMS knows itself (`role`, `team`, `skills`), and
+  what comes from the accounts a learner connected (`accounts`, `deals`, `docs`, `tickets`). All
+  are off until an admin turns them on. `courses/_mayread/fields.ts` holds both lists.
 - A PUT replaces the whole list, so each switch reads the policy again and changes one field.
 - It cannot tell whether the install is `internal-only`: no route says so.
 
@@ -281,7 +282,8 @@ The launch route (7.4) will:
 
 ## Not in this work
 
-- The consent screen.
+- A consent screen of its own. The learner says yes in Settings, where they connect an account: see
+  [what coaches may use](../connectors.md#what-coaches-may-use).
 - An admin recording consent on a learner's behalf (the `actorId` path).
 - Editing the consent notice versions: they are a data table in code, not an admin setting.
 - `hr` consent: it waits for the decision on whether role, team and skills need consent.
