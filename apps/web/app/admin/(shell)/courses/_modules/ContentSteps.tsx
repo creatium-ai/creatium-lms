@@ -4,7 +4,7 @@ import { Button, ChevronLeftIcon } from '@open-lms/maker-ui';
 import { useRouter } from 'next/navigation';
 import type { JSX, RefObject } from 'react';
 import { ActionLink } from '../../../_ui/parts';
-import { useIsClient } from '../../settings/audit-log/_screen/useIsClient';
+import { useIsClient } from '../../../../_ui/useIsClient';
 import { coursePath, editPath, publishPath } from '../_course/model';
 import { NEW_COPY } from '../_new/new-copy';
 import { ContentHead } from '../_new/ContentHead';

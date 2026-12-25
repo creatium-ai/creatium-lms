@@ -24,7 +24,7 @@ describe('a learner in the report', () => {
       status: 'not_started',
       progress: 'Not started',
       share: 0,
-      watched: 'None',
+      watched: null,
       lastActiveAt: null,
     });
   });
@@ -56,7 +56,7 @@ describe('a learner in the report', () => {
     expect(toRow(aLearner({ attempt: opened }))).toMatchObject({
       status: 'in_progress',
       progress: 'Started',
-      watched: 'None',
+      watched: null,
     });
   });
 

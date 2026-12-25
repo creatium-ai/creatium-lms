@@ -221,6 +221,8 @@ def a_new_code_ends_the_old_one():
     browser, attempt = ask(email)
     old = code_for(email)
     browser.submit(resend="1")
+    assert 'id="lms-code-again"' in browser.page.text, "the new code is not told in the toast"
+    assert "aria-describedby='lms-code-again'" in browser.page.text, "the toast is not read out"
     new = code_for(email, 2)
     if new != old:
         browser.submit(code=old)

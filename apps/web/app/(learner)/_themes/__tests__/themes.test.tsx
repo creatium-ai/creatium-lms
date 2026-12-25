@@ -40,18 +40,21 @@ interface Own {
   /** The button of an item that is open, but not the next one. */
   later: string;
 }
+const PAPER: Own = {
+  menu: [
+    ['Home', '/learner'],
+    ['Progress', '/analytics'],
+  ],
+  skillLevel: 3,
+  active: () => document.querySelector<HTMLElement>('[data-course][aria-current="true"]'),
+  finished: 'Done',
+  added: /3 lessons were added since then.*The course stays completed\./,
+  later: 'Open Ask the sales coach',
+};
 const OWN: Readonly<Record<LearnerThemeId, Own>> = {
-  paper: {
-    menu: [
-      ['Home', '/learner'],
-      ['Progress', '/analytics'],
-    ],
-    skillLevel: 3,
-    active: () => document.querySelector<HTMLElement>('[data-course][aria-current="true"]'),
-    finished: 'Done',
-    added: /3 lessons were added since then.*The course stays completed\./,
-    later: 'Open Ask the sales coach',
-  },
+  paper: PAPER,
+  // Only its home is another one.
+  atlas: PAPER,
   studio: {
     menu: [
       ['Home', '/learner'],
@@ -74,6 +77,7 @@ it('has a theme for every id that an admin can pick, the default first', () => {
 
 it('picks the named theme, and the default for a name it does not know', () => {
   expect(themeFrom('studio').name).toBe('Room');
+  expect(themeFrom('atlas').name).toBe('Atlas');
   expect(themeFrom('gone')).toBe(THEMES[0]);
   expect(themeFrom(null)).toBe(THEMES[0]);
 });
@@ -194,7 +198,7 @@ describe.each(THEMES)('$name, the other screens', (theme) => {
     [
       'courses',
       <theme.Courses key="1" first={{ items: [], nextCursor: null }} />,
-      theme.id === 'paper' ? 'Your first course will show up here.' : 'No courses yet',
+      theme.id === 'studio' ? 'No courses yet' : 'Your first course will show up here.',
     ],
     [
       'courses to add up',

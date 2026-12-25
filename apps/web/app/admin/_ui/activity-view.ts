@@ -3,6 +3,10 @@ import { coursePath } from '../(shell)/courses/_course/model';
 import { ORGANISATION_PATH } from '../(shell)/organisation/_actions/rules';
 import { PEOPLE_PATH } from '../(shell)/people/_list/list-state';
 import { groupHref } from '../(shell)/people/groups/_list/list-state';
+import {
+  isUnnamedConnection,
+  type ConnectionTimes,
+} from '../(shell)/settings/audit-log/_copy/party';
 import type { AdminIconName } from '../_menu/menu';
 
 /** The small mark on a change: what it was about, and whether it took something away. */
@@ -64,6 +68,10 @@ export function pageOf(
 /** A directory sync or a sign-in rule, with nobody behind the change. */
 export const isAutomatic = ({ actor, details }: AuditEvent): boolean =>
   actor === null ? Boolean(details.mappingId) : actor.type === 'scim_token';
+
+/** When a directory connection with no name was made, which is how it is told from another. */
+export const madeAtOf = (party: AuditParty | null, known: ConnectionTimes): string | null =>
+  isUnnamedConnection(party) ? (known[party.id] ?? null) : null;
 
 // A role that comes or goes with a sign-in group has nobody behind it, only the rule that did it.
 export function actorName({ actor, details }: AuditEvent): string {

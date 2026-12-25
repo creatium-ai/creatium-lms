@@ -1,15 +1,19 @@
 import 'server-only';
 import { fetchRecentEvents } from '../../_api/audit-events';
 import type { Me } from '../../_api/me';
+import { connectionTimesOf } from '../(shell)/settings/audit-log/_state/connections';
 import { toActivity, type ActivityResult } from '../_ui/activity';
 
 const ROWS = 5;
 
 async function load(permissions: Me['permissions']): Promise<ActivityResult> {
   const result = await fetchRecentEvents(ROWS);
-  return result.ok
-    ? { kind: 'ok', rows: result.data.items.map((event) => toActivity(event, permissions)) }
-    : { kind: 'failed' };
+  if (!result.ok) {
+    return { kind: 'failed' };
+  }
+  const { items } = result.data;
+  const known = await connectionTimesOf(items);
+  return { kind: 'ok', rows: items.map((event) => toActivity(event, permissions, known)) };
 }
 
 /**

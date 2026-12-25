@@ -171,6 +171,9 @@ account with this pathless `PATCH /Users/{id}` request body.
 }
 ```
 
+A `PATCH` that removes `active` leaves the person as they are, like a `PUT` without it. To turn an
+account on or off, send `true` or `false`.
+
 `DELETE /Users/{id}` deactivates the account and hides it from SCIM while keeping learning
 history. To restore it, send `POST /Users` again. If the account had an `externalId`, send
 that same directory ID. Otherwise, omit `externalId` and send both the original `userName`

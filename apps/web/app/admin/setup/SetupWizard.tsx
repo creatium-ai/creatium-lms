@@ -89,7 +89,7 @@ function useWizard(props: SetupWizardProps) {
   /** Skip saves nothing, so what was only tried must not be kept either. */
   const forget = () => {
     brand.skip();
-    name.reset();
+    name.skip();
   };
   const at = { screen, steps, isNew, kept, setKept, heading };
   return { ...at, saved, mail, brand, name, invited, finish, forget };
@@ -161,7 +161,7 @@ function CurrentStep(props: StepProps): JSX.Element {
   const preview = { company: saved.name, person, firstName };
   switch (screen) {
     case 'ready':
-      return <Ready {...{ heading, preview, standard, brand, kept, address }} />;
+      return <Ready {...{ heading, preview, standard, name, brand, kept, address }} />;
     case 'people':
       return (
         <PeopleStep

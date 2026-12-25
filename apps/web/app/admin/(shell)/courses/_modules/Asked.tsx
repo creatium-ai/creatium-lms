@@ -4,7 +4,7 @@ import { ConfirmDialog } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { useTakesPackages } from '../_package/PackagesStatus';
 import { itemAt, placeOf } from './changes';
-import type { Draft, DraftItem, DraftModule } from './draft';
+import { isPackage, type Draft, type DraftItem, type DraftModule } from './draft';
 import { EDITOR_COPY as C } from './editor-copy';
 import { ItemDialog } from './ItemDialog';
 import { MoveDialog } from './MoveDialog';
@@ -43,17 +43,44 @@ function WritePage({ draft, editor, module, itemKey }: WriteProps): JSX.Element 
 
 type ItemProps = AskedProps & { item: DraftItem; module: DraftModule };
 
+const inOneLine = (sentences: readonly (string | false)[]): string =>
+  sentences.filter(Boolean).join(' ');
+
 function AskRemoveItem({ editor, item }: ItemProps): JSX.Element {
   const takesPackages = useTakesPackages();
+  const { started, content } = item;
   return (
     <ConfirmDialog
       open
       tone="danger"
       title={C.removeItemTitle(item.title)}
-      message={C.removePackage(takesPackages)}
+      message={inOneLine([
+        started && C.openedItem,
+        isPackage(content) && C.removePackage(takesPackages),
+      ])}
       confirmLabel={C.remove}
       onClose={editor.close}
       onConfirm={() => editor.removeItem(item)}
+    />
+  );
+}
+
+type ModuleProps = AskedProps & { module: DraftModule };
+
+function AskRemoveModule({ editor, module }: ModuleProps): JSX.Element {
+  const { title, items } = module;
+  return (
+    <ConfirmDialog
+      open
+      tone="danger"
+      title={C.removeModuleTitle(title)}
+      message={inOneLine([
+        C.removeModule(items.length),
+        items.some(({ started }) => started) && C.openedModule,
+      ])}
+      confirmLabel={C.remove}
+      onClose={editor.close}
+      onConfirm={() => editor.removeModule(module)}
     />
   );
 }
@@ -93,9 +120,8 @@ function AboutItem(props: ItemProps): JSX.Element {
   }
 }
 
-type ModuleProps = AskedProps & { module: DraftModule };
-
-function AboutModule({ draft, editor, packages, module }: ModuleProps): JSX.Element {
+function AboutModule(props: ModuleProps): JSX.Element {
+  const { draft, editor, packages, module } = props;
   const { asking, close, back } = editor;
   switch (asking?.kind) {
     case 'write':
@@ -114,17 +140,7 @@ function AboutModule({ draft, editor, packages, module }: ModuleProps): JSX.Elem
         />
       );
     default:
-      return (
-        <ConfirmDialog
-          open
-          tone="danger"
-          title={C.removeModuleTitle(module.title)}
-          message={C.removeModule(module.items.length)}
-          confirmLabel={C.remove}
-          onClose={close}
-          onConfirm={() => editor.removeModule(module)}
-        />
-      );
+      return <AskRemoveModule {...props} />;
   }
 }
 

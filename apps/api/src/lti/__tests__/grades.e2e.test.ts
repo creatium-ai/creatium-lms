@@ -93,10 +93,12 @@ it('a score that completes a course writes one line, however often the tool says
       .set('Authorization', `Bearer ${token}`)
       .set('Content-Type', lti.MEDIA_TYPES.score)
       .send(JSON.stringify(score(learner.subject, overrides)));
+  // The tool's own lines name the attempt too: they are proved in log-lines.e2e.test.ts.
   const lines = () =>
     world
       .logLines()
-      .filter(({ msg, attemptId }) => msg !== 'request' && attemptId === learner.attemptId)
+      .filter(({ attemptId }) => attemptId === learner.attemptId)
+      .filter(({ msg }) => !/^(request|lti )/.test(msg as string))
       .map(({ msg }) => msg);
   const at = (second: number) => ({ timestamp: new Date(Date.UTC(2026, 0, 1, 0, 0, second)) });
   await post({ ...at(1), activityProgress: 'InProgress' });

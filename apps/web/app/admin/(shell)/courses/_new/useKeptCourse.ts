@@ -120,10 +120,16 @@ export function useKeptCourse(typed: Typed, form: Form): KeptCourseState {
       form.setValues(kept.values);
       form.setEdit(kept.edit);
       form.setNoUpload(kept.hadPicture ?? false);
-      window.history.replaceState(null, '', stepPath(kept.step));
       setRestoredAt(kept.step);
     }
   }, []);
+  // Apart from the above: on a page opened afresh the router starts listening to the address only
+  // after that has run, and would never hear of the step.
+  useEffect(() => {
+    if (restoredAt !== null) {
+      window.history.replaceState(null, '', stepPath(restoredAt));
+    }
+  }, [restoredAt]);
 
   const startAgain = () => {
     forgetKeptCourse();

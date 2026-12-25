@@ -2,6 +2,7 @@ import type { ShownKind } from '../../../../_api/course-shape';
 import { createPace } from '../_upload/pace';
 import type { Sent } from '../_upload/amounts';
 import { lookAt } from './look';
+import { lessonsOf, type AddedLessons } from './lessons';
 import { lookText, refusalTexts } from './refusals';
 import type { AddedPackage, PackageTarget, PackageToSend, SendPackage, StoredItem } from './send';
 
@@ -12,7 +13,7 @@ export type Stage =
   | { kind: 'saving'; fileName: string }
   | { kind: 'sending'; fileName: string; sent: Sent; secondsLeft: number | null }
   | { kind: 'checking'; fileName: string }
-  | { kind: 'done'; added: AddedPackage };
+  | { kind: 'done'; added: AddedPackage; lessons?: AddedLessons };
 
 export interface PackageState {
   stage: Stage;
@@ -75,7 +76,8 @@ async function sendTo(run: PackageRun, what: PackageToSend, show: Show): Promise
     if (end.stored && !signal.aborted) {
       run.onStored?.(end.stored);
     }
-    show(at({ kind: 'done', added: end.added }));
+    const lessons = end.stored && lessonsOf(end.stored);
+    show(at({ kind: 'done', added: end.added, lessons }));
     return null;
   }
   const allSent = progress.allSent();
