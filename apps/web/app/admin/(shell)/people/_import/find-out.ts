@@ -27,8 +27,13 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
 const isOver = (found: Found): boolean =>
   found.kind === 'saved' || (found.kind === 'unknown' && FINAL.has(found.why.code));
 
-async function look(bytes: Blob, signal: AbortSignal, expected: number): Promise<Found> {
-  const end = await sendCheck(bytes, signal);
+export interface Asked {
+  bytes: Blob;
+  update: boolean;
+}
+
+async function look(file: Asked, signal: AbortSignal, expected: number): Promise<Found> {
+  const end = await sendCheck(file.bytes, signal, file.update);
   if (!end.ok) {
     return { kind: 'unknown', why: end };
   }
@@ -40,20 +45,20 @@ async function look(bytes: Blob, signal: AbortSignal, expected: number): Promise
       why: { ...refusal('company_people_limit'), limit: peopleLimit, refused: overLimit },
     };
   }
-  return { kind: counts.new === 0 ? 'saved' : 'not_saved' };
+  return { kind: counts.new + counts.changed === 0 ? 'saved' : 'not_saved' };
 }
 
 /**
- * After a lost answer, check whether the file's expected people are now here.
+ * After a lost answer, check whether the file's expected people are now here, as it has them.
  * A limit can move people from new to refused while the file is being imported.
  */
-export async function findOut(bytes: Blob, signal: AbortSignal, expected: number): Promise<Found> {
+export async function findOut(file: Asked, signal: AbortSignal, expected: number): Promise<Found> {
   const until = Date.now() + UNTIL_MS;
   await pause(FIRST_MS, signal);
-  let found = await look(bytes, signal, expected);
+  let found = await look(file, signal, expected);
   while (!signal.aborted && !isOver(found) && Date.now() < until) {
     await pause(EVERY_MS, signal);
-    found = await look(bytes, signal, expected);
+    found = await look(file, signal, expected);
   }
   return found;
 }

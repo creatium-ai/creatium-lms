@@ -3,33 +3,46 @@
 import type { ConnectorAppBody } from '@open-lms/contracts';
 import { Button, CopyButton, TextField } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
-import type { OwnApp } from './own-app';
+import { ActionLink, VisuallyHidden } from '../../../../_ui/parts';
+import { guideTo, type OwnApp } from './own-app';
+import type { Source } from './sources';
 import * as S from './styles';
 
 interface FieldsProps {
   value: ConnectorAppBody;
-  returnUrl: string;
+  source: Source;
   own: OwnApp | null;
   /** What is typed while it is being saved would be lost. */
   disabled: boolean;
   onChange: (value: ConnectorAppBody) => void;
 }
 
+/** What to open and copy to make the app. */
+function AtProvider({ source, own }: Pick<FieldsProps, 'source' | 'own'>): JSX.Element {
+  return (
+    <S.Steps>
+      {own === null ? null : (
+        <Button
+          variant="secondary"
+          onClick={() => window.open(own.href, '_blank', 'noopener,noreferrer')}
+        >
+          Open {own.at}
+        </Button>
+      )}
+      {own?.filled ? null : <CopyButton text={source.returnUrl} label="Copy address" />}
+      <ActionLink href={guideTo(source)} target="_blank" rel="noopener noreferrer">
+        Steps for {source.name}
+        <VisuallyHidden> (opens in a new tab)</VisuallyHidden>
+      </ActionLink>
+    </S.Steps>
+  );
+}
+
 export function AppFields(props: FieldsProps): JSX.Element {
-  const { returnUrl, own, value, disabled, onChange } = props;
+  const { source, own, value, disabled, onChange } = props;
   return (
     <>
-      <S.Steps>
-        {own === null ? null : (
-          <Button
-            variant="secondary"
-            onClick={() => window.open(own.href, '_blank', 'noopener,noreferrer')}
-          >
-            Open {own.at}
-          </Button>
-        )}
-        {own?.filled ? null : <CopyButton text={returnUrl} label="Copy address" />}
-      </S.Steps>
+      <AtProvider source={source} own={own} />
       <TextField
         label="Client ID"
         placeholder="Paste the client ID"

@@ -62,6 +62,22 @@ export interface ByCode {
   open(person: InvitedPerson): Promise<PasswordChosen>;
 }
 
+/**
+ * How things stand with an account whose owner has just proved who they are, without a code of
+ * ours. `unproven`: nobody has shown yet that its address is theirs. `closed`: it is turned off, a
+ * school, a company or a directory decides over it, or nobody can sign in to it. `waiting`: made for an
+ * invite that nobody has used yet. A `ready` one without a pass asks for more than this proof.
+ */
+export type Standing =
+  | { state: 'none' | 'unproven' | 'waiting' | 'closed' }
+  | { state: 'ready'; signInId: string; email: string; signInPass?: string };
+
+/** Reads only. Each throws when the sign-in server cannot tell. */
+export interface ProvenAccounts {
+  byEmail(email: string): Promise<Standing>;
+  byId(signInId: string): Promise<Standing>;
+}
+
 /** The signed-in person's own account, as far as they may change it themselves. */
 export interface OwnAccount {
   password: boolean;
@@ -119,6 +135,8 @@ export interface SignInAccounts {
    * someone else looks after it. No pass when the code must not be enough to sign in. Reads only.
    */
   passFor?(email: string): Promise<{ signInId: string; signInPass?: string } | undefined>;
+  /** There only when someone who proved who they are elsewhere can be signed in here. */
+  readonly proven?: ProvenAccounts;
   /** There only when the person can choose their first password through their invite link. */
   readonly firstPassword?: FirstPassword;
   /** There only when an invited person can come in through their link, without another sign-in. */

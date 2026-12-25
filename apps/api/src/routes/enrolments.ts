@@ -1,6 +1,7 @@
 import {
   ChangeEnrolmentBody,
   EnrolBody,
+  EnrolledByHand,
   Enrolment,
   EnrolmentParams,
   type OwnDueDate,
@@ -93,7 +94,7 @@ export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
     access: ACCESS,
     params: EnrolmentParams,
     body: EnrolBody,
-    response: Enrolment,
+    response: EnrolledByHand,
     handler: async ({ principal, params, body, requestId }) => {
       const dueAt = body.due && dueAtOf(body.due);
       const actor = actorOf(principal, requestId);
@@ -101,7 +102,7 @@ export function registerEnrolmentRoutes(api: Api, db: () => Database): void {
       if (result.status !== 'enrolled') {
         throw notEnrolled(result.status);
       }
-      return toEnrolment(result.enrolment);
+      return { ...toEnrolment(result.enrolment), changed: result.changed };
     },
   });
 

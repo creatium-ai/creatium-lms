@@ -47,6 +47,8 @@ export const MyLearningSummary = z.object({
   months: z
     .array(z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), completed: count }))
     .length(SUMMARY_MONTHS),
+  /** Latest visit with work left, including reopened courses and visits older than this list. */
+  lastUnfinishedCourseId: z.guid().optional(),
   /** The courses the person was in last, newest first. */
   recent: z.array(MyRecentCourse).max(SUMMARY_RECENT),
 });

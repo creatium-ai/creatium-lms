@@ -6,16 +6,18 @@ export * from '../../../_list/styles';
 export * from './row-styles';
 
 const ROOMY = '@container page (min-width: 720px)';
+const NARROWEST = '@container page (max-width: 320px)';
 
 /** The search, then the menu. Where there is room the search is small. */
 export const Toolbar = styled('div')(({ theme }) => ({
   display: 'grid',
-  // The search keeps room for a name on the narrowest phone, and the menu gives way.
-  gridTemplateColumns: 'minmax(152px, 1fr) auto',
+  // The search keeps room for its own words on the narrowest phone, and the menu gives way.
+  gridTemplateColumns: 'minmax(160px, 1fr) auto',
   // The menu's button is as tall as the search.
   alignItems: 'stretch',
   gap: theme.maker.space.xs,
   minWidth: 0,
+  [NARROWEST]: { '& div:has(> input)': { paddingInlineEnd: 6 } },
   [ROOMY]: { gridTemplateColumns: 'minmax(0, 320px) auto' },
 }));
 
@@ -25,7 +27,9 @@ export const FilterButton = styled('span')({
   minWidth: 0,
   maxWidth: 176,
   '& > button': { minWidth: 0, height: 'auto', paddingInline: '16px 12px', fontWeight: 500 },
+  '& > button svg': { flex: 'none' },
   '& > button span': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  [NARROWEST]: { '& > button': { paddingInline: '14px 10px' } },
   [ROOMY]: { maxWidth: 'none' },
 });
 

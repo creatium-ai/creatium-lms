@@ -1009,6 +1009,45 @@ The company keeps its address, emails, accounts, files and history. Reopening re
 access, subject to the usual permissions and expiry times. Permanent deletion of company
 data is a separate, future change.
 
+### Continue with Google
+
+Puts one button on the sign-in, sign-up and invite pages. It does what an emailed code does, for
+people whose Google account proves their email. It is off until both settings are on the API:
+
+| Setting                | What it is                                                       |
+| ---------------------- | ---------------------------------------------------------------- |
+| `GOOGLE_CLIENT_ID`     | The ID of your OAuth client, which every browser sees            |
+| `GOOGLE_CLIENT_SECRET` | Its secret. Only the API has it. Keep it with your other secrets |
+
+1. Set up [accounts made by an invite](#accounts-made-by-an-invite), and
+   [emailed codes](#sign-in-with-an-emailed-code) with our Keycloak image.
+2. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), set up the consent
+   screen and create an OAuth client of type **Web application**.
+3. Under **Authorized redirect URIs**, add `LMS_WEB_URL` followed by `/auth/google/callback`:
+
+```text
+https://learn.example.org/auth/google/callback
+```
+
+4. Set both settings on the API and restart it. With Helm, both go in the API's Secret, not in `config`. The button shows within a minute or two.
+
+What to know:
+
+- **Nobody is let into a company they were not invited to.** On a sign-in page the button makes no
+  account.
+- **Only Google's own mailboxes count as proof:** Gmail and Google Workspace. A Google account with
+  another address gets an emailed code.
+- **The first time, the two accounts are tied together** by the ID Google has for the person. No
+  Google token is kept. A different Google account with the same address gets an emailed code.
+- **A company's own sign-in comes first.** While a person is in a company with a
+  [service of its own](#give-each-sign-in-service-its-company), Google is refused, and the button is not on that
+  company's page.
+- **Two-step sign-in still applies.** An admin who has a password and still has to set up an
+  authenticator gets the usual sign-in.
+- For now nobody can see or undo that tie on a page. A new LMS password does not end it.
+- With half of the settings the button stays hidden, and the API log names the one that is missing.
+- If Google is [set up in Keycloak](sign-in-providers.md) already, that button stays the only one.
+
 ### Let a company sign itself up
 
 Set `COMPANY_ADDRESSES=true` and `COMPANY_SIGN_UP=true` on the web app and API.
@@ -1477,6 +1516,7 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
+People who make courses can also have it read the courses of your company, drafts too.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 
@@ -1518,6 +1558,9 @@ where data must not leave your network. [How it works](architecture/mcp-server.m
    along with what to enter in the assistant. With the two extra addresses in step 2, the URL is
    enough. Otherwise a new connector needs the client ID, `lms-claude` or `lms-chatgpt`: with the
    URL alone it tries to register itself, which Keycloak refuses.
+   If you registered them with an earlier version,
+   [update the consent text](architecture/mcp-server.md#update-the-consent-text), so that people who
+   manage courses read what they share.
 4. **Choose what your organisation allows.** An admin opens **Settings → Connections → MCP** in the LMS. Once the
    server allows MCP, **Assistants**, **ChatGPT** and **Claude** all start on. Switch off
    what you don't want. The address to enter in the assistant is on the same page, under

@@ -176,12 +176,6 @@ describe('in production, even with the sample setting on', () => {
 
   it.each([
     ['/learner', () => HomePage({}), 'Home', /^Your first course will/],
-    [
-      '/settings',
-      () => SettingsPage({ searchParams: NO_QUERY }),
-      'Settings',
-      'Your admin has not turned on any connectors yet.',
-    ],
     ['/coach', () => CoachPage({}), 'Your coach', /not connected yet/],
     ['/play', () => PlayPage({}), 'Your course', /not connected yet/],
   ])('says what is missing on %s, with the real person', async (path, page, heading, text) => {
@@ -191,6 +185,14 @@ describe('in production, even with the sample setting on', () => {
     expect(screen.getByText(text)).toBeTruthy();
     expect(screen.getByText('Someone Example, open menu')).toBeTruthy();
     expect(screen.queryByText(/Your logo|Your company/)).toBeNull();
+  });
+
+  it('has the real person in Settings, and no apps where none are turned on', async () => {
+    await open('/settings', await SettingsPage({ searchParams: NO_QUERY }));
+    expect(title()).toBe('Settings');
+    const card = within(screen.getByRole('region', { name: 'Your profile' }));
+    expect(card.getByRole('heading', { name: 'Someone Example' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Your apps' })).toBeNull();
   });
 
   it('shows the course with the coach from the settings below it', async () => {

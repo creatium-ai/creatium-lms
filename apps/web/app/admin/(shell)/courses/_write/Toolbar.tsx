@@ -3,17 +3,19 @@
 import type { Editor } from '@tiptap/core';
 import { useEditorState } from '@tiptap/react';
 import { useState, type JSX, type ReactNode } from 'react';
-import { ToolIcon, type ToolName } from './ToolIcon';
+import { Tool } from './Tool';
+import type { AddMenuState } from './useAddMenu';
+import { MoreWordTools } from './WordTools';
 import { WRITE_COPY as C } from './write-copy';
 import * as S from './tool-styles';
 
 /** What a tool asks for under the toolbar. */
-export type Panel = 'link' | 'video';
+export type Panel = 'link' | 'video' | 'embed' | 'button' | 'color' | 'highlight';
 
 const STYLES = [
   { value: 'text', label: C.text },
   { value: 'heading', label: C.heading },
-  { value: 'small', label: C.small },
+  { value: 'small', label: C.smallHeading },
 ] as const;
 type Style = (typeof STYLES)[number]['value'];
 
@@ -31,8 +33,9 @@ const read = ({ editor }: { editor: Editor }) => ({
   underline: editor.isActive('underline'),
   bullets: editor.isActive('bulletList'),
   numbers: editor.isActive('orderedList'),
-  quote: editor.isActive('blockquote'),
   link: editor.isActive('link'),
+  color: editor.isActive('color'),
+  highlight: editor.isActive('highlight'),
   canUndo: editor.can().undo(),
   canRedo: editor.can().redo(),
 });
@@ -46,46 +49,26 @@ function setStyle(editor: Editor, value: string): void {
   }
 }
 
-interface ToolProps {
-  name: ToolName;
-  onClick: () => void;
-  /** Whether it is on for the words that are chosen. Left out for one that only does something. */
-  isOn?: boolean;
-  disabled?: boolean;
-}
-
-const Tool = ({ name, onClick, isOn, disabled }: ToolProps): JSX.Element => (
-  <S.Tool
-    type="button"
-    aria-label={C[name]}
-    title={C[name]}
-    aria-pressed={isOn}
-    disabled={disabled}
-    // The words stay chosen while a tool is pressed.
-    onMouseDown={(event) => event.preventDefault()}
-    onClick={onClick}
-  >
-    <ToolIcon name={name} />
-  </S.Tool>
-);
-
 export interface ToolbarProps {
   editor: Editor;
   panel: Panel | null;
   onPanel: (panel: Panel) => void;
-  onPicture: () => void;
+  menu: AddMenuState;
   isAdding: boolean;
 }
 
-/** What waits behind "More tools" on a phone. */
+/** What waits behind "More tools": on a phone, or everywhere. */
 type Rest = 'open' | 'closed';
 
 interface GroupProps {
   rest?: Rest;
+  extra?: Rest;
   children: ReactNode;
 }
-const Group = ({ rest, children }: GroupProps): JSX.Element => (
-  <S.Tools data-rest={rest}>{children}</S.Tools>
+const Group = ({ rest, extra, children }: GroupProps): JSX.Element => (
+  <S.Tools data-rest={rest} data-extra={extra}>
+    {children}
+  </S.Tools>
 );
 
 type On = ReturnType<typeof read>;
@@ -106,30 +89,25 @@ function WordTools({ editor, on }: WordToolsProps): JSX.Element {
   );
 }
 
-function BlockTools({ editor, on, rest }: WordToolsProps & { rest: Rest }): JSX.Element {
-  const go = () => editor.chain().focus();
-  return (
-    <Group rest={rest}>
-      <Tool name="bullets" isOn={on.bullets} onClick={() => go().toggleBulletList().run()} />
-      <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
-      <Tool name="quote" isOn={on.quote} onClick={() => go().toggleBlockquote().run()} />
-    </Group>
-  );
-}
+type RestToolsProps = ToolbarProps & { on: On; rest: Rest };
 
-type PutToolsProps = ToolbarProps & { on: On; rest: Rest };
-
-/** What puts something on the page, and what takes a step back. */
-function PutTools(props: PutToolsProps): JSX.Element {
-  const { editor, panel, onPanel, onPicture, isAdding, on, rest } = props;
+/** Colors, lists and links, and what takes a step back. */
+function RestTools({ editor, panel, onPanel, on, rest }: RestToolsProps): JSX.Element {
   const go = () => editor.chain().focus();
   return (
     <>
       <Group rest={rest}>
+        <Tool name="color" isOn={on.color || panel === 'color'} onClick={() => onPanel('color')} />
+        <Tool
+          name="highlight"
+          isOn={on.highlight || panel === 'highlight'}
+          onClick={() => onPanel('highlight')}
+        />
+      </Group>
+      <Group rest={rest}>
+        <Tool name="bullets" isOn={on.bullets} onClick={() => go().toggleBulletList().run()} />
+        <Tool name="numbers" isOn={on.numbers} onClick={() => go().toggleOrderedList().run()} />
         <Tool name="link" isOn={on.link || panel === 'link'} onClick={() => onPanel('link')} />
-        <Tool name="picture" disabled={isAdding} onClick={onPicture} />
-        <Tool name="video" onClick={() => onPanel('video')} />
-        <Tool name="line" onClick={() => go().setHorizontalRule().run()} />
       </Group>
       <Group rest={rest}>
         <Tool name="undo" disabled={!on.canUndo} onClick={() => go().undo().run()} />
@@ -153,21 +131,26 @@ const StyleChoice = ({ editor, on }: WordToolsProps): JSX.Element => (
   </S.Style>
 );
 
-/** One slim row over the page. On a phone, most of it waits behind a button. */
+/** One slim row over the page. The rest waits behind a button: on a phone, that is most of it. */
 export function Toolbar(props: ToolbarProps): JSX.Element {
-  const { editor } = props;
+  const { editor, menu, isAdding } = props;
   const on = useEditorState({ editor, selector: read });
   const [isOpen, setOpen] = useState(false);
   const rest = isOpen ? 'open' : 'closed';
   return (
     <S.Toolbar role="toolbar" aria-label={C.tools}>
+      <Group>
+        <Tool name="plus" isOpen={menu.way !== null} disabled={isAdding} onClick={menu.toggle} />
+      </Group>
       <StyleChoice editor={editor} on={on} />
       <WordTools editor={editor} on={on} />
+      <RestTools {...props} on={on} rest={rest} />
       <S.More data-more>
         <Tool name="more" isOn={isOpen} onClick={() => setOpen(!isOpen)} />
       </S.More>
-      <BlockTools editor={editor} on={on} rest={rest} />
-      <PutTools {...props} on={on} rest={rest} />
+      <Group extra={rest}>
+        <MoreWordTools editor={editor} />
+      </Group>
     </S.Toolbar>
   );
 }
