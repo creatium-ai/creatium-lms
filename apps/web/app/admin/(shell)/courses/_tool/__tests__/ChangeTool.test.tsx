@@ -54,7 +54,7 @@ describe('the way to another tool', () => {
   });
 
   it('says when the tools could not be read, and offers nothing to save', () => {
-    show({ tools: { kind: 'problem', problem: { kind: 'unavailable' } } });
+    show({ tools: { kind: 'problem', problem: { kind: 'unavailable', reason: 'network' } } });
     press('Change tool');
     expect(screen.getByRole('dialog').textContent).toContain('could not be loaded');
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
