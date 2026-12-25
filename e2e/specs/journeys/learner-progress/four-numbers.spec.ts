@@ -28,6 +28,8 @@ for (const [who, onAPhone] of [
     await pickTheme(request, await signInAs('it-admin'), 'paper');
     await signInAs(who);
     await page.goto('/analytics');
+    // The numbers of the loading shape are counted too, and there are three of them on a phone.
+    await expect(page.getByRole('heading', { name: 'Your progress' })).toBeVisible();
     await atEverySize(page, async () => {
       const isPhone = (page.viewportSize()?.width ?? 0) < PHONE;
       expect(await numbersOnEachLine(page)).toEqual(isPhone ? onAPhone : [4]);
