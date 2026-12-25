@@ -1097,6 +1097,11 @@ across API instances and clears expired sign-ups on the next code request.
 | `COMPANY_SIGN_UP_LOOKUPS_PER_IP`  | 120     | Address suggestions and checks before sending mail from one client address.                                                                               |
 | `COMPANY_SIGN_UP_MAILS_TOTAL`     | No cap  | Optional shared mail budget per window. When exhausted the API logs the setting name and pauses new sign-up mail for everyone. Existing codes still work. |
 
+The API log warns when the companies reach 80%, 90% and all of `COMPANY_SIGN_UP_MAX_COMPANIES`, and
+at each start from 80% on: `companies near the limit` or `company limit reached, no new company can
+be made`, with both numbers. If you lower the limit below the present number, existing companies stay
+and new ones are refused.
+
 ### An LMS that moves to its own server
 
 This is being built and cannot be used yet. An LMS is paused while it is copied, so that nothing
