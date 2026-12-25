@@ -125,9 +125,9 @@ The page of a coach or roleplay course has a "What it may read" row. It leads to
 - The row and the page need `context.manage`, the permission the policy routes ask for, as well as
   `courses.manage`, which opens the courses pages. Admins have both. A creator does
   not see the row, and is refused at the address.
-- It offers `role`, `team` and `skills`, which a launch sends today. A field from a connected tool
-  is shown only when a policy already allows it, so it can be turned off. `SENT_FIELDS` in
-  `courses/_mayread/fields.ts` is the list of what the page offers.
+- It offers every field, in two groups: what the LMS knows itself (`role`, `team`, `skills`), and
+  what comes from the accounts a learner connected (`accounts`, `deals`, `docs`, `tickets`). All
+  are off until an admin turns them on. `courses/_mayread/fields.ts` holds both lists.
 - A PUT replaces the whole list, so each switch reads the policy again and changes one field.
 - It cannot tell whether the install is `internal-only`: no route says so.
 
