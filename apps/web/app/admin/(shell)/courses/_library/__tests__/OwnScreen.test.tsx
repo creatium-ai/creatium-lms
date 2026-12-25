@@ -1,13 +1,22 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigation, resetNavigation } from '../../../../../../test/next-navigation';
 import { renderInTheme } from '../../../../../../test/render';
 import type { ListView } from '../../_list/load';
+import type { PageWriterProps } from '../../_write/PageWriter';
 import { OwnScreen } from '../OwnScreen';
 
-const actions = vi.hoisted(() => ({ addItemAction: vi.fn() }));
+const actions = vi.hoisted(() => ({ addItemAction: vi.fn(), keepPageAction: vi.fn() }));
 vi.mock('../actions', () => actions);
+vi.mock('../../_write/Writer', () => ({
+  Writer: ({ onWritten, onClose }: PageWriterProps) => (
+    <>
+      <button onClick={() => onWritten({ title: 'Our plan', pageId: 'page-1' })}>Write</button>
+      <button onClick={() => void onClose()}>Done</button>
+    </>
+  ),
+}));
 vi.mock(
   'next/navigation',
   async () => (await import('../../../../../../test/next-navigation')).navigationMock,
@@ -46,11 +55,17 @@ async function sendPage(): Promise<void> {
   await userEvent.click(dialog().getByRole('button', { name: 'Add to library' }));
 }
 
+async function startPage(): Promise<void> {
+  await userEvent.click(add());
+  await userEvent.click(chooser().getByRole('button', { name: 'Write a page' }));
+}
+
 beforeEach(() => {
   // jsdom has no layout, so nothing to scroll.
   Element.prototype.scrollIntoView = vi.fn();
   resetNavigation(OWN);
   actions.addItemAction.mockReset();
+  actions.keepPageAction.mockReset();
   window.sessionStorage.clear();
 });
 afterEach(cleanup);
@@ -87,6 +102,26 @@ describe('adding from the view of what is assigned on its own', () => {
     // The next one starts without what was said about the last.
     await userEvent.click(add());
     expect(screen.queryByText('Our plan is in the library.')).toBeNull();
+  });
+
+  it('writes a page here, and says that it is in the library', async () => {
+    actions.keepPageAction.mockResolvedValue({ kind: 'kept', id: 'item-1' });
+    renderInTheme(<OwnScreen view={NONE} />);
+    await startPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Write' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(await screen.findByText('Our plan is in the library.')).toBeTruthy();
+    expect(actions.keepPageAction).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+  });
+
+  it('says nothing about a page that was left empty', async () => {
+    renderInTheme(<OwnScreen view={NONE} />);
+    await startPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Done' })).toBeNull());
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(actions.keepPageAction).not.toHaveBeenCalled();
   });
 
   it('keeps the form when it could not be added', async () => {
