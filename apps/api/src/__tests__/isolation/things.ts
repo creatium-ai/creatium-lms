@@ -216,6 +216,7 @@ export async function setApart(db: Db, organisationId: string): Promise<void> {
   const bytes = Buffer.from('theirs');
   await db.update(aiCoaches).set({ name: 'Theirs', pictureBytes: bytes }).where(own(aiCoaches));
   await db.update(aiProviderKeys).set({ model: 'theirs' }).where(own(aiProviderKeys));
+  await db.update(schema.creatiumKeys).set({ lastFour: 'them' }).where(own(schema.creatiumKeys));
   await db.update(brandLogos).set({ bytes }).where(own(brandLogos));
   await db.update(coursePictures).set({ bytes }).where(own(coursePictures));
   await db.update(learnerBackgrounds).set({ bytes }).where(own(learnerBackgrounds));

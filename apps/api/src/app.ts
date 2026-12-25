@@ -11,10 +11,12 @@ import { createApi, type Api, type Authenticate } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext, type LtiOptions } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
 import type { AssistantAccess } from './mcp/access.js';
+import { notWorking } from './not-working.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
 import { NO_AI_PROVIDERS, type AiProviders } from './modules/ai-provider/settings.js';
+import { NO_CREATIUM, type Creatium } from './modules/creatium/settings.js';
 import { type LaunchKey } from './modules/context/launch-keys.js';
 import { type InviteSetup } from './invites/setup.js';
 import { registerManyLms } from './my-lms/register.js';
@@ -26,6 +28,7 @@ import { type MailAdmin } from './modules/mail-settings/settings.js';
 import { startMail } from './mail/start.js';
 import { registerMailRoutes } from './routes/mail.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
+import { registerCreatiumRoutes } from './routes/creatium.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
@@ -88,6 +91,8 @@ export interface AppOptions {
   lti?: LtiOptions;
   /** Keeps the AI provider keys. Without it the page says what IT has to set. */
   aiProviders?: AiProviders;
+  /** Keeps the Creatium keys. Without it the page says what IT has to set. */
+  creatium?: Creatium;
   /** Where uploaded videos are kept. Without it their routes answer `storage_unavailable`. */
   media?: MediaStore;
   /** Brings a company here from another LMS. Without it the routes do not exist. */
@@ -127,14 +132,6 @@ function databaseOf(options: AppOptions): () => Database {
   };
 }
 
-// Optional features that are set up but cannot run: /ready shows each one as a false check.
-const notWorking = (options: AppOptions): string[] => [
-  ...(options.launchSigningBroken ? ['launchSigning'] : []),
-  ...(options.mcpBroken ? ['mcp'] : []),
-  ...(options.connectorsBroken ? ['connectors'] : []),
-  ...(options.aiProviders?.status === 'bad_install_key' ? ['aiProvider'] : []),
-];
-
 function registerDataRoutes(
   api: Api,
   db: () => Database,
@@ -165,6 +162,7 @@ function registerDataRoutes(
   registerLtiToolRoutes(api, db, lti);
   registerLibraryRoutes(api, db);
   registerAiProviderRoutes(api, db, options.aiProviders ?? NO_AI_PROVIDERS);
+  registerCreatiumRoutes(api, db, options.creatium ?? NO_CREATIUM);
   registerMailRoutes(api, db, options.mail);
 }
 

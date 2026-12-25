@@ -64,6 +64,7 @@ describe('the Settings address', () => {
       [
         ['AI provider', '/admin/settings/ai'],
         ['AI coach', '/admin/settings/ai-coach'],
+        ['Creatium', '/admin/settings/creatium'],
       ],
     ],
     [

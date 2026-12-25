@@ -97,6 +97,8 @@ export const AUDIT_ACTIONS = [
   'ai_provider.saved',
   'ai_provider.removed',
   'ai_provider.chosen',
+  'creatium.key_saved',
+  'creatium.key_removed',
   'mail_settings.saved',
   'mail_settings.removed',
 ] as const;

@@ -24,3 +24,4 @@ provider's terms.
 | Service                                   | Called when                                                                                  |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
 | OpenAI, Anthropic, Google or Azure OpenAI | An admin saved a key for it, and checks it or puts it in use ([AI provider](ai-provider.md)) |
+| Creatium                                  | An admin saved a key for it, and checks it ([Creatium](creatium.md))                         |

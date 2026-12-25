@@ -32,7 +32,7 @@ export const ACTION_GROUPS = {
   organisation: startingWith('organisation.'),
   email: startingWith('mail_settings.'),
   mcp: startingWith('mcp.'),
-  ai: startingWith('context_policy.', 'ai_provider.'),
+  ai: startingWith('context_policy.', 'ai_provider.', 'creatium.'),
 } as const;
 export type ActionGroup = keyof typeof ACTION_GROUPS;
 export const GROUP_KEYS = [

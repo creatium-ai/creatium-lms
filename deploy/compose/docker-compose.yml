@@ -239,6 +239,8 @@ services:
       CONNECTOR_APP_LINEAR_SECRET: ${CONNECTOR_APP_LINEAR_SECRET:-}
       CONNECTOR_APP_GITHUB_ID: ${CONNECTOR_APP_GITHUB_ID:-}
       CONNECTOR_APP_GITHUB_SECRET: ${CONNECTOR_APP_GITHUB_SECRET:-}
+      # Only when Creatium gives you another address (docs/creatium.md).
+      CREATIUM_API_URL: ${CREATIUM_API_URL:-}
       AI_ENABLED: ${AI_ENABLED:-false}
       AI_BASE_URL: ${AI_BASE_URL:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
