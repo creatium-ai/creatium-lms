@@ -104,7 +104,9 @@ test.describe('the people in a group', () => {
 
     await test.step('a row says only what is unusual', async () => {
       const row = (name: string) =>
-        groups.memberResults.getByRole('listitem').filter({ has: groups.member(name) });
+        groups.memberResults
+          .getByRole('listitem')
+          .filter({ has: page.getByRole('link', { name, exact: true }) });
       await expect(row('Grace Mbeki')).not.toContainText(/active|sync/i);
       await expect(row('Farid Haddad')).toContainText('Added by hand');
       await expect(row('Ben Carter')).toContainText('Not signed in yet');
