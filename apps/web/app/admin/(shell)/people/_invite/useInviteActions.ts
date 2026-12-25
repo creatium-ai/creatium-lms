@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import * as C from '../_copy/invites';
 import { askCancel } from './cancel-outcome';
 import { askResend } from './resend-outcome';
@@ -68,7 +68,7 @@ function useSaid() {
   };
   const done = (text: string, takesFocus = false): void =>
     setSaid({ tone: 'done', text, takesFocus });
-  const forget = (): void => setSaid(null);
+  const forget = useCallback((): void => setSaid(null), []);
   return { said, refuse, done, forget };
 }
 
@@ -105,6 +105,8 @@ export function useInviteActions() {
   return {
     pending,
     said,
+    /** Clears what was said, once something else has changed the person. */
+    forget,
     link,
     asked,
     resend,
