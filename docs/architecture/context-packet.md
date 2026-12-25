@@ -33,17 +33,30 @@ those inputs. Every read is scoped by the caller's `organisation_id`.
                               │
  context_policies ────────────┤ findPolicy           (no row → [])
  consents (granted = true) ───┤ findGrantedSources
- connector records (input) ───┤
+ connector records ───────────┤ fetchRecords         (allowed and agreed fields only)
                               ▼
                      buildContextPacket ──► { ok: true, packet }
 ```
 
 - **Input:** `organisationId`, `userId`, `item`, `attemptId`, `resultUrl`, `now`, and optionally
-  `locale`, `records` and `installMode`.
+  `locale`, `fetchRecords` and `installMode`.
 - **Not found:** an unknown learner, a deactivated one, or one of another organisation gives
   `{ ok: false, reason: 'not-found' }` instead of throwing.
 - **Files:** `policy.queries.ts` and `consent.queries.ts` read the tables, `install-mode.ts`
   reads the setting, and `assemble-context-packet.ts` puts them together.
+- **Records:** a launch sends the learner's own, from the accounts they connected themselves
+  (`latestOwnRecords` in `@open-lms/db`). An account counts only while its last read worked and is
+  under a day old. Nothing is read for a field that the admin or the learner does not allow.
+- **Which records:** the latest of each kind, counted per kind, and several accounts take turns. That
+  is the order the connector read them in. GitHub and Jira read several lists, so theirs are put in
+  one order by when each record last changed. `launch-records.ts` sends at most five of a kind, cuts a long title, and
+  stops at 2,400 bytes of titles.
+- **What a coach accepts:** it refuses a whole packet for one address over 2,048 characters, a list
+  of over 100, or a context over 4,096 bytes. So a longer link is left out, and `packet-size.ts`
+  measures the finished packet. What is too much goes in this order: skills after the fifth
+  (smallest gap first), teams after the fifth, then the oldest records.
+- **Meetings** from a calendar have no field in the packet, so they are never sent.
+- **A failed read** is logged as `context records failed`, and the packet goes without records.
 - The launch route (7.4) is its caller: see [context launch](context-launch.md#the-launch-route).
 
 ### Install mode
@@ -113,8 +126,8 @@ The page of a coach or roleplay course has a "What it may read" row. It leads to
   `courses.manage`, which opens the courses pages. Admins have both. A creator does
   not see the row, and is refused at the address.
 - It offers `role`, `team` and `skills`, which a launch sends today. A field from a connected tool
-  is shown only when a policy already allows it, so it can be turned off. Launches fetch no
-  records yet; `SENT_FIELDS` in `courses/_mayread/fields.ts` is the list to extend when they do.
+  is shown only when a policy already allows it, so it can be turned off. `SENT_FIELDS` in
+  `courses/_mayread/fields.ts` is the list of what the page offers.
 - A PUT replaces the whole list, so each switch reads the policy again and changes one field.
 - It cannot tell whether the install is `internal-only`: no route says so.
 
@@ -175,6 +188,7 @@ when left out; the launch route (7.4) passes its handler's.
 
 | Event            | Message                  | Fields                                                                                     |
 | ---------------- | ------------------------ | ------------------------------------------------------------------------------------------ |
+| Records not read | `context records failed` | `itemId`, `error`                                                                          |
 | Policy saved     | `context policy saved`   | `itemId`, `fieldCount`                                                                     |
 | Consent recorded | `consent recorded`       | `source`, `granted`                                                                        |
 | Packet built     | `context packet built`   | `itemId`, `itemKind`, `weakSkillCount`, `blocks` (keys of `context`)                       |
@@ -260,8 +274,8 @@ The launch route (7.4) will:
 1. Create the attempt and its `attemptId`, and record the launch in `context_launches`.
 2. Read the item's policy and the learner's granted consents, and fetch records only for fields
    that are allowed and consented. Connectors copy titles on a schedule, before anyone is
-   asked, and `readableRecords` does not look at consent: the caller must check the `crm` or `docs`
-   consent first, and log each read.
+   asked, and the queries for them do not look at consent: the assembler checks it first, and its
+   log line names the fields that were sent.
 3. Call `assembleContextPacket` with `contextInstallMode(process.env)`, sign the packet, and hand
    it to the item.
 
