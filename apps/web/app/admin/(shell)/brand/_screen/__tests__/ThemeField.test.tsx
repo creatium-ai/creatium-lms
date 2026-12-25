@@ -10,7 +10,7 @@ const THEMES = [
   { id: 'studio', name: 'Room', picture: null },
 ] as const;
 const field = (onChange: () => void) => (
-  <ThemeField themes={THEMES} value="paper" onChange={onChange} />
+  <ThemeField themes={THEMES} value="paper" live="paper" onChange={onChange} />
 );
 
 afterEach(() => {

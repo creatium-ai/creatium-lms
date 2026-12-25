@@ -3,8 +3,15 @@
 import { styled } from '@mui/material/styles';
 import { PageStack } from '../../../_ui/parts';
 
-/** The heading, Publish and the groups share one calm column in the middle of the page. */
-export const Column = styled(PageStack)({ width: '100%', maxWidth: 720, margin: '0 auto' });
+/** The heading, what is live and the groups share one calm column in the middle of the page. */
+export const Column = styled(PageStack)({
+  // In a grid the bar could stay in view only within its own row.
+  display: 'flex',
+  flexDirection: 'column',
+  width: '100%',
+  maxWidth: 720,
+  margin: '0 auto',
+});
 
 export const Groups = styled('div')(({ theme }) => ({
   display: 'grid',
@@ -25,7 +32,6 @@ export const PictureRow = styled('div')(({ theme }) => ({
   minWidth: 0,
   color: theme.maker.text.primary,
   borderRadius: theme.maker.corner.controlLg,
-  '& > span': { overflowWrap: 'anywhere' },
   '&[data-over="true"]': {
     outline: `2px dashed ${theme.maker.border.focused}`,
     outlineOffset: 6,
@@ -38,6 +44,16 @@ export const PictureRow = styled('div')(({ theme }) => ({
     '& > i': { gridRow: 'span 2' },
   },
 }));
+
+/** With the mark that it is not live yet, where it has one. */
+export const PictureName = styled('span')({
+  display: 'flex',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  gap: '4px 12px',
+  minWidth: 0,
+  overflowWrap: 'anywhere',
+});
 
 /** Reset comes on the side with room, so Change never moves. */
 export const Buttons = styled('div')(({ theme }) => ({
