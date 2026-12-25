@@ -149,6 +149,7 @@ describe('loading', () => {
       ai_provider_keys: 0,
       // None: a package is files in the store, and the sample writes only to the database.
       scorm_packages: 0,
+      package_leftovers: 0,
       scorm_attempts: 0,
       cmi5_packages: 0,
       cmi5_registrations: 0,

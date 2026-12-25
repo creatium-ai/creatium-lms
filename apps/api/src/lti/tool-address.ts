@@ -47,6 +47,12 @@ addIpv4(inside, '192.168.0.0', 16);
 addIpv4(inside, '100.64.0.0', 10);
 addIpv4(inside, '198.18.0.0', 15);
 inside.addSubnet('fc00::', 7, IPV6);
+// Older ways to write an address of such a network, or to put an IPv4 address in an IPv6 one.
+inside.addSubnet('fec0::', 10, IPV6);
+inside.addSubnet('::', 96, IPV6);
+inside.addSubnet('64:ff9b:1::', 48, IPV6);
+inside.addSubnet('2001::', 32, IPV6);
+inside.addSubnet('2002::', 16, IPV6);
 
 export interface AddressRules {
   /** A tool on the same machine, for development only. */

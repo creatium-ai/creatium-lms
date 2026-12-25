@@ -1,6 +1,6 @@
 {
-  "id": "f2bad101-98c7-4b09-8362-bc7f3b7e197b",
-  "prevId": "5bb6b0e4-2f00-4778-804c-267d20aa16c8",
+  "id": "706689ac-31e5-452d-a0a3-dc3d76aa3a36",
+  "prevId": "33e2c7f0-9a35-4884-a585-83bf11c1a918",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1103,169 +1103,6 @@
         "company_sign_ups_created_together": {
           "name": "company_sign_ups_created_together",
           "value": "(\"company_sign_ups\".\"organisation_id\" is null) = (\"company_sign_ups\".\"person_id\" is null)"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.company_arrivals": {
-      "name": "company_arrivals",
-      "schema": "",
-      "columns": {
-        "organisation_id": {
-          "name": "organisation_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "admin_id": {
-          "name": "admin_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "origin": {
-          "name": "origin",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "company": {
-          "name": "company",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_key": {
-          "name": "sealed_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sealed_with": {
-          "name": "sealed_with",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "step": {
-          "name": "step",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'connected'"
-        },
-        "arriving_id": {
-          "name": "arriving_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "place": {
-          "name": "place",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "counts": {
-          "name": "counts",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "files": {
-          "name": "files",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "bytes": {
-          "name": "bytes",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "copied_rows": {
-          "name": "copied_rows",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "copied_files": {
-          "name": "copied_files",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "trouble": {
-          "name": "trouble",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "worker": {
-          "name": "worker",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "worker_until": {
-          "name": "worker_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "company_arrivals_organisation_id_organisations_id_fk": {
-          "name": "company_arrivals_organisation_id_organisations_id_fk",
-          "tableFrom": "company_arrivals",
-          "tableTo": "organisations",
-          "columnsFrom": [
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "company_arrivals_admin_organisation_fk": {
-          "name": "company_arrivals_admin_organisation_fk",
-          "tableFrom": "company_arrivals",
-          "tableTo": "users",
-          "columnsFrom": [
-            "admin_id",
-            "organisation_id"
-          ],
-          "columnsTo": [
-            "id",
-            "organisation_id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "company_arrivals_known_step": {
-          "name": "company_arrivals_known_step",
-          "value": "\"company_arrivals\".\"step\" in ('connected', 'copying', 'finishing', 'opening')"
-        },
-        "company_arrivals_worker_for_a_while": {
-          "name": "company_arrivals_worker_for_a_while",
-          "value": "(\"company_arrivals\".\"worker\" is null) = (\"company_arrivals\".\"worker_until\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -6557,6 +6394,83 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.package_leftovers": {
+      "name": "package_leftovers",
+      "schema": "",
+      "columns": {
+        "storage_prefix": {
+          "name": "storage_prefix",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "organisation_id": {
+          "name": "organisation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "package_leftovers_organisation": {
+          "name": "package_leftovers_organisation",
+          "columns": [
+            {
+              "expression": "organisation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "package_leftovers_removed": {
+          "name": "package_leftovers_removed",
+          "columns": [
+            {
+              "expression": "removed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "package_leftovers_organisation_id_organisations_id_fk": {
+          "name": "package_leftovers_organisation_id_organisations_id_fk",
+          "tableFrom": "package_leftovers",
+          "tableTo": "organisations",
+          "columnsFrom": [
+            "organisation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

@@ -58,6 +58,7 @@ export async function startArrival(db: Database, organisationId: string): Promis
     .update(arrivals)
     .set({
       trouble: null,
+      troubleFile: null,
       step: sql`case when ${arrivals.step} = 'connected' then 'copying' else ${arrivals.step} end`,
     })
     .where(and(of(organisationId), or(eq(arrivals.step, 'connected'), isNotNull(arrivals.trouble))))
@@ -65,7 +66,10 @@ export async function startArrival(db: Database, organisationId: string): Promis
   return started.length === 1;
 }
 
-/** Gives this server a copy that nobody works on, if there is one. */
+/**
+ * Gives this server a copy that nobody works on, if there is one. One with trouble waits for the
+ * admin, but not when only the opening is left: both LMSs are closed then, so it is tried again.
+ */
 export async function claimArrival(db: Database, worker: string): Promise<Arrival | undefined> {
   const [claimed] = await db
     .update(arrivals)
@@ -73,7 +77,7 @@ export async function claimArrival(db: Database, worker: string): Promise<Arriva
     .where(
       and(
         ne(arrivals.step, 'connected'),
-        isNull(arrivals.trouble),
+        or(isNull(arrivals.trouble), eq(arrivals.step, 'opening')),
         or(isNull(arrivals.workerUntil), lt(arrivals.workerUntil, sql`clock_timestamp()`)),
       ),
     )
@@ -90,7 +94,7 @@ export class LostArrival extends Error {
 }
 
 export type ArrivalChanges = Partial<
-  Pick<Arrival, 'step' | 'arrivingId' | 'place' | 'counts' | 'files' | 'bytes'>
+  Pick<Arrival, 'step' | 'arrivingId' | 'personId' | 'place' | 'counts' | 'files' | 'bytes'>
 > & {
   /** Added to what was copied before. */
   rows?: number;
@@ -131,8 +135,13 @@ export async function letGoOfArrival(
   db: Database,
   who: Worker,
   trouble: string | null = null,
+  troubleFile: string | null = null,
 ): Promise<void> {
-  await db.update(arrivals).set({ worker: null, workerUntil: null, trouble }).where(mine(who));
+  const free = { worker: null, workerUntil: null };
+  await db
+    .update(arrivals)
+    .set({ ...free, trouble, troubleFile })
+    .where(mine(who));
 }
 
 /** `too_late`: the old LMS may have closed for good, so this could be the only copy in use. */

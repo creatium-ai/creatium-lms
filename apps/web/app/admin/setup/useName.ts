@@ -19,6 +19,9 @@ const FAILED = { kind: 'failed' } as const;
 
 const typedFrom = ({ name }: Setup): string => (name === UNNAMED_ORGANISATION ? '' : name);
 
+const rename = (company: string, { version }: Setup, name: string) =>
+  saveSetup(company, { name, version, finish: false }).catch(() => FAILED);
+
 /** The company's name on an install of its own. Saving it leaves setup open. */
 export function useName(company: string, setup: Setup, onSaved: (setup: Setup) => void): NameDraft {
   const field = useRef<HTMLInputElement>(null);
@@ -41,8 +44,7 @@ export function useName(company: string, setup: Setup, onSaved: (setup: Setup) =
     }
     setBusy(true);
     setProblem(null);
-    const body = { name, version: setup.version, finish: false };
-    const result = await saveSetup(company, body).catch(() => FAILED);
+    const result = await rename(company, setup, name);
     setBusy(false);
     if (result.kind === 'saved') {
       onSaved(result.setup);
@@ -57,6 +59,7 @@ export function useName(company: string, setup: Setup, onSaved: (setup: Setup) =
   const type = (name: string) => {
     setTyped(name);
     setBad(false);
+    setProblem(null);
   };
   return { field, typed, bad, busy, problem, type, save, reset: () => type(typedFrom(setup)) };
 }

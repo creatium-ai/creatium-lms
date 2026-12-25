@@ -135,6 +135,40 @@ describe('copying a company from one LMS to another', () => {
     await to.db.update(videos).set({ storageKey }).where(eq(videos.id, videoId));
   });
 
+  it('stops at once at a file the old LMS has lost, and says which one', async () => {
+    const file = files.find(({ size }) => size > 0) as MovedFile;
+    const { of, id: lost, path, key: place, size: length, contentType } = file;
+    await lmses.oldStore.deletePrefix(place);
+    await expect(copyAll()).rejects.toMatchObject({
+      trouble: 'file_missing',
+      file: { of, id: lost, path },
+    });
+    expect(waits).toEqual([]);
+    const again = { length, contentType };
+    await lmses.oldStore.put(place, Readable.from([bytesOf(file)]), again);
+  });
+
+  it('gives up on a file that storage here never takes, small or large', async () => {
+    for (const method of ['put', 'putPart'] as const) {
+      const full = { ...store, [method]: () => Promise.reject(new Error('full')) };
+      const copying = copyAll({ store: full, stuckMs: 20 });
+      await expect(copying).rejects.toMatchObject({ trouble: 'file_stuck' });
+      expect(waits.length).toBeGreaterThan(0);
+    }
+    expect(store.uploads.size).toBe(0);
+  });
+
+  it('does not take a large file for whole while storage misses a part of it', async () => {
+    const short = { ...store, parts: () => Promise.resolve([]) };
+    await expect(copyAll({ store: short })).rejects.toThrow('every part');
+    expect(store.uploads.size).toBe(0);
+  });
+
+  it('refuses a file of another length than the one that was copied', async () => {
+    vi.spyOn(old, 'file').mockResolvedValue({ body: Readable.from(['x']) as never, length: 1 });
+    await expect(copyAll()).rejects.toMatchObject({ trouble: 'not_an_lms' });
+  });
+
   it('leaves nothing half done in storage when the old LMS ends the move', async () => {
     vi.spyOn(old, 'file').mockRejectedValue(new OldLmsTrouble('gone'));
     await expect(copyAll()).rejects.toMatchObject({ trouble: 'gone' });

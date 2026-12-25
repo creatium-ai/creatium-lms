@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -8,15 +9,17 @@ import {
   schema,
   startArrival,
   type Arrival,
+  type MovedFile,
 } from '@open-lms/db';
+import { seedOrganisation, seedPerson } from '@open-lms/db/testing';
 import { type LogEntry } from '../../http/request-context.js';
 import { secretBox } from '../../modules/secrets/secret-box.js';
 import { memoryMediaStore } from '../../storage/memory-multipart.js';
 import { keyOwner, type MoveInDeps } from '../deps.js';
 import { lookForArrival, startMovingIn } from '../worker.js';
-import { twoLmses, type TwoLmses } from './two-lmses.js';
+import { bytesOf, otherVersion, ROLE, twoLmses, type TwoLmses } from './two-lmses.js';
 
-const { companyMoves, organisations, users } = schema;
+const { companyMoves, organisations, roleAssignments, users, videos } = schema;
 
 let lmses: TwoLmses;
 let deps: MoveInDeps;
@@ -107,6 +110,79 @@ describe('a whole move from one LMS to another', () => {
     expect(lost).toBe(1);
     expect(await isOpenHere()).toBe(true);
     expect(await lmses.isClosed()).toBe(true);
+  });
+
+  /** Does something on the way back of an answer, before it is sent. */
+  const beforeAnswer = (path: string, act: () => Promise<unknown>) =>
+    lmses.server.prependListener('request', (req, res) => {
+      if (req.url === path) {
+        const end = res.end.bind(res) as (...given: unknown[]) => typeof res;
+        res.end = ((...given: unknown[]) => {
+          void act().then(() => end(...given));
+          return res;
+        }) as typeof res.end;
+      }
+    });
+
+  it('opens whatever happens in the new LMS while the old one closes for good', async () => {
+    const { to, ownId, adminId, id } = lmses;
+    beforeAnswer('/move/finish', async () => {
+      await seedPerson(to.db, ownId);
+      await seedOrganisation(to.db);
+      const renamed = { email: 'renamed@example.test' };
+      await to.db.update(users).set(renamed).where(eq(users.id, adminId));
+      await to.db.delete(schema.auditEvents).where(eq(schema.auditEvents.organisationId, id));
+    });
+    await look();
+    expect(await lmses.isClosed()).toBe(true);
+    expect(await isOpenHere()).toBe(true);
+    expect(await to.db.$count(organisations, eq(organisations.id, ownId))).toBe(0);
+  });
+
+  it('keeps the admin an admin when a sign-in group had made them one', async () => {
+    const { from, to, personId } = lmses;
+    const theirs = eq(roleAssignments.userId, personId);
+    await from.db.update(roleAssignments).set({ source: 'group:it' }).where(theirs);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+    const held = await to.db.select().from(roleAssignments).where(theirs);
+    expect(held.map(({ role, source }) => `${role} ${source}`).sort()).toEqual([
+      `${ROLE} group:it`,
+      `${ROLE} manual`,
+    ]);
+  });
+
+  it('opens by itself after trouble at the very end, also without the key', async () => {
+    const stop = new AbortController();
+    beforeAnswer('/move/finish', () => Promise.resolve(stop.abort()));
+    await lookForArrival(deps, stop.signal);
+    expect(await arrival()).toMatchObject({ step: 'finishing' });
+    expect(await lmses.isClosed()).toBe(true);
+    const last = { step: 'opening', trouble: 'broken', sealedKey: 'of another install' } as const;
+    await lmses.to.db.update(schema.companyArrivals).set(last);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('says which file the old LMS has lost, and goes on once it is back', async () => {
+    const { oldStore, files } = lmses;
+    const file = files.find(({ of }) => of === 'video') as MovedFile;
+    const { key, size: length, contentType, id: videoId } = file;
+    await oldStore.deletePrefix(key);
+    await look();
+    const [video] = await lmses.from.db.select().from(videos).where(eq(videos.id, videoId));
+    const troubleFile = video.fileName;
+    expect(await arrival()).toMatchObject({ trouble: 'file_missing', troubleFile });
+    await oldStore.put(key, Readable.from([bytesOf(file)]), { length, contentType });
+    await startArrival(lmses.to.db, lmses.ownId);
+    await look();
+    expect(await isOpenHere()).toBe(true);
+  });
+
+  it('copies nothing from an LMS of another version', async () => {
+    otherVersion(lmses);
+    await look();
+    expect(await arrival()).toMatchObject({ trouble: 'other_version', arrivingId: null });
   });
 
   it('opens nothing here when the old LMS ended the move before the end', async () => {

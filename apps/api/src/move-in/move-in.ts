@@ -6,6 +6,7 @@ import {
   startMoveIn,
   type Arrival,
   type ArrivalChanges,
+  type Database,
   type MovedFileName,
   type MoveInEnd,
   type MoveInFinished,
@@ -14,7 +15,7 @@ import {
 } from '@open-lms/db';
 import { reasonOf } from '../errors.js';
 import { FIRST_ADMIN_ROLE } from '../first-admin.js';
-import { copyFiles } from './copy-files.js';
+import { copyFiles, type FileStopped } from './copy-files.js';
 import { copyRows, firstRows, type RowsPlace } from './copy-rows.js';
 import { keyOwner, type MoveInDeps } from './deps.js';
 import { oldLms, type OldLms, type Trouble } from './old-lms.js';
@@ -26,6 +27,7 @@ export type Stopped =
   | 'other_version'
   | 'locked_key'
   | Exclude<MoveInStarted, 'started'>
+  | FileStopped['trouble']
   | Exclude<MoveInFinished['status'], 'finished'>;
 
 export class MoveStopped extends Error {
@@ -84,14 +86,17 @@ async function copy(going: Going, arrival: Arrival): Promise<void> {
   await copyFiles({ db, old, key, organisationId, store, patience, reached }, from);
 }
 
-const endOf = ({ adminId, arrivingId, counts }: Arrival): MoveInEnd => ({
+const endOf = ({ adminId, arrivingId, counts, personId }: Arrival): MoveInEnd => ({
   adminId,
   organisationId: arrivingId as string,
   role: FIRST_ADMIN_ROLE,
   counts,
+  ...(personId && { personId }),
 });
 
-function requireFinished({ status }: MoveInFinished): void {
+/** This takes the arrival away too, in the same moment as the company opens. */
+async function open(db: Database, arrival: Arrival): Promise<void> {
+  const { status } = await finishMoveIn(db, endOf(arrival));
   if (status !== 'finished') {
     throw new MoveStopped(status);
   }
@@ -106,15 +111,15 @@ async function takeStep(going: Going, arrival: Arrival): Promise<void> {
     await begin(going);
   } else if (arrival.step === 'copying') {
     await copy(going, arrival);
-    requireFinished(await checkMoveIn(deps.db, endOf(arrival)));
-    await keep({ step: 'finishing' });
-  } else if (arrival.step === 'finishing') {
+    const checked = await checkMoveIn(deps.db, endOf(arrival));
+    if (checked.status !== 'ready') {
+      throw new MoveStopped(checked.status);
+    }
+    await keep({ step: 'finishing', personId: checked.personId });
+  } else {
     // The old LMS closes for good first. People can never work in both.
     await patiently(() => old.finish(key), patience);
     await keep({ step: 'opening' });
-  } else {
-    // This takes the arrival away too, in the same moment as the company opens.
-    requireFinished(await finishMoveIn(deps.db, endOf(arrival)));
   }
 }
 
@@ -126,8 +131,7 @@ export interface MoveInRun {
   read: Read;
 }
 
-/** Brings a company here, from wherever the last server stopped, until it is open. */
-export async function moveIn({ deps, arrival, worker, signal, read }: MoveInRun): Promise<void> {
+function goingOn({ deps, arrival, worker, signal }: MoveInRun): Going {
   const { db, box, rules, log, firstWaitMs } = deps;
   const { organisationId, origin } = arrival;
   const key = box.open(arrival, keyOwner(arrival));
@@ -139,9 +143,16 @@ export async function moveIn({ deps, arrival, worker, signal, read }: MoveInRun)
   const patience: Patience = { signal, onWait, ...(firstWaitMs && { firstWaitMs }) };
   const keep = (changes: ArrivalChanges, tx?: Transaction) =>
     keepArrival(tx ?? db, { organisationId, worker }, changes);
-  const old = oldLms(origin, rules, signal);
-  for (let now: Arrival | undefined = arrival; now; now = await read()) {
-    signal.throwIfAborted();
-    await takeStep({ deps, arrival: now, old, key, patience, keep }, now);
+  return { deps, arrival, old: oldLms(origin, rules, signal), key, patience, keep };
+}
+
+/** Brings a company here, from wherever the last server stopped, until it is open. */
+export async function moveIn(run: MoveInRun): Promise<void> {
+  for (let now: Arrival | undefined = run.arrival; now; now = await run.read()) {
+    run.signal.throwIfAborted();
+    // The old LMS is not needed for the last step, and neither is its key.
+    await (now.step === 'opening'
+      ? open(run.deps.db, now)
+      : takeStep(goingOn({ ...run, arrival: now }), now));
   }
 }

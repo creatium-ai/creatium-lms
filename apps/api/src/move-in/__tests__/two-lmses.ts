@@ -89,6 +89,7 @@ export async function twoLmses({ codeUsed = true } = {}) {
     id,
     personId,
     files,
+    oldStore,
     key,
     code,
     origin,
@@ -100,3 +101,14 @@ export async function twoLmses({ codeUsed = true } = {}) {
 }
 
 export type TwoLmses = Awaited<ReturnType<typeof twoLmses>>;
+
+/** From now on the old LMS says that other tables and columns move. */
+export const otherVersion = ({ server }: TwoLmses) =>
+  server.prependListener('request', (req, res) => {
+    if (req.url === '/move/size') {
+      const end = res.end.bind(res) as (body: string) => typeof res;
+      // Of the same length, as that was said already.
+      res.end = ((body: unknown) =>
+        end(String(body).replace(/("layout":")./, '$1!'))) as typeof res.end;
+    }
+  });

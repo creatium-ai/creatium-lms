@@ -40,6 +40,11 @@ export const companyArrivals = pgTable(
       .default('connected'),
     /** The company that arrives, once its own row is here. */
     arrivingId: uuid('arriving_id'),
+    /**
+     * Who the admin is in the company that arrives. It is known before the old LMS is asked to
+     * close, because after its yes nothing may keep the company from opening here.
+     */
+    personId: uuid('person_id'),
     /** What is copied next. Null: nothing yet, or everything. */
     place: jsonb('place').$type<unknown>(),
     /** What the old LMS counted, by table. */
@@ -50,6 +55,8 @@ export const companyArrivals = pgTable(
     copiedFiles: integer('copied_files').notNull().default(0),
     /** Why the copy stopped. Null: it goes on by itself. */
     trouble: text('trouble'),
+    /** The file it stopped at, in words the admin knows. */
+    troubleFile: text('trouble_file'),
     /** The server that copies, and until when no other one may take over. */
     worker: uuid('worker'),
     workerUntil: at('worker_until'),

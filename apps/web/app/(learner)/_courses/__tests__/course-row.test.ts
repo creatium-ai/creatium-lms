@@ -37,6 +37,7 @@ describe('how far a course is, as a whole percent', () => {
   it.each<[number, number]>([
     [0, 0],
     [0.004, 0],
+    [0.29, 29],
     [0.4, 40],
     [0.999, 99],
     [1, 100],
@@ -107,10 +108,10 @@ describe('a row of My courses', () => {
     expect(row).toMatchObject({ state: 'in_progress', percent: 40, completedAt: null });
   });
 
-  it('takes the state from the server, even at full progress it has not completed', () => {
+  it('takes the state from the server, and never says 100% of what it has not completed', () => {
     const attempt = attemptProgress({ progress: 1 });
     const row = toCourseRow(myCourse({ state: 'in_progress', attempt }));
-    expect(row).toMatchObject({ state: 'in_progress', percent: 100 });
+    expect(row).toMatchObject({ state: 'in_progress', percent: 99 });
   });
 
   it('is completed with when, from the enrolment', () => {

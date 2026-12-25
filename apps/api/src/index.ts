@@ -38,6 +38,7 @@ import { startMovingIn } from './move-in/worker.js';
 import { s3MediaStore } from './storage/media-store.js';
 import { s3Settings } from './storage/s3-store.js';
 import { videoLimits } from './videos/settings.js';
+import { startPackageSweep } from './scorm/package/sweep.js';
 import { startVideoSweep } from './videos/sweep.js';
 
 const issuer = issuerSetting(process.env);
@@ -166,7 +167,8 @@ void warnOfAccountsNotKept(db, logTo(logger));
 void resealAiKeys(db, aiProviders, logTo(logger));
 
 if (storage && media) {
-  void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() =>
-    startVideoSweep(db, media, logTo(logger)),
-  );
+  void prepareBucket(() => ensureBucket(storage), logTo(logger)).then(() => {
+    startVideoSweep(db, media, logTo(logger));
+    startPackageSweep(db, media, logTo(logger));
+  });
 }

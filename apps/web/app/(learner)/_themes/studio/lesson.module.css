@@ -8,7 +8,7 @@
   inset: 0;
   z-index: 3;
   display: grid;
-  grid-template-rows: 1fr auto 1fr;
+  grid-template-rows: 1fr minmax(0, var(--tall)) 1fr;
   grid-template-columns: minmax(0, 1160px);
   justify-content: center;
   padding: 0 16px;
@@ -19,7 +19,6 @@
   position: fixed;
   inset: 0;
   z-index: -1;
-  cursor: default;
   background: rgb(0 0 0 / 50%);
   backdrop-filter: blur(24px);
 }
@@ -27,7 +26,6 @@
 .window {
   position: relative;
   grid-row: 2;
-  height: var(--tall);
   overflow: hidden;
   background: rgb(var(--tint, 10 8 7) / 18%);
   backdrop-filter: blur(85.6px);
@@ -82,23 +80,32 @@
   min-height: 0;
 }
 
-/* What is talked with fills the panel, with its own line of buttons under it. */
+/* The frame takes the space left when the controls wrap. */
+.player [data-package] {
+  height: 100%;
+}
+
+.player [data-package] > :has(iframe) {
+  flex: 1;
+  min-height: 0;
+}
+
 .window[data-talks] .player:has(iframe) {
   padding: 0;
 }
 
-.window[data-talks] iframe {
-  height: calc(var(--tall) - 72px);
-}
-
-/* Where those buttons stand under the panel, it fills all of it. */
-.window[data-talks] .player:not(:has(button)) iframe {
-  height: calc(var(--tall) - 2px);
-}
-
-.window[data-talks] .player:has(iframe) > * {
+.window[data-talks] .player > :has(iframe) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
+  height: 100%;
   margin-block: 0;
+}
+
+.player [data-package] iframe,
+.window[data-talks] iframe {
+  height: 100%;
+  min-height: 0;
 }
 
 .leave {
@@ -149,6 +156,23 @@
   display: none;
 }
 
+.finish {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+}
+
+.finish > div {
+  justify-content: center;
+}
+
+/* Keep the warning next to the button, before the link to a new tab. */
+.finish > [data-tone] {
+  order: -1;
+}
+
 /* The white button of the lists. */
 .finish button {
   min-height: 44px;
@@ -169,6 +193,15 @@
   .player {
     padding: 56px 12px;
   }
+
+  .player:has([data-package]) {
+    padding-block: 12px;
+  }
+
+  /* Leave the corner for the cross, even when the buttons wrap. */
+  .player [data-package] > :first-child {
+    padding-right: 40px;
+  }
 }
 
 /* A phone on its side: all the height there is, less the line under the panel. */
@@ -176,7 +209,7 @@
   .lesson {
     --tall: calc(100dvh - 68px);
 
-    grid-template-rows: 0 auto 1fr;
+    grid-template-rows: 0 minmax(0, var(--tall)) 1fr;
     padding-top: 12px;
   }
 }

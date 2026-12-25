@@ -1,6 +1,7 @@
 import { and, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
-import { type Transaction } from '../audit.js';
+import { recordAudit, type Transaction } from '../audit.js';
+import { BY_HAND, insertRole } from '../people/roles.js';
 import { SAMPLE_ORGANISATION_ID } from '../sample-data/ids.js';
 import * as schema from '../schema.js';
 import { type Database } from '../sign-in.js';
@@ -47,20 +48,26 @@ interface Admin {
   subject: string | null;
 }
 
-/** The admin, if they are alone in a company nobody has put anything in. */
-async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefined> {
+async function holdAdmin(tx: Transaction, adminId: string) {
   const [admin] = await tx
     .select({
+      closedAt: organisations.closedAt,
       organisationId: users.organisationId,
       email: users.email,
       subject: users.externalId,
     })
     .from(users)
     .innerJoin(organisations, eq(organisations.id, users.organisationId))
-    .where(and(eq(users.id, adminId), isNull(organisations.closedAt)))
+    .where(eq(users.id, adminId))
     // Until the transaction ends nothing can be added to the company: that needs a key on it.
     .for('update');
-  if (!admin) {
+  return admin;
+}
+
+/** The admin, if they are alone in a company nobody has put anything in. */
+async function aloneIn(tx: Transaction, adminId: string): Promise<Admin | undefined> {
+  const admin = await holdAdmin(tx, adminId);
+  if (!admin || admin.closedAt) {
     return undefined;
   }
   const { organisationId } = admin;
@@ -135,6 +142,11 @@ export interface MoveInEnd {
   role: string;
   /** What the old LMS counted. */
   counts: MovedCounts;
+  /**
+   * Who `checkMoveIn` found the admin to be in the company that arrives. With it nothing is
+   * checked again: the old LMS has closed for good by then, so the company has to open.
+   */
+  personId?: string;
 }
 
 /**
@@ -143,8 +155,12 @@ export interface MoveInEnd {
  * `not_arriving`: the company is not here, as after a cancel, or it is open already.
  */
 export type MoveInFinished =
-  | { status: 'finished' | 'not_empty' | 'not_the_admin' | 'not_arriving' }
+  | { status: 'finished' }
+  | { status: 'not_empty' | 'not_the_admin' | 'not_arriving' }
   | { status: 'incomplete'; tables: string[] };
+
+type NotReady = Exclude<MoveInFinished, { status: 'finished' }>;
+export type MoveInChecked = { status: 'ready'; personId: string } | NotReady;
 
 /** Holds the company, so no page is written to it between the counting and the opening. */
 async function isArriving(tx: Transaction, organisationId: string): Promise<boolean> {
@@ -156,22 +172,38 @@ async function isArriving(tx: Transaction, organisationId: string): Promise<bool
   return held.length === 1;
 }
 
-async function open(tx: Transaction, admin: Admin, organisationId: string, personId: string) {
+/** A role that a sign-in group gave goes at the first sign-in here, where there are no groups yet. */
+async function keepRole(tx: Transaction, { organisationId, role }: MoveInEnd, userId: string) {
+  const actor = { organisationId, id: null, requestId: null };
+  if (await insertRole(tx, actor, { userId, role, source: BY_HAND })) {
+    await recordAudit(tx, actor, { action: 'role.given', targetId: userId, details: { role } });
+  }
+}
+
+type Ready = { admin: Admin; personId: string };
+
+async function open(tx: Transaction, { admin, personId }: Ready, end: MoveInEnd) {
   // First: a sign-in account belongs to one person at a time.
   await tx.delete(organisations).where(eq(organisations.id, admin.organisationId));
   await tx
     .update(users)
     .set({ externalId: admin.subject, status: 'active' })
     .where(eq(users.id, personId));
+  await keepRole(tx, end, personId);
   await tx
     .update(organisations)
     .set({ closedAt: null })
-    .where(eq(organisations.id, organisationId));
+    .where(eq(organisations.id, end.organisationId));
 }
 
-type Ready = { admin: Admin; personId: string };
+/** The old LMS is closed for good, so whatever happened here since the check is no reason to stop. */
+async function closedThere(tx: Transaction, end: MoveInEnd, personId: string) {
+  const admin = await holdAdmin(tx, end.adminId);
+  const arriving = await isArriving(tx, end.organisationId);
+  return admin && arriving ? { admin, personId } : ({ status: 'not_arriving' } as const);
+}
 
-async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | MoveInFinished> {
+async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | NotReady> {
   const { adminId, organisationId, role, counts } = end;
   // First the admin, whom a cancel at the same moment holds as well: one of the two then waits.
   const lms = await newLms(tx, adminId);
@@ -192,15 +224,16 @@ async function readyToOpen(tx: Transaction, end: MoveInEnd): Promise<Ready | Mov
 
 /**
  * Opens the company once every row is there. In one step the admin becomes the person they were
- * on the old LMS, and the empty company they began in goes.
+ * on the old LMS, and the company they began in goes, with whatever was put in it since the check.
  */
 export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
   return db.transaction(async (tx) => {
-    const ready = await readyToOpen(tx, end);
+    const { personId } = end;
+    const ready = await (personId ? closedThere(tx, end, personId) : readyToOpen(tx, end));
     if ('status' in ready) {
       return ready;
     }
-    await open(tx, ready.admin, end.organisationId, ready.personId);
+    await open(tx, ready, end);
     return { status: 'finished' };
   });
 }
@@ -209,10 +242,10 @@ export function finishMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinish
  * What `finishMoveIn` would answer, without opening anything. It is asked before the old LMS
  * closes for good, because after that the company has to be able to open here.
  */
-export function checkMoveIn(db: Database, end: MoveInEnd): Promise<MoveInFinished> {
+export function checkMoveIn(db: Database, end: MoveInEnd): Promise<MoveInChecked> {
   return db.transaction(async (tx) => {
     const ready = await readyToOpen(tx, end);
-    return 'status' in ready ? ready : { status: 'finished' };
+    return 'status' in ready ? ready : { status: 'ready', personId: ready.personId };
   });
 }
 
