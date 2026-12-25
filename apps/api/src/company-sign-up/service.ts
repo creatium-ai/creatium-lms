@@ -152,7 +152,7 @@ export async function check(
   if (made === 'taken' || made === 'full') {
     throw made === 'full' ? companiesFull() : taken(await nextCompanySlug(db, person.slug));
   }
-  return answer;
+  return made === 'kept' ? { existing: true as const } : answer;
 }
 
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */

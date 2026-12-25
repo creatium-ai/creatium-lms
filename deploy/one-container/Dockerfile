@@ -34,7 +34,7 @@ COPY --from=build /tmp/libatomic.so.1 /usr/lib/libatomic.so.1
 COPY --from=files /usr/bin/weed /usr/bin/weed
 COPY --from=proxy /usr/bin/caddy /usr/bin/caddy
 COPY --from=auth --chown=0:0 /opt/keycloak /opt/keycloak
-COPY deploy/docker/keycloak-start.sh deploy/keycloak/apply-session-length.sh deploy/keycloak/apply-sign-in-words.sh /opt/keycloak/bin/
+COPY deploy/docker/keycloak-start.sh deploy/keycloak/apply-fixed-email.sh deploy/keycloak/apply-session-length.sh deploy/keycloak/apply-sign-in-words.sh /opt/keycloak/bin/
 COPY deploy/keycloak/create-first-admin.sh deploy/keycloak/create-invite-client.sh /opt/keycloak/bin/
 COPY deploy/keycloak/first-admin-at-start.sh /opt/keycloak/bin/
 COPY deploy/keycloak/apply-password-reset.sh deploy/keycloak/password-reset-flow.sh deploy/keycloak/password-reset-mail.sh /opt/keycloak/bin/

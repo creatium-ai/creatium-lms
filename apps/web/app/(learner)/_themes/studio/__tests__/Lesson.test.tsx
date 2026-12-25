@@ -56,6 +56,7 @@ describe('a lesson in the Room', () => {
     expect(screen.queryByRole('navigation')).toBeNull();
     const back = screen.getByRole('link', { name: 'Close and go back to Sales onboarding' });
     expect(back.getAttribute('href')).toBe(COURSE);
+    expect(screen.getAllByRole('link', { hidden: true })).toEqual([back]);
     expect(screen.getByText('Watch 90% to complete')).toBeTruthy();
   });
 
@@ -84,6 +85,8 @@ describe('a lesson in the Room', () => {
   it('is left by an arrow where the learner talks', async () => {
     const coach = changed(outline(), (item) => (item.id === ITEMS.game ? coached(item) : item));
     await show(ITEMS.game, coach);
-    expect(screen.getByRole('link', { name: 'Back to Sales onboarding' })).toBeTruthy();
+    const back = screen.getByRole('link', { name: 'Back to Sales onboarding' });
+    expect(back.getAttribute('href')).toBe(COURSE);
+    expect(screen.getAllByRole('link', { hidden: true })).toEqual([back]);
   });
 });
