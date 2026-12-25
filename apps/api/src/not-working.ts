@@ -6,4 +6,5 @@ export const notWorking = (options: AppOptions): string[] => [
   ...(options.mcpBroken ? ['mcp'] : []),
   ...(options.connectorsBroken ? ['connectors'] : []),
   ...(options.aiProviders?.status === 'bad_install_key' ? ['aiProvider'] : []),
+  ...(options.creatium?.status === 'bad_install_key' ? ['creatium'] : []),
 ];

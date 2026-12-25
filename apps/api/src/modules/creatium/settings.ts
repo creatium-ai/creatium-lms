@@ -53,7 +53,8 @@ export function creatiumOf(env: Env, { status, box }: AiProviders, log: Log): Cr
   if (!address) {
     const msg = `${ADDRESS_VAR} is not an https address at creatium.com. Creatium is off until then.`;
     log({ level: 'error', msg });
-    return { status: 'bad_install_key', box, address: PRODUCTION };
+    // An install that may not call out at all is told that instead: it is what has to change first.
+    return { status: status === 'ready' ? 'bad_install_key' : status, box, address: PRODUCTION };
   }
   return { status, box, address };
 }

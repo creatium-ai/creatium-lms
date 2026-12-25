@@ -1,7 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { type AppOptions } from '../../../app.js';
 import { secretBox } from '../../secrets/secret-box.js';
-import { creatiumAddress, creatiumOf, creatiumOwner } from '../settings.js';
+import { notWorking } from '../../../not-working.js';
+import { creatiumAddress, creatiumOf, creatiumOwner, NO_CREATIUM } from '../settings.js';
 
 const at = (CREATIUM_API_URL?: string) => creatiumAddress({ CREATIUM_API_URL });
 
@@ -29,6 +31,20 @@ describe('where Creatium is called', () => {
     const found = creatiumOf({ CREATIUM_API_URL: 'http://x.test' }, { status: 'ready' }, log);
     expect(found.status).toBe('bad_install_key');
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ level: 'error' }));
+    expect(notWorking({ creatium: found } as AppOptions)).toEqual(['creatium']);
+  });
+
+  it.each(['internal_only', 'no_install_key'] as const)(
+    'still says %s when that keeps Creatium off already',
+    (status) => {
+      const found = creatiumOf({ CREATIUM_API_URL: 'http://x.test' }, { status }, vi.fn());
+      expect(found.status).toBe(status);
+      expect(notWorking({ creatium: found } as AppOptions)).toEqual([]);
+    },
+  );
+
+  it('is not shown as broken where nobody set it up', () => {
+    expect(notWorking({ creatium: NO_CREATIUM } as AppOptions)).toEqual([]);
   });
 });
 
