@@ -11,6 +11,7 @@ import { createApi, type Api, type Authenticate } from './http/route.js';
 import { ltiContext, ltiFromEnv, type LtiContext, type LtiOptions } from './lti/context.js';
 import { mountLti } from './lti/endpoint.js';
 import type { AssistantAccess } from './mcp/access.js';
+import { notWorking } from './not-working.js';
 import { registerConnection } from './mcp/discovery.js';
 import { mountAssistants } from './mcp/mount.js';
 import { type Connectors } from './modules/connectors/settings.js';
@@ -130,14 +131,6 @@ function databaseOf(options: AppOptions): () => Database {
     return options.db;
   };
 }
-
-// Optional features that are set up but cannot run: /ready shows each one as a false check.
-const notWorking = (options: AppOptions): string[] => [
-  ...(options.launchSigningBroken ? ['launchSigning'] : []),
-  ...(options.mcpBroken ? ['mcp'] : []),
-  ...(options.connectorsBroken ? ['connectors'] : []),
-  ...(options.aiProviders?.status === 'bad_install_key' ? ['aiProvider'] : []),
-];
 
 function registerDataRoutes(
   api: Api,
