@@ -1,8 +1,8 @@
-import { and, eq, isNull, sql, TransactionRollbackError } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type Transaction } from '../../audit.js';
 import * as schema from '../../schema.js';
 import { type Database } from '../../sign-in.js';
-import { holdAccess } from '../access.js';
+import { holdAccessOrRefuse, unlessRefused } from '../access.js';
 import { changeAttempt, RETURNING_ATTEMPT, type AttemptState } from '../attempt-state.js';
 import {
   fitsKinds,
@@ -60,11 +60,6 @@ async function holdEnrolment(tx: Transaction, request: LaunchRequest): Promise<s
           last_activity_at = greatest(attempts.last_activity_at, now())
         returning enrolment_id::text as "enrolmentId"`,
   );
-  // The item's row is written by a later statement: asked again, and held until then. A change
-  // that came first takes back what this launch wrote.
-  if (row && !(await holdAccess(tx, sql`${row.enrolmentId}::uuid`))) {
-    tx.rollback();
-  }
   return row?.enrolmentId;
 }
 
@@ -114,14 +109,6 @@ async function isTheCourse(db: Database, { itemId, courseId }: ItemLaunchRequest
   return rows.length > 0;
 }
 
-/** A launch that was taken back has started nothing. */
-function rolledBack(error: unknown): undefined {
-  if (error instanceof TransactionRollbackError) {
-    return undefined;
-  }
-  throw error;
-}
-
 /** Starts the person's attempt at one item of a course, or carries on with it. */
 export async function launchItem(
   db: Database,
@@ -133,7 +120,7 @@ export async function launchItem(
   }
   const launchId = crypto.randomUUID();
   let refused: Refused | undefined;
-  const start = async (tx: Transaction) => {
+  const launched = await unlessRefused(db, async (tx) => {
     const course = await holdCourse(tx, request);
     const item = course && (await findItem(tx, request));
     if (!item) {
@@ -146,14 +133,19 @@ export async function launchItem(
       return undefined;
     }
     const enrolmentId = await holdEnrolment(tx, request);
+    // Asked again and held, as the item's row is written by a second statement. A change that
+    // came first takes back the course's own row too. The enrolment is held after the attempts'
+    // rows, as every writer does, so the check cannot come before the first write.
+    if (enrolmentId) {
+      await holdAccessOrRefuse(tx, sql`${enrolmentId}::uuid`);
+    }
     const attempt = enrolmentId && (await writeAttempt(tx, enrolmentId, item, launchId));
     if (!attempt) {
       return undefined;
     }
     await alongside?.(tx, { attempt, course, item, launchId });
     return { attempt, course, item };
-  };
-  const launched = await db.transaction(start).catch(rolledBack);
+  });
   if (!launched) {
     return { status: await whyRefused(db, request, refused) };
   }

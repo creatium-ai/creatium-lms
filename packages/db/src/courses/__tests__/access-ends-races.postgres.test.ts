@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ENDED, setEnd } from '../../__tests__/access-end.js';
@@ -24,6 +24,7 @@ import { removeEnrolment } from '../enrolments.js';
 import { launchItem } from '../items/launch.js';
 import { recordLaunchResult } from '../launch-result.js';
 import { launchCourse } from '../launch.js';
+import { findMyCourse } from '../my-course.js';
 
 const url = process.env.TEST_POSTGRES_URL;
 const NOT_MADE = { kind: null, contentUrl: null, completionRule: null, published: false };
@@ -167,6 +168,41 @@ describe.runIf(url)('access taken away between a write’s check and its write',
       const answer = await whileChanging((other) => change(other, who), write);
       expect(['access_ended', 'not_enrolled', 'item_not_found']).toContain(answer);
       expect(await written(who)).toEqual(before);
+    });
+  });
+
+  describe('a lesson launch refused at the last check', () => {
+    const rows = async ({ id }: SeededEnrolment) =>
+      (await db.select().from(schema.attempts).where(eq(schema.attempts.enrolmentId, id))).map(
+        ({ itemId, lastActivityAt }) => ({ itemId, lastActivityAt }),
+      );
+    const state = async (who: SeededEnrolment) => {
+      const found = await findMyCourse(db, who);
+      return found.status === 'found' && found.course.state;
+    };
+    const refusedByAnEnd = async (who: SeededEnrolment & { items: string[] }) => {
+      const request = { ...who, itemId: who.items[0] };
+      const launch = async () => (await launchItem(db, request)).status;
+      expect(await whileChanging((other) => setEnd(other, who, ENDED), launch)).toBe(
+        'access_ended',
+      );
+    };
+
+    it('leaves a course nobody has touched not started, with no attempt at all', async () => {
+      const who = await seedInModules(db, org, [LINK_ITEM]);
+      await refusedByAnEnd(who);
+      expect(await state(who)).toBe('not_started');
+      expect(await rows(who)).toEqual([]);
+    });
+
+    it('leaves the last activity of a started course as it was', async () => {
+      const who = await seedInModules(db, org, [LINK_ITEM, LINK_ITEM]);
+      await launchItem(db, { ...who, itemId: who.items[1] });
+      await db.execute(sql`update attempts set last_activity_at = now() - interval '1 day'
+        where enrolment_id = ${who.id}`);
+      const before = await rows(who);
+      await refusedByAnEnd(who);
+      expect(await rows(who)).toEqual(before);
     });
   });
 });

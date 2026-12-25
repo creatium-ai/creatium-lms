@@ -1,5 +1,6 @@
-import { sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL, TransactionRollbackError } from 'drizzle-orm';
 import { type Transaction } from '../audit.js';
+import { type Database } from '../sign-in.js';
 import { rowsOf, timeText } from './raw.js';
 
 /**
@@ -22,6 +23,31 @@ export async function holdAccess(tx: Transaction, enrolmentId: SQL): Promise<boo
         from enrolments e where e.id = ${enrolmentId} for no key update`,
   );
   return held?.open ?? false;
+}
+
+/**
+ * For a write that can only be checked again after it has written: false takes the whole
+ * transaction back. Run that transaction through `unlessRefused`.
+ */
+export async function holdAccessOrRefuse(tx: Transaction, enrolmentId: SQL): Promise<void> {
+  if (!(await holdAccess(tx, enrolmentId))) {
+    tx.rollback();
+  }
+}
+
+/** A transaction whose every write is kept, or, taken back by a late refusal, none. */
+export async function unlessRefused<T>(
+  db: Database,
+  write: (tx: Transaction) => Promise<T>,
+): Promise<T | undefined> {
+  try {
+    return await db.transaction(write);
+  } catch (error) {
+    if (error instanceof TransactionRollbackError) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 export const enrolmentOfAttempt = (attemptId: SQL): SQL =>
