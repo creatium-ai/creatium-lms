@@ -16,12 +16,20 @@ export const Bar = styled('section')(({ theme }) => ({
     position: 'fixed',
     zIndex: theme.zIndex.appBar,
     insetInline: 0,
-    bottom: 'var(--phone-menu, 0px)',
+    bottom: 0,
     padding: theme.maker.space.md,
     paddingBottom: `max(${theme.maker.space.md}px, env(safe-area-inset-bottom))`,
     borderRadius: `${theme.maker.corner.controlMd}px ${theme.maker.corner.controlMd}px 0 0`,
     background: theme.maker.surface.page,
     boxShadow: `0 -1px 0 ${theme.maker.border.default}`,
+    // The shell's row of tabs stands at the foot of a phone: the bar goes above it.
+    'body:has([data-phone-tabs]) &': {
+      insetInline: 16,
+      bottom: 'calc(max(14px, env(safe-area-inset-bottom)) + 70px)',
+      paddingBottom: theme.maker.space.md,
+      borderRadius: theme.maker.corner.controlMd,
+      border: `1px solid ${theme.maker.border.default}`,
+    },
   },
 }));
 
