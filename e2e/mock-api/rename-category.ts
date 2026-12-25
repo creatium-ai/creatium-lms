@@ -10,12 +10,8 @@ const isName = (name: unknown): name is string =>
 
 const wrong = (path: string) => [{ path, message: 'mock' }];
 
-/** As the API does: it asks before two categories become one, and keeps the spelling in use. */
-export function renameCategory(courses: Course[], body: Partial<RenameCategoryBody>): Answer {
-  const { from, to, merge = false } = body;
-  if (!isName(from) || !isName(to)) {
-    return failure('validation_failed', wrong(isName(from) ? 'body.to' : 'body.from'));
-  }
+/** Files the courses of `from` under `to`, or says why not: it asks before two become one. */
+function file(courses: Course[], { from, to, merge = false }: RenameCategoryBody): Answer {
   const mine = courses.filter(({ category }) => same(category, from));
   const other = same(from, to) ? undefined : courses.find(({ category }) => same(category, to));
   if (mine.length === 0) {
@@ -29,4 +25,14 @@ export function renameCategory(courses: Course[], body: Partial<RenameCategoryBo
     course.category = category;
   }
   return { status: 200, body: { category, courses: mine.length, merged: other !== undefined } };
+}
+
+export function renameCategory(courses: Course[], body: Partial<RenameCategoryBody>): Answer {
+  const { from, to, merge } = body;
+  if (!isName(from)) {
+    return failure('validation_failed', wrong('body.from'));
+  }
+  return isName(to)
+    ? file(courses, { from, to, merge })
+    : failure('validation_failed', wrong('body.to'));
 }
