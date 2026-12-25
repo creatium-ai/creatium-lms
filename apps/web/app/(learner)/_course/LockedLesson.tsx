@@ -1,11 +1,15 @@
 'use client';
 
+import { styled } from '@mui/material/styles';
 import { ArrowRightIcon, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import type { MyOutline } from '../../_api/my-outline';
 import { ActionLink } from '../../admin/_ui/parts';
 import { itemPath } from '../_ui/routes';
 import { openNext } from './outline-model';
+
+/** The link stands level with the two lines of words. */
+const Message = styled(Notice)({ alignItems: 'center' });
 
 /** In place of the player of a lesson whose turn has not come, however the person got here. */
 export function LockedLesson({
@@ -17,7 +21,7 @@ export function LockedLesson({
 }): JSX.Element {
   const next = openNext(outline);
   return (
-    <Notice
+    <Message
       tone="neutral"
       action={
         next ? (
@@ -28,7 +32,9 @@ export function LockedLesson({
         ) : undefined
       }
     >
-      <b>This lesson is not open yet</b> <span>Opens after {after}.</span>
-    </Notice>
+      <b>This lesson is not open yet</b>
+      <br />
+      Opens after {after}.
+    </Message>
   );
 }

@@ -162,13 +162,15 @@ export function DetailFields(props: FieldsProps): JSX.Element {
 /** For a course of modules alone: a single thing has no lessons to put in order. */
 function OrderField({ values, set, disabled }: FieldsProps): JSX.Element | null {
   return values.inOrder === undefined ? null : (
-    <Switch
-      label={C.inOrder}
-      description={C.inOrderHint}
-      checked={values.inOrder}
-      disabled={disabled}
-      onChange={(inOrder) => set({ inOrder })}
-    />
+    <S.Order>
+      <Switch
+        label={C.inOrder}
+        description={C.inOrderHint}
+        checked={values.inOrder}
+        disabled={disabled}
+        onChange={(inOrder) => set({ inOrder })}
+      />
+    </S.Order>
   );
 }
 

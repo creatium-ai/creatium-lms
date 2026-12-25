@@ -125,6 +125,9 @@ export const ModuleTitle = styled('h3')(({ theme }) => ({
   '& [aria-expanded="true"] > svg': { rotate: '180deg' },
 }));
 
+/** Where the lesson on screen is in the list. */
+const HERE = { background: 'color-mix(in srgb, var(--gold-tint) 60%, transparent)' };
+
 /** The room of a row that is not a link yet, while the page loads. */
 export const RowBox = styled('div')(line);
 
@@ -133,7 +136,7 @@ export const Row = styled(ShellLink)(({ theme }) => ({
   color: TEAL,
   textDecoration: 'none',
   '&:hover': { background: 'var(--hover)' },
-  '&[aria-current]': { background: 'color-mix(in srgb, var(--gold-tint) 60%, transparent)' },
+  '&[aria-current]': HERE,
   '&:focus-visible': { ...focusRing(theme), outlineOffset: 2 },
 }));
 
@@ -141,6 +144,7 @@ export const Row = styled(ShellLink)(({ theme }) => ({
 export const Waiting = styled('div')(({ theme }) => ({
   ...line,
   color: theme.maker.text.secondary,
+  '&[aria-current]': HERE,
 }));
 
 /** The place of a module, or a check once all of it is done. */
