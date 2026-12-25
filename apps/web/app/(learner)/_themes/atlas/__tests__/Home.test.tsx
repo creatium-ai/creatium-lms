@@ -143,11 +143,11 @@ describe('the numbers', () => {
 });
 
 describe('the courses', () => {
-  it('each say their state with one fact, the late one first', () => {
+  it('each say their state with one fact, the open one first', () => {
     show();
     expect(cards()).toEqual([
-      'LaddersOverduedue Jan 2, 2020',
       'Fire safetyIn progress40%',
+      'LaddersOverduedue Jan 2, 2020',
       'First aidNot starteddue Jan 4, 2020',
       'Data privacyCompletedon Jan 3, 2020',
     ]);
@@ -164,6 +164,17 @@ describe('the courses', () => {
     const shown = [...container.querySelectorAll('[data-due]')].map((fact) => fact.textContent);
     expect(shown).toEqual(['due Jan 2, 2020', 'due Jan 4, 2020']);
   });
+
+  it.each(['Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'])(
+    'give the same due day in %s',
+    (zone) => {
+      vi.stubEnv('TZ', zone);
+      const due = { at: '2099-12-28T23:59:59.000Z', overdue: false };
+      show({ courses: [{ ...AID, due }] });
+      expect(cards()).toEqual(['First aidNot starteddue Dec 28, 2099']);
+      vi.unstubAllEnvs();
+    },
+  );
 
   it('can be narrowed to those in progress or completed', () => {
     show();

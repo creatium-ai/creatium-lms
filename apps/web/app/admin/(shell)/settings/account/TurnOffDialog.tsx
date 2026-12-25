@@ -4,7 +4,7 @@ import { Button, Dialog, Notice } from '@open-lms/maker-ui';
 import type { JSX } from 'react';
 import { turnOffTwoStepAction } from './actions';
 import { AgainDialog } from './AgainDialog';
-import { COPY as C, PROBLEMS } from './copy';
+import { COPY as C, TURN_OFF_PROBLEMS } from './copy';
 import type { ChangeDialogProps } from './PasswordDialog';
 import { useChange } from './use-change';
 
@@ -42,7 +42,7 @@ export function TurnOffDialog(props: ChangeDialogProps): JSX.Element {
     >
       {problem ? (
         <Notice tone="warning" role="alert">
-          {PROBLEMS[problem]}
+          {TURN_OFF_PROBLEMS[problem]}
         </Notice>
       ) : null}
     </Dialog>

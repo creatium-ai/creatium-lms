@@ -46,16 +46,19 @@ interface HomeChoice {
   asked?: string;
   /** With nothing started, open on the course due soonest. */
   bySoonest?: boolean;
+  /** The course the person was in last, for a theme that opens on it. */
+  last?: Promise<string | undefined>;
 }
 
-/** The course that was asked for, else one that was started. */
-async function homeCourses({ asked, bySoonest }: HomeChoice): Promise<HomeCourses> {
+/** The course that was asked for, else the one they were in last, else one that was started. */
+async function homeCourses({ asked, bySoonest, last }: HomeChoice): Promise<HomeCourses> {
   const read = await readCourses();
   if (read === null) {
     return { courses: null, hasMore: false, hasFinishedAll: false, active: null };
   }
   const { items, hasMore } = read;
-  const found = asked === undefined ? null : await findCourse(asked, items);
+  const wanted = asked ?? (await last);
+  const found = wanted === undefined ? null : await findCourse(wanted, items);
   const active = found ?? firstOf(items, bySoonest);
   return {
     courses: courseCards(items),

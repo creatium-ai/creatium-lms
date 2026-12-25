@@ -14,6 +14,7 @@ import { PACKAGE_COPY as P } from '../../_package/package-copy';
 import { sendPackage } from '../../_package/send';
 import { CONTENT_COPY as C, mergedText } from '../content-copy';
 import { ContentScreen, type ContentScreenProps } from '../ContentScreen';
+import { ADD_COPY } from '../_add/add-copy';
 import { EDITOR_COPY as E } from '../editor-copy';
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -217,8 +218,7 @@ describe('uploading a package into a module', () => {
   const said = () => screen.getByRole('dialog').textContent;
   const openPackage = async (module: string) => {
     await press(E.addItemTo(module));
-    await userEvent.click(screen.getByRole('tab', { name: E.fromNew }));
-    await userEvent.click(screen.getByRole('radio', { name: E.package }));
+    await press(/^SCORM or cmi5/);
   };
   const choosePackage = async (module: string) => {
     await openPackage(module);
@@ -246,7 +246,7 @@ describe('uploading a package into a module', () => {
   it('says nothing about learners while the course is a draft', async () => {
     show({ course: { ...COURSE, published: false } });
     await openPackage('Practice');
-    expect(said()).toContain(P.itemAdd);
+    expect(said()).toContain(ADD_COPY.startsAtOnce);
     expect(said()).not.toContain('earners');
   });
 

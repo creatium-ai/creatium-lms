@@ -107,12 +107,18 @@ function registerMyProgress(api: Api, db: () => Database): void {
           userId: principal.id,
         });
       }
-      const { course, state, completedAt, attempt } = await readMyCourse(
+      const { course, state, completedAt, attempt, itemCounts } = await readMyCourse(
         db(),
         principal,
         query.courseId,
       );
-      return { courseId: course.id, state, completedAt, attempt };
+      return {
+        courseId: course.id,
+        state,
+        completedAt,
+        attempt,
+        ...(itemCounts ? { itemCounts } : {}),
+      };
     },
   });
 }

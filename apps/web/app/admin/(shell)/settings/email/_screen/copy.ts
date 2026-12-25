@@ -1,4 +1,5 @@
 import type { MailTestResult } from '@open-lms/contracts';
+import { UNSURE_MESSAGE } from '../../../../_ui/state-copy';
 import type { MailAnswer, MailFailure, MailField } from './change';
 
 export const PICK = 'Who sends your email?';
@@ -43,6 +44,8 @@ export const FAILURES: Readonly<Record<MailFailure['kind'], string>> = {
   server: SERVER,
   install_key: KEY_FIRST,
   too_many: 'You can send up to 5 test emails in 15 minutes. Wait a little and try again.',
+  unreachable: UNSURE_MESSAGE,
+  test_unreachable: 'No answer came, so the test email may have been sent. Check your inbox.',
   failed: 'That did not work. Reload to see what is saved now.',
 };
 

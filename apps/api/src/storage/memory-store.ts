@@ -52,13 +52,13 @@ export function memoryStore(): MemoryStore {
         ...(range && { range }),
       });
     },
-    deletePrefix(prefix: string): Promise<void> {
+    async deletePrefix(prefix: string, mayGoOn?: () => Promise<void>): Promise<void> {
+      await mayGoOn?.();
       for (const key of [...objects.keys()]) {
         if (key.startsWith(prefix)) {
           objects.delete(key);
         }
       }
-      return Promise.resolve();
     },
   };
 }

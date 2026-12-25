@@ -9,6 +9,7 @@ import { renderInTheme } from '../../../../../../../test/render';
 import type { FailureCode } from '../../../../../../_api/call';
 import { launchItem, readMyOutline } from '../../../../../../_api/learning';
 import { loadMe } from '../../../../../../_api/me';
+import { courseElsewhere } from '../../../../../../_lms/course-elsewhere';
 import ItemPage, { generateMetadata } from '../page';
 
 vi.mock(
@@ -20,6 +21,7 @@ vi.mock(
   async () => (await import('../../../../../../../test/next-headers')).headersMock,
 );
 vi.mock('../../../../../../_api/me', () => ({ loadMe: vi.fn() }));
+vi.mock('../../../../../../_lms/course-elsewhere', () => ({ courseElsewhere: vi.fn() }));
 vi.mock('../../../../../../_api/learning', () => ({
   readMyCourse: vi.fn(),
   readMyOutline: vi.fn(),
@@ -32,12 +34,17 @@ const props = (itemId: string = ITEMS.pricing, query: Record<string, string> = {
 });
 const open = async (...args: Parameters<typeof props>) =>
   renderInTheme(await ItemPage(props(...args)));
+const refuses = (code: FailureCode, status: number) =>
+  vi
+    .mocked(readMyOutline)
+    .mockResolvedValue({ ok: false, failure: { code, status, requestId: null } });
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 
 beforeEach(() => {
   resetNavigation(`/courses/${COURSE_ID}/items/${ITEMS.pricing}`);
   resetRequest();
   vi.mocked(loadMe).mockReset().mockResolvedValue(signedInAs());
+  vi.mocked(courseElsewhere).mockReset().mockResolvedValue(null);
   vi.mocked(launchItem).mockReset();
   vi.mocked(readMyOutline).mockReset().mockResolvedValue({ ok: true, data: outline() });
 });
@@ -62,12 +69,24 @@ describe('the page of one item', () => {
     ['unreachable', 0, 'We could not reach the server'],
     ['internal', 500, 'Something went wrong'],
   ])('says why when the course answers %s', async (code, status, title) => {
-    vi.mocked(readMyOutline).mockResolvedValue({
-      ok: false,
-      failure: { code, status, requestId: null },
-    });
+    refuses(code, status);
     await open();
     expect(heading()).toBe(title);
+  });
+
+  it('goes on to the item in the other LMS of the person that has the course', async () => {
+    const elsewhere = `/account/lms/open?address=pine&course=${COURSE_ID}&item=${ITEMS.pricing}`;
+    vi.mocked(courseElsewhere).mockResolvedValue(elsewhere);
+    refuses('not_found', 404);
+    await expect(open()).rejects.toThrow(`NEXT_REDIRECT ${elsewhere}`);
+    expect(courseElsewhere).toHaveBeenCalledWith(expect.anything(), COURSE_ID, ITEMS.pricing);
+  });
+
+  it('looks nowhere else for a course that is here, or one refused for another reason', async () => {
+    await open();
+    refuses('not_enrolled', 403);
+    await open();
+    expect(courseElsewhere).not.toHaveBeenCalled();
   });
 
   it('says the page did not open when the new tab was sent back here', async () => {

@@ -18,11 +18,24 @@ function format(iso: string, short: boolean, timeZone: string | undefined): stri
   return new Intl.DateTimeFormat('en-US', style).format(date);
 }
 
+interface LocalDateProps {
+  iso: string;
+  short?: boolean;
+}
+
+/**
+ * The day something is due, such as "Dec 28". It ends in UTC and is the same day for everyone, so
+ * unlike a moment that has passed it never moves to the reader's own time zone.
+ */
+export const DueDate = ({ iso }: { iso: string }): JSX.Element => (
+  <time dateTime={iso}>{format(iso, true, 'UTC')}</time>
+);
+
 /**
  * A day, such as "5 Dec 2026", or "Dec 5" when short and this year. The server draws it in UTC; once the page is live the browser
  * redraws it in the reader's own time zone, so every date on a page is formatted in one place.
  */
-export function LocalDate({ iso, short = false }: { iso: string; short?: boolean }): JSX.Element {
+export function LocalDate({ iso, short = false }: LocalDateProps): JSX.Element {
   const live = useSyncExternalStore(subscribe, inBrowser, onServer);
   return <time dateTime={iso}>{format(iso, short, live ? undefined : 'UTC')}</time>;
 }

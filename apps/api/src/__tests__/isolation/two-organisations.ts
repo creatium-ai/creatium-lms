@@ -91,6 +91,7 @@ async function serverFor(db: Db, caller: Principal, media: Media): Promise<Serve
       personal: {
         returnUrl: 'https://learn.example.test/connections/return',
         providers: [googleDriveProvider()],
+        readyMade: new Map([['google_drive', { clientId: 'shared', clientSecret: 'made-up' }]]),
       },
     },
     aiProviders: { status: 'ready', box: secretBox(INSTALL_KEY) },

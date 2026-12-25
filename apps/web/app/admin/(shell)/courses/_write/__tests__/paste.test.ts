@@ -120,6 +120,18 @@ describe('a pasted table', () => {
     const row = `<tr>${'<td>x</td>'.repeat(13)}</tr>`;
     expect(pasted(`<table>${row}</table>`)).toEqual([line(words(Array(13).fill('x').join(' | ')))]);
   });
+
+  it('comes from a spreadsheet with its rows, and with the look of its words', () => {
+    // As Excel and Google Sheets write it: a cell holds words only, and the rows have line breaks.
+    const html = `<table border="0" cellpadding="0"><colgroup><col width="64" span="2"></colgroup><tbody>
+      <tr height="20"><td class="xl65">One</td><td><b>Two</b></td></tr>
+      <tr height="20"><td>Three</td><td align="right">4</td></tr></tbody></table>`;
+    expect(rowsOf(html)).toEqual([
+      ['One', 'Two'],
+      ['Three', '4'],
+    ]);
+    expect(JSON.stringify(pasted(html))).toContain('"marks":[{"type":"bold"}]');
+  });
 });
 
 describe('a paste from anywhere', () => {

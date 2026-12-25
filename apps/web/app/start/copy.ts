@@ -13,6 +13,7 @@ export const START = {
   change: 'Change',
   changeAddress: 'Change the address',
   taken: (free: string) => `This address is taken. ${free} is free.`,
+  reserved: (free: string) => `This address can’t be used. ${free} is free.`,
   use: (free: string) => `Use ${free}`,
 } as const;
 

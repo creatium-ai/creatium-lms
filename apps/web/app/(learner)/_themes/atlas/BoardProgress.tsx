@@ -34,7 +34,7 @@ function Recent({ recent }: { recent: readonly RecentCourse[] }): JSX.Element {
       <h2>Recent courses</h2>
       {recent.length === 0 ? <p>Courses you open show here.</p> : null}
       <ul>
-        {recent.map(({ id, title, at, percent }) => (
+        {recent.map(({ id, title, at, percent, added = 0 }) => (
           <li key={id}>
             <span className={styles.course}>
               <b>{title}</b>
@@ -42,7 +42,11 @@ function Recent({ recent }: { recent: readonly RecentCourse[] }): JSX.Element {
                 <LocalDate iso={at} short />
               </small>
             </span>
-            {percent === null ? <StateBadge tone="completed" /> : <strong>{percent}%</strong>}
+            {percent === null ? (
+              <StateBadge tone={added > 0 ? 'in_progress' : 'completed'} added={added} />
+            ) : (
+              <strong>{percent}%</strong>
+            )}
           </li>
         ))}
       </ul>

@@ -10,7 +10,7 @@ serviceAccount:
 # Name of a pre-created API Secret. Empty selects <fullname>-secrets.
 # Supply DATABASE_URL and REDIS_URL. Optional private settings such as
 # BOOTSTRAP_ADMIN_EMAIL, SMTP_PASSWORD, LTI_KEY_ENCRYPTION_KEY, LTI_KEY_ENCRYPTION_KEY_PREVIOUS,
-# CONNECTOR_SECRETS_KEY, the SIGN_IN_ACCOUNTS_* settings and OTEL_EXPORTER_OTLP_HEADERS can go here too.
+# CONNECTOR_SECRETS_KEY, the CONNECTOR_APP_* settings, the SIGN_IN_ACCOUNTS_* settings and OTEL_EXPORTER_OTLP_HEADERS can go here too.
 existingSecret: ''
 
 # Development ONLY. Values and rendered Secrets are stored in Helm history.
@@ -59,6 +59,8 @@ config:
   # REQUIRE_ADMIN_MFA: 'true' # Quoted. Every admin then needs a one-time code. See docs/deploy.md.
   # COMPANY_ADDRESSES: 'true' # Give each organisation its own sign-in address.
   # MOVE_PAUSE_HOURS: '12' # Most hours an LMS stays paused while it moves to another server.
+  # MOVE_OUT: 'true' # Not ready to use. Lets an LMS of this server move to another one.
+  # MOVE_IN: 'true' # Not ready to use. Lets this server take in an LMS. See docs/deploy.md.
   # COMPANY_SIGN_UP: 'true' # Also needs company addresses, sign-in accounts and mail. See docs/deploy.md.
   # COMPANY_SHARED_ACCOUNTS: 'true' # One account, several LMSs. Turn on last. See docs/deploy.md.
   # COMPANY_SIGN_UP_MAX_COMPANIES: '200' # Stops new companies at this total. Empty means no cap.
@@ -101,13 +103,14 @@ learner:
     enabled: false # Off: the bare address leads to sign-in.
     mark: '' # The https address of a small logo, for the browser tab. Empty shows a book.
     link: '' # The https address of your own website, for the footer.
+    hostedPrice: '' # What you charge to run it, as in '$3 per learner per year'. Empty says no price.
   signInTitle: '' # The heading of the sign-in page. Empty shows the usual one.
   signInText: '' # The line under it. Give Keycloak both too, see docs/learner-themes.md.
   coach: # The coach on the home, the same for every learner.
     url: '' # The https address that opens it. Empty shows the coach as not connected yet.
     name: ''
     image: '' # The https address of its picture. Empty shows the first letter of the name.
-  theme: '' # The look of the learner pages until an admin picks one: paper or studio. See docs/learner-themes.md.
+  theme: '' # The look of the learner pages until an admin picks one: atlas, paper or studio. Empty is atlas. See docs/learner-themes.md.
 
 # Shared scheduling rules. Each selector is scoped to its own release and app.
 # Use [] to disable spreading or DoNotSchedule for hard placement requirements.

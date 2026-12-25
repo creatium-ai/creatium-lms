@@ -1,13 +1,13 @@
 import { LEARNER_THEMES, type LearnerThemeId } from '@open-lms/contracts';
 import { cleanup, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { myCourse } from '../../../../test/learning';
+import { learningSummary, myCourse } from '../../../../test/learning';
 import { signedInAs } from '../../../../test/me';
 import { resetRequest } from '../../../../test/next-headers';
 import { resetNavigation } from '../../../../test/next-navigation';
 import { renderInTheme } from '../../../../test/render';
 import type { ApiFailure } from '../../../_api/call';
-import { listMyCourses, readMyCourse } from '../../../_api/learning';
+import { listMyCourses, readMyCourse, readMySummary } from '../../../_api/learning';
 import { loadMe } from '../../../_api/me';
 import { loadBrand } from '../../../_api/brand';
 import { listMyPaths } from '../../../_api/my-paths';
@@ -19,7 +19,11 @@ vi.mock(
 );
 vi.mock('next/headers', async () => (await import('../../../../test/next-headers')).headersMock);
 vi.mock('../../../_api/me', () => ({ loadMe: vi.fn() }));
-vi.mock('../../../_api/learning', () => ({ listMyCourses: vi.fn(), readMyCourse: vi.fn() }));
+vi.mock('../../../_api/learning', () => ({
+  listMyCourses: vi.fn(),
+  readMyCourse: vi.fn(),
+  readMySummary: vi.fn(),
+}));
 vi.mock('../../../_api/brand', () => ({ loadBrand: vi.fn() }));
 vi.mock('../../../_api/my-paths', () => ({ listMyPaths: vi.fn(), readMyPath: vi.fn() }));
 
@@ -50,6 +54,7 @@ beforeEach(() => {
   vi.mocked(listMyCourses)
     .mockReset()
     .mockResolvedValue({ ok: true, data: { items: [myCourse()], nextCursor: 'more' } });
+  vi.mocked(readMySummary).mockReset().mockResolvedValue({ ok: true, data: learningSummary() });
   vi.mocked(listMyPaths).mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
 });
 afterEach(cleanup);
@@ -59,6 +64,37 @@ describe('the My courses page', () => {
     await open();
     expect(heading()).toBe('My courses');
     expect(screen.getByText('Fire safety at work')).toBeTruthy();
+  });
+
+  it('has the course they were in last as the active one in Atlas, as its home', async () => {
+    useTheme('atlas');
+    const { course } = myCourse();
+    const begun = (n: number, title: string) =>
+      myCourse({
+        enrolmentId: `00000000-0000-4000-8000-00000000003${n}`,
+        course: { ...course, id: `00000000-0000-4000-8000-00000000004${n}`, title },
+        state: 'in_progress',
+      });
+    const items = [begun(1, 'Begun first'), begun(2, 'Begun last')];
+    vi.mocked(listMyCourses).mockResolvedValue({ ok: true, data: { items, nextCursor: null } });
+    const recent = [
+      {
+        courseId: items[1]!.course.id,
+        title: 'Begun last',
+        state: 'in_progress' as const,
+        progress: 0.2,
+        lastActivityAt: '2026-12-20T09:00:00.000Z',
+      },
+    ];
+    vi.mocked(readMySummary).mockResolvedValue({ ok: true, data: learningSummary({ recent }) });
+    await open();
+    const active = document.querySelector('[data-course][aria-current="true"]');
+    expect(active?.textContent).toContain('Begun last');
+  });
+
+  it('asks for no numbers in Paper', async () => {
+    await open();
+    expect(readMySummary).not.toHaveBeenCalled();
   });
 
   it('reads one page, never the whole list', async () => {

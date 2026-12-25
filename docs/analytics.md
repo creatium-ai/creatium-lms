@@ -86,11 +86,12 @@ person's id, so nobody can ask for someone else's. It covers the courses their l
 can open, and those they completed that are unpublished now. An enrollment taken away does not count.
 Their Analytics page shows these figures.
 
-| Field              | What it holds                                                                    |
-| ------------------ | -------------------------------------------------------------------------------- |
-| `courses`          | How many are not started, in progress and completed, and the total.              |
-| `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                   |
-| `months`           | Courses completed in each of the last six months, this one last. Months are UTC. |
-| `recent`           | The four courses they were in last, with how far they are.                       |
+| Field              | What it holds                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `courses`          | How many are not started, in progress and completed, and the total.                           |
+| `reopened`         | How many of the completed ones have lessons added since. The pages count them as in progress. |
+| `timeSpentSeconds` | Time in videos and packages. A link or a tool records no time.                                |
+| `months`           | Courses completed in each of the last six months, this one last. Months are UTC.              |
+| `recent`           | The four courses they were in last, with how far they are.                                    |
 
 Scores are not in it yet.
