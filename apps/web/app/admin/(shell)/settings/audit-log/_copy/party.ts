@@ -101,9 +101,3 @@ export const partyStatus = (party: AuditParty | null): StatusWord | null => {
   const { status, type } = party;
   return status === 'removed' && type !== 'person' ? REMOVED : STATUS[status];
 };
-
-/** True for a person who still has a page of their own. */
-export const hasPage = (party: AuditParty | null): party is AuditParty =>
-  party !== null &&
-  party.type === 'person' &&
-  ['active', 'invited', 'deactivated'].includes(party.status);

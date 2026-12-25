@@ -1,10 +1,10 @@
 # Claude and ChatGPT for learners
 
-Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data and changes nothing.
+Learners can ask an assistant "Which courses do I have?" or "How far am I?" It reads only their own data and changes nothing. For people who make courses, it can also read your company's courses.
 
 ## Before you start
 
-The assistant gets the learner's name, email, skills, courses and progress. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
+The assistant gets the learner's name, email, skills, courses and progress. From people who make courses it also gets the courses of your company, drafts too. Turn this on only if your organization allows that. Your LMS needs a public https address, and you need access to [Keycloak's console](own-server.md#open-the-keycloak-console).
 
 ## Turn it on
 
@@ -34,5 +34,12 @@ They choose **Connect**, sign in with their LMS account and allow access. The st
 - Their name, email and roles
 - Their job role, teams and skills
 - Their courses and progress
+
+People who make courses can ask "What is in our fire safety course?" Their assistant can also read:
+
+- The courses of your company, published or not
+- The modules and lessons in them, and the pages written here
+
+Learners and team managers don't get this. It has no switch of its own: turning assistants off turns it off too.
 
 The full guides are `docs/connect-claude.md` and `docs/connect-chatgpt.md`.

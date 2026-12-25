@@ -1,4 +1,15 @@
-# Install Open LMS
+# Install the LMS
+
+This page has every way to install and every setting. For the short version of one of them, see
+[all guides](README.md).
+
+**On this page**
+
+- **Install:** [Compose](#compose), [Render](#render), [One container](#one-container), [Railway](#railway), [Google Cloud](#google-cloud), [CapRover](#caprover), [Coolify and Dokploy](#coolify-and-dokploy), [Vercel](#vercel)
+- **Right after:** [Check the installation](#check-the-installation), [Create the first admin](#create-the-first-admin), [Web sign-in](#web-sign-in), [Email (invites)](#email-invites)
+- **Sign-in:** [Sign in with an emailed code](#sign-in-with-an-emailed-code), [Forgotten passwords](#forgotten-passwords), [Two-step sign-in for admins](#two-step-sign-in-for-admins), [Sign-in settings](#sign-in-settings), [Session length](#session-length)
+- **Courses:** [Uploaded videos](#uploaded-videos), [SCORM and cmi5 courses](#scorm-and-cmi5-courses), [Learning tools (LTI)](#learning-tools-lti)
+- **Also:** [AI assistants (MCP)](#ai-assistants-mcp), [Encryption keys](#encryption-keys), [Install time](#install-time)
 
 | Platform                                    | What you install                                                                       |
 | ------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -1466,6 +1477,7 @@ stop once the old one is gone.
 
 Learners can ask Claude or ChatGPT about their own courses. The assistant can only read, and only
 what the learner who signed in and agreed can see: their profile, skills, courses and progress.
+People who make courses can also have it read the courses of your company, drafts too.
 That data goes to the assistant's provider, so this is off until you turn it on. Leave it off
 where data must not leave your network. [How it works](architecture/mcp-server.md).
 

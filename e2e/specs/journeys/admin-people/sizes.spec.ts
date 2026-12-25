@@ -71,13 +71,16 @@ test.describe('the people screens at every size', () => {
     for (const { width, height } of SIZES) {
       await test.step(`${width} wide`, async () => {
         await page.setViewportSize({ width, height });
-        const [menu, search] = [
-          await people.filter.boundingBox(),
-          await people.search.boundingBox(),
-        ];
-        const middleOf = (box: typeof menu) => box!.y + box!.height / 2;
-        expect(Math.abs(middleOf(menu) - middleOf(search))).toBeLessThanOrEqual(2);
-        expect(search?.width, 'the search keeps room for a name').toBeGreaterThan(90);
+        // The page can still move after a new size, between one measure and the next.
+        await expect(async () => {
+          const [menu, search] = [
+            await people.filter.boundingBox(),
+            await people.search.boundingBox(),
+          ];
+          const middleOf = (box: typeof menu) => box!.y + box!.height / 2;
+          expect(Math.abs(middleOf(menu) - middleOf(search))).toBeLessThanOrEqual(2);
+          expect(search?.width, 'the search keeps room for a name').toBeGreaterThan(90);
+        }).toPass({ timeout: 5_000 });
         await expectNoHorizontalOverflow(page);
       });
     }

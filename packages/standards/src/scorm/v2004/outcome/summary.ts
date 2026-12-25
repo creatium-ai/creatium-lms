@@ -1,6 +1,6 @@
 import { type ScormOutcome, scaledFromRange } from '../../shared/outcome.js';
 import { durationToSeconds } from '../duration.js';
-import { resolveSettings, statusRules } from '../runtime/settings.js';
+import { type ResolvedSettings, resolveSettings, statusRules } from '../runtime/settings.js';
 import {
   type Scorm2004AttemptState,
   type Scorm2004LaunchSettings,
@@ -13,6 +13,7 @@ import { scorm2004CompletionStatus, scorm2004SuccessStatus } from './status.js';
 /**
  * What an LMS records for a SCORM 2004 attempt. `completed` is true when the completion status
  * is `completed`: passing does not imply it, because SCORM 2004 keeps the two apart.
+ * An attempt that ended with no word on completion is completed by the LMS.
  * `scoreScaled` is -1 to 1.
  */
 export interface Scorm2004Outcome extends ScormOutcome {
@@ -51,6 +52,22 @@ function scaledScore(score: Scorm2004Score): number | null {
 }
 
 /**
+ * What the LMS does when an attempt ends (SN, End Attempt Process, UP.4): one whose SCO never gave a
+ * completion status is completed, unless the package says that only the content decides. A
+ * completion threshold is the package's own rule, so an attempt that did not reach it stays open.
+ */
+function completionAtTheEnd(
+  state: Scorm2004AttemptState,
+  { completionThreshold, completionSetByContent }: ResolvedSettings,
+  reported: CompletionStatus,
+): CompletionStatus {
+  const isLeftToLms = completionThreshold === null && !completionSetByContent;
+  return reported === 'unknown' && isLeftToLms && scorm2004AttemptEnded(state)
+    ? 'completed'
+    : reported;
+}
+
+/**
  * Turns a state into the result to record. Give it the state after `finishScorm2004Attempt`
  * (or the snapshot from the terminating commit): pending session time is not counted here.
  *
@@ -62,7 +79,8 @@ export function summariseScorm2004Attempt(
 ): Scorm2004Outcome {
   const resolved = resolveSettings(settings);
   const rules = statusRules(resolved);
-  const completionStatus = scorm2004CompletionStatus(state, rules);
+  const reported = scorm2004CompletionStatus(state, rules);
+  const completionStatus = completionAtTheEnd(state, resolved, reported);
   const successStatus = scorm2004SuccessStatus(state, rules);
   return {
     completionStatus,
