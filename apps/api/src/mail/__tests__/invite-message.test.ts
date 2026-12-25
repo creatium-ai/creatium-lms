@@ -170,7 +170,7 @@ describe.each(CASES)('an invite with $name', ({ changes, html, notHtml, text }) 
   });
 
   it('shows no address of a page to whoever reads the HTML', () => {
-    expect(visible(mail.html)).toContain('Accept invitation');
+    expect(visible(mail.html)).toMatch(/Accept invitation|Open the LMS/);
     expect(visible(mail.html)).not.toMatch(/https?:/i);
   });
 

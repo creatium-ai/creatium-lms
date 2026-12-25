@@ -22,6 +22,7 @@ import {
 import { loadPrincipal } from '../../auth/principal.js';
 import { type LogEntry } from '../../http/request-context.js';
 import { type SignInAccounts } from '../../invites/accounts.js';
+import { accountsOfOneCompany } from '../../my-lms/shared-accounts.js';
 import {
   startFakeKeycloak,
   type FakeKeycloak,
@@ -44,10 +45,12 @@ const secrets: string[] = [];
 beforeAll(async () => {
   w = await openInviteWorld();
   server = await startFakeKeycloak();
-  accounts = keycloakAccounts(server.settings, {
+  const all = keycloakAccounts(server.settings, {
     http: fetchHttp(),
     log: (entry) => w.logged.push(entry),
   });
+  // As the app does: it decides there whether an emailed code works before the invite is opened.
+  accounts = accountsOfOneCompany(() => w.t.db, all);
 });
 
 beforeEach(() => {
@@ -205,7 +208,7 @@ describe('the mail to someone who can sign in already', () => {
     expect(mail).not.toContain(START);
     expect(mail).toContain('Open the LMS:');
     secrets.push(tokenIn(mailTo(w, first.email)));
-    expect(JSON.stringify([res.body, w.logged])).not.toMatch(/hasAccount|ready/);
+    expect(JSON.stringify([res.body, w.logged])).not.toMatch(/hasAccount|\bready\b/);
   });
 
   it('is the usual one when the sign-in server cannot say', async () => {

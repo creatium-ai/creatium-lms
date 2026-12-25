@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setService } from '@open-lms/db';
+import { schema } from '@open-lms/db';
 import { openTestDb, seedOrganisation, seedPerson, type OpenTestDb } from '@open-lms/db/testing';
 import {
   type InvitedPerson,
@@ -98,7 +98,7 @@ it('changes nothing for an account of this company alone, whoever typed its emai
 it('lets no emailed code in before the invite where a company has its own sign-in service', async () => {
   const org = await seedOrganisation(t.db);
   const theirs = await invited(org, 'staff@example.test');
-  await setService(t.db, 'their-company', org);
+  await t.db.insert(schema.signInServices).values({ alias: 'their-company', organisationId: org });
   await accounts().ensureFor(theirs);
   expect(ensureFor).toHaveBeenCalledWith({ ...theirs, codeBeforeJoin: false });
 });
