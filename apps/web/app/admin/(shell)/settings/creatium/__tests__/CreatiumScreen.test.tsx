@@ -48,6 +48,7 @@ it('says what authors can do with the key, before it is saved and after', () => 
     expect(screen.getByText(/spends this account’s tokens/).textContent).toContain(
       'anyone who has it',
     );
+    expect(screen.getByText(/may ask learners to use their microphone/)).toBeTruthy();
     cleanup();
   }
 });
