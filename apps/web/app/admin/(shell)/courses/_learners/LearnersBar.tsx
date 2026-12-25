@@ -36,7 +36,6 @@ export function LearnersBar(props: LearnersBarProps): JSX.Element {
       <S.Export>
         <Button
           variant="secondary"
-          size="lg"
           onClick={file.run}
           loading={file.busy}
           busyLabel={C.busy}

@@ -20,7 +20,8 @@ export const Section = styled('section')(({ theme }) => ({
 export const Head = styled('div')(({ theme }) => ({
   display: 'flex',
   flexWrap: 'wrap',
-  alignItems: 'center',
+  // All are as tall as the tallest, which is the file's button.
+  alignItems: 'stretch',
   justifyContent: 'flex-end',
   gap: theme.maker.space.sm,
   [theme.breakpoints.down('sm')]: { '& > button': { flex: '1 1 100%', minHeight: 44 } },
@@ -31,18 +32,21 @@ const half = (theme: Theme) => ({
   [theme.breakpoints.down('sm')]: {
     flex: '1 1 0',
     minWidth: 0,
-    '& button': { width: '100%', maxWidth: 'none', paddingInline: 12 },
+    '& > *': { flex: 1, maxWidth: 'none' },
+    '& button': { flex: 1, minWidth: 0, minHeight: 44, paddingInline: 12 },
   },
 });
 
 export const Filter = styled('div')(({ theme }) => ({
+  display: 'flex',
   marginInlineEnd: 'auto',
   ...half(theme),
 }));
 
 /** Wide enough for the words of both states, so nothing moves while a file is made. */
 export const Export = styled('div')(({ theme }) => ({
-  '& button': { minWidth: 152 },
+  display: 'flex',
+  '& button': { minWidth: 136 },
   ...half(theme),
 }));
 
