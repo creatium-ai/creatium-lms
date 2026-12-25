@@ -11,6 +11,8 @@ import { STANDSTILL_HOURS, type EndedRow } from './over.js';
  * - From a copy of the disk, which is the same to the byte: nobody looked for a day. That is also so
  *   when every server stood still for that long, and what could have gone out then is old news.
  *
+ * Those that are held end too: they may have been let go and sent since the backup was made.
+ *
  * One statement, so that of several servers the first one does it. It must not run inside another
  * transaction with savepoints: those have a number of their own.
  */
@@ -30,6 +32,6 @@ export const endRestoredEmails = (db: Database): Promise<EndedRow[]> =>
       )
       update mail_queue q set state = 'unsure', failure = 'RESTORED', ended_at = now()
       from before
-      where q.ended_at is null and q.state = 'waiting' and (before."dump" or (before."long" and not q.held))
+      where q.ended_at is null and q.state = 'waiting' and (before."dump" or before."long")
       returning q.id::text as "id", q.user_id::text as "userId", q.kind, q.state, q.failure`,
   );
