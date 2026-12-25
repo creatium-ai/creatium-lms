@@ -94,10 +94,11 @@ function baseUrl(req: Request) {
 function identify(db: () => Database, limits: ScimLimits): RequestHandler {
   return async (req, res, next) => {
     const address = clientAddress(req.socket.remoteAddress ?? '', req.get('x-forwarded-for'));
-    limits.before(address, claimedScimToken(req));
+    const claimed = claimedScimToken(req);
+    limits.before(address, claimed);
     const token = await authenticateScim(db, req).catch((err: unknown) => {
       if (err instanceof ApiError && err.code === 'unauthenticated') {
-        limits.refused(address);
+        limits.refused(address, claimed);
       }
       throw err;
     });

@@ -128,9 +128,9 @@ to avoid overwriting a newer change. A stale version returns `412`. Read the res
 before retrying. Bulk operations, sorting and password changes are unsupported.
 
 Each token can send 3000 requests a minute, twice what Microsoft Entra ID asks for. After 60 wrong
-tokens in a minute from one address, other tokens from there have to wait too, except those that
-have worked since the API started. The answer is `429` in the SCIM error format, and `Retry-After`
-says how many seconds to wait. Nothing was changed, so the directory can send the request again.
+tokens in a minute from one address, or for one token, more wrong ones have to wait too. The right
+token always goes through. The answer is `429` in the SCIM error format, and `Retry-After` says how
+many seconds to wait. Nothing was changed, so the directory can send the request again.
 Each API instance counts for itself.
 
 Supply one equality expression in the URL-encoded `filter` query parameter. Only `externalId`

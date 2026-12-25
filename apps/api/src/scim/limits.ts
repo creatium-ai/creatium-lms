@@ -3,8 +3,8 @@ import { ScimError } from './protocol.js';
 const WINDOW_MS = 60_000;
 /** Microsoft Entra ID asks for 25 requests a second from one company. This is twice as many. */
 export const PER_TOKEN = 3000;
-/** Tokens that were wrong, from one address. */
-export const REFUSED_PER_ADDRESS = 60;
+/** Wrong tokens, from one address or for one token. */
+export const REFUSED = 60;
 
 /** A directory waits this long and sends the request again. */
 export class ScimTooMany extends ScimError {
@@ -16,7 +16,7 @@ export class ScimTooMany extends ScimError {
 }
 
 /** Counts per key in windows of a minute. Kept in this process, so each API instance has its own. */
-function counter(most: number, now: () => number) {
+export function counter(most: number, now: () => number) {
   const windows = new Map<string, { count: number; until: number }>();
   let sweepAt = 0;
   const sweep = (at: number) => {
@@ -35,6 +35,7 @@ function counter(most: number, now: () => number) {
     return window && window.until > now() ? window : undefined;
   };
   return {
+    size: () => windows.size,
     refuseOver(key: string): void {
       const window = open(key);
       if (window && window.count >= most) {
@@ -50,34 +51,42 @@ function counter(most: number, now: () => number) {
 }
 
 export interface ScimLimits {
-  /** Before the token is looked up. `id` is the one it claims to be, if it looks like a token. */
+  /** Before a token is looked up. `id` is the one it claims to be, if it looks like a token. */
   before(address: string, id: string | undefined): void;
-  refused(address: string): void;
+  /** After a wrong one. Throws in place of the usual answer once there were too many. */
+  refused(address: string, id: string | undefined): void;
   accepted(id: string): void;
 }
 
 /**
- * Behind a proxy many directories can share one address. So wrong tokens stop only tokens that
- * have not worked here yet, never a directory that is already connected.
+ * Behind a proxy many directories can share one address. So whatever looks like a token is always
+ * looked up: the right one goes through, however many wrong ones came before it.
  */
 export function scimLimits(
-  { perToken = PER_TOKEN, refusedPerAddress = REFUSED_PER_ADDRESS } = {},
-  now: () => number = Date.now,
+  { perToken = PER_TOKEN, refused = REFUSED } = {},
+  // Not the time of day, which can be set back.
+  now: () => number = () => performance.now(),
 ): ScimLimits {
   const requests = counter(perToken, now);
-  const wrong = counter(refusedPerAddress, now);
-  const working = new Set<string>();
+  const wrongFrom = counter(refused, now);
+  const wrongFor = counter(refused, now);
   return {
     before(address, id) {
-      if (id !== undefined && working.has(id)) {
-        requests.refuseOver(id);
+      if (id === undefined) {
+        wrongFrom.refuseOver(address);
       } else {
-        wrong.refuseOver(address);
+        requests.refuseOver(id);
       }
     },
-    refused: (address) => wrong.add(address),
+    refused(address, id) {
+      wrongFrom.refuseOver(address);
+      if (id !== undefined) {
+        wrongFor.refuseOver(id);
+        wrongFor.add(id);
+      }
+      wrongFrom.add(address);
+    },
     accepted(id) {
-      working.add(id);
       // Again, for requests that arrived together.
       requests.refuseOver(id);
       requests.add(id);
