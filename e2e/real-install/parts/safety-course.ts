@@ -3,7 +3,7 @@ import { LearnerModulesPage as LearnerModules } from '../../pages/learner-module
 import { ModulesPage } from '../../pages/modules-page';
 import { PackageUploadPage } from '../../pages/package-upload-page';
 import { SITE, toPreview } from './courses';
-import { courseOn, openFromMyCourses, upToDateAfter } from './lessons';
+import { courseOn, openFromMyCourses, showFinished, upToDateAfter } from './lessons';
 import { inLesson, zipOf, type Standard } from './packages';
 import { bothSizes, picture } from './pictures';
 
@@ -160,8 +160,8 @@ export class SafetyLearner {
   }
 
   private async inFinished(): Promise<Locator> {
-    await this.learner.showFinished();
-    await expect(this.learner.main.locator('button[aria-pressed=true]')).toHaveText('Done');
+    await showFinished(this.page);
+    await expect(this.learner.main.locator('button[aria-pressed=true]')).toHaveText('Completed');
     return this.learner.row(SAFETY);
   }
 

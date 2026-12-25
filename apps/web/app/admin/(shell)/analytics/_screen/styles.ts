@@ -2,6 +2,7 @@
 
 import { styled } from '@mui/material/styles';
 import { LineChartCard } from '@open-lms/maker-ui';
+import { WARNING } from '../../../../_brand/warning';
 import { Card, ShellLink } from '../../../_ui/parts';
 
 export const WIDE = '@container page (min-width: 880px)';
@@ -117,7 +118,7 @@ export const Track = styled('span')(({ theme }) => ({
     borderRadius: 'inherit',
     background: theme.maker.scale.teal['600'],
   },
-  '& > span[data-low="true"]': { background: theme.maker.scale.gold['400'] },
+  '& > span[data-low="true"]': { background: WARNING.shape },
 }));
 
 export const Share = styled('span')(({ theme }) => ({

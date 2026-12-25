@@ -6,8 +6,10 @@ import type {
   UnitRoleHolderList,
 } from '@open-lms/contracts';
 import { z } from 'zod';
+import type { Me } from '../../../../_api/me';
 import { fetchManagers, fetchMembers, fetchUnit, fetchUnits } from '../../../../_api/org-units';
 import { answerOf, problemOf, type Answer, type Problem } from '../_data/answer';
+import { readUnitPage, type UnitPage } from '../_data/unit-page';
 
 export type UnitView =
   | { kind: 'none' }
@@ -23,7 +25,8 @@ export type UnitView =
     };
 
 /** The first page of the top of the tree, as far as the person may see. */
-export const loadTop = async (): Promise<Answer<OrgUnitList>> => answerOf(await fetchUnits({}));
+export const loadTop = async (me: Me): Promise<Answer<UnitPage>> =>
+  answerOf(await readUnitPage({}, me));
 
 /** The unit an address names, with the first page of its people, its managers and the teams inside. */
 export async function loadUnitView(asked: unknown, seesManagers: boolean): Promise<UnitView> {

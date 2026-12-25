@@ -96,7 +96,7 @@ test.describe('the active course in the account', () => {
     await learner.open();
     await expect(learner.courseLink(last)).toHaveCount(0);
     await learner.button('Show more courses').click();
-    await learner.button(`Make active: ${last}`).click();
+    await Promise.all([saved(page), learner.button(`Make active: ${last}`).click()]);
     await expect(learner.activeCourse).toContainText(last);
 
     await signInAgain(page, signIn);
@@ -129,7 +129,7 @@ test.describe('the active course in the account', () => {
     const token = await signIn();
     const learner = new LearnerPage(page);
     await learner.open();
-    await learner.button('Make active: Lifting safely').click();
+    await Promise.all([saved(page), learner.button('Make active: Lifting safely').click()]);
     await expect.poll(() => choicesSaved(request, token)).toBe(1);
     await change(request, token, { action: 'remove', courseId: COURSE_IDS.lifting });
 
