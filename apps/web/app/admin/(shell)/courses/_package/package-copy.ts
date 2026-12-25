@@ -1,4 +1,5 @@
 import { readableSize } from '../_upload/amounts';
+import type { AddedLessons } from './lessons';
 import type { AddedPackage } from './send';
 
 export const PACKAGE_COPY = {
@@ -7,7 +8,7 @@ export const PACKAGE_COPY = {
   lead: 'Choose the zip your course tool made. It is kept on this LMS.',
   replaceLead:
     'People in the middle of the course finish on the package they started with. Everyone else gets the new one.',
-  itemAdd: 'Choose the zip your course tool made. It gets the name it has inside.',
+  itemAdd: 'Choose the zip your course tool made. All its lessons are added.',
   itemLead: (item: string): string =>
     `“${item}” keeps its name and its place. People in the middle of it finish on the package they started with. Everyone else gets the new one.`,
   overLink: 'This replaces the link the course opens now.',
@@ -16,6 +17,7 @@ export const PACKAGE_COPY = {
   published: 'This course is published, so learners get the new package as soon as it is added.',
   file: 'Package file',
   hint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB, with one lesson in it.',
+  moduleHint: 'A zip for SCORM 1.2, SCORM 2004 or cmi5, up to 512 MB.',
   drop: 'Drag a zip here',
   choose: 'Choose a file',
   notZip: (fileName: string): string =>
@@ -69,6 +71,20 @@ const count = (files: number): string => (files === 1 ? '1 file' : `${files} fil
 export function aboutPackage(added: AddedPackage): string {
   const standard = 'scormVersion' in added ? `SCORM ${added.scormVersion}` : 'cmi5';
   return `${standard}, ${count(added.fileCount)}, ${readableSize(added.totalBytes)} unpacked`;
+}
+
+const MOST_NAMED = 3;
+
+export const lessonsTitle = ({ count: lessons }: AddedLessons): string =>
+  `${lessons} lessons are in the course`;
+
+/** "In the modules Basics, Tools and Rules." */
+export function lessonsPlace({ modules }: AddedLessons): string {
+  if (modules.length > MOST_NAMED) {
+    return `In ${modules.length} modules, in the order of the package.`;
+  }
+  const names = new Intl.ListFormat('en-US').format(modules.map((name) => `“${name}”`));
+  return modules.length === 1 ? `In the module ${names}.` : `In the modules ${names}.`;
 }
 
 export const versionText = (version: number): string =>
