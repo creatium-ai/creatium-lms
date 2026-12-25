@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { frameAddress, tabAddress } from '../embed-address';
+import { frameAddress, playsInFrame, tabAddress } from '../embed-address';
 
 const EMBED = 'https://www.youtube.com/embed/';
 const PLAYER = `${EMBED}abcDEF123_-`;
@@ -58,5 +58,18 @@ describe('what a new tab opens', () => {
     `${EMBED}videoseries?list=PL%26v%3Dabc`,
   ])('of %s is the address itself', (address) => {
     expect(tabAddress(address)).toBe(address);
+  });
+});
+
+describe('an address that is known to play in a frame', () => {
+  it.each([
+    ['a video file', 'https://files.example.org/talk.MP4?v=2', true],
+    ['a YouTube page', 'https://www.youtube.com/watch?v=abcDEF123_-', true],
+    ['a YouTube player', 'https://www.youtube-nocookie.com/embed/abcDEF123_-', true],
+    ['a Vimeo player', 'https://player.vimeo.com/video/12', true],
+    ['a YouTube channel', 'https://www.youtube.com/@example', false],
+    ['a page of another site', 'https://videos.example.org/embed/12', false],
+  ])('%s', (_what, address, plays) => {
+    expect(playsInFrame(address)).toBe(plays);
   });
 });

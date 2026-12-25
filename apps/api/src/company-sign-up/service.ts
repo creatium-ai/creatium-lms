@@ -38,6 +38,7 @@ export interface SignUp {
   mailer: Mailer;
   limits: SignUpLimits;
   password: PasswordRule;
+  membersMayMake?: boolean;
   sampleCourses?: SampleCourses;
 }
 
@@ -76,19 +77,20 @@ export function signUpSetup(
 // to the public response. Everyone gets a code. Only the mail itself says what it will do.
 async function deliver(db: Database, setup: SignUp, body: CompanySignUpBody, code: string) {
   const { accounts, mailer, limits } = setup;
-  const known = (await companyEmailKnown(db, body.email)) || (await accounts.canSignIn(body.email));
+  const hasLms = await companyEmailKnown(db, body.email);
+  const known = hasLms || (await accounts.canSignIn(body.email));
   const message = companySignUpMessage({
     ...body,
     code,
     known,
+    mayMake: hasLms ? setup.membersMayMake === true : accounts.passFor !== undefined,
     minutes: limits.minutes,
     lmsName: connectorName(process.env),
   });
   if (await closedCompanyEmail(db, body.email)) {
     return;
   }
-  const answer = await mailer.send(message);
-  if (answer.outcome !== 'sent') {
+  if ((await mailer.send(message)).outcome !== 'sent') {
     throw new Error('Mail not sent');
   }
 }
@@ -152,7 +154,7 @@ export async function check(
   if (made === 'taken' || made === 'full') {
     throw made === 'full' ? companiesFull() : taken(await nextCompanySlug(db, person.slug));
   }
-  return answer;
+  return made === 'kept' ? { existing: true as const } : answer;
 }
 
 /** The body has exactly one of the two. Neither is taken on trust: the stored hash decides. */

@@ -10,7 +10,7 @@ RUN bash /email-code/build.sh /keycloak /lms-email-code.jar
 
 FROM keycloak
 COPY --from=email-code /lms-email-code.jar /opt/keycloak/providers/
-COPY --chmod=755 deploy/docker/keycloak-start.sh deploy/keycloak/apply-session-length.sh deploy/keycloak/apply-sign-in-words.sh /opt/keycloak/bin/
+COPY --chmod=755 deploy/docker/keycloak-start.sh deploy/keycloak/apply-fixed-email.sh deploy/keycloak/apply-session-length.sh deploy/keycloak/apply-sign-in-words.sh /opt/keycloak/bin/
 COPY --chmod=755 deploy/keycloak/create-first-admin.sh deploy/keycloak/create-invite-client.sh deploy/keycloak/first-admin-at-start.sh /opt/keycloak/bin/
 COPY --chmod=755 deploy/keycloak/apply-password-reset.sh deploy/keycloak/password-reset-flow.sh deploy/keycloak/password-reset-mail.sh /opt/keycloak/bin/
 COPY deploy/keycloak/themes /opt/keycloak/themes

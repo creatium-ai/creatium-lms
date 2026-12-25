@@ -90,6 +90,18 @@ it('does not ask about email settings for a person without platform.manage', asy
   expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
 });
 
+it('skips the mail lookup in the shell and on People when the account can use several LMSs', async () => {
+  const me = { ...personWith('admin'), manyLms: true as const };
+  const send = answer(me, 403);
+  await open(me);
+  const people = await import('../../../people/page');
+  await people.default();
+  expect(row()).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Invite people' }));
+  expect(link()).toBeNull();
+  expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
+});
+
 it('leaves the invite form alone once mail works', async () => {
   answer();
   await open(undefined, true);
@@ -108,6 +120,15 @@ it('refuses a direct visit even for a platform admin when the install disallows 
 
 it('checks the permission before fetching a directly opened Email page', async () => {
   const send = answer(lesserAdmin());
+  const page = await import('../page');
+  renderInTheme(await page.default());
+  expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeTruthy();
+  expect((await page.generateMetadata()).title).toMatch(/^No access/);
+  expect(send.mock.calls.map(([url]) => url)).not.toContain('https://api.example.org/admin/mail');
+});
+
+it('refuses a direct visit without asking for mail settings on a known shared install', async () => {
+  const send = answer({ ...personWith('admin'), manyLms: true }, 403);
   const page = await import('../page');
   renderInTheme(await page.default());
   expect(screen.getByRole('heading', { name: 'You do not have access to this page' })).toBeTruthy();

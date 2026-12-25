@@ -12,6 +12,7 @@ const failure = (code: ApiFailure['code'], paths?: string[]): ApiFailure => ({
 it.each([
   [failure('conflict', ['body.slug']), 'taken'],
   [failure('conflict', ['companies']), 'account_limit'],
+  [failure('conflict'), 'failed'],
   [failure('validation_failed', ['body.name']), 'name'],
   [failure('validation_failed', ['body.look']), 'failed'],
   [failure('company_changed'), 'company_changed'],

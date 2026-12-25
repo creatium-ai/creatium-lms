@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { frameOrigin, readMessage, startMessage } from '../messages';
+import { frameOrigin } from '../../../_ui/frame-policy';
+import { readMessage, startMessage } from '../messages';
 
 const event = (name: string, data: object) => ({
   type: `creatium:roleplay:${name}`,
