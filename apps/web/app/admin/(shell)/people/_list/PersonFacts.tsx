@@ -3,7 +3,7 @@
 import type { JSX } from 'react';
 import { useIsClient } from '../../settings/audit-log/_screen/useIsClient';
 import { COURSES_DONE, NO_COURSES, NOT_STARTED, STATUS_COPY, teamsLine } from '../_copy/people';
-import { LEARNER, roleLabel } from '../_copy/roles';
+import { LEARNER, roleLabel, roleOver } from '../_copy/roles';
 import { InvitedWhen } from '../_invite/InvitedWhen';
 import { lastActiveDay } from './last-active';
 import type { Learning, PersonRow } from './load';
@@ -15,7 +15,8 @@ export interface PersonProps {
 
 /** The roles a person holds, a pill each; with none stored they are a learner, as everyone is. */
 export function RolePills({ person }: PersonProps): JSX.Element {
-  const roles = person.roles.length > 0 ? person.roles : [null];
+  const held = [...person.roles, ...person.over.map(({ role }) => role)];
+  const roles = held.length > 0 ? held : [null];
   return (
     <S.RowRoles>
       {roles.map((role) => (
@@ -24,6 +25,17 @@ export function RolePills({ person }: PersonProps): JSX.Element {
         </S.RolePill>
       ))}
     </S.RowRoles>
+  );
+}
+
+/** Which teams a role is over, for a person who holds one over some of them only. */
+export function RoleTeams({ person }: PersonProps): JSX.Element | null {
+  return person.over.length === 0 ? null : (
+    <S.RoleTeams data-teams>
+      {person.over.map((held) => (
+        <S.FactLine key={held.role}>{`${roleOver(held.role)} ${teamsLine(held)}`}</S.FactLine>
+      ))}
+    </S.RoleTeams>
   );
 }
 

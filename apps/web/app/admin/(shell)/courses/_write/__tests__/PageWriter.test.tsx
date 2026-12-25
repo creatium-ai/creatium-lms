@@ -1,0 +1,93 @@
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderInTheme } from '../../../../../../test/render';
+import PageWriter, { type PageWriterProps } from '../PageWriter';
+import { STATE_TEXT, WRITE_COPY as C } from '../write-copy';
+
+const ONE = '0b8f6a0e-6a55-4d0e-9d55-0d0f5f8f6a01';
+const calls = vi.hoisted(() => ({ read: vi.fn(), add: vi.fn(), save: vi.fn() }));
+vi.mock('../pages-client', async () => ({
+  ...(await vi.importActual<Record<string, unknown>>('../pages-client')),
+  PAGE_CALLS: calls,
+}));
+
+const doc = {
+  type: 'doc',
+  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'As it was' }] }],
+};
+const told = { onWritten: vi.fn(), onClose: vi.fn(), onLeave: vi.fn() };
+const show = (props: Partial<PageWriterProps> = {}) =>
+  renderInTheme(<PageWriter title="" pageId={null} {...told} {...props} />);
+const body = () => screen.findByRole('textbox', { name: C.body });
+const press = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  // The editor asks where its words are on the screen, and this page has no layout.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  document.elementFromPoint = () => null;
+  calls.add.mockResolvedValue({ ok: true, data: { id: ONE, revision: 1 } });
+  calls.read.mockResolvedValue({ ok: true, data: { id: ONE, revision: 3, doc } });
+});
+afterEach(cleanup);
+
+describe('the writing screen', () => {
+  it('keeps a title on its own as a lesson, and closes', async () => {
+    show();
+    await body();
+    await userEvent.type(screen.getByRole('textbox', { name: C.title }), 'Safety first');
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(told.onWritten).toHaveBeenCalledWith({ title: 'Safety first', pageId: ONE });
+  });
+
+  it('makes nothing when nothing was written', async () => {
+    show();
+    const line = (await body()).querySelector('p');
+    expect(line?.dataset.placeholder).toBe(C.placeholder);
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(calls.add).not.toHaveBeenCalled();
+    expect(told.onWritten).not.toHaveBeenCalled();
+  });
+
+  it('opens a page as it was kept, and saves nothing by itself', async () => {
+    show({ title: 'Kept', pageId: ONE });
+    expect((await body()).textContent).toBe('As it was');
+    await press(C.done);
+    await waitFor(() => expect(told.onClose).toHaveBeenCalled());
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it('adds a video by its address, and says it is saved', async () => {
+    show();
+    await body();
+    await press(C.video);
+    const address = () => screen.getByRole('textbox', { name: C.videoAddress });
+    await userEvent.type(address(), 'not a video');
+    await press(C.add);
+    expect(screen.getByRole('alert').textContent).toBe(C.videoBad);
+    await userEvent.clear(address());
+    await userEvent.type(address(), 'youtu.be/abc123DEF45');
+    await press(C.add);
+    await screen.findByText(STATE_TEXT.saved, {}, { timeout: 5000 });
+    const [sent] = calls.add.mock.calls[0] as [{ content: unknown[] }];
+    expect(sent.content).toContainEqual({
+      type: 'video',
+      attrs: { url: 'https://youtu.be/abc123DEF45' },
+    });
+  });
+
+  it('offers to leave when nothing could be kept', async () => {
+    calls.add.mockResolvedValue({ ok: false, code: 'offline', passes: true });
+    show();
+    await body();
+    await userEvent.type(screen.getByRole('textbox', { name: C.title }), 'Safety');
+    await press(C.done);
+    await userEvent.click(await screen.findByRole('button', { name: C.leave }));
+    expect(told.onLeave).toHaveBeenCalled();
+    expect(told.onClose).not.toHaveBeenCalled();
+  });
+});

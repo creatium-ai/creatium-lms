@@ -425,15 +425,22 @@
     {
       "idx": 60,
       "version": "7",
-      "when": 1798170352610,
-      "tag": "0060_record_position",
+      "when": 1798160739866,
+      "tag": "0060_lesson_pages",
       "breakpoints": true
     },
     {
       "idx": 61,
       "version": "7",
-      "when": 1798171440980,
-      "tag": "0061_coaches_may_use",
+      "when": 1798176996542,
+      "tag": "0061_record_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798177476402,
+      "tag": "0062_coaches_may_use",
       "breakpoints": true
     }
   ]
