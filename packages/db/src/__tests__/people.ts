@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { type PeopleActor, type PeoplePolicy } from '../people/types.js';
 import * as schema from '../schema.js';
-import { seedPerson, type TestDb } from './test-db.js';
+import { asWritten, seedPerson, type TestDb } from './test-db.js';
 
 // The same ladder as the role list in contracts: an IT admin may do all an admin may, and more.
 const ADMIN = ['people', 'roles', 'courses', 'read'];
@@ -80,4 +80,5 @@ export const auditAbout = (db: TestDb, targetId: string) =>
       requestId: schema.auditEvents.requestId,
     })
     .from(schema.auditEvents)
-    .where(eq(schema.auditEvents.targetId, targetId));
+    .where(eq(schema.auditEvents.targetId, targetId))
+    .orderBy(asWritten);

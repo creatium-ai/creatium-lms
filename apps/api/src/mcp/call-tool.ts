@@ -31,7 +31,7 @@ export async function callTool(
     const body = await tool.run(
       caller.req,
       caller.res,
-      sourcesOf(tool.path, args),
+      sourcesOf(tool, args),
       async () => caller.principal,
     );
     const answer = tool.mcp.select ? tool.mcp.select(body) : body;

@@ -2,6 +2,7 @@ import { McpSettings, UpdateMcpSettings } from '@open-lms/contracts';
 import { getMcpSettings, updateMcpSettings, type Database } from '@open-lms/db';
 import { ApiError } from '../errors.js';
 import type { Api } from '../http/route.js';
+import type { AssistantAccess } from '../mcp/access.js';
 import { actorOf, refusalOf } from '../people/answer.js';
 import { peoplePolicy } from '../people/policy.js';
 
@@ -9,12 +10,15 @@ const access = 'platform.manage';
 const policy = peoplePolicy(access);
 const path = '/admin/mcp';
 
+type Server = Pick<AssistantAccess, 'resource' | 'writes'>;
+
 /** Report saved preferences separately from the installation's ability to serve MCP. */
-export function registerMcpSettings(api: Api, db: () => Database, resource?: string): void {
+export function registerMcpSettings(api: Api, db: () => Database, server?: Server): void {
   const describe = (settings: UpdateMcpSettings): McpSettings => ({
     ...settings,
-    serverEnabled: !!resource,
-    url: resource ?? null,
+    serverEnabled: !!server,
+    serverWrites: server?.writes ?? false,
+    url: server?.resource ?? null,
   });
 
   api.route({
@@ -34,7 +38,7 @@ export function registerMcpSettings(api: Api, db: () => Database, resource?: str
     response: McpSettings,
     errors: ['forbidden', 'conflict'],
     handler: async ({ principal, requestId, body }) => {
-      if (!resource) {
+      if (!server) {
         throw new ApiError('forbidden', 'MCP is disabled on this server');
       }
       const result = await updateMcpSettings(db(), actorOf(principal, requestId), policy, body);

@@ -15,6 +15,8 @@ export const auditEvents = pgTable(
     actorType: text('actor_type', { enum: ['person', 'scim_token'] })
       .notNull()
       .default('person'),
+    // The assistant the person acted through. Null when they acted themselves.
+    via: text('via', { enum: ['claude', 'chatgpt'] }),
     action: text('action').notNull(),
     targetType: text('target_type').notNull(),
     targetId: uuid('target_id').notNull(),
@@ -25,6 +27,7 @@ export const auditEvents = pgTable(
   // Postgres puts nulls first when descending, so this is what a plain `order by ... desc` reads.
   (t) => [
     check('audit_events_actor_type', sql`${t.actorType} in ('person', 'scim_token')`),
+    check('audit_events_via', sql`${t.via} in ('claude', 'chatgpt')`),
     index('audit_events_org_newest').on(
       t.organisationId,
       t.createdAt.desc().nullsFirst(),

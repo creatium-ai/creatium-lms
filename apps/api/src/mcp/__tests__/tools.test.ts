@@ -107,13 +107,21 @@ describe('the tool list', () => {
 describe('the arguments of a call', () => {
   it('fill the path params the path names, and the query with the rest', () => {
     const args = { unitId: 'u-1', limit: 5, q: 'ada' };
-    expect(sourcesOf('/units/:unitId/members', args)).toEqual({
+    expect(sourcesOf({ method: 'get', path: '/units/:unitId/members' }, args)).toEqual({
       params: { unitId: 'u-1' },
       query: { limit: 5, q: 'ada' },
     });
   });
 
+  it('are the body, never the query, of a route that writes', () => {
+    expect(sourcesOf({ method: 'post', path: '/courses/drafts' }, { title: 'New' })).toEqual({
+      params: {},
+      query: {},
+      toolBody: { title: 'New' },
+    });
+  });
+
   it('are empty when the call sends none', () => {
-    expect(sourcesOf('/me', undefined)).toEqual({ params: {}, query: {} });
+    expect(sourcesOf({ method: 'get', path: '/me' }, undefined)).toEqual({ params: {}, query: {} });
   });
 });

@@ -16,7 +16,12 @@ import {
   seedModule,
   storedModules,
 } from '../../../__tests__/module-seeds.js';
-import { openTestDb, seedOrganisation, type OpenTestDb } from '../../../__tests__/test-db.js';
+import {
+  asWritten,
+  openTestDb,
+  seedOrganisation,
+  type OpenTestDb,
+} from '../../../__tests__/test-db.js';
 import * as schema from '../../../schema.js';
 import { updateCourse } from '../../authoring.js';
 import { findCourseModules, saveCourseModules, type SentModule } from '../index.js';
@@ -81,7 +86,8 @@ const recorded = (courseId: string) =>
     .from(auditEvents)
     .where(
       and(eq(auditEvents.targetId, courseId), eq(auditEvents.action, 'course.modules_changed')),
-    );
+    )
+    .orderBy(asWritten);
 
 describe('saving the modules of a course', () => {
   it('makes an empty course one of modules, in the order they were sent', async () => {

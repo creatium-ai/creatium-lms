@@ -64,7 +64,7 @@ export const PROGRESS_TABLES: readonly MovedTable[] = [
     table: schema.auditEvents,
     moves: columns(
       `id organisation_id actor_id actor_type action target_type target_id details request_id
-       created_at`,
+       via created_at`,
     ),
   },
 ];

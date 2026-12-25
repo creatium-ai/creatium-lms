@@ -38,8 +38,10 @@ export async function answerMcp(req: IncomingMessage, res: ServerResponse) {
     enabled: true,
     chatgpt: true,
     claude: false,
+    write: false,
     version: 0,
     serverEnabled: true,
+    serverWrites: true,
     url: 'https://learn.example.org/mcp',
   };
   if (!permissionsNow(caller.token).includes('platform.manage')) {

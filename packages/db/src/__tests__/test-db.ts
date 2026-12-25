@@ -13,6 +13,10 @@ export type TestDb = PgliteDatabase<typeof schema>;
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../../migrations', import.meta.url));
 
+// Audit rows are only ever added, so where they sit is the order they were written in.
+// Rows of one transaction share their time.
+export const asWritten = sql`ctid`;
+
 export const SQLSTATE = {
   foreignKey: '23503',
   unique: '23505',

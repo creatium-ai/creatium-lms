@@ -3,6 +3,7 @@ import { toActivity, type ActivityRow } from '../../../../_ui/activity';
 import { actorName, pageOf } from '../../../../_ui/activity-view';
 import { countedPeople } from '../../../../_ui/membership-words';
 import { newAction } from './actions';
+import { assistantName } from './assistant';
 import { DELETED_UNIT, detailLines, isUnitId, type UnitNames } from './details';
 import {
   isUnnamedConnection,
@@ -94,7 +95,8 @@ function factsOf(record: AuditEvent, units: UnitNames, place: Place | null): str
   const kept = Object.entries(record.details).filter(([key]) => !said.includes(key));
   const lines = detailLines({ ...record, details: Object.fromEntries(kept) }, units);
   const unknown = newAction(record.action);
-  return unknown === null ? lines : [unknown, ...lines];
+  const through = record.via ? `through ${assistantName(record.via)}` : null;
+  return [unknown, ...lines, through].filter((fact) => fact !== null);
 }
 
 /** How they stand today, unless the sentence says it: "removed", "(deleted since)". */

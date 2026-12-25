@@ -8,8 +8,10 @@ const initial = {
   enabled: true,
   chatgpt: true,
   claude: false,
+  write: false,
   version: 4,
   serverEnabled: true,
+  serverWrites: true,
   url: 'https://example.org/mcp',
 };
 const toggle = (name: string) => screen.getByRole('switch', { name });
@@ -68,8 +70,33 @@ it('preserves both preferences and sends the current version when pausing access
     enabled: false,
     chatgpt: true,
     claude: false,
+    write: false,
     version: 4,
   });
+});
+it('lets assistants create drafts only after an admin confirms what that means', async () => {
+  vi.mocked(saveMcp).mockResolvedValue({
+    kind: 'saved',
+    settings: { ...initial, write: true, version: 5 },
+  });
+  renderInTheme(<Controls settings={initial} />);
+  expect(toggle('Create drafts').getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByText(/they can also create drafts/)).toBeNull();
+  fireEvent.click(toggle('Create drafts'));
+  const dialog = screen.getByRole('alertdialog');
+  expect(dialog.textContent).toContain('Turn on creating drafts?');
+  expect(dialog.textContent).toContain('A person still publishes it');
+  expect(saveMcp).not.toHaveBeenCalled();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+  await waitFor(() => expect(toggle('Create drafts').getAttribute('aria-checked')).toBe('true'));
+  expect(vi.mocked(saveMcp).mock.calls[0]?.[0]).toMatchObject({ write: true, version: 4 });
+  expect(screen.getByText(/they can also create drafts/)).toBeTruthy();
+});
+it('says why drafts cannot be turned on where the server does not allow writing', () => {
+  renderInTheme(<Controls settings={{ ...initial, write: true, serverWrites: false }} />);
+  expect(toggle('Create drafts').hasAttribute('disabled')).toBe(true);
+  expect(toggle('Create drafts').getAttribute('aria-checked')).toBe('false');
+  expect(reasonOf('Create drafts')).toBe('Not set up on this server. Ask the person who runs it.');
 });
 it.each([
   [true, false, 'ChatGPT'],
@@ -112,4 +139,10 @@ it('shows a version conflict without showing unsaved access', async () => {
   change('Claude');
   await screen.findByText(/another admin/i);
   expect(toggle('Claude').getAttribute('aria-checked')).toBe('false');
+});
+it('keeps drafts off, and says why, while all assistants are off', () => {
+  renderInTheme(<Controls settings={{ ...initial, enabled: false, write: true }} />);
+  expect(toggle('Create drafts').hasAttribute('disabled')).toBe(true);
+  expect(toggle('Create drafts').getAttribute('aria-checked')).toBe('false');
+  expect(reasonOf('Create drafts')).toBe('Turn on assistants first.');
 });

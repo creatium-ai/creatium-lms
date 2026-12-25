@@ -12,7 +12,7 @@ interface Declared {
   method?: 'get' | 'post' | 'put' | 'patch' | 'delete';
   path?: string;
   access?: Access;
-  mcp?: { name: string; description: string };
+  mcp?: { name: string; description: string; writes?: true };
 }
 
 const declare =
@@ -53,6 +53,26 @@ describe('the mcp flag', () => {
 
   it.each(['post', 'put', 'patch', 'delete'] as const)('is refused on a %s route', (method) => {
     expect(() => testApp(declare({ method }))).toThrow(/only GET routes/);
+  });
+
+  const WRITES = { ...FLAG, writes: true } as const;
+
+  it('is allowed on a POST route that says it writes and needs a permission', () => {
+    const write = declare({ method: 'post', access: 'courses.manage', mcp: WRITES });
+    expect(() => testApp(write)).not.toThrow();
+  });
+
+  it.each(['put', 'patch', 'delete'] as const)('is refused on a %s route that writes', (method) => {
+    const write = declare({ method, access: 'courses.manage', mcp: WRITES });
+    expect(() => testApp(write)).toThrow(/only GET routes/);
+  });
+
+  it('is refused on a route that writes for anybody signed in', () => {
+    expect(() => testApp(declare({ method: 'post', mcp: WRITES }))).toThrow(/need a permission/);
+  });
+
+  it('is refused on a GET route that says it writes', () => {
+    expect(() => testApp(declare({ mcp: WRITES }))).toThrow(/cannot be a tool that writes/);
   });
 
   it('is refused on a public route', () => {

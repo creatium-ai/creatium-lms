@@ -12,7 +12,7 @@ beforeAll(async () => {
 });
 afterAll(() => t.close());
 const access = policy('roles');
-const defaults = { enabled: true, chatgpt: true, claude: true, version: 0 };
+const defaults = { enabled: true, chatgpt: true, claude: true, write: false, version: 0 };
 
 it('preserves existing access until configured and scopes preferences and audit to one organisation', async () => {
   const { db } = t;

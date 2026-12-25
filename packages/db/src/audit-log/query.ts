@@ -15,6 +15,7 @@ export interface AuditRow {
   targetId: string;
   details: unknown;
   requestId: string | null;
+  via: string | null;
 }
 
 // Postgres keeps microseconds and a JS Date does not, so the time leaves the database as text.
@@ -22,7 +23,8 @@ const COLUMNS = sql`${e.id} as "id",
   to_char(${e.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "at",
   ${e.createdAt} as "created_at", ${e.action} as "action", ${e.actorType} as "actorType",
   ${e.actorId} as "actorId", ${e.targetType} as "targetType", ${e.targetId} as "targetId",
-  ${e.details} as "details", ${e.requestId} as "requestId"`;
+  ${e.details} as "details", ${e.requestId} as "requestId",
+  ${e.via} as "via"`;
 
 function conditions(organisationId: string, filter: AuditFilter): SQL {
   const { actorType, actorId, subject, from, to, after } = filter;

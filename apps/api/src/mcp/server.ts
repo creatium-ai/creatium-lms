@@ -6,11 +6,11 @@ import { toolsFor, type PreparedTool } from './tools.js';
 // The SDK checks the arguments with the route's own schemas first; the route then checks them
 // again as it checks any request, and stays the authority.
 function register(server: McpServer, { route, input }: PreparedTool, caller: Caller): void {
-  const { name, description } = route.mcp;
+  const { name, description, writes = false } = route.mcp;
   const annotations = {
-    readOnlyHint: true,
+    readOnlyHint: !writes,
     destructiveHint: false,
-    idempotentHint: true,
+    idempotentHint: !writes,
     openWorldHint: false,
   };
   if (input) {
