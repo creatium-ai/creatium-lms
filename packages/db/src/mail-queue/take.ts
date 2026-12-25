@@ -3,7 +3,7 @@ import { type Transaction } from '../audit.js';
 import { rowsOf } from '../courses/raw.js';
 import { type Database } from '../sign-in.js';
 import { lockTurn } from './pause.js';
-import { GIVE_UP_AT, isKind, sendable } from './sendable.js';
+import { GIVE_UP_AT, isKind, mayBeTold, sendable } from './sendable.js';
 
 /** Longer than sending one takes, so only a server that stopped in the middle loses its email. */
 const LEASE_MINUTES = 5;
@@ -40,6 +40,9 @@ const COMPANIES = sql`companies as (
  * The first one it is time for, of the first company after `after` that has one. The same index
  * gives them in this order, so it stops at the first, however long the queue is. A locked one is
  * skipped, so that nobody waits for a change to a person or a course.
+ *
+ * With it goes all else that waits for the person, also what is new and for later. What failed
+ * before keeps its own time: new ones must not use up its tries.
  */
 async function takeOne(
   tx: Transaction,
@@ -61,6 +64,7 @@ async function takeOne(
         send_at = now() + make_interval(mins => ${LEASE_MINUTES}), give_up_at = ${GIVE_UP_AT}
       from first, claimed
       where t.user_id = first.user_id and t.kind = first.kind and ${sendable('t')}
+        and (t.tries = 0 or t.send_at <= now())
       returning t.claim::text as "claim", t.organisation_id::text as "organisationId",
         t.user_id::text as "userId", t.kind`,
   );
@@ -82,4 +86,15 @@ export function takeEmail(db: Database, which: WhichEmail): Promise<TakenEmail |
     }
     return taken;
   });
+}
+
+/**
+ * Puts back what may not be told any more since the email was taken, as its course is not published
+ * now, or its person was deactivated. It is held, and goes out once it may. To call right before
+ * the email is written, which is then about what is left of the claim.
+ */
+export async function putBackEmails(db: Database, { claim }: TakenEmail): Promise<void> {
+  await db.execute(sql`update mail_queue q set state = 'waiting', claim = null, held = true,
+      send_at = now(), give_up_at = null
+    where q.claim = ${claim} and q.state = 'sending' and not ${mayBeTold('q')}`);
 }
