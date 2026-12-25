@@ -28,10 +28,11 @@ async function rowOf(person: Parameters<typeof aListedPerson>[0]): Promise<Perso
     data: { items: [aListedPerson(person)], nextCursor: null },
   });
   const view = await loadList(FIRST, personWith('admin'));
-  if (view.kind !== 'people') {
+  const [row] = view.kind === 'people' ? view.people : [];
+  if (!row) {
     throw new Error('no people');
   }
-  return view.people[0];
+  return row;
 }
 const show = (row: Partial<PersonRow>) =>
   renderInTheme(
