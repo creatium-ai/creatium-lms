@@ -127,7 +127,7 @@ test('saving again after a lost answer asks, when the category it chose was rena
   await expect(courses.button('Coaching')).toHaveAttribute('aria-pressed', 'true');
   await expectSound(page);
   await courses.button('Save changes').click();
-  await expect(courses.main.getByText(/could not be reached|now, so nothing/)).toHaveCount(0);
+  await expect(courses.heading(CLASS.title)).toBeVisible();
   await courses.open();
   await expect(courses.section('Coaching')).toBeVisible();
   await expect(courses.section('Leadership')).toHaveCount(0);
