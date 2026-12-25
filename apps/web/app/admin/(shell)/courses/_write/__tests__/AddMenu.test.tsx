@@ -50,6 +50,13 @@ async function kept(onClose: () => void): Promise<unknown[] | undefined> {
   return doc?.content;
 }
 
+/** The editor takes the focus in the next frame, and not at once. */
+async function frames(): Promise<void> {
+  for (let frame = 0; frame < 3; frame += 1) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  }
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   // The editor asks where its words are on the screen, and this page has no layout.
@@ -101,10 +108,11 @@ describe('the add menu', () => {
     expect(await kept(onClose)).toEqual([{ type: 'blockquote', content: [line('Said')] }]);
   });
 
-  it('asks for the address of a video', async () => {
+  it('asks for the address of a video, and leaves the focus there', async () => {
     await openWith('Watch');
     await userEvent.click(screen.getByRole('button', { name: C.plus }));
     await userEvent.click(screen.getByRole('option', { name: C.video }));
+    await frames();
     expect(document.activeElement).toBe(screen.getByRole('textbox', { name: C.videoAddress }));
   });
 
