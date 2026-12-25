@@ -109,6 +109,18 @@ describe('choosing several people', () => {
     expect((tick('Leo Park') as HTMLInputElement).disabled).toBe(true);
   });
 
+  it('keeps the tick of who was deactivated after being chosen, until it is taken off', async () => {
+    const { rerender } = renderInTheme(listOf([MAYA, ARI]));
+    await userEvent.click(tick('Maya Ruiz'));
+    await userEvent.click(tick('Ari Chen'));
+    rerender(listOf([{ ...MAYA, status: 'deactivated' }, ARI]));
+    expect(bar().textContent).toContain('2 chosen');
+    expect((tick('Maya Ruiz') as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(tick('Maya Ruiz'));
+    expect(bar().textContent).toContain('1 chosen');
+    expect((tick('Maya Ruiz') as HTMLInputElement).disabled).toBe(true);
+  });
+
   it('says what became of each, and tries only the failed again', async () => {
     renderInTheme(listOf([MAYA, ARI]));
     await enrolThe(['Maya Ruiz', 'Ari Chen']);

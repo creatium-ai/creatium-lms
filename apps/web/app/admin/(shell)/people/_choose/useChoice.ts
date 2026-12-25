@@ -29,7 +29,8 @@ export function useChoice(search: string, page: readonly Person[], may: May) {
   const choose = (ids: readonly string[]): void =>
     setKept({ search, chosen: pick(chosen, ids, page) });
   const unavailable = (id: string): string | undefined => {
-    const person = page.find((one) => one.id === id);
+    // Someone deactivated after being chosen still counts, so their tick can be taken off.
+    const person = chosen.has(id) ? undefined : page.find((one) => one.id === id);
     return person && whyNot(person);
   };
   return { chosen, choose, unavailable, clear: () => choose([]), may };
