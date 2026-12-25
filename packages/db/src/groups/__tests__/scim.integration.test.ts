@@ -137,7 +137,7 @@ describe('SCIM group writes', () => {
           name: 'New name',
           members: [{ op: 'add', ids: [ada, personId] }],
         }),
-      ).rejects.toMatchObject({ reason: 'invalid_member' });
+      ).rejects.toMatchObject({ reason: 'invalid_member', personIds: [personId] });
       expect(await findGroup(t.db, org, id)).toMatchObject({ name: 'Engineering', memberCount: 0 });
       expect(await events(id)).toEqual([]);
     }

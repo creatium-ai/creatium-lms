@@ -13,6 +13,8 @@ import {
   seedPerson,
   type OpenTestDb,
 } from '@open-lms/db/testing';
+import { createLogger } from '@open-lms/logger';
+import { captureLogs } from '@open-lms/logger/testing';
 import { groupRow, membershipsOf, seedGroup } from '../../__tests__/groups.js';
 import { auditAbout } from '../../__tests__/people.js';
 import { scimClient } from '../../__tests__/scim.js';
@@ -26,6 +28,7 @@ const REFUSED = {
   detail: 'One or more members cannot be added to this group',
 };
 
+const captured = captureLogs();
 let t: OpenTestDb;
 let org: string;
 let client: Awaited<ReturnType<typeof scimClient>>;
@@ -37,7 +40,8 @@ let made = 0;
 beforeAll(async () => {
   t = await openTestDb();
   org = await seedOrganisation(t.db);
-  client = await scimClient(t, org);
+  const logger = createLogger({ service: 'api', destination: captured.stream });
+  client = await scimClient(t, org, logger);
   ada = await seedPerson(t.db, org);
   bob = await seedPerson(t.db, org);
   foreign = await seedPerson(t.db, await seedOrganisation(t.db));
@@ -92,6 +96,8 @@ async function directoryGroup() {
 
 const create = (displayName: string, members: string[]) =>
   client.call('post', '/Groups', { displayName, members: references(members) });
+
+const refusals = () => captured.lines().filter((line) => line.msg === 'SCIM members refused');
 
 describe('a deactivated person in a group the directory sends', () => {
   it('is kept with the active members when the group is created', async () => {
@@ -206,6 +212,48 @@ describe('a deactivated person sent with an id the company does not have', () =>
       expect(await auditAbout(t, group.id)).toEqual([]);
     },
   );
+
+  it('leaves one line in the log with the ids, and never which of them exist elsewhere', async () => {
+    const group = await directoryGroup();
+    const unknown = crypto.randomUUID() as string;
+    const seen = refusals().length;
+
+    await CHANGES.PATCH({ ...group, members: [ada, unknown, foreign] }).expect(400);
+
+    const [line, ...more] = refusals().slice(seen);
+    expect(more).toEqual([]);
+    expect(line).toEqual({
+      level: 40,
+      time: expect.any(Number),
+      service: 'api',
+      reqId: expect.any(String),
+      scimTokenId: client.tokenId,
+      msg: 'SCIM members refused',
+      groupId: group.id,
+      people: 2,
+      personIds: [unknown, foreign],
+    });
+  });
+
+  it('names no more than ten ids in the log, and no group when there is none yet', async () => {
+    const unknown = Array.from({ length: 12 }, () => crypto.randomUUID() as string);
+    const seen = refusals().length;
+
+    await create('Never made at all', unknown).expect(400);
+
+    const [line] = refusals().slice(seen);
+    expect(line).toMatchObject({ people: 12, personIds: unknown.slice(0, 10) });
+    expect(line).not.toHaveProperty('groupId');
+  });
+
+  it('logs nothing of a member value that is not an id', async () => {
+    const group = await directoryGroup();
+    const seen = captured.lines().length;
+
+    await CHANGES.PATCH({ ...group, members: [ada, 'pat@example.test'] }).expect(400);
+
+    expect(JSON.stringify(captured.lines().slice(seen))).not.toContain('pat@example.test');
+  });
 });
 
 describe('a deactivated member who is turned on again', () => {

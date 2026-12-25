@@ -1,4 +1,5 @@
 import { type Database, type ScimActor } from '@open-lms/db';
+import { type Log } from '../http/request-context.js';
 
 export interface ScimContext {
   db: Database;
@@ -8,6 +9,7 @@ export interface ScimContext {
   body: unknown;
   query: unknown;
   ifMatch?: string;
+  log: Log;
 }
 
 export interface ScimApi {

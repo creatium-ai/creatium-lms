@@ -182,7 +182,8 @@ the rule, or no longer assigns the path to the group.
 
 A deactivated person can be a member of a group. They stay in it while they are off, and get its
 courses and learning paths when `active` is `true` again. A member ID that is not in the
-organisation refuses the whole request with `400 invalidValue` and changes nothing.
+organisation refuses the whole request with `400 invalidValue` and changes nothing. The API log
+names up to ten of the refused IDs.
 
 ## How this is tested
 
