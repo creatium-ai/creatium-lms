@@ -28,6 +28,7 @@ vi.mock('../../_actions/actions', () => ({
 vi.mock('../../../brand/_screen/shrink', () => ({ shrink: vi.fn() }));
 
 const ID = '22222222-2222-4222-8222-222222222201';
+const SAVED = '2026-12-01T08:00:00.000Z';
 const WATCH = 'https://www.youtube.com/watch?v=abcDEF123_-';
 const field = (name: string) => screen.getByRole('textbox', { name: new RegExp(`^${name}`) });
 const fill = (box: HTMLElement, value: string) => fireEvent.change(box, { target: { value } });
@@ -39,7 +40,7 @@ describe('changing a course', () => {
   const change = (published: boolean, url = 'https://m.example.org/a.mp4') =>
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
+        course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ needsLength: published }}
         initial={{
           ...EMPTY_FORM,
@@ -190,7 +191,7 @@ describe('changing a course', () => {
     vi.mocked(changeCourseAction).mockResolvedValue({ kind: 'saved', id: ID });
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Data safety', thumbnailUrl: null }}
+        course={{ id: ID, title: 'Data safety', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true, needsLength: true }}
         initial={{ ...EMPTY_FORM, title: 'Data safety' }}
       />,
@@ -207,7 +208,7 @@ describe('leaving the form', () => {
   const show = () =>
     renderInTheme(
       <CourseForm
-        course={{ id: ID, title: 'Price talk', thumbnailUrl: null }}
+        course={{ id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED }}
         rules={{ contentFixed: true }}
         initial={{ ...EMPTY_FORM, title: 'Price talk', description: 'How to talk about price.' }}
       />,
@@ -306,7 +307,7 @@ describe('leaving the form', () => {
 
 describe('changing the picture of a course', () => {
   const PICTURE = { contentType: 'image/png', data: 'AAAA' } as const;
-  const NONE = { id: ID, title: 'Price talk', thumbnailUrl: null };
+  const NONE = { id: ID, title: 'Price talk', thumbnailUrl: null, updatedAt: SAVED };
   const show = (course: SavedCourse = NONE) =>
     renderInTheme(
       <CourseForm

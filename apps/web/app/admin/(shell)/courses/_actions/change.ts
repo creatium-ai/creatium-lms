@@ -26,6 +26,7 @@ import {
   type FormValues,
 } from '../_form/course-form';
 import { COURSES_PATH } from '../_list/list-state';
+import { categoryToSave } from './category-to-save';
 import { failureOf, type Failure } from './outcome';
 
 export type SaveResult =
@@ -59,6 +60,8 @@ const SaveInput = z.strictObject({
   rules: Rules,
   shownPhoto: CoverPhoto.optional(),
   shownCategory: Text.optional(),
+  /** Set when an earlier save of another category got no answer. */
+  unansweredSince: Text.optional(),
 });
 const BROKEN = { kind: 'failed', requestId: null } as const;
 
@@ -152,13 +155,6 @@ async function photoToSave(
 }
 
 /**
- * The category, only when it is not the one the form opened with. Somebody may have renamed that
- * since, and sending it would bring the old name back.
- */
-const chosenCategory = ({ values, shownCategory }: z.infer<typeof SaveInput>) =>
-  values.category === shownCategory ? undefined : values.category.trim() || null;
-
-/**
  * Changes a course's details and content. A refusal (409) means people started it, so
  * its kind is fixed, or that it was published meanwhile and now needs its video's length.
  */
@@ -177,11 +173,15 @@ export async function changeCourse(id: unknown, input: unknown): Promise<SaveRes
   if (refused) {
     return refused;
   }
+  const category = await categoryToSave(params.data.courseId, given.data);
+  if (!category.ok) {
+    return category.failure;
+  }
   const answer = await updateCourse(params.data.courseId, {
     title,
     description,
     objectives,
-    category: chosenCategory(given.data),
+    category: category.category,
     content,
     coverPhoto: await photoToSave(params.data.courseId, given.data),
   });

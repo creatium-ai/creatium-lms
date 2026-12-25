@@ -226,6 +226,73 @@ describe('changing a course', () => {
     },
   );
 
+  describe('after a save of another category that got no answer', () => {
+    const OPENED_AT = '2026-12-01T08:00:00.000Z';
+    const LATER = '2026-12-01T09:00:00.000Z';
+    const again = async (
+      category: string,
+      stored: { category: string | null; updatedAt: string },
+    ) => {
+      vi.mocked(updateCourse).mockResolvedValue({ ok: true, data: aCourse() });
+      vi.mocked(fetchCourse).mockResolvedValue({ ok: true, data: { ...aCourse(), ...stored } });
+      const result = await changeCourse(COURSE_ID, {
+        values: { ...VALUES, category },
+        rules: { contentFixed: true },
+        shownCategory: 'Sales',
+        unansweredSince: OPENED_AT,
+      });
+      return { result, sent: vi.mocked(updateCourse).mock.calls[0]?.[1] };
+    };
+
+    it.each([
+      ['it never arrived', 'Safety', { category: 'Sales', updatedAt: OPENED_AT }, 'Safety'],
+      ['it had arrived', 'Safety', { category: 'Safety', updatedAt: LATER }, undefined],
+      [
+        'it never arrived and was put back',
+        'Sales',
+        { category: 'Sales', updatedAt: OPENED_AT },
+        undefined,
+      ],
+    ])('saves the rest, and the category if needed: %s', async (_why, wanted, stored, category) => {
+      const { result, sent } = await again(wanted, stored);
+      expect(result).toMatchObject({ kind: 'saved' });
+      expect(sent).toMatchObject({ title: VALUES.title });
+      expect(sent?.category).toBe(category);
+    });
+
+    it.each([
+      ['renamed since', 'Safety', { category: 'Compliance', updatedAt: LATER }, 'Compliance'],
+      ['renamed to what it had before', 'Safety', { category: 'Sales', updatedAt: LATER }, 'Sales'],
+      ['taken away since', 'Safety', { category: null, updatedAt: LATER }, ''],
+      [
+        'renamed since, and put back here',
+        'Sales',
+        { category: 'Compliance', updatedAt: LATER },
+        'Compliance',
+      ],
+    ])(
+      'asks and saves nothing when the category was %s',
+      async (_why, wanted, stored, category) => {
+        const { result, sent } = await again(wanted, stored);
+        expect(result).toEqual({ kind: 'category_moved', category });
+        expect(sent).toBeUndefined();
+      },
+    );
+
+    it('saves nothing when the course cannot be read', async () => {
+      vi.mocked(fetchCourse).mockResolvedValue({ ok: false, kind: 'unavailable' });
+      const values = { ...VALUES, category: 'Safety' };
+      const input = {
+        values,
+        rules: { contentFixed: true },
+        shownCategory: 'Sales',
+        unansweredSince: OPENED_AT,
+      };
+      expect(await changeCourse(COURSE_ID, input)).toEqual({ kind: 'unreachable' });
+      expect(updateCourse).not.toHaveBeenCalled();
+    });
+  });
+
   it('asks for the length of a published video before sending', async () => {
     expect(await changeCourse(COURSE_ID, { values: VIDEO, rules: { needsLength: true } })).toEqual({
       kind: 'invalid',
