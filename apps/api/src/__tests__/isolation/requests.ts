@@ -423,6 +423,10 @@ const requests: Record<string, With | With[]> = {
   ),
 
   'GET /me/courses': at(() => '/me/courses'),
+  'PUT /me/active-course': at(
+    () => '/me/active-course',
+    (a) => ({ courseId: a.course }),
+  ),
   'GET /me/courses/:courseId': at((a) => `/me/courses/${a.course}`),
   'GET /me/courses/:courseId/video-preview': at(
     (a) => `/me/courses/${a.playedCourse}/video-preview`,

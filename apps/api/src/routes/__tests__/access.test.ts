@@ -43,6 +43,7 @@ const EXPECTED: [RouteInfo['method'], string, RouteInfo['access']][] = [
   ['post', '/courses/:courseId/modules/:moduleId/cmi5-package', 'courses.manage'],
   ['put', '/courses/:courseId/items/:itemId/cmi5-package', 'courses.manage'],
   ['get', '/me/courses', 'signed-in'],
+  ['put', '/me/active-course', 'signed-in'],
   ['get', '/me/courses/:courseId', 'signed-in'],
   ['get', '/me/courses/:courseId/outline', 'signed-in'],
   ['post', '/me/courses/:courseId/launch', 'signed-in'],

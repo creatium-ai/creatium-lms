@@ -355,6 +355,7 @@ describe('the routes', () => {
       'patch /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'delete /courses/:courseId/enrolments/:userId': 'enrolments.manage',
       'get /me/courses': 'signed-in',
+      'put /me/active-course': 'signed-in',
       'get /me/progress': 'signed-in',
       'get /me/progress/summary': 'signed-in',
       'get /me/courses/:courseId': 'signed-in',
