@@ -205,6 +205,36 @@ it('answers identically for an existing person in any company, and mails them a 
   expect(chosen).toHaveLength(0);
 });
 
+it.each([
+  ['accounts stay in one LMS', {}, false],
+  ['they can have several', { COMPANY_SHARED_ACCOUNTS: 'true' }, true],
+  [
+    'nobody makes a second',
+    { COMPANY_SHARED_ACCOUNTS: 'true', COMPANY_SIGN_UP_MORE: 'off' },
+    false,
+  ],
+])('names the new LMS in the mail to someone who has one: %s', async (_when, settings, named) => {
+  for (const [name, value] of Object.entries(settings)) {
+    vi.stubEnv(name, value);
+  }
+  await seedPerson(t.db, await seedOrganisation(t.db), { email: company.email });
+  expect((await call(server(), START, company)).status).toBe(200);
+  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+  expect(mailer.sent[0].text).toContain('You already have an account');
+  expect(mailer.sent[0].text.includes('also makes Pine School')).toBe(named);
+});
+
+it('names the new LMS in the mail to someone whose account has none yet', async () => {
+  accounts = {
+    ...accounts,
+    canSignIn: () => Promise.resolve(true),
+    passFor: () => Promise.resolve(undefined),
+  };
+  expect((await call(server(), START, company)).status).toBe(200);
+  await vi.waitFor(() => expect(mailer.sent).toHaveLength(1));
+  expect(mailer.sent[0].text).toContain('also makes Pine School');
+});
+
 it('keeps the same public answer but sends no sign-up mail to a closed company', async () => {
   const app = server();
   const [closed, open] = await t.db
