@@ -17,8 +17,6 @@ const score = (over: Partial<ReportedScore>): ReportedScore => ({
 const lesson = (index: number, title: string) => ({ id: idOf('77777777', index), title });
 
 const PASSED = [score({ scaled: 0.85, verdict: 'passed' })];
-const FAILED = [score({ scaled: 0.4, verdict: 'failed' })];
-const POINTS = [score({ raw: 17, final: false })];
 /** A pass, a fail below zero, and extra credit that may still change. */
 const THREE = [
   score({ item: lesson(1, 'Safety quiz'), scaled: 0.85, verdict: 'passed' }),
@@ -28,18 +26,28 @@ const THREE = [
 
 const HALFWAY = 0.5;
 const halfway = (row: Enrolled): Enrolled => watched(row, HALFWAY);
+const DUE = '2027-01-15T23:59:59.999Z';
+const halfwayAndDue = (row: Enrolled): Enrolled => ({ ...halfway(row), ownDueAt: DUE });
+export const LONG_NAME = 'Wilhelmina Alexandra Montgomery-Fitzgerald';
+const longNamed = (row: Enrolled): Enrolled => ({ ...halfway(row), displayName: LONG_NAME });
 
-/** A package that four people have: a pass, a fail, points alone, and nobody's score. */
+/** A package, with one person for each thing its content may have said. */
 const ONE_LESSON = [
   [confirmed, PASSED],
-  [halfway, FAILED],
-  [halfway, POINTS],
+  [halfwayAndDue, [score({ scaled: 0.4, verdict: 'failed' })]],
+  [halfway, [score({ raw: 17, final: false })]],
+  [confirmed, [score({ verdict: 'passed' })]],
+  [longNamed, [score({ scaled: 0.55, verdict: 'failed', final: false })]],
   [notOpened, []],
 ] as const;
-/** A course of modules: three scores, one, and none. */
+/** A course of modules: three scores, one, one that may still change, and none. */
 const MODULES = [
   [halfway, THREE],
-  [halfway, THREE.slice(0, 1)],
+  [longNamed, THREE.slice(0, 1)],
+  [
+    confirmed,
+    [score({ item: lesson(1, 'Safety quiz'), scaled: 0.3, verdict: 'failed', final: false })],
+  ],
   [notOpened, []],
 ] as const;
 

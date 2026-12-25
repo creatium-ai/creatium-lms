@@ -43,9 +43,9 @@ test('an admin reads how people did in a test, for a course and for a person', a
     await expect(courses.main.getByText(/17 points so far/).filter({ visible: true })).toHaveCount(
       1,
     );
-    await expect(courses.main.getByText(/failed/i).filter({ visible: true })).toHaveCount(1);
+    await expect(courses.main.getByText(/failed/i).filter({ visible: true })).toHaveCount(2);
     await fitsEverySize(page, async () => {
-      await expect(courses.main.getByText('4 learners on this page')).toBeVisible();
+      await expect(courses.main.getByText('6 learners on this page')).toBeVisible();
     });
   });
 
