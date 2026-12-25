@@ -2,15 +2,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { aLearner, COURSE_ID } from '../../../../../../test/courses';
 import { fetchCourseLearners } from '../../../../../_api/courses';
+import { loadAmong } from '../among';
 import { loadLearners } from '../load';
 
 vi.mock('../../../../../_api/courses', () => ({ fetchCourseLearners: vi.fn() }));
 vi.mock('../../../../../_api/people', () => ({ fetchPeople: vi.fn() }));
+vi.mock('../among', () => ({ loadAmong: vi.fn() }));
 
 const api = vi.mocked(fetchCourseLearners);
 const page = { ok: true as const, data: { items: [aLearner()], nextCursor: 'n2' } };
 
-beforeEach(() => api.mockReset());
+const TEAM = { kind: 'team', id: '33333333-3333-4333-8333-333333333301' } as const;
+const GROUP = { ...TEAM, kind: 'group' } as const;
+const NIGHT = { ...TEAM, name: 'Night shift', place: 'a team', below: false };
+const GONE = { ok: false as const, kind: 'not_found' as const };
+
+beforeEach(() => {
+  api.mockReset();
+  vi.mocked(loadAmong).mockReset().mockResolvedValue(NIGHT);
+});
 
 describe('one page of learners', () => {
   it('asks for the page in the address and carries the next one', async () => {
@@ -57,6 +67,56 @@ describe('one page of learners', () => {
     api.mockResolvedValueOnce({ ok: false, kind: 'forbidden' });
     expect(await loadLearners(COURSE_ID, undefined)).toMatchObject({
       problem: { kind: 'forbidden' },
+    });
+  });
+});
+
+describe('the learners of one team or group', () => {
+  it('are asked for with the status and the page, and the choice has its name', async () => {
+    api.mockResolvedValue(page);
+    expect(await loadLearners(COURSE_ID, 'n1', 'late', TEAM)).toMatchObject({
+      status: 'late',
+      among: NIGHT,
+    });
+    expect(api).toHaveBeenLastCalledWith(
+      COURSE_ID,
+      `limit=50&status=late&unitId=${TEAM.id}&cursor=n1`,
+    );
+    await loadLearners(COURSE_ID, undefined, undefined, GROUP);
+    expect(api).toHaveBeenLastCalledWith(COURSE_ID, `limit=50&groupId=${GROUP.id}`);
+  });
+
+  it('look up no name where nothing was chosen', async () => {
+    api.mockResolvedValue(page);
+    expect(await loadLearners(COURSE_ID, undefined)).toMatchObject({ among: null });
+    expect(loadAmong).not.toHaveBeenCalled();
+  });
+
+  it('are kept to when a page link went stale', async () => {
+    api.mockResolvedValueOnce({ ok: false, kind: 'invalid', paths: ['query.cursor'] });
+    api.mockResolvedValueOnce(page);
+    await loadLearners(COURSE_ID, 'old', 'late', TEAM);
+    expect(api).toHaveBeenLastCalledWith(COURSE_ID, `limit=50&status=late&unitId=${TEAM.id}`);
+  });
+
+  it('are nobody for a team that is gone, while the course is there', async () => {
+    api.mockResolvedValueOnce(GONE).mockResolvedValueOnce(page);
+    expect(await loadLearners(COURSE_ID, 'n1', 'late', TEAM)).toEqual({
+      kind: 'learners',
+      status: 'late',
+      among: { ...TEAM, gone: true },
+      rows: [],
+      after: null,
+      next: null,
+    });
+  });
+
+  it('are missing with the course, and a problem while it cannot be read', async () => {
+    api.mockResolvedValue(GONE);
+    expect(await loadLearners(COURSE_ID, undefined, undefined, TEAM)).toEqual({ kind: 'missing' });
+    api.mockResolvedValueOnce(GONE).mockResolvedValueOnce({ ok: false, kind: 'unavailable' });
+    expect(await loadLearners(COURSE_ID, undefined, undefined, TEAM)).toMatchObject({
+      problem: { kind: 'unavailable' },
     });
   });
 });

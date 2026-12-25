@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { fileNameOf, learnersFileHref, statusOf, withStatus } from '../learner-filter';
+import {
+  amongOf,
+  amongQuery,
+  fileNameOf,
+  learnersFileHref,
+  statusOf,
+  withAmong,
+  withStatus,
+} from '../learner-filter';
+
+const ID = '33333333-3333-4333-8333-333333333301';
+const TEAM = { kind: 'team', id: ID } as const;
+const GROUP = { kind: 'group', id: ID } as const;
 
 describe('the filter in the address', () => {
   it.each([
@@ -22,10 +34,37 @@ describe('the filter in the address', () => {
   });
 });
 
+describe('the team or group in the address', () => {
+  it.each([
+    [{ team: ID }, TEAM],
+    [{ group: ID }, GROUP],
+    [{ team: ID, group: ID }, TEAM],
+    [{}, null],
+    [{ team: 'sales' }, null],
+    [{ team: [ID, ID] }, null],
+    [{ team: '', group: ID }, GROUP],
+  ])('%j is read as %j', (params, among) => {
+    expect(amongOf(params)).toEqual(among);
+  });
+
+  it('stands beside the status, and is left out for everyone', () => {
+    expect(withAmong('/a?course=x', TEAM)).toBe(`/a?course=x&team=${ID}`);
+    expect(withStatus(withAmong('/a', GROUP), 'late')).toBe(`/a?group=${ID}&status=late`);
+    expect(withAmong('/a', null)).toBe('/a');
+  });
+
+  it('is what the API calls it', () => {
+    expect([TEAM, GROUP, null].map(amongQuery)).toEqual([{ unitId: ID }, { groupId: ID }, {}]);
+  });
+});
+
 describe('the file', () => {
   it('is asked for with the filter', () => {
     expect(learnersFileHref('c1', 'late')).toBe('/admin/analytics/c1/export?status=late');
     expect(learnersFileHref('c1', 'all')).toBe('/admin/analytics/c1/export?status=all');
+    expect(learnersFileHref('c1', 'late', GROUP)).toBe(
+      `/admin/analytics/c1/export?status=late&group=${ID}`,
+    );
   });
 
   it.each([

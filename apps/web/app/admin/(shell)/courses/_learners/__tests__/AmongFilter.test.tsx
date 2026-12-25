@@ -1,0 +1,217 @@
+import type { LearnerStatus } from '@open-lms/contracts';
+import { cleanup, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aLearner } from '../../../../../../test/courses';
+import { namesBefore, pageOf } from '../../../../../../test/pages';
+import { pickFromLaterPage } from '../../../../../../test/picker';
+import { anId } from '../../../../../../test/org-units';
+import { renderInTheme } from '../../../../../../test/render';
+import { findAudiencesAction } from '../../_actions/actions';
+import type { Audience, AudiencePlaces } from '../../_actions/assign';
+import type { ChosenAmong } from '../learner-filter';
+import { LearnersSection } from '../LearnersSection';
+import { toRow } from '../model';
+
+const router = { push: vi.fn(), replace: vi.fn(), refresh: vi.fn() };
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  usePathname: () => '/admin/analytics/c1',
+}));
+vi.mock('../../_actions/actions', () => ({ findAudiencesAction: vi.fn() }));
+
+const action = vi.mocked(findAudiencesAction);
+const BASE = '/admin/analytics/c1?course=Fire+safety';
+const NIGHT: ChosenAmong = {
+  kind: 'team',
+  id: anId(),
+  name: 'Night shift',
+  place: 'a team in Sales / North',
+  below: false,
+};
+const team = (name: string, id = anId()): Audience => ({
+  kind: 'unit',
+  id,
+  name,
+  unitKind: 'team',
+  path: 'Sales / North',
+});
+const group = (name: string): Audience => ({ kind: 'group', id: anId(), name, memberCount: 3 });
+
+function serve(groups: Audience[], units: Audience[]): void {
+  const read = (all: Audience[], place: AudiencePlaces['groups']) =>
+    place === 'skip' ? { items: [], next: null } : pageOf(all, place.after);
+  action.mockImplementation(async (_text, from) => {
+    const places = from as AudiencePlaces;
+    return { kind: 'found', groups: read(groups, places.groups), units: read(units, places.units) };
+  });
+}
+
+interface Shown {
+  among?: ChosenAmong | null;
+  status?: LearnerStatus;
+  nobody?: boolean;
+  /** False for a manager of some teams, who may see no groups. */
+  groups?: boolean;
+}
+const show = ({ among = null, status = 'all', nobody = false, groups = true }: Shown = {}) =>
+  renderInTheme(
+    <LearnersSection
+      course={{ id: 'c1', title: 'Fire safety' }}
+      view={{
+        kind: 'learners',
+        status,
+        among,
+        rows: nobody ? [] : [toRow(aLearner())],
+        after: null,
+        next: null,
+      }}
+      base={BASE}
+      abilities={{ enrol: false, remove: false, readGroups: groups } as never}
+      everyone={groups}
+    />,
+  );
+const picker = (name: RegExp | string = /^Team or group: /) => screen.getByRole('button', { name });
+const push = (to: string) => expect(router.push).toHaveBeenCalledWith(to, { scroll: false });
+const options = async () =>
+  (await screen.findAllByRole('option')).map((option) => option.textContent);
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+describe('choosing one team or group', () => {
+  it('goes to the first page of its people, and keeps the status and the rest', async () => {
+    const wanted = team('North');
+    const late = group('March class');
+    serve([late], [wanted]);
+    show({ status: 'late' });
+    await userEvent.click(picker());
+    expect(await options()).toEqual([
+      'Everyone',
+      'March classGroup, 3 people',
+      'NorthTeam in Sales / North',
+    ]);
+    await userEvent.click(screen.getByRole('option', { name: /^North/ }));
+    push(`${BASE}&team=${wanted.id}&status=late`);
+    await userEvent.click(picker());
+    await userEvent.click(await screen.findByRole('option', { name: /^March class/ }));
+    push(`${BASE}&group=${late.id}&status=late`);
+  });
+
+  it('reaches a team that sorts after more than 20 others', async () => {
+    const wanted = team('Sales');
+    serve([], [...namesBefore('Sales', 25).map((name) => team(name)), wanted]);
+    show();
+    const search = { button: /^Team or group/, search: 'Search teams and groups', find: action };
+    await pickFromLaterPage(search, 'Sales');
+    push(`${BASE}&team=${wanted.id}`);
+  });
+
+  it('offers a manager teams alone, and asks for no groups', async () => {
+    serve([group('March class')], [team('North')]);
+    show({ groups: false });
+    await userEvent.click(picker(/^Team: /));
+    expect(screen.getByRole('combobox', { name: 'Search teams' })).toBeTruthy();
+    expect(await options()).toEqual(['Everyone', 'NorthTeam in Sales / North']);
+    expect(action.mock.calls.every(([, from]) => (from as AudiencePlaces).groups === 'skip')).toBe(
+      true,
+    );
+  });
+
+  it('says when the teams cannot be read', async () => {
+    action.mockResolvedValue({ kind: 'failed' });
+    show();
+    await userEvent.click(picker());
+    const said = 'Teams and groups could not be searched just now. Try again.';
+    expect(await screen.findByText(said)).toBeTruthy();
+  });
+});
+
+describe('the chosen one', () => {
+  it('is named with the teams above it, stands in the list in full, and can be taken away', async () => {
+    serve([], [team('Night shift', NIGHT.id), team('North')]);
+    show({ among: NIGHT, status: 'late' });
+    expect(screen.getByText('Only Night shift, a team in Sales / North.')).toBeTruthy();
+    await userEvent.click(picker('Team or group: Night shift'));
+    expect(await options()).toEqual([
+      'Everyone',
+      'Night shiftA team in Sales / North',
+      'NorthTeam in Sales / North',
+    ]);
+    expect(screen.getByRole('option', { selected: true }).textContent).toMatch(/^Night shift/);
+    await userEvent.click(screen.getByRole('option', { name: 'Everyone' }));
+    push(`${BASE}&status=late`);
+  });
+
+  it.each([
+    [
+      { ...NIGHT, below: true },
+      'Only Night shift, a team in Sales / North, and the teams below it.',
+    ],
+    [
+      { ...NIGHT, kind: 'group', name: 'March class', place: 'a group' },
+      'Only March class, a group.',
+    ],
+    [{ kind: 'team', id: NIGHT.id }, 'Only the chosen team.'],
+    [{ kind: 'group', id: NIGHT.id }, 'Only the chosen group.'],
+  ] as const)('is said in one sentence: %#', (among, words) => {
+    show({ among });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText('Everyone enrolled, now or before.')).toBeNull();
+  });
+
+  it('never shows an id for a name that could not be read', () => {
+    show({ among: { kind: 'group', id: NIGHT.id } });
+    expect(picker('Team or group: Chosen group')).toBeTruthy();
+  });
+
+  it('stays while the status changes', async () => {
+    show({ among: NIGHT });
+    await userEvent.click(screen.getByRole('button', { name: /^Show: / }));
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Overdue' }));
+    push(`${BASE}&team=${NIGHT.id}&status=late`);
+  });
+
+  it('goes with the file', async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 502 }));
+    vi.stubGlobal('fetch', send);
+    show({ among: NIGHT, status: 'late' });
+    await userEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
+    await waitFor(() =>
+      expect(send.mock.calls).toEqual([
+        [`/admin/analytics/c1/export?status=late&team=${NIGHT.id}`],
+      ]),
+    );
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('nobody in it', () => {
+  it.each([
+    ['all', 'Nobody in Night shift is in this course', ''],
+    ['finished', 'Nobody in Night shift is done yet', '&status=finished'],
+    ['late', 'Nobody in Night shift is overdue', '&status=late'],
+    ['not_finished', 'Nobody in Night shift still has this to do', '&status=not_finished'],
+  ] as const)('is said for %s, and only the team is taken away', async (status, words, kept) => {
+    show({ among: NIGHT, status, nobody: true });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Export CSV' }).disabled).toBe(
+      true,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Show all learners' }));
+    push(`${BASE}${kept}`);
+  });
+
+  it('is said of one whose name could not be read', () => {
+    show({ among: { kind: 'team', id: NIGHT.id }, nobody: true });
+    expect(screen.getByText('Nobody in the chosen team is in this course')).toBeTruthy();
+  });
+
+  it('says that a team or group is gone, with the same way back', async () => {
+    show({ among: { kind: 'team', id: NIGHT.id, gone: true }, status: 'late', nobody: true });
+    expect(screen.getByText('This team or group is gone, or you cannot see it')).toBeTruthy();
+    expect(screen.queryByText(/^Only /)).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all learners' }));
+    push(`${BASE}&status=late`);
+  });
+});

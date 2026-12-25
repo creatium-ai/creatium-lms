@@ -6,7 +6,7 @@ import {
   Enrolment,
   ReportCourseList,
   type CreateCourseBody,
-  type LearnerStatus,
+  type LearnersFileQuery,
   type OwnDueDate,
   type UpdateCourseBody,
 } from '@open-lms/contracts';
@@ -136,9 +136,9 @@ export const fetchCourseLearners = (
 ): Promise<ApiResult<CourseProgress>> =>
   callAdminApi({ path: `/progress${one(id)}/learners?${query}`, shape: CourseProgress }, session);
 
-/** The same people as a CSV file, narrowed by the list's own filter. */
+/** The same people as a CSV file, narrowed by the list's own filters. */
 export const fetchLearnersCsv = (
   id: string,
-  status: LearnerStatus,
+  query: LearnersFileQuery,
 ): Promise<AnswerOf<ArrayBuffer>> =>
-  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query: { status } });
+  callApiFile({ method: 'GET', path: `/progress${one(id)}/learners/export`, query });

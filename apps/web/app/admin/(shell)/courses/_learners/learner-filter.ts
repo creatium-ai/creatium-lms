@@ -1,4 +1,4 @@
-import { LearnerStatus } from '@open-lms/contracts';
+import { CourseLearnersQuery, LearnerStatus } from '@open-lms/contracts';
 import { PROGRESS_PATH } from '../_list/list-state';
 
 export const LEARNER_STATUSES = LearnerStatus.options;
@@ -9,19 +9,61 @@ export function statusOf(raw: unknown): LearnerStatus {
   return status.success ? status.data : 'all';
 }
 
-/** The same address with this filter, from the first page. Everyone needs no word for it. */
-export function withStatus(base: string, status: LearnerStatus): string {
-  const [path = base, query] = base.split('?');
-  const params = new URLSearchParams(query);
-  if (status !== 'all') {
-    params.set('status', status);
-  }
-  return params.size === 0 ? path : `${path}?${params}`;
+/** One team with the teams below it, or one group. */
+export interface Among {
+  kind: 'team' | 'group';
+  id: string;
 }
 
+/** The same with what is shown of it. Without a name while that could not be read. */
+export interface ChosenAmong extends Among {
+  name?: string;
+  /** "a team in Sales / North" or "a group". */
+  place?: string;
+  /** Whether teams are below it, whose people count too. */
+  below?: boolean;
+  /** It is no longer there, or the person looking may not see it. */
+  gone?: true;
+}
+
+const { unitId: TeamId, groupId: GroupId } = CourseLearnersQuery.shape;
+
+/** The team or group an address asks for. An address with both has its team. */
+export function amongOf(params: { team?: unknown; group?: unknown }): Among | null {
+  const team = TeamId.safeParse(params.team).data;
+  const group = GroupId.safeParse(params.group).data;
+  if (team !== undefined) {
+    return { kind: 'team', id: team };
+  }
+  return group === undefined ? null : { kind: 'group', id: group };
+}
+
+/** What the API calls the choice. */
+export const amongQuery = (among: Among | null): { unitId?: string; groupId?: string } =>
+  among === null ? {} : { [among.kind === 'team' ? 'unitId' : 'groupId']: among.id };
+
+function withParam(base: string, name: string, value: string): string {
+  const [path, query] = base.split('?');
+  const params = new URLSearchParams(query);
+  params.set(name, value);
+  return `${path}?${params}`;
+}
+
+/** The same address with this filter, from the first page. Everyone needs no word for it. */
+export const withStatus = (base: string, status: LearnerStatus): string =>
+  status === 'all' ? base : withParam(base, 'status', status);
+
+/** The same address for the people of one team or group. */
+export const withAmong = (base: string, among: Among | null): string =>
+  among === null ? base : withParam(base, among.kind, among.id);
+
 /** One address for both pages that show the learners: whoever sees the list may open it. */
-export const learnersFileHref = (courseId: string, status: LearnerStatus): string =>
-  `${PROGRESS_PATH}/${encodeURIComponent(courseId)}/export?status=${status}`;
+export const learnersFileHref = (
+  courseId: string,
+  status: LearnerStatus,
+  among: Among | null = null,
+): string =>
+  withAmong(`${PROGRESS_PATH}/${encodeURIComponent(courseId)}/export?status=${status}`, among);
 
 const LONGEST = 80;
 const NO_NAME = 'learners';

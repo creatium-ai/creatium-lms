@@ -131,7 +131,7 @@ const numberOf = ({ learnerCount, counts }: CourseScreenProps) => learnerCount ?
  */
 function peopleOf(props: CourseScreenProps): ReturnType<typeof numberOf> {
   const list = props.learners;
-  if (list?.kind !== 'learners' || list.status !== 'all') {
+  if (list?.kind !== 'learners' || list.status !== 'all' || list.among) {
     return numberOf(props);
   }
   const isWhole = list.after === null && list.next === null;

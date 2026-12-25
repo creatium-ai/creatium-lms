@@ -40,8 +40,17 @@ describe('the learners of a course as a file', () => {
     await get('?status=late&after=c1&course=x');
     await get('?status=overdue');
     expect(api.mock.calls).toEqual([
-      [COURSE_ID, 'late'],
-      [COURSE_ID, 'all'],
+      [COURSE_ID, { status: 'late' }],
+      [COURSE_ID, { status: 'all' }],
+    ]);
+  });
+
+  it('is asked for with the one team or group of the page', async () => {
+    await get(`?status=late&team=${COURSE_ID}`);
+    await get(`?group=${COURSE_ID}`);
+    expect(api.mock.calls).toEqual([
+      [COURSE_ID, { status: 'late', unitId: COURSE_ID }],
+      [COURSE_ID, { status: 'all', groupId: COURSE_ID }],
     ]);
   });
 

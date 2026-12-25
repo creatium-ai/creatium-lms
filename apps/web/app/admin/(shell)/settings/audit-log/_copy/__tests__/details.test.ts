@@ -282,6 +282,15 @@ describe('the details of a record', () => {
     expect(linesOf({ filter, rows }, {}, 'course')).toEqual(lines);
   });
 
+  it('says of which team or group the learners in a file are', () => {
+    const file = { filter: 'late', rows: '3' };
+    expect(linesOf({ ...file, unitId: 'u1' }, { u1: 'Sales' }, 'course')).toContain('Where: Sales');
+    const subject = { type: 'course', id: ID, name: 'Fire safety', status: 'active' } as const;
+    const within = { type: 'group', id: ID, name: 'Field sales', status: 'active' } as const;
+    const details = { ...file, groupId: ID };
+    expect(detailLines({ details, subject, within }, {})).toContain('Group: Field sales');
+  });
+
   it('says which learners of every course were saved as a file, and of which team', () => {
     expect(linesOf({ filter: 'late', lines: '1' }, {}, 'organisation')).toEqual([
       'Only people who are overdue',

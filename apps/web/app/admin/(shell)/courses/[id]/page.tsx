@@ -8,7 +8,7 @@ import { CourseScreen, type Mark } from '../_course/CourseScreen';
 import { loadCountsOf } from '../_course/draft-counts';
 import { loadCourseView } from '../_course/load';
 import { courseName } from '../_course/title';
-import { statusOf } from '../_learners/learner-filter';
+import { amongOf, statusOf } from '../_learners/learner-filter';
 import { loadLearners } from '../_learners/load';
 import type { AddressParams } from '../_list/list-state';
 import { loadMayRead } from '../_mayread/load';
@@ -29,14 +29,15 @@ function markOf(query: AddressParams | undefined): Mark {
 }
 
 /** A later page of the learners, or a filter of them. */
-const asksLearners = ({ after, status }: AddressParams): boolean =>
-  typeof after === 'string' || statusOf(status) !== 'all';
+const asksLearners = (query: AddressParams): boolean =>
+  typeof query.after === 'string' || statusOf(query.status) !== 'all' || amongOf(query) !== null;
 
 /** Who gets the course and who is on it, each only for someone who may see it. */
-function loadPeople(id: string, abilities: Abilities, { after, status }: AddressParams) {
+function loadPeople(id: string, abilities: Abilities, query: AddressParams) {
+  const { after, status } = query;
   return Promise.all([
     abilities.remove ? loadAssigned(id) : null,
-    abilities.readProgress ? loadLearners(id, after, status) : null,
+    abilities.readProgress ? loadLearners(id, after, status, amongOf(query)) : null,
   ]);
 }
 
