@@ -113,7 +113,7 @@ test.describe('the page behind an invite link', () => {
     await test.step('once the admin cancels the invite, it no longer works', async () => {
       await admin.cardButton('Cancel invite').click();
       await admin.question.getByRole('button', { name: 'Cancel invite' }).click();
-      await expect(admin.said).toContainText('cancelled');
+      await expect(admin.said).toContainText('canceled');
       await invited.openLink(path.replace('/invite/', ''));
       await expect(invited.heading).toHaveText('This invite link is no longer valid');
     });
