@@ -1,20 +1,18 @@
 import {
-  companyLimitMessage,
   IMPORT_LIMITS,
   type ImportCheckResponse,
-  type ImportFileProblem,
   type ImportReason,
   type ImportResponse,
 } from '@open-lms/contracts';
-import { CHANGED_MESSAGE, CLOSED_MESSAGE } from '../../../_ui/state-copy';
 
 export const IMPORT_CSV = 'Import CSV';
 export const IMPORT_TITLE = 'Import people';
 export const IMPORT_LEAD =
-  'Add many people at once from a spreadsheet. You see what will happen before anyone is added.';
+  'Add many people at once from a spreadsheet. You see what will happen before anything is saved.';
 
-const number = (value: number): string => value.toLocaleString('en-US');
-const people = (count: number): string => (count === 1 ? '1 person' : `${number(count)} people`);
+export const number = (value: number): string => value.toLocaleString('en-US');
+export const people = (count: number): string =>
+  count === 1 ? '1 person' : `${number(count)} people`;
 const lines = (count: number): string => (count === 1 ? '1 line' : `${number(count)} lines`);
 
 export const FILE_LABEL = 'CSV file';
@@ -31,19 +29,27 @@ export const COLUMNS_ABOUT =
 export const COLUMNS: readonly { name: string; about: string }[] = [
   { name: 'email', about: 'One person on each line.' },
   { name: 'name', about: 'As it should show in the LMS.' },
-  { name: 'team', about: 'The name of a team you have. Leave it empty for no team.' },
-  { name: 'role', about: 'Learner, Manager, Creator or Admin. Empty means learner.' },
+  { name: 'team', about: 'The name of a team you have. New people without one are in no team.' },
+  {
+    name: 'role',
+    about: 'Learner, Manager, Creator or Admin. New people without one are learners.',
+  },
 ];
+export const UPDATE_LABEL = 'Also update people who are already here';
+export const UPDATE_ABOUT =
+  'They are found by email. Their name and team are replaced, and a role is added. An empty cell changes nothing.';
 export const GET_EXAMPLE = 'Download an example file';
 
 export const checkingFile = (file: string): string => `Checking ${file}`;
-export const CHECKING_ABOUT = 'Nobody is added yet.';
+export const CHECKING_ABOUT = 'Nothing is saved yet.';
 
 /** What an import does not do for the people it adds. */
 const NEED_ACCOUNT =
   "a sign-in account, unless your organization's own sign-in already knows them.";
 export const NO_EMAILS_SENT = `No emails are sent. New people also need ${NEED_ACCOUNT}`;
-export const INVITE_NEXT = `No emails were sent. Invite them from People. They also need ${NEED_ACCOUNT}`;
+export const inviteNext = (whom: string): string =>
+  `No emails were sent. Invite ${whom} from People. They also need ${NEED_ACCOUNT}`;
+export const INVITE_NEXT = inviteNext('them');
 export const GUESSED_LETTERS =
   'This file is not saved as UTF-8, so check that names with accents look right. If not, save it as CSV UTF-8 and choose it again.';
 export const ignoredCopy = (columns: readonly string[]): string =>
@@ -54,9 +60,10 @@ export const ignoredCopy = (columns: readonly string[]): string =>
 export const COUNTS_LABEL = 'What is in the file';
 export const COUNT_COPY = {
   new: 'new',
+  changed: 'to change',
   existing: 'already here',
   refused: "can't be used",
-} as const satisfies Partial<Record<keyof ImportCheckResponse['counts'], string>>;
+} as const satisfies Record<keyof ImportCheckResponse['counts'], string>;
 
 export const REFUSED_TITLE = "Lines that can't be used";
 export const REFUSED_ABOUT = 'These are left out. Fix them in your file and import it again later.';
@@ -81,7 +88,7 @@ export const REASONS: Readonly<Record<ImportReason, string>> = {
   extra_cells: 'It has more cells than there are columns. Put quotes around a cell with a comma.',
   no_email: 'It has no email.',
   invalid_email: 'The email is not a valid address.',
-  duplicate: 'The same email is on an earlier line.',
+  duplicate: 'The same person is on an earlier line.',
   invalid_name: 'The name is too long, or has signs that cannot be stored.',
   unknown_role: 'There is no role with this name.',
   role_not_allowed: 'You cannot give this role with a file.',
@@ -96,8 +103,17 @@ export const REASONS: Readonly<Record<ImportReason, string>> = {
 };
 
 export const CHOOSE_ANOTHER = 'Choose another file';
-export function importLabel({ new: added, refused }: ImportCheckResponse['counts']): string {
-  const main = `Import ${people(added)}`;
+function mainLabel({ new: added, changed }: ImportCheckResponse['counts']): string {
+  if (changed === 0) {
+    return `Import ${people(added)}`;
+  }
+  return added === 0
+    ? `Change ${people(changed)}`
+    : `Add ${people(added)}, change ${number(changed)}`;
+}
+export function importLabel(counts: ImportCheckResponse['counts']): string {
+  const { refused } = counts;
+  const main = mainLabel(counts);
   return refused > 0 ? `${main}, leave out ${lines(refused)}` : main;
 }
 export const NOBODY_NEW = 'Nobody in this file can be added.';
@@ -105,7 +121,7 @@ export const NOBODY_NEW = 'Nobody in this file can be added.';
 export const importingTitle = (count: number): string => `Importing ${people(count)}`;
 const LONG = 2000;
 export const importingAbout = (count: number): string =>
-  `The LMS is adding them now, with their teams and roles. ${
+  `The LMS is saving them now, with their teams and roles. ${
     count < LONG ? 'This takes a few seconds.' : 'For a file this long it can take up to a minute.'
   } Keep this page open and do not start it again. The result shows here.`;
 
@@ -124,16 +140,14 @@ export const stillWorking = (seconds: number): string => `Still working after ${
 export const FINDING_TITLE = 'Finding out what was saved';
 export const FINDING_ABOUT =
   'The connection was cut, but the import may still be running. This page looks again every few seconds, for up to 3 minutes. You do not have to do anything, and nobody is added twice.';
-export const hereTitle = (count: number): string =>
-  `${people(count)} ${count === 1 ? 'is' : 'are'} here now`;
 export const HERE_ABOUT =
   'The connection was cut, so this page checked the file again. Everyone it could add is here.';
-export const NOT_SAVED_TITLE = 'Nobody has been added so far';
+export const NOT_SAVED_TITLE = 'Nothing has been saved so far';
 export const NOT_SAVED =
-  'The connection was cut, and 3 minutes later the people in this file were still not here. Check the file again, then import it. Nobody is added twice.';
+  'The connection was cut, and 3 minutes later this file was still not saved. Check the file again, then import it. Nobody is added twice.';
 export const UNSURE_TITLE = 'We cannot tell yet what was saved';
 export const UNSURE =
-  'The connection was cut, and the LMS has not answered since. Check the file again later. If nobody in it is new, everyone it could add is here. Nobody is added twice.';
+  'The connection was cut, and the LMS has not answered since. Check the file again later. If it has nothing left to import, all of it was saved. Nobody is added twice.';
 
 export const LEAVING = {
   title: 'Leave while people are being imported?',
@@ -145,14 +159,12 @@ export const LEAVING_UNSURE = {
   ...LEAVING,
   title: 'Leave before this page knows what was saved?',
   message:
-    'Leaving stops nothing that is still running, but you will not see here who was added, or whether anyone has a step left.',
+    'Leaving stops nothing that is still running, but you will not see here what was saved, or whether anyone has a step left.',
 } as const;
 
-export const addedTitle = (count: number): string =>
-  count === 0 ? 'Nobody was added' : `${people(count)} added`;
-export function restCopy({ existing, skipped }: ImportResponse): string | null {
+export function restCopy({ existing, skipped }: ImportResponse, known: string): string | null {
   const parts = [
-    existing > 0 ? `${people(existing)} ${existing === 1 ? 'was' : 'were'} already here.` : null,
+    existing > 0 ? `${people(existing)} ${existing === 1 ? 'was' : 'were'} ${known}.` : null,
     skipped > 0 ? `${lines(skipped)} ${skipped === 1 ? 'was' : 'were'} left out.` : null,
   ].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(' ') : null;
@@ -163,52 +175,6 @@ export const SEE_PEOPLE = 'See people';
 export const IMPORT_ANOTHER = 'Import another file';
 
 export const refusedFile = (file: string): string => `${file} was not imported`;
-const UNREADABLE =
-  'It cannot be read. It may have been moved or changed. Choose it again, or choose another.';
-const FILE_PROBLEMS: Readonly<Record<ImportFileProblem, string>> = {
-  'file.empty': 'It has no people in it. Add a line for each person under the first line.',
-  'file.encoding':
-    'It is not a text file. In Excel or Google Sheets, save or download it as CSV, then choose that.',
-  'file.columns':
-    'Its first line has to name the columns, each once, and one of them has to be email. Commas, semicolons and tabs between columns all work.',
-  'file.quotes': 'A quote in it is opened and never closed. Fix that line, then choose it again.',
-  'file.lines': `It has more than ${number(IMPORT_LIMITS.lines)} people. Split it into smaller files.`,
-};
-const ANSWERS: Readonly<Record<string, string>> = {
-  company_closed: CLOSED_MESSAGE,
-  company_changed: CHANGED_MESSAGE,
-  payload_too_large: TOO_BIG,
-  conflict:
-    'Another change to people is still running, maybe an earlier import of this file. Nobody was added this time. Wait a minute, then check the file again.',
-  forbidden:
-    'You can no longer add people, or give a role this file names. Your roles may have changed.',
-  unauthenticated: 'Your session has ended. Sign in again in another tab, then try again here.',
-  auth_unavailable: 'Your sign-in could not be checked just now. Try again in a minute.',
-  unreachable: 'The LMS could not be reached. Check your connection, then try again.',
-  file_unreadable: UNREADABLE,
-};
-const UNKNOWN = 'Something went wrong on our side. Try again in a moment.';
-const known = (texts: Readonly<Record<string, string>>, code: string): string | undefined =>
-  Object.hasOwn(texts, code) ? texts[code] : undefined;
-
-/** Why a file was not checked or imported, in words of our own. */
-export function refusalText({
-  code,
-  problems,
-  limit,
-  refused,
-}: {
-  code: string;
-  problems: readonly string[];
-  limit?: number;
-  refused?: number;
-}): string {
-  if (code === 'company_people_limit' && limit) {
-    return companyLimitMessage('people', limit, refused);
-  }
-  const named = problems.map((problem) => known(FILE_PROBLEMS, problem)).find(Boolean);
-  return named ?? known(ANSWERS, code) ?? UNKNOWN;
-}
 export const CHECK_AGAIN = 'Check the file again';
 
 export const LEFT_OUT_FILE = 'lines-left-out.csv';
@@ -218,4 +184,6 @@ export const EXAMPLE_ROWS: readonly (readonly string[])[] = [
   ['Priya Raman', 'priya.raman@example.com', '', 'Learner'],
   ['Kowalski, Anna', 'anna.kowalski@example.com', '', 'Manager'],
   ['Sam Okafor', 'sam.okafor@example.com', '', ''],
+  // As for someone who is here already: only what is filled in changes.
+  ['', 'maya.lind@example.com', '', 'Creator'],
 ];

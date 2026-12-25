@@ -4,11 +4,12 @@ import { companyLimitMessage, type ImportCheckResponse, type ImportRow } from '@
 import { Button, Notice } from '@open-lms/maker-ui';
 import { useEffect, useRef, type JSX } from 'react';
 import * as C from '../_copy/import';
+import * as Change from '../_copy/import-change';
 import { hasMarks, leftOutRows, saveCsv } from './csv-file';
 import { LineList } from './LineList';
 import * as S from './styles';
 
-const COUNTED = ['new', 'existing', 'refused'] as const;
+export const toSave = ({ counts }: ImportCheckResponse): number => counts.new + counts.changed;
 
 export const refusedRows = ({ rows }: ImportCheckResponse): ImportRow[] =>
   rows.filter(({ outcome }) => outcome === 'refused');
@@ -51,8 +52,29 @@ function Warnings({ check }: { check: ImportCheckResponse }): JSX.Element {
   );
 }
 
+function ChangeList({ rows, total }: { rows: ImportRow[]; total: number }): JSX.Element {
+  const changes = rows.flatMap((row) => row.changes ?? []);
+  const givesRole = changes.some(({ what }) => what === 'role');
+  const moves = changes.some(({ what, from }) => what === 'team' && from.length > 0);
+  return (
+    <LineList
+      title={Change.CHANGED_TITLE}
+      about={Change.CHANGED_ABOUT}
+      note={
+        <>
+          {moves ? <S.Soft>{Change.COURSES_END}</S.Soft> : null}
+          {givesRole ? <S.Soft>{Change.INVITES_END}</S.Soft> : null}
+        </>
+      }
+      rows={rows}
+      total={total}
+    />
+  );
+}
+
 function Lists({ check }: { check: ImportCheckResponse }): JSX.Element {
   const { counts, rows } = check;
+  const { existingTitle, existingAbout } = Change.wordsFor(check);
   const of = (outcome: ImportRow['outcome']) => rows.filter((row) => row.outcome === outcome);
   return (
     <>
@@ -66,11 +88,12 @@ function Lists({ check }: { check: ImportCheckResponse }): JSX.Element {
           total={counts.refused}
         />
       ) : null}
+      {counts.changed > 0 ? <ChangeList rows={of('changed')} total={counts.changed} /> : null}
       {counts.new > 0 ? <LineList title={C.NEW_TITLE} rows={of('new')} total={counts.new} /> : null}
       {counts.existing > 0 ? (
         <LineList
-          title={C.EXISTING_TITLE}
-          about={C.EXISTING_ABOUT}
+          title={existingTitle}
+          about={existingAbout}
           rows={of('existing')}
           total={counts.existing}
         />
@@ -86,9 +109,19 @@ export interface CheckedProps {
   onAnother: () => void;
 }
 
+function mailNote(check: ImportCheckResponse): string {
+  const { counts } = check;
+  if (counts.new > 0) {
+    return C.NO_EMAILS_SENT;
+  }
+  return counts.changed > 0 ? Change.NO_EMAILS : Change.wordsFor(check).nothing;
+}
+
 /** What an import of the file will do, before it does it. */
 export function Checked({ file, check, onImport, onAnother }: CheckedProps): JSX.Element {
   const { counts } = check;
+  const words = Change.wordsFor(check);
+  const useful = toSave(check) > 0;
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   return (
@@ -98,18 +131,18 @@ export function Checked({ file, check, onImport, onAnother }: CheckedProps): JSX
           {file}
         </S.Title>
         <S.Counts aria-label={C.COUNTS_LABEL}>
-          {COUNTED.map((what) => (
+          {words.counts.map((what) => (
             <li key={what}>
               <S.Count>{counts[what].toLocaleString('en-US')}</S.Count>{' '}
-              <S.Soft as="span">{C.COUNT_COPY[what]}</S.Soft>
+              <S.Soft as="span">{words.countCopy[what]}</S.Soft>
             </li>
           ))}
         </S.Counts>
         <Warnings check={check} />
-        <Notice tone="info">{counts.new > 0 ? C.NO_EMAILS_SENT : C.NOBODY_NEW}</Notice>
+        <Notice tone="info">{mailNote(check)}</Notice>
         <S.Buttons>
-          {counts.new > 0 ? <Button onClick={onImport}>{C.importLabel(counts)}</Button> : null}
-          <Button variant={counts.new > 0 ? 'tertiary' : 'primary'} onClick={onAnother}>
+          {useful ? <Button onClick={onImport}>{C.importLabel(counts)}</Button> : null}
+          <Button variant={useful ? 'tertiary' : 'primary'} onClick={onAnother}>
             {C.CHOOSE_ANOTHER}
           </Button>
         </S.Buttons>
