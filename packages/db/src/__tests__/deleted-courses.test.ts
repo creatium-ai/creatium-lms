@@ -56,8 +56,6 @@ const NEEDS_NEITHER: Record<string, string[]> = {
     'videos/sweep.ts claimVideoGarbage',
   ],
   'it is about deleted courses, too': [
-    // The log names what someone did something to, also once it is deleted.
-    'audit-log/parties.ts coursesNamed',
     'courses/delete-for-good.ts removeHeld',
     // They move to another LMS with the rest, and can be brought back there.
     'move/course-tables.ts COURSE_TABLES',

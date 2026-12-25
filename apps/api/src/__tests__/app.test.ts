@@ -335,6 +335,9 @@ describe('the routes', () => {
       'post /courses/:courseId/publish': 'courses.manage',
       'post /courses/:courseId/unpublish': 'courses.manage',
       'delete /courses/:courseId': 'courses.manage',
+      'get /deleted-courses': 'courses.manage',
+      'post /deleted-courses/:courseId/restore': 'courses.manage',
+      'delete /deleted-courses/:courseId': 'courses.manage',
       'get /courses/:courseId/picture': {
         anyOf: ['courses.manage', { permission: 'progress.read', over: 'unit' }],
       },
