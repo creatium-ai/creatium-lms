@@ -44,6 +44,7 @@ async function connect(organisationId: string, userId: string, name: string): Pr
       sealedKey: 'sealed',
       sealedWith: 'k1',
       lastSyncedAt: sql`now()`,
+      coachesMayUse: true,
     })
     .returning();
   await t.db.insert(schema.connectorRecords).values(

@@ -62,6 +62,7 @@ export const googleCalendarProvider = (): PersonalProvider =>
   catalogProvider({
     id: 'google_calendar',
     name: 'Google Calendar',
+    kinds: ['meeting'],
     package: googlecalendar({}),
     oauth: {
       scopes: ['https://www.googleapis.com/auth/calendar.events.readonly'],

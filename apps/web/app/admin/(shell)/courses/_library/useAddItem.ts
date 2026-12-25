@@ -33,7 +33,8 @@ function useValues(initial: ItemValues, isNew: boolean) {
     setFilled(asVideoLink);
     setErrors({});
   };
-  return { values: link.shown(filled.values), set, makeLink, errors, setErrors };
+  const replace = (values: ItemValues) => setFilled({ values });
+  return { values: link.shown(filled.values), set, replace, makeLink, errors, setErrors };
 }
 
 /** What is wrong with the form. An item can keep a video page it was saved with. */
@@ -54,7 +55,7 @@ export interface ItemFormOptions {
 
 /** The state of the form: what is typed, what is wrong, and sending it once. */
 export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormOptions) {
-  const { values, set, makeLink, errors, setErrors } = useValues(initial, isNew);
+  const { values, set, replace, makeLink, errors, setErrors } = useValues(initial, isNew);
   const [problem, setProblem] = useState<Failure | null>(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
@@ -91,7 +92,7 @@ export function useItemForm({ initial, isNew = false, send, onSaved }: ItemFormO
     finish(await send(values).catch((): Sent => ({ kind: 'unreachable' })));
   };
 
-  return { values, set, makeLink, errors, problem, busy, submit };
+  return { values, set, replace, makeLink, errors, problem, busy, submit };
 }
 
 export type ItemForm = ReturnType<typeof useItemForm>;

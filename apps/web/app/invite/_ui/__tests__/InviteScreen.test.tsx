@@ -126,14 +126,10 @@ describe('whose page it is', () => {
     ['does not work', { kind: 'invalid' }],
     ['was used', { kind: 'joined' }],
     ['could not be checked', { kind: 'unavailable' }],
-  ] as const)(
-    "shows the company's own logo, name and photo for a link that %s",
-    (_what, opened) => {
-      const photo = '/learner-api/companies/harbour/sign-in?v=1';
-      show(opened, { name: 'Harbour', picture: '/logo.png', showName: true, photo });
-      expect(screen.getByRole('img', { name: 'Harbour' }).getAttribute('src')).toBe('/logo.png');
-      expect(screen.getByText('Harbour')).toBeTruthy();
-      expect(screen.getByRole('main').getAttribute('style')).toContain(photo);
-    },
-  );
+  ] as const)("shows the company's own logo and photo for a link that %s", (_what, opened) => {
+    const photo = '/learner-api/companies/harbour/sign-in?v=1';
+    show(opened, { name: 'Harbour', picture: '/logo.png', photo });
+    expect(screen.getByRole('img', { name: 'Harbour' }).getAttribute('src')).toBe('/logo.png');
+    expect(screen.getByRole('main').getAttribute('style')).toContain(photo);
+  });
 });

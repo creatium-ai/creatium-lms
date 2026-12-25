@@ -1,9 +1,11 @@
 import { ConsentBody, ConsentsResponse, ConsentStatus, ConsentSource } from '@open-lms/contracts';
-import { recordConsent, type Database } from '@open-lms/db';
+import { answerSource, type Database } from '@open-lms/db';
 import { z } from 'zod';
 import { ApiError } from '../errors.js';
 import { type Log } from '../http/request-context.js';
 import { type Api } from '../http/route.js';
+import { providersFor } from '../modules/connectors/coach-use.js';
+import { type Connectors } from '../modules/connectors/settings.js';
 import { CONSENT_NOTICES } from '../modules/context/consent-notices.js';
 import { consentStatusesOf } from '../modules/context/consent-status.js';
 import { findConsents } from '../modules/context/consent.queries.js';
@@ -25,7 +27,7 @@ function currentNotice(source: ConsentSource, given: string, log: Log): string {
 }
 
 // Both routes act on the caller only: a learner answers for themselves, never for someone else.
-export function registerConsentRoutes(api: Api, db: () => Database): void {
+export function registerConsentRoutes(api: Api, db: () => Database, connectors?: Connectors): void {
   /** The caller's current answer for every source. */
   api.route({
     method: 'get',
@@ -49,13 +51,14 @@ export function registerConsentRoutes(api: Api, db: () => Database): void {
     handler: async ({ principal, params, body, log }) => {
       const noticeVersion = currentNotice(params.source, body.noticeVersion, log);
       // No actorId: the learner gave this answer themselves.
-      const event = await recordConsent(db(), {
+      const answer = {
         organisationId: principal.organisationId,
         userId: principal.id,
         source: params.source,
         granted: body.granted,
         noticeVersion,
-      });
+      };
+      const event = await answerSource(db(), answer, providersFor(connectors, params.source));
       log({ level: 'info', msg: 'consent recorded', source: event.source, granted: event.granted });
       return {
         source: params.source,
