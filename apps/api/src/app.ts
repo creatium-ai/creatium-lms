@@ -28,6 +28,7 @@ import { registerMailRoutes } from './routes/mail.js';
 import { registerMcpSettings } from './routes/mcp-settings.js';
 import { registerContentRoutes } from './routes/content.js';
 import { registerAuditEventRoutes } from './routes/audit-events.js';
+import { notWorking } from './not-working.js';
 import { registerAiCoachRoutes } from './routes/ai-coach.js';
 import { registerBrandRoutes } from './routes/brand.js';
 import { registerCompanyRoutes } from './routes/companies.js';
@@ -130,14 +131,6 @@ function databaseOf(options: AppOptions): () => Database {
     return options.db;
   };
 }
-
-// Optional features that are set up but cannot run: /ready shows each one as a false check.
-const notWorking = (options: AppOptions): string[] => [
-  ...(options.launchSigningBroken ? ['launchSigning'] : []),
-  ...(options.mcpBroken ? ['mcp'] : []),
-  ...(options.connectorsBroken ? ['connectors'] : []),
-  ...(options.aiProviders?.status === 'bad_install_key' ? ['aiProvider'] : []),
-];
 
 function registerDataRoutes(
   api: Api,
