@@ -238,4 +238,12 @@ describe('the parts of the video a player has shown', () => {
     video.ends(8);
     expect(video.meter.seen()).toEqual([[0, 10]]);
   });
+
+  it('are forgotten with the video they are of, and the time is not', () => {
+    const video = playing();
+    video.play(10);
+    video.meter.anotherVideo();
+    expect(video.meter.seen()).toEqual([]);
+    expect(video.total()).toBe(10);
+  });
 });
