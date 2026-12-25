@@ -41,7 +41,7 @@ function list(apps: Apps): ConnectorAppList {
       returnUrl: RETURN_URL,
       clientId,
       readyMade: false,
-      uses: clientId === null ? null : 'own',
+      uses: clientId === null ? null : ('own' as const),
       savedAt,
       people: provider === 'salesforce' && clientId !== null ? 3 : 0,
       lastSyncedAt: provider === 'salesforce' ? savedAt : null,

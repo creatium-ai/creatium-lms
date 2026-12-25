@@ -51,7 +51,7 @@ describe('how a settings page stands', () => {
     ['ai', { status: 'no_secrets_key', inUse: null }, 'Not set up'],
     ['ai-coach', { isOn: true }, 'On'],
     ['ai-coach', { isOn: false }, 'Off'],
-    ['connectors', { items: [app('one'), app(null), app('two')] }, '2 connected'],
+    ['connectors', { items: [app('own'), app(null), app('ready_made')] }, '2 connected'],
     ['connectors', { items: [app(null)] }, 'None'],
     ['mcp', { serverEnabled: true, enabled: true }, 'On'],
     ['mcp', { serverEnabled: true, enabled: false }, 'Off'],
