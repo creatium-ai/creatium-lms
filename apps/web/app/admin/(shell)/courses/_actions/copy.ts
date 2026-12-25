@@ -1,6 +1,7 @@
 import 'server-only';
-import { CourseParams, CoverPhoto, type Course } from '@open-lms/contracts';
+import { CourseParams, CoverPhoto } from '@open-lms/contracts';
 import { revalidatePath } from 'next/cache';
+import type { Course } from '../../../../_api/course-shape';
 import { copyCourse, updateCourse } from '../../../../_api/courses';
 import { loadedPictureOf } from '../_cover/picture';
 import { COURSES_PATH, OWN_PATH } from '../_list/list-state';
