@@ -79,6 +79,25 @@ function wordLists(body: HTMLElement): void {
 }
 
 const BLOCKS = 'p, div, ul, ol, table, h1, h2, h3, h4, h5, h6, pre, blockquote';
+
+/** White space beside a paragraph or a list, which is not a space between two words. */
+const isGap = (node: ChildNode): boolean =>
+  node.nodeType === Node.TEXT_NODE &&
+  node.textContent?.trim() === '' &&
+  [node.previousSibling, node.nextSibling].some(
+    (beside) => beside instanceof Element && beside.matches(BLOCKS),
+  );
+
+/** The line breaks between the parts of a table. The editor would make an empty line of one. */
+function tableGaps(body: HTMLElement): void {
+  for (const part of body.querySelectorAll('table, colgroup, thead, tbody, tfoot, tr')) {
+    part.replaceChildren(...part.children);
+  }
+  for (const cell of body.querySelectorAll('td, th')) {
+    [...cell.childNodes].filter(isGap).forEach((gap) => gap.remove());
+  }
+}
+
 const BETWEEN_CELLS = ' | ';
 
 /**
@@ -133,6 +152,7 @@ export function cleanPaste(html: string): string {
   unwrapDocs(body);
   plainLinks(body);
   wordLists(body);
+  tableGaps(body);
   tableRows(body);
   return body.innerHTML;
 }
