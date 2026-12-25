@@ -163,16 +163,11 @@
             <a
               class="b"
               href="https://render.com/deploy?repo=https://github.com/creatium-ai/creatium-lms"
-              ><img src="/assets/site/img/render.svg" alt="" /><span>Render</span></a
+              ><img src="/assets/site/img/render.svg" alt="" /><span>Render</span
+              ><small>Easiest</small></a
             >
             <a class="b" href="/docs/railway"
               ><img src="/assets/site/img/railway.svg" alt="" /><span>Railway</span></a
-            >
-            <a class="b" href="/docs/coolify-dokploy"
-              ><img src="/assets/site/img/docker.svg" alt="" /><span>Coolify</span></a
-            >
-            <a class="b" href="/docs/kubernetes"
-              ><img src="/assets/site/img/kubernetes.svg" alt="" /><span>Kubernetes</span></a
             >
           </div>
           <p class="hand"><a href="/docs/own-server">Install it on your own server</a></p>
@@ -182,6 +177,7 @@
           <img class="photo" src="/assets/site/img/terrace.webp" alt="" loading="lazy" />
           <h3>On our servers</h3>
           <p class="price">{{price}}</p>
+          {{note}}
           <p class="what">You teach. We run the servers.</p>
           <a class="b" href="{{enter}}">{{enterLabel}}</a>
         </article>

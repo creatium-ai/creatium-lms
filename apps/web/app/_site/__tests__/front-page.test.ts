@@ -93,6 +93,17 @@ describe('the price', () => {
     expect(html).toContain('<p class="price">$3<small>per learner per year</small></p>');
   });
 
+  it('shows a line under the price when there is one', async () => {
+    vi.stubEnv('LMS_HOSTED_PRICE', '$3 per learner per year | Free while we <launch>');
+    const { html } = await show();
+    expect(html).toContain(
+      'per learner per year</small></p><p class="note">Free while we &#60;launch&#62;</p>',
+    );
+    expect(html).toContain('$3 per learner per year on our servers.');
+    vi.stubEnv('LMS_HOSTED_PRICE', '$3 per learner per year');
+    expect((await show()).html).not.toContain('class="note"');
+  });
+
   it('says none where nobody can sign up', async () => {
     vi.stubEnv('LMS_HOSTED_PRICE', '$3 per learner per year');
     expect((await show(CLOSED)).html).not.toContain('$3');

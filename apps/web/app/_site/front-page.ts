@@ -21,7 +21,10 @@ const withoutHosted = (html: string): string =>
   html.replace(/<!--hosted-->[\s\S]*<!--\/hosted-->/, '');
 
 /** What running it costs, said in the first sentence and on the cards. */
-function offer(price: string | null, signUp: boolean): Record<string, string> {
+function offer(
+  { hostedPrice: price, hostedNote }: SiteBrand,
+  signUp: boolean,
+): Record<string, string> {
   const free = 'Free on your own cloud, in about 5 minutes.';
   const [amount, ...per] = (price ?? '').split(' ');
   const ours = price ? `${escape(price)} on our servers.` : 'Or let us run it for you.';
@@ -30,6 +33,7 @@ function offer(price: string | null, signUp: boolean): Record<string, string> {
     price: price
       ? `${escape(amount ?? '')}<small>${escape(per.join(' '))}</small>`
       : 'Let us run it',
+    note: hostedNote ? `<p class="note">${escape(hostedNote)}</p>` : '',
   };
 }
 
@@ -39,7 +43,7 @@ function values(brand: SiteBrand, signUp: boolean): Record<string, string> {
   const { ownerUrl } = brand;
   return {
     ...mainButton(signUp),
-    ...offer(brand.hostedPrice, signUp),
+    ...offer(brand, signUp),
     ...(signUp ? quietLogIn : {}),
     name: escape(brand.name),
     logo: light,

@@ -233,13 +233,23 @@ body {
   font-size: 19px;
   letter-spacing: -0.01em;
 }
+.way .note {
+  margin-bottom: 14px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: #e0a63a;
+  color: var(--deep);
+  font-size: 15px;
+  font-weight: 500;
+}
 .what {
   color: var(--soft);
   font-size: 17px;
 }
 .hosts {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 12px;
   width: 100%;
   margin-top: auto;
@@ -251,14 +261,25 @@ body {
   justify-content: center;
   align-items: center;
   gap: 12px;
-  min-height: 112px;
+  position: relative;
+  min-height: 124px;
   border-radius: 20px;
   background: #f7edde;
   color: var(--ink);
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
+}
+.hosts small {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--teal);
+  font-size: 12px;
 }
 .hosts img {
   width: 36px;
@@ -317,15 +338,10 @@ body {
 @media (max-width: 640px) {
   .hosts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
   }
-  .hosts a {
-    min-height: 92px;
-    font-size: 15px;
-  }
-  .hosts a:last-child {
+  .hosts a:last-child:nth-child(odd) {
     grid-column: 1 / -1;
-    flex-direction: row;
-    min-height: 64px;
   }
 }
 .b {
