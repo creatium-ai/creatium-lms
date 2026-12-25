@@ -1540,6 +1540,10 @@ unpublished draft, and a person checks and publishes it.
 3. An admin turns on **Create drafts** in **Settings → Connections → MCP**.
 4. Anyone already connected disconnects and connects again, and agrees to it.
 
+From step 2 on, everyone who connects is asked to agree to "Create draft courses for me": learners
+too, and people of companies that left **Create drafts** off. It gives them nothing, because their
+role or their company still says no. On a server with many companies, tell people before you turn it on.
+
 [Who has to agree, and why](architecture/mcp-server.md#letting-assistants-write).
 
 ## Email (invites)
