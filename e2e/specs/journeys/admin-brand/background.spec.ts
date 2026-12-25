@@ -80,7 +80,7 @@ test('an admin changes the picture learners see, then goes back', async ({ page,
 
   await test.step('it is behind the learner screens, and they still read well', async () => {
     await page.goto('/courses');
-    expect(await behind(page)).toMatch(OWN);
+    await expect.poll(() => behind(page)).toMatch(OWN);
     await expectNoA11yViolations(page);
   });
 

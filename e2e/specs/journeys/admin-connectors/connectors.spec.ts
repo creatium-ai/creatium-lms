@@ -63,12 +63,13 @@ test.describe('the connectors learners may use', () => {
     const dialog = page.getByRole('dialog', { name: 'Connect Google Drive' });
     await dialog.getByLabel('Client ID').fill('example-client');
     await dialog.getByLabel('Client secret').fill('example-word');
+    // The save arrives, but something on the way back answers with a page of its own.
     await page.route(`**${PATH}`, async (route) => {
-      if (route.request().method() === 'POST') {
-        await route.fetch();
-        return route.abort();
+      if (route.request().method() !== 'POST') {
+        return route.continue();
       }
-      return route.continue();
+      await route.fetch();
+      return route.fulfill({ contentType: 'text/html', body: '' });
     });
     await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('may or may not have been saved');
