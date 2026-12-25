@@ -2,11 +2,10 @@ import { type CreatiumCourseProblem } from '@open-lms/contracts';
 import {
   claimCreatiumCourse,
   creatiumCourseActor,
+  creatiumKeySummary,
   creatiumMadeLesson,
-  deleteCourse,
   draftForCreatiumCourse,
-  emptyCreatiumDraft,
-  finishCreatiumCourse,
+  fillCreatiumDraft,
   lookAgainAtCreatiumCourse,
   requireNoMoveFinishing,
   requireOpenCompany,
@@ -20,17 +19,12 @@ import { takeIn } from '../../routes/package-import.js';
 import { SCORM_UPLOAD } from '../../routes/scorm-packages.js';
 import { type ObjectStore } from '../../storage/object-store.js';
 import { CreatiumError, fetchFromCreatium, readCreatium, type CreatiumCall } from './call.js';
-import {
-  creatiumCall,
-  CreatiumId,
-  finalProblem,
-  giveUp,
-  LOOK_AGAIN_SECONDS,
-  sendCourse,
-} from './courses.js';
+import { creatiumCall, CreatiumId, giveUp, LOOK_AGAIN_SECONDS, sendCourse } from './courses.js';
 import { type Creatium } from './settings.js';
 
 const LOOK_EVERY_MS = 15_000;
+/** So that one slow download does not keep every other company waiting. */
+const AT_ONCE = 3;
 const READ_MS = 15_000;
 // Ends well before the lease does, so two servers never bring in the same course.
 const FETCH_MS = 10 * 60_000;
@@ -99,28 +93,45 @@ async function bringIn(
     return;
   }
   const target = { courseId, store, log, actor: creatiumCourseActor(course) };
+  const lesson: typeof SCORM_UPLOAD = {
+    ...SCORM_UPLOAD,
+    add: (_db, actor, stored, launch) =>
+      fillCreatiumDraft(db, course, courseId, (tx) => SCORM_UPLOAD.add(tx, actor, stored, launch)),
+  };
   try {
-    await takeIn(SCORM_UPLOAD, db, target, body);
+    await takeIn(lesson, db, target, body);
   } catch (err) {
     const problem = err instanceof ApiError ? REFUSED_HERE[err.code] : undefined;
     throw problem ? new Stopped(problem) : err;
   }
-  await finishCreatiumCourse(db, course);
   log({ level: 'info', msg: 'creatium course ready', creatiumCourseId: course.id, courseId });
 }
 
+/** Another key may be another account, which would make, and pay for, the course once more. */
+async function keyChangedSince({ organisationId, createdAt }: CreatiumCourseRow, db: Database) {
+  const key = await creatiumKeySummary(db, organisationId);
+  return key !== undefined && key.changedAt > createdAt;
+}
+
+async function sendAgain(db: Database, course: CreatiumCourseRow, work: CourseWork) {
+  if (await keyChangedSince(course, db)) {
+    throw new Stopped('lost');
+  }
+  await sendCourse(db, work.creatium, course, work.log, true);
+}
+
 async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): Promise<void> {
-  const { creatium, log } = work;
   if (Date.now() - course.createdAt.getTime() > (course.jobId ? MOST_MS : SEND_AGAIN_MS)) {
     throw new Stopped('timed_out');
   }
   if (!course.jobId) {
-    await sendCourse(db, creatium, course, log);
+    await sendAgain(db, course, work);
     return;
   }
-  const call = await creatiumCall(db, creatium, course.organisationId, READ_MS);
+  const call = await creatiumCall(db, work.creatium, course.organisationId, READ_MS);
   if (!call) {
-    throw new Stopped('key_missing');
+    // Removed, or sealed again by a server that knows a newer install key. Either can come back.
+    throw new Error('no Creatium key that opens');
   }
   const lessonId = course.lessonId ?? (await madeLesson(course.jobId, call));
   if (!lessonId) {
@@ -133,27 +144,12 @@ async function step(db: Database, course: CreatiumCourseRow, work: CourseWork): 
   await bringIn(db, course, lessonId, work, call);
 }
 
-/** Gives up, and takes away the draft when nothing came into it. */
-async function stop(
-  db: Database,
-  course: CreatiumCourseRow,
-  problem: CreatiumCourseProblem,
-  log: Log,
-): Promise<void> {
-  const emptyDraft = await emptyCreatiumDraft(db, course);
-  await giveUp(db, course, problem, log);
-  if (emptyDraft) {
-    await deleteCourse(db, creatiumCourseActor(course), emptyDraft);
-  }
-}
-
 async function workOn(db: Database, course: CreatiumCourseRow, work: CourseWork): Promise<void> {
   try {
     await step(db, course, work);
   } catch (err) {
-    const problem = err instanceof Stopped ? err.problem : finalProblem(err);
-    if (problem) {
-      await stop(db, course, problem, work.log);
+    if (err instanceof Stopped) {
+      await giveUp(db, course, err.problem, work.log);
       return;
     }
     const about = { creatiumCourseId: course.id, reason: reasonOf(err) };
@@ -186,7 +182,8 @@ export function startCreatiumCourses(
     }
     running = true;
     try {
-      await workOnCreatiumCourses(db, work);
+      const lanes = Array.from({ length: AT_ONCE }, () => workOnCreatiumCourses(db, work));
+      await Promise.all(lanes);
     } catch (err) {
       const msg = 'creatium courses could not be looked at';
       work.log({ level: 'error', msg, reason: reasonOf(err) });
