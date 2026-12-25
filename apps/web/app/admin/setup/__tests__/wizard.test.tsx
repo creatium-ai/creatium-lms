@@ -283,6 +283,15 @@ it('stays on People when setup could not be saved, and tries again', async () =>
   await waitFor(() => expect(heading().textContent).toBe(READY));
 });
 
+it('says that setup may be done when no answer came, and goes on after one more press', async () => {
+  vi.mocked(finishSetup).mockRejectedValueOnce(new Error('private'));
+  openWizard('people');
+  press('Skip');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(UNSURE_MESSAGE));
+  press('Skip');
+  await waitFor(() => expect(heading().textContent).toBe(READY));
+});
+
 it('does not take the second half of a double tap for an answer', () => {
   tap.ms = 60_000;
   openWizard('content');

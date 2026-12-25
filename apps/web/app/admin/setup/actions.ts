@@ -13,7 +13,14 @@ import { ADMIN_HOME, entryByKey } from '../_menu/menu';
 
 const GENERAL_PATH = entryByKey('general').path;
 
-export type SaveProblem = 'name' | 'conflict' | 'company_changed' | 'refused' | 'failed';
+export type SaveProblem =
+  | 'name'
+  | 'conflict'
+  | 'company_changed'
+  | 'refused'
+  /** No clear answer came, so it may or may not have been saved. */
+  | 'unreachable'
+  | 'failed';
 export type SaveResult = { kind: 'saved'; setup: Setup } | { kind: SaveProblem };
 
 function problemOf(failure: ApiFailure): { kind: SaveProblem } {
@@ -42,6 +49,22 @@ async function whyNot(organisationId: string): Promise<'company_changed' | 'refu
   return user.kind === 'ok' && user.me.permissions.includes('platform.manage') ? null : 'refused';
 }
 
+/**
+ * A rename whose answer was lost is refused when it is sent again: the name it replaces is gone.
+ * When the name is the one that was sent, there is nothing left to save.
+ */
+async function renamedBefore({ name, finish }: CompleteSetup): Promise<Setup | null> {
+  const now = finish === false ? await fetchSetup() : null;
+  return now?.ok && now.data.name === name ? now.data : null;
+}
+
+function saved(setup: Setup): SaveResult {
+  revalidatePath('/admin/setup');
+  revalidatePath(GENERAL_PATH);
+  revalidatePath(ADMIN_HOME);
+  return { kind: 'saved', setup };
+}
+
 /** Saves the name, and marks setup as done unless `finish` is false. */
 export async function saveSetup(organisationId: string, input: unknown): Promise<SaveResult> {
   const parsed = CompleteSetup.safeParse(input);
@@ -55,15 +78,16 @@ export async function saveSetup(organisationId: string, input: unknown): Promise
   }
   const result = await putSetup(parsed.data);
   if (!result.ok) {
-    return problemOf(result);
+    const before = result.kind === 'conflict' ? await renamedBefore(parsed.data) : null;
+    if (before) {
+      return saved(before);
+    }
+    return mayBeDone(result) ? { kind: 'unreachable' } : problemOf(result);
   }
   if (parsed.data.finish !== false && !result.data.completedAt) {
     return { kind: 'failed' };
   }
-  revalidatePath('/admin/setup');
-  revalidatePath(GENERAL_PATH);
-  revalidatePath(ADMIN_HOME);
-  return { kind: 'saved', setup: result.data };
+  return saved(result.data);
 }
 
 const TRIES = 2;
